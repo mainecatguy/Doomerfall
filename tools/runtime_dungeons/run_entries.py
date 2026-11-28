@@ -55,12 +55,14 @@ def main():
     ap.add_argument("--uz-flag", action="append", default=[], help="one more UZDoom argument (repeatable), such as -ddloadingtest")
     ap.add_argument("--mod", action="append", default=[], type=Path, help="one more mod after the harness (repeatable), such as the kit's doomerfall.pk3 for the planner's army")
     ap.add_argument("--clear", action="store_true", help="kill every monster on the first arrival, so the second entry is a cleared dungeon's re-entry")
+    ap.add_argument("--repeat", type=int, default=1, help="enter each target this many times, each run in its own run-<group>-NN folder")
+    ap.add_argument("--hold", type=int, default=0, help="end each run this many tics after the arrival instead of walking back out")
     ap.add_argument("targets", nargs="+")
     args = ap.parse_args()
     cache = args.out / "cache"
     cache.mkdir(parents=True, exist_ok=True)
     results = []
-    for target in args.targets:
+    for target, attempt in [(t, n) for t in args.targets for n in range(1, args.repeat + 1)]:
         group, _, mode = target.partition(":")
         group = int(group)
         # The test character's date is in winter, so the game reads the town's winter file (dd_towncache.cpp FileFor).
@@ -91,11 +93,13 @@ def main():
             info = ddt_lumps(scratch)["DDDUNGN"].decode()
         exits = [l.split()[1:] for l in info.splitlines() if l.startswith("exit ")][:1]
 
-        run = args.out / f"run-{group}{'-runtime' if mode == 'runtime' else ''}"
+        run = args.out / f"run-{group}{'-runtime' if mode == 'runtime' else ''}{f'-{attempt:02d}' if args.repeat > 1 else ''}"
         shutil.rmtree(run, ignore_errors=True)
         (run / "saves").mkdir(parents=True)
         text = HARNESS.read_text()
         text = text.replace("@DOORS@", ", ".join(door[3:8])).replace("@EXITS@", ", ".join(v for e in exits for v in e) or "0, 0, 0, 0, 0")
+        if args.hold:
+            text = text.replace('"@MODE@"', '"shot"').replace("st.timer > 330", f"st.timer > {args.hold}")
         text = text.replace("@MODE@", "route").replace("const LIMIT = 35 * 14;", "const LIMIT = 35 * 90;")  # a runtime conversion took 7-47 s, depending on machine load
         text = text.replace("if (inside || level.maptime < 4) break;", 'if (inside || level.maptime < 4 || CVar.FindCVar("dd_sync_df_phase").GetInt() != 3) break;')
         if args.clear:
@@ -151,7 +155,7 @@ def main():
         df_in = [l for l in dft.splitlines() if "Daggerfall is in dungeon" in l]
         df_out = [l for l in dft.splitlines() if "Daggerfall is in exterior" in l]
         refused = "not available yet" in log
-        returned = "DTRETURN" in log or "DTDONE done" in log
+        returned = bool(args.hold and "DTDONE shot" in log) or "DTRETURN" in log or "DTDONE done" in log
         ok = bool(reason == "finished" and arrive and df_in and returned and not refused and "DTFAIL" not in log)
         results.append(ok)
         print(f"{'PASS' if ok else 'FAIL'} group {group} dungeon {map_id} ({'prebuilt' if prebuilt else mode or 'cached'}): stopped {reason}, refused {refused}")
