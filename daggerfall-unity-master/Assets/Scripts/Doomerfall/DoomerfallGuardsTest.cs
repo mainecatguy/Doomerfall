@@ -1,7 +1,7 @@
 // Doomerfall: test only, with -dfguardtest. Once Doom and Daggerfall are both inside an open shop, tavern, or house,
 // it calls PlayerEntity.SpawnCityGuards(true), the same call a detected theft makes, then logs Daggerfall's HP and
 // its guard copies every two seconds, so a run shows whether Daggerfall's copies act on the player. With
-// -dfguardtwice it calls them once more after the first call's copies are all gone (tools/luck/luck_guard.py).
+// -dfguardtwice it calls them once more 8 s after the first call (tools/luck/luck_guard.py).
 
 using DaggerfallWorkshop.Game.Entity;
 using UnityEngine;
@@ -18,8 +18,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         bool spawned;
         int startHealth;
 
-        bool callAgain; // -dfguardtwice: once the first call's guards are all gone, call them once more in the same building
-        int maxGuards;
+        const float AgainSeconds = 8f;
+        bool callAgain; // -dfguardtwice: 8 s after the first call, call the guards once more in the same building
+        float againAt;
 
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync)
         {
@@ -54,7 +55,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 game.PlayerEntity.SpawnCityGuards(true);
                 bridge.LogLine(string.Format("guardtest: called SpawnCityGuards(true) inside, open shop {0}, health {1}", enter.IsPlayerInsideOpenShop, startHealth));
                 nextReport = Time.unscaledTime + ReportSeconds;
+                againAt = Time.unscaledTime + AgainSeconds;
                 return;
+            }
+            if (callAgain && Time.unscaledTime >= againAt)
+            {
+                callAgain = false;
+                game.PlayerEntity.SpawnCityGuards(true);
+                bridge.LogLine("guardtest: called SpawnCityGuards(true) again in the same building");
             }
             if (Time.unscaledTime < nextReport)
                 return;
@@ -82,13 +90,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             bridge.LogLine(string.Format("guardtest: health {0} (start {1}), guard copies {2} ({7} active in the scene), with motor or attack enabled {3}, nearest {4:F1} m, DisableAI {5}, top window {6}",
                 game.PlayerEntity.CurrentHealth, startHealth, guards, active, guards > 0 ? nearest : 0, game.DisableAI,
                 DaggerfallUI.UIManager.TopWindow != null ? DaggerfallUI.UIManager.TopWindow.GetType().Name : "none", live));
-            maxGuards = Mathf.Max(maxGuards, guards);
-            if (callAgain && maxGuards > 0 && guards == 0)
-            {
-                callAgain = false;
-                game.PlayerEntity.SpawnCityGuards(true);
-                bridge.LogLine("guardtest: first call's guards are gone, called SpawnCityGuards(true) again in the same building");
-            }
         }
     }
 }

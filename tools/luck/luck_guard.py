@@ -6,7 +6,7 @@ portable Daggerfall Unity, for example review\\town-corpses) with this checkout'
 (D:\\dev\\DoomDaggerfall-build\\uzdoom-items), launcher, bridge, Daggerfall Unity build and doomerfall.pk3, and writes
 the demo play.bat. The folder also has tools/fixed_drops/paired.py's play layout, so tools/luck/luck_paired.py can use it.
 run: town start at noon with DRLA, Daggerfall's -dfguardtest (it calls the guards inside the Gothway tavern) and
--dflucktest <luck>, and -dfguardtwice (once the first call's guards are dead, it calls them again in the same tavern);
+-dflucktest <luck>, and -dfguardtwice (8 s after the first call, it calls them again in the same tavern);
 the harness (luck_guard.zs) kills each guard bot that comes in. Wrap it in quiet_run.py.
 Checks: two calls, running numbers 0..n-1 across both; guards of both calls killed; no two guards share a Luck seed;
 guards were killed; every guard death logged exactly one Luck roll naming the Luck; a guard drops exactly when
