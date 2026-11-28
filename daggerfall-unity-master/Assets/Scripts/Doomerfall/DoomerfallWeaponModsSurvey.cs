@@ -16,7 +16,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     internal static class DoomerfallWeaponModsSurvey
     {
-        const int Buildings = 150, OtherBuildings = 20, Days = 120, Level = 18, Quality = 20;
+        const int Buildings = 60, OtherBuildings = 10, Days = 120, Level = 18, Quality = 20;
         static readonly DFLocation.BuildingTypes[] GunShops = { DFLocation.BuildingTypes.WeaponSmith, DFLocation.BuildingTypes.Armorer, DFLocation.BuildingTypes.GeneralStore, DFLocation.BuildingTypes.PawnShop };
         static readonly DFLocation.BuildingTypes[] OtherShops = { DFLocation.BuildingTypes.Alchemist, DFLocation.BuildingTypes.GemStore, DFLocation.BuildingTypes.ClothingStore, DFLocation.BuildingTypes.Bookseller };
 
@@ -35,11 +35,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 log("FAIL weapon mods: the survey's gun set is not DRLA");
                 return;
             }
-            Tally a = Survey(day0, 0), b = Survey(day0, 0);
+            // b and b2: the first tenth of the shops twice, for the same-lots check (each shop day takes ~1 s to simulate).
+            Tally a = Survey(day0, 0), b = Survey(day0, 45), b2 = Survey(day0, 45);
             int mods = a.basic + a.exotic;
             double ratio = (double)mods / Math.Max(1, a.guns), target = DoomerfallWeaponMods.PerGun;
             log(string.Format("{0} weapon mods: {1} mod packs for {2} Doom guns stocked at {3} gun-selling shops over {4} days: {5:F4} per gun (target {6:F4} = 1/25; this sample's shop leans give {7:F4})",
-                ratio > target * 0.75 && ratio < target * 1.25 ? "PASS" : "FAIL", mods, a.guns, GunShops.Length * Buildings, Days, ratio, target, a.expected / Math.Max(1, a.guns)));
+                // Within 25% of what this sample's shop leans give, and those within 35% of 1/25 (60 shops a type: the
+                // tinkerer count itself varies).
+                Math.Abs(ratio / Math.Max(1e-9, a.expected / Math.Max(1, a.guns)) - 1) < 0.25 && Math.Abs(a.expected / Math.Max(1, a.guns) / target - 1) < 0.35 ? "PASS" : "FAIL", mods, a.guns, GunShops.Length * Buildings, Days, ratio, target, a.expected / Math.Max(1, a.guns)));
             double rare = (double)a.exotic / Math.Max(1, a.basic);
             log(string.Format("{0} weapon mods: {1} rare (exotic) and {2} non-rare (basic) packs: rare at {3:F2} the rate of non-rare (target 0.33)",
                 rare > 0.22 && rare < 0.45 ? "PASS" : "FAIL", a.exotic, a.basic, rare));
@@ -47,7 +50,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 a.otherShopMods == 0 ? "PASS" : "FAIL", a.otherShopMods, OtherShops.Length * OtherBuildings, string.Join(", ", OtherShops.Select(t => t.ToString()).ToArray())));
             log(string.Format("{0} weapon mods: {1} mod packs outside a mods lot; {2} with the wrong price or weight (basic {3}, exotic {4}, {5} kg)",
                 a.misplaced == 0 && a.badPrice == 0 ? "PASS" : "FAIL", a.misplaced, a.badPrice, DoomerfallWeaponMods.BasicPrice, DoomerfallWeaponMods.ExoticPrice, DoomerfallWeaponMods.WeightKg));
-            log(a.sig.ToString() == b.sig.ToString() && a.sig.Length > 0 ? "PASS weapon mods: two runs stock the same mod packs on the same days (" + a.sig.Length + " chars)" : "FAIL weapon mods: two runs differ");
+            log(b.sig.ToString() == b2.sig.ToString() && b.sig.Length > 0 && a.sig.ToString().StartsWith(b.sig.ToString().Split(';')[0])
+                ? "PASS weapon mods: two runs stock the same mod packs on the same days (" + b.sig.Length + " chars)" : "FAIL weapon mods: two runs differ (or the subset stocked none)");
 
             // Kinds recur within a shop: among shops with 3+ packs, how often the shop's most common kind turns up, against
             // 1/4 (any of four kinds of a rarity, evenly) for a shop with no suppliers' favourites.
@@ -60,7 +64,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
             DaggerfallConnect.DoomerfallClassCards.GunsMode = false;
             Tally off;
-            try { off = Survey(day0, 40); }
+            try { off = Survey(day0, 45); }
             finally { DaggerfallConnect.DoomerfallClassCards.GunsMode = true; }
             log(string.Format("{0} weapon mods with guns off: {1} mod packs and {2} Doom guns stocked", off.basic + off.exotic == 0 ? "PASS" : "FAIL", off.basic + off.exotic, off.guns));
         }

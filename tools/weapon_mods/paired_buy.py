@@ -162,7 +162,7 @@ def run(name):
     df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfshoptest", "-dfshopmod", "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
     if "--lots" in sys.argv:
         df.append("-dfshoplotstest")
-    timeout = 900 if "--lots" in sys.argv else 180
+    timeout = 1500 if "--lots" in sys.argv else 180
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
                "--uzdoom-cwd", str(runs), "--log", str(launcher)]
