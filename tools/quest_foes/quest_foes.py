@@ -100,7 +100,7 @@ def ddt_lumps(path):
         return {name: zlib.decompress(f.read(packed)) if raw else b"" for name, raw, packed in heads}
 
 
-def launch(name, extra_uz, extra_df, timeout, done, save=None):
+def launch(name, extra_uz, extra_df, timeout, done, save=None, town=False):
     runs = REVIEW / "run"
     saves = runs / "saves"
     saves.mkdir(parents=True, exist_ok=True)
@@ -112,8 +112,8 @@ def launch(name, extra_uz, extra_df, timeout, done, save=None):
     uz = ["-noactivate", "-dfflow", "-config", str(runs / f"{name}.ini"), "-savedir", str(saves), "-dfbridgelog", str(uz_log), "-nosound",
           "-ddtowncache", str(data / "cache"), "-ddconverter", str(data / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
           "+logfile", name, "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0",
-          "+dd_debugmessages", "1", "-loadgame", "bugged.zds"] + extra_uz
-    df = ["-dfflow", str(GAME / "DAGGER"), "-dfbridgelog", str(df_log), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"] + extra_df
+          "+dd_debugmessages", "1"] + (["+map", "DDT07154"] if town else ["-loadgame", "bugged.zds"]) + extra_uz
+    df = ["-dfsynctest" if town else "-dfflow", str(GAME / "DAGGER"), "-dfbridgelog", str(df_log), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"] + extra_df
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
                "--uzdoom-cwd", str(runs), "--log", str(launcher)]
@@ -142,7 +142,7 @@ def launch(name, extra_uz, extra_df, timeout, done, save=None):
     return console, uz_log, df_log
 
 
-def run(name, quest=None, kills=4, load=None, stay=False):
+def run(name, quest=None, kills=4, load=None, stay=False, town=False):
     runs = REVIEW / "run"
     runs.mkdir(parents=True, exist_ok=True)
     harness = runs / f"{name}_harness.pk3"
@@ -151,7 +151,9 @@ def run(name, quest=None, kills=4, load=None, stay=False):
         if quest:
             town = ddt_lumps(REVIEW / "data" / "cache" / f"T{SPACE}.ddt")["DDTOWN"].decode()
             exit_row = next(l.split()[1:6] for l in town.splitlines() if l.startswith("exit "))
-            text = (HERE / "route.zs").read_text().replace("@EXIT@", ", ".join(exit_row)).replace("@KILLS@", str(kills)).replace("@MODE@", "stay" if stay else "load" if load else "fresh")
+            text = (HERE / "route.zs").read_text().replace("@EXIT@", ", ".join(exit_row)).replace("@KILLS@", str(kills)).replace("@MODE@", "dungeon" if town else "stay" if stay else "load" if load else "fresh")
+            door = next(l.split() for l in ddt_lumps(REVIEW / "data" / "cache" / "T07154.ddt")["DDDOORS"].decode().splitlines() if l.startswith("1 187853213"))
+            text = text.replace("@DOOR@", ", ".join(door[3:8]))
             z.writestr("zscript.txt", text)
             z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "QFRoute" }\n')
         else:
@@ -162,7 +164,7 @@ def run(name, quest=None, kills=4, load=None, stay=False):
         save = runs / f"{name}-loaded.zds"
         shutil.copy2(load, save)
     df = ["-dfquestfoetest"] + ([quest] if quest else [])
-    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"], df, 220 if quest else 110, "QFDONE", save)
+    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"], df, 220 if quest else 110, "QFDONE", save, town)
     for line in read(console).splitlines():
         if line.startswith(("QF", "DDMON", "DDENC")) or any(k in line for k in FATAL):
             print(line[:400])
@@ -197,6 +199,7 @@ ap.add_argument("--runtime", help="a ddruntime.pk3 to use instead of the find-NP
 ap.add_argument("--quest", help="a shipped quest to start in the building (route.zs instead of harness.zs)")
 ap.add_argument("--kills", type=int, default=4, help="with --quest: one follower, then quest leaders")
 ap.add_argument("--load", help="with --quest: an autosave from an earlier run to load instead of the Bugged save")
+ap.add_argument("--town", action="store_true", help="with --quest: a fresh session in Privateer's Hold's town (no save); go into the dungeon, start the quest there, kill and count")
 ap.add_argument("--stay", action="store_true", help="with --quest and --load: a save in a dungeon; kill, then only count")
 args = ap.parse_args()
 if args.command == "runtime":
@@ -204,6 +207,6 @@ if args.command == "runtime":
 elif args.command == "assemble":
     assemble(args.runtime)
 elif args.command == "run":
-    run(args.name, args.quest, args.kills, args.load, args.stay)
+    run(args.name, args.quest, args.kills, args.load, args.stay, args.town)
 else:
     check()

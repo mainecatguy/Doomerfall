@@ -5,10 +5,12 @@ version "4.14"
 // (dd_mon_test_kill 2, -ddmontest), leaves through the building's exit door (the map change autosaves), turns round and
 // goes back in through the same town door, and reports the living monsters on leaving and on coming back.
 // Load: after a save loads, does the same trip without killing (from outside it only goes in).
+// Dungeon: a fresh session in Privateer's Hold's town; goes in through the dungeon's door, then as Stay.
 // Stay (a dungeon, whose exit this route does not know): kills as Fresh does, then only counts.
 class QFRoute : StaticEventHandler
 {
 	static const double EXITSPOT[] = { @EXIT@ };
+	static const double DOOR[] = { @DOOR@ };	// Dungeon mode: the town door into Privateer's Hold
 	const KILLFROM = 35 * 25;
 	const EVERY = 35 * 7;
 	const KILLCOUNT = @KILLS@;
@@ -16,9 +18,9 @@ class QFRoute : StaticEventHandler
 	int phase, timer, kills, atLeave;
 	vector3 arrival;
 	double arrivalAngle;
-	bool load, stay, done;
+	bool load, stay, dungeon, entered, done;
 
-	override void OnRegister() { load = "@MODE@" ~== "load"; stay = "@MODE@" ~== "stay"; }
+	override void OnRegister() { load = "@MODE@" ~== "load"; dungeon = "@MODE@" ~== "dungeon"; stay = dungeon || "@MODE@" ~== "stay"; }
 
 	static int Living()
 	{
@@ -47,17 +49,24 @@ class QFRoute : StaticEventHandler
 		let p = players[0].mo;
 		p.bNOTARGET = true;
 		players[0].cheats |= CF_GODMODE;
-		bool inside = level.MapName.Left(3) ~== "DDS";
+		bool inside = level.MapName.Left(3) ~== "DDS" || level.MapName ~== "MAP01";	// MAP01: Privateer's Hold
 		bool town = level.MapName.Left(3) ~== "DDT";
 		timer++;
 		if (level.maptime % 350 == 1) Console.Printf("QF status phase %d timer %d map %s living %d", phase, timer, level.MapName, Living());
 		switch (phase)
 		{
 		case 0: // Wait for the quest to start and its packs to spawn.
+			if (dungeon && !inside)
+			{
+				if (level.maptime > 8 && CVar.FindCVar("dd_sync_df_phase").GetInt() == 3 && timer % (35 * 3) == 0)
+					Press(p, (DOOR[0] + DOOR[3] * 48, DOOR[1] + DOOR[4] * 48, DOOR[2]), atan2(-DOOR[4], -DOOR[3]));
+				break;
+			}
+			if (dungeon && !entered) { entered = true; timer = 0; Console.Printf("QFINSIDE map %s", level.MapName); }
 			if (load && timer == 35 * 8)
 			{
 				Console.Printf("QFLOADED map %s living %d", level.MapName, Living());
-				phase = inside ? 2 : 3;
+				phase = stay ? 1 : inside ? 2 : 3;
 				timer = 0;
 				break;
 			}
