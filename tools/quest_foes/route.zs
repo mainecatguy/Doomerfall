@@ -66,6 +66,9 @@ class QFRoute : StaticEventHandler
 			timer = 0;
 			break;
 		case 1: // One follower, then quest leaders.
+			// Turn slowly: Daggerfall places a 'create foe' ambush 5 to 20 m away just outside its camera's view, which
+			// in a small house only fits in some directions.
+			p.angle += 2;
 			if (timer % EVERY != 1) break;
 			if (kills < KILLCOUNT)
 			{
