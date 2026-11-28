@@ -69,6 +69,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             public Dictionary<string, Death> deaths = new Dictionary<string, Death>();
             public Dictionary<string, Ambush> ambushes = new Dictionary<string, Ambush>();
+            public long nextAmbush;      // every ambush placement takes the next number; saved, so an id is never reused
         }
 
         /// <summary>Set only in a bridge session. CreateFoe calls it for each foe it placed near the player.</summary>
@@ -487,7 +488,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         p.foe != null ? p.foe.Name : "?", p.wave, p.member));
                     continue;
                 }
-                ulong hash = AmbushHash(FoeHash(p.quest.UID, p.foe.Name), p.wave, p.member);
+                // CreateFoe's spawn counter restarts when its task runs again, and two actions can create the same foe,
+                // so the id comes from the ledger's own saved sequence instead.
+                ulong hash = AmbushHash(FoeHash(p.quest.UID, p.foe.Name), (int)(ledger.nextAmbush++ & 0x7FFFFFFF), 0);
                 string key = Key(MakeId(hash, 0));
                 Vector3 local = space.InverseTransformPoint(p.copy.transform.position);
                 Ambush a = new Ambush
@@ -722,7 +725,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // with their drops and quest meaning.
         internal void WriteLedger(string folder)
         {
-            LedgerData saved = new LedgerData();
+            LedgerData saved = new LedgerData { nextAmbush = ledger.nextAmbush };
             int left = 0;
             foreach (KeyValuePair<string, Death> entry in ledger.deaths)
             {
