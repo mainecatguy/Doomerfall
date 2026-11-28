@@ -169,7 +169,8 @@ def run(name, building, rates, stock_mods, building_levels=False, nth=0, ledger=
         shutil.rmtree(runs)
     (runs / "saves").mkdir(parents=True)
     if "--opengl" in sys.argv:   # Vulkan sometimes cannot make a device on quiet_run's private desktop
-        (runs / "uzdoom.ini").write_text("[GlobalSettings]\nvid_preferbackend=1\n")
+        # vid_preferbackend: 0 = OpenGL, 1 = Vulkan, 2 = OpenGL ES (UZDoom v_video.h EBackend)
+        (runs / "uzdoom.ini").write_text("[GlobalSettings]\nvid_preferbackend=0\n")
     uz_log, df_log, console = runs / "uz.log", runs / "df.log", runs / f"log-{name}.txt"
     door = building_doors(building)[nth]
     text = (REPO / "tools" / "shop_menu" / "harness.zs").read_text().replace("@DOOR@", ", ".join(door[3:8]))
