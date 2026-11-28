@@ -178,8 +178,9 @@ def main():
             check(f"oldload #{index} (comparison: unannounced load stalls, as before)", ok, f"{reason}, stalls {stalls}, Doom busy waits {busy_waits}", keep)
         elif case in ("plain", "slow", "plainat", "slowat"):
             ok = reason == "finished" and "load test: PASS" in uz and not stopped and "committed" in saved and (case.startswith("plain") or (stalls >= 2 and busy_waits >= 2))
-            if case.endswith("at"):
-                ok = ok and not net and re.search(r"restored map \S+ at tic (\d+)", uz) is not None and int(re.search(r"restored map \S+ at tic (\d+)", uz).group(1)) % 175 == 0
+            if case.endswith("at"):  # The load can land one tic after the hook asked; slots 0 and 1 both crashed before the fix.
+                tic = re.search(r"restored map \S+ at tic (\d+)", uz)
+                ok = ok and not net and tic is not None and int(tic.group(1)) % 175 in (0, 1)
             check(f"{case} #{index}", ok, f"{reason}, save '{saved[-90:]}', stalls {stalls}, Doom busy waits {busy_waits}, stopped {stopped}", keep)
         elif case == "unannounced":
             ok = stalls >= 1 and "FAILED" in saved and "Daggerfall stopped responding" in saved
