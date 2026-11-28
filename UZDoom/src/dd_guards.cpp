@@ -149,7 +149,8 @@ void Spawn(FLevelLocals *Level, const Pending &g)
 	if (!mo) { Level->BotInfo.ClearPlayer(slot, false); DD_DebugPrintf("DDGUARD could not spawn %016" PRIx64 "\n", g.id); return; }
 	mo->ddRecordId = g.id;
 	// Its fixed seed (the Luck drop roll, DD_GuardSeed): the building's map and the guard's running number among the
-	// guards Daggerfall called in that building this session (dfb_guard_spawn.number), the same in every game. Not the id, which counts from the clock so saves never reuse it. Saved with the pawn.
+	// guards Daggerfall called in that building in this game (dfb_guard_spawn.number; Daggerfall saves the count, so a
+	// reload repeats it), the same in every game. Not the id, which counts from the clock so saves never reuse it. Saved with the pawn.
 	uint64_t where = 0xcbf29ce484222325ull;
 	for (const char *c = Level->MapName.GetChars(); *c; c++) where = (where ^ uint8_t(tolower(*c))) * 0x100000001b3ull;
 	mo->ddLootId = DD_LootSeedOf(where ^ (uint64_t(g.number) << 48), 0x6775617264736565ull);

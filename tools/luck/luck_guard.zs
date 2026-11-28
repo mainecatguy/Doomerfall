@@ -9,7 +9,10 @@ class LGHarness : StaticEventHandler
 	static const double DOORDATA[] = { @DOOR@ };
 	const LIMIT = 35 * 140;
 	const MaxKills = 12;
-	int phase, timer, kills, quiet;
+	int phase, timer, kills, quiet, pass;
+	// @MODE@: kill (walk in, kill the guards), save (walk in, autosave before any guard is called, end), reload (start
+	// from a loaded save inside: kill both calls' guards, print LGPASS so the driver loads the save again, kill again).
+	static String Mode() { return "@MODE@"; }
 
 	static bool Inside() { return level.MapName.Left(3) ~== "DDS"; }
 
@@ -45,7 +48,8 @@ class LGHarness : StaticEventHandler
 		{
 		case 0:	// Outside: walk into the tavern's door.
 			if (level.maptime < 8 || CVar.FindCVar("dd_sync_df_phase").GetInt() != 3) { timer = 0; break; }
-			if (Inside()) { phase = 1; timer = 0; break; }
+			if (Inside()) { phase = Mode() == "save" ? 5 : 1; timer = 0; break; }
+			if (Mode() == "reload") { timer = 0; break; }	// the loaded save puts the player inside
 			if (timer < 60) break;			p.SetOrigin((DOORDATA[0] + DOORDATA[3] * 48, DOORDATA[1] + DOORDATA[4] * 48, DOORDATA[2]), false);
 			p.vel = (0, 0, 0);
 			p.angle = atan2(-DOORDATA[4], -DOORDATA[3]);
@@ -65,7 +69,11 @@ class LGHarness : StaticEventHandler
 			let g = Guard();
 			if (!g || kills >= MaxKills)
 			{
-				if (++quiet >= 5) { Console.Printf("LGDONE kills %d", kills); phase = 9; }
+				if (++quiet >= 5)
+				{
+					if (Mode() == "reload" && pass == 0) { Console.Printf("LGPASS %d kills %d", ++pass, kills); phase = 1; timer = 0; quiet = 0; kills = 0; }
+					else { Console.Printf("LGDONE kills %d", kills); phase = 9; }
+				}
 				break;
 			}
 			quiet = 0;
@@ -74,6 +82,10 @@ class LGHarness : StaticEventHandler
 			g.DamageMobj(p, p, 1000000, 'None', DMG_FORCED);
 			break;
 		}
+		case 5:	// save mode: inside, autosave once the sync has settled, then end.
+			if (timer == 35 * 4) { Console.Printf("LGSAVE %s", level.MapName); level.MakeAutoSave(); }
+			if (timer == 35 * 14) { Console.Printf("LGDONE saved"); phase = 9; }
+			break;
 		}
 	}
 }

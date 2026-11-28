@@ -427,7 +427,8 @@ class DoomerfallAmmoTiers : StaticEventHandler
 	// (DD_SheetStat); the chance is Doom's shared rule (DoomerfallRules.LuckAmmoDrop). Only a death with a fixed seed
 	// rolls: a monster Daggerfall placed (its loot seed), not a summoned or revived one, which drops nothing (dd_lootrng);
 	// or a town guard bot (owner, 2026-11-27: guard kills roll too), a player pawn seeded from its building's map and its
-	// running number among the guards Daggerfall called there (DD_GuardSeed), never from its clock-based id. The roll is a hash of that seed with its own salt, so it draws from no random stream, and the pickup
+	// running number among the guards Daggerfall called there in this game, a count Daggerfall saves (DD_GuardSeed),
+	// never from its clock-based id. The roll is a hash of that seed with its own salt, so it draws from no random stream, and the pickup
 	// is spawned on the next WorldTick, outside the death's loot scope, so the monster's own loot is untouched. The same
 	// kill gets the same number every game. The drop is exactly one pickup, half a small one (a monster's dropped clip),
 	// of a type from the dungeon pickup mix by the same hash (DoomerfallRules.LuckAmmoType, owner 2026-11-27), its tier

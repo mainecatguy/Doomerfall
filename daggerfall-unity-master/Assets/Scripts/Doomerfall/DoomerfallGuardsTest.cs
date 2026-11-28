@@ -1,7 +1,8 @@
 // Doomerfall: test only, with -dfguardtest. Once Doom and Daggerfall are both inside an open shop, tavern, or house,
 // it calls PlayerEntity.SpawnCityGuards(true), the same call a detected theft makes, then logs Daggerfall's HP and
 // its guard copies every two seconds, so a run shows whether Daggerfall's copies act on the player. With
-// -dfguardtwice it calls them once more 8 s after the first call (tools/luck/luck_guard.py).
+// -dfguardtwice it calls them once more 8 s after the first call, and starts both calls over after each load
+// (tools/luck/luck_guard.py).
 
 using DaggerfallWorkshop.Game.Entity;
 using UnityEngine;
@@ -19,14 +20,30 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         int startHealth;
 
         const float AgainSeconds = 8f;
-        bool callAgain; // -dfguardtwice: 8 s after the first call, call the guards once more in the same building
+        bool twice, callAgain; // -dfguardtwice: 8 s after the first call, call the guards once more in the same building
         float againAt;
 
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync)
         {
             bridge = owner;
             sync = positionSync;
-            callAgain = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-dfguardtwice") >= 0;
+            twice = callAgain = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-dfguardtwice") >= 0;
+            if (twice)
+                Serialization.SaveLoadManager.OnLoad += OnLoaded;
+        }
+
+        void OnDestroy()
+        {
+            Serialization.SaveLoadManager.OnLoad -= OnLoaded;
+        }
+
+        // With -dfguardtwice, every load starts the two calls over, so a reload can be compared with the first pass.
+        void OnLoaded(Serialization.SaveData_v1 data)
+        {
+            spawned = false;
+            insideSince = -1;
+            callAgain = true;
+            bridge.LogLine("guardtest: a save loaded, the two guard calls start over");
         }
 
         void Update()

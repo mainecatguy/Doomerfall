@@ -97,7 +97,8 @@ count while they last.
   percent (25% at 50, 50% at 100; no chance at 0). The ammo is one small dropped pickup, of the usual materials for the
   area. Its type is random, never chosen for your gun: bullets are most common, then shells, rockets less often and
   cells rarely (the same mix as ammo lying in dungeons). Each monster's roll is fixed by the world, like the rest of its
-  loot; guards called again to the same building are new guards with their own rolls, not a replay of the last ones. Summoned and revived monsters never drop anything. Luck never
+  loot; guards called again to the same building are new guards with their own rolls, not a replay of the last ones.
+  Loading a save does not reroll anything: the same kills after a load drop the same way. Summoned and revived monsters never drop anything. Luck never
   changes what else monsters drop.
   Above 50, Luck also gives you a chance for a super critical hit that does 5 times the damage: 0.1% per point
   above 50, so 5% at 100 and none at 50 or below. Each bullet, pellet, punch or projectile hit rolls once. An

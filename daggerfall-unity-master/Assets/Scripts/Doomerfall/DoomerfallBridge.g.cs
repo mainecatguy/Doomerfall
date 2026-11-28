@@ -1312,7 +1312,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(32)] public ushort mobileType;  // Daggerfall's MobileTypes, 146 for the city watch
         [FieldOffset(34)] public ushort index;  // place in this call, 0..count-1
         [FieldOffset(36)] public ushort count;
-        [FieldOffset(38)] public ushort number;  // this guard's running number among the guards called in this building this session
+        [FieldOffset(38)] public ushort number;  // this guard's running number among the guards called in this building in this game (saved with it)
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 8)]

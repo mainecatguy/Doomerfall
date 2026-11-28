@@ -27,6 +27,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal DoomerfallLocations Locations { get; set; }
         internal DoomerfallTownspeople Townspeople { get; set; }
         internal DoomerfallDoors Doors { get; set; }
+        internal DoomerfallGuards Guards { get; set; }
 
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync, DoomerfallHp playerHp, string[] args)
         {
@@ -115,6 +116,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Monsters.ReadLedger(folder);
             Locations.ReadLedger(folder);
             Townspeople.ReadLedger(folder);
+            if (Guards != null)
+                Guards.ReadLedger(folder);
             Doors.ForgetWorld(); // door locks come back in the location record and Doom's snapshot
             bool started = saves.LoadFromFolder(folder);
             while (started && !loadRestored && Time.unscaledTime < deadline)
@@ -245,6 +248,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Monsters.WriteLedger(folder);
                 Locations.WriteLedger(folder);
                 Townspeople.WriteLedger(folder);
+                if (Guards != null)
+                    Guards.WriteLedger(folder);
                 if (testFail)
                     throw new IOException("test failure after writing the files");
                 foreach (string file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))

@@ -1021,7 +1021,7 @@ typedef struct dfb_guard_spawn
 	uint16_t mobile_type; /* Daggerfall's MobileTypes, 146 for the city watch */
 	uint16_t index;       /* place in this call, 0..count-1 */
 	uint16_t count;
-	uint16_t number;      /* this guard's running number among the guards called in this building this session */
+	uint16_t number;      /* this guard's running number among the guards called in this building in this game (saved with it) */
 } dfb_guard_spawn;
 
 typedef struct dfb_guard_death
