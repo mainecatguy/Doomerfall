@@ -24,7 +24,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     internal sealed class DoomerfallQuestFoeTest : MonoBehaviour
     {
-        const float ArmAfter = 3f, FadeStuckAfter = 3f;
+        const float ArmAfter = 3f, FadeStuckAfter = 3f, BoxStuckAfter = 2f;
         static readonly string[] Source =
         {
             "Quest: QFTEST01",
@@ -49,7 +49,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         DoomerfallBridge bridge;
         string questName, placeName = "_house_";
         Quest quest;
-        float hudSince = -1, fadeSince = -1;
+        float hudSince = -1, fadeSince = -1, boxSince = -1;
         int step;
         string last;
 
@@ -71,6 +71,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (!GameManager.HasInstance || !DaggerfallUI.Instance || step > 2)
                 return;
             UnstickFade();
+            CloseStuckBox();
             if (step == 0)
                 Arm();
             else
@@ -94,11 +95,30 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             bridge.LogLine("questfoetest: HUD fade stuck for " + FadeStuckAfter + " s, cleared by the test");
         }
 
+        // Daggerfall's own popups (for example a house's 'Someone calls out, "Come in."' on entering) pause it, and Doom
+        // cannot show them, so the paired game waits for ever. The test closes one that stays open, and logs it.
+        void CloseStuckBox()
+        {
+            DaggerfallMessageBox box = DaggerfallUI.UIManager.TopWindow as DaggerfallMessageBox;
+            if (box == null)
+            {
+                boxSince = -1;
+                return;
+            }
+            if (boxSince < 0)
+                boxSince = Time.unscaledTime;
+            if (Time.unscaledTime - boxSince < BoxStuckAfter)
+                return;
+            bridge.LogLine("questfoetest: message box open for " + BoxStuckAfter + " s, closed by the test:" + BoxText());
+            box.CloseWindow();
+            boxSince = -1;
+        }
+
         void Arm()
         {
             PlayerEnterExit enter = GameManager.Instance.PlayerEnterExit;
             bool dungeon = questName != null && enter.IsPlayerInsideDungeon && enter.Dungeon;
-            if (!(dungeon || enter.IsPlayerInsideBuilding && enter.Interior) || !(DaggerfallUI.UIManager.TopWindow is DaggerfallHUD))
+            if (!(dungeon || enter.IsPlayerInsideBuilding && enter.Interior) || !(DaggerfallUI.UIManager.TopWindow is DaggerfallHUD) || !GetComponent<DoomerfallPositionSync>().InGame)
             {
                 hudSince = -1;
                 return;
@@ -185,7 +205,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             PlayerEnterExit enter = GameManager.Instance.PlayerEnterExit;
             string gates = sync == null ? "no sync" : string.Format("load {0} in game {1} peer context {2} target {3} space {4} building {5} dungeon {6} window {7}",
                 sync.LoadRunning, sync.InGame, peer.worldContext, peer.spaceTarget, sync.ItemSpace(ref peer) != null, enter.IsPlayerInsideBuilding, enter.IsPlayerInsideDungeon,
-                DaggerfallUI.UIManager.TopWindow == null ? "none" : DaggerfallUI.UIManager.TopWindow.GetType().Name);
+                DaggerfallUI.UIManager.TopWindow == null ? "none" : DaggerfallUI.UIManager.TopWindow.GetType().Name + BoxText());
             string now = string.Format("questfoetest: {0} {1}: {2} (time scale {3}; {4})", quest.QuestName,
                 quest.QuestComplete ? "complete" : "running", string.Join(", ", parts.ToArray()), Time.timeScale, gates);
             if (now != last)
@@ -204,6 +224,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 bridge.LogLine("questfoetest: ledger written and read back");
                 step = 3;
             }
+        }
+
+        // What an open message box says, so a run shows which window holds Daggerfall paused.
+        static string BoxText()
+        {
+            DaggerfallMessageBox box = DaggerfallUI.UIManager.TopWindow as DaggerfallMessageBox;
+            if (box == null)
+                return "";
+            var field = typeof(DaggerfallMessageBox).GetField("label", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var label = field == null ? null : field.GetValue(box) as UserInterface.MultiFormatTextLabel;
+            return label == null ? "" : " '" + string.Join(" ", label.TextLabels.Select(t => t.Text).ToArray()) + "'";
         }
 
         bool Triggered(string symbol)
