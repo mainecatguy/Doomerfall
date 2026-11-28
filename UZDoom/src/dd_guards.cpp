@@ -16,6 +16,7 @@
 #include "d_netinf.h"
 #include "d_player.h"
 #include "dd_guards.h"
+#include "dd_lootrng.h"
 #include "doomstat.h"
 #include "events.h"
 #include "g_levellocals.h"
@@ -147,6 +148,11 @@ void Spawn(FLevelLocals *Level, const Pending &g)
 	AActor *mo = Level->SpawnPlayer(&start, slot);
 	if (!mo) { Level->BotInfo.ClearPlayer(slot, false); DD_DebugPrintf("DDGUARD could not spawn %016" PRIx64 "\n", g.id); return; }
 	mo->ddRecordId = g.id;
+	// Its fixed seed (the Luck drop roll, DD_GuardSeed): the building's map and the guard's place in Daggerfall's call,
+	// the same in every game. Not the id, which counts from the clock so saves never reuse it. Saved with the pawn.
+	uint64_t where = 0xcbf29ce484222325ull;
+	for (const char *c = Level->MapName.GetChars(); *c; c++) where = (where ^ uint8_t(tolower(*c))) * 0x100000001b3ull;
+	mo->ddLootId = DD_LootSeedOf(where ^ (uint64_t(g.index) << 48), 0x6775617264736565ull);
 	mo->flags &= ~MF_FRIENDLY;	// Players are teammates only while both are friendly, so the player can hurt guards and they the player.
 	mo->Translation = NO_TRANSLATION;
 	Settle(mo, g.pos, g.index);

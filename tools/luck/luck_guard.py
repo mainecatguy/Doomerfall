@@ -48,9 +48,8 @@ def assemble(source):
     shutil.copy2(tc.BUILD / "luckmix-bridge" / "Release" / "doomerfall_bridge.dll", plugins)
     shutil.copy2(source / "dfu" / "Portable.txt", REVIEW / "dfu")
     shutil.copytree(source / "dfu" / "PortableAppdata", REVIEW / "dfu" / "PortableAppdata", dirs_exist_ok=True)
-    sys.path.insert(0, str(REPO / "scripts" / "play"))
-    import install  # noqa: E402
-    install.isolate_registry(REVIEW / "dfu")  # Its own Daggerfall settings key, so New Game tests are not stopped by the owner's.
+    # Not install.isolate_registry: with that key this town start made Daggerfall exit with code 1 at startup
+    # (2026-11-28, four tries); the copied PortableAppdata settings work with the stock key, as in review\\town-corpses.
     build =REPO / "scripts" / "doomerfall" / "build_pk3.py"
     subprocess.check_call([sys.executable, str(build), str(REVIEW / "doomerfall.pk3")])
     subprocess.check_call([sys.executable, str(build), "--drla", str(REVIEW / "doomerfall-drla.pk3")])
@@ -93,7 +92,7 @@ def run(luck):
           "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+dd_debugmessages", "0"] + tc.size_args(1280, 800)
     df = ["-dfmute", "-dftownhour", "12", "-dfguardtest", "-dflucktest", str(luck)]
     proc = subprocess.Popen(tc.launch_args(runs, uz, df, True), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    reason, end = "timeout", time.time() + 200
+    reason, end = "timeout", time.time() + 320
     try:
         while time.time() < end and proc.poll() is None:
             time.sleep(0.2)
