@@ -17,6 +17,11 @@ DoomEdNums
 	31648 = DoomerfallPickupSoulsphere
 	31649 = DoomerfallPickupMegasphere
 	31650 = DoomerfallPickupInvulnerability
+	31651 = DoomerfallPickupFabricator
+	31652 = DoomerfallPickupReviser
+	31653 = DoomerfallPickupExtractor
+	31654 = DoomerfallPickupTome
+	31655 = DoomerfallPickupShrine
 }
 
 // The world does not adapt to the player (owner, 2026-11-25): DRLA's Adaptive skill is removed whenever this mod is

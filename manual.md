@@ -482,6 +482,21 @@ rarely a Soulsphere, and very rarely a Megasphere or Invulnerability. A dungeon'
 Pickups lying in a place are always the same ones each time you come. A pickup you take is gone for good: it does not
 come back when you leave and return, or when you load a save.
 
+## Gizmos
+
+About 1 dungeon pickup in 50 is a packed DRLA X gizmo instead, and treasure piles sometimes hold one too. Most
+dungeons have none, a few have many, and each favors one kind. Press Use to take one: it goes into your inventory.
+Use it there to set the machine down in front of you. It stays where you put it, and once it has done its job it
+stays used up. Shops do not sell gizmos.
+
+- **Weapon Fabricator:** drop three Exotic or better weapons into it for a new Unique weapon.
+- **Mod Pack Reviser:** drop four weapon mod packs into it for an Uncharged Mod Pack.
+- **Mod Extractor:** drop a modded weapon into it to get its mod packs back. The weapon is destroyed.
+- **Tome of Sins:** summons Corrupted Ones; kill them all for a reward.
+- **Skull Shrine:** destroy corpses with Skulls to earn its rewards.
+
+Drop items into a machine from your inventory while you stand next to it and face it.
+
 ## Selling Doom weapons
 
 Every Doom weapon (DRLA, Doom, Heretic, Hexen and Schism) has a gold value and a weight. **Value** starts from the
