@@ -24,6 +24,7 @@
 #include "p_local.h"
 #include "playsim/dd_treadmill.h"
 #include "printf.h"
+#include "playsim/dd_log.h"
 
 AActor *DD_LookItem(player_t *player, bool &world, uint64_t &id, FString &name);
 AActor *DD_InfoLookPick(player_t *player, double &distance, int &kind, uint64_t &id);
@@ -175,7 +176,7 @@ void DD_LookFrame(dfb_session *session)
 	const std::string label = Label(session);
 	if (label == shown) return;
 	shown = label;
-	Printf(PRINT_LOG, "look: \"%s\"\n", label.c_str());
+	DD_DebugPrintf("look: \"%s\"\n", label.c_str());
 	FString text;
 	text.Format("dflook:%s", label.c_str());
 	staticEventManager.Console(-1, text, 0, 0, 0, false, true);

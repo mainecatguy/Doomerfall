@@ -28,6 +28,7 @@
 #include "p_linetracedata.h"
 #include "p_local.h"
 #include "printf.h"
+#include "playsim/dd_log.h"
 #include "c_dispatch.h"
 #include "vm.h"
 
@@ -508,7 +509,7 @@ void FinishTake(uint32_t request, uint32_t status)
 		item->Destroy();
 	}
 	Printf(PRINT_HIGH, "You take %s.\n", tag.GetChars());
-	Printf(PRINT_LOG, "doomitems: took %s (request %u) into Daggerfall's inventory%s\n", take.cls.GetChars(), request, item ? "" : ", actor already gone");
+	DD_DebugPrintf("doomitems: took %s (request %u) into Daggerfall's inventory%s\n", take.cls.GetChars(), request, item ? "" : ", actor already gone");
 }
 
 // The player used a Doom item in Daggerfall's inventory: Doom picks up a fresh copy at the player. Runs inside the playsim.
@@ -530,7 +531,7 @@ void UseFromDaggerfall(uint32_t request, const char *name)
 		}
 	}
 	if (!used) Printf(PRINT_HIGH, "You cannot use that now.\n");
-	Printf(PRINT_LOG, "doomitems: use %s from Daggerfall (request %u): %s\n", name, request, used ? "applied" : "refused");
+	DD_DebugPrintf("doomitems: use %s from Daggerfall (request %u): %s\n", name, request, used ? "applied" : "refused");
 	SendDoomItem(DFB_KIND_DOOM_ITEM_USED, request, used ? DFB_ITEM_TAKEN : DFB_ITEM_REFUSED, name);
 }
 
@@ -562,7 +563,7 @@ void AskDaggerfall(player_t *player, AActor *item)
 				if (amount <= 0 || name.Len() <= prefix.Len() || strncmp(name.GetChars(), prefix.GetChars(), prefix.Len())) continue;
 				if (name.IndexOf("TypeWeapon") >= 0 || name.IndexOf("Selected") >= 0 || name.Len() >= sizeof(dfb_doom_item::cls)) continue;
 				SendDoomItem(DFB_KIND_DOOM_ITEM_GUN_STATE, request, uint32_t(amount), name.GetChars());
-				Printf(PRINT_LOG, "doomitems: %s carries %s %d\n", cls.GetChars(), name.GetChars(), amount);
+				DD_DebugPrintf("doomitems: %s carries %s %d\n", cls.GetChars(), name.GetChars(), amount);
 			}
 		}
 	// A gun dropped from Daggerfall's inventory carries the material Daggerfall gave it (DoomerfallGunMaterial, amount
@@ -625,7 +626,7 @@ void PublishAreaLevel()
 	if (level == sentLevel) return;
 	outgoing.push_back(FStringf("dfa_level:%d", level));
 	sentLevel = level;
-	Printf(PRINT_LOG, "doomitems: area level for ammo drops %d\n", level);
+	DD_DebugPrintf("doomitems: area level for ammo drops %d\n", level);
 }
 
 // The reserve ammo the ready weapon uses: the first of its ammo types (DRLA's magazine is AmmoType1, so its reserve
@@ -665,7 +666,7 @@ void ReportAmmo()
 		const bool melee = !player->ReadyWeapon || (player->ReadyWeapon->IntVar(NAME_WeaponFlags) & WIF_MELEEWEAPON);
 		const bool isFist = !readyCls || DescendsFrom(readyCls, fist) || DescendsFrom(readyCls, drlaFist);
 		SendDoomItem(DFB_KIND_AMMO_READY, 0, (melee ? DFB_AMMO_READY_MELEE : 0) | (isFist ? DFB_AMMO_READY_FIST : 0), ready >= 0 ? AmmoClasses[ready] : "");
-		Printf(PRINT_LOG, "doomitems: ready weapon %s uses %s\n", player->ReadyWeapon ? player->ReadyWeapon->GetClass()->TypeName.GetChars() : "none",
+		DD_DebugPrintf("doomitems: ready weapon %s uses %s\n", player->ReadyWeapon ? player->ReadyWeapon->GetClass()->TypeName.GetChars() : "none",
 			ready >= 0 ? AmmoClasses[ready] : "no reserve ammo");
 		sentReadyAmmo = ready;
 	}
@@ -701,7 +702,7 @@ void AddAmmo(uint32_t request, int delta, const char *name)
 	}
 	// Acknowledged either way, so Daggerfall takes the next report as the truth.
 	ammoAddApplied = std::max(ammoAddApplied, request);
-	Printf(PRINT_LOG, "doomitems: ammo add %u %s %+d: %d -> %d\n", request, name, delta, before, after);
+	DD_DebugPrintf("doomitems: ammo add %u %s %+d: %d -> %d\n", request, name, delta, before, after);
 }
 
 // The reserve ammo index (AmmoClasses) a weapon uses, and its magazine: the other ammo type, when that is not reserve
@@ -777,16 +778,16 @@ void UnloadMagazine(uint32_t request, bool automatic, const char *name)
 			player->PendingWeapon = ready;
 			P_SetPsprite(player, PSP_WEAPON, down);
 		}
-		Printf(PRINT_LOG, "doomitems: change ammo reload of %s: %s\n", gun, busy ? "the gun is busy, waiting" : reload ? "reload" : "lowered and raised");
+		DD_DebugPrintf("doomitems: change ammo reload of %s: %s\n", gun, busy ? "the gun is busy, waiting" : reload ? "reload" : "lowered and raised");
 	}
-	Printf(PRINT_LOG, "doomitems: ammo unload %u%s %s: gun %s magazine %s, %s\n", request, automatic ? " (automatic)" : "", name, gun, mag,
+	DD_DebugPrintf("doomitems: ammo unload %u%s %s: gun %s magazine %s, %s\n", request, automatic ? " (automatic)" : "", name, gun, mag,
 		rounds == 0xFFFFFFFFu ? "refused, the magazine still holds rounds" : FStringf("%u rounds back to Daggerfall", rounds).GetChars());
 }
 
 void SendHotkey(int slot, uint32_t mod)
 {
 	SendDoomItem(DFB_KIND_HOTKEY, uint32_t(slot), mod, "");
-	Printf(PRINT_LOG, "doomitems: hotkey %d modifier %u\n", slot, mod);
+	DD_DebugPrintf("doomitems: hotkey %d modifier %u\n", slot, mod);
 }
 }
 
@@ -979,7 +980,7 @@ void DD_ItemsSendStarter()
 	if (!weapon || !weapon->IsDescendantOf(NAME_Weapon) || !player || !player->mo)
 	{
 		SendDoomItem(DFB_KIND_STARTER, 0, 0, "");
-		Printf(PRINT_LOG, "doomitems: starter: no pistol class is loaded\n");
+		DD_DebugPrintf("doomitems: starter: no pistol class is loaded\n");
 		return;
 	}
 	FString pickup = FStringf("%sPickup", weapon->TypeName.GetChars());	// As DoomerfallGuns.zs PickupFor names a held gun.
@@ -1000,7 +1001,7 @@ void DD_ItemsSendStarter()
 	// started, so what the player holds now is still the class's start amount.
 	if (kind >= 0 && !listed)
 		if (AActor *inv = player->mo->FindInventory(FName(AmmoClasses[kind]))) amount = std::max(0, inv->IntVar(NAME_Amount));
-	Printf(PRINT_LOG, "doomitems: starter %s (slot %d), class %s starts with %d %s%s\n", pickup.GetChars(), slot,
+	DD_DebugPrintf("doomitems: starter %s (slot %d), class %s starts with %d %s%s\n", pickup.GetChars(), slot,
 		player->mo->GetClass()->TypeName.GetChars(), amount, kind >= 0 ? AmmoClasses[kind] : "no reserve ammo", listed ? "" : " (none listed)");
 	SendDoomItem(DFB_KIND_STARTER, uint32_t(slot & 0xff) | uint32_t(kind + 1) << 8, uint32_t(amount), pickup.GetChars());
 }
@@ -1150,7 +1151,7 @@ bool DD_ItemsNetEvent(dfb_session *session, const char *name)
 		if (useRules && session)
 		{
 			SendDoomItem(DFB_KIND_AMMO_CHANGE, 0, 0, "");
-			Printf(PRINT_LOG, "doomitems: change ammo key\n");
+			DD_DebugPrintf("doomitems: change ammo key\n");
 		}
 		return true;
 	}
@@ -1165,7 +1166,7 @@ bool DD_ItemsNetEvent(dfb_session *session, const char *name)
 			if (*end == ':')
 			{
 				SendDoomItem(DFB_KIND_AMMO_TAKE, tier, rounds, end + 1);
-				Printf(PRINT_LOG, "doomitems: ammo take tier %u x%u %s\n", tier, rounds, end + 1);
+				DD_DebugPrintf("doomitems: ammo take tier %u x%u %s\n", tier, rounds, end + 1);
 			}
 		}
 		return true;
@@ -1194,7 +1195,7 @@ bool DD_ItemsNetEvent(dfb_session *session, const char *name)
 			const uint32_t status = uint32_t(strtoul(end + 1, &end, 10));
 			if (*end != ':') break;
 			SendDoomItem(k.kind, request, status, end + 1);
-			if (k.kind != DFB_KIND_GUN_STATE) Printf(PRINT_LOG, "doomitems: gun %s%u status %u %s\n", k.word, request, status, end + 1);
+			if (k.kind != DFB_KIND_GUN_STATE) DD_DebugPrintf("doomitems: gun %s%u status %u %s\n", k.word, request, status, end + 1);
 			break;
 		}
 		return true;

@@ -455,5 +455,5 @@ void DD_WeatherTick(FLevelLocals *Level)
 
 CCMD(dd_sky)
 {
-	if (argv.argc() < 2 || !DD_WeatherText(argv[1])) Printf("usage: dd_sky \"sky <index> <frame> <stars> <night> <ambient> <weather> <loop>\" or \"amb <clip>\"\n");
+	if (argv.argc() < 2 || !DD_WeatherText(argv[1])) DD_DebugPrintf("usage: dd_sky \"sky <index> <frame> <stars> <night> <ambient> <weather> <loop>\" or \"amb <clip>\"\n");
 }

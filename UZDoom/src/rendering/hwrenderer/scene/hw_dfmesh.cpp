@@ -281,7 +281,7 @@ bool DFMesh_WindowText(const char *text)
 
 CCMD(dfmesh_windows)	// the same line by hand, for runs without Daggerfall: dfmesh_windows "windows 204 146 45"
 {
-	if (argv.argc() < 2 || !DFMesh_WindowText(argv[1])) Printf("usage: dfmesh_windows \"windows <r> <g> <b>\"\n");
+	if (argv.argc() < 2 || !DFMesh_WindowText(argv[1])) DD_DebugPrintf("usage: dfmesh_windows \"windows <r> <g> <b>\"\n");
 }
 
 void DFMesh_Draw(FRenderState &state)
@@ -392,7 +392,7 @@ CCMD(dfmesh_pressf1)
 
 CCMD(dfmesh_status)
 {
-	Printf("DFSTATUS map=%s layer=%d view=%d menu=%d time=%d\n", primaryLevel->MapName.GetChars(), Active(primaryLevel), (int)*dfmesh_view, menuactive != MENU_Off, primaryLevel->maptime);
+	DD_DebugPrintf("DFSTATUS map=%s layer=%d view=%d menu=%d time=%d\n", primaryLevel->MapName.GetChars(), Active(primaryLevel), (int)*dfmesh_view, menuactive != MENU_Off, primaryLevel->maptime);
 }
 
 // dfmesh_bench 1 starts recording frame intervals. dfmesh_bench 0 stops and prints them.
@@ -409,10 +409,10 @@ CCMD(dfmesh_bench)
 		return;
 	}
 	benchOn = false;
-	if (benchFrames.empty()) { Printf("DFBENCH no frames\n"); return; }
+	if (benchFrames.empty()) { DD_DebugPrintf("DFBENCH no frames\n"); return; }
 	std::sort(benchFrames.begin(), benchFrames.end());
 	size_t n = benchFrames.size();
-	Printf("DFBENCH view=%s frames=%zu median=%.2f p95=%.2f worst=%.2f triangles=%d submitted_min=%d submitted_max=%d batches=%zu res=%dx%d\n",
+	DD_DebugPrintf("DFBENCH view=%s frames=%zu median=%.2f p95=%.2f worst=%.2f triangles=%d submitted_min=%d submitted_max=%d batches=%zu res=%dx%d\n",
 		dfmesh_view ? "mesh" : "collider", n, benchFrames[n / 2], benchFrames[std::min(n - 1, n * 95 / 100)], benchFrames[n - 1],
 		dfmesh_view ? triangles : 0, dfmesh_view ? benchMinTriangles : 0, benchMaxTriangles, dfmesh_view ? batches.size() : 0, screen->GetWidth(), screen->GetHeight());
 }

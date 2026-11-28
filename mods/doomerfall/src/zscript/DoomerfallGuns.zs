@@ -138,7 +138,7 @@ class DoomerfallGuns : EventHandler
 			let inv = pickup.GiveInventoryType(c);
 			if (inv) inv.Amount = amounts[j];
 		}
-		Console.Printf("dfg drop: %s as %s carrying %d state lines%s", cls, spawnName, names.Size(), held ? " (from Doom's hands)" : "");
+		DDLog.Debug(String.Format("dfg drop: %s as %s carrying %d state lines%s", cls, spawnName, names.Size(), held ? " (from Doom's hands)" : ""));
 		Tell("dropped", request, Taken, spawnName);
 	}
 
