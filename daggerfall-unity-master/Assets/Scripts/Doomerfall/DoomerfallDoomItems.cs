@@ -240,7 +240,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         uint takeStateRequest;
         uint takeIdRequest;
         ulong takeId;
-        string testFolder; // -dfdoomitemstest FOLDER: writes each inventory picture there and uses a taken RLBlurSphere at once.
+        string testFolder; // -dfdoomitemstest FOLDER: writes each inventory picture there and uses a taken RLBlurSphere or gizmo kit at once.
         DoomerfallDoomItem testUse;
         string artClass;
         float artDeadline;
@@ -410,7 +410,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     taken.GunState = string.Join(";", takeState.ToArray()); // A DRLA modded pickup's mods.
                 player.Items.AddItem(taken);
                 RequestArt(cls);
-                if (testFolder != null && cls == "RLBlurSphere")
+                if (testFolder != null && (cls == "RLBlurSphere" || cls.StartsWith("DoomerfallGizmo")))
                     testUse = taken;
             }
             takeState.Clear();

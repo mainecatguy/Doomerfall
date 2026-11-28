@@ -1,0 +1,226 @@
+version "4.10"
+
+// DRLA X gizmos on Daggerfall maps (gizmos 01). This pk3 is loaded only in bridged games with DRLA and DRLA X.
+//
+// - DRLA X's own gizmo spawner (Gizmos.zscript, a random machine every 2 to 3 map loads) never runs on a Daggerfall map:
+//   it would tie the world to the player's load history (gamedesign/decisions/20261127-triage-q07-drlax-gizmos.md).
+// - Instead the dungeon converter places seeded gizmo kits among its pickups (PickupExport.cs, DoomerfallPickups.zs),
+//   and Daggerfall puts seeded kits in treasure piles (DoomerfallGizmos.cs). A kit is a Doom item: Use takes it into
+//   Daggerfall's inventory like any other, and a taken map kit stays gone through Daggerfall's location record.
+// - Using the kit in Daggerfall's inventory hands it to Doom (dd_items.cpp UseFromDaggerfall), which deploys it: a
+//   DoomerfallGizmoAnchor, an invisible loose item that the location record keeps where it was put, raises the real
+//   DRLA X machine there on every visit. A machine that has done its job is recorded (anchor amount 2) and comes back as
+//   a husk that does nothing, so leaving and coming back never makes it new again.
+//
+// Gizmos left out, and why (work/notes/20261128-080138.md): the Dimensional Box (stores items in a setting shared by
+// every save), the Familiar Deployer (needs familiars unlocked in earlier games), the Demon Statue (progress kept across
+// games), and DRLA X's quest objects (Arms Appraiser, Battery Platform: Daggerfall has the quests).
+
+class DoomerfallGizmoEvents : EventHandler
+{
+	override void WorldThingSpawned(WorldEvent e)
+	{
+		if (e.Thing && e.Thing.GetClassName() == 'DRLAX_GizmoSpawner' && Actor.DD_OnDaggerfallMap()) e.Thing.Destroy();
+	}
+}
+
+// A packed gizmo. Taken with Use like other Doom items; touching it (Daggerfall's inventory using it) deploys it.
+class DoomerfallGizmoKit : Inventory abstract
+{
+	meta class<DoomerfallGizmoAnchor> anchorClass;
+	property Anchor: anchorClass;
+
+	Default
+	{
+		+INVENTORY.QUIET
+		Inventory.MaxAmount 1;
+		Radius 12;
+		Height 16;
+	}
+
+	override bool TryPickup(in out Actor toucher)
+	{
+		if (!toucher || !toucher.player || !anchorClass) return false;
+		let d = GetDefaultByType(anchorClass);
+		class<Actor> dev = d.deviceClass;
+		if (!dev) return false;
+		// In front of the player, or at the player's feet where that spot is in a wall or out of sight.
+		let a = DoomerfallGizmoAnchor(Spawn(anchorClass, toucher.Vec3Angle(48, toucher.angle), NO_REPLACE));
+		if (!a) return false;
+		if (!a.TestMobjLocation() || !toucher.CheckSight(a, SF_IGNOREVISIBILITY)) a.SetOrigin(toucher.Pos, false);
+		a.SetZ(a.floorz);
+		a.angle = toucher.angle + 180;
+		Console.Printf("You set down the %s.", GetTag());
+		GoAwayAndDie();
+		return true;
+	}
+}
+
+// Where a deployed gizmo stands. A loose, untakeable, invisible item, so Daggerfall's location record keeps it.
+class DoomerfallGizmoAnchor : Inventory abstract
+{
+	meta String deviceClass;
+	meta Name spentLabel; // 'None': never spent
+	meta int spentFrame;
+	property Device: deviceClass, spentLabel, spentFrame;
+
+	Actor device;
+	bool sawActive;
+
+	Default
+	{
+		-SPECIAL
+		+NOGRAVITY
+		+NOTONAUTOMAP
+		+INVENTORY.UNTOSSABLE
+		Inventory.MaxAmount 2;
+		Radius 16;
+		Height 16;
+		RenderStyle "None";
+	}
+
+	States
+	{
+	Spawn:
+		TNT1 A -1;
+		Stop;
+	}
+
+	override void Tick()
+	{
+		Super.Tick();
+		if (Owner || bDestroyed) return;
+		if (!device)
+		{
+			// The first tick after a deploy or a restore (the record sets the amount after spawning).
+			if (Amount >= 2) device = Spawn("DoomerfallGizmoHusk", Pos, NO_REPLACE);
+			else device = Spawn(deviceClass, Pos, NO_REPLACE);
+			if (!device) { Destroy(); return; }
+			device.angle = angle;
+			if (Amount >= 2) DoomerfallGizmoHusk(device).Look(self);
+			return;
+		}
+		if (Amount < 2 && Spent()) Amount = 2;
+		if (Amount < 2) HandOver();
+	}
+
+	override void OnDestroy()
+	{
+		if (device) device.Destroy();
+		Super.OnDestroy();
+	}
+
+	// The machine has done its job: it reached its spent state (or, for the Tome, finished a summoning).
+	bool Spent()
+	{
+		if (spentLabel == 'None') return false;
+		if (spentLabel == 'Active')
+		{
+			bool active = device.InStateSequence(device.CurState, device.FindState("Active"));
+			if (active) sawActive = true;
+			return sawActive && !active;
+		}
+		State s = spentLabel == 'Death' ? device.FindState("Death") : null; // the only other label
+		return s != null && device.InStateSequence(device.CurState, s);
+	}
+
+	// DRLA X machines take only items the player threw (its own drop sets master). Doom's drops are blocked in bridged
+	// games, so items arrive from Daggerfall's inventory window (DoomerfallGuns.zs Drop) without a master: give a fresh
+	// one landing at this machine the player as master, so the machine sees it.
+	void HandOver()
+	{
+		if (consoleplayer < 0 || !players[consoleplayer].mo) return;
+		let it = BlockThingsIterator.Create(device, 48);
+		while (it.Next())
+		{
+			let i = Inventory(it.thing);
+			if (i && !i.Owner && !i.master && i.bDropped && i.GetAge() < 35 && i != self) i.master = players[consoleplayer].mo;
+		}
+	}
+}
+
+// A spent machine: its last look, and Use says it is done.
+class DoomerfallGizmoHusk : Actor
+{
+	Default
+	{
+		+NOTIMEFREEZE
+		+NOTELEPORT
+		+DONTSPLASH
+		Radius 16;
+		Height 32;
+	}
+
+	States
+	{
+	Spawn:
+		TNT1 A -1;
+		Stop;
+	}
+
+	void Look(DoomerfallGizmoAnchor a)
+	{
+		class<Actor> dev = a.deviceClass;
+		sprite = GetSpriteIndex('GIZM');
+		frame = a.spentFrame;
+		if (dev) Scale = GetDefaultByType(dev).Scale;
+	}
+
+	override bool Used(Actor user)
+	{
+		if (user) user.A_Print("This device is no longer usable.", 5);
+		return true;
+	}
+}
+
+// The kits and their anchors. Frames are DRLA X's GIZM sprite letters (A = 0).
+class DoomerfallGizmoFabricator : DoomerfallGizmoKit
+{
+	Default { Tag "Weapon Fabricator"; DoomerfallGizmoKit.Anchor "DoomerfallGizmoFabricatorAnchor"; Scale 0.7; }
+	States { Spawn: GIZM J -1; Stop; }
+}
+class DoomerfallGizmoFabricatorAnchor : DoomerfallGizmoAnchor
+{
+	Default { Tag "Weapon Fabricator"; DoomerfallGizmoAnchor.Device "DRLAX_WeaponRecycler", "Death", 9; }
+}
+
+class DoomerfallGizmoReviser : DoomerfallGizmoKit
+{
+	Default { Tag "Mod Pack Reviser"; DoomerfallGizmoKit.Anchor "DoomerfallGizmoReviserAnchor"; Scale 0.8; }
+	States { Spawn: GIZM G -1; Stop; }
+}
+class DoomerfallGizmoReviserAnchor : DoomerfallGizmoAnchor
+{
+	Default { Tag "Mod Pack Reviser"; DoomerfallGizmoAnchor.Device "DRLAX_ModReviser", "Death", 2; }
+}
+
+class DoomerfallGizmoExtractor : DoomerfallGizmoKit
+{
+	Default { Tag "Mod Extractor"; DoomerfallGizmoKit.Anchor "DoomerfallGizmoExtractorAnchor"; Scale 0.7; }
+	States { Spawn: GIZM X -1; Stop; }
+}
+class DoomerfallGizmoExtractorAnchor : DoomerfallGizmoAnchor
+{
+	Default { Tag "Mod Extractor"; DoomerfallGizmoAnchor.Device "DRLAX_ModExtractor", "Death", 25; }
+}
+
+class DoomerfallGizmoTome : DoomerfallGizmoKit
+{
+	Default { Tag "Tome of Sins"; DoomerfallGizmoKit.Anchor "DoomerfallGizmoTomeAnchor"; Scale 0.6; }
+	States { Spawn: GIZM O -1; Stop; }
+}
+class DoomerfallGizmoTomeAnchor : DoomerfallGizmoAnchor
+{
+	Default { Tag "Tome of Sins"; DoomerfallGizmoAnchor.Device "DRLAX_TomeOfSinsObject", "Active", 14; }
+}
+
+class DoomerfallGizmoShrine : DoomerfallGizmoKit
+{
+	Default { Tag "Skull Shrine"; DoomerfallGizmoKit.Anchor "DoomerfallGizmoShrineAnchor"; Scale 0.5; }
+	States { Spawn: GIZM N -1; Stop; }
+}
+// The shrine's progress is DRLA X's own (its quest manager, across the session), so it never needs a spent state here.
+class DoomerfallGizmoShrineAnchor : DoomerfallGizmoAnchor
+{
+	Default { Tag "Skull Shrine"; DoomerfallGizmoAnchor.Device "DRLAX_SkullShrineObject", "None", 13; }
+}
