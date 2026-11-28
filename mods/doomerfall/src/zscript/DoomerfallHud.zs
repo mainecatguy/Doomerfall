@@ -1,0 +1,201 @@
+// The Doomerfall HUD (card hud, owner 2026-11-28). It replaces Doom's and DRLA's status bar on a generated Daggerfall
+// map in a bridge session (the engine decides: dd_faces.cpp, Actor.DD_HudState, which also gives the view the whole
+// screen and sends Doom's messages to the notification area, Doomerfall.zs). Elsewhere Doom keeps its own HUD.
+// Every number below is a pixel of a 1920x1080 screen and scales with the screen's height. The left group keeps its
+// distance from the left edge, the right group from the right edge, and the compass and notifications stay centred.
+// Bottom centre (x 458-1294) is left free for the hotkeys (card hud 02). It does not depend on the screen size key.
+// Daggerfall owns every value shown except the weapon and its live ammo; the portrait, escort faces and compass strip are
+// its pictures (DoomerfallFaces.cs, DoomerfallHudArt.cs).
+class DoomerfallHud : StaticEventHandler
+{
+	const LEFT = 0;
+	const CENTRE = 1;
+	const RIGHT = 2;
+	const COMPASS_TURN = 258; // Pixels of Daggerfall's compass strip in one full turn (HUDCompass.cs); the rest wraps.
+
+	// The rectangles drawn this frame, kept only while something reads them (DoomerfallHudTest.zs).
+	ui bool keepRects;
+	ui Array<String> rects;
+
+	ui static double Unit() { return Screen.GetHeight() / 1080.0; }
+
+	// A design x as a screen x, kept to the left edge, the centre, or the right edge.
+	ui static double AtX(double x, int anchor)
+	{
+		if (anchor == LEFT) return x * Unit();
+		if (anchor == CENTRE) return Screen.GetWidth() / 2.0 + (x - 960) * Unit();
+		return Screen.GetWidth() - (1920 - x) * Unit();
+	}
+
+	// Whole steps keep the pixel font crisp: 3 at 1080 lines, 6 at 2160.
+	ui static int FontScale() { return max(1, int(Unit() * 3 + 0.5)); }
+
+	ui static void Mark(String what, double x, double y, double w, double h)
+	{
+		let hud = DoomerfallHud(StaticEventHandler.Find("DoomerfallHud"));
+		if (hud && hud.keepRects) hud.rects.Push(String.Format("%s %d %d %d %d", what, int(x + 0.5), int(y + 0.5), int(w + 0.5), int(h + 0.5)));
+	}
+
+	// The see-through backing under everything shown.
+	ui static void Backing(double x, double y, double w, double h)
+	{
+		Screen.Dim("000000", 0.4, int(x), int(y), int(ceil(w)), int(ceil(h)));
+	}
+
+	// One line of text, vertically centred on y, from left edge x (or ending at x), shrunk only if wider than maxWidth.
+	ui void Label(String what, String text, double x, double y, double maxWidth, bool rightAligned, int colour)
+	{
+		double s = FontScale(), pad = 3 * Unit();
+		double w = SmallFont.StringWidth(text);
+		if (w * s > maxWidth - pad * 2) s = (maxWidth - pad * 2) / w;
+		w *= s;
+		double h = SmallFont.GetHeight() * s;
+		if (rightAligned) x -= w + pad * 2;
+		Backing(x, y - h / 2 - pad, w + pad * 2, h + pad * 2);
+		Screen.DrawText(SmallFont, colour, x + pad, y - h / 2, text, DTA_ScaleX, s, DTA_ScaleY, s);
+		Mark(what, x, y - h / 2 - pad, w + pad * 2, h + pad * 2);
+	}
+
+	// A picture as large as its design box allows, with its proportions, centred in the box, drawn without smoothing.
+	ui void Picture(String what, TextureID tex, double x, double y, double w, double h, int anchor)
+	{
+		if (!tex.IsValid()) return;
+		Vector2 size = TexMan.GetScaledSize(tex);
+		if (size.x <= 0 || size.y <= 0) return;
+		double bx = AtX(x, anchor), by = y * Unit(), bw = w * Unit(), bh = h * Unit();
+		double s = min(bw / size.x, bh / size.y);
+		double dw = size.x * s, dh = size.y * s;
+		double dx = bx + (bw - dw) / 2, dy = by + (bh - dh) / 2;
+		Backing(dx, dy, dw, dh);
+		Screen.DrawTexture(tex, false, dx, dy, DTA_DestWidthF, dw, DTA_DestHeightF, dh, DTA_LeftOffset, 0, DTA_TopOffset, 0,
+			DTA_Filtering, false);
+		Mark(what, dx, dy, dw, dh);
+	}
+
+	ui static TextureID Art(String texture) { return TexMan.CheckForTexture(texture, TexMan.Type_Override); }
+
+	override void RenderOverlay(RenderEvent e)
+	{
+		if (automapactive || consoleplayer < 0 || Actor.DD_HudState() != 1) return;
+		let p = players[consoleplayer];
+		if (p.mo == null || p.camera != p.mo) return;
+		DrawFaces();
+		DrawCompass(p.mo.angle);
+		Picture("portrait", Art("DDHUDPortrait"), 8, 912, 120, 160, LEFT);
+		DrawVitals(p);
+		if (p.health > 0) DrawWeapon(p);
+	}
+
+	// Escorted and rescued quest people, stacked down from the top left corner.
+	ui void DrawFaces()
+	{
+		int count = Actor.DD_HudFaces();
+		for (int i = 0; i < count; i++)
+			Picture(String.Format("face%d", i + 1), Art(String.Format("DoomerfallFace%d", i + 1)), 8, 8 + i * 128, 156, 120, LEFT);
+	}
+
+	// Daggerfall's compass strip around the player's heading. Doom's angle turns into Daggerfall's yaw as
+	// DoomerfallPositionSync turns it (90 - angle).
+	ui void DrawCompass(double angle)
+	{
+		TextureID strip = Art("DDHUDCompass");
+		if (!strip.IsValid()) return;
+		Vector2 size = TexMan.GetScaledSize(strip);
+		if (size.x < COMPASS_TURN || size.y <= 0) return;
+		double x = AtX(666, CENTRE), y = 4 * Unit(), w = 588 * Unit(), h = 56 * Unit();
+		double s = h / size.y;
+		double heading = (90 - angle) % 360;
+		if (heading < 0) heading += 360;
+		// Daggerfall shows 64 strip pixels from heading / 360 * COMPASS_TURN, so their middle is 32 further on.
+		double first = (heading / 360 * COMPASS_TURN + 32 - w / s / 2) % COMPASS_TURN;
+		if (first < 0) first += COMPASS_TURN;
+		Backing(x, y, w, h);
+		for (double at = x - first * s; at < x + w; at += COMPASS_TURN * s)
+		{
+			// One turn of the strip, cut to the box.
+			int left = int(max(at, x)), right = int(ceil(min(at + COMPASS_TURN * s, x + w)));
+			if (right <= left) continue;
+			Screen.SetClipRect(left, int(y), right - left, int(ceil(h)));
+			Screen.DrawTexture(strip, false, at, y, DTA_DestWidthF, size.x * s, DTA_DestHeightF, h, DTA_LeftOffset, 0,
+				DTA_TopOffset, 0, DTA_Filtering, false);
+		}
+		Screen.ClearClipRect();
+		Screen.Dim("FFFFFF", 0.8, int(x + w / 2 - Unit()), int(y + h - 10 * Unit()), max(1, int(2 * Unit())), int(10 * Unit())); // Heading mark
+		Mark("compass", x, y, w, h);
+	}
+
+	// Left to right and top to bottom: HP, stamina (Daggerfall's fatigue, 64 per point), magicka.
+	ui void DrawVitals(PlayerInfo p)
+	{
+		int now[3], most[3];
+		now[0] = max(0, p.health);
+		most[0] = p.mo.GetMaxHealth();
+		now[1] = Actor.DD_SheetValue(4) / 64; // DFB_SHEET_FATIGUE_CURRENT, MAX, MAGICKA_CURRENT, MAX
+		most[1] = Actor.DD_SheetValue(5) / 64;
+		now[2] = Actor.DD_SheetValue(6);
+		most[2] = Actor.DD_SheetValue(7);
+		static const String Names[] = { "HP", "ST", "MP" };
+		static const String Bars[] = { "barHP", "barST", "barMP" };
+		static const String Texts[] = { "textHP", "textST", "textMP" };
+		for (int i = 0; i < 3; i++)
+		{
+			double x = AtX(140 + i * 64, LEFT), y = 906 * Unit(), w = 48 * Unit(), h = 162 * Unit();
+			double full = most[i] > 0 ? clamp(double(now[i]) / most[i], 0, 1) : 0;
+			Backing(x, y, w, h);
+			int filled = int(h * full + 0.5);
+			Color fill = i == 0 ? Color(255, 192, 32, 32) : i == 1 ? Color(255, 32, 160, 48) : Color(255, 40, 88, 208);
+			if (filled > 0) Screen.Clear(int(x), int(y + h) - filled, int(x + w), int(y + h), fill);
+			Mark(Bars[i], x, y, w, h);
+			Label(Texts[i], String.Format("%s %d", Names[i], now[i]), AtX(328, LEFT), (948 + i * 42) * Unit(), 128 * Unit(), false, Font.CR_WHITE);
+		}
+	}
+
+	// The weapon's pickup picture, found as the engine finds it for Daggerfall's inventory (dd_items.cpp ArtFor): DRLA's
+	// SpawnFrame label first, then the spawn states, else the inventory icon.
+	ui static TextureID WeaponArt(Weapon gun)
+	{
+		for (int i = 0; i < 2; i++)
+		{
+			State st = i == 0 ? gun.FindState("SpawnFrame") : gun.SpawnState;
+			for (int n = 0; st && n < 16; n++, st = st.NextState)
+			{
+				TextureID tex;
+				bool flip;
+				[tex, flip] = st.GetSpriteTexture(0);
+				if (tex.IsValid() && TexMan.GetName(tex).Left(4) != "TNT1") return tex;
+			}
+		}
+		return gun.Icon;
+	}
+
+	ui void DrawWeapon(PlayerInfo p)
+	{
+		let gun = p.ReadyWeapon;
+		if (!gun) return;
+		Picture("weapon", WeaponArt(gun), 1298, 936, 108, 60, RIGHT);
+		Label("weaponName", gun.GetTag(), AtX(1416, RIGHT), 978 * Unit(), 304 * Unit(), false, Font.CR_GOLD);
+		if (!gun.Ammo1) return; // Fists and melee: no ammo icon, name or numbers.
+
+		// A gun with a magazine draws on its own ammo class and reloads from a reserve (DRLA); any other on a reserve.
+		bool magazine = gun.Ammo2 && !DoomerfallAmmoTiers.IsReserve(gun.AmmoType1) && DoomerfallAmmoTiers.IsReserve(gun.AmmoType2);
+		Inventory pool = magazine ? Inventory(gun.Ammo2) : Inventory(gun.Ammo1);
+		class<Inventory> kind = magazine ? gun.AmmoType2 : gun.AmmoType1;
+
+		// The loaded tier's tinted picture (TEXTURES.ammoicons) and name when Daggerfall's last answer is for this
+		// weapon's kind of ammo, else the reserve's own.
+		let tiers = DoomerfallAmmoTiers.Get();
+		TextureID icon = pool.Icon;
+		String ammoName = pool.GetTag();
+		if (tiers && tiers.loadedTier >= 0 && DoomerfallAmmoTiers.KindOf(kind) == tiers.loadedType)
+		{
+			static const String Letters[] = { "C", "S", "R", "E" };
+			icon = TexMan.CheckForTexture(String.Format("DFAI%s%d", Letters[tiers.loadedType], tiers.loadedTier), TexMan.Type_Any);
+			ammoName = tiers.loadedName;
+		}
+		Picture("ammoIcon5", icon, 1314, 1000, 92, 62, RIGHT);
+		Label("ammoName", ammoName, AtX(1416, RIGHT), 1024 * Unit(), 304 * Unit(), false, Font.CR_GOLD);
+		if (magazine) Label("magazine", String.Format("%d", gun.Ammo1.Amount), AtX(1823, RIGHT), 978 * Unit(), 100 * Unit(), true, Font.CR_WHITE);
+		Label("pool", String.Format("%d", pool.Amount), AtX(1823, RIGHT), 1024 * Unit(), 100 * Unit(), true, Font.CR_WHITE);
+		Picture("ammoIcon4", icon, 1844, 970, 64, 64, RIGHT);
+	}
+}

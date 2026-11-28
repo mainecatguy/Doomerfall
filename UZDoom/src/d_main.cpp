@@ -385,7 +385,7 @@ bool DD_BridgeHoldFrame(); // Doomerfall
 void DD_BridgeDrawLoading(); // Doomerfall
 void DD_BridgeDrawUi(); // Doomerfall
 bool DD_BridgeUiActive(); // Doomerfall
-void DD_FacesDraw(); // Doomerfall
+bool DD_HudReplaces(); // Doomerfall (dd_faces.cpp)
 void DD_FindNpcDraw(); // Doomerfall
 
 // EXTERNAL DATA DECLARATIONS ----------------------------------------------
@@ -1388,7 +1388,14 @@ void D_Display ()
 			{
 				StatusBar->RefreshViewBorder ();
 			}
-			if (hud_althud && viewheight == SCREENHEIGHT && screenblocks > 10)
+			if (DD_HudReplaces())
+			{
+				// Doomerfall's HUD (the mod) replaces the status bar at every screen size; the crosshair stays.
+				StatusBar->DrawBottomStuff (HUD_Fullscreen);
+				if (players[consoleplayer].camera && players[consoleplayer].camera->player && !automapactive) StatusBar->DrawCrosshair(vp.TicFrac);
+				StatusBar->DrawTopStuff (HUD_Fullscreen);
+			}
+			else if (hud_althud && viewheight == SCREENHEIGHT && screenblocks > 10)
 			{
 				StatusBar->DrawBottomStuff (HUD_AltHud);
 				if (DrawFSHUD || automapactive) StatusBar->DrawAltHUD();
@@ -1412,7 +1419,6 @@ void D_Display ()
 				StatusBar->CallDraw (HUD_StatusBar, vp.TicFrac);
 				StatusBar->DrawTopStuff (HUD_StatusBar);
 			}
-			DD_FacesDraw(); // Doomerfall: quest follower faces, none outside a bridge session
 			DD_FindNpcDraw(); // Doomerfall: debug find-NPC marker (dd_findnpc.cpp), none without one
 			//stb.Unclock();
 			//Printf("Stbar = %f\n", stb.TimeMS());

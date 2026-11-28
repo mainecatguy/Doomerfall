@@ -93,7 +93,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         // The texture's own pixels when they can be read at full size, else a copy drawn through the GPU (mods may
         // replace a portrait with an unreadable or larger texture).
-        static Color32[] Pixels(Texture2D texture, int w, int h)
+        internal static Color32[] Pixels(Texture2D texture, int w, int h)
         {
             if (texture.isReadable && w == texture.width && h == texture.height)
             {

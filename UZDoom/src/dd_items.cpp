@@ -913,6 +913,8 @@ bool DD_ItemsEvent(const dfb_event &e)
 	}
 }
 
+bool DD_ItemsRules() { return useRules; }
+
 // Runs each frame, after Doom has published where the player is.
 void DD_ItemsFrame(dfb_session *session, uint32_t context, bool inSpace, int32_t target)
 {

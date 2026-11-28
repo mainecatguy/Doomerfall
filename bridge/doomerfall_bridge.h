@@ -333,6 +333,27 @@ extern "C" {
    changes, and Doom only reads it. Each group is indexed in Daggerfall's own enum order. "Base" excludes active
    effects and "live" includes them. While VALID is 0 every other value except FORMAT and EPOCH is zero. EPOCH
    changes whenever the character may have been replaced, so a reader must drop anything it derived from an older one. */
+/* Pictures of Daggerfall's that Doom's HUD draws (card hud). Daggerfall writes this bulk slot when they change. Layout:
+   one dfb_hud_art, then for each picture one dfb_hud_picture followed by width * height BGRA pixels, top row first. */
+#define DFB_HUD_ART_SLOT 2u
+#define DFB_HUD_ART_FORMAT_VERSION 1u
+#define DFB_HUD_ART_PORTRAIT 0u /* the character's head, as Daggerfall's large HUD shows it */
+#define DFB_HUD_ART_COMPASS  1u /* COMPASS.IMG */
+#define DFB_HUD_PORTRAIT_MAX_SIDE 96u
+
+typedef struct dfb_hud_art
+{
+	uint32_t format;      /* DFB_HUD_ART_FORMAT_VERSION */
+	uint32_t count;
+} dfb_hud_art;
+
+typedef struct dfb_hud_picture
+{
+	uint32_t kind;        /* DFB_HUD_ART_* */
+	uint32_t width;
+	uint32_t height;
+} dfb_hud_picture;
+
 /* Quest follower faces (card questfaces). Daggerfall owns the face list of its HUD (EscortingNPCFacePanel: quests'
    "add face" and "drop face", its saves and loads) and rewrites this bulk slot whenever that list changes. Doom keeps no
    faces of its own: it draws exactly what the newest version holds. Layout: one dfb_faces, then for each face one

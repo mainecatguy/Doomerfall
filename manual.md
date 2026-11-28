@@ -2,6 +2,18 @@
 
 What players need to know to play Doomerfall. Started 2026-11-25 with one fact; more will be added.
 
+## The screen (HUD)
+
+- **Top left:** the faces of people you are escorting or have rescued for a quest.
+- **Top centre:** the compass. Under it, every message: Daggerfall's and pickup messages share one place.
+- **Bottom left:** your portrait, three bars (red health, green stamina, blue magicka) and their values, HP, ST and MP.
+- **Bottom right:** your weapon's picture and name, the loaded ammo's name and icon, and the ammo counts. A gun with a
+  magazine shows the rounds in the magazine above the rounds you carry; other guns show just what you carry. Fists and
+  melee weapons show no ammo.
+
+The HUD always looks the same: the screen size keys can shrink the view, but not change the HUD. The crosshair setting
+works as usual. Design target: 1920x1080 and higher.
+
 ## Health
 
 Your maximum HP comes from your Endurance and your level:
@@ -475,9 +487,8 @@ puts its material first, such as Silver Bullets.
 
 **Changing ammo.** The **Change Ammo** control (Options, Customize Controls, Doomerfall Controls) loads the next tier
 you carry for the gun in your hands. The gun reloads with it, and a notice such as "Loading Silver Bullets." shows at
-the top of the screen. The loaded ammo's icon, in its tier's colour, takes the place of the word AMMO in the status
-bar's ammo box (on the fullscreen HUD it is the icon beside your reserve count), so you can always see which ammo is in
-the gun.
+the top of the screen. The HUD shows the loaded ammo's name and its icon, in its tier's colour, so you can always see
+which ammo is in the gun.
 
 Health, ammo and powerups lie around only in dungeons, about one or two per room. Houses, shops and other buildings
 have none: rest to heal. Across all dungeons about 3 in 10 pickups are health, 3 in 10 bullets, a quarter shells, 1 in

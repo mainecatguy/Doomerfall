@@ -864,6 +864,10 @@ class Actor : Thinker native
 	native clearscope static String DD_RuntimeDungeonLump(String name); // [Doomerfall] that dungeon's lump from its cache file, or ""
 	native static bool DD_OnDaggerfallMap(); // [Doomerfall] a generated location, the overworld, or a converted dungeon
 	native clearscope static int DD_SheetSkill(int slot); // [Doomerfall] Daggerfall's live value of a skill (DFCareer.Skills slot), or -1 without a Daggerfall character
+	// [Doomerfall] dd_faces.cpp: whether the mod's HUD replaces Doom's (0 no, 1 drawn, 2 behind a Daggerfall menu), and
+	// how many escort faces Daggerfall shows.
+	native static clearscope int DD_HudState();
+	native static clearscope int DD_HudFaces();
 	native clearscope static int DD_SheetStat(int stat); // [Doomerfall] Daggerfall's live value of an attribute (DFCareer.Stats: 0 Strength, 6 Speed), or -1 without a Daggerfall character
 	native clearscope static int DD_SheetSkillBase(int slot); // [Doomerfall] the same for the permanent (base) value, which perks follow
 	native clearscope static int DD_SheetValue(int index); // [Doomerfall] one DFB_SHEET_* value of Daggerfall's character sheet, or -1 without a Daggerfall character
