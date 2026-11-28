@@ -142,10 +142,10 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 - [Nanomachic Rifle mode](backlog/nanomachic-rifle-mode.md): Rifle in M14 mode; very low priority.
 - [Original weapon skills in Doom](backlog/original-weapon-skills.md): Short Blade, Long Blade, Axe, Blunt, Archery stay; make them work.
 - [Brutal Doom and a melee mod](backlog/brutal-melee-mods.md): Later, after mod compatibility research.
-- [Rifles skill](backlog/rifles-skill.md): New skill for rifles (was Marksmanship); no rifle counts as a pistol (owner, 2026-11-26). Later.
 - [Guns off option](backlog/guns-off-option.md): An option to turn guns off, medieval-themed only (owner, 2026-11-26). Later.
 - [Mod compatibility research](backlog/mod-compatibility-research.md): Specialist reviews history; new mods' weapons work with Daggerfall systems.
 - [Release packaging](backlog/release-packaging.md): One command builds and packages a release, pk3s included. For initial release; card ready.
+- [True attribute bonuses on character creation](backlog/creation-attribute-bonuses.md): Show Doomerfall's real bonuses; undo the temporary hiding. Low priority.
 - [Player installation guide](backlog/player-install-guide.md): Deferred until ready to send to players; card ready.
 - [Player manual](backlog/player-manual.md): Started at `manual.md` with HP; a specialist task decides its full scope.
 - [Final Doom class and difficulty for New Game](backlog/full-daggerfall-new-game-flow.md): Replace the temporary prompt and fixed class.
@@ -180,3 +180,4 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 - [Report triage](backlog/report-triage.md): agent-report questions and oversights are not being triaged (93 files, 318 items); triage them and make it routine.
 - [Horseback riding](backlog/horseback-riding.md): riding a horse or cart changes Doom movement; effects, speeds and mounted combat open.
 - [Non-DRLA gun tiers](backlog/non-drla-gun-tiers.md): shops tier other mods' guns by WeaponValues.txt's inferred tiers for now; re-review whether a real DPS tier is wanted.
+- [HUD powerup timers](backlog/hud-powerup-timers.md): revisit showing powerup timers after the HUD rework

@@ -15,44 +15,52 @@ Merged work is recorded in `CHANGELOG.md`, not here. Items waiting on owner inpu
 
 ## Ready
 
+**BUG FIX ONLY until Wednesday 2026-12-02 (owner, 2026-11-28: "after these lanes complete we are going to bug fix only
+mode. Only critical bug fixes until wednesday when our limits reset").** Start only critical bug cards. Lanes running
+when this was said may finish; do not continue them if they stop short unless they are critical bug fixes. Everything
+else waits.
+
 ### Top priority (owner, 2026-11-28)
 
-- `mapgen` 01 (`work/queue/mapgen/01.opus.shared-map-generator-proposal.md`), approved by the owner, 2026-11-28:
-  research and proposal for one shared generator for towns, dungeon exteriors, interiors and dungeons.
-- `loadprofile` 01 (`work/queue/loadprofile/01.opus.profile-conversion-load-times.md`), approved by the owner,
-  2026-11-28: profile why dungeon and town conversion are slow; worst stages, why, and the offending code blocks.
+- `winterground` 01 (`work/queue/winterground/01.opus.distant-ground-follows-season-and-climate.md`), approved by the
+  owner, 2026-11-28, MAJOR bug: distant ground shows summer grass in winter. Takes the next free lane.
+- `wrongdungeon` 01 (`work/queue/wrongdungeon/01.opus.doom-and-daggerfall-enter-same-dungeon.md`), approved by the
+  owner, 2026-11-28, high priority bug: both games must enter the same dungeon.
+- `interiorload` 01 (`work/queue/interiorload/01.opus.load-a-save-made-inside-a-building.md`), approved by the owner,
+  2026-11-28, high priority bug: loading a save made inside a building must not freeze or stall quests.
+
+
+
+
+
 
 Merging: ask the owner before every merge (owner, 2026-11-28: "talk to me first before merging").
 
 ### Verified, waiting for the next merge
 
-Batches 13-17 merged 2026-11-28 (see CHANGELOG.md; batches 15-17 landed as 7e11cf8d). New lanes start from
-`integration`. Waiting for batch 18:
+Batches 13-18 merged 2026-11-28 (see CHANGELOG.md; batch 18 landed as aed85493). New lanes start from
+`integration`. Waiting:
 
-- `netcommand` 01 (`agent/netcommand-20261128-093130`, built on busyheartbeat): Doom's "Unknown net command" crash after a long
-  frozen save fixed; lands the busyheartbeat work (saves wait out Daggerfall). Verified 2026-11-28. Its test script killed every
-  Daggerfall Unity (crashed the owner's game); fixed in a48bf820.
-- `weaponmods` 01 (`agent/weaponmods-20261128-092715`): weapon mod packs in shops and loot at about 1/25 the rate of guns. Verified
-  2026-11-28; a used, unfitted pack moves to Doom's ownership (question with the PO).
-- `automaticspop` 01 (`agent/automaticspop-20261128-085803`): small explosion graphic on Automatics slow-band hits.
+- `passiveguards` 02 (`agent/passiveguards-20261128-143559`): guards as in Daggerfall (includes the passiveguards 01
+  work). Ran out of budget after the verifier's fixes; most scenarios rerun on the final build. Merge check: rerun
+  door, steal and quest on the final exe.
+- `drlafatigue` 01 (`agent/drlafatigue-20261128-151309`): DRLA punch and kick spend Daggerfall fatigue. Verified
+  2026-11-28.
+- `findnpccontrol` 01 (`agent/findnpccontrol-20261128-145721`): Find NPC as a rebindable control (default N).
   Verified 2026-11-28.
-- `gizmos` 01 (`agent/gizmos-20261128-085547`): DRLA X gizmos at about 2% of Doom pickup spots and in treasure piles.
-  Verified 2026-11-28. Merge check: compare the pile rate with weapon mods' rate once `weaponmods` 01 lands.
-- `interiordoors` 01 (`agent/interiordoors-20261128-064918`): report on whether interior doors exist and can lock.
-  Verified 2026-11-28; its question is with the PO.
-- `ammoprices` 01 (`agent/ammoprices-20261128-065910`): Regular ammo 3x its base reference, higher tiers by the table.
-  Verified 2026-11-28.
-- `luckdrops` 01 (`agent/luckdrops-20261128-064906`): Luck's extra ammo follows the dungeon pickup mix; guard kills
-  roll, seeded per guard. Verified 2026-11-28.
-- `encounters` 09 (`agent/encounters-20261128-073309`): local war rooms rigged like Civil War, asleep until the player
-  opens the door. Verified 2026-11-28 with a paired run.
-- `randomencounters` 01, dungeon part (`agent/randomencounters-20261128-072945`): rest ambushes in dungeons as mook
-  packs at area level (rest_ambush 9/9). The outdoor and reputation-guard parts went to
-  `work/refinement/randomencounters-01.md`. Merge check: the ambush plan takes 0.3-0.45 s on Doom's main thread after
-  rest.
+- `mapgen` 01 (`agent/mapgen-20261128-122232`): shared map generator proposal (report and research flags, default
+  output byte-identical). Before merging, `git rm work/notes/20261128-113243.md` on the branch (it clashes with the
+  loadprofile part-2 report). Its S-step cards need owner approval.
+
+### HUD follow-up and melee (approved by the owner, 2026-11-28)
+
+- `hud` 02 (`work/queue/hud/held/02.opus.hud-hotkey-row.md`), approved by the owner, 2026-11-28, lower priority, after
+  `hud` 01: hotkey row. The owner approves its mockup before anything merges.
 
 ### Skills (rules in `work/backlog/skills-in-doom.md`)
 
+- `perkpopups` 01 (`work/queue/perkpopups/01.opus.perk-popups-in-real-play.md`), approved by the owner, 2026-11-28,
+  medium priority, ahead of other medium items: perk popups and fanfare in real play.
 - `shotgunpush` 01 (`work/queue/shotgunpush/01.opus.shotgun-knockback-by-true-fire-rate.md`), approved by the owner,
   2026-11-27, answered 2026-11-28: knockback about 10/20 ft extra at Shotguns 75/100. Continue from its branch. Medium priority (owner, 2026-11-28),
   unless shotguns turn out broken.
@@ -71,7 +79,7 @@ Batches 13-17 merged 2026-11-28 (see CHANGELOG.md; batches 15-17 landed as 7e11c
   owner, 2026-11-27: interiors take danger and loot from the building's quality (in and outside towns); leather and
   chain split Iron's slot, outside the stock limit.
 - `outdoorguards` 01 (`work/queue/outdoorguards/01.opus.outdoor-guard-bots.md`), approved by the owner, 2026-11-27:
-  crimes outdoors (failed pickpocket, a shot watchman) bring guard bots Doom can see, as indoor guards do.
+  after passiveguards 02 merges: crimes outdoors (failed pickpocket, a shot watchman) bring guard bots Doom can see, as indoor guards do.
 - `questfoes` 01 (`work/queue/questfoes/01.opus.quest-foe-packs.md`), approved by the owner, 2026-11-27: quest foes in
   town buildings and quest ambushes as mook packs.
 

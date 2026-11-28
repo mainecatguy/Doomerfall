@@ -159,7 +159,7 @@ The note taker appends new questions from agent reports here (append only; one i
   - Options: freeze it as a fixed list (a one-line change); keep it computed (as built)
   - Context: Card 01.opus.gun-skill-enchantments.md. Current table: Orcish to Medical, Harpy to Jumping, Giantish to Pistols, Dragonish to Melee, Nymph to Stealth, Daedric to Backstabbing (Fire and Frost Daedra souls), Spriggan to Restoration, Centaurian to Thaumaturgy, Impish to Hand-to-Hand.
   - Possibly answered by gamedesign/decisions/20261127-qa-batch11-owner.md item 3 (spread deterministically; the worker chooses the spread and reports the mapping for review; freezing is not mentioned)
-- [20261128-011359-r2-exteriorcollision, 20261128-011359-r3-exteriorcollision] Arches, bridges, jutting upper floors and roof eaves over open streets have no collision top, so a levitating or climbing player falls through them. Should solid 3D floors in the town maps be pursued, and how much extra town conversion time or map size is acceptable?
+- [20261128-011359-r2-exteriorcollision, 20261128-011359-r3-exteriorcollision] Arches, bridges, jutting upper floors and roof eaves over open streets have no collision top: the collision runs up to the sky, so the top cannot be stepped on and the collision mismatches the visible structure (owner, 2026-11-28: not a fall-through). Should solid 3D floors in the town maps be pursued, and how much extra town conversion time or map size is acceptable?
   - Options: pursue solid 3D floors in every runtime town map; leave it (putting the tops back in the heightfield would block the passages below)
   - Context: Card 02.opus.exterior-metric-on-emitted-map. About 74M square units over the test set, 24% of levitation-reachable walkable tops in the Daggerfall group; the card 01 fix more than doubled this as the price of removing sky walls. 3D floors were not tried. New 4-unit raster figures (see the exterior raster question): set error 0.2485 to 0.1750, invisible-wall area down 91%, missing walkable tops up 3%, lines up 35% (Daggerfall 124k to 168k). About 47% of reached wall area stands more than 4 units out from thin visible walls.
   - Possibly answered by gamedesign/decisions.md:178 (collision nitpicks are not raised unless the player is trapped; may not cover this)
@@ -327,6 +327,55 @@ The note taker appends new questions from agent reports here (append only; one i
   - Options: keep as built (own quality level everywhere); palaces keep the place level; palaces, temples or taverns keep the place level
   - Context: Card 08.opus.interior-quality-danger-and-armor-split. Covers houses, guild halls, temples, taverns, banks, libraries and palaces, in towns and outside them.
   - Possibly answered by gamedesign/decisions/20261127-interior-danger-from-quality-owner.md (decisions.md line 161); see also 20261127-town-buildings-own-quality-owner.md
-- [20261128-113244-r3-shoplevels] The live in-building check could not run because the door-walk test harness is broken. Will you check it by hand, or should fixing the harness go to the backlog first?
+- [20261128-113244-r3-shoplevels, 20261128-120925-r1-shoplevels] The live in-building check could not run because the door-walk test harness is broken. Will you check it by hand, or should fixing the harness go to the backlog first?
   - Options: hand test with review/interior-danger/play.bat (walk into a house; play\buildings.log should show current = danger = the building's level, plus an 'enemy:' line at that level); backlog a harness fix first
   - Context: Card 08.opus.interior-quality-danger-and-armor-split. tools/shop_menu/harness.zs presses Use at the door and no transition follows ('NDFAIL timeout in phase 0'). Builds, E1M1, building level and armor odds checks passed.
+- [20261128-113243, 20261128-113243-r2-mapgen, 20261128-113243-r3-mapgen, 20261128-122232-r1-mapgen, 20261128-122232-r2-mapgen, 20261128-122232-r3-mapgen] Shared map generator: should towns and dungeon exteriors move onto the dungeon span-grid generator, with overhangs as solid 3D floors, and should townoverhangs 01 be closed in its favour?
+  - Options: move them and close townoverhangs 01, or not (no other options given)
+  - Context: work/notes/20261128-113243.md section 4. Card 01.opus.shared-map-generator-proposal.md. Measured on the nine exterior groups: error -71%, missing overhang tops -94%, phantom walls -79%.
+  - Possibly answered in part by gamedesign/decisions.md line 196 (decisions/20261128-collision-shotgun-owner.md: town overhangs get solid 3D floors)
+- [20261128-113243, 20261128-122232-r1-mapgen, 20261128-122232-r2-mapgen, 20261128-122232-r3-mapgen] Load-time budget for moving towns to the shared map generator: how much may a town's conversion time grow, if at all?
+  - Options: for example 'no net growth once the loadprofile lookup fix lands' (it frees about 8 s per town), or a fixed limit such as +2 s for the capital
+  - Context: Card 01.opus.shared-map-generator-proposal.md. The prototype's town collision stage takes 206-348 s for the capital against about 2 s for the raster. It is not optimized yet, and card E2 should recover most of it.
+  - Possibly answered in part by gamedesign/decisions.md line 196 (decisions/20261128-collision-shotgun-owner.md: town 4-unit raster waits on load-time profiling)
+- [20261128-113243] Building interiors currently skip the dungeon ramp, stair and sliver smoothing 'until the owner approves'. Turn it on so one rule set applies everywhere, or keep it off?
+  - Options: turn it on; keep it off
+  - Context: Card 01.opus.shared-map-generator-proposal.md. Measured effect is -0.7% error (never more than 2.5% either way on one building).
+- [20261128-113243, 20261128-113243-r3-mapgen, 20261128-122232-r1-mapgen, 20261128-122232-r2-mapgen, 20261128-122232-r3-mapgen] Shared map generator rollout: switch exteriors one place at a time or all at once, and should the interior upper-floor collision bug be fixed before the exterior work?
+  - Options: one place at a time (smallest first, raster kept as fallback until the capital passes) or all at once after the speed work; fix the interior bug first or not
+  - Context: Card 01.opus.shared-map-generator-proposal.md. The bug is visible to players today: 21% and 43% of reached upper-floor collision is missing in two of seven measured buildings.
+- [20261128-122232-r1-mapgen, 20261128-122232-r2-mapgen, 20261128-122232-r3-mapgen] The shared map generator plan retires the town raster at step S6. Should the town raster speed-up (loadprofile row 2, fix 3 in loadspeed 01) stay in the load-speed work, or be removed or deferred?
+  - Options: keep fix 3 in loadspeed 01 (recommended by the r3 agent, since towns use the raster until then); remove or defer it
+  - Context: Card 01.opus.shared-map-generator-proposal.md, work/notes/20261128-122232.md section 4. The latest report (r3) says fix 3 (city raster speed-up, for raster 4) is included in loadspeed 01; r1 and r2 had asked about leaving it out or deferring loadspeed-03.
+  - Possibly answered in part by gamedesign/decisions.md line 196 (decisions/20261128-collision-shotgun-owner.md: town 4-unit raster waits on load-time profiling)
+- [20261128-121529-r1-findnpccontrol, 20261128-145721-r1-findnpccontrol] The goal card says Find NPC finds only NPCs the player has a quest reason to look for, but the existing code, kept as the goal asked, finds the NPCs active quests name wherever they are, plus anyone in the current town. Should typed searches be narrowed to quest NPCs only, or is quest NPCs plus the current town's people the limit you want?
+  - Options: narrow to quest NPCs only; keep quest NPCs plus the current town's people
+  - Context: Card 01.opus.find-npc-as-a-control. Code commit 71cbc969, notes commit 62737904, work/notes/20261128-121529.md. The control is built (default key N) but the final game tests have not run.
+- [20261128-143559-r1-passiveguards] Passive guards, door bashing: Daggerfall turns all guards hostile when you bash a door in a castle, but Doom has no door bashing, so this trigger is not built. Should a melee hit (fist, chainsaw, melee weapons) on a door count as a bash, and if so should it also roll Daggerfall's chance to force the lock or only alarm the guards?
+  - Options: melee hit counts as a bash and also rolls to force the lock; melee hit counts as a bash and only alarms the guards (trigger currently not built)
+  - Context: Card 02.opus.guards-exactly-as-daggerfall. Daggerfall's force-lock chance is (20 minus the lock value) percent.
+  - Possibly answered by gamedesign/decisions.md lines 203-204 (decisions/20261128-guards-daggerfall-rules-owner.md: guard hostility exactly as Daggerfall; check whether it covers door bashing)
+- [20261128-143559-r2-passiveguards] Town guard bots: Doom's bot search lets a town city watch bot pick another town guard bot as its enemy, although in Daggerfall they are one team. Should town guard bots be stopped from targeting each other?
+  - Options: none given (implied: stop them targeting each other, or leave as is)
+  - Context: Card 02.opus.guards-exactly-as-daggerfall. The agent left the behaviour unchanged.
+  - Possibly answered by gamedesign/decisions.md lines 203-204 (decisions/20261128-guards-daggerfall-rules-owner.md: guard hostility and monster fights exactly the same as Daggerfall)
+- [20261128-143559-r2-passiveguards] Orsinium's orc guards: Doom monsters carry no Daggerfall team, so passive orc guards fight every Doom monster they see, while in Daggerfall orcs would not fight other orcs. Is that fine, or should some Doom monsters count as allies of the orc guards, and if so which?
+  - Options: fine as is; some Doom monsters count as allies (which ones)
+  - Context: Card 02.opus.guards-exactly-as-daggerfall.
+  - Possibly answered by gamedesign/decisions.md lines 203-204 (decisions/20261128-guards-daggerfall-rules-owner.md: monster fights exactly the same as Daggerfall; check how it maps to Doom monsters)
+- [20261128-151309-r1-drlafatigue] DRLA's stamina bar is now hidden, leaving an empty slot in DRLA's HUD frame, and the agent found no live fatigue readout in the bridged Doom view (only the character sheet), so a collapse can come without warning. Should that slot, or somewhere else on the HUD, show Daggerfall fatigue, or stay empty?
+  - Options: show Daggerfall fatigue in the empty slot; show it somewhere else on the HUD; leave it empty
+  - Context: Card 01.opus.melee-uses-daggerfall-fatigue.
+  - Possibly answered by gamedesign/decisions.md lines 198-200 (decisions/20261128-hud-details-owner.md and 20261128-hud-vitals-order-owner.md: HUD vitals include stamina)
+- [20261128-152855-r1-hud] When a Daggerfall popup opens over the game (for example the greeting box on entering a home or shop), Daggerfall's own HUD (small vital bars, compass, mode icon, HUD messages in Daggerfall fonts) shows behind it while the Doomerfall HUD is hidden, as it did before the HUD rework. Should Daggerfall's HUD be hidden behind popups with the Doomerfall HUD staying visible, or is it fine as is?
+  - Options: hide Daggerfall's HUD behind popups and keep the Doomerfall HUD visible; leave as is
+  - Context: Card 01.opus.hud-rework.
+- [20261128-154910-r1-skillperks, 20261128-154910-r2-skillperks] Rifles perks, Gauss Rifle: DRLA's Gauss rail already passes through every enemy at full damage at any Rifles skill, and the build keeps that (no added +1 penetration at 50, no 3/4 falloff at 100). Keep it, or should the Gauss follow the Rifles penetration rules instead (stop at the first enemy below 50, falloff at 100)?
+  - Options: keep as built; follow the Rifles penetration rules
+  - Context: Card 10.opus.rifles-perks. In the test, all four monsters in a row took equal damage.
+- [20261128-154910-r1-skillperks] Rifles perks, Anti-Materiel Rifle: its one shot is six bullets of 100 damage. As built, the +30 flat (skill 25) and the bonus pool apply once per shot on each enemy; is once per shot right?
+  - Options: once per shot (as built); per bullet, which would give +180 flat instead of +30
+  - Context: Card 10.opus.rifles-perks.
+- [20261128-154910-r2-skillperks, 20261128-154910-r3-skillperks] Rifles skill 50 bonus damage ('+100 and up to +100% damage over 2s, but not more than 500 over 2s'): one shot can hit several enemies (overpenetration, the Gauss rail, splash). Is the 500 limit per enemy, as built, or should all enemies hit by one shot share one 500?
+  - Options: per enemy (as built); all enemies hit by one shot share one 500
+  - Context: Card 10.opus.rifles-perks. As built, each enemy hit gets the full bonus for that shot, up to +500 each, so a shot through four enemies can add up to 2000 in total.

@@ -8,6 +8,11 @@ Line format: `- <sheet item or decision file> answered: <card> can continue (<on
 
 ## Pending
 
+- New in todo: skillperks 10, Rifles perks (owner approved 2026-11-28, normal priority).
+## Sent
+
+### 2026-11-28
+
 - Sheet 47 answered: overnight lanes may build UZDoom into their own folder or reuse a recent lane's build ("Sure I guess. Why not?"). Sheet 63: lanes should have their own builds, and the note taker should clean up and delete builds after verification. Sheet 68: "yeah okay we may go to 3 lanes".
 
 - Sheet 65 (parallel perk lanes claim the same character sheet slots): owner says it is a merge problem, so yours to handle at merge, not a question for them ("seems like a merge problem this is the wrong place for this question").
@@ -16,4 +21,5 @@ Line format: `- <sheet item or decision file> answered: <card> can continue (<on
 - Sheet 32 answered (favourite stand-ins): expensive favourite spikes stay.
 - Sheet 67 and 69 (owner leaning yes, to confirm): harness fixes for you: tests reject blank or wrong-size screenshots; perk tests run with god mode or high HP; check the 3 silent UZDoom exits.
 
-## Sent
+- New in todo (owner approved 2026-11-28): hud 01 (HIGH priority, "hud is high priority btw"), drlafatigue 01, hud 02 (lower priority; owner approves its mockup before merge). The owner's mockups work/notes/20261128-hud-mockup*.png are committed on integration.
+

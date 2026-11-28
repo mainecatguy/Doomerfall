@@ -11,7 +11,8 @@
    maps get 35% more lines (124k to 168k). If yes, the door, walk, flight and roof-parity checks must pass before it
    lands.
 2. **Solid 3D floors for overhangs?** Arches, bridges, jutting upper floors and roof eaves over open street have no
-   collision top, so a levitating or climbing player falls through them: about 74M square units, 24% of
+   collision top: the collision there runs up to the sky, so the top can't be stepped on and the collision badly
+   mismatches the visible structure (owner, 2026-11-28: not a fall-through). About 74M square units, 24% of
    levitation-reachable walkable tops in the Daggerfall group. Card 01's sky-wall fix more than doubled this. Putting
    the tops back in the heightfield would block the passages below; the fix is solid 3D floors in every runtime town
    map (more conversion work and map complexity).

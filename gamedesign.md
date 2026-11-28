@@ -55,6 +55,11 @@ The player can be superhumanly powerful, whether as a space marine, a wizard or 
 
 Systems have inputs and outputs, and they are allowed to interact with each other. We generally favor making the game more like the immersive sim genre of games which leans heavily on this concept, and eventually more like an extremely systems-heavy roguelike like Cataclysm Dark Days Ahead if time and interest permits (owner, 2026-11-27).
 
+## Screen resolution (design rule)
+
+The player is assumed to be playing in 1080p or 4K. We support other resolutions, but they may look poor (owner,
+2026-11-28). Design layouts for 1920x1080 or higher.
+
 ## Daggerfall menus look like Daggerfall (design rule)
 
 A Daggerfall menu shown in Doomerfall looks like Daggerfall (fonts, case, painted buttons) and takes texture packs

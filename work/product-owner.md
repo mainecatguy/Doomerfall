@@ -15,13 +15,18 @@ An item moves from backlog to refinement when the owner picks it or brings a new
 owner approves the card: move the card into its lane folder and add a todo line saying "approved by the owner,
 YYYY-MM-DD". Remove the backlog line and file when the item reaches todo.
 
-## Start of a session
+## After each compaction
+
+The product owner is one long-running chat, so there is no fresh session start (owner, 2026-11-28). After each
+compaction, and when first taking the role:
 
 1. Read `AGENTS.md`, this file, `gamedesign.md`, then the `gamedesign/decisions.md` index, in that order.
 2. Read `work/todo.md`, the `work/backlog.md` index, the files in `work/refinement/` (including cards the orchestrator
    sent back), `work/questions.md` with the Q&A sheet it links, and `work/questions-unchecked.md` (filter it first,
    see "Unchecked questions").
-3. Tell the owner briefly what is in refinement and what is waiting on them.
+3. Compare items struck from the Q&A sheet with todo lines and refinement cards still marked waiting; flag any that do
+   not match.
+4. Tell the owner briefly what is in refinement and what is waiting on them.
 
 Open backlog detail files, topic files in `gamedesign/`, `architecture.md` sections and notes only when the item at
 hand needs them. When writing a card on a topic, grep that topic's file so the card cites the real rule.
@@ -48,11 +53,9 @@ hand needs them. When writing a card on a topic, grep that topic's file so the c
   The owner talks to the Manager mostly about failed cards; if it relays an answer for a card in
   refinement, apply it there.
 - **Unchecked questions (owner, 2026-11-27).** The note taker (a Sonnet step at the end of each lane run) appends new
-  design questions to `work/questions-unchecked.md`. You should occasionally check for the file. At the start of each session, or during refinement after responding to the user, run each
+  design questions to `work/questions-unchecked.md`. You should occasionally check for the file. After each compaction, or during refinement after responding to the user, run each
   unchecked item through the `game-designer` (answer, then challenge), strike what the design settles, and move only
   what is still open onto the numbered Q&A sheet. The owner's sheet holds only filtered items.
-- **Start-of-session check.** Compare items struck from the Q&A sheet with todo lines and refinement cards still marked
-  waiting; flag any that do not match. NOTE FROM OWNER: YOU DO NOT HAVE A "start of session", you are a long rolling chat window with compaction; we must update these instructions accordingly. Bring this up w/ me.
 - **Decisions index upkeep (owner, 2026-11-27).** Whoever records an owner answer also folds a lasting rule into the
   right topic file in `gamedesign/` (or `gamedesign.md`) and marks its index line "folded"; folded lines can move to
   `gamedesign/decisions-archive.md`. Index lines carry 1-3 topic tags (`[shops][economy]`). Add index lines by

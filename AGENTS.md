@@ -4,7 +4,7 @@
 
 This software project combines Daggerfall Unity with UZDoom. The design goal is simple: "daggerfall, but oops we replaced all the monsters with slaughter map sized packs from doom, and that ebony mace that dropped got converted to an energy machinegun from the doom roguelike arsenal extended mod, and when NPCs get angry at you they behave like Doom NPCs."
 
-**Current status:** Exploratory, preliminary development.
+**Current status:** Early pre-alpha.
 
 For gameplay work, see `gamedesign.md`. For planned design changes, see `architecture.md`. If you are not working on gameplay or designing a system, it is not necessary to review these files.
 
@@ -35,8 +35,8 @@ These pillars must survive every decision:
 | `work/suspectedoversights.md` | Triaged major oversights outside any agent's task. Managed by the orchestrator and not committed. |
 | `art/` | Original custom art made for Doomerfall, listed in `art/README.md`. Our own work, so it may be committed. |
 | `mods/doomerfall/src/sprites/` | Game-ready copies of the custom art, loaded by the Doomerfall mod. |
-| `GameResources/` | Local copyrighted game data. Never commit it. |
-| `GameMods/` | Local Doom mods. Never commit it. |
+| `GameResources/` | Local copyrighted game data. |
+| `GameMods/` | Local Doom mods. |
 | `GameMods/ExtractedData/` | Extracted DRLA Arsenal, DRLA Monsters, and DRLAX PK3s. Look here to see what is in the mods. Read-only. |
 
 ## Work tracking
@@ -95,7 +95,7 @@ In an overnight run, use the `oversights` status field. Otherwise, use a "Suspec
 - Report uncertainty and failed approaches honestly. A clear negative result is useful.
 - Keep vendored engine changes small and easy to identify.
 - Test hooks in game code are allowed behind a command-line flag, but use them sparingly. Put the test logic in its own file, such as a separate test component or a derived class, and keep the hook in a main class to a line or two, so agents reading that class do not load test code.
-- Never commit game data or files derived from it, including generated maps and textures.
+- Unless told to by the owner, never commit game data or files derived from it, including generated maps and textures. Generally, if game data is bundled with Daggerfall or Doom base wad, assume they will be included as separate resources the game installs, and pull from there.
 - Code changes go to the `integration` branch. Agents never push to or merge into `main`. Only the owner does that.
 - The project owner is one person on a limited budget. Avoid wasteful builds, broad searches, and unnecessary subagents.
 - The owner may be using the computer. Start every program that opens a window (UZDoom, Daggerfall Unity, the launcher, Unity builds, and any test script that starts them) through `python D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py --timeout <seconds> [--cwd <dir>] -- <program> <args>`. It runs the program and everything it starts on a private desktop the owner never sees, where nothing can show a window, take focus, or touch the mouse, and it adds `-noactivate -nosound` for UZDoom and `-dfmute` for Daggerfall Unity. A whole test script may be wrapped the same way. UZDoom pauses in background, so add `+i_pauseinbackground 0 +vid_activeinbackground 1 +vid_lowerinbackground 0`. Start paired games through the launcher with `--minimized`. Use `--user-desktop` only for something that cannot work on a private desktop, and say why in your notes. Minimized frame rates are not necessarily real performance. Routine launches need no checking. `tools/quiet_probe/quiet_probe.py` is only for finding out what reached the owner when something did. Between 2AM and 7AM, consider this rule relaxed.

@@ -24,8 +24,8 @@ This file holds the owner's decisions so far and is the source of truth over the
 
 ## New skills
 
-Melee, Pistols, Shotguns, Automatics, Explosives, Energy Weapons. Rifles is planned but in the backlog
-([rifles skill](rifles-skill.md)).
+Melee, Pistols, Shotguns, Automatics, Explosives, Energy Weapons. Rifles is built; its perks are in todo
+(`work/queue/skillperks/10.opus.rifles-perks.md`).
 
 ### Melee
 Raises close combat and greatly raises damage reduction while a melee weapon is held, to make melee viable. Numbers
@@ -125,7 +125,7 @@ Not designed yet unless noted. Brainstormed perks for many of these are in secti
 - **Languages (Orcish, Harpy, Giantish, Dragonish, Nymph, Daedric, Spriggan, Centaurian, Impish):** removed for now
   (owner, 2026-11-26); their slots hold the new skills (`gamedesign.md`; [revisit languages](revisit-languages.md)).
 - **Critical Strike:** out (owner).
-- **Rifles (new):** backlog ([rifles skill](rifles-skill.md)).
+- **Rifles (new):** built; perks in todo (`skillperks` 10).
 
 ## Perk popups
 In todo: `work/queue/skillcore/02.opus.perk-popup.md`.
