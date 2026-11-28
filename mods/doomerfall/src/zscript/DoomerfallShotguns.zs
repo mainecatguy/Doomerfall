@@ -18,7 +18,8 @@
 //                  (DoomerfallShotgunRates: 1 for the Double Shotgun, more for a gun that truly fires slower, less for
 //                  a faster one). A clear shove staggers (pain state). If the enemy's flight is stopped by a wall it takes up to the rule's slam damage, scaled by
 //                  its speed then over the strongest launch; if it is stopped by another actor, both take up to the
-//                  collision damage the same way. Once per shot each.
+//                  collision damage the same way. Once per shot each. Both are read at the shove's strength from before
+//                  the owner's extra distance (SlamKnock), so the longer slide changes neither: see Fly.
 //
 // Only hits from a Shotguns gun count, by the shared shot tag (DoomerfallShots.zs): a hitscan pellet's puff lands in the
 // tic it is fired, so it is the held gun's; a projectile pellet carries the tag of the gun that fired it.
@@ -37,6 +38,10 @@ class DoomerfallShotguns : StaticEventHandler
 	// Daggerfall unit (40 to a meter), about 9.1 units to a foot. The owner's extra 10 feet at 75 (20 at 100), on top of
 	// Doom's own pellet push, is ~91 (~183) units.
 	const BaseKnock = 8.65;
+	// The shove strength slam and collision damage are measured on: BaseKnock as it was before the owner's 10/20 feet,
+	// which changed the distance only. Wall damage is a separate question, still open with the owner.
+	const SlamKnock = 4.3;
+	const Friction = 0.90625;            // Doom's ground friction: a slide loses (1 - this) x the distance in speed.
 	const RefPellets = 14.;              // A DRLA Double Shotgun blast: the full share.
 	const StaggerSpeed = BaseKnock / 4;  // Shoves at least this fast stagger (a quarter of a full Double Shotgun shove).
 	const MinSpeed = BaseKnock / 32;     // Slower shoves are skipped.
@@ -95,6 +100,13 @@ class DoomerfallShotguns : StaticEventHandler
 	Array<Actor> flyers;
 	Array<Actor> flyShooters;
 	Array<double> flyLastSpeed;
+	Array<double> flySlamSpeed; // How fast it would be going here had the shove been SlamKnock's.
+	Array<double> flyStart;     // That speed at the launch.
+	Array<double> flyExtra;     // What is left of the extra shove in its velocity (friction takes its share each tic).
+	Array<double> flyDirX;      // The launch direction.
+	Array<double> flyDirY;
+	Array<double> flyX;
+	Array<double> flyY;
 	Array<int> flyTics;
 
 	override void WorldThingDamaged(WorldEvent e)
@@ -148,26 +160,47 @@ class DoomerfallShotguns : StaticEventHandler
 		if (gun != lastGun || lastFactor <= 0) { lastGun = gun; lastFactor = DoomerfallShotgunRates.KnockFactor(gun); }
 		double speed = full * share * size * lastFactor;
 		if (speed < MinSpeed) return;
-		victim.Vel.XY += Actor.AngleToVector(shooter.AngleTo(victim), speed);
+		int i = flyers.Find(victim);
+		// What an earlier shot's extra shove still adds to its speed, and this one's: neither counts for wall damage.
+		double residue = i < flyers.Size() ? flyExtra[i] : 0;
+		double added = speed * (1 - SlamKnock / BaseKnock);
+		Vector2 dir = Actor.AngleToVector(shooter.AngleTo(victim), 1);
+		victim.Vel.XY += dir * speed;
+		double slamSpeed = max(0., (victim.Vel.XY - dir * added).Length() - residue);
 		bool stagger = full * share * size >= StaggerSpeed && // as before the knock factor: the factor sets distance only
 !victim.bNoPain && victim.FindState("Pain");
 		if (stagger) victim.SetState(victim.FindState("Pain"));
 		Log(String.Format("knock %s pellets %d share %.3f size %.3f slow %.3f speed %.2f%s", victim.GetClassName(), pellets, share, size, lastFactor, speed, stagger ? " stagger" : ""));
-		int i = flyers.Find(victim);
 		if (i == flyers.Size())
 		{
 			flyers.Push(victim);
 			flyShooters.Push(shooter);
 			flyLastSpeed.Push(0);
+			flySlamSpeed.Push(0);
+			flyStart.Push(0);
+			flyExtra.Push(0);
+			flyDirX.Push(0);
+			flyDirY.Push(0);
+			flyX.Push(0);
+			flyY.Push(0);
 			flyTics.Push(0);
 		}
 		flyShooters[i] = shooter; // A new shot: a new slam and collision are allowed.
 		flyLastSpeed[i] = victim.Vel.XY.Length();
+		flySlamSpeed[i] = slamSpeed;
+		flyStart[i] = slamSpeed;
+		flyExtra[i] = residue + added;
+		Vector2 heading = victim.Vel.XY.Length() > 0 ? victim.Vel.XY.Unit() : dir;
+		flyDirX[i] = heading.X;
+		flyDirY[i] = heading.Y;
+		flyX[i] = victim.pos.X;
+		flyY[i] = victim.pos.Y;
 		flyTics[i] = 0;
 	}
 
 	// Each tic of a knocked enemy's flight: the movement Doom just ran stopped on a wall (MovementBlockingLine, cleared
 	// each tic before the move) or on an actor (its speed suddenly lost) -> slam or collision damage, then done.
+	// The damage reads not the real speed but SlamImpact's: what a SlamKnock shove would have hit the same thing with.
 	void Fly()
 	{
 		for (int i = flyers.Size() - 1; i >= 0; i--)
@@ -176,34 +209,67 @@ class DoomerfallShotguns : StaticEventHandler
 			bool done = !mo || mo.health <= 0 || ++flyTics[i] > FlightTics;
 			if (!done)
 			{
-				double last = flyLastSpeed[i], now = mo.Vel.XY.Length(), full = FullSpeed();
-				double strength = full > 0 ? min(1., last / full) : 0;
+				double last = flyLastSpeed[i], now = mo.Vel.XY.Length(), full = SlamKnock * Rule(ShotKnockBp) / 10000.;
 				if (mo.MovementBlockingLine && now < last * 0.5)
 				{
+					double strength = full > 0 ? min(1., SlamImpact(i, last) / full) : 0;
 					Hit(mo, flyShooters[i], Rule(ShotSlamDamage), strength, "slam");
 					done = true;
 				}
 				else if (mo.BlockingMobj && now < last * 0.5 && mo.BlockingMobj != flyShooters[i] && mo.BlockingMobj.bShootable)
 				{
 					let other = mo.BlockingMobj;
+					double strength = full > 0 ? min(1., SlamImpact(i, last) / full) : 0;
 					Hit(mo, flyShooters[i], Rule(ShotCollideDamage), strength, "collide");
 					Hit(other, flyShooters[i], Rule(ShotCollideDamage), strength, "collided");
 					done = true;
 				}
-				else if (now < BaseKnock / 16) done = true; // a sixteenth of a full Double Shotgun shove: the flight is over
+				else if (now < SlamKnock / 16) done = true; // the flight is over
 				flyLastSpeed[i] = now;
+				if (mo.pos.Z <= mo.floorz) flySlamSpeed[i] = max(0., flySlamSpeed[i] - (1 - Friction) * (mo.pos.XY - (flyX[i], flyY[i])).Length());
+				if (flyTics[i] > 1 && mo.pos.Z <= mo.floorz) flyExtra[i] *= Friction; // the launch tic has not moved yet
+				flyX[i] = mo.pos.X;
+				flyY[i] = mo.pos.Y;
 			}
 			if (!done) continue;
 			flyers.Delete(i);
 			flyShooters.Delete(i);
 			flyLastSpeed.Delete(i);
+			flySlamSpeed.Delete(i);
+			flyStart.Delete(i);
+			flyExtra.Delete(i);
+			flyDirX.Delete(i);
+			flyDirY.Delete(i);
+			flyX.Delete(i);
+			flyY.Delete(i);
 			flyTics.Delete(i);
 		}
 	}
 
+	// The speed a SlamKnock shove would have had on hitting what has just stopped flyer i (0: it would not have got that
+	// far). Friction takes speed in proportion to the distance slid (flySlamSpeed); the contact point is up to one
+	// tic's move ahead (last), and that slide too moved a tic at a time.
+	double SlamImpact(int i, double last)
+	{
+		let mo = flyers[i];
+		Vector2 dir = (flyDirX[i], flyDirY[i]);
+		double free = 0, blocked = last + 1;
+		for (int n = 0; n < 10; n++)
+		{
+			double mid = (free + blocked) / 2;
+			if (mo.CheckMove(mo.pos.XY + dir * mid, PCM_DROPOFF)) free = mid;
+			else blocked = mid;
+		}
+		double there = flySlamSpeed[i] - (1 - Friction) * ((mo.pos.XY - (flyX[i], flyY[i])).Length() + free);
+		if (there <= 0) return 0;
+		double v = flyStart[i];
+		while (v * Friction >= there) v *= Friction;
+		return v >= SlamKnock / 16 ? v : 0;
+	}
+
 	static void Hit(Actor mo, Actor shooter, int most, double strength, String what)
 	{
-		if (!mo || mo.health <= 0) return;
+		if (!mo || mo.health <= 0 || strength <= 0) return; // strength 0: as before, nothing happens
 		int dmg = int(round(most * strength));
 		Log(String.Format("%s %s speed share %.3f damage %d (most %d)", what, mo.GetClassName(), strength, dmg, most));
 		if (dmg > 0) mo.DamageMobj(null, shooter, dmg, 'None', DMG_THRUSTLESS);

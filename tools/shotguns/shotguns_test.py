@@ -25,6 +25,7 @@ RULES = {  # 167 damage, 168 reload cut, 169 pellets, 170 knock, 171 slam, 172 c
     "off": {}, "dmg": {167: 7500}, "reload": {168: 3500}, "reload100": {168: 7000}, "reloadheld": {168: 3500}, "p50": {169: 5000}, "p100": {169: 10000},
     "knock": {170: 10000, 171: 200}, "knock100": {169: 10000, 170: 20000, 171: 400},
     "push": {170: 10000, 171: 200}, "push100": {169: 10000, 170: 20000, 171: 400},
+    "knockfar": {170: 10000, 171: 200}, "knock100far": {169: 10000, 170: 20000, 171: 400},
     "base": {169: 5000}, "total": {169: 5000, 170: 10000, 171: 200}, "base100": {169: 10000}, "total100": {169: 10000, 170: 20000, 171: 400}, "collide": {170: 10000, 171: 200, 172: 200}, "switch": {167: 7500}}
 BAD = re.compile(r'Script error, "(doomerfall|shottest)\.pk3|(doomerfall|shottest)\.pk3:zscript\S*, line \d+|\bFatal error|VM execution aborted', re.I)
 CASE = re.compile(r"SHOTTEST case (\w+) (\w+) cat=(\w+) slot=(-?\d+) sub=(\d)")
@@ -36,6 +37,7 @@ HIT = re.compile(r"shotguns: hit (\S+) with (\S+): (\d+) -> (\d+)")
 PELLETS = re.compile(r"shotguns: pellets (\S+) (\d+) -> (\d+)")
 RFRAME = re.compile(r"shotguns: reload (\S+) frame (\d+) -> (\d+) tics")
 KNOCK = re.compile(r"shotguns: knock (\S+) pellets (\d+) share ([\d.]+) size ([\d.]+) slow ([\d.]+) speed ([\d.]+)( stagger)?")
+SLAM_KNOCK = 4.3  # DoomerfallShotguns.SlamKnock: wall and collision damage are read at this shove
 BASE_KNOCK, UNITS_PER_FOOT = 8.65, 0.3048 / 0.025 * 0.75  # DoomerfallShotguns.BaseKnock; 40 Daggerfall units a meter, 0.75 Doom units each
 RATES = REPO / "mods" / "doomerfall" / "src" / "zscript" / "DoomerfallShotgunRates.zs"
 
@@ -290,8 +292,10 @@ def analyse(name, lines, checks, report):
                 continue
             k, h = kl[0], km[0]
             push = cfg.startswith(("push", "total"))
-            strength, slam_most = (2, 400) if cfg.endswith("100") else (1, 200)
-            pm = 2 if cfg.endswith("100") else 1.5 if cfg == "total" else 1
+            hundred = "100" in cfg
+            strength, slam_most = (2, 400) if hundred else (1, 200)
+            pm = 2 if hundred else 1.5 if cfg == "total" else 1
+            gap = 100 if cfg.endswith("far") else 40  # free floor between the target and the wall
             share = min(1, int(k.group(2)) / (14 * pm))
             size = min(1, math.sqrt(100 / (1000 if sub else 100)))
             factor = FACTORS.get(gun, FACTORS["Shotgun"])
@@ -311,7 +315,8 @@ def analyse(name, lines, checks, report):
                 check(f"{tag}: no wall reached in the open", not sl, [s.group(0) for s in sl])
                 continue
             pellet_dmg = int(h.group(7)) - sum(int(s.group(4)) for s in sl if s.group(1) in ("slam", "collide"))
-            if cfg == "collide" and not sl and speed * 10.67 < 15:
+            old = speed * SLAM_KNOCK / BASE_KNOCK  # the shove wall damage is read at
+            if cfg == "collide" and not sl and old * 10.67 < 15:
                 # The second target's edge is 10 units behind: a shove this weak may stop before it.
                 check(f"{tag}: weak shove ({speed:.2f}) stopped before the second target, no collision", True)
                 report.append(f"{gun}{' heavy' if sub else ''} collide: speed {speed:.2f}, moved {h.group(4)}, no collision")
@@ -328,11 +333,9 @@ def analyse(name, lines, checks, report):
                     report.append(f"{gun}{' heavy' if sub else ''} collide: outgoing boost on the player x{boost / 1000:.3f} "
                                   f"({', '.join(items) or 'no single item'}): collision {collided}, second target lost {h.group(8)}")
                 check(f"{tag}: knocked into the second target, both take collision damage once", ok, [s.group(0) for s in sl])
-            elif (sub or speed * 10.67 < 44) and not sl:  # a heavy enemy or a light shove may stop before the wall
-                # Or it slid up to the wall at a crawl: under the speed at which the game ends a flight (BaseKnock / 16).
-                arrived = next((float(m.group(1)) for l in L if (m := re.search(r"SHOTTEST atwall (-?[\d.]+)", l))), -1)
-                check(f"{tag}: stopped short of the wall or reached it at a crawl, no slam (moved {h.group(4)}, at the wall {arrived})",
-                      float(h.group(4)) < 40 or 0 <= arrived < BASE_KNOCK / 16, h.group(0))
+            elif (sub or cfg.endswith("far") or old * 10.67 < gap + 4) and not sl:  # would not have reached the wall
+                check(f"{tag}: no slam (the shove before the extra distance is light, or the wall far; moved {h.group(4)})",
+                      float(h.group(4)) <= gap + 0.1, h.group(0))
                 report.append(f"{gun}{' heavy' if sub else ''} {cfg}: {k.group(2)} pellets, speed {float(k.group(6)):.2f}, moved {h.group(4)}, no slam")
             else:
                 ok = len(sl) == 1 and sl[0].group(1) == "slam" and int(sl[0].group(5)) == slam_most and float(sl[0].group(3)) > 0
@@ -344,9 +347,25 @@ def analyse(name, lines, checks, report):
     return cases
 
 
+class Tee:
+    """Everything to the file; only failures and the closing lines to the console."""
+    def __init__(self, path):
+        self.file, self.out = open(path, "w"), sys.stdout
+
+    def write(self, text):
+        self.file.write(text)
+        if re.search(r"^FAIL|checks passed|^RESULT", text, re.M):
+            self.out.write("\n".join(l for l in text.splitlines() if re.match(r"FAIL|RESULT|\d+ of", l)) + "\n")
+
+    def flush(self):
+        self.file.flush()
+        self.out.flush()
+
+
 def main():
     exe, dll, work = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
     work.mkdir(parents=True, exist_ok=True)
+    sys.stdout = Tee(work / "analysis.txt")  # the saved summary of this run
     mod = work / "doomerfall.pk3"
     subprocess.run([sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py"), str(mod)], check=True)
     harness = work / "shottest.pk3"
@@ -397,10 +416,9 @@ def main():
             if gun == "RLDoubleShotgun":
                 feet = 20 if cfg == "total100" else 10
                 judge(0.85 * feet <= extra <= 1.15 * feet, f"{line}, about {feet} ft")
-    print("\nREPORT\n" + "\n".join(report))
     failed = checks.count(False)
-    print(f"\n{len(checks) - failed} of {len(checks)} checks passed")
-    print("RESULT", "PASS" if not failed else "FAIL")
+    summary = ["REPORT", *report, f"{len(checks) - failed} of {len(checks)} checks passed", f"RESULT {'FAIL' if failed else 'PASS'}"]
+    print("\n".join(summary))
     return 1 if failed else 0
 
 

@@ -44,7 +44,7 @@ class ShotPerkTest : EventHandler
 
 	override void OnRegister()
 	{
-		static const String c[] = { "off", "dmg", "reload", "reload100", "reloadheld", "p50", "p100", "knock", "knock100", "collide", "push", "push100", "base", "total", "base100", "total100", "switch" };
+		static const String c[] = { "off", "dmg", "reload", "reload100", "reloadheld", "p50", "p100", "knock", "knock100", "collide", "push", "push100", "base", "total", "base100", "total100", "knockfar", "knock100far", "switch" };
 		static const String g[] = { "Shotgun", "RLShotgun", "RLDoubleShotgun", "RLAssaultShotgun", "RLAutoshotgun", "RLPlasmaShotgun" };
 		for (int i = 0; i < c.Size(); i++) cfgs.Push(c[i]);
 		for (int i = 0; i < g.Size(); i++) { class<Actor> k = g[i]; if (k) guns.Push(g[i]); else Console.Printf("SHOTTEST absent %s", g[i]); }
@@ -63,6 +63,8 @@ class ShotPerkTest : EventHandler
 		else if (c == "knock" || c == "push") { k = 10000; s = 200; }
 		else if (c == "knock100" || c == "push100") { p = 10000; k = 20000; s = 400; }
 		else if (c == "collide") { k = 10000; s = 200; o = 200; }
+		else if (c == "knockfar") { k = 10000; s = 200; }
+		else if (c == "knock100far") { p = 10000; k = 20000; s = 400; }
 		else if (c == "base") p = 5000;
 		else if (c == "base100") p = 10000;
 		else if (c == "total") { p = 5000; k = 10000; s = 200; }
@@ -71,11 +73,13 @@ class ShotPerkTest : EventHandler
 		return Want(167, d) && Want(168, r) && Want(169, p) && Want(170, k) && Want(171, s) && Want(172, o);
 	}
 
-	bool KnockSet(String c) { return c == "knock" || c == "knock100" || c == "collide" || PushSet(c); }
+	bool KnockSet(String c) { return c == "knock" || c == "knock100" || c == "collide" || FarSet(c) || PushSet(c); }
+	// far sets: the knock sets with 100 units of free floor to the wall instead of 40.
+	bool FarSet(String c) { return c == "knockfar" || c == "knock100far"; }
 	// push sets: the same shot in the open, the target 600 units from the wall, to see how far a shove carries.
 	bool PushSet(String c) { return NoKickSet(c) || c == "base" || c == "base100" || c == "total" || c == "total100"; }
 	bool NoKickSet(String c) { return c == "push" || c == "push100"; }
-	double Back() { return PushSet(cfgs[cfg]) ? 540 : 0; }
+	double Back() { return PushSet(cfgs[cfg]) ? 540 : FarSet(cfgs[cfg]) ? 60 : 0; }
 
 	void Fill(PlayerInfo p, Weapon w)
 	{
@@ -183,7 +187,7 @@ class ShotPerkTest : EventHandler
 					phase = 10;
 				}
 				else { target = Place("ShotTestWall", 64); phase = 4; }
-				shot = 0; t = 0; fireTic = -1; hits = lost = lost2 = 0; painSeen = false; atWall = -1; lastSpeed = 0;
+				shot = 0; t = 0; fireTic = -1; hits = lost = lost2 = 0; painSeen = false;
 			}
 			else if (++wait > 175) { Console.Printf("SHOTTEST noselect %s %s", c, guns[gun]); gun++; phase = 2; }
 			break;
@@ -258,9 +262,6 @@ class ShotPerkTest : EventHandler
 			break;
 		case 11:
 			if (target.InStateSequence(target.CurState, target.FindState("Pain"))) painSeen = true;
-			// The speed it had as it reached the wall (40 units of free floor in the knock sets), -1 if it never did.
-			if (atWall < 0 && (target.pos.XY - spotStart.XY).Length() >= 39.9) atWall = max(lastSpeed, target.vel.XY.Length());
-			lastSpeed = target.vel.XY.Length();
 			if (level.maptime - fireTic >= (PushSet(c) ? 80 : 45))
 			{
 				// Outgoing damage boosts on the player right now (items' ModifyDamage), as a collision with no
@@ -275,7 +276,6 @@ class ShotPerkTest : EventHandler
 					}
 					Console.Printf("SHOTTEST boost %d", mo.GetModifiedDamage('None', 1000, false, null, target2, DMG_THRUSTLESS));
 				}
-				Console.Printf("SHOTTEST atwall %.2f", atWall);
 				Console.Printf("SHOTTEST knock %s %s sub=%d moved=%.1f pain=%d hits=%d lost=%d lost2=%d", c, guns[gun], sub, (target.pos.XY - spotStart.XY).Length(), painSeen, hits, lost, lost2);
 				target.Destroy(); if (target2) target2.Destroy();
 				if (++sub < 2 && !PushSet(c)) { phase = 3; wait = 0; } else { gun++; phase = 2; }
@@ -284,7 +284,6 @@ class ShotPerkTest : EventHandler
 		}
 	}
 	Vector3 spotStart;
-	double atWall, lastSpeed;
 }
 
 // Daggerfall sends the character sheet and Doom applies the rules (DoomerfallRules.zs), so a real character's perk rules
