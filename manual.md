@@ -93,10 +93,11 @@ count while they last.
 - **Willpower:** changes the damage you take in combat and from the environment (monsters, your own explosions,
   harmful floors, crushers, falls): 20% less at 100, normal at 50, 20% more at 0. It is applied last, after armor and
   resistances. Willpower above 100 counts as 100. It also affects your ability to cast spells.
-- **Luck:** every monster that dies, whoever killed it, has a chance to drop ammo: half your Luck, in percent (25% at
-  50, 50% at 100; no chance at 0). The ammo is one small dropped pickup of a random type (bullets, shells, rockets or
-  cells), of the usual materials for the area. Summoned and revived monsters never drop anything, and town guards are
-  not monsters, so they never roll. Luck never changes what else monsters drop.
+- **Luck:** every monster or town guard that dies, whoever killed it, has a chance to drop ammo: half your Luck, in
+  percent (25% at 50, 50% at 100; no chance at 0). The ammo is one small dropped pickup, of the usual materials for the
+  area. Its type is random, never chosen for your gun: bullets are most common, then shells, rockets less often and
+  cells rarely (the same mix as ammo lying in dungeons). Summoned and revived monsters never drop anything. Luck never
+  changes what else monsters drop.
   Above 50, Luck also gives you a chance for a super critical hit that does 5 times the damage: 0.1% per point
   above 50, so 5% at 100 and none at 50 or below. Each bullet, pellet, punch or projectile hit rolls once. An
   explosion rolls once, and a lucky explosion is critical on everything it hits. Burning and other damage over time

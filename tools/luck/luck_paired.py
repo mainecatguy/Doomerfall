@@ -15,7 +15,8 @@ roll < Luck/200; one single-pickup Luck drop per "drop" roll, and exactly one pi
 drop list once they are taken away (no jackpot); the drop rate is within 3 standard deviations of Luck/2 percent
 (binomial); Luck 0 rolls nothing. Across Lucks: the same kills, the same rolls, and with the Luck drops taken away the
 same drops (the monsters' own fixed loot does not move). Pooled over every run with Luck above 0: drops within 3
-standard deviations of the summed expectation.
+standard deviations of the summed expectation. At the highest Luck: the drop types follow the owner's mix, clips 30,
+shells 25, rockets 10, cells 3 (chi-square, p = 0.001).
 """
 import math
 import re
@@ -151,6 +152,18 @@ def main():
         moved = [s for s in sr if s in sb and sr[s] != sb[s]]
         print(f"  loot-stream probe: {len(moved)} of {len(sr)} own drops landed elsewhere at luck {luck} than at {lo}")
         checks.append((f"luck {luck} vs {lo}: monsters' own drops land on the same spots (Luck does not touch their loot stream)", sr and not moved))
+    # Ammo type mix (owner 2026-11-27): clips 30, shells 25, rockets 10, cells 3. Only the highest Luck's drops: every
+    # kill's type hash is the same at every Luck, so pooling runs would count the same kills twice.
+    hi = max(lucks)
+    if hi > 0 and runs[hi]["drops"]:
+        names = ["Clip", "Shell", "Rocket", "Cell"]
+        got = Counter(d[0] for d in runs[hi]["drops"])
+        counts = [got.get(n, 0) for n in names]
+        n = sum(counts)
+        chi = sum((c - n * w / 68) ** 2 / (n * w / 68) for c, w in zip(counts, (30, 25, 10, 3)))
+        print(f"luck {hi} ammo types {dict(zip(names, counts))}, expected {[round(n * w / 68, 1) for w in (30, 25, 10, 3)]}, chi-square {chi:.2f}")
+        checks.append((f"luck {hi}: Luck drop types follow clips 30 / shells 25 / rockets 10 / cells 3 (chi-square {chi:.2f} <= 16.27)",
+                       chi <= 16.27 and sum(got.values()) == n))
     pos = [r for l, r in runs.items() if l > 0]
     if pos:
         K, N = sum(r["k"] for r in pos), sum(r["n"] for r in pos)

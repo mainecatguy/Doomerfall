@@ -854,6 +854,7 @@ class Actor : Thinker native
 	native int DD_HealthCheckLimit(int health); // [Doomerfall] see A_JumpIfHealthLower
 	native clearscope static Name DD_StateLabel(State st); // [Doomerfall] the label a state is declared under (the nearest one before it in its class), or 'None'
 	native clearscope int DD_LootSeed(); // [Doomerfall] fixed loot seed of a drop (dd_lootrng.cpp), folded to 32 bits; 0 on stock actors
+	native clearscope int DD_GuardSeed(); // [Doomerfall] fixed seed of a guard bot from its guard id (dd_lootrng.cpp); 0 for anything else
 	native void DD_TakeLootId(Actor from); // [Doomerfall] take over another item loot identity (dd_lootrng.cpp)
 	native clearscope int DD_SpawnedBy(); // [Doomerfall] spawn serial of the actor that spawned this one, 0 if unknown (dd_shotsource.cpp)
 	native int DD_SpawnSerial(); // [Doomerfall] this actor's spawn serial, handed out on first ask (dd_shotsource.cpp)

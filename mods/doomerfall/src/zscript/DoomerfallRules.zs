@@ -66,6 +66,22 @@ class DoomerfallRules : StaticEventHandler
 	// Luck (owner, 2026-11-27): each monster death drops ammo with a Luck / 2 percent chance (0% to 50%; above 100
 	// counts as 100). roll is 0..1 (DoomerfallAmmoTiers hashes it from the monster's loot seed).
 	clearscope static bool LuckAmmoDrop(int luck, double roll) { return luck > 0 && roll * 200 < min(luck, 100); }
+	// The Luck drop's ammo type (owner, 2026-11-27): the dungeon pickup mix without health, clips 30, shells 25,
+	// rockets 10, cells 3, normalised over those four. Never tuned to the player's guns. roll is 0..1; returns 0 bullets,
+	// 1 shells, 2 rockets, 3 cells.
+	clearscope static int LuckAmmoType(double roll)
+	{
+		static const int weights[] = { 30, 25, 10, 3 };
+		int total = 0;
+		for (int i = 0; i < weights.Size(); i++) total += weights[i];
+		double r = roll * total;
+		for (int i = 0; i < weights.Size() - 1; i++)
+		{
+			if (r < weights[i]) return i;
+			r -= weights[i];
+		}
+		return weights.Size() - 1;
+	}
 
 	// ---- Jumping skill and falling damage (work/backlog/skills-in-doom.md; the skillperks jumping card) ----
 	// The Jumping value is the permanent (base) skill, which perks follow (DD_SheetSkillBase).

@@ -1,0 +1,139 @@
+"""Luck drops on guard kills (owner 2026-11-27: "yes why wouldn't guards roll?").
+
+usage: luck_guard.py assemble <source review folder> | run <luck> | check
+assemble builds review\\luck-mix-guards from a paired review folder that has the town data (data, dfitems.pk3, a
+portable Daggerfall Unity, for example review\\town-corpses) with this checkout's UZDoom
+(D:\\dev\\DoomDaggerfall-build\\uzdoom-items), launcher, bridge, Daggerfall Unity build and doomerfall.pk3, and writes
+the demo play.bat. The folder also has tools/fixed_drops/paired.py's play layout, so tools/luck/luck_paired.py can use it.
+run: town start at noon with DRLA, Daggerfall's -dfguardtest (it calls the guards inside the Gothway tavern) and
+-dflucktest <luck>; the harness (luck_guard.zs) kills each guard bot that comes in. Wrap it in quiet_run.py.
+Checks: guards were killed; every guard death logged exactly one Luck roll naming the Luck; a guard drops exactly when
+roll < Luck/200; one Luck drop and one tiered pickup per drop roll.
+check runs DOOM.WAD E1M1 with no bridge, stock and with DRLA (tools/town_corpses' check, on this folder).
+"""
+import re
+import shutil
+import subprocess
+import sys
+import time
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+sys.path.insert(0, str(REPO / "tools" / "town_corpses"))
+import town_corpses as tc  # noqa: E402  (its launch arguments, tavern door and E1M1 check)
+
+REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\luck-mix-guards")
+tc.REVIEW = REVIEW
+KILL = re.compile(r"DFAMMO luck kill (\S+) luck (\d+) roll ([\d.]+) (drop|none)")
+DROP = re.compile(r"DFAMMO luck drop (\w+) tier (\d+) at (-?\d+) (-?\d+) luck (\d+)")
+
+
+def assemble(source):
+    REVIEW.mkdir(parents=True, exist_ok=True)
+    for name in ("uzdoom", "data", "dfu"):
+        shutil.rmtree(REVIEW / name, ignore_errors=True)
+    shutil.copytree(source / "data", REVIEW / "data")
+    shutil.copytree(tc.BUILD / "uzdoom-items" / "Release", REVIEW / "uzdoom", ignore=shutil.ignore_patterns("*.pdb", "*.ilk", "*.lib", "*.exp", "*.ini"))
+    shutil.copytree(REPO / "daggerfall-unity-master" / "Builds" / "Windows64", REVIEW / "dfu", ignore=shutil.ignore_patterns("Player*.log", "*.pdb"))
+    shutil.copy2(source / "dfitems.pk3", REVIEW / "dfitems.pk3")
+    for name in ("launcher", "bridge"):
+        out = tc.BUILD / f"luckmix-{name}"
+        subprocess.check_call(["cmake", "-S", str(REPO / name), "-B", str(out), "-G", "Visual Studio 18 2026", "-A", "x64"], stdout=subprocess.DEVNULL)
+        subprocess.check_call(["cmake", "--build", str(out), "--config", "Release", "--parallel", "6"], stdout=subprocess.DEVNULL)
+    shutil.copy2(tc.BUILD / "luckmix-launcher" / "Release" / "doomerfall-launcher.exe", REVIEW / "doomerfall-launcher.exe")
+    plugins = REVIEW / "dfu" / "DaggerfallUnity_Data" / "Plugins" / "x86_64"
+    plugins.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(tc.BUILD / "luckmix-bridge" / "Release" / "doomerfall_bridge.dll", plugins)
+    shutil.copy2(source / "dfu" / "Portable.txt", REVIEW / "dfu")
+    shutil.copytree(source / "dfu" / "PortableAppdata", REVIEW / "dfu" / "PortableAppdata", dirs_exist_ok=True)
+    build = REPO / "scripts" / "doomerfall" / "build_pk3.py"
+    subprocess.check_call([sys.executable, str(build), str(REVIEW / "doomerfall.pk3")])
+    subprocess.check_call([sys.executable, str(build), "--drla", str(REVIEW / "doomerfall-drla.pk3")])
+    write_demo()
+    print("assembled", REVIEW)
+
+
+def write_demo():
+    lines = [
+        "rem Luck drops: the dungeon ammo mix, and guard kills roll too (owner, 2026-11-27). Town start with DRLA, 1280x800 window.",
+        "rem Luck 100 (play.bat, test only: -dflucktest sets Daggerfall's Luck): every placed monster or town guard that dies",
+        "rem has a 50% chance to drop one small ammo pickup. Bullets are most common, then shells, rockets less often, cells",
+        "rem rarely (30 / 25 / 10 / 3). Steal or attack someone in town to call the guards, kill them: about half drop ammo.",
+        "rem Summoned and revived monsters still never drop anything.",
+    ]
+    for name, extra in (("play.bat", ["-dflucktest", "100"]), ("play-normal.bat", [])):
+        play = REVIEW / "play"
+        command = tc.launch_args(play, tc.size_args(1280, 800) + ["+i_pauseinbackground", "0"], ["-dfmute"] + extra, False)
+        line = " ".join(f'"{a}"' if " " in a or "\\" in a else a for a in command).replace(str(REVIEW) + "\\", "%HERE%")
+        note = lines if extra else ["rem The same, with your character's own Luck (no test Luck)."]
+        (REVIEW / name).write_text("@echo off\r\n" + "\r\n".join(note) + "\r\n"
+                                   "set \"HERE=%~dp0\"\r\nif not exist \"%HERE%play\" mkdir \"%HERE%play\"\r\n"
+                                   f"start \"\" {line}\r\n", newline="")
+
+
+def run(luck):
+    runs = REVIEW / "run" / f"guard{luck}"
+    shutil.rmtree(runs, ignore_errors=True)
+    (runs / "saves").mkdir(parents=True)
+    harness = runs / "harness.pk3"
+    with zipfile.ZipFile(harness, "w") as z:
+        z.writestr("zscript.txt", (HERE / "luck_guard.zs").read_text().replace("@DOOR@", ", ".join(tc.tavern_door()[3:8])))
+        z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "LGHarness" }\n')
+    console = runs / "log-console.txt"
+    uz = ["-noactivate", "-nosound", "-noautoload", "-file", str(harness), "+logfile", "console", "+wipetype", "0",
+          "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+dd_debugmessages", "0"] + tc.size_args(1280, 800)
+    df = ["-dfmute", "-dftownhour", "12", "-dfguardtest", "-dflucktest", str(luck)]
+    proc = subprocess.Popen(tc.launch_args(runs, uz, df, True), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    reason, end = "timeout", time.time() + 200
+    try:
+        while time.time() < end and proc.poll() is None:
+            time.sleep(0.2)
+            body = tc.read(console)
+            if any(k in body for k in tc.FATAL):
+                reason = "fatal"
+                break
+            if "LGDONE" in body:
+                reason = "done"
+                time.sleep(1)
+                break
+    finally:
+        if proc.poll() is None:
+            subprocess.call(["taskkill", "/F", "/T", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            proc.wait()
+    body = tc.read(console)
+    for line in body.splitlines():
+        if line.startswith("LG") or line.startswith("DFAMMO luck") or any(k in line for k in tc.FATAL):
+            print(line[:200])
+    kills = len(re.findall(r"^LGKILL ", body, re.M))
+    deaths = len(re.findall(r"^LGDIED ", body, re.M))
+    rolls = [(c, int(l), float(r), d == "drop") for c, l, r, d in KILL.findall(body) if c == "guard"]
+    drops = DROP.findall(body)
+    pickups = len(re.findall(r"^LGPICKUP DFAmmo_", body, re.M))
+    p = min(luck, 100) / 200
+    checks = [
+        ("run ended normally", reason == "done" and "LGDONE kills" in body),
+        ("guards were killed", kills > 0 and deaths >= kills),
+        (f"one Luck roll per guard death ({len(rolls)} rolls, {deaths} deaths)", len(rolls) == deaths),
+        (f"every roll names Luck {luck}", all(x[1] == luck for x in rolls)),
+        ("a guard drops exactly when roll < Luck/200", all(x[3] == (x[2] < p) for x in rolls)),
+        (f"one Luck drop per drop roll ({len(drops)} drops)", len(drops) == sum(x[3] for x in rolls)),
+        (f"a tiered pickup spawned for each Luck drop ({pickups} pickups)", pickups >= len(drops)),
+    ]
+    for label, ok in checks:
+        print("PASS" if ok else "FAIL", label)
+    print("RESULT", "PASS" if all(ok for _, ok in checks) else "FAIL")
+
+
+if __name__ == "__main__":
+    argv = sys.argv
+    command = argv[1] if len(argv) > 1 else ""
+    if command == "assemble" and len(argv) > 2:
+        assemble(Path(argv[2]))
+    elif command == "run" and len(argv) > 2:
+        run(int(argv[2]))
+    elif command == "check":
+        tc.check()
+    else:
+        sys.exit(__doc__)

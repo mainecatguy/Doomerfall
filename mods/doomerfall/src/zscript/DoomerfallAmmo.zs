@@ -424,31 +424,35 @@ class DoomerfallAmmoTiers : StaticEventHandler
 	// ---- Luck (owner 2026-11-27, replacing card attributes/04's extra-drop rule) ---------------------------------
 	// Every monster death has a Luck/2 percent chance to drop ammo (0% at Luck 0, 50% at Luck 100; Luck above 100 counts
 	// as 100; no chance without Luck), whoever killed it. Daggerfall sends live Luck with the character sheet
-	// (DD_SheetStat); the chance is Doom's shared rule (DoomerfallRules.LuckAmmoDrop). Only a death with a fixed loot seed rolls: a monster Daggerfall placed, not a summoned or revived
-	// one, which drops nothing (dd_lootrng). Town guards are player pawns, not monsters, and never roll. The roll is a
-	// hash of that seed with its own salt, so it draws from no random stream, and the pickup is spawned on the next
-	// WorldTick, outside the death's loot scope, so the monster's own loot is untouched. The same kill gets the same
-	// number every game. The drop is exactly one pickup, half a small one (a monster's
-	// dropped clip), of a type picked evenly from the four by the same hash, its tier from the area level's usual odds.
-	// No jackpot: Luck decides only whether ammo drops at all.
+	// (DD_SheetStat); the chance is Doom's shared rule (DoomerfallRules.LuckAmmoDrop). Only a death with a fixed seed
+	// rolls: a monster Daggerfall placed (its loot seed), not a summoned or revived one, which drops nothing (dd_lootrng);
+	// or a town guard bot (owner, 2026-11-27: guard kills roll too), a player pawn seeded from its guard id
+	// (DD_GuardSeed). The roll is a hash of that seed with its own salt, so it draws from no random stream, and the pickup
+	// is spawned on the next WorldTick, outside the death's loot scope, so the monster's own loot is untouched. The same
+	// kill gets the same number every game. The drop is exactly one pickup, half a small one (a monster's dropped clip),
+	// of a type from the dungeon pickup mix by the same hash (DoomerfallRules.LuckAmmoType, owner 2026-11-27), its tier
+	// from the area level's usual odds. No jackpot: Luck decides only whether ammo drops at all.
 	const LuckStat = DoomerfallRules.StatLuck;
 	const LuckSalt = 0x4c75636b;
+
+	// The Luck roll's own seed from a death's fixed seed: Unit(seed, 1) decides the drop, Unit(seed, 2) the ammo type.
+	static int LuckSeed(int lootSeed) { return Mix(Mix(0x011c9dc5, lootSeed), LuckSalt); }
 
 	override void WorldThingDied(WorldEvent e)
 	{
 		static const String TypeNames[] = { "Clip", "Shell", "Rocket", "Cell" };
 		let mo = e.Thing;
-		if (!rules || areaLevel < 0 || mo == null || !mo.bISMONSTER || mo.player) return;
-		int lootSeed = mo.DD_LootSeed();
+		if (!rules || areaLevel < 0 || mo == null) return;
+		int lootSeed = mo.player ? mo.DD_GuardSeed() : (mo.bISMONSTER ? mo.DD_LootSeed() : 0);
 		if (lootSeed == 0) return;
 		int luck = Actor.DD_SheetStat(LuckStat);
 		if (luck <= 0) return;
-		int seed = Mix(Mix(0x011c9dc5, lootSeed), LuckSalt);
+		int seed = LuckSeed(lootSeed);
 		double roll = Unit(seed, 1);
 		bool drop = DoomerfallRules.LuckAmmoDrop(luck, roll);
-		DDLog.Debug(String.Format("DFAMMO luck kill %s luck %d roll %.4f %s", mo.GetClassName(), luck, roll, drop ? "drop" : "none"));
+		DDLog.Debug(String.Format("DFAMMO luck kill %s luck %d roll %.4f %s", mo.player ? 'guard' : mo.GetClassName(), luck, roll, drop ? "drop" : "none"));
 		if (!drop) return;
-		int type = min(3, int(Unit(seed, 2) * 4));
+		int type = DoomerfallRules.LuckAmmoType(Unit(seed, 2));
 		double angle = Unit(seed, 3) * 360;
 		int tier = RollTier(areaLevel, Unit(seed, 4), Unit(seed, 5));
 		// Spawned in WorldTick, not here: this runs inside the death's loot scope (p_interaction.cpp CallDie), where
