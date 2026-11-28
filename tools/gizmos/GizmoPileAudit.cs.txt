@@ -1,0 +1,197 @@
+// Audit build only (gizmos 01). piles.py copies this into the Unity project, builds a separate audit game, and removes
+// it, so the shipped game has no audit code. Started with -dfgizmopileaudit <output file> <Daggerfall folder>.
+//
+// Builds real dungeons with Daggerfall's own layout code, as a bridged game with guns would (SessionActive is set by
+// reflection only while each dungeon builds; nothing is sent anywhere), and writes every treasure pile, marking the
+// ones that hold a DRLA X gizmo kit (DoomerfallGizmos.AddLoot, LootTables.GenerateLoot). Each dungeon is built twice
+// from a scrambled Unity random state; the piles must match. Two runs of this build must write the same PILE lines.
+
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using DaggerfallConnect;
+using DaggerfallConnect.Arena2;
+using DaggerfallConnect.Utility;
+using DaggerfallWorkshop.Game.Items;
+using DaggerfallWorkshop.Game.Utility;
+using DaggerfallWorkshop.Utility;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace DaggerfallWorkshop.Game.Doomerfall
+{
+    internal sealed class GizmoPileAudit : MonoBehaviour
+    {
+        // The start dungeon and the converter survey's gizmo-heaviest dungeons (work/notes/20261128-080138.md).
+        static readonly string[][] Dungeons =
+        {
+            new[] { "Daggerfall", "Privateer's Hold" },
+            new[] { "Orsinium Area", "Orsinium" },
+            new[] { "Koegria", "Coppersly Tower" },
+            new[] { "Ilessan Hills", "Yeker" },
+            new[] { "Anticlere", "Kingfield Hall" },
+            new[] { "Dwynnen", "Tower Ashham" },
+        };
+
+        string path, daggerfallPath;
+        readonly StringBuilder output = new StringBuilder();
+        int failures;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int at = Array.IndexOf(args, "-dfgizmopileaudit");
+            if (at < 0 || at + 2 >= args.Length)
+                return;
+            if (!DaggerfallUnityApplication.IsPortableInstall)
+            {
+                Debug.LogError("GIZMOPILE refused: needs a portable install.");
+                Application.Quit(2);
+                return;
+            }
+            GameObject go = new GameObject("Gizmo pile audit");
+            DontDestroyOnLoad(go);
+            GizmoPileAudit audit = go.AddComponent<GizmoPileAudit>();
+            audit.path = args[at + 1];
+            audit.daggerfallPath = args[at + 2];
+        }
+
+        void Line(string text) { output.Append(text).Append('\n'); }
+        void Fail(string text) { failures++; Line("FAIL " + text); }
+
+        static void SetSession(bool on)
+        {
+            PropertyInfo p = typeof(DoomerfallBridge).GetProperty("SessionActive", BindingFlags.Public | BindingFlags.Static);
+            p.SetValue(null, on, null);
+        }
+
+        IEnumerator Start()
+        {
+            var settings = DaggerfallUnity.Settings;
+            settings.MyDaggerfallPath = daggerfallPath;
+            settings.Fullscreen = false;
+            settings.ExclusiveFullscreen = false;
+            settings.ResolutionWidth = 640;
+            settings.ResolutionHeight = 480;
+            settings.RunInBackground = true;
+            settings.SoundVolume = 0;
+            settings.MusicVolume = 0;
+            Application.runInBackground = true;
+
+            yield return SceneManager.LoadSceneAsync(1);
+            while (!DaggerfallUnity.Instance.IsReady || !GameManager.Instance.IsReady)
+                yield return null;
+            var start = FindObjectOfType<StartGameBehaviour>();
+            start.EnableVideos = false;
+            start.StartMethod = StartGameBehaviour.StartMethods.Void;
+            for (int i = 0; i < 10; i++)
+                yield return null;
+            DaggerfallUI.Instance.PopToHUD();
+            DoomerfallClassCards.GunsMode = true;
+            DoomerfallShopLots.GunSet = "DRLA";
+
+            int totalPiles = 0, totalKits = 0;
+            foreach (string[] d in Dungeons)
+            {
+                DFLocation location;
+                if (!DaggerfallUnity.Instance.ContentReader.GetLocation(d[0], d[1], out location) || !location.HasDungeon)
+                {
+                    Fail("dungeon not found: " + d[0] + "/" + d[1]);
+                    continue;
+                }
+                DFPosition pixel = MapsFile.LongitudeLatitudeToMapPixel(location.MapTableData.Longitude, location.MapTableData.Latitude);
+                GameManager.Instance.StreamingWorld.TeleportToCoordinates(pixel.X, pixel.Y);
+                for (int i = 0; i < 30 && GameManager.Instance.PlayerGPS.CurrentMapID != location.MapTableData.MapId; i++)
+                    yield return null;
+                if (GameManager.Instance.PlayerGPS.CurrentMapID != location.MapTableData.MapId)
+                {
+                    Fail(string.Format("{0}: the player's map id stayed {1}, not {2}", d[1], GameManager.Instance.PlayerGPS.CurrentMapID, location.MapTableData.MapId));
+                    continue;
+                }
+                double chance;
+                int favored;
+                DoomerfallGizmos.Identity(location.MapTableData.MapId, out chance, out favored);
+                Line(string.Format("DUNGEON {0}/{1} #{2} gizmo chance {3:F4} favored {4}", d[0], d[1], location.MapTableData.MapId, chance, DoomerfallGizmos.Kinds[favored]));
+
+                List<string> first = null;
+                for (int pass = 1; pass <= 2; pass++)
+                {
+                    UnityEngine.Random.InitState(Environment.TickCount + pass * 7777);
+                    var enterExit = GameManager.Instance.PlayerEnterExit;
+                    if (enterExit.Dungeon)
+                    {
+                        Destroy(enterExit.Dungeon.gameObject);
+                        yield return null;
+                    }
+                    SetSession(true);
+                    try { enterExit.StartDungeonInterior(location, false, true); }
+                    finally { SetSession(false); }
+                    for (int i = 0; i < 10; i++)
+                        yield return null;
+                    List<string> piles = Piles(enterExit.Dungeon, d[1]);
+                    if (first == null)
+                    {
+                        first = piles;
+                        foreach (string l in piles)
+                            Line(l);
+                        int kits = piles.Count(l => l.Contains("KIT "));
+                        totalPiles += piles.Count;
+                        totalKits += kits;
+                        Line(string.Format("INFO {0}: {1} piles, {2} with a kit", d[1], piles.Count, kits));
+                    }
+                    else if (!first.SequenceEqual(piles))
+                    {
+                        Fail(d[1] + ": piles changed when the same dungeon was built again in one run (" + first.Count + " then " + piles.Count + ")");
+                        foreach (string l in first.Except(piles))
+                            Line("ONLY1 " + l);
+                        foreach (string l in piles.Except(first))
+                            Line("ONLY2 " + l);
+                    }
+                    else
+                        Line("CHECK " + d[1] + ": rebuild kept all " + piles.Count + " piles identical");
+                }
+            }
+            Line(string.Format("TOTAL {0} piles, {1} with a kit ({2:F2}%)", totalPiles, totalKits, totalPiles > 0 ? 100.0 * totalKits / totalPiles : 0));
+            if (totalKits == 0)
+                Fail("no treasure pile held a kit");
+            Line(failures == 0 ? "AUDIT PASS" : "AUDIT FAIL " + failures);
+            File.WriteAllText(path, output.ToString());
+            Application.Quit(failures == 0 ? 0 : 1);
+        }
+
+        List<string> Piles(DaggerfallDungeon dungeon, string name)
+        {
+            var lines = new List<string>();
+            if (!dungeon)
+            {
+                Fail(name + ": dungeon did not build");
+                return lines;
+            }
+            Transform root = dungeon.transform;
+            foreach (DaggerfallLoot loot in dungeon.GetComponentsInChildren<DaggerfallLoot>(true))
+            {
+                if (loot.ContainerType != LootContainerTypes.RandomTreasure)
+                    continue;
+                Vector3 p = root.InverseTransformPoint(loot.transform.position);
+                var parts = new List<string>();
+                string kit = null;
+                for (int i = 0; i < loot.Items.Count; i++)
+                {
+                    DaggerfallUnityItem item = loot.Items.GetItem(i);
+                    var doom = item as DoomerfallDoomItem;
+                    if (doom != null && Array.IndexOf(DoomerfallGizmos.Kinds, doom.DoomClass) >= 0)
+                        kit = doom.DoomClass;
+                    parts.Add(doom != null ? doom.DoomClass : item.LongName + "[" + (int)item.ItemGroup + ":" + item.TemplateIndex + " x" + item.stackCount + "]");
+                }
+                lines.Add(string.Format("PILE {0} {1:F1} {2:F1} {3}-> {4}", name, p.x, p.z, kit != null ? "KIT " + kit + " " : "", string.Join(", ", parts.ToArray())));
+            }
+            lines.Sort(StringComparer.Ordinal);
+            return lines;
+        }
+    }
+}
