@@ -38,7 +38,8 @@ static partial class Program
         var clock = Stopwatch.StartNew();
         int locationId = group - DungeonGroupBase;
         var maps = new MapsFile(Path.Combine(arena2, "MAPS.BSA"), FileUsage.UseMemory, true);
-        var matches = new List<(int mapId, string name)>();
+        maps.KeepLoadedRegion = true;
+        var matches = new List<(int mapId, string name, int region, int index)>();
         for (int r = 0; r < maps.RegionCount; r++)
         {
             if (!maps.LoadRegion(r)) continue;
@@ -46,19 +47,21 @@ static partial class Program
             if (region.MapNames == null) continue;
             for (int l = 0; l < region.LocationCount; l++)
             {
+                // The map table is already parsed with the region; only a matching location is read (GetLocation sets HasDungeon).
+                if ((region.MapTable[l].MapId & 0xFFFFF) != locationId) continue;
                 var candidate = maps.GetLocation(r, l);
-                if (candidate.HasDungeon && (candidate.MapTableData.MapId & 0xFFFFF) == locationId) matches.Add((candidate.MapTableData.MapId, region.Name + "/" + region.MapNames[l]));
+                if (candidate.HasDungeon) matches.Add((candidate.MapTableData.MapId, region.Name + "/" + region.MapNames[l], r, l));
             }
         }
         Prof.Mark("rt-find-location");
         if (matches.Count != 1) { Console.Error.WriteLine($"location id {locationId}: {matches.Count} dungeons match"); return 1; }
-        var (mapId, place) = matches[0];
+        var (mapId, place, regionIndex, locationIndex) = matches[0];
         string mapName = City.SpaceMapName(group);
 
         // Each step runs in its own process: the converter keeps its state in statics that one conversion leaves behind.
         Directory.CreateDirectory(work);
         string self = Environment.ProcessPath;
-        var common = new[] { "#" + mapId, "--out", work, "--arena2", arena2, "--map-name", mapName };
+        var common = new[] { "#" + mapId, "--out", work, "--arena2", arena2, "--map-name", mapName, "--location", regionIndex + "," + locationIndex };
         int Step(params string[] extra)
         {
             var info = new ProcessStartInfo(self) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
@@ -69,7 +72,7 @@ static partial class Program
             File.AppendAllText(Path.Combine(work, "steps.log"), output); // the engine writes this process's own output to convert.log
             return p.ExitCode;
         }
-        int mapCode = Step();
+        int mapCode = Step("--runtime-dungeon"); // writes no water probes or stats report
         Prof.Mark("rt-step-map");
         if (mapCode != 0) { Console.Error.WriteLine($"map conversion failed ({mapCode}), see {work}\\convert.log"); return 1; }
         int meshCode = Step("--export-mesh", "--runtime-dungeon", "--catalog-names");

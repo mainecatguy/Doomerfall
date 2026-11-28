@@ -36,6 +36,7 @@ static class WorldTerrain
         Places.Clear();
         cache.Clear();
         var bounds = new Dictionary<string, (int x0, int x1, int y0, int y1)?>();
+        maps.KeepLoadedRegion = true; // otherwise GetLocation re-parses the region for every location (about 8 s)
         for (int r = 0; r < maps.RegionCount; r++)
         {
             if (!maps.LoadRegion(r)) continue;

@@ -78,7 +78,7 @@ static partial class Program
         if (args.Contains("--runtime-assets")) return City.RuntimeAssets(args); // the shared package for locations converted during play
         if (IsRuntimeDungeonGroup(args)) return RunRuntimeDungeon(args); // RuntimeDungeon.cs: one dungeon for the running game
         if (args.Contains("--city") || args.Contains("--group") || args.Contains("--find-group")) return City.Run(args); // cities have their own pipeline in CityExport.cs
-        string name = null, outDir = null, arena2 = @"D:\dev\DoomDaggerfall\GameResources\DAGGER\ARENA2";
+        string name = null, outDir = null, locationAt = null, arena2 = @"D:\dev\DoomDaggerfall\GameResources\DAGGER\ARENA2";
         if (args.Contains("--list-water")) return ListWater(arena2);
         if (args.Contains("--pickup-lean-survey")) return PickupLeanSurvey(Array.IndexOf(args, "--arena2") is int pa && pa >= 0 ? args[pa + 1] : arena2); // PickupExport.cs
         if (args.Contains("--list-dungeon-types")) return ListDungeonTypes(Array.IndexOf(args, "--arena2") is int la && la >= 0 ? args[la + 1] : arena2);
@@ -108,6 +108,7 @@ static partial class Program
             else if (args[a] == "--texture-table") a++; // used by --export-mesh: six archives, comma separated
             else if (args[a] == "--grid-collision") gridCollision = true; // old axis-aligned boundaries and flat planes
             else if (args[a] == "--map-name") OutputMapName = args[++a];
+            else if (args[a] == "--location") locationAt = args[++a]; // <region>,<index> of the "#<map id>" dungeon, found by the parent
             else if (args[a] == "--catalog-names") catalogNames = true; // door and action visuals named by model, as in ddruntime.pk3
             else if (args[a] == "--plain-angled") plainAngledArg = true; // comparison only: the angled pass before ramps and slivers
             else if (args[a] == "--debug-chains") debugChains = args[++a]; // x0,y0,x1,y1: boundary chains there, with support and fit
@@ -122,7 +123,7 @@ static partial class Program
         smoothDungeon = !plainAngledArg;
         ApplyWorldScale(args.Contains("--cell"));
         Directory.CreateDirectory(outDir);
-        if (!FindDungeon(arena2, name, out DFLocation location)) { Console.Error.WriteLine("dungeon not found: " + name); return 1; }
+        if (!FindDungeon(arena2, name, locationAt, out DFLocation location)) { Console.Error.WriteLine("dungeon not found: " + name); return 1; }
         Prof.Mark("find-dungeon");
         if (args.Contains("--action-dump")) return DumpActions(arena2, location, outDir);
         int meshAt = Array.IndexOf(args, "--export-mesh"); // writes <slug>_mesh.pk3 (real models, textures, UVs) and exits
@@ -194,10 +195,13 @@ static partial class Program
         var mapStats = WriteMap(Path.Combine(outDir, slug + ".wad"), nodes[start], points, nodes, edges);
         Prof.Mark("write-map");
         File.WriteAllText(Path.Combine(outDir, slug + ".points.txt"), points);
-        WriteWaterProbes(outDir, slug, nodes[start]);
+        // The game's map step (RuntimeDungeon.cs) reads neither the water probes nor the stats report.
+        bool runtime = args.Contains("--runtime-dungeon");
+        if (!runtime) WriteWaterProbes(outDir, slug, nodes[start]);
         if (PlayerScale.DaggerfallBody) PlayerScale.WritePackage(outDir, slug);
         if (fidelityDir != null) return RunFidelity(Path.Combine(outDir, slug + ".wad"), slug, entrance);
         if (parityDir != null) return RunParity(parityDir, entrance);
+        if (runtime) { Console.Write(fitReport); return 0; }
         WriteStats(Path.Combine(outDir, slug + ".stats.txt"), name, location, nodes, edges, start, walled, mapStats);
         File.AppendAllText(Path.Combine(outDir, slug + ".stats.txt"), fitReport);
         Console.WriteLine(File.ReadAllText(Path.Combine(outDir, slug + ".stats.txt")));
@@ -226,9 +230,16 @@ static partial class Program
         return 0;
     }
 
-    static bool FindDungeon(string arena2, string name, out DFLocation location)
+    static bool FindDungeon(string arena2, string name, string locationAt, out DFLocation location)
     {
         var maps = new MapsFile(Path.Combine(arena2, "MAPS.BSA"), FileUsage.UseMemory, true);
+        maps.KeepLoadedRegion = true;
+        if (locationAt != null)
+        {
+            var at = locationAt.Split(',');
+            location = maps.GetLocation(int.Parse(at[0]), int.Parse(at[1]));
+            return location.HasDungeon && "#" + location.MapTableData.MapId == name;
+        }
         for (int r = 0; r < maps.RegionCount; r++)
         {
             if (!maps.LoadRegion(r)) continue;
@@ -238,8 +249,8 @@ static partial class Program
             {
                 bool byId = name.StartsWith("#"); // "#<map id>" picks the exact location, because names repeat across regions
                 if (!byId && !string.Equals(region.MapNames[l], name, StringComparison.OrdinalIgnoreCase)) continue;
+                if (byId && region.MapTable[l].MapId.ToString() != name.Substring(1)) continue;
                 var candidate = maps.GetLocation(r, l);
-                if (byId && candidate.MapTableData.MapId.ToString() != name.Substring(1)) continue;
                 if (candidate.HasDungeon) { location = candidate; return true; }
             }
         }

@@ -13,6 +13,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Text.RegularExpressions;
 using DaggerfallConnect;
 using DaggerfallConnect.Arena2;
@@ -1187,9 +1188,9 @@ class DFCityHandler : EventHandler
 
             public void Rasterize(List<(V3 a, V3 b, V3 c)> triangles, List<int> owners)
             {
-                var hits = new List<(float lo, float hi)>[W * H];
-                var overhangs = new List<(float lo, float hi)>[W * H]; // roof spans the raster ignores for blocking; they still count toward a column's top
-                Span<(double x, double y, double z)> poly = new (double, double, double)[12], next = new (double, double, double)[12];
+                // Each cell's spans are a slice of its band's array: a list per cell cost more in garbage collection than the clipping.
+                var hits = new ArraySegment<(float lo, float hi)>[W * H];
+                var overhangs = new ArraySegment<(float lo, float hi)>[W * H]; // roof spans the raster ignores for blocking; they still count toward a column's top
                 // A building's ground is its lowest point, or the street when the model is sunk into it.
                 var ground = new double[owners.Count == 0 ? 0 : owners.Max() + 1];
                 Array.Fill(ground, double.MaxValue);
@@ -1200,44 +1201,91 @@ class DFCityHandler : EventHandler
                 columnTop = new float[W * H];
                 Array.Fill(columnTop, float.MinValue);
                 var sides = new Dictionary<int, HashSet<int>>();
+                // Columns are split into bands that run in parallel. Each band takes its triangles in list order and owns its
+                // cells, so every cell's lists are the same as in a serial walk.
+                int bandCount = Math.Max(1, Math.Min(W, Environment.ProcessorCount * 8)), bandWidth = Math.Max(1, (W + bandCount - 1) / bandCount);
+                var bands = new List<int>[bandCount];
+                for (int k = 0; k < bandCount; k++) bands[k] = new List<int>();
                 for (int t = 0; t < triangles.Count; t++)
                 {
                     var (a, b, c) = triangles[t];
-                    int owner = owners[t];
-                    bool vertical = IsVertical(a, b, c);
-                    double triLow = Math.Min(a.Z, Math.Min(b.Z, c.Z)), triHigh = Math.Max(a.Z, Math.Max(b.Z, c.Z));
-                    bool side = owner >= 0 && vertical && triLow <= ground[owner] + Body && triHigh - triLow >= MinSideHeight;
                     int i0 = Math.Max(0, (int)Math.Floor((Math.Min(a.X, Math.Min(b.X, c.X)) - x0) / cell)), i1 = Math.Min(W - 1, (int)Math.Floor((Math.Max(a.X, Math.Max(b.X, c.X)) - x0) / cell));
-                    int j0 = Math.Max(0, (int)Math.Floor((Math.Min(a.Y, Math.Min(b.Y, c.Y)) - y0) / cell)), j1 = Math.Min(H - 1, (int)Math.Floor((Math.Max(a.Y, Math.Max(b.Y, c.Y)) - y0) / cell));
-                    for (int j = j0; j <= j1; j++)
+                    for (int k = i0 / bandWidth; i0 <= i1 && k <= i1 / bandWidth; k++) bands[k].Add(t);
+                }
+                Parallel.For(0, bandCount, band =>
+                {
+                    var strip = new (double x, double y, double z)[12];
+                    var poly = new (double x, double y, double z)[12];
+                    var next = new (double x, double y, double z)[12];
+                    var bandSides = new Dictionary<int, HashSet<int>>();
+                    var found = new List<(int key, float lo, float hi)>(); // key: band cell * 2, plus 1 for an overhang
+                    int left = band * bandWidth, columns = Math.Max(0, Math.Min(W, left + bandWidth) - left);
+                    foreach (int t in bands[band])
+                    {
+                        var (a, b, c) = triangles[t];
+                        int owner = owners[t];
+                        bool vertical = IsVertical(a, b, c);
+                        double triLow = Math.Min(a.Z, Math.Min(b.Z, c.Z)), triHigh = Math.Max(a.Z, Math.Max(b.Z, c.Z));
+                        bool side = owner >= 0 && vertical && triLow <= ground[owner] + Body && triHigh - triLow >= MinSideHeight;
+                        int i0 = Math.Max(band * bandWidth, (int)Math.Floor((Math.Min(a.X, Math.Min(b.X, c.X)) - x0) / cell));
+                        int i1 = Math.Min(Math.Min(W, (band + 1) * bandWidth) - 1, (int)Math.Floor((Math.Max(a.X, Math.Max(b.X, c.X)) - x0) / cell));
+                        int j0 = Math.Max(0, (int)Math.Floor((Math.Min(a.Y, Math.Min(b.Y, c.Y)) - y0) / cell)), j1 = Math.Min(H - 1, (int)Math.Floor((Math.Max(a.Y, Math.Max(b.Y, c.Y)) - y0) / cell));
+                        if (j0 > j1) continue;
                         for (int i = i0; i <= i1; i++)
                         {
+                            // Clip to the column strip once (x first, as each cell did), then walk only the rows it reaches.
                             poly[0] = (a.X, a.Y, a.Z); poly[1] = (b.X, b.Y, b.Z); poly[2] = (c.X, c.Y, c.Z);
-                            int n = 3;
-                            double cx0 = x0 + i * cell, cy0 = y0 + j * cell;
-                            n = Clip(poly, n, next, 0, cx0, 1); n = Clip(next, n, poly, 0, cx0 + cell, -1);
-                            n = Clip(poly, n, next, 1, cy0, 1); n = Clip(next, n, poly, 1, cy0 + cell, -1);
-                            if (n == 0) continue;
-                            double lo = double.MaxValue, hi = double.MinValue;
-                            for (int k = 0; k < n; k++) { lo = Math.Min(lo, poly[k].z); hi = Math.Max(hi, poly[k].z); }
-                            columnTop[i + j * W] = Math.Max(columnTop[i + j * W], (float)hi);
-                            if (side)
+                            double cx0 = x0 + i * cell;
+                            int m = Clip(poly, 3, next, 0, cx0, 1); m = Clip(next, m, strip, 0, cx0 + cell, -1);
+                            if (m == 0) continue;
+                            double yLow = double.MaxValue, yHigh = double.MinValue;
+                            for (int k = 0; k < m; k++) { yLow = Math.Min(yLow, strip[k].y); yHigh = Math.Max(yHigh, strip[k].y); }
+                            // One row of margin on each side; the clip itself decides whether a cell is hit.
+                            int first = Math.Max(j0, (int)Math.Floor((yLow - y0) / cell) - 1), last = Math.Min(j1, (int)Math.Floor((yHigh - y0) / cell) + 1);
+                            for (int j = first; j <= last; j++)
                             {
-                                if (!sides.TryGetValue(owner, out var set)) sides[owner] = set = new HashSet<int>();
-                                set.Add(i + j * W);
+                                double cy0 = y0 + j * cell;
+                                int n = Clip(strip, m, next, 1, cy0, 1); n = Clip(next, n, poly, 1, cy0 + cell, -1);
+                                if (n == 0) continue;
+                                double lo = double.MaxValue, hi = double.MinValue;
+                                for (int k = 0; k < n; k++) { lo = Math.Min(lo, poly[k].z); hi = Math.Max(hi, poly[k].z); }
+                                columnTop[i + j * W] = Math.Max(columnTop[i + j * W], (float)hi);
+                                if (side)
+                                {
+                                    if (!bandSides.TryGetValue(owner, out var set)) bandSides[owner] = set = new HashSet<int>();
+                                    set.Add(i + j * W);
+                                }
+                                // A roof overhang above step height must not block the player at the wall below it.
+                                bool overhang = owner >= 0 && !vertical && lo > ground[owner] + Step;
+                                found.Add(((i - left + j * columns) * 2 + (overhang ? 1 : 0), (float)lo, (float)hi));
                             }
-                            // A roof overhang above step height must not block the player at the wall below it.
-                            if (owner >= 0 && !vertical && lo > ground[owner] + Step) { (overhangs[i + j * W] ??= new List<(float, float)>(2)).Add(((float)lo, (float)hi)); continue; }
-                            (hits[i + j * W] ??= new List<(float, float)>(4)).Add(((float)lo, (float)hi));
                         }
-                }
+                    }
+                    // Group by cell, keeping triangle order within each.
+                    var start = new int[columns * H * 2 + 1];
+                    foreach (var f in found) start[f.key + 1]++;
+                    for (int k = 1; k < start.Length; k++) start[k] += start[k - 1];
+                    var spans = new (float lo, float hi)[found.Count];
+                    var used = new int[columns * H * 2];
+                    foreach (var f in found) spans[start[f.key] + used[f.key]++] = (f.lo, f.hi);
+                    for (int k = 0; k < used.Length; k++)
+                        if (used[k] > 0)
+                            (k % 2 == 0 ? hits : overhangs)[left + k / 2 % columns + k / 2 / columns * W] = new ArraySegment<(float lo, float hi)>(spans, start[k], used[k]);
+                    // BuildRoofs reads each building's side cells as a set, so the order bands finish in does not matter.
+                    lock (sides)
+                        foreach (var entry in bandSides)
+                        {
+                            if (!sides.TryGetValue(entry.Key, out var set)) sides[entry.Key] = entry.Value;
+                            else set.UnionWith(entry.Value);
+                        }
+                });
 
                 floor = new short[W * H];
                 for (int c = 0; c < floor.Length; c++)
                 {
                     var list = hits[c];
-                    if (list == null) { floor[c] = (short)(Math.Round(baseZ / 4) * 4); continue; }
-                    list.Sort((p, q) => p.lo.CompareTo(q.lo));
+                    if (list.Count == 0) { floor[c] = (short)(Math.Round(baseZ / 4) * 4); continue; }
+                    list.AsSpan().Sort((p, q) => p.lo.CompareTo(q.lo)); // the same sort List.Sort runs
                     double f = baseZ;
                     foreach (var (lo, hi) in list)
                         if (hi > f && hi <= f + Step && lo <= f + Step) f = hi;
@@ -1254,7 +1302,7 @@ class DFCityHandler : EventHandler
                 {
                     int i = (int)Math.Floor((px - x0) / cell), j = (int)Math.Floor((py - y0) / cell), c = i + j * W;
                     if (i < 0 || j < 0 || i >= W || j >= H) continue; // the point is in another site's raster
-                    string spans = hits[c] == null ? "none" : string.Join(" ", hits[c].Select(h => FormattableString.Invariant($"{h.lo:F0}..{h.hi:F0}")));
+                    string spans = hits[c].Count == 0 ? "none" : string.Join(" ", hits[c].Select(h => FormattableString.Invariant($"{h.lo:F0}..{h.hi:F0}")));
                     Console.WriteLine($"PROBE {px},{py} cell {i},{j}: raster {(before[c] == short.MinValue ? "solid" : "open floor " + before[c])}, final {(floor[c] == short.MinValue ? "void" : "open")}, surfaces {spans}");
                 }
             }

@@ -21,10 +21,10 @@ static partial class Program
             bool[] insideBuilding; // cells inside a building's sides, from BuildRoofs
 
             // The floor the street raster reaches in a column: start at the ground and climb any surface within a step.
-            static double WalkFloor(List<(float lo, float hi)> spans, double ground)
+            static double WalkFloor(ArraySegment<(float lo, float hi)> spans, double ground)
             {
                 double f = ground;
-                if (spans == null) return f;
+                if (spans.Count == 0) return f;
                 foreach (var (lo, hi) in spans.OrderBy(s => s.lo))
                     if (hi > f && hi <= f + Step && lo <= f + Step) f = hi;
                 return f;
@@ -43,10 +43,10 @@ static partial class Program
                 return t;
             }
 
-            static IEnumerable<(float lo, float hi)> Both(List<(float lo, float hi)> a, List<(float lo, float hi)> b) =>
-                (a ?? Enumerable.Empty<(float, float)>()).Concat(b ?? Enumerable.Empty<(float, float)>());
+            static IEnumerable<(float lo, float hi)> Both(ArraySegment<(float lo, float hi)> a, ArraySegment<(float lo, float hi)> b) =>
+                (a.Count > 0 ? a : Enumerable.Empty<(float, float)>()).Concat(b.Count > 0 ? b : Enumerable.Empty<(float, float)>());
 
-            void FillVoid(List<(float lo, float hi)>[] hits, List<(float lo, float hi)>[] overhangs, short[] raster)
+            void FillVoid(ArraySegment<(float lo, float hi)>[] hits, ArraySegment<(float lo, float hi)>[] overhangs, short[] raster)
             {
                 for (int c = 0; c < floor.Length; c++)
                 {

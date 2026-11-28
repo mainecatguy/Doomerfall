@@ -120,6 +120,9 @@ namespace DaggerfallConnect.Arena2
         /// </summary>
         private int lastRegion = -1;
 
+        // [Doomerfall] When true, LoadRegion does nothing if the region is already the loaded one. Used by tools/dungeon_converter.
+        public bool KeepLoadedRegion { get; set; }
+
         /// <summary>
         /// The BsaFile representing MAPS.BSA.
         /// </summary>
@@ -654,6 +657,11 @@ namespace DaggerfallConnect.Arena2
             // Validate
             if (region < 0 || region >= RegionCount)
                 return false;
+
+            // [Doomerfall] Opt-in, off in the game: GetLocation calls this every time, and re-parsing the region for each
+            // location made the converter's world loops take seconds.
+            if (KeepLoadedRegion && region == lastRegion && regions[region].MapNames != null)
+                return true;
 
             // Auto discard previous record
             if (autoDiscardValue && lastRegion != -1)

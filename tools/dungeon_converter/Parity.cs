@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 
 static partial class Program
 {
@@ -60,11 +61,18 @@ static partial class Program
         return r >= 0 && r <= max ? r : -1;
     }
 
+    // Which triangles the current ray already tested: one array per thread, so a ray allocates nothing.
+    [ThreadStatic] static int[] castSeen;
+    [ThreadStatic] static int castStamp;
+
     // Walks the buckets under a ray and returns the nearest front-face hit.
     static double Cast(V3 p, V3 d, double max)
     {
         double best = -1;
-        var seen = new HashSet<int>();
+        var seen = castSeen;
+        if (seen == null || seen.Length < pTris.Count) { castSeen = seen = new int[pTris.Count]; castStamp = 0; }
+        if (castStamp == int.MaxValue) { Array.Clear(seen, 0, seen.Length); castStamp = 0; }
+        int stamp = ++castStamp;
         double length = Math.Sqrt(d.X * d.X + d.Y * d.Y);
         int steps = length < 1e-9 ? 0 : (int)Math.Ceiling(max * length / (Bucket / 2.0));
         for (int k = 0; k <= steps; k++)
@@ -78,7 +86,8 @@ static partial class Program
                     if (!pIndex.TryGetValue((i, j), out var list)) continue;
                     foreach (int n in list)
                     {
-                        if (!seen.Add(n)) continue;
+                        if (seen[n] == stamp) continue;
+                        seen[n] = stamp;
                         var t = pTris[n];
                         double hit = RayTri(p, d, t, max);
                         if (hit >= 0 && (best < 0 || hit < best)) best = hit;
@@ -245,24 +254,47 @@ static partial class Program
     // Every standing position Daggerfall's body fits, by column, with doors treated as open.
     static List<(V3 at, double ceiling)> LegalPositions()
     {
-        var legal = new List<(V3, double)>();
         double x0 = tris.Min(t => Math.Min(t.A.X, Math.Min(t.B.X, t.C.X))), x1 = tris.Max(t => Math.Max(t.A.X, Math.Max(t.B.X, t.C.X)));
         double y0 = tris.Min(t => Math.Min(t.A.Y, Math.Min(t.B.Y, t.C.Y))), y1 = tris.Max(t => Math.Max(t.A.Y, Math.Max(t.B.Y, t.C.Y)));
         double top = tris.Max(t => Math.Max(t.A.Z, Math.Max(t.B.Z, t.C.Z))) + 8;
         const int Pitch = 8;
-        for (double y = Math.Floor(y0 / Pitch) * Pitch + 4; y <= y1; y += Pitch)
-            for (double x = Math.Floor(x0 / Pitch) * Pitch + 4; x <= x1; x += Pitch)
+        var xs = new List<double>();
+        var ys = new List<double>();
+        for (double x = Math.Floor(x0 / Pitch) * Pitch + 4; x <= x1; x += Pitch) xs.Add(x);
+        for (double y = Math.Floor(y0 / Pitch) * Pitch + 4; y <= y1; y += Pitch) ys.Add(y);
+        // A column can only have a floor where some upward face covers it; most of the bounding box has none.
+        // The 1-unit margin is far more than RayTri's barycentric tolerance.
+        var covered = new bool[xs.Count * ys.Count];
+        foreach (var t in tris)
+        {
+            if (!(t.N.Z > 0)) continue; // a downward ray never hits it
+            int i0 = Math.Max(0, (int)Math.Floor((Math.Min(t.A.X, Math.Min(t.B.X, t.C.X)) - 1 - xs[0]) / Pitch));
+            int i1 = Math.Min(xs.Count - 1, (int)Math.Ceiling((Math.Max(t.A.X, Math.Max(t.B.X, t.C.X)) + 1 - xs[0]) / Pitch));
+            int j0 = Math.Max(0, (int)Math.Floor((Math.Min(t.A.Y, Math.Min(t.B.Y, t.C.Y)) - 1 - ys[0]) / Pitch));
+            int j1 = Math.Min(ys.Count - 1, (int)Math.Ceiling((Math.Max(t.A.Y, Math.Max(t.B.Y, t.C.Y)) + 1 - ys[0]) / Pitch));
+            for (int j = j0; j <= j1; j++)
+                for (int i = i0; i <= i1; i++) covered[i + j * xs.Count] = true;
+        }
+        // Rows run in parallel (rays only read the index) and are joined in row order, so the list matches a serial walk.
+        var rows = new List<(V3, double)>[ys.Count];
+        Parallel.For(0, ys.Count, j =>
+        {
+            var row = rows[j] = new List<(V3, double)>();
+            double y = ys[j];
+            for (int i = 0; i < xs.Count; i++)
             {
-                double z = top;
+                if (!covered[i + j * xs.Count]) continue;
+                double x = xs[i], z = top;
                 while (FloorBelow(new V3(x, y, z), out var floor))
                 {
                     double roof = Cast(new V3(x, y, floor.Z + 2), new V3(0, 0, 1), ProbeRange);
                     if (roof >= PlayerScale.Height - 2 && !BodyBlocked(floor, PlayerScale.Radius, PlayerScale.Height))
-                        legal.Add((floor, floor.Z + 2 + roof));
+                        row.Add((floor, floor.Z + 2 + roof));
                     z = floor.Z - 1;
                 }
             }
-        return legal;
+        });
+        return rows.SelectMany(row => row).ToList();
     }
 
     // A square Doom body rests on the highest floor under it and is limited by the lowest ceiling over it. Beside stairs
