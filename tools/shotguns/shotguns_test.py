@@ -253,6 +253,15 @@ def analyse(name, lines, checks, report):
             km = [KNOCKT.search(l) for l in L if KNOCKT.search(l)]
             kl = [KNOCK.search(l) for l in perk if KNOCK.search(l)]
             sl = [SLAM.search(l) for l in perk if SLAM.search(l)]
+            if km and not kl:
+                # A shove below DoomerfallShotguns.MinSpeed (BaseKnock / 32) is skipped: allowed only if the expected one is.
+                h0 = km[0]
+                pm0 = 2 if cfg in ("knock100", "push100") else 1
+                st0 = 2 if pm0 == 2 else 1
+                want = (BASE_KNOCK * st0 * min(1, int(h0.group(6)) / (14 * pm0)) * min(1, math.sqrt(100 / (1000 if sub else 100)))
+                        * FACTORS.get(gun, FACTORS["Shotgun"]))
+                check(f"{tag}: no knock, shove {want:.3f} below the minimum {BASE_KNOCK / 32:.3f}", want < BASE_KNOCK / 32 + 0.01 and not sl, h0.group(0))
+                continue
             if not km or len(kl) != 1:
                 check(f"{tag}: one knock per shot", False, f"{len(kl)} knock lines, harness {bool(km)}")
                 continue
@@ -279,7 +288,11 @@ def analyse(name, lines, checks, report):
                 check(f"{tag}: no wall reached in the open", not sl, [s.group(0) for s in sl])
                 continue
             pellet_dmg = int(h.group(7)) - sum(int(s.group(4)) for s in sl if s.group(1) in ("slam", "collide"))
-            if cfg == "collide":
+            if cfg == "collide" and not sl and speed * 10.67 < 15:
+                # The second target's edge is 10 units behind: a shove this weak may stop before it.
+                check(f"{tag}: weak shove ({speed:.2f}) stopped before the second target, no collision", True)
+                report.append(f"{gun}{' heavy' if sub else ''} collide: speed {speed:.2f}, moved {h.group(4)}, no collision")
+            elif cfg == "collide":
                 kinds = sorted(s.group(1) for s in sl)
                 ok = kinds == ["collide", "collided"] and all(abs(int(s.group(4)) - 200 * float(s.group(3))) <= 1 and float(s.group(3)) > 0 for s in sl)
                 # The second target takes the collision amount times any outgoing boost on the player (items'
@@ -317,7 +330,7 @@ def main():
     checks, report = [], []
     only = sys.argv[4:]
     drla = [MODS / n for n in DRLA] + [mod, harness]
-    for name, files, bridged, timeout in (("stock", [mod, harness], True, 150), ("drla", drla, True, 400),
+    for name, files, bridged, timeout in (("stock", [mod, harness], True, 150), ("drla", drla, True, 700),
                                           ("nobridge", [mod, harness], False, 60)):
         if only and name not in only:
             continue

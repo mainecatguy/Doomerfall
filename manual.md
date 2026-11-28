@@ -267,8 +267,9 @@ Shotguns covers shotguns, such as the stock shotgun, the Double Shotgun, the Ass
 - **50:** shotguns fire 50% more pellets.
 - **75, knockback:** a shotgun blast shoves the enemy away from you and staggers it. Slow shotguns shove much harder
   than fast ones: what counts is how many shots the gun really gets off over time, counting its reloads, at its base
-  speed (your reload perks do not lower the shove). A full Double Shotgun blast throws an enemy about 5 feet; a fast
-  shotgun such as the Assault Shotgun only nudges it. The more pellets hit, the harder the shove, so it is strongest up
+  speed (your reload perks do not lower the shove). A full Double Shotgun blast throws an enemy about 5 feet, the
+  stock shotgun (slower, and with half the pellets) about a foot and a half, and a fast shotgun such as the Assault
+  Shotgun under a foot. This is on top of the small push every pellet already gives. The more pellets hit, the harder the shove, so it is strongest up
   close. Big, heavy enemies move less, and a light shove does not stagger. An enemy knocked into a wall takes up to 200
   extra damage, more the faster it hits. This happens once per shot, not once per pellet.
 - **100:** shotguns fire twice as many pellets and reload another 35% faster (70% faster in all), and the knockback

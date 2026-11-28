@@ -9,8 +9,10 @@
 //
 // The numbers are each gun's base timing in tics, measured in UZDoom with no perks by tools/shotguns/firerate_probe.py
 // (rerun it if DRLA changes): fire interval = a shot until the gun is ready again (with any pump); magazine = shots per
-// full magazine (1 with none); reload = the empty magazine's reload until ready (0 with none). A gun not listed uses the
-// nearest listed class it derives from, else the stock Shotgun's.
+// full magazine (1 with none, or when the gun reloads after every shot, like the Double Shotgun); reload = the rest of a
+// magazine's full cycle (its reload, plus or minus the last shot's shorter or longer recovery), so the true rate is
+// exactly the measured one. A gun not listed uses the nearest listed class it derives from, else the stock Shotgun's.
+// Doom 2's Super Shotgun is measured on DOOM2.WAD.
 class DoomerfallShotgunRates
 {
 	const Exponent = 1.2;
@@ -38,11 +40,33 @@ class DoomerfallShotgunRates
 	{
 		static const String names[] = {
 			// GENERATED-NAMES
-			"Shotgun", "RLDoubleShotgun"
+			"RLAssaultShotgun", "RLAutoDoubleShotgun", "RLAutoshotgun", "RLCombatShotgun",
+			"RLConquerorShotgun", "RLDoubleShotgun", "RLFocusedDoubleShotgun", "RLFragShotgun",
+			"RLHeavyAssaultShotgun", "RLHeavyCombatShotgun", "RLHeavyDoubleShotgun", "RLHeavyHuntingShotgun",
+			"RLHeavyPlasmaShotgun", "RLHeavyShotgun", "RLHeavySuperShotgun", "RLHellsReign",
+			"RLHuntingShotgun", "RLJackhammer", "RLJudgeOfTheDead", "RLLaserShotgun",
+			"RLMegatonShotgun", "RLNanoShrapnelAssaultShotgun", "RLNanoShrapnelCombatShotgun", "RLNanoShrapnelDoubleShotgun",
+			"RLNanoShrapnelPlasmaShotgun", "RLNanoShrapnelShotgun", "RLNanoShrapnelSuperShotgun", "RLNuclearPlasmaShotgun",
+			"RLPlasmaShotgun", "RLPlasmaShotgunMkII", "RLPlasmaticShrapnelAssaultShotgun", "RLPlasmaticShrapnelCombatShotgun",
+			"RLPlasmaticShrapnelDoubleShotgun", "RLPlasmaticShrapnelHuntingShotgun", "RLPlasmaticShrapnelPlasmaShotgun", "RLPlasmaticShrapnelShotgun",
+			"RLPlasmaticShrapnelSuperShotgun", "RLQuadShotgun", "RLShotgun", "RLShredderShotgun",
+			"RLSteelBeast", "RLSuperShotgun", "RLTacticalShotgun", "Shotgun",
+			"SuperShotgun"
 		};
 		static const int timing[] = { // interval, magazine, reload
 			// GENERATED-TIMING
-			37, 1, 0,   35, 1, 35
+			12, 6, 69,  8, 10, 32,  6, 20, 79,  23, 5, 93,
+			19, 15, 72,  7, 1, 56,  7, 1, 56,  23, 8, 73,
+			11, 6, 69,  23, 5, 91,  7, 1, 51,  9, 1, 57,
+			25, 30, 58,  7, 1, 34,  7, 1, 56,  30, 10, 79,
+			9, 1, 57,  10, 9, 69,  18, 1, 0,  15, 30, 69,
+			22, 9, 112,  9, 1, 0,  12, 1, 0,  22, 1, 0,
+			25, 1, 0,  11, 1, 0,  31, 1, 0,  25, 1, 0,
+			25, 30, 58,  20, 25, 93,  12, 6, 69,  23, 5, 91,
+			7, 1, 56,  9, 1, 57,  25, 30, 58,  7, 1, 34,
+			7, 1, 56,  10, 1, 53,  7, 1, 34,  7, 1, 54,
+			6, 1, 34,  7, 1, 56,  12, 5, 53,  44, 1, 0,
+			62, 1, 0
 		};
 		for (int i = 0; i < names.Size(); i++)
 			if (gun == Name(names[i])) return timing[i * 3], timing[i * 3 + 1], timing[i * 3 + 2];

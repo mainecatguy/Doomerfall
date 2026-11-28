@@ -10,7 +10,8 @@ version "4.10"
 //     (collide: a second target between it and the wall) and fires once; the harness logs how far the target moved,
 //     whether it staggered and what it lost. Then the same with a 10x heavier target.
 //   push sets (push, push100: the knock and knock100 rules): the same single shot with the target 390 units from the
-//     wall, logging how far the shove carried it (80 tics later).
+//     wall and the gun's kickback (Doom's own thrust per pellet) at 0, logging how far the shove carried it (80 tics
+//     later).
 //   switch (damage rule; Plasma Shotgun only): the projectile pellets are slowed to a crawl as they spawn and another
 //     gun is put up before they land; their hits must still get the Shotguns damage bonus (the shared shot tag).
 
@@ -161,6 +162,8 @@ class ShotPerkTest : EventHandler
 			if (p.ReadyWeapon == heldGun && (p.WeaponState & WF_WEAPONREADY))
 			{
 				Fill(p, heldGun);
+				// push sets: no Doom pellet thrust (the weapon's kickback), so the slide is the perk's shove alone.
+				heldGun.Kickback = PushSet(c) ? 0 : GetDefaultByType(heldGun.GetClass()).Kickback;
 				Vector2 at = spot.XY - Actor.AngleToVector(dirAngle, Back());
 				mo.SetOrigin((at.X, at.Y, level.PointInSector(at).floorplane.ZatPoint(at)), false); mo.vel = (0, 0, 0); mo.angle = dirAngle; mo.pitch = 0;
 				int first, second;
