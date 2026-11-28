@@ -629,6 +629,9 @@ namespace DaggerfallWorkshop
             if (!init)
                 return;
 
+            // Doomerfall: this frame builds the player's town or city (the City of Daggerfall takes 0.7-2 s), so Doom waits.
+            Game.Doomerfall.DoomerfallBusy.Frame(Game.Doomerfall.Dfb.BUSY_LOCATION, 6f);
+
 #if SHOW_LAYOUT_TIMES
             System.Diagnostics.Stopwatch stopwatch = System.Diagnostics.Stopwatch.StartNew();
 #endif
