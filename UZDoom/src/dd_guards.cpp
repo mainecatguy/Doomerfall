@@ -280,7 +280,21 @@ void Provoke()
 	makeHostile = false;
 }
 
-// The nearest living hostile monster the guard sees. In Daggerfall a guard's team differs from every monster here.
+// Daggerfall's team (EnemyBasics) of the mobiles that passive markers hold: the human classes, rat, orcs, the Vampire
+// Ancient and the Ancient Lich. Any other mobile is treated as a team of its own.
+int TeamOf(int mobile)
+{
+	switch (mobile)
+	{
+	case 7: case 21: case 24: return 1000;	// Orcs
+	case 30: case 33: return 1001;	// Undead
+	case 133: case 135: case 136: case 138: case 139: case 143: return 1002;	// Criminals
+	}
+	return mobile >= 128 ? 1003 /* KnightsAndMages */ : mobile;
+}
+
+// The nearest living foe the guard sees: a hostile monster, or a passive guard of another team. The Doom monsters here
+// carry no Daggerfall team, so each counts as another team, for orc guards too.
 AActor *MonsterFoe(AActor *guard)
 {
 	AActor *best = nullptr;
@@ -292,11 +306,23 @@ AActor *MonsterFoe(AActor *guard)
 		const double d = guard->Distance2D(mo);
 		if (d < closest && P_CheckSight(guard, mo, SF_IGNOREVISIBILITY)) { closest = d; best = mo; }
 	}
+	for (int i = 0; i < MAXPLAYERS; i++)
+	{
+		AActor *mo = playeringame[i] ? players[i].mo : nullptr;
+		if (!mo || mo == guard || mo->health <= 0 || !DD_IsPassiveGuardBot(mo) || DD_SamePassiveTeam(guard, mo)) continue;
+		const double d = guard->Distance2D(mo);
+		if (d < closest && P_CheckSight(guard, mo, SF_IGNOREVISIBILITY)) { closest = d; best = mo; }
+	}
 	return best;
 }
 
 // Rescans are staggered by slot so a court of guards does not search the army on the same tic.
 bool RetargetTic(const AActor *guard) { return (guard->Level->maptime + int(guard->player - players)) % RetargetTics == 0; }
+}
+
+bool DD_SamePassiveTeam(const AActor *a, const AActor *b)
+{
+	return DD_IsPassiveGuardBot(a) && DD_IsPassiveGuardBot(b) && TeamOf(slotMobile[a->player - players]) == TeamOf(slotMobile[b->player - players]);
 }
 
 // From DBot::Think: whether this bot acts this tic. A holding passive guard acts only while it has a monster to fight.
@@ -307,7 +333,7 @@ bool DD_PassiveGuardThinks(DBot *bot)
 	if (!DD_IsPassiveGuardBot(mo)) return true;
 	if (DD_PassiveGuardHolds(mo))
 	{
-		if (bot->enemy && (bot->enemy->health <= 0 || bot->enemy->player)) bot->enemy = nullptr;
+		if (bot->enemy && (bot->enemy->health <= 0 || (bot->enemy->player && !DD_IsPassiveGuardBot(bot->enemy)))) bot->enemy = nullptr;
 		if (RetargetTic(mo)) bot->enemy = MonsterFoe(mo);
 		return bot->enemy != nullptr;
 	}

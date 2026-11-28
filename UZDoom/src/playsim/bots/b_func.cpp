@@ -425,7 +425,7 @@ AActor *DBot::Find_enemy ()
 		if (playeringame[count]
 			&& !player->mo->IsTeammate (client->mo)
 			&& client->mo->health > 0
-			&& !(guard && DD_IsGuardBot(client->mo)) // [Doomerfall] guards are one Daggerfall team: they never hunt each other
+			&& !DD_SamePassiveTeam(player->mo, client->mo) // [Doomerfall] passive guards of one Daggerfall team never hunt each other
 			&& player->mo != client->mo)
 		{
 			if (Check_LOS (client->mo, vangle)) //Here's a strange one, when bot is standing still, the P_CheckSight within Check_LOS almost always returns false. tought it should be the same checksight as below but.. (below works) something must be fuckin wierd screded up.
