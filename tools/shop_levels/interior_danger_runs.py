@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 REVIEW = sys.argv[1] if len(sys.argv) > 1 else r"D:\dev\DoomDaggerfall-loop\review\interior-danger"
 RUNS = [("h2", "House2", 0),("tav", "Tavern", 0), ("mg", "GuildHall", 1)]
 for name, kind, nth in RUNS:
-    out = subprocess.run([sys.executable, str(HERE / "shelf_run.py"), "run", name, "--building", kind, "--nth", str(nth), "--buildinglevels", "--opengl", "--review", REVIEW],
+    out = subprocess.run([sys.executable, str(HERE / "shelf_run.py"), "run", name, "--building", kind, "--nth", str(nth), "--buildinglevels", "--review", REVIEW],
                          stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace").stdout
     print("==", name, kind)
     for line in out.splitlines():

@@ -1,5 +1,5 @@
 // Doomerfall test only (-dfbuildingleveltest <file>): each time the player is inside a new building, appends one line
-// to <file>: the building, WorldLevel.Current (what is rolled there), WorldLevel.Danger (what enemies are made at),
+// to <file> (and outdoors, a "street" line and Warrior each time the location or its level changes): the building, WorldLevel.Current (what is rolled there), WorldLevel.Danger (what enemies are made at),
 // the level DoomerfallShopLevels.ForBuilding gives it, and PASS or FAIL. Then it makes a class enemy (a Warrior) there
 // through Daggerfall's own EnemyEntity code, as a quest foe or guard spawned indoors is made, and logs its level, gold
 // and the materials of its equipment, PASS when its level is WorldLevel.Danger. Starts itself; no game class calls it.
@@ -18,6 +18,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     {
         string file;
         int lastKey = -1, lastMap;
+        string lastStreet;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void StartIfRequested()
@@ -39,8 +40,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (!enterExit.IsPlayerInsideBuilding)
             {
                 lastKey = -1;
+                if (!enterExit.IsPlayerInside)
+                    Street();
                 return;
             }
+            lastStreet = null;
             PlayerGPS gps = GameManager.Instance.PlayerGPS;
             int key = enterExit.BuildingDiscoveryData.buildingKey, map = gps.CurrentLocation.MapTableData.MapId;
             if (key == lastKey && map == lastMap)
@@ -59,6 +63,23 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             File.AppendAllText(file, string.Format("building {0} / {1}: {2} quality {3} faction {4}: current {5}, danger {6}, ForBuilding {7}, place danger {8}: {9}\n",
                 gps.CurrentLocation.RegionName, gps.CurrentLocation.Name, summary.BuildingType, summary.Quality, summary.FactionId,
                 current, enemies, expected, danger, pass ? "PASS" : "FAIL"));
+            File.AppendAllText(file, Enemy(enemies));
+        }
+
+        // Outdoors: the level things roll at and enemies are made at must be the area's, not a building's.
+        void Street()
+        {
+            if (!GameManager.Instance.IsPlayingGame())
+                return;
+            PlayerGPS gps = GameManager.Instance.PlayerGPS;
+            int area = DoomerfallAreaLevels.ForCurrentDanger(), current = WorldLevel.Current, enemies = WorldLevel.Danger;
+            string where = gps.HasCurrentLocation && gps.IsPlayerInLocationRect ? gps.CurrentLocation.RegionName + " / " + gps.CurrentLocation.Name : "wilderness";
+            string line = string.Format("street {0}: current {1}, danger {2}, area level {3}: {4}\n",
+                where, current, enemies, area, current == Math.Max(1, area) && enemies == current ? "PASS" : "FAIL");
+            if (line == lastStreet)
+                return;
+            lastStreet = line;
+            File.AppendAllText(file, line);
             File.AppendAllText(file, Enemy(enemies));
         }
 

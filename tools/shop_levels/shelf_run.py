@@ -87,6 +87,16 @@ def assemble():
     print("assembled", REVIEW)
 
 
+def ensure_town(group):
+    """Converts a location outside the packaged data into the run's town cache (--group)."""
+    data = REVIEW / "data"
+    ddt = data / "cache" / f"T{group:05d}.ddt"
+    if not ddt.exists():
+        work = REVIEW / "run" / f"convert{group}"
+        subprocess.check_call([str(data / "converter" / "DungeonConverter.exe"), "--group", str(group), "--ddt", str(ddt), "--out", str(work),
+                               "--arena2", str(GAME / "DAGGER" / "ARENA2")], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+
+
 def building_doors(kind):
     """Doors of buildings of this Daggerfall type in the test town, as (building index, door row)."""
     data = REVIEW / "data"
@@ -233,10 +243,14 @@ ap.add_argument("--review", help="demo folder to assemble into or run from (defa
 ap.add_argument("--opengl", action="store_true", help="run: start UZDoom on OpenGL (a private desktop may refuse Vulkan)")
 ap.add_argument("--fresh-data", action="store_true", help="assemble: remake the data even if present")
 ap.add_argument("--build-tag", default="shoplvl", help="assemble: use the builds in BUILD/{uzdoom,bridge,launcher}-TAG")
+ap.add_argument("--group", type=int, default=GROUP, help="location group to start in (DungeonConverter --find-group); default the test town")
 args = ap.parse_args()
 UZ_BUILD, BRIDGE_BUILD, LAUNCHER_BUILD = build_dirs(args.build_tag)
 if args.review:
     REVIEW = Path(args.review)
+if args.group != GROUP:
+    GROUP = args.group
+    ensure_town(GROUP)
 if args.command == "assemble":
     assemble()
 else:
