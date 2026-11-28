@@ -277,9 +277,9 @@ def analyse(name, lines, checks, report):
                   and abs(float(k.group(6)) - speed) < 0.02
                   and int(k.group(2)) == int(h.group(6)) - sum(1 for s in sl if s.group(1) in ("slam", "collide")))
             check(f"{tag}: knock speed {BASE_KNOCK} x {strength} x pellets {k.group(2)}/{14 * pm} x size {size:.3f} x slow {factor:.3f} = {speed:.2f}", ok, k.group(0))
-            stag = BASE_KNOCK / 4
-            check(f"{tag}: staggered " + (f"(shove >= {stag:.3f})" if speed >= stag else f"(no, shove < {stag:.3f})") + ("" if cfg == "collide" else " and moved"),
-                  (h.group(5) == "1") == (speed >= stag) and (cfg == "collide" or float(h.group(4)) > 0.5), h.group(0))
+            stag, pre = BASE_KNOCK / 4, speed / factor  # stagger uses the shove before the knock factor, as before
+            check(f"{tag}: staggered " + (f"(shove before factor >= {stag:.3f})" if pre >= stag else f"(no, shove before factor < {stag:.3f})") + ("" if cfg == "collide" else " and moved"),
+                  (h.group(5) == "1") == (pre >= stag) and (cfg == "collide" or float(h.group(4)) > 0.5), h.group(0))
             if push:
                 moved = float(h.group(4))
                 PUSHES[(cfg, gun)] = moved

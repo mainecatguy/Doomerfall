@@ -148,7 +148,8 @@ class DoomerfallShotguns : StaticEventHandler
 		double speed = full * share * size * lastFactor;
 		if (speed < MinSpeed) return;
 		victim.Vel.XY += Actor.AngleToVector(shooter.AngleTo(victim), speed);
-		bool stagger = speed >= StaggerSpeed && !victim.bNoPain && victim.FindState("Pain");
+		bool stagger = full * share * size >= StaggerSpeed && // as before the knock factor: the factor sets distance only
+!victim.bNoPain && victim.FindState("Pain");
 		if (stagger) victim.SetState(victim.FindState("Pain"));
 		Log(String.Format("knock %s pellets %d share %.3f size %.3f slow %.3f speed %.2f%s", victim.GetClassName(), pellets, share, size, lastFactor, speed, stagger ? " stagger" : ""));
 		int i = flyers.Find(victim);
@@ -188,7 +189,7 @@ class DoomerfallShotguns : StaticEventHandler
 					Hit(other, flyShooters[i], Rule(ShotCollideDamage), strength, "collided");
 					done = true;
 				}
-				else if (now < 1) done = true;
+				else if (now < BaseKnock / 16) done = true; // the old 1 unit/tic at the old BaseKnock 16
 				flyLastSpeed[i] = now;
 			}
 			if (!done) continue;
