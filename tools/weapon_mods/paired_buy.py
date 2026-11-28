@@ -182,8 +182,16 @@ def run(name, mode="apply"):
     if "--lots" in sys.argv:
         df.append("-dfshoplotstest")
     timeout = 1500 if "--lots" in sys.argv else 120 if mode == "load" else 180
+    dfu = REVIEW / "dfu" / "DaggerfallUnity.exe"
+    if "--lots" in sys.argv:
+        # The long survey runs under its own exe name (a copy, with a junction to the same data folder): other lanes'
+        # cleanup kills every "DaggerfallUnity.exe" that has the bridge loaded (taskkill /IM), which ended two surveys.
+        dfu = REVIEW / "dfu" / "WMSurveyDFU.exe"
+        shutil.copy2(REVIEW / "dfu" / "DaggerfallUnity.exe", dfu)
+        if not (REVIEW / "dfu" / "WMSurveyDFU_Data").exists():
+            subprocess.check_call(["cmd", "/c", "mklink", "/J", str(REVIEW / "dfu" / "WMSurveyDFU_Data"), str(REVIEW / "dfu" / "DaggerfallUnity_Data")], stdout=subprocess.DEVNULL)
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
-               "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
+               "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(dfu), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
                "--uzdoom-cwd", str(runs), "--log", str(launcher)]
     for mod in mods() + [harness]:
         command += ["--mod", str(mod)]
