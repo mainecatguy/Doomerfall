@@ -5,7 +5,8 @@
 // A guard bot never respawns: its slot is freed and Daggerfall keeps its corpse (dd_townsfolk.cpp). All guard bots leave at a level change.
 // Passive guard bots: each passive Daggerfall marker (RDB Action 99, flagged by the converter) becomes the same bot,
 // drawn with that marker's own Daggerfall mobile archive and armed with a projectile weapon. It keeps the placement's
-// monster id, so its death is an ordinary monster death (dd_monsters.cpp). It holds its post until the player hurts any passive guard bot: then all of them turn hostile together, as Daggerfall's
+// monster id, so its death is an ordinary monster death (dd_monsters.cpp). It holds its post, and monsters do not
+// target it (CF_NOTARGET), until the player hurts any passive guard bot: then all of them turn hostile together, as Daggerfall's
 // GameManager.MakeEnemiesHostile does, hunt the player, and jump about while they fight. Daggerfall is told of the
 // provocation and of each kill by the player, and decides the crime (DoomerfallPassiveGuards.cs).
 // Nothing here runs until Daggerfall sends a guard or a converted map has a passive marker.
@@ -189,6 +190,7 @@ void Spawn(FLevelLocals *Level, const Pending &g)
 	passiveKind[slot] = g.passive ? Holding : NotPassive;
 	slotArchive[slot] = g.passive ? ArchiveFor(g.mobile, g.flags, g.id) : GuardArchive;
 	slotMobile[slot] = g.mobile;
+	if (g.passive) p.cheats |= CF_NOTARGET;	// while it holds its post, monsters leave it alone (cleared when provoked)
 	DD_MobileSprite(mo, slotArchive[slot], g.passive ? IdleRecord : MoveRecords, mo->Angles.Yaw.Degrees(), Level->Players[consoleplayer]->camera);
 	DD_DebugPrintf("DDGUARD spawned %s%016" PRIx64 " in slot %d with %s at %.1f,%.1f, mobile %d archive %d\n", g.passive ? "passive " : "", g.id, slot, arm.weapon, mo->X(), mo->Y(), g.mobile, slotArchive[slot]);
 }
@@ -215,6 +217,7 @@ void Bury(FLevelLocals *Level, int slot)
 		const bool creature = mobile >= 0 && mobile <= 42;
 		const DDDfImage image = DD_DfBillboard(creature ? MonsterCorpse[mobile][0] : 380, creature ? MonsterCorpse[mobile][1] : 1, 0);
 		if (image.tex.isValid()) { body->picnum = image.tex; body->Scale = image.scale; body->renderflags &= ~(RF_INVISIBLE | RF_XFLIP); }
+		players[slot].cheats &= ~CF_NOTARGET;
 		passiveKind[slot] = NotPassive;
 	}
 	// Nothing may keep pointing at the slot once it is reset, or its next think reads a player with no pawn.
@@ -268,6 +271,7 @@ void Provoke(dfb_session *session)
 			if (passiveKind[k] == Holding)
 			{
 				passiveKind[k] = Provoked;
+				players[k].cheats &= ~CF_NOTARGET;
 				count++;
 				// As EnemyMotor.MakeEnemyHostileToAttacker: they know who to hunt, even in a dark court out of sight.
 				if (players[k].Bot) players[k].Bot->enemy = players[i].attacker;
@@ -376,6 +380,7 @@ void DD_GuardsLeaveLevel(FCajunMaster &bots)
 		if (playeringame[i] && players[i].Bot && DD_IsGuardBot(players[i].mo))
 		{
 			DD_DebugPrintf("DDGUARD removed slot %d at a level change\n", i);
+			players[i].cheats &= ~CF_NOTARGET;
 			passiveKind[i] = NotPassive;
 			bots.ClearPlayer(i, false);
 		}
