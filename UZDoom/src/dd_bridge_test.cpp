@@ -40,7 +40,7 @@ FARG_ADVANCED(dfnewgameskill, "Doomerfall", "index", "Bridge test only: the diff
 FARG_ADVANCED(dfplainloadtest, "Doomerfall", "once", "Bridge test only: runs dd_load_daggerfall at the title and chooses a difficulty.");
 FARG_ADVANCED(dfbridgetestpause, "Doomerfall", "ext|game|menu", "Bridge test only: enters a pause state for six seconds.");
 FARG_ADVANCED(dfsavetest, "Doomerfall", "file|autoN", "Save test only: makes one synchronized save to this file, or N real autosaves, then quits.");
-FARG_ADVANCED(dfloadtest, "Doomerfall", "mode:file", "Load test only: cycle, death, menu, bad, newgame, again, restart, or resume, using this save file.");
+FARG_ADVANCED(dfloadtest, "Doomerfall", "mode:file", "Load test only: cycle, cycleat (loads on a multiple of BACKUPTICS), death, menu, bad, newgame, again, restart, or resume, using this save file.");
 FARG_ADVANCED(dfhptest, "Doomerfall", "basic|monsters|poison|poisonhit", "HP sync test only: scripts hits, heals, and a lethal hit (poison modes: lethal poison at low HP).");
 
 EXTERN_CVAR(Int, dd_ui_test_hold)
@@ -402,6 +402,7 @@ void RunLoadTest(int64_t now)
 		loadTestAtNs = now + 1500000000LL;
 		return;
 	case 3:
+		if (!strcmp(loadTestMode, "cycleat") && gametic % BACKUPTICS) return; // Loads on a tic that reuses net ring slot 0.
 		LoadTestLog("changed");
 		G_LoadGame(loadTestFile.GetChars());
 		loadTestStep = 8;

@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0x063e698129fba6ebULL
+#define DFB_SCHEMA_HASH 0xc40a5c289f7d5775ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -362,6 +362,13 @@ static_assert((DFB_UZ_PHASE_LOADING) == (1), DFB_STALE);
 static_assert((DFB_UZ_PHASE_PLAY) == (2), DFB_STALE);
 static_assert((DFB_UZ_PHASE_PAUSED) == (3), DFB_STALE);
 static_assert((DFB_UZ_PHASE_SAVING) == (4), DFB_STALE);
+static_assert((DFB_BUSY_NONE) == (0u), DFB_STALE);
+static_assert((DFB_BUSY_LOCATION) == (1u), DFB_STALE);
+static_assert((DFB_BUSY_LOAD) == (2u), DFB_STALE);
+static_assert((DFB_BUSY_SAVE) == (3u), DFB_STALE);
+static_assert((DFB_BUSY_TRANSITION) == (4u), DFB_STALE);
+static_assert((DFB_BUSY_WORLD) == (5u), DFB_STALE);
+static_assert((DFB_BUSY_MAX_MS) == (20000), DFB_STALE);
 static_assert((DFB_KIND_PLACE_BEGIN) == (200), DFB_STALE);
 static_assert((DFB_KIND_PLACE_NAME) == (201), DFB_STALE);
 static_assert((DFB_KIND_PLACE_FACT) == (202), DFB_STALE);
@@ -1105,8 +1112,12 @@ static_assert(offsetof(dfb_df_state, player_flags) == 52, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_df_state::player_flags), uint32_t>::value, DFB_STALE);
 static_assert(offsetof(dfb_df_state, backstab_bonus_bp) == 56, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_df_state::backstab_bonus_bp), int32_t>::value, DFB_STALE);
-static_assert(offsetof(dfb_df_state, reserved) == 60, DFB_STALE);
-static_assert(std::is_same<decltype(dfb_df_state::reserved), uint8_t[196]>::value, DFB_STALE);
+static_assert(offsetof(dfb_df_state, df_busy_reason) == 60, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_df_state::df_busy_reason), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_df_state, df_busy_until_ns) == 64, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_df_state::df_busy_until_ns), int64_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_df_state, reserved) == 72, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_df_state::reserved), uint8_t[184]>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_uz_state) == 256, DFB_STALE);
 static_assert(offsetof(dfb_uz_state, publish_seq) == 0, DFB_STALE);

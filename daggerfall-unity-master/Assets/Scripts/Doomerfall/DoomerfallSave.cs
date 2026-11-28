@@ -116,11 +116,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Locations.ReadLedger(folder);
             Townspeople.ReadLedger(folder);
             Doors.ForgetWorld(); // door locks come back in the location record and Doom's snapshot
+            DoomerfallBusy.Begin(Dfb.BUSY_LOAD, 10f); // the restore's scene build blocks for seconds at a time
             bool started = saves.LoadFromFolder(folder);
             while (started && !loadRestored && Time.unscaledTime < deadline)
                 yield return null;
             while (started && loadRestored && !sync.PositionSettled && Time.unscaledTime < deadline)
                 yield return null;
+            DoomerfallBusy.End(Dfb.BUSY_LOAD);
             SaveLoadManager.OnLoad -= LoadFinished;
 
             bool settled = started && loadRestored && sync.PositionSettled;
@@ -238,6 +240,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             int files = 0;
             long bytes = 0;
+            DoomerfallBusy.Frame(Dfb.BUSY_SAVE, 5f); // writing the files can outlast Doom's heartbeat limit
             try
             {
                 GameManager.Instance.SaveLoadManager.SaveToFolder(folder, "Doomerfall");

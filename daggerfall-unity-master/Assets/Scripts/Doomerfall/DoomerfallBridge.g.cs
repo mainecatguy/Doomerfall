@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x063e698129fba6ebUL;
+        public const ulong SchemaHash = 0xc40a5c289f7d5775UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -362,6 +362,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const int UZ_PHASE_PLAY = 2;
         public const int UZ_PHASE_PAUSED = 3;
         public const int UZ_PHASE_SAVING = 4;
+        public const uint BUSY_NONE = 0;
+        public const uint BUSY_LOCATION = 1;  // building a town or city's scene, such as the City of Daggerfall
+        public const uint BUSY_LOAD = 2;  // restoring a save: its world and scene build
+        public const uint BUSY_SAVE = 3;  // writing a save's files
+        public const uint BUSY_TRANSITION = 4;  // building an interior or dungeon on entry
+        public const uint BUSY_WORLD = 5;  // rebuilding the world around the player after a teleport or travel
+        public const int BUSY_MAX_MS = 20000;  // Doom never waits longer than this past the last state Daggerfall published
         public const ushort KIND_PLACE_BEGIN = 200;  // both ways; starts one place's record; payload: dfb_place
         public const ushort KIND_PLACE_NAME = 201;  // both ways; one class or death label of that record; a repeated index appends text; payload: dfb_place_name
         public const ushort KIND_PLACE_FACT = 202;  // both ways; one fact; payload: dfb_place_fact
@@ -1408,7 +1415,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(48)] public int damageBonusBp;
         [FieldOffset(52)] public uint playerFlags;  // DFB_PLF_*: Daggerfall's falling damage exemptions and outdoor water state, which Doom applies to its falls and swimming
         [FieldOffset(56)] public int backstabBonusBp;
-        // 196 reserved bytes at offset 60
+        [FieldOffset(60)] public uint dfBusyReason;
+        [FieldOffset(64)] public long dfBusyUntilNs;
+        // 184 reserved bytes at offset 72
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 256)]

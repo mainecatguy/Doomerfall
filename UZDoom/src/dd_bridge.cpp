@@ -172,8 +172,17 @@ Samples rtt, oneWayOut, oneWayIn, stateAge;
 uint32_t nextPing = 1;
 uint64_t pingsAnswered, pongsReceived, unknownKinds;
 int64_t nextPingNs, nextLogNs;
-bool peerSeen, peerStale;
+bool peerSeen, peerStale, peerBusyWait;
 int64_t peerStaleAt;
+
+// Daggerfall announced known slow work (a city build, a save's restore) before blocking its main thread, so a heartbeat
+// older than StaleNs is not a hang until the time it gave. A hang inside that work is still found when it runs out,
+// and never later than DFB_BUSY_MAX_MS past Daggerfall's last state.
+bool PeerBusy(int64_t now)
+{
+	return peerState.df_busy_reason != DFB_BUSY_NONE && peerState.df_busy_until_ns > now &&
+		peerState.df_busy_until_ns - peerState.published_ns <= DFB_BUSY_MAX_MS * 1000000LL;
+}
 
 void Log(const char *format, ...)
 {
@@ -2880,7 +2889,14 @@ void DD_BridgeFrame()
 	dfb_publish_state(session, &ownState, sizeof(ownState));
 
 	const int64_t age = dfb_peer_state_age_ns(session);
-	const bool alive = age >= 0 && age < StaleNs;
+	const bool busyWait = age >= StaleNs && PeerBusy(dfb_now_ns());
+	const bool alive = age >= 0 && (age < StaleNs || busyWait);
+	if (busyWait != peerBusyWait)
+	{
+		peerBusyWait = busyWait;
+		if (busyWait) Log("Daggerfall is busy (reason %u), waiting up to %.1f s more", peerState.df_busy_reason, (peerState.df_busy_until_ns - dfb_now_ns()) / 1e9);
+		else Log("Daggerfall busy wait ended, heartbeat %s (state %.1f s old)", age < StaleNs ? "resumed" : "still stale, the announced time ran out", age / 1e9);
+	}
 	if (alive && !peerSeen)
 	{
 		peerSeen = true;

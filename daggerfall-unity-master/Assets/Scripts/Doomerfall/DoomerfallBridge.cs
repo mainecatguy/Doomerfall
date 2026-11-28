@@ -193,6 +193,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallSkillXp.Begin(this);
             save = gameObject.AddComponent<DoomerfallSave>();
             save.Init(this, sync, hp, Environment.GetCommandLineArgs());
+            DoomerfallBusy.Attach(this); // known slow work: Doom waits instead of calling Daggerfall frozen
+            DoomerfallBusyTest.Attach(this); // test only: -dfbusytest
             items = gameObject.AddComponent<DoomerfallItems>();
             items.Init(this, sync);
             save.Items = items;
@@ -318,6 +320,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             fallState.Fill(ref own);
             sheet.Publish();
             faces.Publish();
+            DoomerfallBusy.Fill(ref own, false);
             DfbNative.dfb_publish_state(session, ref own, ownSize);
         }
 
@@ -582,6 +585,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             fallState.Fill(ref own);
             sheet.Publish();
             faces.Publish();
+            DoomerfallBusy.Fill(ref own, true);
             DfbNative.dfb_publish_state(session, ref own, ownSize);
 
             long now = DfbNative.dfb_now_ns();
@@ -642,6 +646,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         void OnDestroy()
         {
             SessionActive = false;
+            DoomerfallBusy.Detach();
             DoomerfallAreaLevels.DoomTownMap = -1;
             WorldLevel.CurrentPlaceProvider = null;
             WorldLevel.BuildingProvider = null;
