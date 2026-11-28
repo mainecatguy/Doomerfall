@@ -34,8 +34,9 @@ class DoomerfallShotguns : StaticEventHandler
 
 	// Units per tic at strength 10000 with every pellet of a Double Shotgun blast hitting a 100-mass enemy. Doom's ground
 	// friction (x0.90625 a tic) stops a shove after about 10.7 x its speed, and Doomerfall's world is 0.75 Doom units per
-	// Daggerfall unit (40 to a meter), about 9.1 units to a foot: the owner's 5 feet at 75 (10 at 100) is ~46 (~91) units.
-	const BaseKnock = 4.3;
+	// Daggerfall unit (40 to a meter), about 9.1 units to a foot. The owner's extra 10 feet at 75 (20 at 100), on top of
+	// Doom's own pellet push, is ~91 (~183) units.
+	const BaseKnock = 8.65;
 	const RefPellets = 14.;              // A DRLA Double Shotgun blast: the full share.
 	const StaggerSpeed = BaseKnock / 4;  // Shoves at least this fast stagger (a quarter of a full Double Shotgun shove).
 	const MinSpeed = BaseKnock / 32;     // Slower shoves are skipped.
@@ -189,7 +190,7 @@ class DoomerfallShotguns : StaticEventHandler
 					Hit(other, flyShooters[i], Rule(ShotCollideDamage), strength, "collided");
 					done = true;
 				}
-				else if (now < BaseKnock / 16) done = true; // the old 1 unit/tic at the old BaseKnock 16
+				else if (now < BaseKnock / 16) done = true; // a sixteenth of a full Double Shotgun shove: the flight is over
 				flyLastSpeed[i] = now;
 			}
 			if (!done) continue;

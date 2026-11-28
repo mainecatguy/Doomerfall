@@ -9,9 +9,10 @@ version "4.10"
 //   knock sets (knock, knock100, collide): the player stands 64 units from a target that stands 40 units from a wall
 //     (collide: a second target between it and the wall) and fires once; the harness logs how far the target moved,
 //     whether it staggered and what it lost. Then the same with a 10x heavier target.
-//   push sets (push, push100: the knock and knock100 rules): the same single shot with the target 390 units from the
-//     wall and the gun's kickback (Doom's own thrust per pellet) at 0, logging how far the shove carried it (80 tics
-//     later).
+//   push sets: the same single shot with the target 600 units from the wall, logging how far it moved 80 tics later.
+//     push, push100 (the knock and knock100 rules): the gun's kickback (Doom's own thrust per pellet) at 0, so the
+//     perk's shove alone. base, base100 (the pellet bonus of 75 and 100, no knockback) and total, total100 (the same
+//     with knockback) keep the kickback: total minus base is what the perk adds on top of Doom's pellet push.
 //   switch (damage rule; Plasma Shotgun only): the projectile pellets are slowed to a crawl as they spawn and another
 //     gun is put up before they land; their hits must still get the Shotguns damage bonus (the shared shot tag).
 
@@ -43,7 +44,7 @@ class ShotPerkTest : EventHandler
 
 	override void OnRegister()
 	{
-		static const String c[] = { "off", "dmg", "reload", "reload100", "reloadheld", "p50", "p100", "knock", "knock100", "collide", "push", "push100", "switch" };
+		static const String c[] = { "off", "dmg", "reload", "reload100", "reloadheld", "p50", "p100", "knock", "knock100", "collide", "push", "push100", "base", "total", "base100", "total100", "switch" };
 		static const String g[] = { "Shotgun", "RLShotgun", "RLDoubleShotgun", "RLAssaultShotgun", "RLAutoshotgun", "RLPlasmaShotgun" };
 		for (int i = 0; i < c.Size(); i++) cfgs.Push(c[i]);
 		for (int i = 0; i < g.Size(); i++) { class<Actor> k = g[i]; if (k) guns.Push(g[i]); else Console.Printf("SHOTTEST absent %s", g[i]); }
@@ -62,14 +63,19 @@ class ShotPerkTest : EventHandler
 		else if (c == "knock" || c == "push") { k = 10000; s = 200; }
 		else if (c == "knock100" || c == "push100") { p = 10000; k = 20000; s = 400; }
 		else if (c == "collide") { k = 10000; s = 200; o = 200; }
+		else if (c == "base") p = 5000;
+		else if (c == "base100") p = 10000;
+		else if (c == "total") { p = 5000; k = 10000; s = 200; }
+		else if (c == "total100") { p = 10000; k = 20000; s = 400; }
 		if (c == "off" && Actor.DD_SheetValue(2) == -1) return true;
 		return Want(167, d) && Want(168, r) && Want(169, p) && Want(170, k) && Want(171, s) && Want(172, o);
 	}
 
 	bool KnockSet(String c) { return c == "knock" || c == "knock100" || c == "collide" || PushSet(c); }
-	// push sets: the same shot in the open, the target 390 units from the wall, to see how far a shove carries.
-	bool PushSet(String c) { return c == "push" || c == "push100"; }
-	double Back() { return PushSet(cfgs[cfg]) ? 330 : 0; }
+	// push sets: the same shot in the open, the target 600 units from the wall, to see how far a shove carries.
+	bool PushSet(String c) { return NoKickSet(c) || c == "base" || c == "base100" || c == "total" || c == "total100"; }
+	bool NoKickSet(String c) { return c == "push" || c == "push100"; }
+	double Back() { return PushSet(cfgs[cfg]) ? 540 : 0; }
 
 	void Fill(PlayerInfo p, Weapon w)
 	{
@@ -162,8 +168,8 @@ class ShotPerkTest : EventHandler
 			if (p.ReadyWeapon == heldGun && (p.WeaponState & WF_WEAPONREADY))
 			{
 				Fill(p, heldGun);
-				// push sets: no Doom pellet thrust (the weapon's kickback), so the slide is the perk's shove alone.
-				heldGun.Kickback = PushSet(c) ? 0 : GetDefaultByType(heldGun.GetClass()).Kickback;
+				// push, push100: no Doom pellet thrust (the weapon's kickback), so the slide is the perk's shove alone.
+				heldGun.Kickback = NoKickSet(c) ? 0 : GetDefaultByType(heldGun.GetClass()).Kickback;
 				Vector2 at = spot.XY - Actor.AngleToVector(dirAngle, Back());
 				mo.SetOrigin((at.X, at.Y, level.PointInSector(at).floorplane.ZatPoint(at)), false); mo.vel = (0, 0, 0); mo.angle = dirAngle; mo.pitch = 0;
 				int first, second;
@@ -177,7 +183,7 @@ class ShotPerkTest : EventHandler
 					phase = 10;
 				}
 				else { target = Place("ShotTestWall", 64); phase = 4; }
-				shot = 0; t = 0; fireTic = -1; hits = lost = lost2 = 0; painSeen = false;
+				shot = 0; t = 0; fireTic = -1; hits = lost = lost2 = 0; painSeen = false; atWall = -1; lastSpeed = 0;
 			}
 			else if (++wait > 175) { Console.Printf("SHOTTEST noselect %s %s", c, guns[gun]); gun++; phase = 2; }
 			break;
@@ -252,6 +258,9 @@ class ShotPerkTest : EventHandler
 			break;
 		case 11:
 			if (target.InStateSequence(target.CurState, target.FindState("Pain"))) painSeen = true;
+			// The speed it had as it reached the wall (40 units of free floor in the knock sets), -1 if it never did.
+			if (atWall < 0 && (target.pos.XY - spotStart.XY).Length() >= 39.9) atWall = max(lastSpeed, target.vel.XY.Length());
+			lastSpeed = target.vel.XY.Length();
 			if (level.maptime - fireTic >= (PushSet(c) ? 80 : 45))
 			{
 				// Outgoing damage boosts on the player right now (items' ModifyDamage), as a collision with no
@@ -266,6 +275,7 @@ class ShotPerkTest : EventHandler
 					}
 					Console.Printf("SHOTTEST boost %d", mo.GetModifiedDamage('None', 1000, false, null, target2, DMG_THRUSTLESS));
 				}
+				Console.Printf("SHOTTEST atwall %.2f", atWall);
 				Console.Printf("SHOTTEST knock %s %s sub=%d moved=%.1f pain=%d hits=%d lost=%d lost2=%d", c, guns[gun], sub, (target.pos.XY - spotStart.XY).Length(), painSeen, hits, lost, lost2);
 				target.Destroy(); if (target2) target2.Destroy();
 				if (++sub < 2 && !PushSet(c)) { phase = 3; wait = 0; } else { gun++; phase = 2; }
@@ -274,6 +284,7 @@ class ShotPerkTest : EventHandler
 		}
 	}
 	Vector3 spotStart;
+	double atWall, lastSpeed;
 }
 
 // Daggerfall sends the character sheet and Doom applies the rules (DoomerfallRules.zs), so a real character's perk rules

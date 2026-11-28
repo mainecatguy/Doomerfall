@@ -3,7 +3,9 @@
 usage: python quiet_run.py --timeout 900 -- python tools/shotguns/shotguns_test.py <uzdoom.exe> <doomerfall_bridge.dll> <work folder> [stock|drla|nobridge ...]
 
 The peer is Daggerfall's side of the bridge: it writes the character sheet with the DFB_SHEET_SHOT_* rule set the
-harness (shotguns_test.zs) asks for. The perk code logs what it changed (+set dd_perklog 1). DOOM.WAD E1M1:
+harness (shotguns_test.zs) asks for. The perk code logs what it changed (+set dd_perklog 1). DOOM.WAD; the bridged
+runs use a flat square room of the harness's own (SHOTMAP: E1M1's floor drops let a long slide fly on without friction),
+nobridge uses E1M1:
   stock    doomerfall.pk3 only: the stock Shotgun (DOOM.WAD has no Super Shotgun).
   drla     play_drlax.bat's DRLA set: RLShotgun, RLDoubleShotgun, RLAssaultShotgun, RLAutoshotgun (and the stock classes).
   nobridge doomerfall.pk3 only, no bridge session: nothing changes.
@@ -22,7 +24,8 @@ SHEET_INTS, SHEET_FORMAT_VERSION = 194, 12
 RULES = {  # 167 damage, 168 reload cut, 169 pellets, 170 knock, 171 slam, 172 collide
     "off": {}, "dmg": {167: 7500}, "reload": {168: 3500}, "reload100": {168: 7000}, "reloadheld": {168: 3500}, "p50": {169: 5000}, "p100": {169: 10000},
     "knock": {170: 10000, 171: 200}, "knock100": {169: 10000, 170: 20000, 171: 400},
-    "push": {170: 10000, 171: 200}, "push100": {169: 10000, 170: 20000, 171: 400}, "collide": {170: 10000, 171: 200, 172: 200}, "switch": {167: 7500}}
+    "push": {170: 10000, 171: 200}, "push100": {169: 10000, 170: 20000, 171: 400},
+    "base": {169: 5000}, "total": {169: 5000, 170: 10000, 171: 200}, "base100": {169: 10000}, "total100": {169: 10000, 170: 20000, 171: 400}, "collide": {170: 10000, 171: 200, 172: 200}, "switch": {167: 7500}}
 BAD = re.compile(r'Script error, "(doomerfall|shottest)\.pk3|(doomerfall|shottest)\.pk3:zscript\S*, line \d+|\bFatal error|VM execution aborted', re.I)
 CASE = re.compile(r"SHOTTEST case (\w+) (\w+) cat=(\w+) slot=(-?\d+) sub=(\d)")
 SHOT = re.compile(r"SHOTTEST shot (\w+) (\w+) n=(\d+) hits=(\d+) lost=(\d+) cycle=(\d+)")
@@ -33,7 +36,7 @@ HIT = re.compile(r"shotguns: hit (\S+) with (\S+): (\d+) -> (\d+)")
 PELLETS = re.compile(r"shotguns: pellets (\S+) (\d+) -> (\d+)")
 RFRAME = re.compile(r"shotguns: reload (\S+) frame (\d+) -> (\d+) tics")
 KNOCK = re.compile(r"shotguns: knock (\S+) pellets (\d+) share ([\d.]+) size ([\d.]+) slow ([\d.]+) speed ([\d.]+)( stagger)?")
-BASE_KNOCK, UNITS_PER_FOOT = 4.3, 0.3048 / 0.025 * 0.75  # DoomerfallShotguns.BaseKnock; 40 Daggerfall units a meter, 0.75 Doom units each
+BASE_KNOCK, UNITS_PER_FOOT = 8.65, 0.3048 / 0.025 * 0.75  # DoomerfallShotguns.BaseKnock; 40 Daggerfall units a meter, 0.75 Doom units each
 RATES = REPO / "mods" / "doomerfall" / "src" / "zscript" / "DoomerfallShotgunRates.zs"
 
 
@@ -47,7 +50,7 @@ def knock_factors():
 
 
 FACTORS = knock_factors()
-PUSHES = {}  # (push set, gun): units the target moved
+PUSHES = {}  # (run, push set, gun): (units the target moved, health it lost)
 SLAM = re.compile(r"shotguns: (slam|collide|collided) (\S+) speed share ([\d.]+) damage (\d+) \(most (\d+)\)")
 
 
@@ -86,12 +89,27 @@ class Peer:
         self.b.dfb_flush(self.s)
 
 
+def arena():
+    """A PWAD holding SHOTMAP: one flat 2048x2048 room with the player in the middle."""
+    corners = [(-1024, 1024), (1024, 1024), (1024, -1024), (-1024, -1024)]  # clockwise: the lines face inwards
+    text = 'namespace="zdoom";\n' + "".join(f"vertex{{x={x}.0;y={y}.0;}}\n" for x, y in corners)
+    text += "".join(f"linedef{{v1={i};v2={(i + 1) % 4};sidefront=0;blocking=true;}}\n" for i in range(4))
+    text += 'sidedef{sector=0;texturemiddle="STARTAN3";}\n'
+    text += 'sector{heightfloor=0;heightceiling=256;texturefloor="FLOOR4_8";textureceiling="CEIL3_5";lightlevel=192;}\n'
+    text += "thing{x=0.0;y=0.0;angle=0;type=1;skill1=true;skill2=true;skill3=true;skill4=true;skill5=true;single=true;}\n"
+    body, directory = b"", b""
+    for lump, data in (("SHOTMAP", b""), ("TEXTMAP", text.encode()), ("ENDMAP", b"")):
+        directory += struct.pack("<ii8s", 12 + len(body), len(data), lump.encode())
+        body += data
+    return struct.pack("<4sii", b"PWAD", 3, 12 + len(body)) + body + directory
+
+
 def launch(exe, work, files, peer, name, timeout):
     out = work / f"{name}.out"
     args = [str(exe), "-iwad", str(IWAD), "-file", *map(str, files), "-config", str(work / f"{name}.ini"), "-nosound",
             "-noautoload", "-noactivate", "-stdout", "-nomonsters", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1",
             "+vid_lowerinbackground", "0", "+vid_fullscreen", "0", "-width", "320", "-height", "200", "-skill", "3",
-            "+set", "dd_perklog", "1", "+set", "dd_ruletest", "1", "+map", "E1M1"]
+            "+set", "dd_perklog", "1", "+set", "dd_ruletest", "1", "+map", "SHOTMAP" if peer else "E1M1"]
     if peer:
         args += ["-dfbridge", peer.id, "-dfbridgelog", str(work / f"{name}-bridge.log")]
     asked = set()
@@ -249,6 +267,11 @@ def analyse(name, lines, checks, report):
                       f"frames {[(x.group(2), x.group(3)) for x in frames][:12]}")
                 if before:
                     report.append(f"{gun} {cfg}: {where}: {before} -> {before - (measured or 0)} tics ({(measured or 0) / before:.0%} shorter)")
+        elif cfg.startswith("base"):  # Doom's own pellet push alone, to compare "total" against
+            h = next((m for l in L if (m := KNOCKT.search(l))), None)
+            check(f"{tag}: no knockback without the rule", bool(h) and not any(KNOCK.search(l) for l in perk))
+            if h:
+                PUSHES[(name, cfg, gun)] = (float(h.group(4)), int(h.group(7)))
         else:
             km = [KNOCKT.search(l) for l in L if KNOCKT.search(l)]
             kl = [KNOCK.search(l) for l in perk if KNOCK.search(l)]
@@ -266,9 +289,9 @@ def analyse(name, lines, checks, report):
                 check(f"{tag}: one knock per shot", False, f"{len(kl)} knock lines, harness {bool(km)}")
                 continue
             k, h = kl[0], km[0]
-            push = cfg.startswith("push")
-            strength, slam_most = {"knock": (1, 200), "knock100": (2, 400), "collide": (1, 200), "push": (1, 200), "push100": (2, 400)}[cfg]
-            pm = 2 if cfg in ("knock100", "push100") else 1
+            push = cfg.startswith(("push", "total"))
+            strength, slam_most = (2, 400) if cfg.endswith("100") else (1, 200)
+            pm = 2 if cfg.endswith("100") else 1.5 if cfg == "total" else 1
             share = min(1, int(k.group(2)) / (14 * pm))
             size = min(1, math.sqrt(100 / (1000 if sub else 100)))
             factor = FACTORS.get(gun, FACTORS["Shotgun"])
@@ -276,13 +299,13 @@ def analyse(name, lines, checks, report):
             ok = (abs(float(k.group(3)) - share) < 2e-3 and abs(float(k.group(4)) - size) < 2e-3 and abs(float(k.group(5)) - factor) < 2e-3
                   and abs(float(k.group(6)) - speed) < 0.02
                   and int(k.group(2)) == int(h.group(6)) - sum(1 for s in sl if s.group(1) in ("slam", "collide")))
-            check(f"{tag}: knock speed {BASE_KNOCK} x {strength} x pellets {k.group(2)}/{14 * pm} x size {size:.3f} x slow {factor:.3f} = {speed:.2f}", ok, k.group(0))
+            check(f"{tag}: knock speed {BASE_KNOCK} x {strength} x pellets {k.group(2)}/{14 * pm:g} x size {size:.3f} x slow {factor:.3f} = {speed:.2f}", ok, k.group(0))
             stag, pre = BASE_KNOCK / 4, speed / factor  # stagger uses the shove before the knock factor, as before
             check(f"{tag}: staggered " + (f"(shove before factor >= {stag:.3f})" if pre >= stag else f"(no, shove before factor < {stag:.3f})") + ("" if cfg == "collide" else " and moved"),
                   (h.group(5) == "1") == (pre >= stag) and (cfg == "collide" or float(h.group(4)) > 0.5), h.group(0))
             if push:
                 moved = float(h.group(4))
-                PUSHES[(cfg, gun)] = moved
+                PUSHES[(name, cfg, gun)] = (moved, int(h.group(7)))
                 report.append(f"{gun} {cfg}: {k.group(2)} pellets, slow x{factor:.2f}, speed {speed:.2f}, moved {moved:.1f} units = {moved / UNITS_PER_FOOT:.1f} ft"
                               + ("" if h.group(5) == "1" else " (no stagger)"))
                 check(f"{tag}: no wall reached in the open", not sl, [s.group(0) for s in sl])
@@ -306,7 +329,10 @@ def analyse(name, lines, checks, report):
                                   f"({', '.join(items) or 'no single item'}): collision {collided}, second target lost {h.group(8)}")
                 check(f"{tag}: knocked into the second target, both take collision damage once", ok, [s.group(0) for s in sl])
             elif (sub or speed * 10.67 < 44) and not sl:  # a heavy enemy or a light shove may stop before the wall
-                check(f"{tag}: stopped short of the wall, no slam (moved {h.group(4)})", float(h.group(4)) < 40, h.group(0))
+                # Or it slid up to the wall at a crawl: under the speed at which the game ends a flight (BaseKnock / 16).
+                arrived = next((float(m.group(1)) for l in L if (m := re.search(r"SHOTTEST atwall (-?[\d.]+)", l))), -1)
+                check(f"{tag}: stopped short of the wall or reached it at a crawl, no slam (moved {h.group(4)}, at the wall {arrived})",
+                      float(h.group(4)) < 40 or 0 <= arrived < BASE_KNOCK / 16, h.group(0))
                 report.append(f"{gun}{' heavy' if sub else ''} {cfg}: {k.group(2)} pellets, speed {float(k.group(6)):.2f}, moved {h.group(4)}, no slam")
             else:
                 ok = len(sl) == 1 and sl[0].group(1) == "slam" and int(sl[0].group(5)) == slam_most and float(sl[0].group(3)) > 0
@@ -327,6 +353,7 @@ def main():
     with zipfile.ZipFile(harness, "w") as z:
         z.write(Path(__file__).with_name("shotguns_test.zs"), "zscript.txt")
         z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "ShotPerkTest" }\n')
+        z.writestr("maps/shotmap.wad", arena())
     checks, report = [], []
     only = sys.argv[4:]
     drla = [MODS / n for n in DRLA] + [mod, harness]
@@ -344,19 +371,32 @@ def main():
             checks.append(not any("shotguns:" in l for l in lines))
             print(f"{'PASS' if checks[-1] else 'FAIL'} nobridge: no perk activity without a Daggerfall character")
         analyse(name, lines, checks, report)
-    # Owner, 2026-11-27 (Q&A 16): the Double Shotgun shoves about 5 feet at 75 and 10 at 100; truly faster guns much less.
-    for cfg, feet in (("push", 5), ("push100", 10)):
-        ds = PUSHES.get((cfg, "RLDoubleShotgun"))
-        if ds is None:
-            continue
-        ok = 0.8 * feet <= ds / UNITS_PER_FOOT <= 1.2 * feet
+    # Owner, 2026-11-28: the Double Shotgun shoves about 10 feet more at 75 and 20 at 100 than Doom's own pellet push;
+    # truly slower-firing guns more, faster ones much less (Q&A 16).
+    def judge(ok, text):
         checks.append(ok)
-        print(f"{'PASS' if ok else 'FAIL'} {cfg}: Double Shotgun shove {ds / UNITS_PER_FOOT:.1f} ft, about {feet} ft", flush=True)
-        for (c, gun), moved in sorted(PUSHES.items()):
-            if c == cfg and FACTORS.get(gun, FACTORS["Shotgun"]) < 0.5:
-                ok = moved <= 0.6 * ds
-                checks.append(ok)
-                print(f"{'PASS' if ok else 'FAIL'} {cfg}: {gun} (slow x{FACTORS.get(gun, FACTORS['Shotgun']):.2f}) shoves much less than the Double Shotgun: {moved:.1f} vs {ds:.1f} units", flush=True)
+        print(f"{'PASS' if ok else 'FAIL'} {text}", flush=True)
+
+    for (run, cfg, gun), (moved, lost) in sorted(PUSHES.items()):
+        if cfg.startswith("push"):
+            ds = PUSHES.get((run, cfg, "RLDoubleShotgun"))
+            if ds and gun == "RLDoubleShotgun":
+                feet = 20 if cfg == "push100" else 10
+                judge(0.9 * feet <= moved / UNITS_PER_FOOT <= 1.1 * feet,
+                      f"{run} {cfg}: Double Shotgun perk shove alone {moved / UNITS_PER_FOOT:.1f} ft, about {feet} ft")
+            elif ds and FACTORS.get(gun, FACTORS["Shotgun"]) < 0.5:
+                judge(moved <= 0.6 * ds[0], f"{run} {cfg}: {gun} (slow x{FACTORS.get(gun, FACTORS['Shotgun']):.2f}) shoves much less "
+                                            f"than the Double Shotgun: {moved:.1f} vs {ds[0]:.1f} units")
+        elif cfg.startswith("total") and (b := PUSHES.get((run, cfg.replace("total", "base"), gun))):
+            # Doom's thrust grows with the damage dealt, which is rolled per shot: scale the base slide to this shot's.
+            stock = b[0] * lost / max(1, b[1])
+            extra = (moved - stock) / UNITS_PER_FOOT
+            line = (f"{run} {cfg} {gun}: Doom's push alone {b[0] / UNITS_PER_FOOT:.1f} ft ({b[1]} damage), with the perk "
+                    f"{moved / UNITS_PER_FOOT:.1f} ft ({lost} damage): extra {extra:.1f} ft at equal damage")
+            report.append(line)
+            if gun == "RLDoubleShotgun":
+                feet = 20 if cfg == "total100" else 10
+                judge(0.85 * feet <= extra <= 1.15 * feet, f"{line}, about {feet} ft")
     print("\nREPORT\n" + "\n".join(report))
     failed = checks.count(False)
     print(f"\n{len(checks) - failed} of {len(checks)} checks passed")

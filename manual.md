@@ -265,13 +265,16 @@ Shotguns covers shotguns, such as the stock shotgun, the Double Shotgun, the Ass
 - **25:** shotguns reload about 35% faster. For a shotgun that pumps or reloads after every shot, such as the stock
   shotgun, that is the pump after each shot, so it fires about a quarter faster.
 - **50:** shotguns fire 50% more pellets.
-- **75, knockback:** a shotgun blast shoves the enemy away from you and staggers it. Slow shotguns shove much harder
-  than fast ones: what counts is how many shots the gun really gets off over time, counting its reloads, at its base
-  speed (your reload perks do not lower the shove). The more pellets hit, the harder the shove, so it is strongest up
-  close. Big, heavy enemies move less, and a light shove does not stagger. An enemy knocked into a wall takes up to 200
-  extra damage, more the faster it hits. This happens once per shot, not once per pellet.
+- **75, knockback:** a shotgun blast staggers the enemy and shoves it away from you, on top of the push the pellets
+  already give. A full Double Shotgun blast throws a man-sized enemy about 10 feet farther than its pellets alone
+  would. Slow shotguns shove much harder than fast ones: what counts is how many shots the gun really gets off over
+  time, counting its reloads, at its base speed (your reload perks do not lower the shove). The more pellets hit, the
+  harder the shove, so it is strongest up close. Big, heavy enemies move less, and a light shove does not stagger. An
+  enemy knocked into a wall takes up to 200 extra damage, more the faster it hits. This happens once per shot, not once
+  per pellet.
 - **100:** shotguns fire twice as many pellets and reload another 35% faster (70% faster in all), and the knockback
-  and wall damage are twice as strong (up to 400).- Only pellets from the shotgun itself count. These only work in the Daggerfall world, and your current skill counts.
+  (about 20 extra feet from a full Double Shotgun blast) and wall damage are twice as strong (up to 400).
+- Only pellets from the shotgun itself count. These only work in the Daggerfall world, and your current skill counts.
 - Shotguns that fire energy balls instead of pellets, such as the Plasma Shotgun, use Shotguns only when it is higher
   than your Energy Weapons skill. Then their balls get the damage bonus and the knockback, but you do not yet get more
   balls per shot at 50 and 100. A ball still counts if you switch guns before it lands.
