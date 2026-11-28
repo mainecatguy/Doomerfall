@@ -2222,7 +2222,7 @@ namespace
 		if (EnterDoor(Level, pmo, d)) return;
 		pendingDoor = best;
 		DDTownCache::Request(DoorGroup(d), 0);
-		Printf(PRINT_HIGH, "Opening...\n");
+		DD_DebugPrintf("DDTM door: opening, waiting for the area to be converted\n");
 	}
 
 	// Keeps the outdoor location in memory while the player is in it or in one of its interiors.

@@ -32,6 +32,7 @@
 #include "menustate.h"
 #include "p_local.h"
 #include "printf.h"
+#include "playsim/dd_log.h"
 #include "dd_guards.h"
 #include "playsim/dd_treadmill.h"
 
@@ -195,7 +196,7 @@ void Run(FLevelLocals *Level, const std::string &line)
 	if (sscanf(line.c_str(), "%63s %31s %n", id, cmd, &used) < 2) { Event("bad_line", FStringf("\"line\":%s", Quote(line.c_str()).GetChars()).GetChars()); return; }
 	const char *rest = line.c_str() + used;
 	if (!pmo) { Reply(id, "\"ok\":false,\"error\":\"no player\""); return; }
-	Printf("DDQA %s\n", line.c_str());
+	DD_DebugPrintf("DDQA %s\n", line.c_str());
 
 	if (!stricmp(cmd, "pos")) CmdPos(Level, id, pmo);
 	else if (!stricmp(cmd, "actors"))
@@ -322,7 +323,7 @@ void DD_QaFrame()
 		if (dir)
 		{
 			qaDir = dir;
-			Printf("DDQA channel %s\n", dir);
+			DD_DebugPrintf("DDQA channel %s\n", dir);
 			Event("hello", FStringf("\"inbox\":%s", Quote((qaDir + "/inbox.txt").GetChars()).GetChars()).GetChars());
 		}
 	}

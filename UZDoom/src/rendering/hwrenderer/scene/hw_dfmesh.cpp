@@ -375,7 +375,7 @@ bool DFMesh_Responder(event_t *ev)
 {
 	if (ev->type != EV_KeyDown || ev->data1 != KEY_F1 || gamestate != GS_LEVEL || !Active(primaryLevel)) return false;
 	dfmesh_view = !dfmesh_view;
-	Printf(PRINT_HIGH, "%s\n", dfmesh_view ? "Daggerfall mesh view" : "Doom collider view");
+	DD_DebugPrintf("%s\n", dfmesh_view ? "Daggerfall mesh view" : "Doom collider view");
 	return true;
 }
 
