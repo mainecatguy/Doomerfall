@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x613840408e947693UL;
+        public const ulong SchemaHash = 0x35239459841b33f8UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -150,6 +150,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_MONSTERS_REQUEST = 54;  // UZ to DF; send the current list again; payload: dfb_world_items
         public const ushort KIND_ENCOUNTER_AREA = 55;  // DF to UZ; one per list; payload: dfb_encounter_area
         public const ushort KIND_ENCOUNTER_TEXT = 56;  // DF to UZ; one name for that list's area; payload: dfb_encounter_text
+        public const ushort KIND_ENEMY_ALERT = 57;  // UZ to DF; in a dungeon a living monster hunts the player and sees them (Daggerfall's enemy alert); at most once a second; no payload
         public const uint ENCOUNTER_LOCATION_NAME = 1;  // dfb_encounter_text.field
         public const uint ENCOUNTER_REGION_NAME = 2;
         public const uint ENCOUNTER_DUNGEON_TYPE = 3;  // the DFRegion.DungeonTypes name, such as VampireHaunt
@@ -177,6 +178,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint MONSTER_MEMBER_BITS = 12;
         public const uint MONSTER_PLACE = 1;  // a living quest foe's encounter; the id is its leader (member 0), standing at this position
         public const uint MONSTER_DEAD = 2;  // Daggerfall has this id as dead
+        public const uint MONSTER_AMBUSH = 3;  // a living random encounter's pack (a rest ambush); the id is its leader (member 0), standing at this position
         public const uint ITEM_TAKEN = 0;  // everything in the pile moved to the player
         public const uint ITEM_PARTIAL = 1;  // some moved; the rest stays in the pile
         public const uint ITEM_TOO_HEAVY = 2;  // nothing moved, because of the weight limit
@@ -369,6 +371,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint BUSY_TRANSITION = 4;  // building an interior or dungeon on entry
         public const uint BUSY_WORLD = 5;  // rebuilding the world around the player after a teleport or travel
         public const int BUSY_MAX_MS = 20000;  // Doom never waits longer than this past the last state Daggerfall published
+        public const uint MONSTER_DEATH_HUNTING = 1;  // it was hunting the player (Daggerfall lowers its enemy alert)
         public const ushort KIND_PLACE_BEGIN = 200;  // both ways; starts one place's record; payload: dfb_place
         public const ushort KIND_PLACE_NAME = 201;  // both ways; one class or death label of that record; a repeated index appends text; payload: dfb_place_name
         public const ushort KIND_PLACE_FACT = 202;  // both ways; one fact; payload: dfb_place_fact
@@ -1100,7 +1103,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(16)] public float x;
         [FieldOffset(20)] public float y;
         [FieldOffset(24)] public float z;
-        [FieldOffset(28)] public uint pad;
+        [FieldOffset(28)] public uint flags;  // DFB_MONSTER_DEATH_*
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 32)]
@@ -1108,11 +1111,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     {
         [FieldOffset(0)] public ulong id;
         [FieldOffset(8)] public uint generation;
-        [FieldOffset(12)] public uint state;  // DFB_MONSTER_PLACE or DFB_MONSTER_DEAD
+        [FieldOffset(12)] public uint state;  // DFB_MONSTER_PLACE, DFB_MONSTER_AMBUSH or DFB_MONSTER_DEAD
         [FieldOffset(16)] public float x;
         [FieldOffset(20)] public float y;
         [FieldOffset(24)] public float z;
-        [FieldOffset(28)] public int enemyType;  // DFB_MONSTER_PLACE: the quest foe's Daggerfall MobileTypes value
+        [FieldOffset(28)] public int enemyType;  // DFB_MONSTER_PLACE or DFB_MONSTER_AMBUSH: the foe's Daggerfall MobileTypes value
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 48)]

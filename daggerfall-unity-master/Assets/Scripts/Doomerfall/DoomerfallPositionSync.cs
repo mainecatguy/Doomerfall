@@ -123,7 +123,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 Engage(game);
                 game.DisableAI = !(syncTest && syncTest.EnemyAI);
-                game.PlayerEntity.PreventEnemySpawns = true;
+                if (!DoomerfallEncounters.RelaysHere(game))
+                    game.PlayerEntity.PreventEnemySpawns = true;
                 long indoorNowNs = DfbNative.dfb_now_ns();
                 if (noDraw && indoorNowNs >= nextCameraCheckNs)
                 {
