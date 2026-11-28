@@ -61,10 +61,17 @@ class Doomerfall_Events : StaticEventHandler
 
 	// The one notification area, directly under the compass (card hud, owner 2026-11-28): Daggerfall's HUD text, sent by
 	// the engine (dd_info.cpp), and Doom's own messages, which the engine sends here instead of its corner while the
-	// Doomerfall HUD is up (dd_faces.cpp). Both are in the Doom font, centred, each held for its time (Daggerfall's own,
+	// Doomerfall HUD is up (dd_faces.cpp). Both are centred, each held for its time (Daggerfall's own,
 	// a second by default; Doom's messages as long as con_notifytime) and then scrolled away as Daggerfall Unity's
 	// PopupText scrolls. A row scrolling away is cut off at the area's top edge. Daggerfall's mid-screen text stays below
-	// the crosshair, at Daggerfall's row 146 of 200. Numbers are pixels of a 1920x1080 screen (DoomerfallHud.zs).
+	// the crosshair, at Daggerfall's row 146 of 200, in the Doom font. Numbers are pixels of a 1920x1080 screen
+	// (DoomerfallHud.zs).
+	// The rows under the compass are a trial in Daggerfall's HUD font (owner, 2026-11-28; CVar dd_hud_dffont, 0 for the
+	// Doom font again), drawn as Daggerfall Unity draws its own: at the size of its 320x200 screen, yellow with a dark
+	// shadow down and right. The font is FONT0003's smooth face (fonts/dffont3sdf, which the converter puts in
+	// ddruntime.pk3; Daggerfall Unity offsets its shadow 0.4 pixel), else the classic pixel FONT0003 (fonts/dffont3,
+	// shadow one pixel), else the Doom font.
+	const HudGlyphHeight = 7; // FONT0003's classic glyph height
 	const HudPopDelay = 1.0;
 	const HudMaxRows = 7;
 	const HudTop = 72;
@@ -73,6 +80,42 @@ class Doomerfall_Events : StaticEventHandler
 	ui double hudTimer, hudNextDelay;
 	ui int hudLastMs, midUntilMs;
 	ui String midText;
+	ui Font hudFont;
+	ui bool hudSdf, hudFontChecked;
+
+	// Daggerfall's font for the rows, or null while they are in the Doom font.
+	ui Font RowFont()
+	{
+		if (!CVar.GetCVar("dd_hud_dffont", players[consoleplayer]).GetBool()) return null;
+		if (!hudFontChecked)
+		{
+			hudFontChecked = true;
+			hudFont = Font.GetFont("dffont3sdf");
+			hudSdf = hudFont != null;
+			if (!hudFont) hudFont = Font.GetFont("dffont3");
+		}
+		return hudFont;
+	}
+
+	// Screen pixels for one pixel of Daggerfall's 320x200 screen.
+	ui static double DfPixel() { return min(Screen.GetWidth() / 320.0, Screen.GetHeight() / 200.0); }
+
+	// A message without Doom's colour codes, which would tint Daggerfall's white glyphs.
+	static clearscope String Uncoloured(String text)
+	{
+		String code = String.Format("%c", 28);
+		for (int at = text.IndexOf(code); at >= 0; at = text.IndexOf(code, at))
+		{
+			int end = at + 2;
+			if (at + 1 < text.Length() && text.ByteAt(at + 1) == 91) // "[name]"
+			{
+				int close = text.IndexOf("]", at + 1);
+				end = close < 0 ? text.Length() : close + 1;
+			}
+			text.Remove(at, min(end, text.Length()) - at);
+		}
+		return text;
+	}
 
 	override void InterfaceProcess(ConsoleEvent e)
 	{
@@ -95,9 +138,12 @@ class Doomerfall_Events : StaticEventHandler
 			return;
 		}
 		if (hold <= 0) hold = HudPopDelay;
+		Font f = RowFont();
+		double s = f ? DfPixel() * HudGlyphHeight / f.GetHeight() : DoomerfallHud.FontScale();
+		Font measure = f ? f : SmallFont;
 		for (int i = 0; i < lines.Size(); i++)
 		{
-			let wrapped = SmallFont.BreakLines(lines[i], int(HudWidth * DoomerfallHud.Unit() / DoomerfallHud.FontScale()));
+			let wrapped = measure.BreakLines(f ? Uncoloured(lines[i]) : lines[i], int(HudWidth * DoomerfallHud.Unit() / s));
 			for (int j = 0; j < wrapped.Count(); j++)
 			{
 				if (hudRows.Size() == 0) hudTimer = hold;
@@ -108,17 +154,32 @@ class Doomerfall_Events : StaticEventHandler
 		}
 	}
 
-	// One centred row of text over its backing.
-	ui void DrawMessageRow(String what, String text, double y, int colour)
+	// One centred row of text: in Daggerfall's font when one is given, else in the Doom font.
+	ui void DrawMessageRow(String what, Font f, String text, double y)
 	{
-		int s = DoomerfallHud.FontScale();
-		double w = SmallFont.StringWidth(text) * s, h = SmallFont.GetHeight() * s;
-		double x = (Screen.GetWidth() - w) / 2, pad = 3 * DoomerfallHud.Unit();
-		DoomerfallHud.Backing(x - pad, y, w + pad * 2, h);
-		Screen.DrawText(SmallFont, colour, x, y, text, DTA_ScaleX, s, DTA_ScaleY, s);
+		double w, h, x;
+		if (f)
+		{
+			double pixel = DfPixel(), s = pixel * HudGlyphHeight / f.GetHeight();
+			w = f.StringWidth(text) * s;
+			h = HudGlyphHeight * pixel;
+			x = (Screen.GetWidth() - w) / 2;
+			double shadow = (hudSdf ? 0.4 : 1) * pixel;
+			// Daggerfall's glyphs are plain white, which a translation would darken: they are tinted untranslated.
+			Screen.DrawText(f, Font.CR_UNTRANSLATED, x + shadow, y + shadow, text, DTA_ScaleX, s, DTA_ScaleY, s, DTA_Color, Color(255, 93, 77, 12));
+			Screen.DrawText(f, Font.CR_UNTRANSLATED, x, y, text, DTA_ScaleX, s, DTA_ScaleY, s, DTA_Color, Color(255, 243, 239, 44));
+		}
+		else
+		{
+			int s = DoomerfallHud.FontScale();
+			w = SmallFont.StringWidth(text) * s;
+			h = SmallFont.GetHeight() * s;
+			x = (Screen.GetWidth() - w) / 2;
+			Screen.DrawText(SmallFont, Font.CR_GOLD, x, y, text, DTA_ScaleX, s, DTA_ScaleY, s);
+		}
 		// The part on screen: a scrolling row is cut off at the area's top edge.
 		double shown = what == "message" ? max(y, int(HudTop * DoomerfallHud.Unit())) : y;
-		if (y + h > shown) DoomerfallHud.Mark(what, x - pad, shown, w + pad * 2, y + h - shown);
+		if (y + h > shown) DoomerfallHud.Mark(what, x, shown, w, y + h - shown);
 	}
 
 	ui void DrawDaggerfallText()
@@ -143,7 +204,8 @@ class Doomerfall_Events : StaticEventHandler
 		if (!hudRows.Size() && now >= midUntilMs) return;
 
 		int top = int(HudTop * DoomerfallHud.Unit());
-		double rowHeight = (SmallFont.GetHeight() + 1) * DoomerfallHud.FontScale();
+		Font f = RowFont();
+		double rowHeight = f ? (HudGlyphHeight + 1) * DfPixel() : (SmallFont.GetHeight() + 1) * DoomerfallHud.FontScale();
 		double y = top;
 		if (hudTimer < 0) y += rowHeight * hudTimer / HudPopDelay;
 		if (hudRows.Size())
@@ -151,12 +213,12 @@ class Doomerfall_Events : StaticEventHandler
 			Screen.SetClipRect(0, top, Screen.GetWidth(), Screen.GetHeight() - top);
 			for (int i = 0; i < hudRows.Size() && i < HudMaxRows; i++)
 			{
-				DrawMessageRow("message", hudRows[i], y, Font.CR_GOLD);
+				DrawMessageRow("message", f, hudRows[i], y);
 				y += rowHeight;
 			}
 			Screen.ClearClipRect();
 		}
-		if (now < midUntilMs) DrawMessageRow("midText", midText, 146 / 200.0 * Screen.GetHeight(), Font.CR_GOLD);
+		if (now < midUntilMs) DrawMessageRow("midText", null, midText, 146 / 200.0 * Screen.GetHeight());
 	}
 
 	override void NetworkProcess(ConsoleEvent e)

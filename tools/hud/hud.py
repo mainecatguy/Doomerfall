@@ -1,9 +1,11 @@
 """Paired screenshots and rectangle log of the Doomerfall HUD, with both real games through the launcher, minimized.
 Based on tools/questfaces/faces.py.
 
-usage: hud.py assemble | update | walk | saveload | death | run NAME [WIDTH HEIGHT [MAP]] | rects NAME... | check
+usage: hud.py assemble | update | mod | names WIDTH HEIGHT | walk | saveload | death | run NAME [WIDTH HEIGHT [MAP]] | rects NAME... | check
 assemble: builds the review folder from this worktree's builds (tools/hud/build_native.py and a Unity build).
 update:   copies only fresh builds and the mod into the review folder.
+mod:      rebuilds only the mod in the review folder.
+names:    run with long weapon and ammo names (dd_hudlongnames), then the messages in the Doom font (dd_hud_dffont 0).
 run:      paired session (-dfhudshots, DoomerfallHudShotsTest.cs) with rectangles logged (+dd_hudrects 1). Doom takes a
           screenshot every 4 seconds, walks over an ammo pickup, and at the end shrinks the view (screenblocks 8).
 rects:    checks the logged rectangles of those runs against the goal's regions and for overlaps.
@@ -40,7 +42,7 @@ MODS = GAME.parent / "GameMods"
 DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3"]
 DATA = ["ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_mesh.pk3", "privateershold_doors.pk3"]
 GROUP = 7154
-FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
+FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map", 'Script error, "doomerfall')
 UNFOCUSED = ["+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+vid_fullscreen", "0"]
 
 
@@ -61,6 +63,10 @@ def update():
     (REVIEW / "dfu" / "Portable.txt").write_text("")
     install.isolate_registry(REVIEW / "dfu")
     shutil.copy2(BUILD / "launcher-hud" / "Release" / "doomerfall-launcher.exe", REVIEW / "doomerfall-launcher.exe")
+    mod()
+
+
+def mod():
     for extra, pk3 in (([], "doomerfall.pk3"), (["--drla"], "doomerfall-drla.pk3")):
         subprocess.check_call([sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py"), *extra, str(REVIEW / pk3)])
 
@@ -160,6 +166,14 @@ def run(name, width="1920", height="1080", map_name=f"DDT{GROUP:05d}", seconds=7
     print("screenshots:", len(list(shots.glob("*.png"))))
 
 
+def names(width="1920", height="1080"):
+    steps = ["wait 350"]
+    for which in (0, 1, 2, 3):
+        steps += [f"dd_hudlongnames {which}", "wait 70", "screenshot", "wait 100", "screenshot", "wait 100"]
+    steps += ["dd_hud_dffont 0", "summon Clip", "+forward", "wait 12", "-forward", "wait 35", "screenshot", "wait 35"]
+    run(f"names{height}", width, height, steps=steps)
+
+
 def lump(path, wanted):
     """One lump of a .ddt cache file."""
     with open(path, "rb") as f:
@@ -240,13 +254,15 @@ def check():
     print("-norun exit", code)
 
 
-# The goal's table, in 1080-line pixels: element -> (x from, x to, y from, y to) its centre must lie in.
+# The goal's layout, in 1080-line pixels: element -> (x from, x to, y from, y to) its centre must lie in.
 REGIONS = {"face1": (8, 164, 8, 128), "face2": (8, 164, 136, 256), "compass": (666, 1254, 4, 60), "message": (610, 1310, 72, 420),
-           "portrait": (8, 128, 912, 1072), "barHP": (140, 200, 906, 1068), "barST": (200, 260, 906, 1068), "barMP": (260, 316, 906, 1068),
-           "textHP": (328, 458, 927, 969), "textST": (328, 458, 969, 1011), "textMP": (328, 458, 1011, 1053),
-           "weapon": (1295, 1412, 936, 997), "ammoIcon5": (1314, 1406, 1000, 1062), "weaponName": (1416, 1720, 958, 998),
-           "ammoName": (1416, 1720, 1004, 1044), "magazine": (1720, 1825, 958, 998), "pool": (1720, 1825, 1004, 1044),
-           "ammoIcon4": (1844, 1908, 970, 1034)}
+           "portrait": (8, 128, 912, 1072), "barHP": (140, 163, 895, 1068), "barFT": (183, 206, 895, 1068), "barMP": (226, 249, 895, 1068),
+           "textHP": (260, 390, 927, 969), "textFT": (260, 390, 969, 1011), "textMP": (260, 390, 1011, 1053),
+           "weapon": (1180, 1288, 950, 1006), "ammoIcon5": (1188, 1280, 1007, 1061), "weaponName": (1294, 1714, 958, 998),
+           "ammoName": (1294, 1714, 1014, 1054), "magazine": (1720, 1825, 958, 998), "pool": (1720, 1825, 1014, 1054),
+           "ammoIcon4": (1844, 1908, 974, 1038)}
+# Each picture and the name on its row.
+ROWS = (("weapon", "weaponName"), ("ammoIcon5", "ammoName"))
 
 
 def rects(*names):
@@ -268,6 +284,14 @@ def rects(*names):
                 if not (x0 <= cx <= x1 and y0 <= cy <= y1) or x < 0 or y < 0 or x + w > width or y + h > height:
                     problems.append(f"out of region: {what} {(x, y, w, h)}")
         # Every pair of different elements, over every rectangle either ever had (stricter than frame by frame).
+        for what in ("barHP", "barFT", "barMP"):
+            for x, y, w, h in boxes.get(what, ()):
+                if abs(w - 4 * height / 200) > 1 or abs(h - 32 * height / 200) > 1:
+                    problems.append(f"not Daggerfall's bar size: {what} {w}x{h}")
+        for picture, label in ROWS:
+            middles = [sorted({(y + h / 2) / unit for x, y, w, h in boxes.get(what, ())}) for what in (picture, label)]
+            if any(abs(p - n) > 1.5 for p in middles[0] for n in middles[1]):
+                problems.append(f"row not aligned: {picture} {middles[0]} / {label} {middles[1]}")
         kinds = sorted(boxes)
         for i, a in enumerate(kinds):
             for b in kinds[i + 1:]:
@@ -285,7 +309,9 @@ if __name__ == "__main__":
     what = sys.argv[1]
     if what == "rects":
         rects(*sys.argv[2:])
+    elif what == "names":
+        names(*sys.argv[2:])
     elif what == "run":
         run(*sys.argv[2:])
     else:
-        {"assemble": assemble, "update": update, "check": check, "walk": walk, "saveload": saveload, "death": death}[what]()
+        {"assemble": assemble, "update": update, "mod": mod, "check": check, "walk": walk, "saveload": saveload, "death": death}[what]()

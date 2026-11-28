@@ -36,22 +36,26 @@ class DoomerfallHud : StaticEventHandler
 		if (hud && hud.keepRects) hud.rects.Push(String.Format("%s %d %d %d %d", what, int(x + 0.5), int(y + 0.5), int(w + 0.5), int(h + 0.5)));
 	}
 
-	// The see-through backing under everything shown.
-	ui static void Backing(double x, double y, double w, double h)
-	{
-		Screen.Dim("000000", 0.4, int(x), int(y), int(ceil(w)), int(ceil(h)));
-	}
-
-	// One line of text, vertically centred on y, from left edge x (or ending at x), shrunk only if wider than maxWidth.
+	// One line of text, vertically centred on y, from left edge x (or ending at x). A line wider than maxWidth gets a
+	// smaller font: a whole step while that keeps at least two thirds of the size, else whatever fits, down to half size
+	// (which shows any 25 characters of a name, card hud). Only a line still too wide then is cut off at its end.
 	ui void Label(String what, String text, double x, double y, double maxWidth, bool rightAligned, int colour)
 	{
-		double s = FontScale(), pad = 3 * Unit();
+		double s = FontScale(), pad = 3 * Unit(), room = maxWidth - pad * 2;
 		double w = SmallFont.StringWidth(text);
-		if (w * s > maxWidth - pad * 2) s = (maxWidth - pad * 2) / w;
+		if (w * s > room)
+		{
+			double whole = int(room / w);
+			s = whole >= s * 2 / 3 ? whole : max(room / w, s / 2);
+			while (w * s > room && text.CodePointCount() > 1)
+			{
+				text.DeleteLastCharacter();
+				w = SmallFont.StringWidth(text);
+			}
+		}
 		w *= s;
 		double h = SmallFont.GetHeight() * s;
 		if (rightAligned) x -= w + pad * 2;
-		Backing(x, y - h / 2 - pad, w + pad * 2, h + pad * 2);
 		Screen.DrawText(SmallFont, colour, x + pad, y - h / 2, text, DTA_ScaleX, s, DTA_ScaleY, s);
 		Mark(what, x, y - h / 2 - pad, w + pad * 2, h + pad * 2);
 	}
@@ -66,8 +70,23 @@ class DoomerfallHud : StaticEventHandler
 		double s = min(bw / size.x, bh / size.y);
 		double dw = size.x * s, dh = size.y * s;
 		double dx = bx + (bw - dw) / 2, dy = by + (bh - dh) / 2;
-		Backing(dx, dy, dw, dh);
 		Screen.DrawTexture(tex, false, dx, dy, DTA_DestWidthF, dw, DTA_DestHeightF, dh, DTA_LeftOffset, 0, DTA_TopOffset, 0);
+		Mark(what, dx, dy, dw, dh);
+	}
+
+	// An ammo icon at its own size, scaled by whole steps only, so its pixels stay square and unsmoothed: the same step as
+	// the HUD's font (3 at 1080 lines), less if the design box is too small for that. Centred in the box.
+	ui void Icon(String what, TextureID tex, double x, double y, double w, double h, int anchor)
+	{
+		if (!tex.IsValid()) return;
+		Vector2 size = TexMan.GetScaledSize(tex);
+		if (size.x <= 0 || size.y <= 0) return;
+		double bx = AtX(x, anchor), by = y * Unit(), bw = w * Unit(), bh = h * Unit();
+		double fit = min(bw / size.x, bh / size.y);
+		double s = fit < 1 ? fit : min(FontScale(), int(fit));
+		int dw = int(size.x * s + 0.5), dh = int(size.y * s + 0.5);
+		int dx = int(bx + (bw - dw) / 2), dy = int(by + (bh - dh) / 2);
+		Screen.DrawTexture(tex, false, dx, dy, DTA_DestWidth, dw, DTA_DestHeight, dh, DTA_LeftOffset, 0, DTA_TopOffset, 0);
 		Mark(what, dx, dy, dw, dh);
 	}
 
@@ -117,7 +136,6 @@ class DoomerfallHud : StaticEventHandler
 		// Daggerfall shows 64 strip pixels from heading / 360 * COMPASS_TURN, so their middle is 32 further on.
 		double first = (heading / 360 * COMPASS_TURN + 32 - w / s / 2) % COMPASS_TURN;
 		if (first < 0) first += COMPASS_TURN;
-		Backing(x, y, w, h);
 		for (double at = x - first * s; at < x + w; at += COMPASS_TURN * s)
 		{
 			// One turn of the strip, cut to the box.
@@ -132,7 +150,8 @@ class DoomerfallHud : StaticEventHandler
 		Mark("compass", x, y, w, h);
 	}
 
-	// Left to right and top to bottom: HP, stamina (Daggerfall's fatigue, 64 per point), magicka.
+	// Left to right and top to bottom: HP, fatigue (64 to a point), magicka. The bars are as Daggerfall Unity draws its own
+	// (HUDVitals.cs): 4 x 32 pixels of its 320x200 screen, 4 apart, one such pixel being 5.4 of ours.
 	ui void DrawVitals(PlayerInfo p)
 	{
 		int now[3], most[3];
@@ -142,19 +161,21 @@ class DoomerfallHud : StaticEventHandler
 		most[1] = Actor.DD_SheetValue(5) / 64;
 		now[2] = Actor.DD_SheetValue(6);
 		most[2] = Actor.DD_SheetValue(7);
-		static const String Names[] = { "HP", "ST", "MP" };
-		static const String Bars[] = { "barHP", "barST", "barMP" };
-		static const String Texts[] = { "textHP", "textST", "textMP" };
+		static const String Names[] = { "HP", "FT", "MP" };
+		static const String Bars[] = { "barHP", "barFT", "barMP" };
+		static const String Texts[] = { "textHP", "textFT", "textMP" };
+		double dfPixel = 5.4 * Unit();
+		int w = int(4 * dfPixel + 0.5), h = int(32 * dfPixel + 0.5);
+		int bottom = int(1068 * Unit() + 0.5);
 		for (int i = 0; i < 3; i++)
 		{
-			double x = AtX(140 + i * 64, LEFT), y = 906 * Unit(), w = 48 * Unit(), h = 162 * Unit();
+			int x = int(AtX(140, LEFT) + i * 8 * dfPixel + 0.5);
 			double full = most[i] > 0 ? clamp(double(now[i]) / most[i], 0, 1) : 0;
-			Backing(x, y, w, h);
 			int filled = int(h * full + 0.5);
 			Color fill = i == 0 ? Color(255, 192, 32, 32) : i == 1 ? Color(255, 32, 160, 48) : Color(255, 40, 88, 208);
-			if (filled > 0) Screen.Clear(int(x), int(y + h) - filled, int(x + w), int(y + h), fill);
-			Mark(Bars[i], x, y, w, h);
-			Label(Texts[i], String.Format("%s %d", Names[i], now[i]), AtX(328, LEFT), (948 + i * 42) * Unit(), 128 * Unit(), false, Font.CR_WHITE);
+			if (filled > 0) Screen.Clear(x, bottom - filled, x + w, bottom, fill);
+			Mark(Bars[i], x, bottom - h, w, h); // The whole bar's room, filled or not.
+			Label(Texts[i], String.Format("%s %d", Names[i], now[i]), AtX(260, LEFT), (948 + i * 42) * Unit(), 128 * Unit(), false, Font.CR_WHITE);
 		}
 	}
 
@@ -180,8 +201,10 @@ class DoomerfallHud : StaticEventHandler
 	{
 		let gun = p.ReadyWeapon;
 		if (!gun) return;
-		Picture("weapon", WeaponArt(gun), 1298, 936, 108, 60, RIGHT);
-		Label("weaponName", gun.GetTag(), AtX(1416, RIGHT), 978 * Unit(), 304 * Unit(), false, Font.CR_GOLD);
+		// Two rows, at y 978 and 1034: the weapon's picture, name and magazine on the upper one, the ammo's icon, name and
+		// reserve on the lower one. A name has from x 1294 up to the counts.
+		Picture("weapon", WeaponArt(gun), 1180, 950, 108, 56, RIGHT);
+		Label("weaponName", gun.GetTag(), AtX(1294, RIGHT), 978 * Unit(), 420 * Unit(), false, Font.CR_GOLD);
 		if (!gun.Ammo1) return; // Fists and melee: no ammo icon, name or numbers.
 
 		// A gun with a magazine draws on its own ammo class and reloads from a reserve (DRLA); any other on a reserve.
@@ -200,10 +223,10 @@ class DoomerfallHud : StaticEventHandler
 			icon = TexMan.CheckForTexture(String.Format("DFAI%s%d", Letters[tiers.loadedType], tiers.loadedTier), TexMan.Type_Any);
 			ammoName = tiers.loadedName;
 		}
-		Picture("ammoIcon5", icon, 1314, 1000, 92, 62, RIGHT);
-		Label("ammoName", ammoName, AtX(1416, RIGHT), 1024 * Unit(), 304 * Unit(), false, Font.CR_GOLD);
+		Icon("ammoIcon5", icon, 1188, 1007, 92, 54, RIGHT);
+		Label("ammoName", ammoName, AtX(1294, RIGHT), 1034 * Unit(), 420 * Unit(), false, Font.CR_GOLD);
 		if (magazine) Label("magazine", String.Format("%d", gun.Ammo1.Amount), AtX(1823, RIGHT), 978 * Unit(), 100 * Unit(), true, Font.CR_WHITE);
-		Label("pool", String.Format("%d", pool.Amount), AtX(1823, RIGHT), 1024 * Unit(), 100 * Unit(), true, Font.CR_WHITE);
-		Picture("ammoIcon4", icon, 1844, 970, 64, 64, RIGHT);
+		Label("pool", String.Format("%d", pool.Amount), AtX(1823, RIGHT), 1034 * Unit(), 100 * Unit(), true, Font.CR_WHITE);
+		Icon("ammoIcon4", icon, 1844, 974, 64, 64, RIGHT);
 	}
 }

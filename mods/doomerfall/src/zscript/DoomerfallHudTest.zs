@@ -5,6 +5,22 @@ class DoomerfallHudTest : StaticEventHandler
 {
 	ui Array<String> seen;
 
+	// dd_hudlongnames: 1 everyday 25-character names, 2 the widest 25 characters, 3 far longer than the HUD has room for.
+	override void WorldTick()
+	{
+		let which = CVar.FindCVar("dd_hudlongnames");
+		if (!which || which.GetInt() < 1 || which.GetInt() > 3) return;
+		static const String Guns[] = { "Experimental Plasma Rifle", "WWWWWWWWWWWWWWWWWWWWWWWWW", "Experimental Plasma Rifle of the Twelfth Imperial Legion" };
+		static const String Ammo[] = { "Daedric Hollow Point Ammo", "MMMMMMMMMMMMMMMMMMMMMMMMM", "Daedric Hollow Point Ammunition of the Twelfth Imperial Legion" };
+		let gun = players[consoleplayer].ReadyWeapon;
+		if (!gun) return;
+		gun.SetTag(Guns[which.GetInt() - 1]);
+		let tiers = DoomerfallAmmoTiers.Get();
+		if (tiers && tiers.loadedTier >= 0) tiers.loadedName = Ammo[which.GetInt() - 1];
+		else if (gun.Ammo2) gun.Ammo2.SetTag(Ammo[which.GetInt() - 1]);
+		else if (gun.Ammo1) gun.Ammo1.SetTag(Ammo[which.GetInt() - 1]);
+	}
+
 	override void RenderOverlay(RenderEvent e)
 	{
 		let hud = DoomerfallHud(StaticEventHandler.Find("DoomerfallHud"));
