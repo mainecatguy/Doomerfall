@@ -37,16 +37,15 @@ class DoomerfallHud : StaticEventHandler
 	}
 
 	// One line of text, vertically centred on y, from left edge x (or ending at x). A line wider than maxWidth gets a
-	// smaller font: a whole step while that keeps at least two thirds of the size, else whatever fits, down to half size
-	// (which shows any 25 characters of a name, card hud). Only a line still too wide then is cut off at its end.
+	// font just small enough to fit, down to half size (which shows any 25 characters of a name, card hud). Only a line
+	// still too wide then is cut off at its end.
 	ui void Label(String what, String text, double x, double y, double maxWidth, bool rightAligned, int colour)
 	{
 		double s = FontScale(), pad = 3 * Unit(), room = maxWidth - pad * 2;
 		double w = SmallFont.StringWidth(text);
 		if (w * s > room)
 		{
-			double whole = int(room / w);
-			s = whole >= s * 2 / 3 ? whole : max(room / w, s / 2);
+			s = max(room / w, s / 2);
 			while (w * s > room && text.CodePointCount() > 1)
 			{
 				text.DeleteLastCharacter();
@@ -175,7 +174,7 @@ class DoomerfallHud : StaticEventHandler
 			Color fill = i == 0 ? Color(255, 192, 32, 32) : i == 1 ? Color(255, 32, 160, 48) : Color(255, 40, 88, 208);
 			if (filled > 0) Screen.Clear(x, bottom - filled, x + w, bottom, fill);
 			Mark(Bars[i], x, bottom - h, w, h); // The whole bar's room, filled or not.
-			Label(Texts[i], String.Format("%s %d", Names[i], now[i]), AtX(260, LEFT), (948 + i * 42) * Unit(), 128 * Unit(), false, Font.CR_WHITE);
+			Label(Texts[i], String.Format("%s %d", Names[i], now[i]), AtX(260, LEFT), (948 + i * 42) * Unit(), 200 * Unit(), false, Font.CR_WHITE);
 		}
 	}
 

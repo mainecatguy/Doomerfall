@@ -5,11 +5,15 @@ class DoomerfallHudTest : StaticEventHandler
 {
 	ui Array<String> seen;
 
+	bool coloured; // A message with Doom's colour codes has been printed.
+
 	// dd_hudlongnames: 1 everyday 25-character names, 2 the widest 25 characters, 3 far longer than the HUD has room for.
 	override void WorldTick()
 	{
 		let which = CVar.FindCVar("dd_hudlongnames");
 		if (!which || which.GetInt() < 1 || which.GetInt() > 3) return;
+		if (!coloured) Console.Printf("Colour codes: \cgred \c[Gold]gold\c- plain.");
+		coloured = true;
 		static const String Guns[] = { "Experimental Plasma Rifle", "WWWWWWWWWWWWWWWWWWWWWWWWW", "Experimental Plasma Rifle of the Twelfth Imperial Legion" };
 		static const String Ammo[] = { "Daedric Hollow Point Ammo", "MMMMMMMMMMMMMMMMMMMMMMMMM", "Daedric Hollow Point Ammunition of the Twelfth Imperial Legion" };
 		let gun = players[consoleplayer].ReadyWeapon;
