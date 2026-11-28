@@ -981,7 +981,7 @@ static partial class Program
                 if (!tagBySignature.TryGetValue(signature, out int tag)) tagBySignature[signature] = tag = nextTag++;
                 sectorTag[s] = tag;
             }
-            sectorText.Append($"sector {{ heightfloor = {spans[0].F}; heightceiling = {spans[^1].C}; texturefloor = \"FLOOR0_1\"; textureceiling = \"CEIL3_5\"; lightlevel = 176;{(sectorTag[s] > 0 ? $" id = {sectorTag[s]};" : "")}{PlaneText(spans[0].FP, false)}{PlaneText(spans[^1].CP, true)} }}\n");
+            sectorText.Append($"sector {{ heightfloor = {spans[0].F}; heightceiling = {spans[^1].C}; texturefloor = \"FLOOR0_1\"; textureceiling = \"{(SkyCeiling == spans[^1].C ? "F_SKY1" : "CEIL3_5")}\"; lightlevel = 176;{(sectorTag[s] > 0 ? $" id = {sectorTag[s]};" : "")}{PlaneText(spans[0].FP, false)}{PlaneText(spans[^1].CP, true)} }}\n");
         }
 
         int doorControlBase = nextTag + 1000;
