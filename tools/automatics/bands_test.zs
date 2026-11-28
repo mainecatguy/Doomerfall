@@ -57,6 +57,21 @@ class BandTest : EventHandler
 		return false;
 	}
 
+	// The slow band's pop (DoomerfallAutomaticsPop): where it appeared, and whether that is on target A or B (within 6
+	// units of its box) or elsewhere.
+	override void WorldThingSpawned(WorldEvent e)
+	{
+		let m = e.Thing;
+		if (!m || !(m is "DoomerfallAutomaticsPop")) return;
+		String on = Near(m, a) ? "A" : Near(m, b) ? "B" : "none";
+		Console.Printf("BANDTEST pop tic %d on %s at %.1f %.1f %.1f scale %.2f", level.maptime, on, m.pos.x, m.pos.y, m.pos.z, m.scale.x);
+	}
+
+	static bool Near(Actor m, Actor t)
+	{
+		return t && abs(m.pos.x - t.pos.x) <= t.radius + 6 && abs(m.pos.y - t.pos.y) <= t.radius + 6 && m.pos.z >= t.pos.z - 6 && m.pos.z <= t.pos.z + t.height + 6;
+	}
+
 	// The band of a carried gun as it fires now: by its firing mode (count of the mode item) and alternate fire.
 	void Report(Actor mo, String gun, String mode, int count, bool alt)
 	{

@@ -6,7 +6,8 @@ usage: python quiet_run.py --timeout 600 -- python tools/automatics/bands_test.p
 Runs DOOM.WAD E1M1 with play_drlax.bat's DRLA set, doomerfall.pk3 and the harness (bands_test.zs). The peer writes the
 rule set the harness asks for (automatics_test.Peer). Rule sets:
   off       nothing: no flat damage, no penetration.
-  bands     skill 50's band rules: slow +25 / +1 pen, middle +7 / +1 pen, fast 10% extra bullet.
+  bands     skill 50's band rules: slow +25 / +1 pen and a pop where each bullet hits, middle +7 / +1 pen, fast 10%
+            extra bullet.
   extra100  fast band extra bullet on every shot (to check the extra bullet itself).
   free3     every third shot free (skill 25).
   big       skill 100's stack (+2% per hit to +30%) and one ammo per 4 shots.
@@ -85,7 +86,7 @@ def cases_of(lines):
     for l in lines:
         if m := re.search(r"BANDTEST case (\w+) (\w+) band=(\d) tics=(\d+) slot=(-?\d+)", l):
             cur = {"cfg": m.group(1), "gun": m.group(2), "band": int(m.group(3)), "tics": int(m.group(4)), "slot": int(m.group(5)),
-                   "hits": [], "pens": [], "extras": 0, "sup": [], "speed": [], "shots": 0, "bullets": {}, "xb": [], "shot_tics": [],
+                   "hits": [], "pens": [], "pops": [], "extras": 0, "sup": [], "speed": [], "shots": 0, "bullets": {}, "xb": [], "shot_tics": [],
                    "xp": [], "pitch": float(m2.group(1)) if (m2 := re.search(r"pitch=(-?[\d.]+)", l)) else 0.0,
                    "angle": float(m3.group(1)) if (m3 := re.search(r"angle=(-?[\d.]+)", l)) else 0.0}
             cases.append(cur)
@@ -97,6 +98,8 @@ def cases_of(lines):
                        lostA=int(m.group(6)), hitsB=int(m.group(7)), lostB=int(m.group(8)))
         elif b := BUL.search(l):
             cur["bullets"].setdefault(int(b.group(1)), []).append(b.groups()[1:])
+        elif m := re.search(r"BANDTEST pop tic (\d+) on (\w+) at \S+ \S+ \S+ scale ([\d.]+)", l):
+            cur["pops"].append((int(m.group(1)), m.group(2), float(m.group(3))))
         elif m := re.search(r"BANDTEST shot \d+ tic (\d+)", l):
             cur["shot_tics"].append(int(m.group(1)))
         elif m := re.search(r"BANDTEST probe \w+ \w+ hit=(\d+)", l):
@@ -165,6 +168,14 @@ def analyse(lines):
                   and all(x in dealt for x in carried) and c["hitsB"] <= c["hitsA"], (carried[:6], dealt[:6]))
         elif c["cfg"] in ("bands", "extra100"):
             check(f"{tag}: fast band, no penetration", not c["pens"], len(c["pens"]))
+        # The slow band's pop (automaticspop 01): with the 50 rules, one on A for each bullet that hit A and one on B for
+        # each that passed through into B, at scale 0.5; never in other bands or without the rules.
+        on = {k: sum(1 for p in c["pops"] if p[1] == k) for k in ("A", "B", "none")}
+        if c["cfg"] == "bands" and c["band"] == 1:
+            check(f"{tag}: a pop where each bullet hit (A {on['A']} pops for {c['hitsA']} hits, B {on['B']} for {c['hitsB']}, elsewhere {on['none']})",
+                  c["hitsA"] > 0 and on["A"] == c["hitsA"] and on["B"] == c["hitsB"] and all(p[2] == 0.5 for p in c["pops"]), c["pops"][:4])
+        else:
+            check(f"{tag}: no pops outside the slow band with the 50 rules", not c["pops"], c["pops"][:4])
         if c["cfg"] == "bands" and c["band"] == 3:
             rate = c["extras"] / max(1, c["shots"])
             lo, hi = (0.03, 0.20) if c["shots"] >= 80 else (0.0, 0.35)

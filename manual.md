@@ -237,7 +237,8 @@ Uzi and its variants are Automatics too.
 - **50, fire-rate bonus:** every automatic gun has a speed of its own, set by the time between its shots, and gets
   a bonus to match ("tics" are Doom's 1/35-second steps; the gun's own speed, without mods):
   - **Slow guns** (4 or more tics between shots, such as the Battle Rifle and the stock chaingun): each bullet does
-    25 more damage and passes through one more enemy, hitting the next one behind with full damage.
+    25 more damage and passes through one more enemy, hitting the next one behind with full damage. Each bullet also
+    shows a small, quick fiery pop where it hits; it is only a look and does no extra damage.
   - **Medium guns** (3 tics, such as the Uzi): each bullet does 7 more damage and passes through one more enemy.
   - **Fast guns** (1-2 tics, such as the minigun and the Thompson): each shot has a 10% chance to fire one extra
     bullet for free, a copy of the shot's own bullet with the same damage and spread.
