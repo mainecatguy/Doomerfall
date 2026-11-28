@@ -3,7 +3,7 @@
 // so it reads the whole frame.
 class DoomerfallHudTest : StaticEventHandler
 {
-	ui Map<String, String> seen;
+	ui Array<String> seen;
 
 	override void RenderOverlay(RenderEvent e)
 	{
@@ -14,8 +14,8 @@ class DoomerfallHudTest : StaticEventHandler
 		for (int i = 0; i < hud.rects.Size(); i++)
 		{
 			String line = String.Format("%dx%d %s", Screen.GetWidth(), Screen.GetHeight(), hud.rects[i]);
-			if (seen.CheckKey(line)) continue;
-			seen.Insert(line, "1");
+			if (seen.Find(line) < seen.Size()) continue;
+			seen.Push(line);
 			Console.PrintfEx(PRINT_LOG, "DDHUD %s", line);
 		}
 		hud.rects.Clear();

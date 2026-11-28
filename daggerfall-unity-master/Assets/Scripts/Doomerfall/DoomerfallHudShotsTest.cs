@@ -36,7 +36,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             while (!sync.InGame || DaggerfallUI.Instance == null || DaggerfallUI.Instance.DaggerfallHUD == null || DoomerfallHotkeys.Instance == null)
                 yield return null;
-            yield return new WaitForSecondsRealtime(3f);
+            yield return new WaitForSecondsRealtime(7f); // The starting gun is adopted first, and would take the rifle's place.
             PlayerEntity player = GameManager.Instance.PlayerEntity;
             DoomerfallHotkeys hotkeys = DoomerfallHotkeys.Instance;
             DoomerfallDoomItem rifle = new DoomerfallDoomItem("RLBattleRifle", true);
@@ -57,7 +57,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
             yield return new WaitForSecondsRealtime(8f);
             DoomerfallAmmo ammo = bridge.AmmoForTest;
-            ammo.SetLoadedTier(0, 9);
+            ammo.OnChangeKey(); // The next tier carried for the rifle: Daedric.
             player.CurrentHealth = player.MaxHealth * 3 / 4;
             player.CurrentFatigue = player.MaxFatigue / 2;
             player.CurrentMagicka = player.MaxMagicka / 4;
@@ -72,6 +72,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             yield return new WaitForSecondsRealtime(9f);
             hotkeys.Press(4, 0);
             Log("rifle again");
+
+            yield return new WaitForSecondsRealtime(7f);
+            hotkeys.Press(1, 0);
+            Log("fists");
         }
     }
 }

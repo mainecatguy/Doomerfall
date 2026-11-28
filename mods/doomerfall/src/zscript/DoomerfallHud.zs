@@ -56,7 +56,7 @@ class DoomerfallHud : StaticEventHandler
 		Mark(what, x, y - h / 2 - pad, w + pad * 2, h + pad * 2);
 	}
 
-	// A picture as large as its design box allows, with its proportions, centred in the box, drawn without smoothing.
+	// A picture as large as its design box allows, with its proportions, centred in the box.
 	ui void Picture(String what, TextureID tex, double x, double y, double w, double h, int anchor)
 	{
 		if (!tex.IsValid()) return;
@@ -67,12 +67,20 @@ class DoomerfallHud : StaticEventHandler
 		double dw = size.x * s, dh = size.y * s;
 		double dx = bx + (bw - dw) / 2, dy = by + (bh - dh) / 2;
 		Backing(dx, dy, dw, dh);
-		Screen.DrawTexture(tex, false, dx, dy, DTA_DestWidthF, dw, DTA_DestHeightF, dh, DTA_LeftOffset, 0, DTA_TopOffset, 0,
-			DTA_Filtering, false);
+		Screen.DrawTexture(tex, false, dx, dy, DTA_DestWidthF, dw, DTA_DestHeightF, dh, DTA_LeftOffset, 0, DTA_TopOffset, 0);
 		Mark(what, dx, dy, dw, dh);
 	}
 
 	ui static TextureID Art(String texture) { return TexMan.CheckForTexture(texture, TexMan.Type_Override); }
+
+	// DRLA's scrolling weapon name at the top of the screen (ACS "DRLA_WeaponDisplay", which runs on maps with a level
+	// number, such as Privateer's Hold) is part of the weapon display this HUD replaces. Its two HUD messages (ACS ids 900
+	// and 901, as the engine numbers them) are taken down after each tic, before anything is drawn.
+	override void UiTick()
+	{
+		if (!StatusBar || Actor.DD_HudState() == 0) return;
+		for (int id = 900; id <= 901; id++) StatusBar.DetachMessageID(0xff000000 | id);
+	}
 
 	override void RenderOverlay(RenderEvent e)
 	{
@@ -117,7 +125,7 @@ class DoomerfallHud : StaticEventHandler
 			if (right <= left) continue;
 			Screen.SetClipRect(left, int(y), right - left, int(ceil(h)));
 			Screen.DrawTexture(strip, false, at, y, DTA_DestWidthF, size.x * s, DTA_DestHeightF, h, DTA_LeftOffset, 0,
-				DTA_TopOffset, 0, DTA_Filtering, false);
+				DTA_TopOffset, 0);
 		}
 		Screen.ClearClipRect();
 		Screen.Dim("FFFFFF", 0.8, int(x + w / 2 - Unit()), int(y + h - 10 * Unit()), max(1, int(2 * Unit())), int(10 * Unit())); // Heading mark

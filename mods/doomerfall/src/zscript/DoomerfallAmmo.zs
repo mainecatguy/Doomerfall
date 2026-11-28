@@ -29,7 +29,7 @@ class DoomerfallAmmoTiers : StaticEventHandler
 		loadedTier = -1;
 	}
 
-	static DoomerfallAmmoTiers Get()
+	static clearscope DoomerfallAmmoTiers Get()
 	{
 		return DoomerfallAmmoTiers(StaticEventHandler.Find("DoomerfallAmmoTiers"));
 	}

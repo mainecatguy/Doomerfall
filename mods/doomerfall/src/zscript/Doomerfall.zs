@@ -116,7 +116,9 @@ class Doomerfall_Events : StaticEventHandler
 		double x = (Screen.GetWidth() - w) / 2, pad = 3 * DoomerfallHud.Unit();
 		DoomerfallHud.Backing(x - pad, y, w + pad * 2, h);
 		Screen.DrawText(SmallFont, colour, x, y, text, DTA_ScaleX, s, DTA_ScaleY, s);
-		DoomerfallHud.Mark(what, x - pad, y, w + pad * 2, h);
+		// The part on screen: a scrolling row is cut off at the area's top edge.
+		double shown = what == "message" ? max(y, int(HudTop * DoomerfallHud.Unit())) : y;
+		if (y + h > shown) DoomerfallHud.Mark(what, x - pad, shown, w + pad * 2, y + h - shown);
 	}
 
 	ui void DrawDaggerfallText()
