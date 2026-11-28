@@ -573,7 +573,7 @@ void DD_MonstersEnterDungeon(FLevelLocals *Level, int mapId, bool firstVisit, bo
 	if (bridged) return;
 	int spawned = 0;
 	for (const Marker &m : markers)
-		if (!(m.record & PassiveFlag) && !FindById(Level, LeaderId(m.placement)))	// a passive guard needs Daggerfall's bridge
+		if (!FindById(Level, LeaderId(m.placement)))
 			spawned += SpawnLeader(Level, RosterClass(m.placement), LeaderId(m.placement), m.pos, true, "no bridge, roster");
 	DD_DebugPrintf("DDENC spawned %d stock leaders without a bridge\n", spawned);
 }

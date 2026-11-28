@@ -5,8 +5,8 @@
 // monster death (DoomerfallMonsters), so it stays dead and rolls Daggerfall's drop. This applies the crime of hurting
 // or killing one, as for town guards (owner, 2026-11-26, goal card passiveguards 01): provoking the guards is assault,
 // as hitting a town guard is (WeaponManager), and killing one is murder with the Dark Brotherhood tally of killing the
-// city watch (DaggerfallEntityBehaviour.HandleAttackFromSource). Only inside a castle (a royal court), whose guards
-// serve the region's law; elsewhere a passive resident only turns hostile, as in Daggerfall Unity.
+// city watch (DaggerfallEntityBehaviour.HandleAttackFromSource). It applies to every passive guard, in a castle or not,
+// as the goal card words it; whether Scourg Barrow's residents should count is an open owner question.
 
 using DaggerfallWorkshop.Game.Entity;
 
@@ -20,16 +20,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return;
             bool court = GameManager.Instance.PlayerEnterExit.IsPlayerInsideDungeonCastle;
             PlayerEntity player = GameManager.Instance.PlayerEntity;
-            if (court && e.what == Dfb.PASSIVE_PROVOKED)
+            if (e.what == Dfb.PASSIVE_PROVOKED)
                 player.CrimeCommitted = PlayerEntity.Crimes.Assault;
-            else if (court && e.what == Dfb.PASSIVE_KILLED)
+            else if (e.what == Dfb.PASSIVE_KILLED)
             {
                 player.TallyCrimeGuildRequirements(false, 1);
                 player.CrimeCommitted = PlayerEntity.Crimes.Murder;
             }
             bridge.LogLine(string.Format("passive guards: {0} {1:x16} (mobile {2}){3}; crime {4}",
                 e.what == Dfb.PASSIVE_PROVOKED ? "provoked by" : "killed", e.id, e.mobileType,
-                court ? " in a castle" : " outside a castle, no crime", player.CrimeCommitted));
+                court ? " in a castle" : " outside a castle", player.CrimeCommitted));
         }
     }
 }
