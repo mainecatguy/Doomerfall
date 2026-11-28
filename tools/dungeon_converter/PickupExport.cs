@@ -10,6 +10,11 @@
 // taken from its loot identity (the loot seed of its map id, as Daggerfall's LootSeed builds it), so some dungeons are
 // full of shells, rockets or health, and the others have less of it. The lean kind is drawn with the base odds and
 // blended into the base mix, so the average over many dungeons stays the base mix. Powerups keep their 2% everywhere.
+//
+// DRLA X gizmos (owner, 2026-11-27: about 2% of pickup spots): each spot also makes a separate roll that can turn it into
+// a gizmo kit, so every other spot keeps exactly the item it had and no kind is ever crowded out. The chance comes from
+// the dungeon's gizmo identity (LootSeed kind 9, map id), shared with Daggerfall's treasure piles (DoomerfallGizmos.cs):
+// most dungeons have almost none, a few are full of them (U-shaped), and each dungeon favors one kind of gizmo.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -21,6 +26,11 @@ static partial class Program
     public const int PickupStimpackType = 31640, PickupClipType = 31641, PickupShellsType = 31642, PickupRocketsType = 31643,
         PickupCellsType = 31644, PickupBerserkType = 31645, PickupBlurType = 31646, PickupVisorType = 31647,
         PickupSoulsphereType = 31648, PickupMegasphereType = 31649, PickupInvulnerabilityType = 31650;
+    // DRLA X gizmo kits (DoomerfallPickups.zs), in DoomerfallGizmos.Kinds order (Daggerfall Unity).
+    static readonly (int type, string name)[] PickupGizmos =
+    {
+        (31651, "fabricator"), (31652, "reviser"), (31653, "extractor"), (31654, "tome"), (31655, "shrine"),
+    };
     // Kinds a dungeon can lean toward, with the owner's base odds in percent. Health is first so a health lean is drawn
     // apart from the ammo kinds (see PickupLean).
     static readonly (int type, string name, double odds)[] PickupKinds =
@@ -41,6 +51,9 @@ static partial class Program
     // and about one in five gives over 40% of its ammo to the lean kind on top of the base mix.
     const double PickupLeanMax = 0.8;
     const long LootSeedDoomPickupLean = 8; // LootSeed.DoomPickupLean in Daggerfall Unity (Assets/Scripts/Game/Items/LootSeed.cs).
+    const long LootSeedGizmoIdentity = 9;  // LootSeed.GizmoIdentity; the same rule as DoomerfallGizmos.Identity there.
+    const double GizmoShare = 0.02;        // Average share of pickup spots (owner, 2026-11-27).
+    const double GizmoFavored = 0.7;       // Share of a dungeon's gizmos that are its favored kind; the rest are any kind.
 
     const int PickupCoreDepth = 3;        // Graph steps (2 cells each) from the nearest edge of walkable floor.
     const int PickupMinRoomNodes = 6;     // Smaller wide spots, such as a corridor bend, are not rooms.
@@ -54,6 +67,8 @@ static partial class Program
     static int pickupLeanKind;            // Index in PickupKinds, for reports.
     static double pickupLeanStrength;
     static readonly List<int> pickupRoomCounts = new List<int>(); // Pickups in each room of the last map, for reports.
+    static double pickupGizmoChance;      // This dungeon's chance that a spot holds a gizmo.
+    static int pickupGizmoFavored;        // Index in PickupGizmos.
 
     const int PickupDungeon = 1;
 
@@ -61,6 +76,27 @@ static partial class Program
     {
         pickupPlace = PickupMix(PickupMix(PickupSalt, kind), id);
         pickupWeights = PickupLean(id, out pickupLeanKind, out pickupLeanStrength);
+        GizmoIdentity(id, out pickupGizmoChance, out pickupGizmoFavored);
+    }
+
+    // A dungeon's gizmo identity: its chance per spot, 4 * GizmoShare * v^3 for a fixed v in [0, 1) (average GizmoShare;
+    // half of all dungeons under 1%, one in ten over 5.8%, at most 8%), and its favored kind. Only the map id goes in.
+    static void GizmoIdentity(long mapId, out double chance, out int favored)
+    {
+        ulong h = (ulong)(uint)LootSeedOf(LootSeedGizmoIdentity, mapId);
+        double v = PickupUnit(PickupMix(h, 1));
+        chance = 4 * GizmoShare * v * v * v;
+        favored = (int)Math.Min(PickupGizmos.Length - 1, PickupUnit(PickupMix(h, 2)) * PickupGizmos.Length);
+    }
+
+    // The spot's gizmo, or 0. Its own rolls from the spot's seed, so the spot's ordinary item is the same either way.
+    static int PickupGizmo(ulong roll)
+    {
+        if (PickupUnit(PickupMix(roll, 0x47495A4D4F)) >= pickupGizmoChance) return 0;
+        int kind = pickupGizmoFavored;
+        if (PickupUnit(PickupMix(roll, 0x4B494E44)) >= GizmoFavored)
+            kind = (int)Math.Min(PickupGizmos.Length - 1, PickupUnit(PickupMix(roll, 0x414E59)) * PickupGizmos.Length);
+        return PickupGizmos[kind].type;
     }
 
     // The dungeon's fixed mix. Only its map id goes in, so it is the same in every game and never follows the player.
@@ -128,7 +164,7 @@ static partial class Program
         return PickupPowerups[PickupPowerups.Length - 1].type;
     }
 
-    static string PickupName(int type) => PickupKinds.Concat(PickupPowerups).First(k => k.type == type).name;
+    static string PickupName(int type) => PickupKinds.Concat(PickupPowerups).Select(k => (k.type, k.name)).Concat(PickupGizmos).First(k => k.type == type).name;
 
     // --pickup-lean-survey: every dungeon's fixed lean and expected mix, and the average over all of them.
     static int PickupLeanSurvey(string arena2)
@@ -275,7 +311,9 @@ static partial class Program
                 var spans = grid[Index(n.I, n.J)];
                 var span = spans.FirstOrDefault(s => s.F == n.F && s.C - s.F >= ActorHeight);
                 if (span == null || span.Door >= 0 || (span.Water != NoWater && (span.Water == WaterToCeiling || span.Water > span.F))) { skipped++; continue; }
-                int type = PickupType(PickupMix(seed, 2000 + spots.Count));
+                ulong roll = PickupMix(seed, 2000 + spots.Count);
+                int type = PickupGizmo(roll);
+                if (type == 0) type = PickupType(roll);
                 map.Append(FormattableString.Invariant($"thing {{ x = {x:F1}; y = {y:F1}; height = {span.F - spans[0].F}.0; angle = 0; type = {type}; skill1 = true; skill2 = true; skill3 = true; skill4 = true; skill5 = true; single = true; coop = true; dm = true; }}\n"));
                 spots.Add((x, y, n.F));
                 types[type] = types.GetValueOrDefault(type) + 1;
@@ -285,7 +323,8 @@ static partial class Program
         }
         var histogram = pickupRoomCounts.GroupBy(c => c).OrderBy(g => g.Key).Select(g => $"{g.Key}:{g.Count()}");
         Console.WriteLine($"pickups: {placed} placed in {pickupRoomCounts.Count} rooms ({rooms.Count - pickupRoomCounts.Count} wide spots too small), "
-            + $"per room {string.Join(" ", histogram)}, types {string.Join(" ", types.Select(t => PickupName(t.Key) + "x" + t.Value))}, lean {PickupKinds[pickupLeanKind].name} {pickupLeanStrength.ToString("F2", CultureInfo.InvariantCulture)}, {skipped} spots refused, "
+            + $"per room {string.Join(" ", histogram)}, types {string.Join(" ", types.Select(t => PickupName(t.Key) + "x" + t.Value))}, lean {PickupKinds[pickupLeanKind].name} {pickupLeanStrength.ToString("F2", CultureInfo.InvariantCulture)}, "
+            + $"gizmo chance {pickupGizmoChance.ToString("P2", CultureInfo.InvariantCulture)} favoring {PickupGizmos[pickupGizmoFavored].name}, {skipped} spots refused, "
             + $"reachable nodes {reach.Count(r => r)} of {nodes.Count}");
     }
 }

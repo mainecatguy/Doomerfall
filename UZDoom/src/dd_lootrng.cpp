@@ -38,6 +38,7 @@
 #include "vm.h"
 #include "playsim/dd_log.h"
 #include "playsim/dd_treadmill.h"
+#include "dd_guards.h"
 
 bool DD_BridgeHasSession();
 
@@ -53,7 +54,7 @@ namespace
 	// parks and restores a monster that had no Daggerfall id. Not a tag test alone: monster, NPC and townsperson tags
 	// (5-7) also have bit 63.
 	bool IsSessionId(uint64_t id) { return (id & (TAG_MASK | (1ull << 60))) == SESSION_ID; }
-	constexpr uint64_t SALT_DEATH = 0x6c6f6f7464656164ull, SALT_MAPTHING = 0x6c6f6f746d617074ull, SALT_LIVE = 0x6c6976657374617eull, SALT_FLOOR = 0x666c6f6f72676e75ull;
+	constexpr uint64_t SALT_DEATH = 0x6c6f6f7464656164ull, SALT_MAPTHING = 0x6c6f6f746d617074ull, SALT_LIVE = 0x6c6976657374617eull, SALT_FLOOR = 0x666c6f6f72676e75ull, SALT_GUARD = 0x6775617264646965ull;
 
 	uint64_t Mix(uint64_t h, uint64_t v)
 	{
@@ -169,6 +170,18 @@ DEFINE_ACTION_FUNCTION(AActor, DD_LootSeed)
 {
 	PARAM_SELF_PROLOGUE(AActor);
 	ACTION_RETURN_INT(int(uint32_t(self->ddLootId ^ (self->ddLootId >> 32))));
+}
+
+// [Doomerfall] A guard bot's fixed seed (its Luck drop roll, DoomerfallAmmo.zs), folded to 32 bits; 0 for anything else.
+// A guard is a player pawn, so DD_LootDied never seeds it; dd_guards.cpp Spawn sets its ddLootId from the building's
+// map and the guard's running number among the guards Daggerfall called there, so the same guard rolls the same in
+// every game and a second call in the building does not repeat the first.
+DEFINE_ACTION_FUNCTION(AActor, DD_GuardSeed)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	const uint64_t s = self->player && DD_IsGuardBot(self) && self->ddLootId ? DD_LootSeedOf(self->ddLootId, SALT_GUARD) : 0;
+	const uint32_t folded = uint32_t(s ^ (s >> 32));
+	ACTION_RETURN_INT(int(s && !folded ? 1 : folded));
 }
 
 // [Doomerfall] An item that replaces another (the Light Carbine for a dropped Battle Rifle) takes over its loot identity.

@@ -77,7 +77,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 for (int day = today - periods + 1; day <= today; day++)
                 {
                     Random.InitState(Seed(location, building.buildingKey, day, shelfIndex));
-                    SellOff(shelf.Items);
+                    SellOff(shelf.Items, Seed(location, building.buildingKey, day, shelfIndex));
                     if (shelfIndex == 0 && (!fresh || day == today))
                         DailyAmmo(shelf, building, location, day);
                     LastLots = Deliver(shelf, building, identity, share, shelfIndex, location, day, level, place);
@@ -150,13 +150,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return Mathf.Clamp(0.5f * Mathf.Sqrt(25f / value), 0.01f, 0.5f);
         }
 
-        static void SellOff(ItemCollection items)
+        static void SellOff(ItemCollection items, int daySeed)
         {
             List<DaggerfallUnityItem> gone = new List<DaggerfallUnityItem>();
             for (int i = 0; i < items.Count; i++)
             {
                 DaggerfallUnityItem item = items.GetItem(i);
-                if (!item.IsQuestItem && item.ItemGroup != ItemGroups.Transportation && Random.value < SellChance(item))
+                // A weapon mod pack sells with its own hashed draw, so the shared stream is as it was without mods.
+                if (DoomerfallWeaponMods.IsPack(item)) { if (DoomerfallWeaponMods.SellsToday(daySeed, i, SellChance(item))) gone.Add(item); }
+                else if (!item.IsQuestItem && item.ItemGroup != ItemGroups.Transportation && Random.value < SellChance(item))
                     gone.Add(item);
             }
             foreach (DaggerfallUnityItem item in gone)
@@ -170,8 +172,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             for (int i = 0; i < items.Count; i++)
             {
                 DaggerfallUnityItem item = items.GetItem(i);
-                if (!(item is DoomerfallAmmoItem) && !(item is DoomerfallLockpickItem) && item.ItemGroup != ItemGroups.Transportation)
-                    n++;
+                if (!(item is DoomerfallAmmoItem) && !(item is DoomerfallLockpickItem) && item.ItemGroup != ItemGroups.Transportation && !DoomerfallWeaponMods.IsPack(item))
+                    n++;   // weapon mod packs come on top of the share and never take an item's room
             }
             return n;
         }
@@ -258,6 +260,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (stack is DoomerfallAmmoItem && stack.TemplateIndex == delivered.TemplateIndex)
                 {
                     stack.stackCount = Mathf.Max(stack.stackCount, delivered.stackCount);
+                    stack.value = delivered.value; // a stack shelved before a price change takes the current price
                     return;
                 }
             }

@@ -27,6 +27,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal DoomerfallLocations Locations { get; set; }
         internal DoomerfallTownspeople Townspeople { get; set; }
         internal DoomerfallDoors Doors { get; set; }
+        internal DoomerfallGuards Guards { get; set; }
 
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync, DoomerfallHp playerHp, string[] args)
         {
@@ -115,12 +116,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Monsters.ReadLedger(folder);
             Locations.ReadLedger(folder);
             Townspeople.ReadLedger(folder);
+            if (Guards != null)
+                Guards.ReadLedger(folder);
             Doors.ForgetWorld(); // door locks come back in the location record and Doom's snapshot
+            DoomerfallBusy.Begin(Dfb.BUSY_LOAD, 10f); // the restore's scene build blocks for seconds at a time
             bool started = saves.LoadFromFolder(folder);
             while (started && !loadRestored && Time.unscaledTime < deadline)
                 yield return null;
             while (started && loadRestored && !sync.PositionSettled && Time.unscaledTime < deadline)
                 yield return null;
+            DoomerfallBusy.End(Dfb.BUSY_LOAD);
             SaveLoadManager.OnLoad -= LoadFinished;
 
             bool settled = started && loadRestored && sync.PositionSettled;
@@ -238,6 +243,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             int files = 0;
             long bytes = 0;
+            DoomerfallBusy.Frame(Dfb.BUSY_SAVE, 5f); // writing the files can outlast Doom's heartbeat limit
             try
             {
                 GameManager.Instance.SaveLoadManager.SaveToFolder(folder, "Doomerfall");
@@ -245,6 +251,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Monsters.WriteLedger(folder);
                 Locations.WriteLedger(folder);
                 Townspeople.WriteLedger(folder);
+                if (Guards != null)
+                    Guards.WriteLedger(folder);
                 if (testFail)
                     throw new IOException("test failure after writing the files");
                 foreach (string file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))

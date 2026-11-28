@@ -17,7 +17,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     internal sealed class DoomerfallShopAmmoTest : MonoBehaviour
     {
         const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-        const int Stores = 2000, TestGold = 50000;
+        const int Stores = 2000, TestGold = 200000; // Regular ammo at 3x the base reference: a store's stock costs about 20,000.
         static readonly string[] Names = { "bullets", "shotgun shells", "rockets", "energy cells" };
 
         DoomerfallBridge bridge;
@@ -56,8 +56,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         OpenShop(player);
                         Next();
                         break;
-                    case 1: // Put every ammo stack in the basket, then ask to pay.
+                    case 1: // Quote every type and tier, then put every ammo stack in the basket and ask to pay.
                         if (frames < 10) return;
+                        QuoteTiers();
                         for (int i = trade.MerchantItems.Count - 1; i >= 0; i--)
                         {
                             DoomerfallAmmoItem item = trade.MerchantItems.GetItem(i) as DoomerfallAmmoItem;
@@ -180,6 +181,37 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             typeof(DaggerfallTradeWindow).GetField("buildingDiscoveryData", Any).SetValue(trade, building);
             if (DaggerfallUI.UIManager.TopWindow is DaggerfallMessageBox)
                 DaggerfallUI.UIManager.PopWindow();
+        }
+
+        // One round of every ammo type and tier, each alone in the open window's basket: the item's value, the window's
+        // cost (Daggerfall's price at this shop's quality) and its trade price (after mercantile and personality).
+        // Then a stack saved at an old price is repriced as a load would.
+        void QuoteTiers()
+        {
+            ItemCollection basket = (ItemCollection)typeof(DaggerfallTradeWindow).GetField("basketItems", Any).GetValue(trade);
+            FieldInfo cost = typeof(DaggerfallTradeWindow).GetField("cost", Any);
+            for (int t = 0; t < DoomerfallAmmo.Types.Length; t++)
+            {
+                string text = "";
+                for (int k = 0; k < DoomerfallAmmoTiers.Tiers.Length; k++)
+                {
+                    DoomerfallAmmoItem round = new DoomerfallAmmoItem(t, k, 1);
+                    basket.Clear();
+                    basket.AddItem(round);
+                    Call(trade, typeof(DaggerfallTradeWindow), "UpdateCostAndGold");
+                    int price = (int)typeof(DaggerfallTradeWindow).GetMethod("GetTradePrice", Any).Invoke(trade, null);
+                    text += string.Format(" [{0}: value {1} cost {2} trade {3}]", DoomerfallAmmoTiers.Tiers[k].name, round.value, cost.GetValue(trade), price);
+                }
+                Log(string.Format("quote {0}:{1}", DoomerfallAmmo.Types[t].name, text));
+            }
+            basket.Clear();
+            Call(trade, typeof(DaggerfallTradeWindow), "UpdateCostAndGold");
+            ItemCollection old = new ItemCollection();
+            DoomerfallAmmoItem cells = new DoomerfallAmmoItem(3, DoomerfallAmmoTiers.Regular, 5);
+            cells.value = 10; // the price before Regular went back to 3x
+            old.AddItem(cells);
+            int changed = DoomerfallAmmoTiers.Reprice(old);
+            Log(string.Format("reprice: a saved Regular cell stack at 10 gold became {0} gold ({1} stack changed)", cells.value, changed));
         }
 
         static int RegionPrice()

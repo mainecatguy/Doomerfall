@@ -13,7 +13,8 @@
 //                  (DoomerfallSunder rides on the enemy).
 //   bands          by the gun's own base tics between shots (DoomerfallAutomaticBands): slow and middle guns add flat
 //                  damage to each bullet before every percentage bonus, and each bullet passes through more enemies
-//                  (penetration); a fast gun has a chance per shot of one extra free bullet.
+//                  (penetration); a fast gun has a chance per shot of one extra free bullet. A slow gun's bullets
+//                  also show a small explosion where they hit, purely visual (DoomerfallAutomaticsPop.zs).
 //   suppression    each hit slows the enemy's movement more, up to a cap, fading after the last hit
 //                  (DoomerfallSuppress rides on the enemy).
 //
@@ -157,6 +158,28 @@ class DoomerfallAutomatics : StaticEventHandler
 		return false;
 	}
 
+	// The slow band's pop (DoomerfallAutomaticsPop.zs): with the 50 perk, a small explosion where each bullet of the held
+	// slow-band gun hit a wall, floor or enemy. The engine sends this once per bullet, with its puff (none when the bullet
+	// hit nothing). A bullet passing through pops again where it next hits (Penetrate).
+	override void WorldHitscanFired(WorldEvent e)
+	{
+		let mo = e.Thing;
+		if (!mo || !mo.player || mo.player.mo != mo || !e.Inflictor) return;
+		let perks = DoomerfallAutomaticsPerks(mo.FindInventory("DoomerfallAutomaticsPerks"));
+		let w = mo.player.ReadyWeapon;
+		if (perks && perks.TriggerDown() && IsAutomatic(w) && Pops(DoomerfallAutomaticBands.BandOf(w))) Pop(e.DamagePosition);
+	}
+
+	static bool Pops(int band)
+	{
+		return band == DoomerfallAutomaticBands.BandSlow && Rule(AutoSlowDamage) > 0;
+	}
+
+	static void Pop(Vector3 at)
+	{
+		Actor.Spawn("DoomerfallAutomaticsPop", at, NO_REPLACE);
+	}
+
 	// Decides once whether a shot the held Automatics gun fired this tic is a burst shot, and counts it.
 	static bool MarkTag(DoomerfallShotTag tag, DoomerfallAutomaticsPerks perks)
 	{
@@ -221,14 +244,16 @@ class DoomerfallAutomatics : StaticEventHandler
 		tracer.shooter = shooter;
 		Actor next = null;
 		Vector3 hitPos = at + dir * PenRange;
-		if (tracer.Trace(at, level.PointInSector(at.XY), dir, PenRange, 0, Line.ML_BLOCKEVERYTHING | Line.ML_BLOCKHITSCAN))
+		bool hit = tracer.Trace(at, level.PointInSector(at.XY), dir, PenRange, 0, Line.ML_BLOCKEVERYTHING | Line.ML_BLOCKHITSCAN);
+		if (hit)
 		{
 			hitPos = tracer.Results.HitPos;
 			if (tracer.Results.HitType == TRACE_HitActor) next = tracer.Results.HitActor;
 		}
 		Log(String.Format("penetrate %s -> %s damage %d left %d", from ? from.GetClassName() : 'None', next ? next.GetClassName() : 'None', damage, left - 1));
-		if (!next) { Actor.Spawn("BulletPuff", hitPos); return; }
 		class<Weapon> gun = gunName;
+		if (hit && Pops(DoomerfallAutomaticBands.BandOfGun(shooter, gun))) Pop(hitPos - dir * 4); // off a wall, as the engine puts a puff
+		if (!next) { Actor.Spawn("BulletPuff", hitPos); return; }
 		bool was = penetrating;
 		class<Weapon> wasGun = penGun;
 		penetrating = true;

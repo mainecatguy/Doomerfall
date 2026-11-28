@@ -73,6 +73,7 @@ static partial class Program
             ListBoardPositions = args.Contains("--list-board-positions");
             string ddtPath = Arg("--ddt", null);
             if (args.Contains("--list-buildings")) return ListBuildings(groupId, arena2);
+            if (args.Contains("--interior-door-census")) return InteriorDoorCensus(groupId, arena2); // InteriorDoorCensus.cs
             if (args.Contains("--find-group")) return FindGroups(Arg("--find-group", ""), arena2);
             Collision.LegacyVoid = args.Contains("--legacy-void");
             if (groupId >= SpaceBase) return RunInterior(groupId, ddtPath, outDir, arena2);

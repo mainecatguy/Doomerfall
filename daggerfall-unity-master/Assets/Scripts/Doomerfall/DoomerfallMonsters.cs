@@ -4,7 +4,8 @@
 // encounter, and its leader is member 0. Doom reports each death once per id. This ledger makes it count once across
 // saves, loads, and re-entry, so every dead mook stays dead. Only a leader's death is the Daggerfall enemy's death: it
 // updates the quest foe, rolls the drop with Daggerfall's loot tables, and keeps the drop so a rebuilt dungeon can show
-// it again. Each monster list also carries the area facts Doom's encounter planner needs.
+// it again. Each monster list also carries the area facts Doom's encounter planner needs. A random encounter
+// (DoomerfallEncounters) is one more encounter in its dungeon's list, an ambush, kept here until its leader dies.
 
 using System;
 using System.Collections.Generic;
@@ -44,10 +45,21 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             public ItemData_v1[] drop;
         }
 
+        /// <summary>A random encounter's pack in a dungeon: its leader's id, where it stands (Doom units in the dungeon's
+        /// space), and the enemy Daggerfall chose.</summary>
+        public sealed class Ambush
+        {
+            public string id;
+            public int mapId;
+            public int enemy;
+            public float x, y, z;
+        }
+
         [fsObject("v1")]
         public sealed class LedgerData
         {
             public Dictionary<string, Death> deaths = new Dictionary<string, Death>();
+            public List<Ambush> ambushes = new List<Ambush>();
         }
 
 
@@ -383,6 +395,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         rows.Add(new DfbMonster { id = id, state = Dfb.MONSTER_PLACE, x = local.x * units + dx, y = local.z * units + dy, z = local.y * units, enemyType = (int)foe.FoeType });
                 }
             });
+            foreach (Ambush ambush in ledger.ambushes)
+                if (ambush.mapId == map && !ledger.deaths.ContainsKey(ambush.id))
+                    rows.Add(new DfbMonster { id = Convert.ToUInt64(ambush.id, 16), state = Dfb.MONSTER_AMBUSH, x = ambush.x, y = ambush.y, z = ambush.z, enemyType = ambush.enemy });
             foreach (KeyValuePair<string, Death> death in ledger.deaths)
                 if (death.Value.mapId == map)
                     rows.Add(new DfbMonster { id = Convert.ToUInt64(death.Key, 16), state = Dfb.MONSTER_DEAD });
@@ -439,6 +454,28 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 count--;    // never cut a character in half
             e.encounterText.SetText(bytes, count);
             bridge.Send(ref e);
+        }
+
+        /// <summary>Adds a random encounter's pack to its dungeon's list. An ambush made from the same seed again (the
+        /// same dungeon and game minute) is the same pack, so it is not added twice. False when it was already there.</summary>
+        internal bool AddAmbush(ulong placementHash, int map, MobileTypes enemy, float x, float y, float z)
+        {
+            string key = Key(MakeId(placementHash, 0));
+            foreach (Ambush known in ledger.ambushes)
+                if (known.id == key)
+                    return false;
+            ledger.ambushes.Add(new Ambush { id = key, mapId = map, enemy = (int)enemy, x = x, y = y, z = z });
+            resend = true;
+            return true;
+        }
+
+        static MobileTypes AmbushEnemy(LedgerData data, ulong leader)
+        {
+            string key = Key(leader);
+            foreach (Ambush ambush in data.ambushes)
+                if (ambush.id == key)
+                    return (MobileTypes)ambush.enemy;
+            return MobileTypes.None;
         }
 
         internal bool IsDead(ulong id)
@@ -529,7 +566,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 // A placement id is built only from the dungeon, block, marker, and pack member, so it is a fixed fact.
                 lootSeed = LootSeed.Of(LootSeed.DoomerfallEnemy, null, (long)(id & ((1UL << (int)Dfb.MONSTER_TAG_SHIFT) - 1)));
-                if (!placements.TryGetValue((id >> (int)Dfb.MONSTER_MEMBER_BITS) & PlacementMask, out type))
+                if (!placements.TryGetValue((id >> (int)Dfb.MONSTER_MEMBER_BITS) & PlacementMask, out type)
+                    && (type = AmbushEnemy(ledger, id)) == MobileTypes.None)
                     bridge.LogLine("monsters: no Daggerfall placement for " + Key(id) + ", so no drop");
             }
             ItemCollection items = DoomerfallDrops.RollEnemy(type, placementsLevel, queued, lootSeed);
@@ -567,8 +605,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 }
                 saved.deaths[entry.Key] = entry.Value;
             }
+            // An ambush whose leader is dead and rolled is over: Doom keeps its living followers, the ledger its dead.
+            foreach (Ambush ambush in ledger.ambushes)
+            {
+                Death leader;
+                if (!ledger.deaths.TryGetValue(ambush.id, out leader) || !leader.rolled)
+                    saved.ambushes.Add(ambush);
+            }
             File.WriteAllText(Path.Combine(folder, LedgerFile), SaveLoadManager.Serialize(typeof(LedgerData), saved, false), new UTF8Encoding(false));
-            bridge.LogLine(string.Format("monsters: ledger written with {0} deaths, {1} followers left to the location record", saved.deaths.Count, left));
+            bridge.LogLine(string.Format("monsters: ledger written with {0} deaths, {1} ambushes, {2} followers left to the location record", saved.deaths.Count, saved.ambushes.Count, left));
         }
 
         // A follower whose death the location record kept (WriteLedger left it out of this file).
@@ -587,6 +632,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             ledger = File.Exists(path) ? (LedgerData)SaveLoadManager.Deserialize(typeof(LedgerData), File.ReadAllText(path)) ?? new LedgerData() : new LedgerData();
             if (ledger.deaths == null)
                 ledger.deaths = new Dictionary<string, Death>();
+            if (ledger.ambushes == null)
+                ledger.ambushes = new List<Ambush>();
             ForgetSpace();
             bridge.LogLine("monsters: ledger restored with " + ledger.deaths.Count + " deaths");
         }

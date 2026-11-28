@@ -199,6 +199,10 @@ constexpr int PlanVersion = 1;
 struct DungeonPlan { std::vector<Placement> quests; int mooks = 0; };
 std::unordered_map<int, DungeonPlan> plans;
 std::unordered_map<int, double> spawnMs;	// the last arrival spawn's time per dungeon map, this session
+// The army's planned spots for this visit, so a later request (a quest foe or a rest ambush) plans around them without
+// planning the whole army again. Cleared on every dungeon entry and load.
+std::vector<DDEncMookOut> armySpots;
+bool armySpotsValid;
 
 std::vector<Claim> claims;
 std::vector<Row> incoming, accepted;
@@ -207,7 +211,7 @@ std::unordered_set<uint64_t> reported;
 Facts acceptedFacts, incomingFacts, facts;
 uint32_t acceptedGeneration, currentContext;
 int32_t currentTarget = -1;
-bool spaceValid, wantList, incomingReady, leadersPending;
+bool spaceValid, wantList, incomingReady, leadersPending, alertSeen;
 int dungeonMapId = -1;
 
 bool IsMonsterId(uint64_t id) { return (id >> DFB_MONSTER_TAG_SHIFT) == DFB_MONSTER_TAG; }
@@ -349,21 +353,25 @@ bool PlaceMooks(FLevelLocals *Level, const std::vector<Placement> &list, std::ve
 void SpawnPass(FLevelLocals *Level, const std::vector<Placement> &list, const std::unordered_set<uint64_t> &wanted, const std::unordered_set<uint64_t> &dead,
 	const std::unordered_set<uint64_t> &present, bool spawn, const char *what, std::vector<DDEncMookOut> *planOut, const std::vector<DDEncMookOut> *occupied);
 
-// Two requests. The army: the map's markers alone, planned on every visit that still has mooks to spawn (a cleared
+// Three requests. The army: the map's markers alone, planned on every visit that still has mooks to spawn (a cleared
 // dungeon is not planned again). The quest foes: Daggerfall's living quest leaders, planned around the army's spots
 // whenever one is missing, so the army is the same whatever quests are active. A quest request needs the army's
-// spots, so it plans the army (without spawning) when the army itself was not needed.
+// spots, so it plans the army (without spawning) when the army itself was not needed. The ambushes: Daggerfall's
+// random encounters (DFB_MONSTER_AMBUSH), planned last around the army's and the quest foes' spots, so neither changes.
 void SpawnEncounters(FLevelLocals *Level, bool mapLeaders)
 {
 	std::unordered_set<uint64_t> dead, present;
-	std::vector<Placement> army, quests;
+	std::vector<Placement> army, quests, ambushes;
 	for (const Marker &m : markers) army.push_back({ m.placement, m.pos, m.record == 16 ? (m.mobile & 0xff) : -1, false });
 	for (const Row &r : incoming)
 	{
 		if (r.state == DFB_MONSTER_DEAD) dead.insert(r.id);
 		else if (r.state == DFB_MONSTER_PLACE && (r.id & MemberMask) == 0) quests.push_back({ PlacementOf(r.id), r.pos, r.enemyType, true });
+		else if (r.state == DFB_MONSTER_AMBUSH && (r.id & MemberMask) == 0) ambushes.push_back({ PlacementOf(r.id), r.pos, r.enemyType, false });
 	}
-	std::sort(quests.begin(), quests.end(), [](const Placement &a, const Placement &b) { return a.placement < b.placement; });
+	auto byPlacement = [](const Placement &a, const Placement &b) { return a.placement < b.placement; };
+	std::sort(quests.begin(), quests.end(), byPlacement);
+	std::sort(ambushes.begin(), ambushes.end(), byPlacement);
 	{
 		auto it = Level->GetThinkerIterator<AActor>();
 		while (AActor *mo = it.Next())
@@ -376,7 +384,7 @@ void SpawnEncounters(FLevelLocals *Level, bool mapLeaders)
 	auto known = plans.find(dungeonMapId);
 	const bool revisit = known != plans.end();
 	auto missing = [&](const Placement &p) { return !dead.count(LeaderId(p.placement)) && !present.count(LeaderId(p.placement)); };
-	std::unordered_set<uint64_t> wantedArmy, wantedQuests;
+	std::unordered_set<uint64_t> wantedArmy, wantedQuests, wantedAmbushes;
 	if (mapLeaders)
 	{
 		int accounted = 0;
@@ -388,6 +396,7 @@ void SpawnEncounters(FLevelLocals *Level, bool mapLeaders)
 		else Printf("DDENC all %d planned mooks are dead or present; not planning again\n", known->second.mooks);
 	}
 	for (const Placement &p : quests) if (mapLeaders || missing(p)) wantedQuests.insert(p.placement);
+	for (const Placement &p : ambushes) if (mapLeaders || missing(p)) wantedAmbushes.insert(p.placement);
 	if (mapLeaders && facts.have)
 	{
 		const dfb_encounter_area &a = facts.area;
@@ -395,15 +404,25 @@ void SpawnEncounters(FLevelLocals *Level, bool mapLeaders)
 			a.map_id, a.dungeon_index, a.location_id, facts.location.GetChars(), a.region_index, facts.region.GetChars(), a.world_x, a.world_y,
 			a.dungeon_type, facts.type.GetChars(), a.area_level, a.seed_offset, int(markers.size()), int(quests.size()), int(dead.size()), PlanVersion);
 	}
-	if (wantedArmy.empty() && wantedQuests.empty()) return;
+	if (wantedArmy.empty() && wantedQuests.empty() && wantedAmbushes.empty()) return;
 	std::vector<DDEncMookOut> armyMooks;
-	if (!army.empty())
+	if (!army.empty() && (!wantedArmy.empty() || !armySpotsValid))
 	{
 		SpawnPass(Level, army, wantedArmy, dead, present, !wantedArmy.empty(), wantedArmy.empty() ? "army spots for the quest foes" : revisit ? "army, revisit" : "army",
 			&armyMooks, nullptr);
 		if (mapLeaders && !revisit && !armyMooks.empty()) plans[dungeonMapId] = DungeonPlan{ {}, int(armyMooks.size()) };
+		armySpots = armyMooks;
+		armySpotsValid = facts.have;
 	}
-	if (!wantedQuests.empty()) SpawnPass(Level, quests, wantedQuests, dead, present, true, "quest foes", nullptr, &armyMooks);
+	else armyMooks = armySpots;
+	std::vector<DDEncMookOut> questMooks;
+	const bool questSpots = !wantedAmbushes.empty() && !quests.empty();
+	if (!wantedQuests.empty() || questSpots)
+		SpawnPass(Level, quests, wantedQuests, dead, present, !wantedQuests.empty(), wantedQuests.empty() ? "quest spots for the ambushes" : "quest foes",
+			&questMooks, &armyMooks);
+	if (wantedAmbushes.empty()) return;
+	armyMooks.insert(armyMooks.end(), questMooks.begin(), questMooks.end());
+	SpawnPass(Level, ambushes, wantedAmbushes, dead, present, true, "ambushes", nullptr, &armyMooks);
 }
 
 // Plans one request and spawns the mooks of the wanted placements that are neither dead nor present. A quest foe that
@@ -443,8 +462,8 @@ void SpawnPass(FLevelLocals *Level, const std::vector<Placement> &list, const st
 		DD_DebugPrintf("DDENC spawned %d stock leaders of %d placements\n", spawned, int(list.size()));
 		return;
 	}
-	int spawned = 0, leaders = 0, skippedDead = 0, skippedPresent = 0, stuck = 0, stuckLeaders = 0, warSide[2] = { 0, 0 }, warStance[2] = { 0, 0 };
-	for (const DDEncMookOut &m : mooks) if (m.side >= 0) warStance[m.side & 1] = m.stance;
+	int spawned = 0, leaders = 0, skippedDead = 0, skippedPresent = 0, stuck = 0, stuckLeaders = 0, warSide[2] = { 0, 0 }, warStance[2] = { 0, 0 }, localWar[2] = { 0, 0 };
+	for (const DDEncMookOut &m : mooks) if (m.side >= 0 && !(m.stance >> 4)) warStance[m.side & 1] = m.stance;	// stance >> 4: a local war room
 	std::vector<std::pair<AActor *, bool>> fresh;
 	for (const DDEncMookOut &m : mooks)
 	{
@@ -455,7 +474,7 @@ void SpawnPass(FLevelLocals *Level, const std::vector<Placement> &list, const st
 		AActor *mo = SpawnMook(Level, m.cls, m.id, m.pos, false, m.side, m.stance);
 		if (!mo) continue;
 		spawned++;
-		if (m.side >= 0) warSide[m.side & 1]++;
+		if (m.side >= 0) ((m.stance >> 4) ? localWar : warSide)[m.side & 1]++;
 		leaders += m.member == 0;
 		fresh.push_back({ mo, m.member == 0 });
 		if (m.member == 0)
@@ -469,6 +488,8 @@ void SpawnPass(FLevelLocals *Level, const std::vector<Placement> &list, const st
 		spawned, leaders, int(mooks.size()), int(list.size()), skippedDead, skippedPresent, stuck, stuckLeaders, ms, FStringf(", %s", what).GetChars());
 	if (warSide[0] + warSide[1])
 		DD_DebugPrintf("DDWAR civil war: army A %d mooks stance %d, army B %d mooks stance %d\n", warSide[0], warStance[0], warSide[1], warStance[1]);
+	if (localWar[0] + localWar[1])
+		DD_DebugPrintf("DDWAR local war rooms: half A %d mooks, half B %d mooks, asleep until noticed\n", localWar[0], localWar[1]);
 }
 
 // A dungeon arrival's plan and spawn can block the main thread for seconds (a level-30 Privateer's Hold: about 1.9 s).
@@ -555,6 +576,8 @@ void DD_MonstersRunClaimsForTest(FLevelLocals *Level) { RunClaims(Level); }	// -
 void DD_MonstersEnterDungeon(FLevelLocals *Level, int mapId, bool firstVisit, bool bridged)
 {
 	claims.clear();
+	armySpots.clear();
+	armySpotsValid = false;
 	dungeonMapId = mapId;
 	CollectMarkers(Level);
 	leadersPending = bridged;
@@ -622,16 +645,24 @@ void DD_MonstersTestEncounters(FLevelLocals *Level, const dfb_encounter_area &a,
 {
 	facts = Facts{ true, a, location, region, type };
 	claims.clear();	// the no-bridge roster's spawner claims, which only a bridge tick resolves
+	armySpotsValid = false;
 	CollectMarkers(Level);
 	SpawnEncounters(Level, true);
 }
 
+// Daggerfall's enemy alert (EnemySenses): raised while an enemy hunts the player and can see them. Checked once a second.
 void DD_MonstersTick(FLevelLocals *Level)
 {
 	DD_LocationsTick(Level);
 	ApplyRows(Level);
 	RunClaims(Level);
 	RunTestKill(Level);
+	if (Level->maptime % TICRATE == 0 && !alertSeen)
+	{
+		auto it = Level->GetThinkerIterator<AActor>();
+		while (AActor *mo = it.Next())
+			if (IsMonsterId(mo->ddRecordId) && mo->health > 0 && mo->target && mo->target->player && P_CheckSight(mo, mo->target)) { alertSeen = true; break; }
+	}
 }
 
 bool DD_MonstersEvent(const dfb_event &e)
@@ -708,6 +739,14 @@ void DD_MonstersFrame(dfb_session *session, uint32_t context, bool inSpace, int3
 		wantList = false;
 		SendRequest(session);
 	}
+	if (alertSeen)
+	{
+		alertSeen = false;
+		dfb_event e{};
+		e.kind = DFB_KIND_ENEMY_ALERT;
+		e.tic = gametic;
+		dfb_send(session, &e);
+	}
 }
 
 // A load replaced every actor, so what this session reported no longer describes them. A restored level already
@@ -716,6 +755,8 @@ void DD_MonstersResync()
 {
 	reported.clear();
 	claims.clear();
+	armySpots.clear();
+	armySpotsValid = false;
 	incoming.clear();
 	incomingReady = false;
 	wantList = spaceValid && currentContext == DFB_WORLD_DUNGEON;
@@ -728,7 +769,8 @@ void DD_MonsterDied(dfb_session *session, AActor *mo)
 	double x, y, z, yaw;
 	int target = -1;
 	const bool inSpace = DDTreadmill_PlayerSpace(x, y, z, yaw, target);
-	const dfb_monster_death death{ mo->ddRecordId, inSpace ? uint32_t(DFB_WORLD_DUNGEON) : uint32_t(DFB_WORLD_NONE), target, float(mo->X()), float(mo->Y()), float(mo->floorz), 0 };
+	const uint32_t flags = mo->target && mo->target->player ? DFB_MONSTER_DEATH_HUNTING : 0u;
+	const dfb_monster_death death{ mo->ddRecordId, inSpace ? uint32_t(DFB_WORLD_DUNGEON) : uint32_t(DFB_WORLD_NONE), target, float(mo->X()), float(mo->Y()), float(mo->floorz), flags };
 	dfb_event e{};
 	e.kind = DFB_KIND_MONSTER_DEATH;
 	e.tic = gametic;

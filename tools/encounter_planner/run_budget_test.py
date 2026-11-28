@@ -192,8 +192,24 @@ def check(name, lines, out, checks, stock):
     moves = [kv(l.split('ENCBUD startmove ', 1)[1]) for l in lines if 'ENCBUD startmove ' in l]
     checks.append((f'{name}: Move with only the start room free drops the points instead ({[m["to"] for m in moves]})',
                    len(moves) == 13 and all(m['to'] == '-1' for m in moves)))
+    check_localwar(name, out, pool, checks)
     check_region(name, out, checks)
     return out, plans, places
+
+
+def check_localwar(name, out, pool, checks):
+    """Local war rooms (owner, 2026-11-27): rigged like Civil War rooms, so only Civil War safe monsters, every mook
+    given a half, and never in a Civil War dungeon."""
+    rows = [kv(l[len('ENCBUD localwar '):]) for l in out if l.startswith('ENCBUD localwar ')]
+    unsafe = sorted({c for r in rows for c in r['classes'].split('|') if c and pool.get(c, {}).get('civilwar') != 'safe'})
+    unrigged = [(r['idx'], r['p']) for r in rows if r['unrigged'] != '0']
+    incivil = [(r['idx'], r['p']) for r in rows if r['civilwar'] != '0']
+    both = sum(1 for r in rows if int(r['halfa']) > 0 and int(r['halfb']) > 0)
+    mooks = sum(int(r['halfa']) + int(r['halfb']) for r in rows)
+    print(f'{name}: local war rooms: {len(rows)} rooms, {mooks} mooks, {both} with both halves')
+    checks.append((f'{name}: local war rooms ({len(rows)}): only Civil War safe monsters (unsafe: {unsafe[:5]}), every mook rigged to a half '
+                   f'(unrigged: {unrigged[:5]}), none in a Civil War dungeon ({incivil[:5]}), {both} with both halves',
+                   len(rows) > 0 and not unsafe and not unrigged and not incivil and both > len(rows) // 2))
 
 
 def check_region(name, out, checks):

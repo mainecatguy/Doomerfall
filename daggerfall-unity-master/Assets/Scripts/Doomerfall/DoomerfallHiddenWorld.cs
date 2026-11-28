@@ -5,9 +5,11 @@
 //   the player, and a Doom town map is one location, which fits in one map pixel. Daggerfall's streaming world with
 //   TerrainDistance 1 keeps the player's map pixel and its 8 neighbours, so it still holds every world object Doom
 //   can show or ask about. Daggerfall Unity's own setting (3 here) builds 49 terrains with their towns instead of 9.
-// - Random encounters. PositionSync sets PreventEnemySpawns only on the paths of its Tick that reach the world, and
-//   PlayerEntity clears the flag after each of its updates. On frames where Tick returned early (a door or load in
-//   progress), a game minute could pass without it. This sets it every frame while the hidden player is engaged.
+// - Random encounters. Inside a dungeon or building, Daggerfall's random spawns reach Doom (DoomerfallEncounters,
+//   DoomerfallGuards), so they run. Elsewhere PositionSync sets PreventEnemySpawns on the paths of its Tick that reach
+//   the world, and PlayerEntity clears the flag after each of its updates. On frames where Tick returned early (a door
+//   or load in progress), a game minute could pass without it. This sets it every frame while the hidden player is
+//   engaged and not inside.
 //
 // Everything else stays as it is: the world is still built, drawing is still switched by -dfnodraw, and enemies are
 // still held by DisableAI. -dfworldradius N (measurement and comparison only) uses radius N, or 0 for the setting.
@@ -54,7 +56,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 lastLogged = world.TerrainDistance;
                 world.TerrainDistance = radius;
             }
-            if (sync.Engaged && game.PlayerEntity != null)
+            if (sync.Engaged && game.PlayerEntity != null && !DoomerfallEncounters.RelaysHere(game))
                 game.PlayerEntity.PreventEnemySpawns = true;
         }
     }

@@ -53,14 +53,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public bool IsArmor { get { return IsWearable || shortName.EndsWith("|armor|"); } }
         internal const string WearMessage = "Doom armor and boots cannot be worn yet.";
 
-        // Doom guns and armor are listed with Daggerfall's weapons and armor, and so is Doom ammo, next to the guns that
+        // Doom guns, armor and weapon mod packs are listed with Daggerfall's weapons and armor, and so is Doom ammo, next to the guns that
         // fire it, as Daggerfall lists arrows. In Clothing & Misc the owner could not find it (play test, 2026-11-24).
         public static bool InWeaponsAndArmorTab(DaggerfallUnityItem item)
         {
             if (item is DoomerfallAmmoItem)
                 return true;
             DoomerfallDoomItem doom = item as DoomerfallDoomItem;
-            return doom != null && (doom.IsGun || doom.IsArmor);
+            return doom != null && (doom.IsGun || doom.IsArmor || DoomerfallWeaponMods.Is(doom.DoomClass));
         }
         public string GunState
         {
@@ -136,6 +136,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // Doom sends the types and description with the gun's sprite; until they arrive the info starts with the name.
         public TextFile.Token[] GetInfoTokens()
         {
+            if (DoomerfallWeaponMods.Is(DoomClass))
+                return DoomerfallWeaponMods.Info(this);
             if (!IsGun)
                 return DaggerfallUnity.Instance.TextProvider.GetRSCTokens(1003); // ItemHelper.GetItemInfo's miscTextId
             List<string> lines = new List<string>();
@@ -238,7 +240,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         uint takeStateRequest;
         uint takeIdRequest;
         ulong takeId;
-        string testFolder; // -dfdoomitemstest FOLDER: writes each inventory picture there and uses a taken RLBlurSphere at once.
+        string testFolder; // -dfdoomitemstest FOLDER: writes each inventory picture there and uses a taken RLBlurSphere or gizmo kit at once.
         DoomerfallDoomItem testUse;
         string artClass;
         float artDeadline;
@@ -408,7 +410,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     taken.GunState = string.Join(";", takeState.ToArray()); // A DRLA modded pickup's mods.
                 player.Items.AddItem(taken);
                 RequestArt(cls);
-                if (testFolder != null && cls == "RLBlurSphere")
+                if (testFolder != null && (cls == "RLBlurSphere" || cls.StartsWith("DoomerfallGizmo")))
                     testUse = taken;
             }
             takeState.Clear();

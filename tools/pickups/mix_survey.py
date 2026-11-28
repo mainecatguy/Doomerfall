@@ -22,7 +22,9 @@ OUT = Path(r"D:\dev\DoomDaggerfall-build\pickupmix")
 CONVERTER = OUT / "converter" / "DungeonConverter.exe"
 ARENA2 = r"D:\dev\DoomDaggerfall\GameResources\DAGGER\ARENA2"
 NAMES = {31640: "health", 31641: "clips", 31642: "shells", 31643: "rockets", 31644: "cells", 31645: "berserk",
-         31646: "invisibility", 31647: "visor", 31648: "soulsphere", 31649: "megasphere", 31650: "invulnerability"}
+         31646: "invisibility", 31647: "visor", 31648: "soulsphere", 31649: "megasphere", 31650: "invulnerability",
+         31651: "fabricator", 31652: "reviser", 31653: "extractor", 31654: "tome", 31655: "shrine"}
+GIZMOS = ["fabricator", "reviser", "extractor", "tome", "shrine"]
 POWERUPS = {"berserk", "invisibility", "visor", "soulsphere", "megasphere", "invulnerability"}
 BASE = {"clips": 30, "shells": 25, "health": 30, "rockets": 10, "cells": 3, "powerups": 2}
 
@@ -57,6 +59,7 @@ def mix_line(counter, total):
     keys = ["clips", "shells", "health", "rockets", "cells"]
     parts = [f"{k}={100 * counter[k] / total:.1f}%" for k in keys]
     parts.append(f"powerups={100 * sum(counter[k] for k in POWERUPS) / total:.1f}%")
+    parts.append(f"gizmos={100 * sum(counter[k] for k in GIZMOS) / total:.2f}%")
     return " ".join(parts)
 
 
@@ -102,15 +105,20 @@ def convert(count, picked=None):
     print("overall  " + mix_line(total, n))
     print("base     " + " ".join(f"{k}={v}%" for k, v in BASE.items()))
     print("powerups " + " ".join(f"{k}={total[k]}" for k in ["berserk", "invisibility", "visor", "soulsphere", "megasphere", "invulnerability"]))
-    # Fixed seeds: convert the first three again and compare every thing.
+    print("gizmos   " + " ".join(f"{k}={total[k]}" for k in GIZMOS) + f" (total {sum(total[k] for k in GIZMOS)} of {n} spots)")
+    with_gizmo = [r for r in rows if any(r[2][k] for k in GIZMOS)]
+    print(f"dungeons with a gizmo: {len(with_gizmo)} of {len(rows)}; most: "
+          + ", ".join(f"#{r[0]} {sum(r[2][k] for k in GIZMOS)}/{r[1]}" for r in sorted(rows, key=lambda r: -sum(r[2][k] for k in GIZMOS))[:5]))
+    # Fixed seeds: convert again and compare every thing (all of them with --again, else the first three).
     same = 0
-    for mid in list(lumps)[:3]:
+    again = list(lumps) if "--again" in sys.argv else list(lumps)[:3]
+    for mid in again:
         folder = OUT / "maps" / f"{mid}-again"
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
         run([f"#{mid}", "--out", str(folder)])
         same += things(folder) == lumps[mid]
-    print(f"second conversion identical: {same}/{min(3, len(lumps))}")
+    print(f"second conversion identical: {same}/{len(again)}")
 
 
 def markers():
@@ -158,7 +166,8 @@ if __name__ == "__main__":
         lean()
     elif cmd == "convert":
         ids = [int(a[1:]) for a in sys.argv[2:] if a.startswith("#")]  # convert #ID ... converts those map ids
-        convert(int(sys.argv[2]) if len(sys.argv) > 2 and not ids else 40, ids)
+        counts = [a for a in sys.argv[2:] if a.isdigit()]
+        convert(int(counts[0]) if counts and not ids else 40, ids)
     elif cmd == "markers":
         markers()
     else:

@@ -238,6 +238,7 @@ extern "C" {
    Each Daggerfall enemy is one encounter whose leader is member 0; only the leader's death counts for drops and quests. */
 #define DFB_KIND_ENCOUNTER_AREA    55  /* DF to UZ; one per list; payload: dfb_encounter_area */
 #define DFB_KIND_ENCOUNTER_TEXT    56  /* DF to UZ; one name for that list's area; payload: dfb_encounter_text */
+#define DFB_KIND_ENEMY_ALERT       57  /* UZ to DF; in a dungeon a living monster hunts the player and sees them (Daggerfall's enemy alert); at most once a second; no payload */
 #define DFB_ENCOUNTER_LOCATION_NAME 1u /* dfb_encounter_text.field */
 #define DFB_ENCOUNTER_REGION_NAME   2u
 #define DFB_ENCOUNTER_DUNGEON_TYPE  3u /* the DFRegion.DungeonTypes name, such as VampireHaunt */
@@ -282,6 +283,7 @@ extern "C" {
 #define DFB_MONSTER_MEMBER_BITS 12u
 #define DFB_MONSTER_PLACE  1u  /* a living quest foe's encounter; the id is its leader (member 0), standing at this position */
 #define DFB_MONSTER_DEAD   2u  /* Daggerfall has this id as dead */
+#define DFB_MONSTER_AMBUSH 3u  /* a living random encounter's pack (a rest ambush); the id is its leader (member 0), standing at this position */
 
 #define DFB_ITEM_TAKEN     0u  /* everything in the pile moved to the player */
 #define DFB_ITEM_PARTIAL   1u  /* some moved; the rest stays in the pile */
@@ -534,6 +536,15 @@ typedef struct dfb_face
 #define DFB_UZ_PHASE_PLAY    2
 #define DFB_UZ_PHASE_PAUSED  3
 #define DFB_UZ_PHASE_SAVING  4
+
+/* dfb_df_state.df_busy_reason: the known slow work Daggerfall announced (df_busy_until_ns). */
+#define DFB_BUSY_NONE       0u
+#define DFB_BUSY_LOCATION   1u  /* building a town or city's scene, such as the City of Daggerfall */
+#define DFB_BUSY_LOAD       2u  /* restoring a save: its world and scene build */
+#define DFB_BUSY_SAVE       3u  /* writing a save's files */
+#define DFB_BUSY_TRANSITION 4u  /* building an interior or dungeon on entry */
+#define DFB_BUSY_WORLD      5u  /* rebuilding the world around the player after a teleport or travel */
+#define DFB_BUSY_MAX_MS 20000   /* Doom never waits longer than this past the last state Daggerfall published */
 
 /* 64-byte event record: u32 seq, u32 tic, u16 kind, u16 flags, u32 reserved, 48-byte payload.
    seq is stamped by dfb_send, per direction, starting at 1. tic is the sender's clock (Doom
@@ -817,18 +828,19 @@ typedef struct dfb_monster_death
 	float x;
 	float y;
 	float z;
-	uint32_t pad;
+	uint32_t flags;       /* DFB_MONSTER_DEATH_* */
 } dfb_monster_death;
+#define DFB_MONSTER_DEATH_HUNTING 1u  /* it was hunting the player (Daggerfall lowers its enemy alert) */
 
 typedef struct dfb_monster
 {
 	uint64_t id;
 	uint32_t generation;
-	uint32_t state;       /* DFB_MONSTER_PLACE or DFB_MONSTER_DEAD */
+	uint32_t state;       /* DFB_MONSTER_PLACE, DFB_MONSTER_AMBUSH or DFB_MONSTER_DEAD */
 	float x;
 	float y;
 	float z;
-	int32_t enemy_type;   /* DFB_MONSTER_PLACE: the quest foe's Daggerfall MobileTypes value */
+	int32_t enemy_type;   /* DFB_MONSTER_PLACE or DFB_MONSTER_AMBUSH: the foe's Daggerfall MobileTypes value */
 } dfb_monster;
 
 /* Daggerfall's facts about the dungeon a monster list is for. generation matches the list's. */
@@ -1019,9 +1031,9 @@ typedef struct dfb_guard_spawn
 	double x;
 	double y;
 	uint16_t mobile_type; /* Daggerfall's MobileTypes, 146 for the city watch */
-	uint16_t index;
+	uint16_t index;       /* place in this call, 0..count-1 */
 	uint16_t count;
-	uint16_t pad;
+	uint16_t number;      /* this guard's running number among the guards called in this building in this game (saved with it) */
 } dfb_guard_spawn;
 
 typedef struct dfb_guard_death
@@ -1117,7 +1129,13 @@ typedef struct dfb_df_state
 	/* The backstab element of the damage bonus (Backstabbing skill), in the same units as damage_bonus_bp. Doom
 	   multiplies it in, on top of damage_bonus_bp, only on the player's hits on unaware enemies. */
 	int32_t backstab_bonus_bp;
-	uint8_t reserved[DFB_STATE_BYTES - 60];
+	/* Known slow work (DFB_BUSY_*), such as building a city or restoring a save, blocks Daggerfall's main thread for
+	   longer than the heartbeat limit. Daggerfall publishes this just before it starts: Doom then waits until
+	   df_busy_until_ns (dfb_now_ns clock; Doom caps it at DFB_BUSY_MAX_NS ahead) before it calls Daggerfall stalled.
+	   0 / DFB_BUSY_NONE when idle. */
+	uint32_t df_busy_reason;
+	int64_t df_busy_until_ns;
+	uint8_t reserved[DFB_STATE_BYTES - 72];
 } dfb_df_state;
 
 /* State half written by UZDoom (S-UZ). */

@@ -84,11 +84,27 @@ class DoomerfallEncounterLeaders play
 	}
 
 	// Card 6: -1 in a united dungeon, else the placement's army (0 or 1) | Thing_Hate stance toward the player << 4.
-	// A local war surprise room (side 2) is only in united dungeons and stays unrigged.
-	static int Faction(DoomerfallEncounterPlan plan, int index)
+	// A local war surprise room (side 2, only in united dungeons) is a small Civil War of its own (LocalWar.zs): its
+	// mook `member` is half 0 when its kind is in the dungeon's army, else half 1, with the hunt stance and the room's
+	// war key (from the placement hash, never 0) above the stance: half | (stance | key << 4) << 4.
+	static int Faction(DoomerfallEncounterPlan plan, int index, int member)
 	{
-		if (!plan.civilWar || !plan.b || index < 0 || index >= plan.placements.Size()) return -1;
-		int side = plan.placements[index].side;
+		if (index < 0 || index >= plan.placements.Size()) return -1;
+		let p = plan.placements[index];
+		if (p.side == 2 && !plan.civilWar && plan.a)
+		{
+			DoomerfallPlannedMook k = null;
+			for (int i = 0; i < p.mooks.Size() && !k; i++) if (p.mooks[i].member == member) k = p.mooks[i];
+			if (!k) return -1;
+			int half = 1;
+			for (int i = 0; i < plan.a.entries.Size(); i++) if (plan.a.entries[i].m.kind == k.m.kind) half = 0;
+			let at = plan.request.placements[index];
+			int key = (at.idLo ^ at.idHi) & 0x7FFFF;
+			if (!key) key = 1;
+			return half | ((DoomerfallCivilWar.StanceOf("hunt") | key << 4) << 4);
+		}
+		if (!plan.civilWar || !plan.b) return -1;
+		int side = p.side;
 		if (side != 0 && side != 1) return -1;
 		return side | (DoomerfallCivilWar.StanceOf(side ? plan.b.stance : plan.a.stance) << 4);
 	}

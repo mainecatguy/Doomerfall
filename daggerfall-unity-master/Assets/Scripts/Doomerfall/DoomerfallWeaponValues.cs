@@ -85,18 +85,21 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             Entry e = Find(item.DoomClass);
             if (e == null)
+            {
+                DoomerfallWeaponMods.Apply(item); // a DRLA weapon mod pack has its own price and weight
                 return;
+            }
             WeaponMaterialTypes material = item.IsGun ? item.Material : WeaponMaterialTypes.Iron;
             item.weightInKg = WeightOf(e, material);
             item.value = ValueOf(e, material);
         }
 
-        // Whether a shop that buys these item groups buys this item: a Doom weapon with a value, where the shop buys
-        // weapons, and not the gun Doom holds.
+        // Whether a shop that buys these item groups buys this item: a Doom weapon with a value, or a DRLA weapon mod
+        // pack, where the shop buys weapons, and not the gun Doom holds.
         internal static bool SellsHere(DaggerfallUnityItem item, List<ItemGroups> accepted)
         {
             DoomerfallDoomItem doom = item as DoomerfallDoomItem;
-            if (doom == null || !accepted.Contains(ItemGroups.Weapons) || Find(doom.DoomClass) == null)
+            if (doom == null || !accepted.Contains(ItemGroups.Weapons) || (Find(doom.DoomClass) == null && !DoomerfallWeaponMods.Is(doom.DoomClass)))
                 return false;
             return DoomerfallHotkeys.Instance == null || DoomerfallHotkeys.Instance.ActiveGun != doom;
         }

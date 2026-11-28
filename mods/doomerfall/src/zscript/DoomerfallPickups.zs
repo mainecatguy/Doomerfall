@@ -45,3 +45,10 @@ class DoomerfallPickupVisor : DoomerfallPickupMarker { Default { DoomerfallPicku
 class DoomerfallPickupSoulsphere : DoomerfallPickupMarker { Default { DoomerfallPickupMarker.Items "RLSoulsphere", "Soulsphere"; } }
 class DoomerfallPickupMegasphere : DoomerfallPickupMarker { Default { DoomerfallPickupMarker.Items "RLMegasphere", "Megasphere"; } }
 class DoomerfallPickupInvulnerability : DoomerfallPickupMarker { Default { DoomerfallPickupMarker.Items "RLInvulnerabilitySphere", "InvulnerabilitySphere"; } }
+// DRLA X gizmo kits (DoomerfallGizmos.zs in doomerfall-drla.pk3, which bridged games load with DRLA and DRLA X). Without
+// them the spot holds a stimpack, so stock Doom never sees a missing class.
+class DoomerfallPickupFabricator : DoomerfallPickupMarker { Default { DoomerfallPickupMarker.Items "DoomerfallGizmoFabricator", "Stimpack"; } }
+class DoomerfallPickupReviser : DoomerfallPickupMarker { Default { DoomerfallPickupMarker.Items "DoomerfallGizmoReviser", "Stimpack"; } }
+class DoomerfallPickupExtractor : DoomerfallPickupMarker { Default { DoomerfallPickupMarker.Items "DoomerfallGizmoExtractor", "Stimpack"; } }
+class DoomerfallPickupTome : DoomerfallPickupMarker { Default { DoomerfallPickupMarker.Items "DoomerfallGizmoTome", "Stimpack"; } }
+class DoomerfallPickupShrine : DoomerfallPickupMarker { Default { DoomerfallPickupMarker.Items "DoomerfallGizmoShrine", "Stimpack"; } }

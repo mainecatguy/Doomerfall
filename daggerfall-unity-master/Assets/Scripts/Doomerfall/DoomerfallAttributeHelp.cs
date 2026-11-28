@@ -8,7 +8,7 @@
 //   Agility    mods/doomerfall/src/zscript/DoomerfallRules.zs        reload/switch x (1 + 0.4 AGI / 100), evade 15% AGI / 100
 //   Endurance  DoomerfallEndurance.MaxHealth                         50 + END + (level - 1) x END / 15
 //   Speed      mods/doomerfall/src/zscript/DoomerfallRules.zs        move speed x (0.75 + SPD / 200)
-//   Luck       mods/doomerfall/src/zscript/DoomerfallRules.zs LuckAmmoDrop  each monster death: Luck / 2 % chance (0-50%) to drop one ammo pickup
+//   Luck       mods/doomerfall/src/zscript/DoomerfallRules.zs LuckAmmoDrop  each monster or guard death: Luck / 2 % chance (0-50%) to drop one ammo pickup
 // All use the live value (fortify and drain count). Every one but Endurance counts values above 100 as 100.
 
 using System;
@@ -153,9 +153,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     };
                 case DFCareer.Stats.Luck:
                     return new[] {
-                        "In Doomerfall, every monster that dies, whoever",
-                        "killed it, may drop ammo: a Luck / 2 % chance,",
-                        "25% at 50, 50% at 100; summoned ones never drop.",
+                        "In Doomerfall, every monster or guard that dies,",
+                        "whoever killed it, may drop ammo: a Luck / 2 %",
+                        "chance, 25% at 50, 50% at 100. Summoned never.",
                         "Luck keeps its Daggerfall effects. " + Over100,
                         yours + N(v / 2.0) + "% chance a kill drops ammo.",
                     };

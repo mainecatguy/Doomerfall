@@ -171,6 +171,21 @@ class DoomerfallEncounterBudgetTest : StaticEventHandler
 			cheapest, p.normalPack, p.loneRate, p.giantRate, p.jitter, p.bossStyle, bosses == "" ? "-" : bosses, p.titanPlacement,
 			p.titan ? "" .. p.titan.cls.GetClassName() : "none", why, p.emptyWing, p.squads.Size(), p.MookCount(), maxPack, lone, digest, digest2);
 		for (int i = 0; i < p.warnings.Size(); i++) Console.Printf("ENCBUD warn idx=%d %s", index, p.warnings[i]);
+		// Local war rooms in every plan: the halves Faction gives each mook, and their classes (all must be Civil War safe).
+		for (int i = 0; i < p.placements.Size(); i++)
+		{
+			let pl = p.placements[i];
+			if (pl.side != 2) continue;
+			int halfA = 0, halfB = 0, bad = 0;
+			String list = "";
+			for (int k = 0; k < pl.mooks.Size(); k++)
+			{
+				int f = DoomerfallEncounterLeaders.Faction(p, i, pl.mooks[k].member);
+				if (f < 0 || !(f >> 8)) bad++; else if (f & 1) halfB++; else halfA++;
+				list = list .. (k ? "|" : "") .. pl.mooks[k].m.cls.GetClassName();
+			}
+			Console.Printf("ENCBUD localwar idx=%d p=%d civilwar=%d halfa=%d halfb=%d unrigged=%d classes=%s", index, i, p.civilWar, halfA, halfB, bad, list);
+		}
 		if (!detail) return;
 		for (int i = 0; i < p.squads.Size(); i++)
 		{

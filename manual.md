@@ -93,10 +93,13 @@ count while they last.
 - **Willpower:** changes the damage you take in combat and from the environment (monsters, your own explosions,
   harmful floors, crushers, falls): 20% less at 100, normal at 50, 20% more at 0. It is applied last, after armor and
   resistances. Willpower above 100 counts as 100. It also affects your ability to cast spells.
-- **Luck:** every monster that dies, whoever killed it, has a chance to drop ammo: half your Luck, in percent (25% at
-  50, 50% at 100; no chance at 0). The ammo is one small dropped pickup of a random type (bullets, shells, rockets or
-  cells), of the usual materials for the area. Summoned and revived monsters never drop anything, and town guards are
-  not monsters, so they never roll. Luck never changes what else monsters drop.
+- **Luck:** every monster or town guard that dies, whoever killed it, has a chance to drop ammo: half your Luck, in
+  percent (25% at 50, 50% at 100; no chance at 0). The ammo is one small dropped pickup, of the usual materials for the
+  area. Its type is random, never chosen for your gun: bullets are most common, then shells, rockets less often and
+  cells rarely (the same mix as ammo lying in dungeons). Each monster's roll is fixed by the world, like the rest of its
+  loot; guards called again to the same building are new guards with their own rolls, not a replay of the last ones.
+  Loading a save does not reroll anything: the same kills after a load drop the same way. Summoned and revived monsters never drop anything. Luck never
+  changes what else monsters drop.
   Above 50, Luck also gives you a chance for a super critical hit that does 5 times the damage: 0.1% per point
   above 50, so 5% at 100 and none at 50 or below. Each bullet, pellet, punch or projectile hit rolls once. An
   explosion rolls once, and a lucky explosion is critical on everything it hits. Burning and other damage over time
@@ -237,7 +240,8 @@ Uzi and its variants are Automatics too.
 - **50, fire-rate bonus:** every automatic gun has a speed of its own, set by the time between its shots, and gets
   a bonus to match ("tics" are Doom's 1/35-second steps; the gun's own speed, without mods):
   - **Slow guns** (4 or more tics between shots, such as the Battle Rifle and the stock chaingun): each bullet does
-    25 more damage and passes through one more enemy, hitting the next one behind with full damage.
+    25 more damage and passes through one more enemy, hitting the next one behind with full damage. Each bullet also
+    shows a small, quick fiery pop where it hits; it is only a look and does no extra damage.
   - **Medium guns** (3 tics, such as the Uzi): each bullet does 7 more damage and passes through one more enemy.
   - **Fast guns** (1-2 tics, such as the minigun and the Thompson): each shot has a 10% chance to fire one extra
     bullet for free, a copy of the shot's own bullet with the same damage and spread.
@@ -450,9 +454,11 @@ half (at least 1).
 rockets and energy cells, and restock them whenever Daggerfall restocks the shop. A typical general store holds about
 300 bullets, 120 shells, 30 rockets and 300 cells, and an armorer about half that. Each shop has its own habits, which
 stay the same in every game. Some carry far more of one kind, an occasional one deals almost only in a single kind, a
-few are big depots and some are nearly empty. Better shops stock more. Regular ammo costs 1 gold a bullet, 3 a shell,
-10 a rocket and 10 a cell, before the shop's own prices. Weapon smiths also sometimes stock higher tiers, in packs of
-80 bullets, 20 shells, 8 rockets or 100 cells.
+few are big depots and some are nearly empty. Better shops stock more. Regular ammo costs 3 gold a bullet, 9 a shell,
+30 a rocket and 30 a cell, before the shop's own prices. Energy cells are expensive on purpose. Weapon smiths also sometimes stock higher tiers, in packs of
+80 bullets, 20 shells, 8 rockets or 100 cells. Higher tiers cost more per round. A cell or a rocket costs 30 gold at
+Regular, 50 Steel, 70 Silver, 140 Moonstone, 150 Dwemer, 280 Adamantium, 320 Orichalcum, 400 Mithril, 450 Ebony and
+750 Daedric. A bullet costs a tenth of that and a shell three tenths.
 
 **Every shop has its own rhythm, the same in every game.** Some get a small delivery every few days; others get one
 big delivery on a fixed day each week, fortnight or month, and their shelves thin out in between, so it pays to learn
@@ -482,6 +488,21 @@ rarely a Soulsphere, and very rarely a Megasphere or Invulnerability. A dungeon'
 Pickups lying in a place are always the same ones each time you come. A pickup you take is gone for good: it does not
 come back when you leave and return, or when you load a save.
 
+## Gizmos
+
+About 1 dungeon pickup in 50 is a packed DRLA X gizmo instead, and treasure piles sometimes hold one too. Most
+dungeons have none, a few have many, and each favors one kind. Press Use to take one: it goes into your inventory.
+Use it there to set the machine down in front of you. It stays where you put it, and once it has done its job it
+stays used up. Shops do not sell gizmos.
+
+- **Weapon Fabricator:** drop three Exotic or better weapons into it for a new Unique weapon.
+- **Mod Pack Reviser:** drop four weapon mod packs into it for an Uncharged Mod Pack.
+- **Mod Extractor:** drop a modded weapon into it to get its mod packs back. The weapon is destroyed.
+- **Tome of Sins:** summons Corrupted Ones; kill them all for a reward.
+- **Skull Shrine:** destroy corpses with Skulls to earn its rewards.
+
+Drop items into a machine from your inventory while you stand next to it and face it.
+
 ## Selling Doom weapons
 
 Every Doom weapon (DRLA, Doom, Heretic, Hexen and Schism) has a gold value and a weight. **Value** starts from the
@@ -495,6 +516,19 @@ guns are a quarter heavier, Dwarven a quarter lighter, Ebony half the weight. In
 
 Weapon smiths, armorers, pawn shops and general stores buy Doom weapons, as they buy Daggerfall weapons. The gun you
 are holding is not offered for sale; switch to another gun first if you want to sell it.
+
+## Weapon mod packs
+
+With DRLA, weapon mod packs are items you can buy, find and sell. **Common** packs (Power, Bulk, Agility, Technical)
+are worth 600 gold; **rare** packs (Firestorm, Sniper, Nano, Onyx) 1,800. Each weighs 0.5 kg. They turn up only
+where guns do, and rarely: about one pack for every 25 guns, and a rare pack about a third as often as a common one.
+Shops that sell Doom guns sometimes have one, and a few shops (tinkerers) see them far more often than the rest. In
+dungeons a pack sometimes lies beside a gun a monster dropped. The same shop day and the same kill give the same pack
+in every game.
+
+To fit one, Use it in the inventory (it is listed with weapons): it goes to your combat inventory. Then use it there
+twice with the gun you want to mod in your hands: the first use asks, the second fits it. The gun keeps the mod. Info
+on a pack shows whether it is rare.
 
 ## Light and darkness
 
@@ -520,6 +554,11 @@ It works as in Daggerfall:
 - When you wake up, Daggerfall checks your skills, and you may level up (see Levelling up).
 - People keep living while you rest or loiter. When the window closes, everyone is already where the new hour puts
   them, so nobody jumps to a new place after you look up.
+- **Ambushes.** In a dungeon, a rest can be interrupted by an ambush, as in Daggerfall: it can only happen while
+  monsters are on your trail (you were seen by a hunting monster, or tried to rest beside one, in the last 8 hours, and
+  you have not killed one that was chasing you since). Daggerfall picks the enemy for the dungeon and its area level,
+  and it arrives as a whole Doom pack near you. Its dead stay dead and its leader drops loot like any other.
+  Outdoors there are no ambushes yet.
 
 You cannot rest:
 

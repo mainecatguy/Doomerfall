@@ -589,7 +589,7 @@ namespace DaggerfallWorkshop.Game.Entity
                         // In a location area at night
                         if (FormulaHelper.RollRandomSpawn_LocationNight() == 0)
                         {
-                            GameObjectHelper.CreateFoeSpawner(true, RandomEncounters.ChooseRandomEnemy(false), 1, minLocationDistance);
+                            SpawnRandomEncounter(true, minLocationDistance, Minutes);
                             return true;
                         }
                     }
@@ -609,7 +609,7 @@ namespace DaggerfallWorkshop.Game.Entity
                             return false;
                     }
 
-                    GameObjectHelper.CreateFoeSpawner(true, RandomEncounters.ChooseRandomEnemy(false), 1, minWildernessDistance);
+                    SpawnRandomEncounter(true, minWildernessDistance, Minutes);
                     return true;
                 }
             }
@@ -625,7 +625,7 @@ namespace DaggerfallWorkshop.Game.Entity
                         if (FormulaHelper.RollRandomSpawn_Dungeon() == 0)
                         {
                             // TODO: Not sure how enemy type is chosen here.
-                            GameObjectHelper.CreateFoeSpawner(false, RandomEncounters.ChooseRandomEnemy(false), 1, minDungeonDistance);
+                            SpawnRandomEncounter(false, minDungeonDistance, Minutes);
                             return true;
                         }
                     }
@@ -633,6 +633,15 @@ namespace DaggerfallWorkshop.Game.Entity
             }
 
             return false;
+        }
+
+        // Doomerfall: in a bridge session Doom spawns the encounter as a pack (DoomerfallEncounters).
+        void SpawnRandomEncounter(bool lineOfSightCheck, float minDistance, uint minutes)
+        {
+            if (Doomerfall.DoomerfallEncounters.Rolled != null)
+                Doomerfall.DoomerfallEncounters.Rolled(lineOfSightCheck, minDistance, minutes);
+            else
+                GameObjectHelper.CreateFoeSpawner(lineOfSightCheck, RandomEncounters.ChooseRandomEnemy(false), 1, minDistance);
         }
 
         // Recreation of guard spawning based on classic

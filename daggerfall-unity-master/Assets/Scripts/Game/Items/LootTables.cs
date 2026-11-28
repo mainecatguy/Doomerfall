@@ -154,6 +154,7 @@ namespace DaggerfallWorkshop.Game.Items
             {
                 DaggerfallLoot.GenerateItems(lootTableKeys[locationIndex], loot.Items);
                 Doomerfall.DoomerfallLockpick.AddLoot(loot.Items); // [Doomerfall] lockpicks in treasure
+                Doomerfall.DoomerfallGizmos.AddLoot(loot.Items); // [Doomerfall] DRLA X gizmo kits in treasure
 
                 // Randomly add map
                 char key = lootTableKeys[locationIndex][0];

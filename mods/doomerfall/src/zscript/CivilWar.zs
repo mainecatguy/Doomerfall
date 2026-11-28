@@ -48,10 +48,12 @@ class DoomerfallCivilWar : Thinker
 
 	static int TidOf(int side) { return side ? TID_B : TID_A; }
 
-	// Joins `a` to army `side` (0 or 1) with Thing_Hate type `stance` toward the player.
+	// Joins `a` to army `side` (0 or 1) with Thing_Hate type `stance` toward the player. A stance with a war key above
+	// its low 4 bits is a local war room's half instead (LocalWar.zs).
 	static void Rig(Actor a, int side, int stance)
 	{
 		if (!a || a.health <= 0 || (side != 0 && side != 1)) return;
+		if (stance >> 4) { DoomerfallLocalWar.Rig(a, side, stance & 15, stance >> 4); return; }
 		if (stance != 1 && stance != 3 && stance != 5) stance = 3;
 		let w = Get();
 		int own = TidOf(side), enemy = TidOf(1 - side);
