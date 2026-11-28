@@ -588,6 +588,16 @@ A door you have picked open reads **Door**.
 - A door you picked open **stays unlocked**: after saving and loading, and after you leave the dungeon and come back.
 - Levers and other switches in a dungeon can still lock, unlock, open and close doors, as in Daggerfall.
 
+## Guards in castles
+
+- Castle guards and other peaceful residents hold their posts and leave you alone. They fight monsters that come into
+  view, and monsters attack them.
+- They all turn on you at once if you hurt one (weapon or spell), fail to pickpocket one, open a castle door after it
+  warned you away (where Daggerfall counts that as trespassing), or a quest turns them against you. A door's first use
+  shows its warning and leaves it shut; using it again opens it.
+- **Pickpocket:** crouch and press Use on a guard of a human class (knight, battlemage, archer). One try per guard.
+- Hurting or killing a castle guard is no crime. Killing a town's city watch is **Murder**.
+
 ## Talking, trading and stealing
 
 These skills work as in Daggerfall and improve as you use them:
