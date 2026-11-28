@@ -520,6 +520,11 @@ It works as in Daggerfall:
 - When you wake up, Daggerfall checks your skills, and you may level up (see Levelling up).
 - People keep living while you rest or loiter. When the window closes, everyone is already where the new hour puts
   them, so nobody jumps to a new place after you look up.
+- **Ambushes.** In a dungeon, a rest can be interrupted by an ambush, as in Daggerfall: it can only happen while
+  monsters are on your trail (you were seen by a hunting monster, or tried to rest beside one, in the last 8 hours, and
+  you have not killed one that was chasing you since). Daggerfall picks the enemy for the dungeon and its area level,
+  and it arrives as a whole Doom pack near you. Its dead stay dead and its leader drops loot like any other.
+  Outdoors there are no ambushes yet.
 
 You cannot rest:
 

@@ -31,8 +31,6 @@ LANE_BUILD = REPO.parent / "DoomDaggerfall-build"
 tc.REVIEW = REVIEW
 QUIET, GAME, MODS, DRLA, FATAL = tc.QUIET, tc.GAME, tc.MODS, tc.DRLA, tc.FATAL
 REST_KEY = 0x5A  # Z, bound to netevent df_rest
-HEALED_BUTTON = (160, 75)   # tools/rest: Rest Until Healed in Daggerfall's 320x200 layout
-MESSAGE_CLICK = (160, 100)
 read = tc.read
 
 spec = importlib.util.spec_from_file_location("rest_enemies_tool", REPO / "tools" / "rest_enemies" / "rest_enemies.py")
@@ -71,7 +69,7 @@ def assemble():
 def write_demo():
     play = REVIEW / "play"
     command = tc.launch_args(play, tc.size_args(1280, 800) + ["+i_pauseinbackground", "0", "+bind", "z", "netevent df_rest"],
-                             ["-dfmute", "-dfambushtest"], False)
+                             ["-dfmute", "-dfswimtest", "-dfambushtest"], False)
     line = " ".join(f'"{a}"' if " " in a or "\\" in a else a for a in command).replace(str(REVIEW) + "\\", "%HERE%")
     (REVIEW / "play.bat").write_text(
         "@echo off\r\n"
@@ -102,7 +100,8 @@ def run():
     uz = ["-ddqa", str(inbox.parent), "-noactivate", "-nosound", "-noautoload", "-file", str(harness), "+logfile", "console", "+wipetype", "0",
           "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+dd_debugmessages", "0",
           "+bind", "z", "netevent df_rest"] + tc.size_args(1280, 800)
-    df = ["-dfmute", "-dfresttest", str(views), "-dfambushtest"]
+    # -dfswimtest: the sync test world runs PlayerEntity's per-minute rules (and so its random spawns) only with it.
+    df = ["-dfmute", "-dfswimtest", "-dfresttest", str(views), "-dfambushtest"]
     timeout = 200
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--"] + tc.launch_args(runs, uz, df, True)
     command = [str(saves) if a == str(runs / "saves") else a for a in command]
@@ -164,17 +163,15 @@ def run():
                 top = wait(views, r"top DaggerfallRestWindow", 8, views_at)
                 case(top, "the rest window opens once no monster is near")
                 time.sleep(0.5)
-                doom.click(HEALED_BUTTON)
+                # -dfambushtest chooses Rest Until Healed (posted mouse clicks do not reach Doom's menu on the private desktop).
                 ambush = wait(df_log, r"encounters: ambush (\w+) (\w+) at doom [^\n]*", 60, df_at)
                 case(ambush, f"Daggerfall rolled a rest ambush and picked its enemy ({ambush.group(0) if ambush else None})")
                 woke = wait(views, r"top DaggerfallMessageBox", 10, views_at)
                 case(woke, "the rest ended with Daggerfall's message")
                 time.sleep(0.5)
-                doom.click(MESSAGE_CLICK)
-                if not wait(uz_log, r"ui: closed", 6, uz_at):
-                    close(uz_at)
+                close(uz_at)
             elif label == "pack":
-                pack = re.findall(r"DDENC spawned (\d+) mooks \((\d+) leaders\)[^\n]*ambushes", read(uz_log))
+                pack = re.findall(r"DDENC spawned (\d+) mooks \((\d+) leaders\)[^\n]*ambushes", body)
                 count = re.findall(r"RAPACK (\d+) living hostile, (\d+) within 1024 units, (\d+) before the rest", body)
                 case(pack and int(pack[-1][0]) >= 1 and int(pack[-1][1]) == 1, f"Doom planned and spawned the ambush as one pack ({pack[-1:] if pack else None})")
                 case(count and int(count[-1][0]) > int(count[-1][2]), f"the pack is in the dungeon after the rest ({count[-1:] if count else None})")
@@ -191,11 +188,11 @@ def run():
     for line in read(console).splitlines():
         if line.startswith("RA") or any(k in line for k in FATAL):
             print(line[:220])
-    for line in read(uz_log).splitlines():
+    for line in read(console).splitlines():
         if "DDENC" in line and ("ambush" in line or "quest spots" in line or "army spots" in line):
             print("UZ", line[:220])
     for line in df_text.splitlines():
-        if "encounters:" in line or "rest:" in line or ("monsters: rolled" in line) or "exception" in line.lower():
+        if "encounters:" in line or "rest:" in line or "exception" in line.lower():
             print("DF", line[:220])
     case(reason == "done", f"the run finished ({reason})")
     ambush = re.search(r"encounters: ambush (\w+) (\w+)", df_text)
