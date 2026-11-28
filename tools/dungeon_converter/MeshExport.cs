@@ -62,6 +62,7 @@ static partial class Program
 
         var blocks = new BlocksFile(Path.Combine(arena2, "BLOCKS.BSA"), FileUsage.UseMemory, true);
         var arch = new Arch3dFile(Path.Combine(arena2, "ARCH3D.BSA"), FileUsage.UseMemory, true);
+        Prof.Mark("mesh-open-bsa");
         var files = new Dictionary<int, TextureFile>();
         TextureFile Archive(int a)
         {
@@ -163,6 +164,7 @@ static partial class Program
             }
         }
 
+        Prof.Mark("mesh-geometry");
         var keys = batches.Keys.OrderBy(k => k.archive).ThenBy(k => k.record).ToList();
         string path = Path.Combine(outDir, slug + "_mesh.pk3");
         if (File.Exists(path)) File.Delete(path);
@@ -204,9 +206,11 @@ static partial class Program
                 using (var s = new StreamWriter(zip.CreateEntry("ANIMDEFS", CompressionLevel.Fastest).Open()))
                     s.Write(animdefs.ToString());
         }
+        Prof.Mark("mesh-pk3-pngs");
         PrepareActionFlats(actions, Archive);
         CollectDungeonFlats(actions, blocks, location, Archive);
         WriteDoorPackage(Path.Combine(outDir, slug + "_doors.pk3"), doorModels.Values.OrderBy(m => m.Slot).ToList(), doorPlacements, Archive, actions);
+        Prof.Mark("doors-pk3");
         Console.WriteLine($"doors: {doorPlacements.Count} placed, {doorModels.Count} models");
         Console.WriteLine($"actions: {actions.Records.Count} records, {actions.Records.Count(r => r.Kind == 1)} moving models, {actions.Models.Count} models, {actions.Records.Where(r => r.Kind == 1).Sum(r => actions.Cells[r.Model].Count)} collision cells, {actions.Flats.Count} flat sprites");
         Console.WriteLine($"mesh: {models} models ({missing} missing), {vertices / 3} triangles, {keys.Count} textures/batches ({badTextures} unreadable), {new FileInfo(path).Length / 1024} KiB -> {path}");

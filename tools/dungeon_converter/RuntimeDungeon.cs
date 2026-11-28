@@ -50,6 +50,7 @@ static partial class Program
                 if (candidate.HasDungeon && (candidate.MapTableData.MapId & 0xFFFFF) == locationId) matches.Add((candidate.MapTableData.MapId, region.Name + "/" + region.MapNames[l]));
             }
         }
+        Prof.Mark("rt-find-location");
         if (matches.Count != 1) { Console.Error.WriteLine($"location id {locationId}: {matches.Count} dungeons match"); return 1; }
         var (mapId, place) = matches[0];
         string mapName = City.SpaceMapName(group);
@@ -69,8 +70,10 @@ static partial class Program
             return p.ExitCode;
         }
         int mapCode = Step();
+        Prof.Mark("rt-step-map");
         if (mapCode != 0) { Console.Error.WriteLine($"map conversion failed ({mapCode}), see {work}\\convert.log"); return 1; }
         int meshCode = Step("--export-mesh", "--runtime-dungeon", "--catalog-names");
+        Prof.Mark("rt-step-mesh");
         string slug = new string(("#" + mapId).Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
         string wad = Path.Combine(work, slug + ".wad"), meshPk3 = Path.Combine(work, slug + "_mesh.pk3"), doorsPk3 = Path.Combine(work, slug + "_doors.pk3");
         // A mesh step that names a missing model or texture still writes its packages and exits 1, as for prebuilt dungeons.
@@ -82,6 +85,7 @@ static partial class Program
             foreach (string lump in new[] { "DDDUNGN", "DFDOORS", "DFACTIONS", "DFDFLATS", "DFDLIGHTS" })
                 if (doors.GetEntry(lump) != null) entries.Add((lump.Length > 8 ? lump.Substring(0, 8) : lump, ReadEntry(doors, lump))); // cache names hold 8 characters
         City.Scene.WriteDdt(ddt, entries);
+        Prof.Mark("rt-write-ddt");
         Console.WriteLine($"dungeon {mapName} map {mapId} {place}: {new FileInfo(ddt).Length / 1024} KiB, {clock.ElapsedMilliseconds} ms (mesh step exit {meshCode})");
         return 0;
     }
