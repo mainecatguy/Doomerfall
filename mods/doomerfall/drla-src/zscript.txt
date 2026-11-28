@@ -16,6 +16,45 @@ version "4.10"
 // every save), the Familiar Deployer (needs familiars unlocked in earlier games), the Demon Statue (progress kept across
 // games), and DRLA X's quest objects (Arms Appraiser, Battery Platform: Daggerfall has the quests).
 
+// Punches and kicks spend Daggerfall fatigue (owner, 2026-11-28). DRLA's fist still takes its RLStamina, which is now only
+// a meter: what was taken is reported to Daggerfall (DoomerfallFistFatigue.cs charges 1/25 of it) and the meter is filled
+// again, so DRLA's stamina never runs low, blocks the kick, or weakens a punch. Weapon states run in the player's think,
+// before WorldTick, and DRLA's regeneration and pickups run after it, so they cannot hide a take. Nothing else in a
+// bridged game spends RLStamina (DRLA's other users are class perks and familiars). The bar is blanked in graphics/.
+class DoomerfallFistFatigue : EventHandler
+{
+	const Full = 100; // RLStamina's MaxAmount
+
+	override void WorldTick()
+	{
+		if (Actor.DD_SheetStat(0) < 0 || consoleplayer < 0 || !playeringame[consoleplayer]) return;
+		let mo = players[consoleplayer].mo;
+		if (!mo) return;
+		Name staminaName = "RLStamina"; // DECORATE class: ZScript can only look it up at run time
+		class<Inventory> stamina = staminaName;
+		if (!stamina) return;
+		bool metered = mo.FindInventory("DoomerfallStaminaMeter") != null;
+		int spent = Full - mo.CountInv(stamina);
+		if (spent > 0)
+		{
+			// Without the marker the meter was never filled (a new or cleared inventory), so nothing was spent.
+			if (metered) EventHandler.SendNetworkEvent(String.Format("dff_stamina:%d", spent));
+			mo.GiveInventory(stamina, spent);
+		}
+		if (!metered) mo.GiveInventory("DoomerfallStaminaMeter", 1);
+	}
+}
+
+// Marks a player whose RLStamina has been filled once. It goes with the inventory, in Doom's saves too.
+class DoomerfallStaminaMeter : Inventory
+{
+	Default
+	{
+		+INVENTORY.UNTOSSABLE
+		Inventory.MaxAmount 1;
+	}
+}
+
 class DoomerfallGizmoEvents : EventHandler
 {
 	override void WorldThingSpawned(WorldEvent e)

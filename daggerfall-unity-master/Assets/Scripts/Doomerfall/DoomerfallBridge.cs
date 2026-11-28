@@ -164,6 +164,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallWillpowerTest.Attach(this, sync); // test only: -dfwillpowertest
             DoomerfallLuckTest.Attach(this, sync); // test only: -dflucktest
             DoomerfallSkillXpTest.Attach(gameObject, sync, Environment.GetCommandLineArgs()); // test only: -dfskillxptest
+            DoomerfallFistFatigueTest.Attach(gameObject, sync, Environment.GetCommandLineArgs()); // test only: -dffisttest
             DoomerfallEnchantSkillsTest.Attach(gameObject, sync, Environment.GetCommandLineArgs()); // test only: -dfenchantskillstest
             faces = new DoomerfallFaces(this);
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dffacetest") >= 0)
@@ -559,6 +560,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         break;
                     case Dfb.KIND_SKILL_XP:
                         DoomerfallSkillXp.OnEvent(this, ev.skillXp.xp, ev.skillXp.skill, ev.skillXp.uses);
+                        break;
+                    case Dfb.KIND_FIST_STAMINA:
+                        DoomerfallFistFatigue.OnSpent(this, ev.fistStamina.stamina);
                         break;
                     case Dfb.KIND_RUN_TIME:
                         DoomerfallRunning.OnRunTime(this, ev.runTime.tics);

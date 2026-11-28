@@ -403,6 +403,11 @@ whichever of its skills is higher, never both at once.
 - Fists always take the first square of hotkey 1. You can't remove or replace them there. Key 1's other squares
   take items as usual, and pressing 1 again moves on to them.
 - Raising your fists only lowers your gun. Press the gun's key to raise it again, with its magazine as you left it.
+- Punches and kicks cost your Daggerfall **fatigue**, the number on your character sheet. A punch costs 0.04 (25
+  punches make 1 point), a combo uppercut 0.2 and a kick 0.4. Some gloves and boots make their moves cost more or less.
+- DRLA's stamina and its bar are gone, so you are never too tired to kick and your punches never weaken. Pickups that
+  refilled stamina do not restore fatigue; their other effects still work.
+- If your fatigue reaches zero you collapse, as in Daggerfall.
 
 ### Seeing a gun's skills
 
