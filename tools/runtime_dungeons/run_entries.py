@@ -9,6 +9,7 @@ Passes when every run reaches the dungeon in both games, comes back out, and no 
 """
 import argparse
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -41,6 +42,18 @@ def convert(exe, group, ddt, work, winter=False):
                        capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL)
     if r.returncode != 0 or not ddt.exists():
         sys.exit(f"conversion of group {group} failed: {(r.stdout + r.stderr)[-400:]}")
+
+
+def same_place(dft, map_id):
+    """Daggerfall arrived in Doom's dungeon: its GPS is at the door Doom named, and neither game reported a disagreement."""
+    asked = re.search(r"transition 1: door found", dft) and re.search(r"transition 1: Daggerfall is in dungeon .*, target (-?\d+), .*gps (\d+),(\d+)", dft)
+    return bool(asked and int(asked[1]) == map_id and "games disagree" not in dft)
+
+
+def at_door(dft, uzt):
+    door = re.search(r"transition 1: action 3, door ([\d.]+),([\d.]+)", uzt)
+    gps = re.search(r"transition 1: Daggerfall is in dungeon .*gps (\d+),(\d+)", dft)
+    return bool(door and gps and abs(float(door[1]) - int(gps[1])) <= 4 and abs(float(door[2]) - int(gps[2])) <= 4)
 
 
 def main():
@@ -157,8 +170,11 @@ def main():
         refused = "not available yet" in log
         returned = bool(args.hold and "DTDONE shot" in log) or "DTRETURN" in log or "DTDONE done" in log
         ok = bool(reason == "finished" and arrive and df_in and returned and not refused and "DTFAIL" not in log)
+        uzt = (run / "uz.log").read_text(errors="replace") if (run / "uz.log").exists() else ""
+        placed = same_place(dft, map_id) and at_door(dft, uzt)
+        ok = ok and placed
         results.append(ok)
-        print(f"{'PASS' if ok else 'FAIL'} group {group} dungeon {map_id} ({'prebuilt' if prebuilt else mode or 'cached'}): stopped {reason}, refused {refused}")
+        print(f"{'PASS' if ok else 'FAIL'} group {group} dungeon {map_id} ({'prebuilt' if prebuilt else mode or 'cached'}): stopped {reason}, refused {refused}, Daggerfall at the door {placed}")
         for l in arrive[:1] + df_in[:1] + df_out[-1:] + [l for l in log.splitlines() if l.startswith(("DTFAIL", "DTDONE", "DTRETURN", "DTCLEAR", "DTPERSIST")) or any(k in l for k in FATAL)][:8]:
             print("   ", l[:200])
     print(f"{sum(results)}/{len(results)} passed")

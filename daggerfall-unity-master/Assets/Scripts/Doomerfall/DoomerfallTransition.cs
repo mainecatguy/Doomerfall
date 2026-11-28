@@ -30,6 +30,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             bridge = owner;
         }
 
+        const double PlacedToleranceUnits = 4; // GPS is whole units, so a move lands within one or two.
+        const float MismatchSeconds = 3f;
+        bool placed, mismatchReported;
+        float mismatchFor;
+
         // True until Daggerfall has reached the place Doom last reported, or has given up on it.
         internal bool Pending { get { return pending; } }
 
@@ -49,7 +54,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             pending = true;
             // Daggerfall greets a player who walks in, not one a load puts inside (DFB_KIND_TRANSITION is sent for both).
             greet = action == Dfb.TRANSITION_ENTER_BUILDING && !bridge.PositionSync.LoadRunning;
-            attempted = teleported = false;
+            attempted = teleported = placed = false;
             deadline = 0; // Starts at the first update, because Daggerfall may still be loading its world.
         }
 
@@ -112,11 +117,31 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return true;
             }
 
-            DaggerfallLocation location = world.CurrentPlayerLocationObject;
+            // Daggerfall's player must stand at the door before entering. The hidden player lags Doom, and the transition
+            // keeps the GPS it starts with: the dungeon's location, the saved position and the way out all come from it.
             PlayerGPS gps = game.PlayerGPS;
+            DFPosition standing = gps.CurrentMapPixel;
+            if (standing.X != world.MapPixelX || standing.Y != world.MapPixelY)
+                return true; // The streaming world still holds the pixel the GPS just left.
+            double offX = gps.WorldX - doorX, offZ = gps.WorldZ - doorZ;
+            if (offX * offX + offZ * offZ > PlacedToleranceUnits * PlacedToleranceUnits)
+            {
+                if (!placed)
+                {
+                    placed = true;
+                    bridge.LogLine(string.Format("transition {0}: moving Daggerfall to the door from gps {1},{2}", seq, gps.WorldX, gps.WorldZ));
+                    bridge.PositionSync.MoveTo(world, gps, (int)doorX, (int)doorZ, pixel.X, pixel.Y);
+                }
+                return true;
+            }
+
+            DaggerfallLocation location = world.CurrentPlayerLocationObject;
             // Both lag the terrain after a map pixel change, and until then they still describe the previous location.
             if (!location || location.Summary.MapPixelX != pixel.X || location.Summary.MapPixelY != pixel.Y ||
                 !gps.HasCurrentLocation || gps.CurrentLocation.Name != location.Summary.LocationName)
+                return true;
+            // Doom's dungeon door names its location. Never enter another one's dungeon; this times out instead.
+            if (want == Dfb.WORLD_DUNGEON && gps.CurrentLocation.MapTableData.MapId != target)
                 return true;
 
             DoorTypes type = want == Dfb.WORLD_DUNGEON ? DoorTypes.DungeonEntrance : DoorTypes.Building;
@@ -207,6 +232,31 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 : "exterior";
             bridge.LogLine(string.Format("transition {0}: Daggerfall is in {1}, target {2}, {3:F0} ms, gps {4},{5}, health {6}, submerged {7}", seq, place, target,
                 (Time.unscaledTime - startedAt) * 1000f, game.PlayerGPS.WorldX, game.PlayerGPS.WorldZ, game.PlayerEntity.CurrentHealth, enter.IsPlayerSubmerged));
+        }
+
+        // Each frame of a game. Doom indoors and Daggerfall somewhere else for a few seconds means quests, loot, monsters
+        // and saves would go to the wrong place, so it is reported once, to the log and to the player.
+        internal void Watch(GameManager game, ref DfbUzState peer, bool travelling)
+        {
+            PlayerEnterExit enter = game.PlayerEnterExit;
+            bool indoors = peer.worldContext == Dfb.WORLD_INTERIOR || peer.worldContext == Dfb.WORLD_DUNGEON;
+            if (pending || travelling || enter.IsRespawning || !indoors || peer.spaceValid == 0)
+                return;
+            PlayerGPS gps = game.PlayerGPS;
+            int mapId = gps.HasCurrentLocation ? gps.CurrentLocation.MapTableData.MapId : 0;
+            if (Actual(enter) == peer.worldContext && (peer.worldContext != Dfb.WORLD_DUNGEON || mapId == peer.spaceTarget))
+            {
+                mismatchFor = 0;
+                mismatchReported = false;
+                return;
+            }
+            mismatchFor += Mathf.Min(Time.unscaledDeltaTime, 0.1f); // A long hitch is not three seconds of disagreement.
+            if (mismatchReported || mismatchFor < MismatchSeconds)
+                return;
+            mismatchReported = true;
+            bridge.LogLine(string.Format("error: games disagree. Doom is in context {0} target {1}, Daggerfall is in context {2} location {3} '{4}', gps {5},{6}",
+                peer.worldContext, peer.spaceTarget, Actual(enter), mapId, gps.HasCurrentLocation ? gps.CurrentLocation.Name : "", gps.WorldX, gps.WorldZ));
+            DaggerfallUI.AddHUDText("Error: the game lost track of where you are. Load an earlier save.", 10f);
         }
 
         bool Fail(PlayerEnterExit enter, string why)
