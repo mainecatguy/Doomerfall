@@ -38,12 +38,19 @@ DRLA_EXPECT = {'RLPistol': 'pistol', 'RLShotgun': 'shotgun', 'RLCombatShotgun': 
                'RLCombatPistol': 'pistol', 'RLMarksmanPistol': 'pistol', 'RLHandcannon': 'pistol',
                'RLHuntingRevolver': 'pistol', 'RLSilencedPistol': 'pistol', 'RLPP7': 'pistol'}
 # Rifles are never pistols ("no rifle is counted"). Their categories come from their DRLA tokens: rifle token ->
-# precision, rapid-fire only -> automatic, the Sniper Rifle has neither -> other. No category has the Rifles slot (8)
-# until Doomerfall's own rifle tag (todo rifletag 01) defines which guns are rifles.
+# precision, rapid-fire only -> automatic, the Sniper Rifle has neither -> other. No category has the Rifles slot (8):
+# a gun reads it ("uses") because Doomerfall's rifle tag marks it (TAGGED below). The Battle and Vanguard Rifles are
+# not tagged and stay Automatics.
 RIFLES = {'RLMarksmanRifle': 'precision', 'RLBattleRifle': 'automatic', 'RLVanguardRifle': 'automatic',
           'RLSniperRifle': 'other', 'RLElephantGun': 'precision', 'RLGaussRifle': 'precision',
           'RLAntiMaterielRifle': 'precision'}
 DRLA_EXPECT.update(RIFLES)
+DRLA_EXPECT.update({'RLHighPowerMarksmanRifle': 'precision', 'RLAssaultRifleBattleRifle': 'precision',
+                    'DoomerfallLightCarbine': 'other'})
+STOCK['DoomerfallLightCarbine'] = 'other'
+# The guns the rifle tag marks (tools/rifle_tag/run_rifletag_test.py checks the tag itself).
+TAGGED = {'DoomerfallLightCarbine', 'RLMarksmanRifle', 'RLHighPowerMarksmanRifle', 'RLAssaultRifleBattleRifle',
+          'RLSniperRifle', 'RLElephantGun', 'RLGaussRifle', 'RLAntiMaterielRifle'}
 # Owner (backlog rifles-skill.md; 2026-11-26 "Those all sound like automatics"): these are Automatics, not rifles,
 # although they carry DRLA's single-shot rifle token. They must never get the Rifles slot.
 NOT_RIFLES = {'RLAssaultRifleChaingun': 'automatic', 'RLAssaultRifleMinigun': 'automatic', 'RLAutocannon': 'automatic'}
@@ -111,9 +118,12 @@ def check(name, got, expect, checks):
             continue
         second = TWO_SKILL.get(cls, 'other')
         # Without Daggerfall there is no character sheet, so a two-skill weapon uses its first category's skill.
+        uses = RIFLES_SLOT if cls in TAGGED else SLOT.get(cat, -1)
         ok = (g is not None and g[0] == cat and g[1] == SLOT.get(cat, -1) and g[3] == second
-              and g[4] == SLOT.get(second, -1) and g[5] == SLOT.get(cat, -1))
+              and g[4] == SLOT.get(second, -1) and g[5] == uses)
         label = f'{cat} + {second}' if second != 'other' else cat
+        if cls in TAGGED:
+            label += ', uses Rifles'
         checks.append((f'{name}: {cls} is {label}', ok, g))
 
 
@@ -134,7 +144,7 @@ def main():
     checks.append(('stock: no script errors', not any(BAD.search(l) for l in stock), None))
     checks.append(('stock: finished', any('WEAPCAT done' in l for l in stock), None))
     check('stock', got, STOCK, checks)
-    checks.append(('stock: DRLA samples absent', all(got.get(c, ('?',))[0] == 'absent' for c in DRLA_EXPECT), None))
+    checks.append(('stock: DRLA samples absent', all(got.get(c, ('?',))[0] == 'absent' for c in DRLA_EXPECT if c.startswith('RL')), None))
 
     drla = run(a.exe, a.work, a.iwad, [os.path.join(a.mods, f) for f in DRLA] + [mod], 'drla', 180)
     got = parse(drla)
@@ -147,8 +157,11 @@ def main():
     checks.append(('drla: no fist has the Melee slot',
                    all(c in got and got[c][1] != SLOT['melee'] for c in ('Fist', 'RLFist')),
                    {c: got.get(c) for c in ('Fist', 'RLFist')}))
-    checks.append(('drla: Assault Rifle Chaingun/Minigun and Autocannon do not have the Rifles slot',
-                   all(c in got and got[c][1] != RIFLES_SLOT for c in NOT_RIFLES), {c: got.get(c) for c in NOT_RIFLES}))
+    checks.append(('drla: Assault Rifle Chaingun/Minigun and Autocannon do not use Rifles',
+                   all(c in got and got[c][5] != RIFLES_SLOT for c in NOT_RIFLES), {c: got.get(c) for c in NOT_RIFLES}))
+    rifle_users = {c for c, g in got.items() if g[5] == RIFLES_SLOT}
+    checks.append(('drla: exactly the tagged rifles use Rifles', rifle_users == TAGGED,
+                   {'extra': sorted(rifle_users - TAGGED), 'missing': sorted(TAGGED - rifle_users)}))
 
     for label, ok, detail in checks:
         print(('PASS ' if ok else 'FAIL ') + label + ('' if ok or detail is None else f'  (got {detail})'))

@@ -1,5 +1,5 @@
-// Doomerfall's rifle tag (todo: rifletag 01), next to the weapon categories in DoomerfallWeaponCategory.zs. Rifles
-// will get their own skill later (work/backlog/rifles-skill.md); this tag changes no skill yet.
+// Doomerfall's rifle tag (todo: rifletag 01), next to the weapon categories in DoomerfallWeaponCategory.zs. A tagged
+// gun counts toward the Rifles skill (DoomerfallWeaponCategory.SkillSlotOf).
 //
 // Owner, 2026-11-26: a rifle is "any ballistic semi-automatic weapon that is not an explosive, energy weapon, shotgun
 // or pistol". The DRLA list below is not hand-made: tools/rifle_tag/derive_rifles.py applies that rule to each DRLA
@@ -29,8 +29,7 @@ class DoomerfallRifleTag abstract
 			"RLMarksmanRifle",
 			"RLSniperRifle",
 			// END GENERATED
-			// Doomerfall's own guns. Owner, 2026-11-26: the Light Carbine (todo: lightcarbine 01, not built yet) is
-			// a rifle. That card must use this class name or change it here.
+			// Doomerfall's own guns. Owner, 2026-11-26: the Light Carbine is a rifle.
 			"DoomerfallLightCarbine"
 		};
 		for (int i = 0; i < rifles.Size(); i++)

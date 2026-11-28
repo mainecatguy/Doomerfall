@@ -11,7 +11,8 @@ class DoomerfallWeaponCategoryTest : StaticEventHandler
 		"RLRailgun", "RLUzi", "RLChainsaw", "RLBFG9000",
 		"RLCombatPistol", "RLMarksmanPistol", "RLHandcannon", "RLHuntingRevolver", "RLSilencedPistol", "RLPP7",
 		"RLStormPistol", "RLMarksmanRifle", "RLBattleRifle", "RLVanguardRifle", "RLSniperRifle", "RLElephantGun",
-		"RLGaussRifle", "RLAntiMaterielRifle",
+		"RLGaussRifle", "RLAntiMaterielRifle", "RLHighPowerMarksmanRifle", "RLAssaultRifleBattleRifle",
+		"DoomerfallLightCarbine",
 		"RLAssaultRifleChaingun", "RLAssaultRifleMinigun", "RLAutocannon",
 		"RLFist", "RLDoubleChainsaw", "RLPiercingChainsaw", "RLEnergysaw", "RLRipper",
 		"RLNuclearPlasmaRifle", "RLNuclearBFG9000", "RLBFGInfinity", "RLNanoManufactureAmmoLaserRifle",
@@ -22,7 +23,7 @@ class DoomerfallWeaponCategoryTest : StaticEventHandler
 		"RLHighPowerUzi", "RLStormUzi", "RLBurstCannonUzi", "RLAssaultRifleUzi", "RLDemolitionAmmoUzi",
 		"RLNanoManufactureAmmoUzi", "RLGrammatonClericBeretta"
 	};
-	const SampleCount = 72;
+	const SampleCount = 75;
 	const WaitTics = 70;
 
 	int next, wait;
