@@ -65,6 +65,19 @@ def run(exe, args, out, profile):
     return r.returncode, strip(r.stdout), strip(r.stderr), strip(steps), files
 
 
+def without_runtime_diagnostics(a, b):
+    """The game's dungeon path stopped writing the stats report (with its leak list) and water probes on 2026-11-28 (fix 4). Against a revision
+    that still wrote them, they may be missing from the new output, and the step log may only have lost lines."""
+    gone = {k for k in a[4] if (k.endswith((".stats.txt", ".leaks.txt")) or k == "DFWPROBE.txt") and k not in b[4]}
+    files = {k: v for k, v in a[4].items() if k not in gone}
+    steps = a[3]
+    if gone:
+        remaining = iter(a[3].splitlines())
+        if all(line in remaining for line in b[3].splitlines()):  # in order
+            steps = b[3]
+    return (a[0], a[1], a[2], steps, files), b
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", type=Path, required=True)
@@ -75,6 +88,8 @@ def main():
     for name, case in CASES:
         a = run(args.root / "ref-bin" / "DungeonConverter.exe", case, args.root / "ident" / f"{name}-ref", False)
         b = run(args.root / "bin" / "DungeonConverter.exe", case, args.root / "ident" / f"{name}-prof", True)
+        if name == "runtime":
+            a, b = without_runtime_diagnostics(a, b)
         same = a == b
         bad += not same
         print(f"{'SAME' if same else 'DIFFERENT'} {name}: exit {a[0]}/{b[0]}, {len(a[4])} files")
