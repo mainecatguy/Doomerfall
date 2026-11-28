@@ -1,6 +1,6 @@
 """Luck drops on guard kills (owner 2026-11-27: "yes why wouldn't guards roll?").
 
-usage: luck_guard.py assemble <source review folder> | run <luck> | check
+usage: luck_guard.py assemble <source review folder> | playbat | run <luck> | check
 assemble builds review\\luck-mix-guards from a paired review folder that has the town data (data, dfitems.pk3, a
 portable Daggerfall Unity, for example review\\town-corpses) with this checkout's UZDoom
 (D:\\dev\\DoomDaggerfall-build\\uzdoom-items), launcher, bridge, Daggerfall Unity build and doomerfall.pk3, and writes
@@ -48,7 +48,10 @@ def assemble(source):
     shutil.copy2(tc.BUILD / "luckmix-bridge" / "Release" / "doomerfall_bridge.dll", plugins)
     shutil.copy2(source / "dfu" / "Portable.txt", REVIEW / "dfu")
     shutil.copytree(source / "dfu" / "PortableAppdata", REVIEW / "dfu" / "PortableAppdata", dirs_exist_ok=True)
-    build = REPO / "scripts" / "doomerfall" / "build_pk3.py"
+    sys.path.insert(0, str(REPO / "scripts" / "play"))
+    import install  # noqa: E402
+    install.isolate_registry(REVIEW / "dfu")  # Its own Daggerfall settings key, so New Game tests are not stopped by the owner's.
+    build =REPO / "scripts" / "doomerfall" / "build_pk3.py"
     subprocess.check_call([sys.executable, str(build), str(REVIEW / "doomerfall.pk3")])
     subprocess.check_call([sys.executable, str(build), "--drla", str(REVIEW / "doomerfall-drla.pk3")])
     write_demo()
@@ -63,11 +66,15 @@ def write_demo():
         "rem rarely (30 / 25 / 10 / 3). Steal or attack someone in town to call the guards, kill them: about half drop ammo.",
         "rem Summoned and revived monsters still never drop anything.",
     ]
-    for name, extra in (("play.bat", ["-dflucktest", "100"]), ("play-normal.bat", [])):
+    notes = {"play.bat": lines, "play-normal.bat": ["rem The same, with your character's own Luck (no test Luck)."],
+             "play-guards.bat": ["rem Luck 100 at noon, and Daggerfall calls the guards (test only: -dfguardtest) as soon as you walk",
+                                 "rem into a shop, tavern or house. Kill them: each has a 50% chance to drop one small ammo pickup."]}
+    for name, extra in (("play.bat", ["-dflucktest", "100"]), ("play-normal.bat", []),
+                        ("play-guards.bat", ["-dflucktest", "100", "-dftownhour", "12", "-dfguardtest"])):
         play = REVIEW / "play"
         command = tc.launch_args(play, tc.size_args(1280, 800) + ["+i_pauseinbackground", "0"], ["-dfmute"] + extra, False)
         line = " ".join(f'"{a}"' if " " in a or "\\" in a else a for a in command).replace(str(REVIEW) + "\\", "%HERE%")
-        note = lines if extra else ["rem The same, with your character's own Luck (no test Luck)."]
+        note = notes[name]
         (REVIEW / name).write_text("@echo off\r\n" + "\r\n".join(note) + "\r\n"
                                    "set \"HERE=%~dp0\"\r\nif not exist \"%HERE%play\" mkdir \"%HERE%play\"\r\n"
                                    f"start \"\" {line}\r\n", newline="")
@@ -133,6 +140,8 @@ if __name__ == "__main__":
         assemble(Path(argv[2]))
     elif command == "run" and len(argv) > 2:
         run(int(argv[2]))
+    elif command == "playbat":
+        write_demo()
     elif command == "check":
         tc.check()
     else:
