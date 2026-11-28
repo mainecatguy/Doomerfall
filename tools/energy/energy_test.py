@@ -233,9 +233,14 @@ def analyse(name, lines, checks, report):
                       from_target and all(int(s.group(4)) == 2 for s in from_target), [s.group(0) for s in from_target][:3])
             share = 1000 if c["gun"] in WIDE else 2000
             check(f"{tag}: every splash names its enemy and shot", c["splash"] and all(s.group(11) for s in c["splash"]), [s.group(0) for s in c["splash"]][:2])
-            # One per enemy, shot and tic its hits landed in: a BFG ball's impact and its rays (12 tics later) are two.
-            keys = [(s.group(11), s.group(10), s.group(12)) for s in c["splash"]]
-            check(f"{tag}: one splash per enemy per shot (per tic of hits)", len(keys) == len(set(keys)), sorted(keys))
+            # Every hit of one shot on one enemy, in whatever tic it lands (a BFG ball's impact and its rays 12 tics
+            # later, pellets a tic apart), makes one splash.
+            keys = [(s.group(9), s.group(11), s.group(10)) for s in c["splash"]]
+            check(f"{tag}: one splash per enemy per shot", len(keys) == len(set(keys)), sorted(keys))
+            if c["gun"] == "BFG9000":
+                check(f"{tag}: the ball's impact and its rays on the target merge into one splash per shot",
+                      len(from_target) == c["fires"] and all(int(s.group(8)) >= 2 for s in from_target),
+                      [s.group(0) for s in from_target])
             check(f"{tag}: the gun is named and its share is {share // 100}% ({'wide' if share == 1000 else 'narrow'} cone)",
                   all(s.group(9) == c["gun"] and int(s.group(7)) == share for s in c["splash"]), [s.group(0) for s in c["splash"]][:2])
             if c["gun"] in MULTI:

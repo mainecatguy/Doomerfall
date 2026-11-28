@@ -11,9 +11,10 @@
 //                  never splashes again (its inflictor is a DoomerfallEnergySplash, which is not the gun's shot).
 //                  x is 20%, or 10% for a gun whose cone of fire is wider than 5 degrees (DoomerfallEnergyCone: BFG
 //                  rays, a few shotguns; DoomerfallRules.EnergySplashShareBp). A piercing beam's hits are on different
-//                  enemies, so each splashes at its gun's share. One shot's hits on the same enemy in the same tic
-//                  (pellets, BFG rays) add up and splash once, at the start of the next tic, from where the enemy was
-//                  hit: the same damage in fewer events.
+//                  enemies, so each splashes at its gun's share. All of one shot's hits on the same enemy (pellets,
+//                  a BFG ball's impact and its rays) add up and splash once, when that shot can hit nothing more
+//                  (FlushSplash; at most 3 s after the first hit), from where the enemy is then: the same damage in
+//                  fewer events. A hitscan shot's hits splash at the start of the next tic.
 //   speed          25/50/75/100: the gun's projectiles (generation 0 of the shared shot tag, still flying when their spawn
 //                  event runs) fly x% faster. Hitscan guns have no projectiles, so it does nothing for them.
 //   burn           a direct hit (any hit of the gun's shots that is not an explosion, so a BFG ray too, but not the
@@ -82,8 +83,9 @@ class DoomerfallEnergy : StaticEventHandler
 		return DoomerfallShots.Find(player, inflictor, gun, skill, tag) && skill == SkillEnergy;
 	}
 
-	// Hits waiting to splash: one per enemy and shot, filled during a tic and splashed at the start of the next.
+	// Hits waiting to splash: one per enemy and shot, splashed once that shot can hit nothing more (FlushSplash).
 	Array<DoomerfallEnergyPending> pending;
+	const MaxHoldTics = 105; // a shot whose actors linger longer than 3 s splashes anyway
 
 	override void WorldUnloaded(WorldEvent e)
 	{
@@ -139,7 +141,7 @@ class DoomerfallEnergy : StaticEventHandler
 		for (int i = 0; i < pending.Size(); i++)
 		{
 			let p = pending[i];
-			if (p.victim == victim && p.src == src && p.gun == gun && p.fireTic == fireTic && p.type == e.DamageType)
+			if (p.victim == victim && p.src == src && p.gun == gun && p.fireTic == fireTic)
 			{
 				p.damage += e.Damage;
 				p.hits++;
@@ -157,23 +159,46 @@ class DoomerfallEnergy : StaticEventHandler
 		p.height = victim.height;
 		p.damage = e.Damage;
 		p.hits = 1;
+		p.firstHit = level.maptime;
 		p.bp = bp;
 		p.radius = radius;
 		pending.Push(p);
 	}
 
+	// Splashes each pending entry whose shot can hit nothing more: none of its actors is a live projectile, and its
+	// fired projectile is gone (a BFG ball fires its rays from its death states, so it counts until it is removed).
+	// A hitscan shot has no such actor, so its hits splash at the start of the next tic.
 	void FlushSplash()
 	{
 		if (pending.Size() == 0) return;
-		// Splash damage never queues more (its inflictor is not the gun's shot), but copy first in case a handler hits.
+		let shots = DoomerfallShots(StaticEventHandler.Find("DoomerfallShots"));
+		Array<DoomerfallShotTag> live;
+		for (int i = 0; shots && i < shots.tagged.Size(); i++)
+		{
+			let a = shots.tagged[i];
+			let t = a ? DoomerfallShotTag.Of(a) : null;
+			if (t && !t.carrier && (t.generation == 0 || a.bMissile)) live.Push(t);
+		}
+		// Splash damage never queues more (its inflictor is not the gun's shot), but collect first in case a handler hits.
 		Array<DoomerfallEnergyPending> now;
-		now.Move(pending);
-		for (int i = 0; i < now.Size(); i++) Splash(now[i]);
+		for (int i = pending.Size() - 1; i >= 0; i--)
+		{
+			let p = pending[i];
+			if (p.firstHit >= level.maptime) continue; // hits of this tic may still be coming
+			bool going = false;
+			for (int j = 0; j < live.Size() && !going; j++)
+				going = live[j].shooter == p.src && live[j].gun == p.gun && live[j].fireTic == p.fireTic;
+			if (going && level.maptime - p.firstHit < MaxHoldTics) continue;
+			now.Push(p);
+			pending.Delete(i);
+		}
+		for (int i = now.Size() - 1; i >= 0; i--) Splash(now[i]);
 	}
 
 	void Splash(DoomerfallEnergyPending p)
 	{
 		if (!p.src) return;
+		if (p.victim) { p.centre = p.victim.pos + (0, 0, p.victim.height / 2); p.height = p.victim.height; } // where it is now
 		Vector3 centre = p.centre;
 		int radius = p.radius;
 		let splash = Actor.Spawn("DoomerfallEnergySplash", centre); // no target: not a shot of the player's (untagged)
@@ -205,7 +230,8 @@ class DoomerfallEnergy : StaticEventHandler
 	}
 }
 
-// One enemy's pending splash from one shot (DoomerfallEnergy.QueueSplash): the shot's hits on it so far this tic.
+// One enemy's pending splash from one shot (DoomerfallEnergy.QueueSplash): the shot's hits on it so far. The damage
+// type is the first hit's.
 class DoomerfallEnergyPending play
 {
 	Actor victim, src;
@@ -214,7 +240,7 @@ class DoomerfallEnergyPending play
 	Name type, inflictor;
 	Vector3 centre;
 	double height;
-	int damage, hits, bp, radius;
+	int damage, hits, bp, radius, firstHit;
 }
 
 // On the player while Daggerfall's character is loaded: the damage bonus.
