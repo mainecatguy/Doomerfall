@@ -12,6 +12,7 @@ The goal card is short on purpose. It holds the problem, the owner's decisions a
 - Stop only processes your own run started, by their process id (`taskkill /T /PID <pid>`). Never kill by program
   name (`taskkill /IM`, `Stop-Process -Name`, filters on loaded modules): the owner's game and other lanes' tests run
   the same programs, and on 2026-11-28 such a kill crashed the owner's game.
+- Never write to the player's screen or game console except for player-facing messages or output behind your own test flags (AGENTS.md, Working rules). Diagnostics go through `DD_DebugPrintf` (C++) or `DDLog.Debug` (ZScript).
 - Stay on this goal. If you find unrelated problems, note them and move on. Report only the major ones in `oversights`, as described below.
 - Make ordinary engineering calls and constrained judgment calls within the owner's design. Do not make wholesale game system design choices. Ask instead, and finish everything that does not depend on the answer.
 - Do not push, merge, rebase, reset, or switch branches.

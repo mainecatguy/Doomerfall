@@ -35,3 +35,6 @@ Report `PASS` or `FAIL` in the structured output, and list the specific problems
 ## Diff
 
 {{DIFF}}
+
+Also fail any change that adds diagnostics to the player's screen or game console outside player-facing messages or
+the agent's own test flags; diagnostics go through `DD_DebugPrintf` or `DDLog.Debug`.
