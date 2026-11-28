@@ -20,8 +20,9 @@ MODS = Path(r"D:\dev\DoomDaggerfall\GameMods")
 DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3"]
 SHEET_INTS, SHEET_FORMAT_VERSION = 194, 12
 RULES = {  # 167 damage, 168 reload cut, 169 pellets, 170 knock, 171 slam, 172 collide
-    "off": {}, "dmg": {167: 7500}, "reload": {168: 3500}, "reloadheld": {168: 3500}, "p50": {169: 5000}, "p100": {169: 10000},
-    "knock": {170: 10000, 171: 200}, "knock100": {169: 10000, 170: 20000, 171: 400}, "collide": {170: 10000, 171: 200, 172: 200}, "switch": {167: 7500}}
+    "off": {}, "dmg": {167: 7500}, "reload": {168: 3500}, "reload100": {168: 7000}, "reloadheld": {168: 3500}, "p50": {169: 5000}, "p100": {169: 10000},
+    "knock": {170: 10000, 171: 200}, "knock100": {169: 10000, 170: 20000, 171: 400},
+    "push": {170: 10000, 171: 200}, "push100": {169: 10000, 170: 20000, 171: 400}, "collide": {170: 10000, 171: 200, 172: 200}, "switch": {167: 7500}}
 BAD = re.compile(r'Script error, "(doomerfall|shottest)\.pk3|(doomerfall|shottest)\.pk3:zscript\S*, line \d+|\bFatal error|VM execution aborted', re.I)
 CASE = re.compile(r"SHOTTEST case (\w+) (\w+) cat=(\w+) slot=(-?\d+) sub=(\d)")
 SHOT = re.compile(r"SHOTTEST shot (\w+) (\w+) n=(\d+) hits=(\d+) lost=(\d+) cycle=(\d+)")
@@ -31,7 +32,22 @@ SHOTGUNS = {"Shotgun", "SuperShotgun", "RLShotgun", "RLDoubleShotgun", "RLAssaul
 HIT = re.compile(r"shotguns: hit (\S+) with (\S+): (\d+) -> (\d+)")
 PELLETS = re.compile(r"shotguns: pellets (\S+) (\d+) -> (\d+)")
 RFRAME = re.compile(r"shotguns: reload (\S+) frame (\d+) -> (\d+) tics")
-KNOCK = re.compile(r"shotguns: knock (\S+) pellets (\d+) share ([\d.]+) size ([\d.]+) speed ([\d.]+)( stagger)?")
+KNOCK = re.compile(r"shotguns: knock (\S+) pellets (\d+) share ([\d.]+) size ([\d.]+) slow ([\d.]+) speed ([\d.]+)( stagger)?")
+BASE_KNOCK, UNITS_PER_FOOT = 4.3, 0.3048 / 0.025 * 0.75  # DoomerfallShotguns.BaseKnock; 40 Daggerfall units a meter, 0.75 Doom units each
+RATES = REPO / "mods" / "doomerfall" / "src" / "zscript" / "DoomerfallShotgunRates.zs"
+
+
+def knock_factors():
+    """Each listed gun's knock factor, from DoomerfallShotgunRates.zs's table: (Double Shotgun rate / rate) ^ 1.2."""
+    text = RATES.read_text()
+    names = re.findall(r'"(\w+)"', text.split("static const String names[]")[1].split("};")[0])
+    nums = [int(x) for x in re.findall(r"-?\d+", text.split("// interval, magazine, reload")[1].split("};")[0])]
+    rate = {n: nums[3 * i + 1] / max(1, nums[3 * i + 1] * nums[3 * i] + nums[3 * i + 2]) for i, n in enumerate(names)}
+    return {n: (rate["RLDoubleShotgun"] / r) ** 1.2 for n, r in rate.items()}
+
+
+FACTORS = knock_factors()
+PUSHES = {}  # (push set, gun): units the target moved
 SLAM = re.compile(r"shotguns: (slam|collide|collided) (\S+) speed share ([\d.]+) damage (\d+) \(most (\d+)\)")
 
 
@@ -162,7 +178,7 @@ def analyse(name, lines, checks, report):
             if r:
                 report.append(f"{gun} switch: held at the hits {sorted({h.group(1) for h in held})}, {r.group(1)} hits, lost {r.group(2)}")
             continue
-        if cfg in ("off", "dmg", "reload", "reloadheld", "p50", "p100"):
+        if cfg in ("off", "dmg", "reload", "reload100", "reloadheld", "p50", "p100"):
             check(f"{tag}: 5 shots hit", len(shots) == 5 and all(int(m.group(4)) > 0 for m, _ in shots), len(shots))
             hits = [int(m.group(4)) for m, _ in shots]
             cycles = [int(m.group(6)) for m, _ in shots]
@@ -208,7 +224,7 @@ def analyse(name, lines, checks, report):
                 check(f"{tag}: x{f} pellets per call, all fired and hit; average x{ratio:.2f} over 'off'",
                       not bad and abs(ratio - f) <= 0.3, bad[:4])
                 report.append(f"{gun} {cfg}: {sum(hits) / max(1, len(hits)):.1f} pellets per shot (x{ratio:.2f})")
-            if cfg == "reload":
+            if cfg in ("reload", "reload100"):
                 b = base.get(gun, {})
                 if b.get("reload") is not None:  # only the timed reload from an empty magazine
                     win = [i for i, l in enumerate(L) if "SHOTTEST reloadstart" in l or RELOAD.search(l)]
@@ -227,11 +243,12 @@ def analyse(name, lines, checks, report):
                     measured, before = sum(b.get("cycle", [])) - sum(cycles), sum(b.get("cycle", []))
                     where = "shot-to-ready cycles (pump/reload frames after the shot)"
                 share = cut / elig if elig else 0
-                ok = elig > 0 and 0.25 <= share <= 0.40 and measured is not None and abs(measured - cut) <= (1 if b.get("reload") is not None else 5)
+                lo, hi = (0.25, 0.40) if cfg == "reload" else (0.60, 0.75)  # 35% at 25; another 35% (70%) at 100
+                ok = elig > 0 and lo <= share <= hi and measured is not None and abs(measured - cut) <= (1 if b.get("reload") is not None else 5)
                 check(f"{tag}: {where} cut {cut} of {elig} tics ({share:.0%}); measured {measured} fewer tics", ok,
                       f"frames {[(x.group(2), x.group(3)) for x in frames][:12]}")
                 if before:
-                    report.append(f"{gun} reload: {where}: {before} -> {before - (measured or 0)} tics ({(measured or 0) / before:.0%} shorter)")
+                    report.append(f"{gun} {cfg}: {where}: {before} -> {before - (measured or 0)} tics ({(measured or 0) / before:.0%} shorter)")
         else:
             km = [KNOCKT.search(l) for l in L if KNOCKT.search(l)]
             kl = [KNOCK.search(l) for l in perk if KNOCK.search(l)]
@@ -240,16 +257,27 @@ def analyse(name, lines, checks, report):
                 check(f"{tag}: one knock per shot", False, f"{len(kl)} knock lines, harness {bool(km)}")
                 continue
             k, h = kl[0], km[0]
-            strength, slam_most = {"knock": (1, 200), "knock100": (2, 400), "collide": (1, 200)}[cfg]
-            pm = 2 if cfg == "knock100" else 1
+            push = cfg.startswith("push")
+            strength, slam_most = {"knock": (1, 200), "knock100": (2, 400), "collide": (1, 200), "push": (1, 200), "push100": (2, 400)}[cfg]
+            pm = 2 if cfg in ("knock100", "push100") else 1
             share = min(1, int(k.group(2)) / (14 * pm))
             size = min(1, math.sqrt(100 / (1000 if sub else 100)))
-            speed = 16 * strength * share * size
-            ok = (abs(float(k.group(3)) - share) < 2e-3 and abs(float(k.group(4)) - size) < 2e-3 and abs(float(k.group(5)) - speed) < 0.02
+            factor = FACTORS.get(gun, FACTORS["Shotgun"])
+            speed = BASE_KNOCK * strength * share * size * factor
+            ok = (abs(float(k.group(3)) - share) < 2e-3 and abs(float(k.group(4)) - size) < 2e-3 and abs(float(k.group(5)) - factor) < 2e-3
+                  and abs(float(k.group(6)) - speed) < 0.02
                   and int(k.group(2)) == int(h.group(6)) - sum(1 for s in sl if s.group(1) in ("slam", "collide")))
-            check(f"{tag}: knock speed 16 x {strength} x pellets {k.group(2)}/{14 * pm} x size {size:.3f} = {speed:.2f}", ok, k.group(0))
-            check(f"{tag}: staggered {'(shove >= 4)' if speed >= 4 else '(no, shove < 4)'}" + ("" if cfg == "collide" else " and moved"),
-                  (h.group(5) == "1") == (speed >= 4) and (cfg == "collide" or float(h.group(4)) > 3), h.group(0))
+            check(f"{tag}: knock speed {BASE_KNOCK} x {strength} x pellets {k.group(2)}/{14 * pm} x size {size:.3f} x slow {factor:.3f} = {speed:.2f}", ok, k.group(0))
+            stag = BASE_KNOCK / 4
+            check(f"{tag}: staggered " + (f"(shove >= {stag:.3f})" if speed >= stag else f"(no, shove < {stag:.3f})") + ("" if cfg == "collide" else " and moved"),
+                  (h.group(5) == "1") == (speed >= stag) and (cfg == "collide" or float(h.group(4)) > 0.5), h.group(0))
+            if push:
+                moved = float(h.group(4))
+                PUSHES[(cfg, gun)] = moved
+                report.append(f"{gun} {cfg}: {k.group(2)} pellets, slow x{factor:.2f}, speed {speed:.2f}, moved {moved:.1f} units = {moved / UNITS_PER_FOOT:.1f} ft"
+                              + ("" if h.group(5) == "1" else " (no stagger)"))
+                check(f"{tag}: no wall reached in the open", not sl, [s.group(0) for s in sl])
+                continue
             pellet_dmg = int(h.group(7)) - sum(int(s.group(4)) for s in sl if s.group(1) in ("slam", "collide"))
             if cfg == "collide":
                 kinds = sorted(s.group(1) for s in sl)
@@ -264,15 +292,15 @@ def analyse(name, lines, checks, report):
                     report.append(f"{gun}{' heavy' if sub else ''} collide: outgoing boost on the player x{boost / 1000:.3f} "
                                   f"({', '.join(items) or 'no single item'}): collision {collided}, second target lost {h.group(8)}")
                 check(f"{tag}: knocked into the second target, both take collision damage once", ok, [s.group(0) for s in sl])
-            elif sub and not sl:  # a heavy enemy may stop before the wall
-                check(f"{tag}: heavy enemy stopped short of the wall, no slam (moved {h.group(4)})", float(h.group(4)) < 40, h.group(0))
-                report.append(f"{gun} heavy {cfg}: {k.group(2)} pellets, speed {float(k.group(5)):.1f}, moved {h.group(4)}, no slam")
+            elif (sub or speed * 10.67 < 44) and not sl:  # a heavy enemy or a light shove may stop before the wall
+                check(f"{tag}: stopped short of the wall, no slam (moved {h.group(4)})", float(h.group(4)) < 40, h.group(0))
+                report.append(f"{gun}{' heavy' if sub else ''} {cfg}: {k.group(2)} pellets, speed {float(k.group(6)):.2f}, moved {h.group(4)}, no slam")
             else:
                 ok = len(sl) == 1 and sl[0].group(1) == "slam" and int(sl[0].group(5)) == slam_most and float(sl[0].group(3)) > 0
                 ok = ok and abs(int(sl[0].group(4)) - slam_most * float(sl[0].group(3))) <= 1 and pellet_dmg > 0
                 check(f"{tag}: one wall slam, damage = {slam_most} x speed share", ok, [s.group(0) for s in sl])
                 if sl:
-                    report.append(f"{gun}{' heavy' if sub else ''} {cfg}: {k.group(2)} pellets, speed {float(k.group(5)):.1f}, moved {h.group(4)}, "
+                    report.append(f"{gun}{' heavy' if sub else ''} {cfg}: {k.group(2)} pellets, speed {float(k.group(6)):.2f}, moved {h.group(4)}, "
                                   f"slam {sl[0].group(4)} (share {sl[0].group(3)}), pellets did {pellet_dmg}")
     return cases
 
@@ -303,6 +331,19 @@ def main():
             checks.append(not any("shotguns:" in l for l in lines))
             print(f"{'PASS' if checks[-1] else 'FAIL'} nobridge: no perk activity without a Daggerfall character")
         analyse(name, lines, checks, report)
+    # Owner, 2026-11-27 (Q&A 16): the Double Shotgun shoves about 5 feet at 75 and 10 at 100; truly faster guns much less.
+    for cfg, feet in (("push", 5), ("push100", 10)):
+        ds = PUSHES.get((cfg, "RLDoubleShotgun"))
+        if ds is None:
+            continue
+        ok = 0.8 * feet <= ds / UNITS_PER_FOOT <= 1.2 * feet
+        checks.append(ok)
+        print(f"{'PASS' if ok else 'FAIL'} {cfg}: Double Shotgun shove {ds / UNITS_PER_FOOT:.1f} ft, about {feet} ft", flush=True)
+        for (c, gun), moved in sorted(PUSHES.items()):
+            if c == cfg and FACTORS.get(gun, FACTORS["Shotgun"]) < 0.5:
+                ok = moved <= 0.6 * ds
+                checks.append(ok)
+                print(f"{'PASS' if ok else 'FAIL'} {cfg}: {gun} (slow x{FACTORS.get(gun, FACTORS['Shotgun']):.2f}) shoves much less than the Double Shotgun: {moved:.1f} vs {ds:.1f} units", flush=True)
     print("\nREPORT\n" + "\n".join(report))
     failed = checks.count(False)
     print(f"\n{len(checks) - failed} of {len(checks)} checks passed")

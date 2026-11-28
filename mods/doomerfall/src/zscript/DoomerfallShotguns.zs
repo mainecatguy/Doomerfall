@@ -4,7 +4,7 @@
 // Daggerfall character every rule reads off, so a Doom-only game is unchanged.
 //
 //   damage bonus   every pellet from the gun does +x% (0 to 75%).
-//   faster reload  reload frames are shortened by x% in whole tics: each frame's tics times x% are added to a running
+//   faster reload  (35% at 25, 70% at 100) reload frames are shortened by x% in whole tics: each frame's tics times x% are added to a running
 //                  total, and each frame loses the whole tics of that total (never below 1 tic, and 0-tic frames stay
 //                  0), so over a reload the cut comes to x% of the frames longer than 1 tic. A reload is a DRLA gun's
 //                  reload (the player pressed reload, fired with an empty magazine, or DRLA's autoreload took over after
@@ -14,8 +14,9 @@
 //                  with their chance, so a 1-pellet call such as the DRLA Assault Shotgun's gets 2 pellets half the time.
 //   knockback      once per shot (all pellets that hit an enemy in one tic), the enemy is pushed away from the player:
 //                  BaseKnock units/tic x the rule's strength x (pellets that hit / RefPellets x the pellet bonus, at
-//                  most 1) x sqrt(100 / mass) (at most 1, so bigger enemies move less). A clear shove staggers (pain
-//                  state). If the enemy's flight is stopped by a wall it takes up to the rule's slam damage, scaled by
+//                  most 1) x sqrt(100 / mass) (at most 1, so bigger enemies move less) x the gun's knock factor
+//                  (DoomerfallShotgunRates: 1 for the Double Shotgun, more for a gun that truly fires slower, less for
+//                  a faster one). A clear shove staggers (pain state). If the enemy's flight is stopped by a wall it takes up to the rule's slam damage, scaled by
 //                  its speed then over the strongest launch; if it is stopped by another actor, both take up to the
 //                  collision damage the same way. Once per shot each.
 //
@@ -31,10 +32,14 @@ class DoomerfallShotguns : StaticEventHandler
 	const ShotSlamDamage = DoomerfallRules.ShotSlamDamage;
 	const ShotCollideDamage = DoomerfallRules.ShotCollideDamage;
 
-	const BaseKnock = 16.;     // Units per tic at strength 10000 with every pellet hitting a 100-mass enemy.
-	const RefPellets = 14.;    // A DRLA Double Shotgun blast: the full effect.
-	const StaggerSpeed = 4.;   // Shoves at least this fast stagger.
-	const FlightTics = 35;     // Watch a knocked enemy this long for a slam.
+	// Units per tic at strength 10000 with every pellet of a Double Shotgun blast hitting a 100-mass enemy. Doom's ground
+	// friction (x0.90625 a tic) stops a shove after about 10.7 x its speed, and Doomerfall's world is 0.75 Doom units per
+	// Daggerfall unit (40 to a meter), about 9.1 units to a foot: the owner's 5 feet at 75 (10 at 100) is ~46 (~91) units.
+	const BaseKnock = 4.3;
+	const RefPellets = 14.;              // A DRLA Double Shotgun blast: the full share.
+	const StaggerSpeed = BaseKnock / 4;  // Shoves at least this fast stagger (a quarter of a full Double Shotgun shove).
+	const MinSpeed = BaseKnock / 32;     // Slower shoves are skipped.
+	const FlightTics = 35;               // Watch a knocked enemy this long for a slam.
 
 	// A perk rule's value (DoomerfallRules.Get: Doom applies the rule to Daggerfall's character sheet), 0 if off.
 	clearscope static int Rule(int index)
@@ -82,6 +87,9 @@ class DoomerfallShotguns : StaticEventHandler
 	Array<Actor> hitVictims;
 	Array<Actor> hitShooters;
 	Array<int> hitPellets;
+	Array<class<Weapon> > hitGuns;
+	class<Weapon> lastGun;     // The last gun's knock factor (DoomerfallShotgunRates), kept for the next shot.
+	double lastFactor;
 	// Enemies in flight from a knockback.
 	Array<Actor> flyers;
 	Array<Actor> flyShooters;
@@ -93,20 +101,26 @@ class DoomerfallShotguns : StaticEventHandler
 		let victim = e.Thing;
 		let src = e.DamageSource;
 		if (e.Damage <= 0 || !victim || victim.player || !src || !src.player || src.player.mo != src) return;
-		if (Rule(ShotKnockBp) <= 0 || !FromGun(src, e.Inflictor)) return;
+		if (Rule(ShotKnockBp) <= 0) return;
+		class<Weapon> gun;
+		int skill;
+		DoomerfallShotTag tag;
+		if (!DoomerfallShots.Find(src, e.Inflictor, gun, skill, tag) || skill != SkillShotguns) return;
 		int i = hitVictims.Find(victim);
 		if (i < hitVictims.Size()) { hitPellets[i]++; return; }
 		hitVictims.Push(victim);
 		hitShooters.Push(src);
 		hitPellets.Push(1);
+		hitGuns.Push(gun);
 	}
 
 	override void WorldTick()
 	{
-		for (int i = 0; i < hitVictims.Size(); i++) Knock(hitVictims[i], hitShooters[i], hitPellets[i]);
+		for (int i = 0; i < hitVictims.Size(); i++) Knock(hitVictims[i], hitShooters[i], hitPellets[i], hitGuns[i]);
 		hitVictims.Clear();
 		hitShooters.Clear();
 		hitPellets.Clear();
+		hitGuns.Clear();
 		Fly();
 
 		if (!DoomerfallRules.HasCharacter()) return; // Rules come from Daggerfall's character only.
@@ -123,19 +137,20 @@ class DoomerfallShotguns : StaticEventHandler
 		return BaseKnock * Rule(ShotKnockBp) / 10000.;
 	}
 
-	void Knock(Actor victim, Actor shooter, int pellets)
+	void Knock(Actor victim, Actor shooter, int pellets, class<Weapon> gun)
 	{
 		if (!victim || !shooter || victim.health <= 0 || victim.bDontThrust) return;
 		double full = FullSpeed();
 		if (full <= 0) return;
 		double share = min(1., pellets / (RefPellets * (1 + Rule(ShotPelletBp) / 10000.)));
 		double size = min(1., sqrt(100. / max(1, victim.Mass)));
-		double speed = full * share * size;
-		if (speed < 0.5) return;
+		if (gun != lastGun || lastFactor <= 0) { lastGun = gun; lastFactor = DoomerfallShotgunRates.KnockFactor(gun); }
+		double speed = full * share * size * lastFactor;
+		if (speed < MinSpeed) return;
 		victim.Vel.XY += Actor.AngleToVector(shooter.AngleTo(victim), speed);
 		bool stagger = speed >= StaggerSpeed && !victim.bNoPain && victim.FindState("Pain");
 		if (stagger) victim.SetState(victim.FindState("Pain"));
-		Log(String.Format("knock %s pellets %d share %.3f size %.3f speed %.2f%s", victim.GetClassName(), pellets, share, size, speed, stagger ? " stagger" : ""));
+		Log(String.Format("knock %s pellets %d share %.3f size %.3f slow %.3f speed %.2f%s", victim.GetClassName(), pellets, share, size, lastFactor, speed, stagger ? " stagger" : ""));
 		int i = flyers.Find(victim);
 		if (i == flyers.Size())
 		{

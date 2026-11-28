@@ -3,12 +3,14 @@ version "4.10"
 // Test harness for the Shotguns perks (tools/shotguns/shotguns_test.py). Not part of the game.
 // For each rule set it asks the fake Daggerfall peer for that sheet ("SHOTTEST want <cfg>"), waits until Doom reads it,
 // then for each sample gun:
-//   fire sets (off, dmg, reload, p50, p100): 5 shots at a close target that never moves, logging each shot's hits,
+//   fire sets (off, dmg, reload, reload100, p50, p100): 5 shots at a close target that never moves, logging each shot's hits,
 //     damage and the tics from the shot until the gun is ready again; then, for a gun with a magazine, a reload from
 //     an empty magazine, timed the same way.
 //   knock sets (knock, knock100, collide): the player stands 64 units from a target that stands 40 units from a wall
 //     (collide: a second target between it and the wall) and fires once; the harness logs how far the target moved,
 //     whether it staggered and what it lost. Then the same with a 10x heavier target.
+//   push sets (push, push100: the knock and knock100 rules): the same single shot with the target 390 units from the
+//     wall, logging how far the shove carried it (80 tics later).
 //   switch (damage rule; Plasma Shotgun only): the projectile pellets are slowed to a crawl as they spawn and another
 //     gun is put up before they land; their hits must still get the Shotguns damage bonus (the shared shot tag).
 
@@ -40,7 +42,7 @@ class ShotPerkTest : EventHandler
 
 	override void OnRegister()
 	{
-		static const String c[] = { "off", "dmg", "reload", "reloadheld", "p50", "p100", "knock", "knock100", "collide", "switch" };
+		static const String c[] = { "off", "dmg", "reload", "reload100", "reloadheld", "p50", "p100", "knock", "knock100", "collide", "push", "push100", "switch" };
 		static const String g[] = { "Shotgun", "RLShotgun", "RLDoubleShotgun", "RLAssaultShotgun", "RLAutoshotgun", "RLPlasmaShotgun" };
 		for (int i = 0; i < c.Size(); i++) cfgs.Push(c[i]);
 		for (int i = 0; i < g.Size(); i++) { class<Actor> k = g[i]; if (k) guns.Push(g[i]); else Console.Printf("SHOTTEST absent %s", g[i]); }
@@ -53,16 +55,20 @@ class ShotPerkTest : EventHandler
 		int d = 0, r = 0, p = 0, k = 0, s = 0, o = 0;
 		if (c == "dmg" || c == "switch") d = 7500;
 		else if (c == "reload" || c == "reloadheld") r = 3500;
+		else if (c == "reload100") r = 7000;
 		else if (c == "p50") p = 5000;
 		else if (c == "p100") p = 10000;
-		else if (c == "knock") { k = 10000; s = 200; }
-		else if (c == "knock100") { p = 10000; k = 20000; s = 400; }
+		else if (c == "knock" || c == "push") { k = 10000; s = 200; }
+		else if (c == "knock100" || c == "push100") { p = 10000; k = 20000; s = 400; }
 		else if (c == "collide") { k = 10000; s = 200; o = 200; }
 		if (c == "off" && Actor.DD_SheetValue(2) == -1) return true;
 		return Want(167, d) && Want(168, r) && Want(169, p) && Want(170, k) && Want(171, s) && Want(172, o);
 	}
 
-	bool KnockSet(String c) { return c == "knock" || c == "knock100" || c == "collide"; }
+	bool KnockSet(String c) { return c == "knock" || c == "knock100" || c == "collide" || PushSet(c); }
+	// push sets: the same shot in the open, the target 390 units from the wall, to see how far a shove carries.
+	bool PushSet(String c) { return c == "push" || c == "push100"; }
+	double Back() { return PushSet(cfgs[cfg]) ? 330 : 0; }
 
 	void Fill(PlayerInfo p, Weapon w)
 	{
@@ -103,7 +109,7 @@ class ShotPerkTest : EventHandler
 		{
 			FLineTraceData d;
 			if (!mo.LineTrace(a, 1500, 0, TRF_THRUACTORS, 8, 0, 0, d) || d.HitType != TRACE_HitWall || !d.HitLine) continue;
-			if (d.Distance < 200 || (d.HitLine.flags & Line.ML_TWOSIDED)) continue;
+			if (d.Distance < 500 || (d.HitLine.flags & Line.ML_TWOSIDED)) continue;
 			Vector2 back = Actor.AngleToVector(a, d.Distance - 124);
 			Vector2 xy = mo.pos.XY + back;
 			spot = (xy.X, xy.Y, level.PointInSector(xy).floorplane.ZatPoint(xy));
@@ -115,7 +121,7 @@ class ShotPerkTest : EventHandler
 
 	Actor Place(class<Actor> k, double dist)
 	{
-		Vector2 xy = spot.XY + Actor.AngleToVector(dirAngle, dist);
+		Vector2 xy = spot.XY + Actor.AngleToVector(dirAngle, dist - Back());
 		return Actor.Spawn(k, (xy.X, xy.Y, level.PointInSector(xy).floorplane.ZatPoint(xy)));
 	}
 
@@ -155,7 +161,8 @@ class ShotPerkTest : EventHandler
 			if (p.ReadyWeapon == heldGun && (p.WeaponState & WF_WEAPONREADY))
 			{
 				Fill(p, heldGun);
-				mo.SetOrigin(spot, false); mo.vel = (0, 0, 0); mo.angle = dirAngle; mo.pitch = 0;
+				Vector2 at = spot.XY - Actor.AngleToVector(dirAngle, Back());
+				mo.SetOrigin((at.X, at.Y, level.PointInSector(at).floorplane.ZatPoint(at)), false); mo.vel = (0, 0, 0); mo.angle = dirAngle; mo.pitch = 0;
 				int first, second;
 				[first, second] = DoomerfallWeaponCategory.Both(heldGun);
 				Console.Printf("SHOTTEST case %s %s cat=%s slot=%d sub=%d", c, guns[gun], DoomerfallWeaponCategory.Label(first), DoomerfallWeaponCategory.SkillSlotOf(heldGun), sub);
@@ -242,7 +249,7 @@ class ShotPerkTest : EventHandler
 			break;
 		case 11:
 			if (target.InStateSequence(target.CurState, target.FindState("Pain"))) painSeen = true;
-			if (level.maptime - fireTic >= 45)
+			if (level.maptime - fireTic >= (PushSet(c) ? 80 : 45))
 			{
 				// Outgoing damage boosts on the player right now (items' ModifyDamage), as a collision with no
 				// inflictor would see them: the harness reports them instead of expecting the bare amount.
@@ -258,7 +265,7 @@ class ShotPerkTest : EventHandler
 				}
 				Console.Printf("SHOTTEST knock %s %s sub=%d moved=%.1f pain=%d hits=%d lost=%d lost2=%d", c, guns[gun], sub, (target.pos.XY - spotStart.XY).Length(), painSeen, hits, lost, lost2);
 				target.Destroy(); if (target2) target2.Destroy();
-				if (++sub < 2) { phase = 3; wait = 0; } else { gun++; phase = 2; }
+				if (++sub < 2 && !PushSet(c)) { phase = 3; wait = 0; } else { gun++; phase = 2; }
 			}
 			break;
 		}

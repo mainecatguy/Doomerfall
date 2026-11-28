@@ -48,8 +48,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
             new Perk("Shotguns", 25, "Shotguns reload about 35% faster.", true),
             new Perk("Shotguns", 50, "Shotguns fire 50% more pellets.", true),
-            new Perk("Shotguns", 75, "Shotgun blasts knock enemies back and stagger them. The more pellets hit, the harder the shove, and big enemies move less. An enemy slammed into a wall takes up to 200 extra damage.", true),
-            new Perk("Shotguns", 100, "Shotguns fire twice the pellets, and the knockback and wall slam are twice as strong (up to 400 damage).", true),
+            new Perk("Shotguns", 75, "Shotgun blasts knock enemies back and stagger them. Slow-firing shotguns shove much harder than fast ones: a full Double Shotgun blast throws an enemy about 5 feet. The more pellets hit, the harder the shove, and big enemies move less. An enemy slammed into a wall takes up to 200 extra damage.", true),
+            new Perk("Shotguns", 100, "Shotguns fire twice the pellets and reload another 35% faster (70% in all), and the knockback and wall slam are twice as strong (up to 400 damage).", true),
 
             new Perk("Pistols", 25, "Pistols deal more damage the faster they fire: x2.5 for the fastest pistols, down to x1.5 for the slowest. Pistols reload 20% faster.", true),
             new Perk("Pistols", 50, "Overkill: when a pistol shot kills, its leftover damage carries on through the body into the next enemy behind it. Every pistol shot, hit or miss, uses up a 100-damage bonus that is added to its damage if it hits; the bonus refills every half second. Pistols reload 40% faster.", true),

@@ -28,7 +28,7 @@ def old_perks(skill):
     v += [6000 * c // 100, 9900 if skill >= 75 else 9500 if skill >= 25 else 0, 0, 2500 if chain else 0, 128 if chain else 0]
     # Shotguns
     most, knock = skill >= 100, skill >= 75
-    v += [7500 * c // 100, 3500 if skill >= 25 else 0, 10000 if most else 5000 if skill >= 50 else 0,
+    v += [7500 * c // 100, 7000 if most else 3500 if skill >= 25 else 0, 10000 if most else 5000 if skill >= 50 else 0,
           20000 if most else 10000 if knock else 0, 400 if most else 200 if knock else 0, 0]
     # Energy Weapons
     lv = c // 25

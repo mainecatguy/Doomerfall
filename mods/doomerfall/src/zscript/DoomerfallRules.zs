@@ -112,7 +112,7 @@ class DoomerfallRules : StaticEventHandler
 		ExplChainRadius,     // ... in this radius (map units, a Doom rocket's, an engineering pick)
 		// Shotguns
 		ShotDamageBp,        // damage bonus, +0% to +75% by skill
-		ShotReloadBp,        // 25: reloads take this much less time (35%; 100's amount is open, so it stays)
+		ShotReloadBp,        // reloads take this much less time: 35% at 25, another 35% (70% in all) at 100
 		ShotPelletBp,        // this many more pellets per shot: +50% at 50, +100% at 100
 		ShotKnockBp,         // 75: knockback strength, 10000 = the 75 perk's, 2x at 100
 		ShotSlamDamage,      // most extra damage an enemy knocked into a wall takes: 200 at 75, 400 at 100
@@ -189,7 +189,7 @@ class DoomerfallRules : StaticEventHandler
 		case ExplChainRadius:    return skill >= 100 ? 128 : 0;
 
 		case ShotDamageBp:       return 7500 * s / 100;
-		case ShotReloadBp:       return skill >= 25 ? 3500 : 0;
+		case ShotReloadBp:       return skill >= 100 ? 7000 : skill >= 25 ? 3500 : 0;
 		case ShotPelletBp:       return skill >= 100 ? 10000 : skill >= 50 ? 5000 : 0;
 		case ShotKnockBp:        return skill >= 100 ? 20000 : skill >= 75 ? 10000 : 0;
 		case ShotSlamDamage:     return skill >= 100 ? 400 : skill >= 75 ? 200 : 0;
