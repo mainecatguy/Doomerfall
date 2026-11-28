@@ -9,7 +9,8 @@
 //      first shelf as well.
 //   3. On the shop's delivery days (Shops 6, DoomerfallShopIdentity: a trickle every 2-4 days or a big delivery every
 //      7-30 days), goods arrive from that day's supplier, refilling the shelf to its share of the building's stock
-//      target (StockTarget from the shop level, split over the shelves; Doom ammo and the horse and cart do not count).
+//      target (StockTarget from the shop level, split over the shelves; Doom ammo, the horse and cart, and leather and
+//      chain armor do not count, CountsAgainstStock).
 //      They arrive as lots (DoomerfallShopLots, Shops 7); the regular-supply lot is picked from classic delivery rolls
 //      by the shop's lean. A one-off exception shipment (Shops 7) arrives on its own day whatever the rhythm; an
 //      exception window changes only the deliveries that fall inside it.
@@ -163,17 +164,24 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 items.RemoveItem(item);
         }
 
-        /// <summary>Items on a shelf that count against its share of the stock target: everything except Doom ammo, lockpicks, and the horse and cart.</summary>
+        /// <summary>Items on a shelf that count against its share of the stock target: everything except Doom ammo, lockpicks, the horse and cart, and leather and chain armor.</summary>
         internal static int Stocked(ItemCollection items)
         {
             int n = 0;
             for (int i = 0; i < items.Count; i++)
-            {
-                DaggerfallUnityItem item = items.GetItem(i);
-                if (!(item is DoomerfallAmmoItem) && !(item is DoomerfallLockpickItem) && item.ItemGroup != ItemGroups.Transportation)
+                if (CountsAgainstStock(items.GetItem(i)))
                     n++;
-            }
             return n;
+        }
+
+        /// <summary>
+        /// False for goods outside the stock target: Doom ammo, lockpicks, the horse and cart, and leather and chain armor
+        /// (owner, 2026-11-27: "Ammo is beyond the stock limit so is leather and chain so it doesn't shit up the lists").
+        /// </summary>
+        internal static bool CountsAgainstStock(DaggerfallUnityItem item)
+        {
+            return !(item is DoomerfallAmmoItem) && !(item is DoomerfallLockpickItem) && item.ItemGroup != ItemGroups.Transportation
+                && !DoomerfallDrops.IsLeatherOrChain(item);
         }
 
         /// <summary>Most delivery rolls pooled for one shelf delivery, before the shop's lean picks from them.</summary>
@@ -230,7 +238,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             foreach (DaggerfallUnityItem item in pool)
                 weights.Add(identity.Weight(item, supplier));
             List<DaggerfallUnityItem> picked = new List<DaggerfallUnityItem>();
-            for (int left = pool.Count; picked.Count < room && left > 0; left--)
+            int counted = 0;   // leather and chain ride along without taking room
+            for (int left = pool.Count; counted < room && left > 0; left--)
             {
                 float total = 0;
                 foreach (float wt in weights) total += wt;
@@ -244,6 +253,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     }
                 weights[pick] = 0;
                 picked.Add(pool[pick]);
+                if (CountsAgainstStock(pool[pick]))
+                    counted++;
             }
             return picked;
         }

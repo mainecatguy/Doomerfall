@@ -2284,6 +2284,8 @@ namespace DaggerfallWorkshop.Game.Formulas
             Func<int, ArmorMaterialTypes> del;
             if (TryGetOverride("RandomArmorMaterial", out del))
                 return del(playerLevel);
+            if (DoomerfallMaterialRoll != null)   // Doomerfall: every piece rolls the approved table; leather and chain split Iron's share
+                return Doomerfall.DoomerfallDrops.ArmorMaterial(DoomerfallMaterialRoll(playerLevel));
 
             // Random armor material
             int roll = Dice100.Roll();

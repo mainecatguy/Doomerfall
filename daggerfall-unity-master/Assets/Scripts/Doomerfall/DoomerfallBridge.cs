@@ -138,7 +138,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             SessionActive = true;
             WorldLevel.CurrentPlaceProvider = DoomerfallDrops.CurrentWorldLevel;   // the world scales to area level, never the player
             WorldLevel.BuildingProvider = building => DoomerfallShopShelves.LayoutLevel(building, Log);   // interior loot piles roll at the building's level
-            WorldLevel.DangerProvider = DoomerfallDrops.CurrentDangerLevel;   // enemies indoors keep the place's danger, not the building's wealth
             WorldLevel.DungeonProvider = DoomerfallDrops.DungeonWorldLevel;
             WorldLevel.QuestRewardProvider = DoomerfallDrops.QuestRewardLevel;   // quest rewards roll at the giver's town level
             FormulaHelper.DoomerfallMaterialRoll = DoomerfallDrops.RollMaterial;   // approved material odds for all loot
@@ -645,7 +644,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallAreaLevels.DoomTownMap = -1;
             WorldLevel.CurrentPlaceProvider = null;
             WorldLevel.BuildingProvider = null;
-            WorldLevel.DangerProvider = null;
             WorldLevel.DungeonProvider = null;
             WorldLevel.QuestRewardProvider = null;
             FormulaHelper.DoomerfallMaterialRoll = null;

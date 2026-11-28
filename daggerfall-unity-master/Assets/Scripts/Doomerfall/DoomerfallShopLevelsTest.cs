@@ -5,8 +5,10 @@
 //   classic.csv  map_id,type,name_seed,quality,level for every shop in the classic table
 //   shops.csv    the same for every shop Daggerfall Unity builds (RMBLayout building summaries of every location
 //                that has a shop), read through ForShop, the call the game will use
-//   buildings.csv map_id,type,name_seed,quality,town_class,faction,level for every house, house for sale and guild
-//                hall of those locations, read through ForBuilding (shop_level.py recomputes each from its inputs)
+//   buildings.csv map_id,type,name_seed,quality,town_class,faction,level,location_type for every building with a
+//                quality level (houses, houses for sale, guild halls, temples, taverns, banks, libraries, palaces) of
+//                every location with an exterior, in towns and outside them, read through ForBuilding
+//                (shop_level.py recomputes each from its inputs)
 //   sample.txt   timings, per-level counts, the band contract check, named sample shops (Gothway Garden, the City
 //                of Daggerfall and others), and the mod-added fallback run on every shop
 
@@ -112,30 +114,33 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             StringBuilder shops = new StringBuilder("map_id,type,name_seed,quality,level\n");
             int[] bandMin = { 99, 99, 99, 99, 99 }, bandMax = new int[5];
             List<int[]> all = new List<int[]>();
-            int total = 0, fallbackSame = 0, zero = 0, shopSame = 0, others = 0, castles = 0, castlesZero = 0;
-            StringBuilder buildings = new StringBuilder("map_id,type,name_seed,quality,town_class,faction,level\n");
+            int total = 0, fallbackSame = 0, zero = 0, shopSame = 0, others = 0;
+            Dictionary<DFRegion.LocationTypes, int[]> byPlace = new Dictionary<DFRegion.LocationTypes, int[]>();   // buildings, with level 0, min, max
+            StringBuilder buildings = new StringBuilder("map_id,type,name_seed,quality,town_class,faction,level,location_type\n");
             for (int region = 0; region < reader.MapFileReader.RegionCount; region++)
             {
                 DFRegion data = reader.MapFileReader.GetRegion(region);
                 for (int i = 0; i < data.LocationCount; i++)
                 {
                     DFRegion.LocationTypes type = data.MapTable[i].LocationType;
-                    if (type != DFRegion.LocationTypes.TownCity && type != DFRegion.LocationTypes.TownHamlet
-                        && type != DFRegion.LocationTypes.TownVillage && type != DFRegion.LocationTypes.DungeonKeep)
-                        continue;
                     DFLocation location;
                     if (!reader.GetLocation(region, i, out location) || location.Exterior.ExteriorData.Width == 0)
                         continue;
                     foreach (BuildingSummary b in Summaries(location))
                     {
-                        if (DoomerfallShopLevels.TestHasQualityLevel(b.BuildingType) && type == DFRegion.LocationTypes.DungeonKeep)
+                        if (DoomerfallShopLevels.TestHasQualityLevel(b.BuildingType))
                         {
-                            castles++;
-                            if (DoomerfallShopLevels.ForBuilding(location, b) == 0) castlesZero++;
+                            int own = DoomerfallShopLevels.ForBuilding(location, b);
+                            buildings.AppendFormat("{0},{1},{2},{3},{4},{5},{6},{7}\n", location.MapTableData.MapId, (int)b.BuildingType, b.NameSeed,
+                                b.Quality, DoomerfallShopLevels.TestTownClass(location), b.FactionId, own, type);
+                            int[] cell;
+                            if (!byPlace.TryGetValue(type, out cell))
+                                byPlace[type] = cell = new[] { 0, 0, 99, 0 };
+                            cell[0]++;
+                            if (own == 0) cell[1]++;
+                            cell[2] = Math.Min(cell[2], own);
+                            cell[3] = Math.Max(cell[3], own);
                         }
-                        else if (DoomerfallShopLevels.TestHasQualityLevel(b.BuildingType))
-                            buildings.AppendFormat("{0},{1},{2},{3},{4},{5},{6}\n", location.MapTableData.MapId, (int)b.BuildingType, b.NameSeed,
-                                b.Quality, DoomerfallShopLevels.TestTownClass(location), b.FactionId, DoomerfallShopLevels.ForBuilding(location, b));
                         else if (!RMBLayout.IsShop(b.BuildingType) && DoomerfallShopLevels.ForBuilding(location, b) != 0)
                             others++;
                         if (!RMBLayout.IsShop(b.BuildingType))
@@ -164,7 +169,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             report.AppendFormat("contract: {0} shops below the top level of the band beneath\n", broken);
             report.AppendFormat("fallback on every shop: {0} of {1} land on their own level\n", fallbackSame, total);
             report.AppendFormat("ForBuilding on every shop: {0} of {1} give the shop level; other buildings with a level: {2}\n", shopSame, total, others);
-            report.AppendFormat("houses and guild halls outside towns (castles): {0}, {1} keep the area level (ForBuilding 0)\n", castles, castlesZero);
+            foreach (KeyValuePair<DFRegion.LocationTypes, int[]> p in byPlace)
+                report.AppendFormat("buildings with a quality level in {0}: {1}, {2} with ForBuilding 0, levels {3}-{4}\n", p.Key, p.Value[0], p.Value[1], p.Value[2], p.Value[3]);
         }
 
         // Some name forms read the player's position, and there is no player in this test.

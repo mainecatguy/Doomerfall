@@ -1,9 +1,15 @@
 // Doomerfall test only (-dfbuildingleveltest <file>): each time the player is inside a new building, appends one line
 // to <file>: the building, WorldLevel.Current (what is rolled there), WorldLevel.Danger (what enemies are made at),
-// the level DoomerfallShopLevels.ForBuilding gives it, and PASS or FAIL. Starts itself; no game class calls it.
+// the level DoomerfallShopLevels.ForBuilding gives it, and PASS or FAIL. Then it makes a class enemy (a Warrior) there
+// through Daggerfall's own EnemyEntity code, as a quest foe or guard spawned indoors is made, and logs its level, gold
+// and the materials of its equipment, PASS when its level is WorldLevel.Danger. Starts itself; no game class calls it.
 
 using System;
 using System.IO;
+using System.Text;
+using DaggerfallWorkshop.Game.Entity;
+using DaggerfallWorkshop.Game.Items;
+using DaggerfallWorkshop.Utility;
 using UnityEngine;
 
 namespace DaggerfallWorkshop.Game.Doomerfall
@@ -48,10 +54,44 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             int expected = DoomerfallShopLevels.ForBuilding(directory.LocationData, summary);
             int danger = DoomerfallAreaLevels.ForCurrentDanger();
             int current = WorldLevel.Current, enemies = WorldLevel.Danger;
-            bool pass = (expected > 0 ? current == expected : current == Math.Max(1, danger)) && enemies == Math.Max(1, danger);
+            // Owner, 2026-11-27: a building's own level is both what is rolled there and what enemies are made at.
+            bool pass = (expected > 0 ? current == expected : current == Math.Max(1, danger)) && enemies == current;
             File.AppendAllText(file, string.Format("building {0} / {1}: {2} quality {3} faction {4}: current {5}, danger {6}, ForBuilding {7}, place danger {8}: {9}\n",
                 gps.CurrentLocation.RegionName, gps.CurrentLocation.Name, summary.BuildingType, summary.Quality, summary.FactionId,
                 current, enemies, expected, danger, pass ? "PASS" : "FAIL"));
+            File.AppendAllText(file, Enemy(enemies));
+        }
+
+        // A Warrior made here the way an indoor spawn is made; nothing is placed in the world.
+        static string Enemy(int danger)
+        {
+            MobileEnemy mobile;
+            if (!EnemyBasics.GetEnemy(MobileTypes.Warrior, out mobile))
+                return "  enemy: no Warrior record\n";
+            GameObject holder = new GameObject("Doomerfall building level test enemy");
+            holder.SetActive(false);
+            EnemyEntity enemy = new EnemyEntity(holder.AddComponent<DaggerfallEntityBehaviour>());
+            try
+            {
+                enemy.SetEnemyCareer(mobile, EntityTypes.EnemyClass);
+                StringBuilder gear = new StringBuilder();
+                int gold = 0;
+                for (int i = 0; i < enemy.Items.Count; i++)
+                {
+                    DaggerfallUnityItem item = enemy.Items.GetItem(i);
+                    if (item.IsOfTemplate(ItemGroups.Currency, (int)Currency.Gold_pieces))
+                        gold += item.stackCount;
+                    else if (item.ItemGroup == ItemGroups.Weapons || item.ItemGroup == ItemGroups.Armor)
+                        gear.Append(' ').Append(item.ItemGroup == ItemGroups.Armor ? ((ArmorMaterialTypes)item.nativeMaterialValue).ToString() : ((WeaponMaterialTypes)item.nativeMaterialValue).ToString());
+                }
+                return string.Format("  enemy: Warrior level {0} (danger {1}), {2} gold, equipment materials:{3}: {4}\n",
+                    enemy.Level, danger, gold, gear.Length > 0 ? gear.ToString() : " none", enemy.Level == danger ? "PASS" : "FAIL");
+            }
+            finally
+            {
+                enemy.DetachFromGameEvents();
+                Destroy(holder);
+            }
         }
     }
 }

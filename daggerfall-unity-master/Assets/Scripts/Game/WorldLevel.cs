@@ -15,9 +15,6 @@ namespace DaggerfallWorkshop.Game
         /// <summary>Doomerfall sets this in a bridge session: the area level where the player is now, or 0 if unknown.</summary>
         public static Func<int> CurrentPlaceProvider;
 
-        /// <summary>Doomerfall sets this in a bridge session: the danger level where the player is now (a building's own level never applies), or 0 if unknown.</summary>
-        public static Func<int> DangerProvider;
-
         /// <summary>Doomerfall sets this in a bridge session: the dungeon level of a location, or 0 if unknown.</summary>
         public static Func<DFLocation, int> DungeonProvider;
 
@@ -105,19 +102,11 @@ namespace DaggerfallWorkshop.Game
         }
 
         /// <summary>
-        /// The level enemies are made at here and now. Same as Current, except inside a shop, house or guild hall,
-        /// whose own level is wealth (what is rolled there), not danger. Outside Doomerfall it is Current.
+        /// The level enemies are made at here and now (their level, gear, gold and loot). The same as Current: inside a
+        /// building with its own level that level is both what is rolled there and how dangerous it is (owner,
+        /// 2026-11-27), so an interior can be more dangerous than its town. Outside Doomerfall it is Current.
         /// </summary>
-        public static int Danger
-        {
-            get
-            {
-                if (scoped > 0 || DangerProvider == null)
-                    return Current;
-                int level = DangerProvider();
-                return level > 0 ? level : Current;
-            }
-        }
+        public static int Danger { get { return Current; } }
 
         /// <summary>Scope for building a dungeon's layout before the player is inside it. Does nothing outside Doomerfall.</summary>
         public static Scope ForDungeon(in DFLocation location)

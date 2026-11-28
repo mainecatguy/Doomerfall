@@ -201,6 +201,8 @@ def odds(level):
             for source in sources:
                 _, weapon, plate, le, ch = rows[(mode, lvl, source)]
                 items = [a + b for a, b in zip(weapon, plate)]
+                if mode != "classic":
+                    items[0] += le + ch   # leather and chain split Iron's slot (owner, 2026-11-27)
                 total = [a + b for a, b in zip(total, items)]
                 leather += le
                 chain += ch
@@ -218,7 +220,7 @@ def odds(level):
             print(f"  {'tier':10s} {'measured':>9s} {'approved':>9s} {'z':>6s}")
             for name, c, p, zz in zip(TIERS, total, exp, z):
                 print(f"  {name:10s} {100 * c / n:8.2f}% {100 * p:8.2f}% {zz:6.2f}")
-            armor = leather + chain + sum(sum(rows[(mode, lvl, s)][2]) for s in sources)
+            armor = max(1, leather + chain + sum(sum(rows[(mode, lvl, s)][2]) for s in sources))
             print(f"  all n={n}  max|z| {max(abs(x) for x in z):.2f}  armor: leather {100 * leather / armor:.1f}% chain {100 * chain / armor:.1f}% plate {100 * (armor - leather - chain) / armor:.1f}% (n={armor})")
             fits = max(abs(x) for x in z) < 4
             if mode in ("approved", "quest"):

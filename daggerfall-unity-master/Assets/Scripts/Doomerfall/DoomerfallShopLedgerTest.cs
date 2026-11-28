@@ -1,7 +1,9 @@
 // Doomerfall test only (-dfshopledgertest): once Daggerfall is in a game, runs DoomerfallShopLedger over a simulated
 // clock (no real time passes) and logs: how long items of each price band stay on the shelf, that a player-sold item
 // goes on the shelf and later sells off, that two runs give identical stock, and how often a top weapon smith (level
-// 30, quality 20, three shelves) has a Daedric weapon or armor piece on its shelves.
+// 30, quality 20, three shelves) has a Daedric weapon or armor piece on its shelves. Also surveys armor materials
+// (FormulaHelper.RandomArmorMaterial with the approved odds: leather and chain split Iron's share, Steel and up keep the
+// table) and an armorer's shelves (leather and chain outside the stock target).
 
 using System;
 using System.Collections.Generic;
@@ -54,6 +56,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 StockSize(c[0], c[1], c[2], day0);
             foreach (int level in new[] { 30, 20 })
                 DaedricRate(level, day0);
+            foreach (int level in new[] { 1, 10, 20, 30 })
+                ArmorMaterials(level);
+            foreach (int[] c in new[] { new[] { 5, 6, 3 }, new[] { 25, 18, 3 } })
+                LeatherChainStock(c[0], c[1], c[2], day0);
             Log(string.Format("done in {0:F1}s", Time.realtimeSinceStartup - started));
         }
 
@@ -238,6 +244,116 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             int mapID = GameManager.HasInstance && GameManager.Instance.PlayerGPS != null ? GameManager.Instance.PlayerGPS.CurrentMapID : 0;
             float[] expected = DoomerfallShopAmmo.Expected(DFLocation.BuildingTypes.WeaponSmith, quality, mapID, BuildingKey);
             return DoomerfallShopAmmo.Round(type, expected[type] * 1.15f);
+        }
+
+        /// <summary>
+        /// 200,000 armor materials at one area level through FormulaHelper.RandomArmorMaterial (the call every shelf, pile
+        /// and enemy uses), against the approved weapon table: leather + chain + Iron plate must be Iron's share, leather
+        /// and chain about 10% of it each, and each of Steel to Daedric its own share (|z| under 4).
+        /// </summary>
+        void ArmorMaterials(int level)
+        {
+            const int Rolls = 200000;
+            const int Tiers = (int)WeaponMaterialTypes.Daedric + 1;
+            int leather = 0, chain = 0;
+            int[] plate = new int[Tiers];
+            System.Func<int, WeaponMaterialTypes> saved = Formulas.FormulaHelper.DoomerfallMaterialRoll;
+            UnityEngine.Random.State state = UnityEngine.Random.state;
+            try
+            {
+                Formulas.FormulaHelper.DoomerfallMaterialRoll = DoomerfallDrops.RollMaterial;
+                UnityEngine.Random.InitState(4242 + level);
+                for (int i = 0; i < Rolls; i++)
+                {
+                    ArmorMaterialTypes m = Formulas.FormulaHelper.RandomArmorMaterial(level);
+                    if (m == ArmorMaterialTypes.Leather) leather++;
+                    else if (m == ArmorMaterialTypes.Chain || m == ArmorMaterialTypes.Chain2) chain++;
+                    else plate[(int)m - (int)ArmorMaterialTypes.Iron]++;
+                }
+            }
+            finally
+            {
+                Formulas.FormulaHelper.DoomerfallMaterialRoll = saved;
+                UnityEngine.Random.state = state;
+            }
+            double[] p = Approved(level);
+            double worst = 0;
+            StringBuilder row = new StringBuilder();
+            for (int t = 0; t < Tiers; t++)
+            {
+                int count = t == 0 ? plate[0] + leather + chain : plate[t];
+                worst = Math.Max(worst, Math.Abs(Z(count, Rolls, p[t])));
+                row.AppendFormat(" {0} {1:F2}%/{2:F2}%", (WeaponMaterialTypes)t, 100.0 * count / Rolls, 100 * p[t]);
+            }
+            int ironSlot = plate[0] + leather + chain;
+            double leatherShare = (double)leather / ironSlot, chainShare = (double)chain / ironSlot;
+            bool pass = worst < 4 && Math.Abs(leatherShare - DoomerfallDrops.LeatherShareOfIron) < 0.01 && Math.Abs(chainShare - DoomerfallDrops.ChainShareOfIron) < 0.01;
+            Log(string.Format("{0} armor materials at area level {1}, {2} rolls: measured/approved by tier (Iron's slot = leather + chain + Iron plate):{3}; max |z| {4:F2}; of Iron's slot leather {5:P1}, chain {6:P1}, Iron plate {7:P1}; overall leather {8:P2}, chain {9:P2}, Steel and up {10:P2} (approved {11:P2})",
+                pass ? "PASS" : "FAIL", level, Rolls, row, worst, leatherShare, chainShare, (double)plate[0] / ironSlot,
+                (double)leather / Rolls, (double)chain / Rolls, 1 - (double)ironSlot / Rolls, 1 - p[0]));
+        }
+
+        static double Z(int count, int n, double p)
+        {
+            return p <= 0 || p >= 1 ? (count == 0 ? 0 : double.PositiveInfinity) : (count - n * p) / Math.Sqrt(n * p * (1 - p));
+        }
+
+        // The approved material odds (DoomerfallDrops.RollMaterial) as shares per tier, Iron to Daedric.
+        static double[] Approved(int level)
+        {
+            const int Tiers = (int)WeaponMaterialTypes.Daedric + 1;
+            double daedric = DoomerfallDrops.DaedricChance(level), falloff = DoomerfallDrops.TierFalloff(level), total = 0, w = 1;
+            double[] p = new double[Tiers];
+            for (int t = 0; t < Tiers - 1; t++, w *= falloff) { p[t] = w; total += w; }
+            for (int t = 0; t < Tiers - 1; t++) p[t] = (1 - daedric) * p[t] / total;
+            p[Tiers - 1] = daedric;
+            return p;
+        }
+
+        /// <summary>180 days at one armorer: stocked goods never exceed the target, leather and chain are on the shelves
+        /// on top of it, and they are left out of DoomerfallShopLedger.Stocked.</summary>
+        void LeatherChainStock(int level, int quality, int count, int day0)
+        {
+            const int Days = 180, WarmUp = 30;
+            DoomerfallShopLots.ExceptionsEnabled = false;
+            DaggerfallLoot[] shelves = MakeShelves(count);
+            int target = DoomerfallShopLedger.StockTarget(level), cap = count * ((target + count - 1) / count);
+            int location = 7300 + level * 10 + count, max = 0, flavorDays = 0, flavorMax = 0, miscounted = 0;
+            long flavorSum = 0, stockedSum = 0, armorSum = 0;
+            PlayerGPS.DiscoveredBuilding armorer = new PlayerGPS.DiscoveredBuilding { buildingType = DFLocation.BuildingTypes.Armorer, quality = quality, buildingKey = BuildingKey };
+            for (int d = 1; d <= Days; d++)
+            {
+                using (new WorldLevel.Scope(level))
+                    for (int i = 0; i < shelves.Length; i++)
+                        DoomerfallShopLedger.Restock(shelves[i], armorer, location, i, shelves.Length, day0 + d, level);
+                if (d <= WarmUp)
+                    continue;
+                int stocked = 0, flavor = 0, armor = 0;
+                foreach (DaggerfallLoot s in shelves)
+                {
+                    stocked += DoomerfallShopLedger.Stocked(s.Items);
+                    for (int i = 0; i < s.Items.Count; i++)
+                    {
+                        DaggerfallUnityItem item = s.Items.GetItem(i);
+                        if (item.ItemGroup == ItemGroups.Armor) armor++;
+                        if (DoomerfallDrops.IsLeatherOrChain(item))
+                        {
+                            flavor++;
+                            if (DoomerfallShopLedger.CountsAgainstStock(item)) miscounted++;
+                        }
+                    }
+                }
+                max = Mathf.Max(max, stocked);
+                stockedSum += stocked; flavorSum += flavor; armorSum += armor;
+                flavorMax = Mathf.Max(flavorMax, flavor);
+                if (flavor > 0) flavorDays++;
+            }
+            Free(shelves);
+            DoomerfallShopLots.ExceptionsEnabled = true;
+            int n = Days - WarmUp;
+            bool pass = max <= cap && flavorDays > 0 && miscounted == 0;
+            Log(string.Format("{0} leather and chain outside the stock limit: armorer level {1}, quality {2}, {3} shelves, target {4} (cap {5}): stocked goods max {6}, mean {7:F1}; leather and chain on top, mean {8:F1}, max {9}, on {10} of {11} days; armor pieces on the shelves mean {12:F1}",
+                pass ? "PASS" : "FAIL", level, quality, count, target, cap, max, (double)stockedSum / n, (double)flavorSum / n, flavorMax, flavorDays, n, (double)armorSum / n));
         }
 
         /// <summary>Replays DoomerfallShopLedger's sell-off for one day (same seed, same roll order) without touching the shelf.</summary>

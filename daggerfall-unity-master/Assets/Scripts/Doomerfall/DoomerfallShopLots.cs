@@ -146,7 +146,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         if (lot.items.Count > 0)
                             lot.detail = lot.items.Count + " Doom gun" + (lot.items.Count > 1 ? "s" : "");
                     }
-                    while (lot.items.Count < room && classicNext < classic.Count)
+                    while (Counted(lot.items) < room && classicNext < classic.Count)
                         lot.items.Add(classic[classicNext++]);
                     Shuffle(lot.items);
                 }
@@ -163,16 +163,29 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             // An ordinary lot arrives only when its core fits; items past the room are dropped. An exception shipment
             // arrives whole up to its core even on a full shelf (a rare, visible break; sell-off brings it back down).
+            // Leather and chain armor sit outside the stock limit (DoomerfallShopLedger.CountsAgainstStock): they ride
+            // along with a lot that arrives and never take its room.
             lot.items.RemoveAll(DoomerfallShields.Banned);   // no shields in a bridge session (DoomerfallShields)
-            if (lot.items.Count == 0 || (!lot.exception && (room <= 0 || room < Mathf.Min(lot.core, lot.items.Count))))
+            int counted = Counted(lot.items);
+            if (lot.items.Count == 0 || (!lot.exception && (room <= 0 || room < Mathf.Min(lot.core, counted))))
                 return 0;
-            int n = Mathf.Min(lot.items.Count, Mathf.Max(room, lot.core));
-            lot.items.RemoveRange(n, lot.items.Count - n);
+            int limit = Mathf.Max(room, lot.core), n = 0;
+            lot.items.RemoveAll(item => DoomerfallShopLedger.CountsAgainstStock(item) && ++n > limit);
+            n = Mathf.Min(n, limit);
             foreach (DaggerfallUnityItem item in lot.items)
                 shelf.AddItem(item, ItemCollection.AddPosition.Back, true);
-            lot.added = n; lot.day = day; lot.shelf = shelfIndex; lot.shop = building.buildingType;
+            lot.added = lot.items.Count; lot.day = day; lot.shelf = shelfIndex; lot.shop = building.buildingType;
             summary.AppendFormat(" {0}{1}({2}{3})", lot.exception ? "EXCEPTION " : "", lot.template, n, lot.detail.Length > 0 ? ", " + lot.detail : "");
             if (Observer != null) Observer(lot);
+            return n;
+        }
+
+        static int Counted(List<DaggerfallUnityItem> items)
+        {
+            int n = 0;
+            foreach (DaggerfallUnityItem item in items)
+                if (DoomerfallShopLedger.CountsAgainstStock(item))
+                    n++;
             return n;
         }
 

@@ -607,7 +607,8 @@ void PublishAreaLevel()
 		// it asks by 8-tile cell (3000000 + cell), since each town on the map has its own level.
 		uint32_t cell;
 		const bool town = currentContext == DFB_WORLD_EXTERIOR && DD_BridgeTownCell(cell);
-		const uint32_t key = town ? 3000000u + cell : !DD_BridgeMapPixel(x, y) ? 2000000u
+		// Inside a building it always asks key 2000000: the building's own level applies there, not the pixel's.
+		const uint32_t key = town ? 3000000u + cell : (currentContext == DFB_WORLD_INTERIOR || !DD_BridgeMapPixel(x, y)) ? 2000000u
 			: uint32_t(y * 1000 + x) + (currentContext == DFB_WORLD_DUNGEON ? 1000000u : 0u);
 		auto known = areaLevels.find(key);
 		if (known != areaLevels.end()) level = known->second;
