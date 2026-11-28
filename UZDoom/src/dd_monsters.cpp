@@ -443,8 +443,8 @@ void SpawnPass(FLevelLocals *Level, const std::vector<Placement> &list, const st
 		DD_DebugPrintf("DDENC spawned %d stock leaders of %d placements\n", spawned, int(list.size()));
 		return;
 	}
-	int spawned = 0, leaders = 0, skippedDead = 0, skippedPresent = 0, stuck = 0, stuckLeaders = 0, warSide[2] = { 0, 0 }, warStance[2] = { 0, 0 };
-	for (const DDEncMookOut &m : mooks) if (m.side >= 0) warStance[m.side & 1] = m.stance;
+	int spawned = 0, leaders = 0, skippedDead = 0, skippedPresent = 0, stuck = 0, stuckLeaders = 0, warSide[2] = { 0, 0 }, warStance[2] = { 0, 0 }, localWar[2] = { 0, 0 };
+	for (const DDEncMookOut &m : mooks) if (m.side >= 0 && !(m.stance >> 4)) warStance[m.side & 1] = m.stance;	// stance >> 4: a local war room
 	std::vector<std::pair<AActor *, bool>> fresh;
 	for (const DDEncMookOut &m : mooks)
 	{
@@ -455,7 +455,7 @@ void SpawnPass(FLevelLocals *Level, const std::vector<Placement> &list, const st
 		AActor *mo = SpawnMook(Level, m.cls, m.id, m.pos, false, m.side, m.stance);
 		if (!mo) continue;
 		spawned++;
-		if (m.side >= 0) warSide[m.side & 1]++;
+		if (m.side >= 0) ((m.stance >> 4) ? localWar : warSide)[m.side & 1]++;
 		leaders += m.member == 0;
 		fresh.push_back({ mo, m.member == 0 });
 		if (m.member == 0)
@@ -469,6 +469,8 @@ void SpawnPass(FLevelLocals *Level, const std::vector<Placement> &list, const st
 		spawned, leaders, int(mooks.size()), int(list.size()), skippedDead, skippedPresent, stuck, stuckLeaders, ms, FStringf(", %s", what).GetChars());
 	if (warSide[0] + warSide[1])
 		DD_DebugPrintf("DDWAR civil war: army A %d mooks stance %d, army B %d mooks stance %d\n", warSide[0], warStance[0], warSide[1], warStance[1]);
+	if (localWar[0] + localWar[1])
+		DD_DebugPrintf("DDWAR local war rooms: half A %d mooks, half B %d mooks, asleep until noticed\n", localWar[0], localWar[1]);
 }
 
 // A dungeon arrival's plan and spawn can block the main thread for seconds (a level-30 Privateer's Hold: about 1.9 s).

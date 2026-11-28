@@ -640,11 +640,11 @@ bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::v
 	{
 		State &s = pl.st[i];
 		cells += s.search.order.size();
-		// -1 in a united dungeon; else side | stance << 4 (EncounterLeaders.zs Faction).
-		const int faction = fFaction ? pl.CallInt(fFaction, int(i), 0, 2) : -1;
 		for (size_t m = 0; m < s.mooks.size(); m++)
 		{
 			if (int(m) >= s.placed || s.spot[m] < 0) { unplaced++; continue; }
+			// -1 in a united dungeon; else side | stance << 4, with a local war room's key above the stance (EncounterLeaders.zs Faction).
+			const int faction = fFaction ? pl.CallInt(fFaction, int(i), s.mooks[m].member) : -1;
 			out.push_back({ s.mooks[m].id, s.mooks[m].cls, s.pos[m], int(i), int(m), faction < 0 ? -1 : (faction & 15), faction < 0 ? 0 : (faction >> 4) });
 			placedCost += s.mooks[m].cost;
 			mix(int64_t(s.mooks[m].id));

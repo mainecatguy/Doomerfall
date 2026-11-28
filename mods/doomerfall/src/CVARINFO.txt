@@ -16,6 +16,8 @@ server noarchive bool dd_encounter_plantest = false;
 server noarchive bool dd_encounter_budgettest = false;
 // Test hook: 100 against 100 Civil War (zscript/CivilWarTest.zs); the value is army A's stance * 10 + army B's.
 server noarchive int dd_civilwar_test = 0;
+// Test hook: a local war room behind a door (zscript/LocalWarTest.zs, tools/encounter_placer/localwar_test.py).
+server noarchive bool dd_localwar_test = false;
 // Test hook: report the weapon category of sample guns (zscript/DoomerfallWeaponCategoryTest.zs).
 server noarchive bool dd_weaponcat_test = false;
 // Test hook: list the guns Doomerfall tags as rifles (zscript/DoomerfallRifleTagTest.zs).

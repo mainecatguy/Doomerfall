@@ -165,6 +165,7 @@ extend class DoomerfallEncounterPlanner
 			if (b != result.bosses.Size()) result.bosses.Delete(b);
 			p.role = "start";
 			p.surprise = "";
+			if (p.side == 2) p.side = 0;   // no local war in the start room
 			p.squad = -1;
 			p.squad2 = -1;
 			p.spent = 0;
@@ -225,12 +226,12 @@ extend class DoomerfallEncounterPlanner
 			for (int i = 0; i < result.placements.Size(); i++)
 			{
 				let p = result.placements[i];
-				let c = CheapestPool(req.placements[i], result.civilWar);
+				let c = CheapestPool(req.placements[i], result.civilWar || p.side == 2);
 				if (i != skip && c && p.reserve - Cost(c) > gain) { gain = p.reserve - Cost(c); worst = i; }
 			}
 			if (worst < 0) break;
 			let p = result.placements[worst];
-			p.reserveMonster = CheapestPool(req.placements[worst], result.civilWar);
+			p.reserveMonster = CheapestPool(req.placements[worst], result.civilWar || p.side == 2);
 			p.reserve = Cost(p.reserveMonster);
 			result.reservePoints -= gain;
 		}
@@ -552,7 +553,48 @@ extend class DoomerfallEncounterPlanner
 		p.role = "surprise";
 		p.surprise = kinds[r.Next(kinds.Size())];
 		if (p.surprise == "sleepinghorde") { w = 1000 * int(data.Value("split_giant_min", 5)); p.awake = false; p.ambush = false; }
-		if (p.surprise == "localwar") p.side = 2;
+		if (p.surprise == "localwar") LocalWarReserve(p);
+	}
+
+	// A local war room is rigged like a Civil War room (owner, 2026-11-27), so it holds only Civil War safe monsters:
+	// its reserve becomes the cheapest safe army monster that fits, else the cheapest safe pool monster.
+	private void LocalWarReserve(DoomerfallPlannedPlacement p)
+	{
+		p.side = 2;
+		if (!p.reserveMonster || p.reserveMonster.civilWarSafe) return;
+		let at = req.placements[p.index];
+		DoomerfallMonster m = null;
+		for (int i = 0; i < result.a.entries.Size(); i++)
+		{
+			let e = result.a.entries[i].m;
+			if (e.civilWarSafe && Fits(e, at) && (!m || Cost(e) < Cost(m))) m = e;
+		}
+		if (!m) m = CheapestPool(at, true);
+		if (!m) return;
+		result.reservePoints += Cost(m) - p.reserve;
+		p.reserveMonster = m;
+		p.reserve = Cost(m);
+		if (result.reservePoints > result.poolPoints) ShrinkReserve(result.poolPoints, -1);
+	}
+
+	// The local war room's army half: the chosen squad's Civil War safe members, else the safe pool monsters of the
+	// army's kinds. A new squad (note "localwar") so ordinary rooms never reuse it.
+	private int SafeSquad(int from)
+	{
+		let src = result.squads[from];
+		let s = new("DoomerfallSquad");
+		s.side = 0;
+		s.note = "localwar";
+		for (int i = 0; i < src.members.Size(); i++)
+			if (src.members[i].civilWarSafe) { s.members.Push(src.members[i]); s.weights.Push(src.weights[i]); }
+		if (!s.members.Size())
+			for (int i = 0; i < pool.monsters.Size(); i++)
+			{
+				let m = pool.monsters[i];
+				if (Usable(m, true) && !m.capped && KindInArmy(result.a, m.kind)) { s.members.Push(m); s.weights.Push(1); }
+			}
+		result.squads.Push(s);
+		return result.squads.Size() - 1;
 	}
 
 	// ---- Filling placements with squads (6.5, section 7) ----
@@ -590,7 +632,7 @@ extend class DoomerfallEncounterPlanner
 		for (int i = result.placements.Size() - 1; i >= 0 && carry > 0; i--)
 		{
 			let p = result.placements[i];
-			let c = CheapestPool(req.placements[i], result.civilWar || p.side == 1);
+			let c = CheapestPool(req.placements[i], result.civilWar || p.side != 0);
 			if (!c) break;
 			while (carry >= Cost(c) && p.nextMember < MOOK_MAX_MEMBERS) { AddMook(p, c); carry -= Cost(c); }
 		}
@@ -647,13 +689,14 @@ extend class DoomerfallEncounterPlanner
 		return pick;
 	}
 
-	private int NewSquad(int side, String note, DoomerfallEncounterRng r)
+	// safe: Civil War safe monsters only (a local war room's second half), with no fallback to the army's anchor.
+	private int NewSquad(int side, String note, DoomerfallEncounterRng r, bool safe = false)
 	{
 		let s = new("DoomerfallSquad");
 		s.side = side;
 		s.note = note;
 		let army = Side(side);
-		bool civil = result.civilWar;
+		bool civil = result.civilWar || safe;
 		if (note == "")
 		{
 			// 1 to 3 army monsters by share, with weights 1 to 4.
@@ -698,7 +741,7 @@ extend class DoomerfallEncounterPlanner
 					{ s.members.Push(pool.monsters[i]); s.weights.Push(pool.monsters[i] == pool.monsters[pick] ? 3 : 1); }
 			}
 		}
-		if (!s.members.Size())
+		if (!s.members.Size() && !safe)
 		{
 			// Nothing matched the surprise: fall back to the army's anchor.
 			s.members.Push(army.entries[0].m);
@@ -730,9 +773,11 @@ extend class DoomerfallEncounterPlanner
 			if (p.surprise == "localwar")
 			{
 				// Half from the army's squad, half from a squad of another army.
+				// Civil War safe monsters only (LocalWarReserve).
 				p.squad = ChooseSquad(0, sq);
 				result.squads[p.squad].uses++;
-				p.squad2 = NewSquad(0, "wrongarmy", sq);
+				p.squad = SafeSquad(p.squad);
+				p.squad2 = NewSquad(0, "wrongarmy", sq, true);
 				int half = remaining / 2;
 				int left = BuySquad(p, result.squads[p.squad], half, maxCount, fr, true);
 				return BuySquad(p, result.squads[p.squad2], remaining - half + left, maxCount, fr, false);
@@ -878,10 +923,61 @@ extend class DoomerfallEncounterPlanner
 		p.spent = 0;
 		me.AddMook(p, leader);
 		int remaining = budget - p.spent;
-		// Greedy: the dearest affordable candidate whose cost leaves room for the rest within the count.
-		while (p.nextMember < maxCount && remaining > 0)
+		if (p.side == 2) remaining = me.PromoteWar(p, budget, maxCount, at);
+		else remaining = me.Greedy(p, cand, remaining, maxCount - p.nextMember);
+		plan.spentPoints += p.spent - budget;
+		return remaining;
+	}
+
+	// A local war room's Promote keeps both halves: half the points and count go to the half the leader is not in
+	// (safe monsters of the second squad's kinds, or of the army's), the rest to the leader's half, and the two are
+	// interleaved behind the leader so a later Drop takes from both. Halves are told apart by kind, as Faction does.
+	private int PromoteWar(DoomerfallPlannedPlacement p, int budget, int maxCount, DoomerfallEncounterPlacement at)
+	{
+		let s2 = p.squad2 >= 0 ? result.squads[p.squad2] : null;
+		bool leaderA = KindInArmy(result.a, p.mooks[0].m.kind);
+		Array<DoomerfallMonster> same, other;
+		for (int i = 0; i < pool.monsters.Size(); i++)
 		{
-			int slots = maxCount - p.nextMember;
+			let m = pool.monsters[i];
+			if (!Usable(m, true) || m.capped || !Fits(m, at)) continue;
+			bool inA = KindInArmy(result.a, m.kind);
+			if (!inA && !(s2 && SquadHasKind(s2, m.kind))) continue;
+			if (inA == leaderA) same.Push(m); else other.Push(m);
+		}
+		int slots = maxCount - 1;
+		int otherSlots = (slots + 1) / 2;
+		int left = Greedy(p, other, budget / 2, otherSlots);
+		int split = p.mooks.Size();
+		left = Greedy(p, same, budget - budget / 2 - p.mooks[0].cost + left, slots - (split - 1));
+		// Interleave: leader, other, same, other, same ...
+		Array<DoomerfallPlannedMook> o, s;
+		for (int i = 1; i < p.mooks.Size(); i++) { if (i < split) o.Push(p.mooks[i]); else s.Push(p.mooks[i]); }
+		let leader = p.mooks[0];
+		p.mooks.Clear();
+		p.mooks.Push(leader);
+		for (int i = 0; i < max(o.Size(), s.Size()); i++)
+		{
+			if (i < o.Size()) p.mooks.Push(o[i]);
+			if (i < s.Size()) p.mooks.Push(s[i]);
+		}
+		Renumber(result, p.index);
+		return left;
+	}
+
+	static bool SquadHasKind(DoomerfallSquad s, int kind)
+	{
+		for (int i = 0; i < s.members.Size(); i++) if (s.members[i].kind == kind) return true;
+		return false;
+	}
+
+	// Greedy: the dearest affordable candidate whose cost leaves room for the rest within the count.
+	private int Greedy(DoomerfallPlannedPlacement p, Array<DoomerfallMonster> cand, int remaining, int count)
+	{
+		int added = 0;
+		while (added < count && p.nextMember < MOOK_MAX_MEMBERS && remaining > 0)
+		{
+			int slots = count - added;
 			int target = (remaining + slots - 1) / slots;   // average cost needed per remaining slot
 			DoomerfallMonster best = null;
 			for (int i = 0; i < cand.Size(); i++)
@@ -895,10 +991,10 @@ extend class DoomerfallEncounterPlanner
 				if ((reach && !breach) || (reach && breach && c < bc) || (!reach && !breach && c > bc)) best = cand[i];
 			}
 			if (!best) break;
-			me.AddMook(p, best);
+			AddMook(p, best);
 			remaining -= Cost(best);
+			added++;
 		}
-		plan.spentPoints += p.spent - budget;
 		return remaining;
 	}
 
@@ -925,7 +1021,7 @@ extend class DoomerfallEncounterPlanner
 		DoomerfallSquad s = p.squad >= 0 ? plan.squads[p.squad] : null;
 		int left = points;
 		if (s) left = me.BuySquad(p, s, points, MOOK_MAX_MEMBERS, r, false);
-		let c = me.CheapestPool(plan.request.placements[best], plan.civilWar);
+		let c = me.CheapestPool(plan.request.placements[best], plan.civilWar || p.side == 2);
 		while (c && left >= Cost(c) && p.nextMember < MOOK_MAX_MEMBERS) { me.AddMook(p, c); left -= Cost(c); }
 		plan.spentPoints += p.spent - before;
 		plan.leftoverPoints += left;
@@ -967,7 +1063,7 @@ extend class DoomerfallEncounterPlanner
 		if (!me || placement < 0 || placement >= plan.placements.Size()) return 0;
 		let p = plan.placements[placement];
 		if (p.mooks.Size() >= MOOK_MAX_MEMBERS) return 0;
-		let c = me.CheapestPool(plan.request.placements[placement], plan.civilWar || p.side == 1);
+		let c = me.CheapestPool(plan.request.placements[placement], plan.civilWar || p.side != 0);
 		if (!c) return 0;
 		let k = new("DoomerfallPlannedMook");
 		k.m = c;
