@@ -287,7 +287,7 @@ static partial class Program
                         var at = ToDoom(new V3(obj.XPos, -obj.YPos, obj.ZPos) + offset);
                         ulong placement = EnemyRoster.Hash(currentMapId, dungeonBlock.BlockName, dungeonBlock.X, dungeonBlock.Z,
                             obj.XPos, obj.YPos, obj.ZPos, f.TextureRecord, f.FactionOrMobileId);
-                        enemyPlacements.Add(new EnemyPlacement(at.X, at.Y, at.Z, placement, f.TextureRecord, f.FactionOrMobileId));
+                        enemyPlacements.Add(new EnemyPlacement(at.X, at.Y, at.Z, placement, EnemyRoster.MarkerRecord(f.TextureRecord, f.Action, f.Flags), f.FactionOrMobileId));
                     }
                     // Treasure (random treasure 199:19 and fixed treasure flats) marks where bosses guard loot.
                     if (obj.Type == DFBlock.RdbResourceTypes.Flat

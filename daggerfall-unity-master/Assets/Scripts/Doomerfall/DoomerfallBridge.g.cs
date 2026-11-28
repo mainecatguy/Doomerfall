@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x063e698129fba6ebUL;
+        public const ulong SchemaHash = 0x231162dcbe209ae3UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -168,6 +168,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_GUARD_SPAWN = 160;  // DF to UZ; payload: dfb_guard_spawn
         public const ushort KIND_GUARD_DEATH = 161;  // UZ to DF; that guard's Doom bot died; payload: dfb_guard_death
         public const uint GUARD_TAG = 4;
+        public const ushort KIND_PASSIVE_GUARD = 162;  // UZ to DF; the player provoked the passive guards, or killed one; payload: dfb_passive_guard
+        public const uint PASSIVE_PROVOKED = 1;  // dfb_passive_guard.what: the player hurt a passive guard bot, and they all turned hostile
+        public const uint PASSIVE_KILLED = 2;  // dfb_passive_guard.what: the player killed this passive guard bot
         public const uint NPC_TAG = 6;
         public const uint NPC_TAG_SHIFT = 61;
         public const uint TOWNSPERSON_TAG = 7;
@@ -387,8 +390,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint TOWNSFOLK_INTERIOR = 1;
 
         // Native size of every generated struct, for the attach check.
-        public static readonly Type[] StructTypes = { typeof(DfbFaces), typeof(DfbFace), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };
-        public static readonly int[] StructSizes = { 8, 16, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 24, 16, 32, 32, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 8, 40, 24, 16, 40, 32, 8, 16, 256, 256, 56 };
+        public static readonly Type[] StructTypes = { typeof(DfbFaces), typeof(DfbFace), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbPassiveGuard), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };
+        public static readonly int[] StructSizes = { 8, 16, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 24, 16, 32, 32, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 8, 16, 40, 24, 16, 40, 32, 8, 16, 256, 256, 56 };
     }
 
     static class DfbBytes
@@ -505,6 +508,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(16)] public DfbCorpsePlace corpsePlace;  // CORPSE_PLACE
         [FieldOffset(16)] public DfbGuardSpawn guardSpawn;  // GUARD_SPAWN
         [FieldOffset(16)] public DfbGuardDeath guardDeath;  // GUARD_DEATH
+        [FieldOffset(16)] public DfbPassiveGuard passiveGuard;  // PASSIVE_GUARD
         [FieldOffset(16)] public DfbPlace place;  // PLACE_BEGIN, PLACE_END, PLACE_REQUEST
         [FieldOffset(16)] public DfbPlaceName placeName;  // PLACE_NAME
         [FieldOffset(16)] public DfbPlaceFact placeFact;  // PLACE_FACT
@@ -1319,6 +1323,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     struct DfbGuardDeath
     {
         [FieldOffset(0)] public ulong id;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 16)]
+    struct DfbPassiveGuard
+    {
+        [FieldOffset(0)] public ulong id;
+        [FieldOffset(8)] public uint what;  // DFB_PASSIVE_*
+        [FieldOffset(12)] public uint mobileType;  // the marker's Daggerfall MobileTypes
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 40)]

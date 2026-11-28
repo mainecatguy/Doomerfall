@@ -479,6 +479,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     case Dfb.KIND_GUARD_DEATH:
                         guards.OnDeath(ev.guardDeath.id);
                         break;
+                    case Dfb.KIND_PASSIVE_GUARD:
+                        DoomerfallPassiveGuards.OnEvent(this, ref ev.passiveGuard);
+                        break;
                     case Dfb.KIND_TOWNSFOLK_REQUEST:
                         townspeople.OnRequest();
                         break;

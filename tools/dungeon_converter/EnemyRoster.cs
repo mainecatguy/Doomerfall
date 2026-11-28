@@ -10,10 +10,21 @@ static class EnemyRoster
     //   arg0  MarkerMagic, so Doom can tell encounter markers from other map spots;
     //   arg1  placement hash bits 32 to 48 (the 49 bits a monster id keeps);
     //   arg2  placement hash bits 0 to 31, as a signed int;
-    //   arg3  the Daggerfall record type: 15 random enemy, 16 fixed enemy;
+    //   arg3  the Daggerfall record type: 15 random enemy, 16 fixed enemy; a passive fixed enemy (Action 99, which
+    //         RDBLayout.AddEnemy reads as MobileReactions.Passive) adds PassiveFlag and its gender flag (Female/MaleFlag);
     //   arg4  the record's FactionOrMobileId: the fixed enemy's MobileTypes, or the random enemy's data.
     public const int MarkerMagic = 7365;
     public const int MarkerType = 9001;
+    public const int PassiveFlag = 0x100, FemaleFlag = 0x200, MaleFlag = 0x400; // dd_monsters.cpp reads these
+
+    // arg3 for a placement: its record, plus the passive and gender flags of a passive fixed enemy. The placement hash
+    // still uses the bare record, so no id changes.
+    public static int MarkerRecord(int record, int action, int flags)
+    {
+        const int passive = 99, female = 1, male = 2; // DFBlock.EnemyReactionTypes.Passive, DFBlock.EnemyGenders
+        if (record != 16 || action != passive) return record;
+        return record | PassiveFlag | ((flags & female) != 0 ? FemaleFlag : 0) | ((flags & male) != 0 ? MaleFlag : 0);
+    }
 
     // FNV-1a over the placement's own numbers. Not the converter's grid or scale, so it survives conversion changes.
     // DoomerfallMonsters.PlacementHash in Daggerfall Unity must compute the same value.

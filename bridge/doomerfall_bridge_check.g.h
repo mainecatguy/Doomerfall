@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0x063e698129fba6ebULL
+#define DFB_SCHEMA_HASH 0x231162dcbe209ae3ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -168,6 +168,9 @@ static_assert((DFB_KIND_CORPSE_PLACE) == (70), DFB_STALE);
 static_assert((DFB_KIND_GUARD_SPAWN) == (160), DFB_STALE);
 static_assert((DFB_KIND_GUARD_DEATH) == (161), DFB_STALE);
 static_assert((DFB_GUARD_TAG) == (4u), DFB_STALE);
+static_assert((DFB_KIND_PASSIVE_GUARD) == (162), DFB_STALE);
+static_assert((DFB_PASSIVE_PROVOKED) == (1u), DFB_STALE);
+static_assert((DFB_PASSIVE_KILLED) == (2u), DFB_STALE);
 static_assert((DFB_NPC_TAG) == (6u), DFB_STALE);
 static_assert((DFB_NPC_TAG_SHIFT) == (61u), DFB_STALE);
 static_assert((DFB_TOWNSPERSON_TAG) == (7u), DFB_STALE);
@@ -991,6 +994,14 @@ static_assert(std::is_same<decltype(dfb_guard_spawn::pad), uint16_t>::value, DFB
 static_assert(sizeof(dfb_guard_death) == 8, DFB_STALE);
 static_assert(offsetof(dfb_guard_death, id) == 0, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_guard_death::id), uint64_t>::value, DFB_STALE);
+
+static_assert(sizeof(dfb_passive_guard) == 16, DFB_STALE);
+static_assert(offsetof(dfb_passive_guard, id) == 0, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_passive_guard::id), uint64_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_passive_guard, what) == 8, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_passive_guard::what), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_passive_guard, mobile_type) == 12, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_passive_guard::mobile_type), uint32_t>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_surface_frame) == 40, DFB_STALE);
 static_assert(offsetof(dfb_surface_frame, width) == 0, DFB_STALE);

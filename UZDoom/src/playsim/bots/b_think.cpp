@@ -49,7 +49,7 @@ void DBot::Think ()
 	if (enemy && enemy->health <= 0)
 		enemy = nullptr;
 
-	if (player->mo->health > 0) //Still alive
+	if (player->mo->health > 0 && !DD_PassiveGuardHolds(player->mo)) //Still alive [Doomerfall] a passive guard holds its post
 	{
 		if ((teamplay || !deathmatch) && !DD_IsGuardBot(player->mo)) // [Doomerfall] guards follow no one
 			mate = Choose_Mate ();
@@ -60,6 +60,7 @@ void DBot::Think ()
 
 		Set_enemy ();
 		ThinkForMove (cmd);
+		DD_PassiveGuardJump(player->mo, cmd->buttons); // [Doomerfall]
 		TurnToAng ();
 
 		cmd->yaw = (short)((actor->Angles.Yaw - oldyaw).Degrees() * (65536 / 360.f));

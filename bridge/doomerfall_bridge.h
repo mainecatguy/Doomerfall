@@ -271,6 +271,11 @@ extern "C" {
 #define DFB_KIND_GUARD_SPAWN   160  /* DF to UZ; payload: dfb_guard_spawn */
 #define DFB_KIND_GUARD_DEATH   161  /* UZ to DF; that guard's Doom bot died; payload: dfb_guard_death */
 #define DFB_GUARD_TAG           4u
+/* Passive guard bots (dd_guards.cpp): each passive fixed enemy (Action 99) is a Doom bot that holds its post until the
+   player hurts it or another passive bot. Its id is the placement's monster id, and its death is a DFB_KIND_MONSTER_DEATH. */
+#define DFB_KIND_PASSIVE_GUARD 162  /* UZ to DF; the player provoked the passive guards, or killed one; payload: dfb_passive_guard */
+#define DFB_PASSIVE_PROVOKED    1u  /* dfb_passive_guard.what: the player hurt a passive guard bot, and they all turned hostile */
+#define DFB_PASSIVE_KILLED      2u  /* dfb_passive_guard.what: the player killed this passive guard bot */
 
 #define DFB_NPC_TAG             6u
 #define DFB_NPC_TAG_SHIFT       61u
@@ -1028,6 +1033,13 @@ typedef struct dfb_guard_death
 {
 	uint64_t id;
 } dfb_guard_death;
+
+typedef struct dfb_passive_guard
+{
+	uint64_t id;
+	uint32_t what;        /* DFB_PASSIVE_* */
+	uint32_t mobile_type; /* the marker's Daggerfall MobileTypes */
+} dfb_passive_guard;
 
 /* Describes one frame in the UI surface. Pixels are BGRA, top row first, width * 4 bytes per row. */
 typedef struct dfb_surface_frame
