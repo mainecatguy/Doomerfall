@@ -27,6 +27,7 @@ class RifleTravel : StaticEventHandler
 		if (second != travelled) return;
 		class<Weapon> k = "DoomerfallLightCarbine";
 		if (!mo.FindInventory(k)) { mo.GiveInventory(k, 1); mo.GiveInventory("Clip", 100); mo.GiveInventory("DoomerfallLightCarbineClip", 20); p.PendingWeapon = Weapon(mo.FindInventory(k)); }
+		else if (!(p.ReadyWeapon is k) && p.PendingWeapon == WP_NOCHANGE) p.PendingWeapon = Weapon(mo.FindInventory(k)); // the travel can hand back another gun
 
 		int at = second ? NextShot : FirstShot;
 		if (!start)

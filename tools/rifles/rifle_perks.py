@@ -8,7 +8,7 @@ then also fails unless the harness reports PASS.
 <play folder> is a paired play folder (doomerfall-launcher.exe, uzdoom/, dfu/). It is copied once to <work folder>/play,
 and doomerfall.pk3 there is built from this worktree. One launch through the launcher and quiet_run.py: UZDoom on
 DOOM.WAD E1M1 with play_drlax.bat's DRLA set and rifle_perks.zs; Daggerfall Unity with -dfsynctest. The output is
-<work folder>/play/run/log-perks.txt: the harness's RIFLET lines and the perks' own "rifles:" lines.
+<work folder>/play/run/log-perks.txt (log-travel.txt with --travel): the harness's RIFLET lines and the perks' own "rifles:" lines.
 """
 import re
 import shutil
@@ -49,9 +49,10 @@ def main():
 
     run = play / "run"
     run.mkdir(exist_ok=True)
-    con = run / "log-perks.txt"
+    log_name = "travel" if travel else "perks"
+    con = run / f"log-{log_name}.txt"
     con.unlink(missing_ok=True)
-    uz = ["-noactivate", "-config", str(run / "perks.ini"), "-savedir", str(run / "saves"), "+logfile", "perks", "-nosound",
+    uz = ["-noactivate", "-config", str(run / "perks.ini"), "-savedir", str(run / "saves"), "+logfile", log_name, "-nosound",
           "-noautoload", "-skill", "3", "-nomonsters", "+map", "E1M1", "+vid_fullscreen", "0", "+set", "dd_ruletest", "1",
           "+set", "dd_perklog", "1", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0"]
     df = ["-dfsynctest", DAGGER, "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
