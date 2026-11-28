@@ -24,11 +24,10 @@
 // Pistols (owner, 2026-11-26): stock Pistol and DRLA's pistol-token guns; no rifle is a pistol. No DRLA rifle carries
 // the pistol token (checked in GameMods/ExtractedData).
 // Rifles (owner, 2026-11-26: "all ballistic semi-automatic weapons that are not explosives, energy weapons, shotguns
-// or pistols") is skill slot 8, but no category maps to it yet. Precision (DRLA's single-shot rifle token) is not a
-// clean rifle list: the Assault Rifle Chaingun, Assault Rifle Minigun and Autocannon carry it but are Automatics by
-// the owner's rule (IsOwnerAutomatic, checked where the token would make them Precision), and the Sniper Rifle
-// lacks it. Doomerfall's own rifle tag (DoomerfallRifleTag.IsRifle) says which
-// guns are rifles; it changes no category or skill yet.
+// or pistols") is skill slot 8. It is no category: Precision (DRLA's single-shot rifle token) is not a clean rifle
+// list (the Assault Rifle Chaingun, Assault Rifle Minigun and Autocannon carry it but are Automatics by the owner's
+// rule, IsOwnerAutomatic, and the Sniper Rifle lacks it). Doomerfall's own rifle tag (DoomerfallRifleTag.IsRifle)
+// says which guns are rifles, and SkillSlotOf gives them the Rifles slot. A tagged gun has no other skill.
 // DRLA gives its tokens only while the gun is held (the gun's Select state gives them, lowering takes them), so a
 // DRLA gun that is not the held one is known by ammo only and may read as Other until it is selected.
 class DoomerfallWeaponCategory abstract
@@ -47,8 +46,11 @@ class DoomerfallWeaponCategory abstract
 	}
 
 
+	const RiflesSlot = 8; // DFB_SKILL_RIFLES
+
 	// The Daggerfall skill slot (DFCareer.Skills, DFB_SHEET_SKILLS_BASE index) for a category, or -1 when the
-	// category has no Doomerfall skill yet. Must match DFB_SKILL_* in bridge/doomerfall_bridge.h.
+	// category has no skill of its own (a rifle's comes from its tag, in SkillSlotOf). Must match DFB_SKILL_* in
+	// bridge/doomerfall_bridge.h.
 	clearscope static int SkillSlot(int category)
 	{
 		switch (category)
@@ -140,12 +142,13 @@ class DoomerfallWeaponCategory abstract
 		return Other, Other;
 	}
 
-	// The Daggerfall skill slot a weapon uses, or -1. A weapon in two skills uses whichever of the two is higher in
+	// The Daggerfall skill slot a weapon uses, or -1. A tagged rifle uses Rifles. A weapon in two skills uses whichever of the two is higher in
 	// Daggerfall's live character sheet, never both (manual.md, "Weapons that belong to two skills"); on a tie, or
 	// without Daggerfall (a Doom-only game), it uses its first category's skill. Anything that reads a weapon's skill
 	// should call this rather than SkillSlot(Of(w)).
 	clearscope static int SkillSlotOf(Weapon w)
 	{
+		if (DoomerfallRifleTag.IsRifle(w)) return RiflesSlot;
 		int first, second;
 		[first, second] = Both(w);
 		int a = SkillSlot(first), b = SkillSlot(second);

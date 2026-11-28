@@ -29,7 +29,7 @@ Endurance can go (past 100 for tough classes). A Barbarian gets +17, a Warrior +
 Your level comes from your skills, as in Daggerfall. Not every skill can be trained by use yet:
 
 - **Fighting trains the skill of the weapon you use.** Every 250 damage you deal with a weapon counts as one use of
-  its skill (Shotguns, Automatics, Explosives, Pistols, Energy Weapons, Melee, or Hand-to-Hand for your fists).
+  its skill (Shotguns, Automatics, Explosives, Pistols, Rifles, Energy Weapons, Melee, or Hand-to-Hand for your fists).
   Dodging and the magic schools do not improve from fighting yet.
 - **Climbing** counts each climb, and so do **Running** and **Backstabbing** (see below). What you do in Daggerfall's own windows counts
   as in Daggerfall, such as **Etiquette** and **Streetwise** when talking to people, **Mercantile** when buying and
