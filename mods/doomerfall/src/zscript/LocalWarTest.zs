@@ -21,9 +21,39 @@ class DoomerfallLocalWarTest : StaticEventHandler
 	override void WorldLoaded(WorldEvent e)
 	{
 		let flag = CVar.FindCVar("dd_localwar_test");
-		active = flag && flag.GetBool();
+		active = flag && flag.GetInt() == 1;
+		spawnReport = flag && flag.GetInt() == 2;
 		wakeTic = -1;
 		controlWokeTic = -1;
+	}
+
+	// Mode 2, at tic 70 (the encounter test spawns at 45 and quits at 80): each local war room's members, by half.
+	bool spawnReport;
+	private void ReportSpawned()
+	{
+		let it = ThinkerIterator.Create("DoomerfallLocalWar", Thinker.STAT_USER);
+		DoomerfallLocalWar w;
+		int rooms = 0;
+		while (w = DoomerfallLocalWar(it.Next()))
+		{
+			rooms++;
+			int n[2], bad = 0;
+			String cls = "";
+			for (int h = 0; h < 2; h++)
+			{
+				let ai = level.CreateActorIterator(h ? w.tidB : w.tidA);
+				Actor m;
+				while (m = ai.Next())
+				{
+					if (m.health <= 0 || !m.bIsMonster) continue;
+					n[h]++;
+					if (!m.bAmbush || m.TIDtoHate != 0 || m.Species != (h ? 'DoomerfallArmyB' : 'DoomerfallArmyA') || !DoomerfallLocalWar.Asleep(m)) bad++;
+					cls = cls .. (cls == "" ? "" : ",") .. (h ? "B:" : "A:") .. m.GetClassName();
+				}
+			}
+			Console.Printf("DDLWSPAWN war %d tids %d/%d half-a %d half-b %d not-asleep-or-misrigged %d awake %d members %s", w.key, w.tidA, w.tidB, n[0], n[1], bad, w.awake, cls);
+		}
+		Console.Printf("DDLWSPAWN rooms %d", rooms);
 	}
 
 	private PlayerPawn Me() { return players[consoleplayer].mo; }
@@ -111,6 +141,7 @@ class DoomerfallLocalWarTest : StaticEventHandler
 
 	override void WorldTick()
 	{
+		if (spawnReport && level.maptime == 70) ReportSpawned();
 		if (!active) return;
 		int t = level.maptime;
 		if (!spawned && t >= SPAWN_TIC) Spawn();

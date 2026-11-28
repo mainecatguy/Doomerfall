@@ -21,10 +21,12 @@ REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\localwar")
 UZ = Path(r"D:\dev\DoomDaggerfall-build\uzdoom-quiet\Release\uzdoom.exe")
 IWAD = r"D:\dev\DoomDaggerfall\GameResources\wads\DOOM2.WAD"
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
-FATAL = ("Script error", "VM execution aborted", "Unhandled exception", "Execution could not continue", "FATAL")
+FATAL = ("Script error", "while compiling","VM execution aborted", "Unhandled exception", "Execution could not continue", "FATAL")
 
 
-def make_map():
+def make_map(markers=0):
+    """markers: that many encounter markers (MapSpot, arg0 7365, as the converter writes them) on a grid in the player's
+    room, for the spawn mode."""
     REVIEW.mkdir(parents=True, exist_ok=True)
     v = [(-1024, -1024), (-1024, 0), (-64, 0), (64, 0), (1024, 0), (1024, -1024),   # 0-5 the player's room
          (-64, 64), (64, 64),                                                           # 6-7 the corridor's far end
@@ -51,13 +53,49 @@ def make_map():
     for ceil in (256, 128, 256):
         text += f'sector {{ heightfloor = 0; heightceiling = {ceil}; texturefloor = "FLAT5"; textureceiling = "CEIL3_5"; lightlevel = 200; }}\n'
     text += "thing { x = 0.0; y = -500.0; angle = 90; type = 1; skill1 = true; skill2 = true; skill3 = true; skill4 = true; skill5 = true; single = true; }\n"
-    path = REVIEW / "localwar_map.wad"
+    for i in range(markers):
+        x, y = -420 + (i % 6) * 168, 140 + (i // 6) * 120   # in the war room, behind the closed door
+        text += (f"thing {{ x = {x}.0; y = {y}.0; type = 9001; arg0 = 7365; arg1 = {1000 + i}; arg2 = {7919 * (i + 1)}; arg3 = 0; arg4 = 0; "
+                 "skill1 = true; skill2 = true; skill3 = true; skill4 = true; skill5 = true; single = true; }\n")
+    path = REVIEW / ("localwar_markers.wad" if markers else "localwar_map.wad")
     md.write_wad(path, [("MAP01", b""), ("TEXTMAP", text.encode()), ("ENDMAP", b"")])
     return path
 
 
+def spawn(exe, first, count, level):
+    """The real spawn path (dd_encounter_test.cpp, -ddenctest): plans and spawns encounters on 36 markers for dungeon
+    indexes first..first+count-1 until a plan has a local war room, then reports the rig of the spawned monsters."""
+    wad = make_map(36)
+    for index in range(first, first + count):
+        name = f"spawn{index}"
+        log = REVIEW / f"log-{name}.txt"
+        log.unlink(missing_ok=True)
+        cmd = [str(exe), "-iwad", IWAD, "-file", str(wad), str(WORKTREE / "mods" / "doomerfall" / "src"), "-noactivate", "-nosound", "-noautoload",
+               "-config", str(REVIEW / "localwar.ini"), "-skill", "3", "+logfile", name, "+vid_fullscreen", "0", "+i_pauseinbackground", "0",
+               "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "-ddenctest", str(level), "-ddenctestdungeon", str(index),
+               "HumanStronghold", "+set", "dd_localwar_test", "2", "+map", "MAP01"]
+        subprocess.call([sys.executable, QUIET, "--timeout", "40", "--cwd", str(REVIEW), "--", *cmd],
+                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        body = log.read_text(errors="replace") if log.exists() else ""
+        fatal = [k for k in FATAL if k in body]
+        war = [ln for ln in body.splitlines() if "DDWAR" in ln or "DDLWSPAWN" in ln]
+        plan = re.search(r"DDENC plan genes \S+ theme \S+ civilwar (\d)", body)
+        print(f"{name}: fatal {fatal or 'none'}, done {'DDENCTEST done' in body}, civilwar {plan.group(1) if plan else '?'}, war lines {len(war)}")
+        if fatal:
+            sys.exit(1)
+        for ln in war:
+            print(" ", ln)
+        if any("local war rooms" in ln for ln in war):
+            return
+    print("no local war room in these plans")
+
+
 def main():
     args = sys.argv[1:]
+    if args and args[0] == "spawn":
+        exe = Path(args[args.index("--exe") + 1]) if "--exe" in args else UZ
+        spawn(exe, int(args[1]), int(args[2]), int(args[3]) if len(args) > 3 and not args[3].startswith("--") else 10)
+        return
     exe = UZ
     if "--exe" in args:
         at = args.index("--exe")
