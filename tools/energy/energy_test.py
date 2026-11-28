@@ -37,7 +37,7 @@ SPEED = {"speed25": 1.15, "speed": 1.6}
 BAD = re.compile(r'Script error, "(doomerfall|entest)\.pk3|(doomerfall|entest)\.pk3:zscript\S*, line \d+|\bFatal error|VM execution aborted', re.I)
 HIT = re.compile(r"energy: hit (\S+) (direct|explosion): (\d+) -> (\d+) \(x([\d.]+)\) tic (\d+) by (\S+)")
 SPLASH = re.compile(r"energy: splash from (\S+) hit (\d+) by (\S+): (\d+) enemies within (\d+) took (\d+) \((\d+) bp each\)"
-                    r"(?: hits (\d+) gun (\S+) shot (\d+) tid (\d+))?")
+                    r"(?: hits (\d+) gun (\S+) shot (\d+) tid (\d+) tic (\d+))?")
 # energysplash 01: guns whose cone of fire is wider than 5 degrees splash 10% (DoomerfallEnergyCone); the rest 20%.
 WIDE = {"BFG9000", "RLPlasmaShotgunMkII"}
 MULTI = {"BFG9000", "RLLaserShotgun", "RLPlasmaShotgunMkII"}  # several hits on the target per shot: merged
@@ -233,8 +233,9 @@ def analyse(name, lines, checks, report):
                       from_target and all(int(s.group(4)) == 2 for s in from_target), [s.group(0) for s in from_target][:3])
             share = 1000 if c["gun"] in WIDE else 2000
             check(f"{tag}: every splash names its enemy and shot", c["splash"] and all(s.group(11) for s in c["splash"]), [s.group(0) for s in c["splash"]][:2])
-            keys = [(s.group(11), s.group(10)) for s in c["splash"]]
-            check(f"{tag}: one splash per enemy per shot", len(keys) == len(set(keys)), sorted(keys))
+            # One per enemy, shot and tic its hits landed in: a BFG ball's impact and its rays (12 tics later) are two.
+            keys = [(s.group(11), s.group(10), s.group(12)) for s in c["splash"]]
+            check(f"{tag}: one splash per enemy per shot (per tic of hits)", len(keys) == len(set(keys)), sorted(keys))
             check(f"{tag}: the gun is named and its share is {share // 100}% ({'wide' if share == 1000 else 'narrow'} cone)",
                   all(s.group(9) == c["gun"] and int(s.group(7)) == share for s in c["splash"]), [s.group(0) for s in c["splash"]][:2])
             if c["gun"] in MULTI:
