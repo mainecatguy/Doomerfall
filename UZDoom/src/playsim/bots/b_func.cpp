@@ -433,7 +433,7 @@ AActor *DBot::Find_enemy ()
 				temp = client->mo->Distance2D(player->mo);
 
 				//Too dark?
-				if (temp > DARK_DIST && !DD_IsPassiveGuardBot(player->mo) && // [Doomerfall] a provoked passive guard knows its court
+				if (temp > DARK_DIST &&
 					client->mo->Sector->lightlevel < WHATS_DARK /*&&
 					player->Powers & PW_INFRARED*/)
 					continue;

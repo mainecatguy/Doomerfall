@@ -24,12 +24,15 @@ def main():
         z.writestr("zscript.txt", 'version "4.10"\n' + (HERE / "harness.zs").read_text())
         z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "PGHarness" }\n')
     text = ENTRIES.read_text()
-    text = text.replace('text.replace("@MODE@", "route")', 'text.replace("@MODE@", "shot").replace("st.timer > 330", "st.timer > 1300")')
+    # The door harness keeps the player in god mode; harness.zs suspends it (PGNoGod) while the provoked guards shoot.
+    text = text.replace('text.replace("@MODE@", "route")', 'text.replace("@MODE@", "shot").replace("st.timer > 330", "st.timer > 1300")'
+                        r""".replace("players[0].cheats |= CF_GODMODE;", "if (!p.FindInventory(\"PGNoGod\")) players[0].cheats |= CF_GODMODE;")""")
     text = text.replace('HARNESS = Path(__file__).resolve().parents[1] / "overworld" / "door_harness.zs"',
                         f'HARNESS = Path(r"{HERE.parent / "overworld" / "door_harness.zs"}")')
     script = out / "run_entries_passive.py"
     script.write_text(text)
-    code = subprocess.call([sys.executable, str(script), "--timeout", "150", "--mod", str(harness)] + args)
+    code = subprocess.call([sys.executable, str(script), "--timeout", "150", "--mod", str(harness),
+                            "--uz-flag=+dd_debugmessages", "--uz-flag=1"] + args)	# DDGUARD lines in the console log
     for run in sorted(out.glob("run-*")):
         con = run / "log-console.txt"
         uz = run / "uz.log"

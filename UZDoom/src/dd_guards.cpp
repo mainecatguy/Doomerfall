@@ -346,7 +346,12 @@ void DD_GuardsFrame(dfb_session *session, uint32_t context, bool inSpace, int32_
 			continue;
 		}
 		if (passiveKind[i] == Provoked && Level->maptime % 35 == 0)
-			DD_DebugPrintf("DDGUARD provoked slot %d enemy %s light %d\n", i, mo->player->Bot->enemy ? mo->player->Bot->enemy->GetClass()->TypeName.GetChars() : "none", mo->Sector->lightlevel);
+		{
+			// A Cajun bot fires only with line of sight (P_CheckSight) and does not path around walls.
+			AActor *e = mo->player->Bot->enemy;
+			DD_DebugPrintf("DDGUARD provoked slot %d enemy %s sight %d dist %.0f\n", i, e ? e->GetClass()->TypeName.GetChars() : "none",
+				e ? P_CheckSight(mo, e, SF_IGNOREVISIBILITY) : 0, e ? mo->Distance2D(e) : 0.);
+		}
 		const int archive = passiveKind[i] != NotPassive ? slotArchive[i] : GuardArchive;
 		if (!DD_MobileSprite(mo, archive, RecordsFor(mo), mo->Angles.Yaw.Degrees(), camera))
 			DD_MobileSprite(mo, archive, MoveRecords, mo->Angles.Yaw.Degrees(), camera);
