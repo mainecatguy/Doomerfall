@@ -17,6 +17,9 @@
 // Doom guns come from the set Doom reports (its starter pistol, DFB_KIND_STARTER), with the tiers in
 // Resources/Doomerfall/WeaponValues.txt (DoomerfallWeaponValues), and are made by DoomerfallDoomItem.Create, so they
 // get a gun material and WeaponValues pricing. An unknown set, or no WeaponValues.txt, stocks no Doom guns.
+//
+// DRLA weapon mod packs come with the Doom guns that reach the shelf (DoomerfallWeaponMods.ForGuns, about 1 in 25) and
+// arrive as a "mods" lot on top of the delivery, after everything else, so they never take any other item's place.
 
 using System;
 using System.Collections.Generic;
@@ -113,8 +116,19 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal static string Fill(ItemCollection shelf, PlayerGPS.DiscoveredBuilding building, List<DaggerfallUnityItem> classic,
             int room, int shelfIndex, int location, int day, int level, Place place, bool deliveryDay = true)
         {
-            Load();
+            // Weapon mod packs that came with the day's Doom guns (DoomerfallWeaponMods) go on the shelf after the lots.
+            Lot mods = new Lot { template = "mods" }, exceptionMods = new Lot { template = "mods", exception = true };
             StringBuilder summary = new StringBuilder();
+            FillLots(shelf, building, classic, room, shelfIndex, location, day, level, place, deliveryDay, summary, mods, exceptionMods);
+            AddMods(shelf, mods, building, day, shelfIndex, summary);
+            AddMods(shelf, exceptionMods, building, day, shelfIndex, summary);
+            return summary.ToString();
+        }
+
+        static void FillLots(ItemCollection shelf, PlayerGPS.DiscoveredBuilding building, List<DaggerfallUnityItem> classic,
+            int room, int shelfIndex, int location, int day, int level, Place place, bool deliveryDay, StringBuilder summary, Lot mods, Lot exceptionMods)
+        {
+            Load();
             Shuffle(classic);
             int classicNext = 0;
             bool gunsRolled = false;
@@ -126,12 +140,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (lot != null)
                 {
                     room -= Add(shelf, lot, room, building, day, shelfIndex, summary);
+                    if (lot.added > 0)
+                        DoomerfallWeaponMods.ForGuns(lot.items, location, building, day, shelfIndex, 2, exceptionMods.items);
                     if (ex.Get("mode") == "window")
-                        return summary.ToString();
+                        return;
                 }
             }
             if (!deliveryDay)
-                return summary.ToString();
+                return;
             for (int n = 0; n < LotsPerDelivery && room > 0; n++)
             {
                 string template = PickTemplate(building.buildingType);
@@ -155,8 +171,27 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (lot == null)
                     continue;
                 room -= Add(shelf, lot, room, building, day, shelfIndex, summary);
+                if (lot.added > 0)   // mods come only with the guns that reached the shelf
+                    DoomerfallWeaponMods.ForGuns(lot.items, location, building, day, shelfIndex, 1, mods.items);
             }
-            return summary.ToString();
+        }
+
+        // Mod packs arrive on top of the delivery, whatever room is left: they are added to the pool and never take the
+        // place of anything (gamedesign.md, "Adding things to random pools"). They come only with guns, so they are rare.
+        static void AddMods(ItemCollection shelf, Lot lot, PlayerGPS.DiscoveredBuilding building, int day, int shelfIndex, StringBuilder summary)
+        {
+            if (lot.items.Count == 0)
+                return;
+            List<string> names = new List<string>();
+            foreach (DaggerfallUnityItem item in lot.items)
+            {
+                shelf.AddItem(item, ItemCollection.AddPosition.Back, true);
+                names.Add(((DoomerfallDoomItem)item).DoomClass);
+            }
+            lot.core = lot.added = lot.items.Count; lot.day = day; lot.shelf = shelfIndex; lot.shop = building.buildingType;
+            lot.detail = string.Join(", ", names.ToArray());
+            summary.AppendFormat(" {0}mods({1}, {2})", lot.exception ? "EXCEPTION " : "", lot.added, lot.detail);
+            if (Observer != null) Observer(lot);
         }
 
         static int Add(ItemCollection shelf, Lot lot, int room, PlayerGPS.DiscoveredBuilding building, int day, int shelfIndex, StringBuilder summary)

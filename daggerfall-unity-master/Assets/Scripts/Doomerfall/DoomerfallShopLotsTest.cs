@@ -83,6 +83,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Estates(lots);
             Bulks(lots);
             Guns(lots, day0);
+            DoomerfallWeaponModsSurvey.Run(Log, day0);
             OtherSets(day0);
             Exceptions(lots, day0);
             Log(string.Format("done in {0:F1}s", Time.realtimeSinceStartup - started));
@@ -209,13 +210,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             TierShares("DRLA", got, guns, 0);
             int top = 0;
             foreach (DaggerfallUnityItem i in lots.Where(s => s.lot.shop == DFLocation.BuildingTypes.WeaponSmith).SelectMany(s => s.lot.items))
-                if (i is DoomerfallDoomItem) { top = Math.Max(top, i.value); }
+                if (i is DoomerfallDoomItem && ((DoomerfallDoomItem)i).IsGun) { top = Math.Max(top, i.value); }
             Log(string.Format("most valuable Doom gun stocked: {0} gold", top));
-            Log("sample shelf guns (value, kg, price at quality " + Quality + "): " + string.Join(", ", lots.SelectMany(s => s.lot.items).OfType<DoomerfallDoomItem>().Take(12)
+            Log("sample shelf guns (value, kg, price at quality " + Quality + "): " + string.Join(", ", lots.SelectMany(s => s.lot.items).OfType<DoomerfallDoomItem>().Where(g => g.IsGun).Take(12)
                 .Select(g => string.Format("{0} {1}/{2} {3}, {4} kg, {5} gold", g.LongName, DoomerfallWeaponValues.Find(g.DoomClass).tier, g.Material, g.value, g.weightInKg,
                     Formulas.FormulaHelper.CalculateCost(g.value, Quality, g.ConditionPercentage))).ToArray()));
             // Shop guns come from DoomerfallDoomItem.Create: a gun material each, priced by DoomerfallWeaponValues.
-            List<DoomerfallDoomItem> stockedGuns = lots.SelectMany(s => s.lot.items).OfType<DoomerfallDoomItem>().ToList();
+            List<DoomerfallDoomItem> stockedGuns = lots.SelectMany(s => s.lot.items).OfType<DoomerfallDoomItem>().Where(g => g.IsGun).ToList(); // mod packs are Doom items too
             int priced = stockedGuns.Count(g => DoomerfallWeaponValues.Find(g.DoomClass) != null && g.value == DoomerfallWeaponValues.ValueOf(DoomerfallWeaponValues.Find(g.DoomClass), g.Material));
             Log(string.Format("{0} shop guns have gun materials and WeaponValues prices: {1} guns, {2} priced by DoomerfallWeaponValues, materials {3}",
                 stockedGuns.Count > 0 && priced == stockedGuns.Count && stockedGuns.Any(g => g.Material != WeaponMaterialTypes.Iron) ? "PASS" : "FAIL", stockedGuns.Count, priced,

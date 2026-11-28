@@ -33,6 +33,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         int goldBefore, countBefore, wealthBefore;
         string traded;
         readonly bool doomGun = Array.IndexOf(Environment.GetCommandLineArgs(), "-dfshopdoomgun") >= 0;
+        // -dfshopmod (weaponmods 01): the first Buy window buys a Power Modpack (put on the shelf if none is there), then
+        // the test Uses it from the inventory, which hands it to Doom.
+        readonly bool shopMod = Array.IndexOf(Environment.GetCommandLineArgs(), "-dfshopmod") >= 0;
         bool given;
         DaggerfallUnityItem sold;
         readonly Queue<DaggerfallConnect.DFLocation.BuildingTypes> shops = new Queue<DaggerfallConnect.DFLocation.BuildingTypes>(
@@ -103,7 +106,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 goldBefore = Player.GoldPieces;
                 wealthBefore = Player.GetGoldAmount();
                 countBefore = Player.Items.Count;
-                DaggerfallUnityItem item = mode == "Buy" ? Cheapest(Filtered(trade, "remoteItemsFiltered")) : null;
+                DaggerfallUnityItem item = mode == "Buy" ? (shopMod ? ShelfMod(trade) : Cheapest(Filtered(trade, "remoteItemsFiltered"))) : null;
                 if (mode == "Buy" && trade.MerchantItems != null) // weaponvalues 02: the shelf's Doom guns and their prices
                     for (int i = 0; i < trade.MerchantItems.Count; i++)
                         if (trade.MerchantItems.GetItem(i) is DoomerfallDoomItem)
@@ -146,6 +149,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     sold != null && Player.Items.Contains(sold), wealthBefore, Player.GetGoldAmount()));
                 traded = null;
                 trade.CloseWindow();
+                if (shopMod && mode == "Buy" && sold is DoomerfallDoomItem && Player.Items.Contains(sold))
+                {
+                    Log(string.Format("using the bought \"{0}\" ({1}, value {2}, {3} kg)", sold.LongName, ((DoomerfallDoomItem)sold).DoomClass, sold.value, sold.weightInKg));
+                    DoomerfallDoomItems.Use((DoomerfallDoomItem)sold);
+                }
                 if (doomGun && mode == "Sell" && shops.Count > 0)
                 {
                     retypeTo = shops.Dequeue();
@@ -252,6 +260,37 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Log(string.Format("gave \"{0}\" ({1}, {2}): value {3}, {4} kg, shop price {5} at quality {6}", gun.ItemName, cls, gun.Material, gun.value, gun.weightInKg,
                     FormulaHelper.CalculateCost(gun.value, quality, gun.ConditionPercentage), quality));
             }
+        }
+
+        // A weapon mod pack on this shelf: one the shop stocked, else a Power Modpack put there for the test.
+        DaggerfallUnityItem ShelfMod(DaggerfallTradeWindow trade)
+        {
+            DaggerfallUnityItem found = null;
+            for (int i = 0; trade.MerchantItems != null && i < trade.MerchantItems.Count && found == null; i++)
+            {
+                DoomerfallDoomItem d = trade.MerchantItems.GetItem(i) as DoomerfallDoomItem;
+                if (d != null && DoomerfallWeaponMods.Is(d.DoomClass))
+                    found = d;
+            }
+            if (found == null && trade.MerchantItems != null)
+            {
+                found = DoomerfallDoomItem.Create("RLPowerModItem", 0);
+                trade.MerchantItems.AddItem(found);
+                trade.Refresh(false);
+                Log("put a Power Modpack on the shelf (none stocked)");
+            }
+            if (found != null)
+            {
+                PlayerGPS gps = GameManager.Instance.PlayerGPS;
+                if (gps.HasCurrentLocation && Player.RegionData[gps.CurrentRegionIndex].PriceAdjustment == 0)
+                    Player.RegionData[gps.CurrentRegionIndex].PriceAdjustment = 900;
+                int price = FormulaHelper.CalculateCost(found.value, Shop(trade).quality, found.ConditionPercentage);
+                if (Player.GoldPieces < price * 2)
+                    Player.GoldPieces = price * 2;   // test character: enough gold for the pack
+                Log(string.Format("shelf mod pack \"{0}\": value {1}, {2} kg, shop price {3} at quality {4}, in the weapons tab {5}", found.LongName, found.value, found.weightInKg,
+                    FormulaHelper.CalculateCost(found.value, Shop(trade).quality, found.ConditionPercentage), Shop(trade).quality, DoomerfallDoomItem.InWeaponsAndArmorTab(found)));
+            }
+            return found;
         }
 
         static DaggerfallUnityItem Cheapest(List<DaggerfallUnityItem> items)
