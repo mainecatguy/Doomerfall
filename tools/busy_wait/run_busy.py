@@ -36,7 +36,10 @@ REAL_NAME, PRIVATE_NAME = b"Daggerfall Unity", b"Doomerfall Local"
 FATAL = ("VM execution aborted", "DIED WITH FATAL", "Execution could not continue", "Unable to open map")
 TIMEOUT = 60
 SKIP = shutil.ignore_patterns("*.pdb", "*.ilk", "*.exp", "*.lib", "*.log", "CMakeFiles", "*.vcxproj*", "*.cmake")
-CASES = {"plain": None, "slow": "slow:2500", "unannounced": "unannounced:2500", "hang": "hang:12000", "oldload": "oldload:2500", "short": "slow:900", "slowsave": "slowsave:2500"}
+CASES = {"plain": None, "slow": "slow:2500", "unannounced": "unannounced:2500", "hang": "hang:12000", "oldload": "oldload:2500", "short": "slow:900", "slowsave": "slowsave:2500", "slowat": "slow:2500", "plainat": None}
+# The "at" cases load on a tic that is a multiple of BACKUPTICS (-dfloadtest cycleat), where the old
+# "Unknown net command" crash always happened (work/notes/20261128-093130.md).
+LOADTEST = {"slowat": "cycleat", "plainat": "cycleat"}
 
 
 def registry_hash():
@@ -80,14 +83,14 @@ def read(path):
     return path.read_text(errors="replace") if path.exists() else ""
 
 
-def play(name, busy):
+def play(name, busy, mode="cycle"):
     run = REVIEW / "test" / name
     shutil.rmtree(run, ignore_errors=True)
     (run / "saves").mkdir(parents=True)
     uz_log, df_log, console = run / "uz.log", run / "df.log", run / "log-console.txt"
     uz = ["-noactivate", "-config", str(run / "uz.ini"), "-savedir", str(run / "saves"), "-dfbridgelog", str(uz_log), "-nosound",
           "-ddtowncache", str(REVIEW / "data" / "cache"), "-ddconverter", str(REVIEW / "data" / "converter" / "DungeonConverter.exe"),
-          "-ddarena2", str(GAME / "DAGGER" / "ARENA2"), "-noautoload", "-skill", "3", "-dfloadtest", f"cycle:{run / 'saves' / 'bundle.zds'}",
+          "-ddarena2", str(GAME / "DAGGER" / "ARENA2"), "-noautoload", "-skill", "3", "-dfloadtest", f"{mode}:{run / 'saves' / 'bundle.zds'}",
           "+logfile", "console", "+map", MAP, "+vid_fullscreen", "0", "+wipetype", "0",
           "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0"]
     df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
@@ -156,7 +159,7 @@ def main():
         out.flush()
 
     for index, case in enumerate(cases):
-        reason, uz, df = play(f"{case}-{index}", CASES[case])
+        reason, uz, df = play(f"{case}-{index}", CASES[case], LOADTEST.get(case, "cycle"))
         net = read(REVIEW / "test" / f"{case}-{index}" / "log-console.txt").count("Unknown net command")
         if net:
             print(f"     note: {case} #{index} Doom logged 'Unknown net command' {net} time(s)", flush=True)
@@ -173,8 +176,10 @@ def main():
         elif case == "oldload":
             ok = reason == "finished" and "load test: PASS" in uz and "committed" in saved and stalls >= 2
             check(f"oldload #{index} (comparison: unannounced load stalls, as before)", ok, f"{reason}, stalls {stalls}, Doom busy waits {busy_waits}", keep)
-        elif case in ("plain", "slow"):
-            ok = reason == "finished" and "load test: PASS" in uz and not stopped and "committed" in saved and (case == "plain" or (stalls >= 2 and busy_waits >= 2))
+        elif case in ("plain", "slow", "plainat", "slowat"):
+            ok = reason == "finished" and "load test: PASS" in uz and not stopped and "committed" in saved and (case.startswith("plain") or (stalls >= 2 and busy_waits >= 2))
+            if case.endswith("at"):
+                ok = ok and not net and re.search(r"restored map \S+ at tic (\d+)", uz) is not None and int(re.search(r"restored map \S+ at tic (\d+)", uz).group(1)) % 175 == 0
             check(f"{case} #{index}", ok, f"{reason}, save '{saved[-90:]}', stalls {stalls}, Doom busy waits {busy_waits}, stopped {stopped}", keep)
         elif case == "unannounced":
             ok = stalls >= 1 and "FAILED" in saved and "Daggerfall stopped responding" in saved
