@@ -642,6 +642,16 @@ comes by letter) pays the top amount, as before.
   cannot save. Daggerfall's clock stops too, so poison, disease and other timed effects do not run during the wait.
   The menu and console still work, so you can quit. A very large dungeon army can also show **Loading...** for a second or two as you enter.
 
+## Quest foes and ambushes
+
+- A quest enemy is a pack, not a single monster. This is true in a dungeon, in a town building (such as the house
+  where a contract target hides), and for an ambush a quest sends after you indoors. One monster in each pack is its
+  leader: it stood on the spot where the pack appeared. Killing the leader counts for the quest. The rest of the pack
+  does not count, but it fights on.
+- Dead pack members stay dead when you leave and come back, and after a save and load. An ambush pack that you leave
+  alive is still there when you come back.
+- Ambushes outdoors (in streets and the wilderness) do not appear yet.
+
 ## Town notice boards
 
 Every walled town has a notice board beside each side of its gates, as in Daggerfall. Press Use (or Info) on one to

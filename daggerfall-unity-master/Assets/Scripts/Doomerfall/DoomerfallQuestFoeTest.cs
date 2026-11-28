@@ -99,7 +99,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             Foe scorp = quest.GetFoe(new Symbol("_scorp_")), amb = quest.GetFoe(new Symbol("_amb_"));
             bool scorpDone = Triggered("_scorpdead_"), ambDone = Triggered("_ambdead_");
-            string now = string.Format("questfoetest: _scorp_ kills {0} task {1}, _amb_ kills {2} task {3}", scorp.KillCount, scorpDone, amb.KillCount, ambDone);
+            // QuestMachine.Update skips its tick during a HUD fade or a load, and counts scaled time. If neither lets it
+            // run in this minimized session, the test ticks it, and says why, so the foe path can still be checked.
+            bool fading = DaggerfallUI.Instance.FadeBehaviour.FadeInProgress;
+            if (fading || Time.timeScale == 0)
+                QuestMachine.Instance.Tick();
+            string now = string.Format("questfoetest: _scorp_ kills {0} task {1}, _amb_ kills {2} task {3} (fade {4}, time scale {5})",
+                scorp.KillCount, scorpDone, amb.KillCount, ambDone, fading, Time.timeScale);
             if (now != last)
             {
                 last = now;
