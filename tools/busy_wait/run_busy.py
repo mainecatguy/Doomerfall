@@ -10,6 +10,7 @@ Usage:
 Results are appended to REVIEW/test/results.txt.
 """
 import hashlib
+import os
 import re
 import shutil
 import subprocess
@@ -19,7 +20,9 @@ import winreg
 from pathlib import Path
 
 WORKTREE = Path(__file__).resolve().parents[2]
-REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\busy-wait")
+# BUSY_REVIEW and BUSY_UZBUILD let another card run the same series on its own copy and UZDoom build.
+REVIEW = Path(os.environ.get("BUSY_REVIEW", r"D:\dev\DoomDaggerfall-loop\review\busy-wait"))
+UZBUILD = os.environ.get("BUSY_UZBUILD", "uzdoom-quiet")
 STAGE = Path(r"D:\dev\DoomDaggerfall-loop\review\batch16-stage")
 BUILD = Path(r"D:\dev\DoomDaggerfall-build")
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
@@ -69,7 +72,7 @@ def assemble():
     uz = REVIEW / "uzdoom"
     shutil.copytree(STAGE / "uzdoom", uz, dirs_exist_ok=True)
     for name in ("uzdoom.exe", "uzdoom.pk3", "game_support.pk3", "brightmaps.pk3", "lights.pk3", "game_widescreen_gfx.pk3"):
-        shutil.copy2(BUILD / "uzdoom-quiet" / "Release" / name, uz / name)
+        shutil.copy2(BUILD / UZBUILD / "Release" / name, uz / name)
     print("assembled", REVIEW)
 
 
@@ -162,7 +165,7 @@ def main():
         stopped = "stopped responding" in uz
         busy_waits = uz.count("Daggerfall is busy")
         stalls = df.count("busy test: stalling")
-        keep = [l for l in uz.splitlines() if re.search(r"load test: (PASS|FAIL|saved)|save \d+:|load: |busy|stale|resumed|stopped", l)][:30]
+        keep = [l for l in uz.splitlines() if re.search(r"load test: (PASS|FAIL|saved)|save \d+:|load: |restored map|busy|stale|resumed|stopped", l)][:30]
         keep += [l for l in df.splitlines() if "busy test" in l][:10]
         if case in ("short", "slowsave"):
             ok = reason == "finished" and "load test: PASS" in uz and not stopped and "committed" in saved and stalls >= 1

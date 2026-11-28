@@ -274,7 +274,12 @@ public:
 
 	void ResetStream()
 	{
-		CurrentClientTic = ClientTic / TicDup;
+		// Doomerfall: a reset can jump ClientTic over tics that were never built (the bridge loads between tics).
+		// Their streams were never committed, so clear the sizes left from BACKUPTICS earlier, or they get sent as garbage.
+		const int newTic = ClientTic / TicDup;
+		for (int t = CurrentClientTic; t < newTic && t < CurrentClientTic + BACKUPTICS; ++t)
+			Streams[t % BACKUPTICS].Used = 0;
+		CurrentClientTic = newTic;
 		CurrentStream = Streams[CurrentClientTic % BACKUPTICS].Stream;
 		CurrentSize = 0;
 	}
@@ -535,6 +540,7 @@ double Net_ModifyParticleFrac(particle_t* part, double ticFrac)
 void Net_ResetCommands(bool midTic)
 {
 	bCommandsReset = midTic;
+	const int oldClientTic = ClientTic; // Doomerfall: see the skipped-tic loop below
 	++CurrentLobbyID;
 	SkipCommandTimer = SkipCommandAmount = CommandsAhead = 0;
 	StabilityBuffer = PrevAvailableDiff = 0;
@@ -570,6 +576,15 @@ void Net_ResetCommands(bool midTic)
 		const int running = (curTic.Command.buttons & BT_RUN); // This isn't delta'd so needs to be kept.
 		memset(&curTic.Command, 0, sizeof(curTic.Command));
 		curTic.Command.buttons |= running;
+	}
+
+	// Doomerfall: tics skipped without being built send an empty command (keeping run), not one left from LOCALCMDTICS ago.
+	for (int t = max<int>(oldClientTic, ClientTic - LOCALCMDTICS); t < ClientTic; ++t)
+	{
+		auto& cmd = LocalCmds[t % LOCALCMDTICS];
+		const int running = t > 0 ? (LocalCmds[(t - 1) % LOCALCMDTICS].buttons & BT_RUN) : 0;
+		memset(&cmd, 0, sizeof(cmd));
+		cmd.buttons = running;
 	}
 
 	NetEvents.ResetStream();
