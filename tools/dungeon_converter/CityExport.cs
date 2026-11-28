@@ -85,11 +85,13 @@ static partial class Program
 
             var maps = new MapsFile(Path.Combine(arena2, "MAPS.BSA"), FileUsage.UseMemory, true);
             List<WorldTerrain.Place> runtimeGroup = null;
+            Prof.Mark("city-open-maps");
             DFLocation location = default;
             if (groupId < 0 && !FindCity(maps, regionName, cityName, out location)) { Console.Error.WriteLine("city not found: " + cityName); return 1; }
             var blocksFile = new BlocksFile(Path.Combine(arena2, "BLOCKS.BSA"), FileUsage.UseMemory, true);
             var arch = new Arch3dFile(Path.Combine(arena2, "ARCH3D.BSA"), FileUsage.UseMemory, true);
             WorldTerrain.Load(arena2, maps, blocksFile);
+            Prof.Mark("city-world-terrain");
             if (groupId >= 0)
             {
                 var groups = WorldTerrain.Groups();
@@ -119,6 +121,7 @@ static partial class Program
                 sites.Add(site);
                 Console.WriteLine($"  site {place.Name} ({place.Type}) pixel {place.X},{place.Y} flat x {site.FlatX0}..{site.FlatX1} y {site.FlatY0}..{site.FlatY1}");
             }
+            Prof.Mark("city-sites");
             target = sites[0].Target;
             int bx0 = sites.Min(q => q.FlatX0) - margin, bx1 = sites.Max(q => q.FlatX1) + margin, by0 = sites.Min(q => q.FlatY0) - margin, by1 = sites.Max(q => q.FlatY1) + margin;
             int mapLimit = (int)Math.Floor(65000 / DoomTile);
@@ -136,24 +139,32 @@ static partial class Program
                     for (int x = 0; x < site.Place.BlocksWide; x++)
                         scene.AddBlock(site.Blocks[y * site.Place.BlocksWide + x], arch, baseX + x * RmbDf, baseZ + y * RmbDf, up, site.Location.MapTableData.MapId, x, y);
             }
+            Prof.Mark("city-scene-blocks");
             scene.Use(location);
             scene.AddTerrain(bx0 - visualMargin, bx1 + visualMargin, by0 - visualMargin, by1 + visualMargin);
+            Prof.Mark("city-terrain");
             scene.AddNature(bx0, bx1, by0, by1);
+            Prof.Mark("city-nature");
             Console.WriteLine($"scene: {scene.Models} models ({scene.Missing} missing), {scene.Gates} gates, {scene.Colliders.Count} collider triangles, {scene.Flats.Count} billboards, {scene.Triangles} mesh triangles [{clock.ElapsedMilliseconds} ms]");
 
             foreach (var probe in (Arg("--probe", "")).Split(';', StringSplitOptions.RemoveEmptyEntries))
                 Collision.Probes.Add((double.Parse(probe.Split(',')[0], CultureInfo.InvariantCulture), double.Parse(probe.Split(',')[1], CultureInfo.InvariantCulture)));
             var rasters = sites.Select(q => new Collision(rasterCell, q, q == sites[0])).ToList();
             foreach (var raster in rasters) raster.Rasterize(scene.Colliders, scene.ColliderOwners);
+            Prof.Mark("city-rasterize");
             var collision = rasters[0];
             var map = Collision.Build(rasters, bx0, bx1, by0, by1);
+            Prof.Mark("city-build-map");
             string heights = Collision.HeightCheck(rasters, out bool heightsPass);
             string slug = new string(cityName.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant() + "_city";
             string wad = Path.Combine(outDir, slug + ".wad");
+            Prof.Mark("city-height-check");
             WriteWad(wad, map.Text, "", mapName);
+            Prof.Mark("city-write-wad");
             File.WriteAllText(Path.Combine(outDir, slug + ".routes.txt"), collision.Routes());
             File.WriteAllText(Path.Combine(outDir, slug + ".roofs.txt"), string.Concat(rasters.Select(q => q.RoofSamples())));
 
+            Prof.Mark("city-routes-roofs");
             int worldTileX = cityX * TilesPerPixel, worldTileY = (WorldTerrain.WorldH - 1 - cityY) * TilesPerPixel;
             var first = sites[0];
             string metadata = FormattableString.Invariant($"scale {S}\nmappixel {cityX} {cityY}\noriginworld {(worldTileX + originTileX) * (double)TileDf} {(worldTileY + originTileY) * (double)TileDf}\ngroundheight {groundDf}\nflat {first.FlatX0} {first.FlatX1} {first.FlatY0} {first.FlatY1}\nstart {map.StartX} {map.StartY}\n");
@@ -169,6 +180,7 @@ static partial class Program
             }
             else scene.WritePackage(package, location, metadata, town.ToString(), mapName);
 
+            Prof.Mark("city-write-package");
             string report = ( // the project sets InvariantGlobalization
                 $"city {location.RegionName}/{location.Name}\nmap pixel {cityX},{cityY}\nsites {sites.Count}\nblocks {sites[0].Place.BlocksWide}x{sites[0].Place.BlocksHigh}\nflat tiles x {sites[0].FlatX0}..{sites[0].FlatX1} y {sites[0].FlatY0}..{sites[0].FlatY1}\nground height {groundDf:F1} df units\n" +
                 $"models {scene.Models} missing {scene.Missing} gates {scene.Gates}\nmesh triangles {scene.Triangles} batches {scene.BatchCount} textures unreadable {scene.BadTextures}\nbillboards {scene.Flats.Count}\n" +

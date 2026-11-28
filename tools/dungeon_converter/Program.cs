@@ -73,6 +73,7 @@ static partial class Program
     static int Main(string[] args)
     {
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+        Prof.Mark("startup");
         if (args.Contains("--world")) return WorldTerrain.RunExport(args); // shared height data for the overworld and town maps
         if (args.Contains("--runtime-assets")) return City.RuntimeAssets(args); // the shared package for locations converted during play
         if (IsRuntimeDungeonGroup(args)) return RunRuntimeDungeon(args); // RuntimeDungeon.cs: one dungeon for the running game
@@ -122,26 +123,34 @@ static partial class Program
         ApplyWorldScale(args.Contains("--cell"));
         Directory.CreateDirectory(outDir);
         if (!FindDungeon(arena2, name, out DFLocation location)) { Console.Error.WriteLine("dungeon not found: " + name); return 1; }
+        Prof.Mark("find-dungeon");
         if (args.Contains("--action-dump")) return DumpActions(arena2, location, outDir);
         int meshAt = Array.IndexOf(args, "--export-mesh"); // writes <slug>_mesh.pk3 (real models, textures, UVs) and exits
         if (meshAt >= 0) return ExportMesh(arena2, location, outDir, new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant(), args);
 
         currentMapId = location.MapTableData.MapId;
         V3 entrance = entranceMarker = LoadGeometry(arena2, location);
+        Prof.Mark("load-geometry");
         BuildGrid();
+        Prof.Mark("build-grid");
         DumpLine("grid");
         int walled = args.Contains("--no-walls") ? 0 : ApplyWalls();
         if (!args.Contains("--no-walls")) ApplyPosts();
         DumpLine("walls");
+        Prof.Mark("walls-posts");
         relaxedStairs = RelaxStairs();
         gapCells = CloseGaps();
         if (!args.Contains("--no-ceiling-relief")) RelieveCeilings();
         int lidCells = OpenLidRims();
+        Prof.Mark("stairs-gaps-ceilings-lids");
         if (lidFootprints.Count > 0) Console.WriteLine($"coffin rims: {lidCells} cells regained the air above the rim, {lidFootprints.Count} lids");
         ApplyDoors(); // these spans become sight blockers only
+        Prof.Mark("doors");
         if (!gridCollision) AssignPlanes();
+        Prof.Mark("assign-planes");
         AssignWater();
         if (!gridCollision && smoothDungeon) AbsorbSlivers();
+        Prof.Mark("water-slivers");
         if (args.Contains("--door-dump"))
         {
             foreach (var d in doors)
@@ -176,11 +185,14 @@ static partial class Program
             DumpAround(parts.Length == 3 ? new V3(double.Parse(parts[0]), double.Parse(parts[1]), double.Parse(parts[2])) : entrance);
         }
         var nodes = BuildNodes(out var edges);
+        Prof.Mark("route-nodes");
         int start = FindStart(nodes, entrance);
         string slug = new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
         var points = WritePoints(nodes, edges, start);
+        Prof.Mark("find-start-points");
         SetPickupPlace(PickupDungeon, currentMapId);
         var mapStats = WriteMap(Path.Combine(outDir, slug + ".wad"), nodes[start], points, nodes, edges);
+        Prof.Mark("write-map");
         File.WriteAllText(Path.Combine(outDir, slug + ".points.txt"), points);
         WriteWaterProbes(outDir, slug, nodes[start]);
         if (PlayerScale.DaggerfallBody) PlayerScale.WritePackage(outDir, slug);
@@ -189,6 +201,7 @@ static partial class Program
         WriteStats(Path.Combine(outDir, slug + ".stats.txt"), name, location, nodes, edges, start, walled, mapStats);
         File.AppendAllText(Path.Combine(outDir, slug + ".stats.txt"), fitReport);
         Console.WriteLine(File.ReadAllText(Path.Combine(outDir, slug + ".stats.txt")));
+        Prof.Mark("probes-stats");
         return 0;
     }
 
