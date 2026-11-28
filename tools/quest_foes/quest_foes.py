@@ -1,6 +1,6 @@
 """Quest foes as mook packs: assembles a review folder and runs the paired "Bugged" save test, minimized.
 
-usage: quest_npcs.py runtime | assemble [--runtime PK3] | run NAME | check
+usage: quest_foes.py runtime | assemble [--runtime PK3] | run NAME [--quest QUEST [--kills N] [--load SAVE]] | check
 runtime   builds the converter and a runtime package that holds every faction billboard (FACTION.TXT "flat:").
 assemble  copies this lane's UZDoom, Daggerfall Unity and bridge builds into REVIEW, with the find-NPC stage's data
           (or DATA_OVERRIDE's runtime package when given with --runtime), and copies the "Bugged" save (never run in
@@ -8,14 +8,22 @@ assemble  copies this lane's UZDoom, Daggerfall Unity and bridge builds into REV
 run       loads that save (inside The Woodwing Residence). Daggerfall's -dfquestfoetest starts a test quest with a
           giant scorpion at a marker in this building and a 'create foe' giant rat ambush; Doom should spawn each as a
           mook pack, the harness kills their leaders (-ddmontest), and the quest's 'killed' tasks should trigger.
+          With --quest (a shipped quest such as M0C00Y11 or B0C00Y13) Daggerfall starts that quest with its first Place
+          moved to this building, and route.zs kills one follower and then quest leaders (N kills in all), leaves
+          through the exit door (the map change autosaves), and goes back in. --load SAVE loads that autosave instead
+          of the "Bugged" save, where the quest is already running, and makes the same trip without killing.
+          --stay with --load of a save in a dungeon starts the quest there (its Place moved to that dungeon) and only
+          kills and counts (the route does not know a dungeon's exit).
 check     E1M1 of DOOM.WAD with no bridge, stock and with DRLA.
 """
 import argparse
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import time
+import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -34,7 +42,8 @@ GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
 MODS = GAME.parent / "GameMods"
 DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3"]
 DATA = ("ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_mesh.pk3", "privateershold_doors.pk3")
-FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
+SPACE = 9942604  # The Woodwing Residence's interior space, where the "Bugged" save is.
+FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map", "_harness.pk3:zscript.txt, line")
 
 
 def runtime_package():
@@ -83,11 +92,19 @@ def assemble(runtime):
     print("assembled", REVIEW)
 
 
-def launch(name, extra_uz, extra_df, timeout, done):
+def ddt_lumps(path):
+    with open(path, "rb") as f:
+        f.read(4)
+        count = struct.unpack("<i", f.read(4))[0]
+        heads = [(f.read(8).rstrip(b"\0").decode(), *struct.unpack("<II", f.read(8))) for _ in range(count)]
+        return {name: zlib.decompress(f.read(packed)) if raw else b"" for name, raw, packed in heads}
+
+
+def launch(name, extra_uz, extra_df, timeout, done, save=None):
     runs = REVIEW / "run"
     saves = runs / "saves"
     saves.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(SAVE, saves / "bugged.zds")  # a fresh copy each run
+    shutil.copy2(save or SAVE, saves / "bugged.zds")  # a fresh copy each run
     uz_log, df_log, console, launcher = runs / f"{name}-uz.log", runs / f"{name}-df.log", runs / f"log-{name}.txt", runs / f"{name}-launcher.log"
     for path in (uz_log, df_log, console, launcher):
         path.unlink(missing_ok=True)
@@ -125,15 +142,27 @@ def launch(name, extra_uz, extra_df, timeout, done):
     return console, uz_log, df_log
 
 
-def run(name):
+def run(name, quest=None, kills=4, load=None, stay=False):
     runs = REVIEW / "run"
     runs.mkdir(parents=True, exist_ok=True)
     harness = runs / f"{name}_harness.pk3"
     import zipfile
     with zipfile.ZipFile(harness, "w") as z:
-        z.writestr("zscript.txt", (HERE / "harness.zs").read_text())
-        z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "QFHarness" }\n')
-    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"], ["-dfquestfoetest"], 110, "QFDONE")
+        if quest:
+            town = ddt_lumps(REVIEW / "data" / "cache" / f"T{SPACE}.ddt")["DDTOWN"].decode()
+            exit_row = next(l.split()[1:6] for l in town.splitlines() if l.startswith("exit "))
+            text = (HERE / "route.zs").read_text().replace("@EXIT@", ", ".join(exit_row)).replace("@KILLS@", str(kills)).replace("@MODE@", "stay" if stay else "load" if load else "fresh")
+            z.writestr("zscript.txt", text)
+            z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "QFRoute" }\n')
+        else:
+            z.writestr("zscript.txt", (HERE / "harness.zs").read_text())
+            z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "QFHarness" }\n')
+    save = None
+    if load:  # A copy, since this run's own autosaves can overwrite the file it loads.
+        save = runs / f"{name}-loaded.zds"
+        shutil.copy2(load, save)
+    df = ["-dfquestfoetest"] + ([quest] if quest else [])
+    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"], df, 220 if quest else 110, "QFDONE", save)
     for line in read(console).splitlines():
         if line.startswith(("QF", "DDMON", "DDENC")) or any(k in line for k in FATAL):
             print(line[:400])
@@ -165,12 +194,16 @@ ap = argparse.ArgumentParser()
 ap.add_argument("command", choices=("runtime", "assemble", "run", "check"))
 ap.add_argument("name", nargs="?", default="t")
 ap.add_argument("--runtime", help="a ddruntime.pk3 to use instead of the find-NPC stage's")
+ap.add_argument("--quest", help="a shipped quest to start in the building (route.zs instead of harness.zs)")
+ap.add_argument("--kills", type=int, default=4, help="with --quest: one follower, then quest leaders")
+ap.add_argument("--load", help="with --quest: an autosave from an earlier run to load instead of the Bugged save")
+ap.add_argument("--stay", action="store_true", help="with --quest and --load: a save in a dungeon; kill, then only count")
 args = ap.parse_args()
 if args.command == "runtime":
     runtime_package()
 elif args.command == "assemble":
     assemble(args.runtime)
 elif args.command == "run":
-    run(args.name)
+    run(args.name, args.quest, args.kills, args.load, args.stay)
 else:
     check()

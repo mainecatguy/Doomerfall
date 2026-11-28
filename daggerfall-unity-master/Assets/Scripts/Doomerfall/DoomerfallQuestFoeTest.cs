@@ -1,13 +1,22 @@
 // Doomerfall test only.
-// -dfquestfoetest: once the player has stood in a town building with the HUD up for a few seconds, starts a small test
-// quest there. Its foe _scorp_ (a giant scorpion) is put at a quest marker in this building, as 'place foe' does, and
-// its start-up runs 'create foe _amb_' (a giant rat ambush) near the player. Doom should spawn each as a mook pack
-// (DoomerfallMonsters). The test logs each foe's kills and whether the quest's 'killed' tasks triggered, and once both
-// did, writes and reads back the monster ledger and asks Doom for the list again, so a run shows the deaths persist.
+// -dfquestfoetest [QUEST[:_place_]]: once the player has stood in a town building with the HUD up for a few seconds, starts a quest
+// there. With no QUEST it is a small test quest: its foe _scorp_ (a giant scorpion) is put at a quest marker in this
+// building, and its start-up runs 'create foe _amb_' (a giant rat ambush) near the player. With a QUEST name (for example
+// M0C00Y11 or B0C00Y13) it is that shipped quest, unchanged, except that its Place _place_ (default _house_) is this building (or, with a
+// QUEST name, the dungeon the player is in), with two markers in front of the player, so its own 'place foe', 'create npc', 'pc at' and 'create foe' run here. If a quest of
+// that name is already running (a loaded save), nothing is started and that quest is watched.
+// Doom should spawn each foe as a mook pack (DoomerfallMonsters). The test logs each foe's kills and the quest's
+// triggered tasks. With the test quest, once both foes are killed it writes and reads back the monster ledger and asks
+// Doom for the list again, so a run shows the deaths persist.
+// QuestMachine does not tick during a HUD fade; in minimized test runs the fade after loading into a building can stay
+// stuck (its timer runs in OnGUI). The test then clears the fade, logs it, and lets QuestMachine tick on its own.
 
+using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using DaggerfallWorkshop.Game.Questing;
+using DaggerfallWorkshop.Game.Serialization;
 using DaggerfallWorkshop.Game.UserInterfaceWindows;
 using UnityEngine;
 
@@ -15,7 +24,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     internal sealed class DoomerfallQuestFoeTest : MonoBehaviour
     {
-        const float ArmAfter = 3f;
+        const float ArmAfter = 3f, FadeStuckAfter = 3f;
         static readonly string[] Source =
         {
             "Quest: QFTEST01",
@@ -38,30 +47,58 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         };
 
         DoomerfallBridge bridge;
+        string questName, placeName = "_house_";
         Quest quest;
-        float hudSince = -1;
+        float hudSince = -1, fadeSince = -1;
         int step;
         string last;
 
         internal void Init(DoomerfallBridge owner)
         {
             bridge = owner;
+            string[] args = Environment.GetCommandLineArgs();
+            int at = Array.IndexOf(args, "-dfquestfoetest");
+            if (at < 0 || at + 1 >= args.Length || args[at + 1].StartsWith("-"))
+                return;
+            string[] parts = args[at + 1].Split(':');   // QUEST or QUEST:_place_
+            questName = parts[0].ToUpperInvariant();
+            if (parts.Length > 1)
+                placeName = parts[1];
         }
 
         void Update()
         {
             if (!GameManager.HasInstance || !DaggerfallUI.Instance || step > 2)
                 return;
+            UnstickFade();
             if (step == 0)
                 Arm();
             else
                 Watch();
         }
 
+        void UnstickFade()
+        {
+            FadeBehaviour fade = DaggerfallUI.Instance.FadeBehaviour;
+            if (!fade.FadeInProgress || SaveLoadManager.Instance.LoadInProgress)
+            {
+                fadeSince = -1;
+                return;
+            }
+            if (fadeSince < 0)
+                fadeSince = Time.unscaledTime;
+            if (Time.unscaledTime - fadeSince < FadeStuckAfter)
+                return;
+            fade.ClearFade();
+            fadeSince = -1;
+            bridge.LogLine("questfoetest: HUD fade stuck for " + FadeStuckAfter + " s, cleared by the test");
+        }
+
         void Arm()
         {
             PlayerEnterExit enter = GameManager.Instance.PlayerEnterExit;
-            if (!enter.IsPlayerInsideBuilding || !enter.Interior || !(DaggerfallUI.UIManager.TopWindow is DaggerfallHUD))
+            bool dungeon = questName != null && enter.IsPlayerInsideDungeon && enter.Dungeon;
+            if (!(dungeon || enter.IsPlayerInsideBuilding && enter.Interior) || !(DaggerfallUI.UIManager.TopWindow is DaggerfallHUD))
             {
                 hudSince = -1;
                 return;
@@ -71,47 +108,92 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (Time.unscaledTime - hudSince < ArmAfter)
                 return;
             step = 1;
-            quest = QuestMachine.Instance.ParseQuest("QFTEST01", Source);
-            QuestMachine.Instance.StartQuest(quest);
-            Place place = quest.GetPlace(new Symbol("_here_"));
+            if (questName != null)
+            {
+                ulong[] running = QuestMachine.Instance.FindQuests(questName, true);
+                if (running != null && running.Length > 0)
+                {
+                    quest = QuestMachine.Instance.GetQuest(running[0]);
+                    bridge.LogLine(string.Format("questfoetest: watching running {0} uid {1}", quest.QuestName, quest.UID));
+                    return;
+                }
+            }
+            quest = questName == null
+                ? QuestMachine.Instance.ParseQuest("QFTEST01", Source)
+                : QuestMachine.Instance.ParseQuest(questName, QuestMachine.Instance.GetQuestSourceText(questName));
+            if (quest == null)
+            {
+                bridge.LogLine("questfoetest: could not parse " + questName);
+                step = 3;
+                return;
+            }
+            Place place = questName == null ? quest.GetPlace(new Symbol("_here_")) : quest.GetPlace(new Symbol(placeName));
             Transform player = GameManager.Instance.PlayerObject.transform;
-            Transform space = enter.Interior.transform;
+            Transform space = dungeon ? enter.Dungeon.transform : enter.Interior.transform;
             float half = player.GetComponent<CharacterController>().height / 2f;
             Vector3 at = space.InverseTransformPoint(player.position + player.forward * 1.5f - Vector3.up * half);
-            int map = GameManager.Instance.PlayerGPS.CurrentMapID, building = enter.BuildingDiscoveryData.buildingKey;
+            Vector3 aside = space.InverseTransformPoint(player.position + player.forward * 1.5f + player.right * 1f - Vector3.up * half);
+            int map = GameManager.Instance.PlayerGPS.CurrentMapID, building = dungeon ? 0 : enter.BuildingDiscoveryData.buildingKey;
+            SiteTypes type = dungeon ? SiteTypes.Dungeon : SiteTypes.Building;
             SiteDetails site = place.SiteDetails;
             site.questUID = quest.UID;
-            site.siteType = SiteTypes.Building;
+            site.siteType = type;
             site.mapId = map;
             site.buildingKey = building;
-            site.selectedMarker = new QuestMarker
+            if (!dungeon)
+                site.buildingName = enter.BuildingDiscoveryData.displayName;
+            if (questName == null)
             {
-                questUID = quest.UID, placeSymbol = place.Symbol, markerType = MarkerTypes.QuestSpawn,
-                targetResources = new List<Symbol> { new Symbol("_scorp_") }, flatPosition = at, buildingKey = building,
-            };
-            site.questSpawnMarkers = null;
+                site.selectedMarker = new QuestMarker
+                {
+                    questUID = quest.UID, placeSymbol = place.Symbol, markerType = MarkerTypes.QuestSpawn,
+                    targetResources = new List<Symbol> { new Symbol("_scorp_") }, flatPosition = at, buildingKey = building,
+                };
+                site.questSpawnMarkers = null;
+            }
+            else
+            {
+                // A site's real markers come from its layout; this one's are two spots in front of the player.
+                site.questSpawnMarkers = new[] { Marker(place, MarkerTypes.QuestSpawn, at, building) };
+                site.questItemMarkers = new[] { Marker(place, MarkerTypes.QuestItem, aside, building) };
+                site.selectedMarker = site.questSpawnMarkers[0];
+                site.selectedQuestSpawnMarker = site.selectedQuestItemMarker = 0;
+            }
             place.SiteDetails = site;
-            QuestMachine.Instance.AddSiteLink(new SiteLink { questUID = quest.UID, placeSymbol = place.Symbol, siteType = SiteTypes.Building, mapId = map, buildingKey = building });
-            bridge.LogLine(string.Format("questfoetest: started {0} uid {1} in building {2} of map {3}, _scorp_ marker at {4}", quest.QuestName, quest.UID, building, map, at));
+            QuestMachine.Instance.StartQuest(quest);
+            QuestMachine.Instance.AddSiteLink(new SiteLink { questUID = quest.UID, placeSymbol = place.Symbol, siteType = type, mapId = map, buildingKey = building });
+            bridge.LogLine(string.Format("questfoetest: started {0} uid {1} in {6} {2} of map {3}, place {4} marker at {5}", quest.QuestName, quest.UID, building, map, place.Symbol.Name, at, type));
+        }
+
+        static QuestMarker Marker(Place place, MarkerTypes type, Vector3 at, int building)
+        {
+            return new QuestMarker { questUID = place.ParentQuest.UID, placeSymbol = place.Symbol, markerType = type, flatPosition = at, buildingKey = building };
         }
 
         void Watch()
         {
-            Foe scorp = quest.GetFoe(new Symbol("_scorp_")), amb = quest.GetFoe(new Symbol("_amb_"));
-            bool scorpDone = Triggered("_scorpdead_"), ambDone = Triggered("_ambdead_");
-            // QuestMachine.Update skips its tick during a HUD fade or a load, and counts scaled time. If neither lets it
-            // run in this minimized session, the test ticks it, and says why, so the foe path can still be checked.
-            bool fading = DaggerfallUI.Instance.FadeBehaviour.FadeInProgress;
-            if (fading || Time.timeScale == 0)
-                QuestMachine.Instance.Tick();
-            string now = string.Format("questfoetest: _scorp_ kills {0} task {1}, _amb_ kills {2} task {3} (fade {4}, time scale {5})",
-                scorp.KillCount, scorpDone, amb.KillCount, ambDone, fading, Time.timeScale);
+            List<string> parts = new List<string>();
+            foreach (Foe foe in quest.GetAllResources(typeof(Foe)).Cast<Foe>())
+                parts.Add(foe.Symbol.Name + " kills " + foe.KillCount);
+            foreach (Quest.TaskState task in quest.GetTaskStates())
+                if (task.set && task.symbol != null)
+                    parts.Add(task.symbol.Name + " triggered");
+            // The gates DoomerfallMonsters.Update passes before it lists a place, so a run shows which one held it back.
+            DoomerfallPositionSync sync = GetComponent<DoomerfallPositionSync>();
+            DfbUzState peer;
+            bridge.ReadPeerState(out peer);
+            PlayerEnterExit enter = GameManager.Instance.PlayerEnterExit;
+            string gates = sync == null ? "no sync" : string.Format("load {0} in game {1} peer context {2} target {3} space {4} building {5} dungeon {6} window {7}",
+                sync.LoadRunning, sync.InGame, peer.worldContext, peer.spaceTarget, sync.ItemSpace(ref peer) != null, enter.IsPlayerInsideBuilding, enter.IsPlayerInsideDungeon,
+                DaggerfallUI.UIManager.TopWindow == null ? "none" : DaggerfallUI.UIManager.TopWindow.GetType().Name);
+            string now = string.Format("questfoetest: {0} {1}: {2} (time scale {3}; {4})", quest.QuestName,
+                quest.QuestComplete ? "complete" : "running", string.Join(", ", parts.ToArray()), Time.timeScale, gates);
             if (now != last)
             {
                 last = now;
                 bridge.LogLine(now);
             }
-            if (step == 1 && scorpDone && ambDone)
+            if (questName == null && step == 1 && Triggered("_scorpdead_") && Triggered("_ambdead_"))
             {
                 step = 2;
                 DoomerfallMonsters monsters = GetComponent<DoomerfallMonsters>();
