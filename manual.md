@@ -496,6 +496,19 @@ guns are a quarter heavier, Dwarven a quarter lighter, Ebony half the weight. In
 Weapon smiths, armorers, pawn shops and general stores buy Doom weapons, as they buy Daggerfall weapons. The gun you
 are holding is not offered for sale; switch to another gun first if you want to sell it.
 
+## Weapon mod packs
+
+With DRLA, weapon mod packs are items you can buy, find and sell. **Common** packs (Power, Bulk, Agility, Technical)
+are worth 600 gold; **rare** packs (Firestorm, Sniper, Nano, Onyx) 1,800. Each weighs 0.5 kg. They turn up only
+where guns do, and rarely: about one pack for every 25 guns, and a rare pack about a third as often as a common one.
+Shops that sell Doom guns sometimes have one, and a few shops (tinkerers) see them far more often than the rest. In
+dungeons a pack sometimes lies beside a gun a monster dropped. The same shop day and the same kill give the same pack
+in every game.
+
+To fit one, Use it in the inventory (it is listed with weapons): it goes to your combat inventory. Then use it there
+twice with the gun you want to mod in your hands: the first use asks, the second fits it. The gun keeps the mod. Info
+on a pack shows whether it is rare.
+
 ## Light and darkness
 
 - Dungeons are dark, as in Daggerfall: a dim glow everywhere, the dungeon's own torches and braziers, and a light you
