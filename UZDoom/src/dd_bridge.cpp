@@ -2894,7 +2894,7 @@ void DD_BridgeFrame()
 	{
 		peerBusyWait = busyWait;
 		if (busyWait) Log("Daggerfall is busy (reason %u), waiting up to %.1f s more", peerState.df_busy_reason, (peerState.df_busy_until_ns - dfb_now_ns()) / 1e9);
-		else Log("Daggerfall busy wait ended after %.1f s without a frame, heartbeat %s", age / 1e9, age < StaleNs ? "resumed" : "still stale");
+		else Log("Daggerfall busy wait ended, heartbeat %s (state %.1f s old)", age < StaleNs ? "resumed" : "still stale, the announced time ran out", age / 1e9);
 	}
 	if (alive && !peerSeen)
 	{
