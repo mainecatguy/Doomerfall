@@ -119,7 +119,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Line(string.Format("DUNGEON {0}/{1} #{2} gizmo chance {3:F4} favored {4}", d[0], d[1], location.MapTableData.MapId, chance, DoomerfallGizmos.Kinds[favored]));
 
                 List<string> first = null;
-                for (int pass = 1; pass <= 2; pass++)
+                for (int pass = d == Dungeons[0] ? 0 : 1; pass <= 2; pass++) // pass 0: the session's first build places no piles; discarded
                 {
                     UnityEngine.Random.InitState(Environment.TickCount + pass * 7777);
                     var enterExit = GameManager.Instance.PlayerEnterExit;
@@ -129,11 +129,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         yield return null;
                     }
                     SetSession(true);
-                    try { enterExit.StartDungeonInterior(location, false, true); }
-                    finally { SetSession(false); }
-                    for (int i = 0; i < 10; i++)
+                    enterExit.StartDungeonInterior(location, false, true);
+                    for (int i = 0; i < 90; i++) // anything the layout finishes over later frames, still as a session
                         yield return null;
+                    SetSession(false);
                     List<string> piles = Piles(enterExit.Dungeon, d[1]);
+                    if (pass == 0)
+                        continue;
                     if (first == null)
                     {
                         first = piles;
