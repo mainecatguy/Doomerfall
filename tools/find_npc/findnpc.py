@@ -75,6 +75,7 @@ def write_demo():
         "@echo off\r\n"
         "rem Find NPC, a normal control now. Starts in the town outside Privateer's Hold with DRLA.\r\n"
         "rem Press N (Options, Customize Controls, Doomerfall Controls, Find NPC; N is set for you when it is free). The box lists the NPCs your active quests name: arrows + Enter (or click) to pick.\r\n"
+        "rem For this demo two quests are started for you once you arrive: in the list, the person in \"the test building\" is in a house of this town (pick them and follow the chevron).\r\n"
         "rem Or type any part of a name (any word, small typos are fine) to filter it, closest first, then everyone; Enter picks.\r\n"
         "rem A gold chevron then points at their building's door when you are outside, or at the NPC when you are in the same\r\n"
         "rem building; at the screen edge when off screen, with the name and distance. Someone in another place is shown as text.\r\n"
@@ -90,6 +91,7 @@ def write_demo():
         f"--uzdoom-arg -ddarena2 --uzdoom-arg \"{dagger}\\ARENA2\" --uzdoom-arg -skill --uzdoom-arg 3 --uzdoom-arg +map --uzdoom-arg DDT{GROUP:05d} "
         "--uzdoom-arg +vid_fullscreen --uzdoom-arg 0 --uzdoom-arg +i_pauseinbackground --uzdoom-arg 0 "
         f"--dfu-arg -dfbridgelog --dfu-arg \"%HERE%play\\df.log\" --dfu-arg -dfsynctest --dfu-arg \"{dagger}\" "
+        "--dfu-arg -dffindtest --dfu-arg \"%HERE%play\\findtest.log\" "
         "--dfu-arg -screen-fullscreen --dfu-arg 0 --dfu-arg -screen-width --dfu-arg 1280 --dfu-arg -screen-height --dfu-arg 800 %BINDS%\r\n",
         newline="")
 

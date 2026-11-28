@@ -118,7 +118,18 @@ class DoomerfallFindNpcMenu : GenericMenu
 
 	int Scale() { return max(1, Screen.GetHeight() / 360); }
 	int LineHeight() { return NewSmallFont.GetHeight() * Scale() + 2 * Scale(); }
-	int ListTop() { return Screen.GetHeight() / 5 + 5 * LineHeight(); }
+	int WindowTop() { return Screen.GetHeight() / 10; }
+	int Left() { return Screen.GetWidth() / 16; }
+	int TextWidth() { return Screen.GetWidth() - 2 * Left(); }
+	int ListTop() { return WindowTop() + 8 * LineHeight(); } // room above for the wrapped help, the name and the wrapped note
+
+	// Text wrapped to the window's width, from the given line down.
+	void Wrapped(int color, int line, String what)
+	{
+		let lines = NewSmallFont.BreakLines(what, TextWidth() / Scale());
+		for (int i = 0; i < lines.Count(); i++)
+			Screen.DrawText(NewSmallFont, color, Left(), WindowTop() + (line + i) * LineHeight(), lines.StringAt(i), DTA_ScaleX, Scale(), DTA_ScaleY, Scale());
+	}
 	int Rows() { return max(1, (Screen.GetHeight() - ListTop()) / LineHeight() - 1); }
 	int RowAt(int y) { return y < ListTop() ? -1 : (y - ListTop()) / LineHeight() + top; }
 
@@ -138,23 +149,27 @@ class DoomerfallFindNpcMenu : GenericMenu
 	override void Drawer()
 	{
 		int s = Scale();
-		int x = Screen.GetWidth() / 6, y = Screen.GetHeight() / 5, lh = LineHeight();
+		int x = Left(), y = WindowTop(), lh = LineHeight();
 		Screen.Dim(0, 0.6, 0, 0, Screen.GetWidth(), Screen.GetHeight());
 		Screen.DrawText(NewSmallFont, Font.CR_GOLD, x, y, "Find NPC", DTA_ScaleX, s, DTA_ScaleY, s);
-		Screen.DrawText(NewSmallFont, Font.CR_GRAY, x, y + lh, "Type part of a name. Up/Down or the mouse to choose, Enter or click to point to them, Esc to close.", DTA_ScaleX, s, DTA_ScaleY, s);
-		Screen.DrawText(NewSmallFont, Font.CR_WHITE, x, y + 3 * lh, "Name: " .. text .. NewSmallFont.GetCursor(), DTA_ScaleX, s, DTA_ScaleY, s);
+		Wrapped(Font.CR_GRAY, 1, "Type part of a name. Up/Down or the mouse to choose, Enter or click to point to them, Esc to close.");
+		Screen.DrawText(NewSmallFont, Font.CR_WHITE, x, y + 4 * lh, "Name: " .. text .. NewSmallFont.GetCursor(), DTA_ScaleX, s, DTA_ScaleY, s);
 		if (!events) return;
 		String note;
 		if (!events.listReady) note = "Searching...";
 		else if (events.labels.Size() == 0 && sentText.Length() == 0) note = "None of your active quests names anyone. Type a name to search this town.";
 		else if (events.labels.Size() == 0) note = "Nobody matches \"" .. sentText .. "\". Find NPC knows your quests' NPCs and the people of the town you are in.";
 		else note = sentText.Length() == 0 ? "Your active quests name:" : "Closest matches:";
-		Screen.DrawText(NewSmallFont, Font.CR_DARKGRAY, x, ListTop() - lh, note, DTA_ScaleX, s, DTA_ScaleY, s);
+		Wrapped(Font.CR_DARKGRAY, 5, note);
 		if (!HaveList()) return;
 		int rows = Rows();
 		if (selected < top) top = selected;
 		if (selected >= top + rows) top = selected - rows + 1;
 		for (int i = top; i < events.labels.Size() && i < top + rows; i++)
-			Screen.DrawText(NewSmallFont, i == selected ? Font.CR_WHITE : Font.CR_GRAY, x, ListTop() + (i - top) * lh, events.labels[i], DTA_ScaleX, s, DTA_ScaleY, s);
+		{
+			// A long row is narrowed to fit, so who and where are both readable.
+			double sx = min(double(s), double(TextWidth()) / max(1, NewSmallFont.StringWidth(events.labels[i])));
+			Screen.DrawText(NewSmallFont, i == selected ? Font.CR_WHITE : Font.CR_GRAY, x, ListTop() + (i - top) * lh, events.labels[i], DTA_ScaleX, sx, DTA_ScaleY, s);
+		}
 	}
 }
