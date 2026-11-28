@@ -238,7 +238,7 @@ def death():
 
 def drain():
     """Damage and healing, with screenshots during and after the bar's change."""
-    steps = ["wait 350", "screenshot", "wait 35", "hurtme 40", "wait 10", "screenshot", "wait 12", "screenshot", "wait 70", "screenshot",
+    steps = ["wait 350", "screenshot", "wait 35", "take health 40", "wait 10", "screenshot", "wait 12", "screenshot", "wait 70", "screenshot",
              "wait 35", "give health", "wait 10", "screenshot", "wait 12", "screenshot", "wait 70", "screenshot", "wait 35"]
     run("drain", seconds=55, steps=steps)
 
