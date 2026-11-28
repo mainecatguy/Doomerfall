@@ -268,7 +268,13 @@ void Provoke(dfb_session *session)
 		if (!playeringame[i] || !players[i].mo || passiveKind[i] != Holding || !HurtByPlayer(i)) continue;
 		int count = 0;
 		for (int k = 0; k < MAXPLAYERS; k++)
-			if (passiveKind[k] == Holding) { passiveKind[k] = Provoked; count++; }
+			if (passiveKind[k] == Holding)
+			{
+				passiveKind[k] = Provoked;
+				count++;
+				// As EnemyMotor.MakeEnemyHostileToAttacker: they know who to hunt, even in a dark court out of sight.
+				if (players[k].Bot) players[k].Bot->enemy = players[i].attacker;
+			}
 		SendPassive(session, i, DFB_PASSIVE_PROVOKED);
 		DD_DebugPrintf("DDGUARD passive %016" PRIx64 " hurt by the player: %d passive guards turn hostile\n", players[i].mo->ddRecordId, count);
 		return;
@@ -339,6 +345,8 @@ void DD_GuardsFrame(dfb_session *session, uint32_t context, bool inSpace, int32_
 			Bury(Level, i);
 			continue;
 		}
+		if (passiveKind[i] == Provoked && Level->maptime % 35 == 0)
+			DD_DebugPrintf("DDGUARD provoked slot %d enemy %s light %d\n", i, mo->player->Bot->enemy ? mo->player->Bot->enemy->GetClass()->TypeName.GetChars() : "none", mo->Sector->lightlevel);
 		const int archive = passiveKind[i] != NotPassive ? slotArchive[i] : GuardArchive;
 		if (!DD_MobileSprite(mo, archive, RecordsFor(mo), mo->Angles.Yaw.Degrees(), camera))
 			DD_MobileSprite(mo, archive, MoveRecords, mo->Angles.Yaw.Degrees(), camera);
