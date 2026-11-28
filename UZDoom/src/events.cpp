@@ -33,6 +33,7 @@
 #include "g_game.h"
 #include "info.h"
 #include "utf8.h"
+#include "playsim/dd_loadtiming.h" // [Doomerfall]
 
 EventManager staticEventManager;
 
@@ -664,7 +665,9 @@ void EventManager::WorldLoaded()
 	for (DStaticEventHandler* handler = FirstEventHandler; handler; handler = handler->next)
 	{
 		if (!handler->IsStatic() && savegamerestore) continue; // don't execute WorldLoaded for handlers loaded from the savegame.
+		const uint64_t ddLoadTime = DD_LoadTimingStart();	// [Doomerfall] log-only, +dd_loadtiming
 		handler->WorldLoaded();
+		DD_LoadTimingHandler(ddLoadTime, handler);	// [Doomerfall]
 	}
 }
 

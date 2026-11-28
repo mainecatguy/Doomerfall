@@ -841,6 +841,7 @@ set (PCH_SOURCES
 	playsim/dd_weather.cpp # [Doomerfall]
 	playsim/dd_dftextures.cpp # [Doomerfall]
 	playsim/dd_log.cpp # [Doomerfall]
+	playsim/dd_loadtiming.cpp # [Doomerfall]
 	playsim/p_user.cpp
 	rendering/r_utility.cpp
 	rendering/r_sky.cpp

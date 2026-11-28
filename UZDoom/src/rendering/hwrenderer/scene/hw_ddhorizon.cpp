@@ -33,6 +33,7 @@
 #include "texturemanager.h"
 #include "v_video.h"
 #include "flatvertices.h"
+#include "playsim/dd_loadtiming.h"
 
 CVAR(Bool, dd_horizon, true, CVAR_ARCHIVE)	// the distant terrain view on Daggerfall exteriors
 
@@ -347,6 +348,7 @@ void DDHorizon_Draw(HWDrawInfo *di, FRenderState &state)
 	if (winter != builtWinter) { pixelFlats.clear(); builtWinter = winter; flatsIncomplete = true; }	// the season picks the nature archive
 	// One heavy step per frame at most: the terrain when the key changes, else laying out one missing pixel's flats
 	// (nearest first), else the flats. Until the flats are built again the previous ones stay, in their own world place.
+	const uint64_t ddLoadTime = DD_LoadTimingStart();	// log-only, +dd_loadtiming
 	if (!haveBuilt || !(built == key) || !buffer || bufferOwner != screen) Build(key);
 	else if (flatsIncomplete || !(flatsBuilt == key) || flatBufferOwner != screen)
 	{
@@ -360,6 +362,7 @@ void DDHorizon_Draw(HWDrawInfo *di, FRenderState &state)
 			for (auto it = pixelFlats.begin(); it != pixelFlats.end();)
 				it = std::find(ring.begin(), ring.end(), it->first) == ring.end() ? pixelFlats.erase(it) : std::next(it);
 	}
+	DD_LoadTimingEnd(ddLoadTime, "DDHORIZON frame step", 0.2);
 	if (vertexCount == 0) return;
 
 	static FTextureID ground;
