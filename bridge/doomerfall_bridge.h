@@ -238,6 +238,7 @@ extern "C" {
    Each Daggerfall enemy is one encounter whose leader is member 0; only the leader's death counts for drops and quests. */
 #define DFB_KIND_ENCOUNTER_AREA    55  /* DF to UZ; one per list; payload: dfb_encounter_area */
 #define DFB_KIND_ENCOUNTER_TEXT    56  /* DF to UZ; one name for that list's area; payload: dfb_encounter_text */
+#define DFB_KIND_ENEMY_ALERT       57  /* UZ to DF; in a dungeon a living monster hunts the player and sees them (Daggerfall's enemy alert); at most once a second; no payload */
 #define DFB_ENCOUNTER_LOCATION_NAME 1u /* dfb_encounter_text.field */
 #define DFB_ENCOUNTER_REGION_NAME   2u
 #define DFB_ENCOUNTER_DUNGEON_TYPE  3u /* the DFRegion.DungeonTypes name, such as VampireHaunt */
@@ -282,6 +283,7 @@ extern "C" {
 #define DFB_MONSTER_MEMBER_BITS 12u
 #define DFB_MONSTER_PLACE  1u  /* a living quest foe's encounter; the id is its leader (member 0), standing at this position */
 #define DFB_MONSTER_DEAD   2u  /* Daggerfall has this id as dead */
+#define DFB_MONSTER_AMBUSH 3u  /* a living random encounter's pack (a rest ambush); the id is its leader (member 0), standing at this position */
 
 #define DFB_ITEM_TAKEN     0u  /* everything in the pile moved to the player */
 #define DFB_ITEM_PARTIAL   1u  /* some moved; the rest stays in the pile */
@@ -817,18 +819,19 @@ typedef struct dfb_monster_death
 	float x;
 	float y;
 	float z;
-	uint32_t pad;
+	uint32_t flags;       /* DFB_MONSTER_DEATH_* */
 } dfb_monster_death;
+#define DFB_MONSTER_DEATH_HUNTING 1u  /* it was hunting the player (Daggerfall lowers its enemy alert) */
 
 typedef struct dfb_monster
 {
 	uint64_t id;
 	uint32_t generation;
-	uint32_t state;       /* DFB_MONSTER_PLACE or DFB_MONSTER_DEAD */
+	uint32_t state;       /* DFB_MONSTER_PLACE, DFB_MONSTER_AMBUSH or DFB_MONSTER_DEAD */
 	float x;
 	float y;
 	float z;
-	int32_t enemy_type;   /* DFB_MONSTER_PLACE: the quest foe's Daggerfall MobileTypes value */
+	int32_t enemy_type;   /* DFB_MONSTER_PLACE or DFB_MONSTER_AMBUSH: the foe's Daggerfall MobileTypes value */
 } dfb_monster;
 
 /* Daggerfall's facts about the dungeon a monster list is for. generation matches the list's. */

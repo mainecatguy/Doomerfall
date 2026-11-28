@@ -271,6 +271,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             ui.PlainLoad = plainLoad;
             guards = gameObject.AddComponent<DoomerfallGuards>();
             guards.Init(this, sync);
+            gameObject.AddComponent<DoomerfallEncounters>().Init(this, sync, monsters);
             gameObject.AddComponent<DoomerfallCityLights>().Init(this);
             gameObject.AddComponent<DoomerfallWorldLook>().Init(this);
             gameObject.AddComponent<DoomerfallPerks>().Init(this, sync);
@@ -455,6 +456,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         break;
                     case Dfb.KIND_MONSTER_DEATH:
                         monsters.OnDeath(ev.monsterDeath.id, ev.monsterDeath.target, ev.monsterDeath.x, ev.monsterDeath.y, ev.monsterDeath.z);
+                        DoomerfallEncounters.OnMonsterDeath(ev.monsterDeath.flags);
+                        break;
+                    case Dfb.KIND_ENEMY_ALERT:
+                        DoomerfallEncounters.OnEnemyAlert();
                         break;
                     case Dfb.KIND_MONSTERS_REQUEST:
                         monsters.OnRequest();
