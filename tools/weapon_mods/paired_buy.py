@@ -1,6 +1,6 @@
 """Paired test and demo for DRLA weapon mod packs (card weaponmods 01): buy one at a weaponsmith, apply it to a gun.
 
-usage: paired_buy.py assemble | run [NAME]
+usage: paired_buy.py assemble | run [NAME] [--lots] | save | load
 
 assemble  builds review/weapon-mods from the staged integration build (review/batch17-stage: UZDoom, launcher, bridge,
           dungeon data) plus this checkout's Daggerfall Unity build and Doomerfall PK3s, and writes play.bat.
@@ -9,6 +9,10 @@ run       walks into the weaponsmith of city 9183 with both real games on a priv
           shop stocked none), logs its value (600) and shop price, and Uses it from the inventory, which hands it to Doom.
           tools/weapon_mods/apply_harness.zs then uses the pack twice in Doom (DRLA's own way to fit it to the gun in hand)
           and logs the gun's mod tokens.
+save      the same buy and Use, but tools/weapon_mods/save_harness.zs leaves the pack unfitted in Doom's inventory bar and
+          asks for an autosave (the bridge's synchronized save). The save is kept in run/saves.
+load      fresh copies of both games load that save (Doom's -dfloadtest resume); save_harness.zs then checks the pack is
+          still waiting in the inventory bar and fits it to the gun in hand.
 """
 import re
 import shutil
@@ -141,28 +145,43 @@ class WMDemoStart : StaticEventHandler
         newline="")
 
 
-def run(name):
+def run(name, mode="apply"):
     data, runs = REVIEW / "data", REVIEW / "run"
     saves = runs / "saves"
     saves.mkdir(parents=True, exist_ok=True)
+    if mode == "save":   # autosaves are named per character (DD_BridgeSlotName): keep only this run's
+        for old in saves.rglob("*auto*.zds"):
+            old.unlink()
+    autosaves = sorted(saves.rglob("*auto*.zds"), key=lambda f: f.stat().st_mtime)
+    autosave = autosaves[-1] if autosaves else saves / "auto00.zds"
     uz_log, df_log, console, launcher = runs / f"{name}-uz.log", runs / f"{name}-df.log", runs / f"log-{name}.txt", runs / f"{name}-launcher.log"
     for path in (uz_log, df_log, console, launcher):
         path.unlink(missing_ok=True)
     door = building_door("WeaponSmith")
     print("door", door[:3], "building", door[1])
     text = (REPO / "tools" / "shop_menu" / "harness.zs").read_text().replace("@DOOR@", ", ".join(door[3:8]))
-    apply = (HERE / "apply_harness.zs").read_text().replace('version "4.14"', "")
-    harness = runs / f"{name}_harness.pk3"
+    apply = (HERE / ("apply_harness.zs" if mode == "apply" else "save_harness.zs")).read_text().replace('version "4.14"', "")
+    harness = runs / ("wmsl_harness.pk3" if mode != "apply" else f"{name}_harness.pk3")   # one name for the save and the load
     with zipfile.ZipFile(harness, "w") as z:
-        z.writestr("zscript.txt", text + "\n" + apply)
-        z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "SMHarness", "WMApply" }\n')
+        if mode == "load":   # no walk to the shop: the save puts the player where it was made
+            z.writestr("zscript.txt", 'version "4.14"\n' + apply)
+            z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "WMSaveLoad" }\n')
+        else:
+            z.writestr("zscript.txt", text + "\n" + apply)
+            z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "SMHarness", "%s" }\n' % ("WMApply" if mode == "apply" else "WMSaveLoad"))
+        if mode != "apply":
+            z.writestr("cvarinfo.txt", "server nosave int wmsl_mode = 0;\n")
     uz = ["-noactivate", "-config", str(runs / f"{name}.ini"), "-savedir", str(saves), "-dfbridgelog", str(uz_log), "-nosound", "-noautoload", "-skill", "3",
           "-ddtowncache", str(data / "cache"), "-ddconverter", str(data / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
           "+logfile", name, "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+map", f"DDT{GROUP:05d}"]
-    df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfshoptest", "-dfshopmod", "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
+    if mode == "load":
+        if not autosave.exists():
+            raise SystemExit(f"no save to load: {autosave} (run save first)")
+        uz += ["-dfloadtest", f"resume:{autosave}", "+wmsl_mode", "2"]
+    df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER")] + ([] if mode == "load" else ["-dfshoptest", "-dfshopmod"]) + [ "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
     if "--lots" in sys.argv:
         df.append("-dfshoplotstest")
-    timeout = 1500 if "--lots" in sys.argv else 180
+    timeout = 1500 if "--lots" in sys.argv else 120 if mode == "load" else 180
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
                "--uzdoom-cwd", str(runs), "--log", str(launcher)]
@@ -177,8 +196,9 @@ def run(name):
     while time.time() < end and proc.poll() is None:
         time.sleep(0.25)
         body = read(console)
-        if "WMAPPLY done" in body and ("--lots" not in sys.argv or "shoplots: done" in read(df_log)):
-            reason = "applied"
+        done = mode == "apply" and "WMAPPLY done" in body or mode == "load" and "WMSL done" in body or mode == "save" and "WMSL asking" in body and re.search(r"save \d+: autosave", read(uz_log))
+        if done and ("--lots" not in sys.argv or "shoplots: done" in read(df_log)):
+            reason = "done"
             time.sleep(1)
             break
         if any(k in body for k in FATAL):
@@ -189,10 +209,16 @@ def run(name):
         proc.wait()
     print("stopped:", reason)
     for line in read(console).splitlines():
-        if re.match(r"(ND[A-Z]+|WMAPPLY) ", line) or "doomitems:" in line or any(k in line for k in FATAL):
+        if re.match(r"(ND[A-Z]+|WMAPPLY|WMSL) ", line) or "load test" in line or "doomitems:" in line or any(k in line for k in FATAL):
             print(line[:220])
+    for line in read(uz_log).splitlines():
+        if re.search(r"save \d+:|load \d+:|error", line):
+            print("uz", line[:220])
+    if mode == "save":
+        made = sorted(saves.rglob("*auto*.zds"))
+        print("save file:", made[-1] if made else "MISSING")
     for line in read(df_log).splitlines():
-        if re.search(r"shoptest:|weapon mods|doomitems: (use|used)|error", line):
+        if re.search(r"shoptest:|weapon mods|doomitems: (use|used|after load)|error", line):
             print("df", line[:320])
     kinds = sorted({l[:150] for l in read(REVIEW / "dfu" / "PortableAppdata" / "Player.log").splitlines() if "Exception" in l})
     print("Player.log exception kinds:", len(kinds))
@@ -202,6 +228,8 @@ def run(name):
 
 if sys.argv[1:2] == ["assemble"]:
     assemble()
+elif sys.argv[1:2] in (["save"], ["load"]):
+    run(sys.argv[1], sys.argv[1])
 elif sys.argv[1:2] == ["run"]:
     run(sys.argv[2] if len(sys.argv) > 2 and not sys.argv[2].startswith("--") else "t")
 else:
