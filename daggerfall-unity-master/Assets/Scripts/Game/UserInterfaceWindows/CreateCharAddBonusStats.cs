@@ -108,6 +108,10 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             hitPointsModifierLabel.ShadowColor = DaggerfallUI.DaggerfallAlternateShadowColor1;
             healingRateModifierLabel.ShadowColor = DaggerfallUI.DaggerfallAlternateShadowColor1;
 
+            // Doomerfall, temporary: these bonuses are wrong in Doomerfall, so hide them. Remove this call to show them again.
+            Doomerfall.DoomerfallCreationBonusPanel.Hide(NativePanel, nativeImgName, damageModifierLabel, maxEncumbranceLabel,
+                spellPointsLabel, magicResistLabel, toHitModifierLabel, hitPointsModifierLabel, healingRateModifierLabel);
+
             // Add "Reroll" button
             Button rerollButton = DaggerfallUI.AddButton(new Rect(263, 147, 39, 22), NativePanel);
             rerollButton.OnMouseClick += RerollButton_OnMouseClick;
