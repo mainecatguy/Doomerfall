@@ -77,7 +77,7 @@ void DD_InfoUiClosed();
 bool DD_InfoNetEvent(dfb_session *session, const char *name);
 bool DD_LookEvent(const dfb_event &e);
 void DD_LookFrame(dfb_session *session);
-bool DD_FindNpcEvent(const dfb_event &e); // dd_findnpc.cpp, debug find-NPC (dd_dev)
+bool DD_FindNpcEvent(const dfb_event &e); // dd_findnpc.cpp, Find NPC
 void DD_FindNpcFrame(dfb_session *session);
 bool DD_FindNpcNetEvent(dfb_session *session, const char *name);
 bool DD_TownsfolkEvent(const dfb_event &e);

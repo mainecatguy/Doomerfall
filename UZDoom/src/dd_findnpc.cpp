@@ -1,4 +1,4 @@
-// [Doomerfall] Debug find-NPC (dd_dev only): Doom's side. Daggerfall finds the NPC (DoomerfallFindNpc.cs); Doom draws
+// [Doomerfall] Find NPC (the player control in Doomerfall Controls, N by default): Doom's side. Daggerfall finds the NPC (DoomerfallFindNpc.cs); Doom draws
 // a chevron over the view that points at the target each frame, with its name and distance, or shows where it is in
 // text when it is in another place.
 // In:  `dd_findnpc [name]` (no name opens the Doomerfall mod's text box, zscript/DoomerfallFindNpc.zs), the mod's
@@ -6,7 +6,7 @@
 //      Daggerfall's FIND_TEXT / FIND_MATCH / FIND_END.
 // Out: DFB_KIND_FIND_NPC, console events "dffind:..." for the mod's pick list, the overlay, and bridge log lines.
 // The marker clears on an area change (map, inside/outside, a travel jump, a load) or a new search. It changes no game
-// or save state, and nothing here runs without dd_dev, a bridge session and a generated Daggerfall map.
+// or save state, and nothing here runs without a bridge session (Daggerfall running) and a generated Daggerfall map.
 
 #include <algorithm>
 #include <cmath>
@@ -19,6 +19,7 @@
 #include "actor.h"
 #include "actorinlines.h"
 #include "am_map.h"
+#include "c_bind.h"
 #include "c_cvars.h"
 #include "c_dispatch.h"
 #include "d_player.h"
@@ -50,6 +51,7 @@ dfb_session *lastSession;
 uint32_t nextRequest = 1, sentRequest;
 bool listRequest;    // the request in flight is the box's pick list (DFB_FIND_LIST): always answered as a list
 std::string partial;
+std::string lastQuery; // the last typed search, for the "nobody matches" line
 std::vector<Match> matches;
 
 // The marker.
@@ -75,12 +77,6 @@ double drawnYaw, drawnCentre;
 double loggedX = -1e9;
 bool loggedOn;
 int nextLog;
-
-bool DevMode()
-{
-	FBaseCVar *cv = FindCVar("dd_dev", nullptr);
-	return cv && cv->GetGenericRep(CVAR_Bool).Bool;
-}
 
 void Log(const char *format, ...)
 {
@@ -114,12 +110,12 @@ void Clear(const char *why)
 
 void Search(const char *name, bool list = false)
 {
-	if (!DevMode()) { Printf("dd_findnpc needs dd_dev 1\n"); return; }
 	if (!lastSession) { Status("Find NPC: Daggerfall is not running"); return; }
 	if (!list) Clear("new search"); // the box's list replaces the marker only when one is picked
 	matches.clear();
 	partial.clear();
 	listRequest = list;
+	if (!list) lastQuery = name;
 	dfb_info_text q{};
 	q.request = sentRequest = nextRequest++;
 	q.style = list ? DFB_FIND_LIST : 0;
@@ -166,6 +162,30 @@ void Select(size_t index)
 	topText.clear();
 	active = true;
 	Log("findnpc: marker on %s, target kind %u id %016llx point %.1f %.1f", marker.label.c_str(), marker.target, (unsigned long long)marker.id, marker.x, marker.z);
+}
+
+// Find NPC's default key, N, also for configs from before it existed: once Daggerfall runs (a bridge session), N is
+// bound to it if nothing is bound to it yet and N is free. Once per config (the mod's dd_findnpc_keyset), so a player
+// who clears or moves it keeps that, and a key bound to anything else is never touched (N taken: tried next launch).
+// Here and not in the mod, because ZScript may change bindings only from menu code.
+void DefaultKey()
+{
+	static bool checked;
+	if (checked) return;
+	checked = true;
+	constexpr int KeyN = 0x31; // Doom's key code for N (the DirectInput scan code)
+	FBaseCVar *done = FindCVar("dd_findnpc_keyset", nullptr); // the Doomerfall mod's; nothing to do without it
+	if (!done || done->GetGenericRep(CVAR_Bool).Bool) return;
+	int first, second;
+	if (!Bindings.GetKeysForCommand("dd_findnpc", &first, &second))
+	{
+		if (Bindings.GetBinding(KeyN).IsNotEmpty()) { Log("findnpc: N is taken (%s): Find NPC has no key", Bindings.GetBinding(KeyN).GetChars()); return; }
+		Bindings.SetBind(KeyN, "dd_findnpc");
+		Log("findnpc: bound N to Find NPC");
+	}
+	UCVarValue yes;
+	yes.Bool = true;
+	done->SetGenericRep(yes, CVAR_Bool);
 }
 
 uint64_t ActorId(AActor *mo) { return uint64_t(uint32_t(mo->args[1])) << 32 | uint32_t(mo->args[0]); }
@@ -264,7 +284,7 @@ void Text(double x, double y, const std::string &text, bool centre = true)
 
 CCMD(dd_findnpc)
 {
-	if (!DevMode()) { Printf("dd_findnpc needs dd_dev 1\n"); return; }
+	if (!lastSession) { Printf("Find NPC works only while Daggerfall is running.\n"); return; } // plain Doom: no menu
 	if (argv.argc() < 2)
 	{
 		M_StartControlPanel(false);
@@ -321,7 +341,7 @@ bool DD_FindNpcEvent(const dfb_event &e)
 	}
 	if (matches.empty())
 	{
-		Status("Find NPC: no one by that name");
+		Status("Find NPC: nobody matches \"" + lastQuery + "\" among your quests' NPCs and the people of this town");
 		ToMod("dffind:none");
 	}
 	else if (matches.size() == 1)
@@ -351,12 +371,13 @@ void DD_FindNpcFrame(dfb_session *session)
 	lastSession = session;
 	if (!session || gametic == lastTic) return;
 	lastTic = gametic;
+	DefaultKey();
 	if (topUntil >= 0 && gametic > topUntil) { topText.clear(); topUntil = -2; }
 	if (!active) return;
 	int area;
 	double wx, wy;
 	bool world;
-	if (!DevMode() || gamestate != GS_LEVEL || !primaryLevel || !AreaNow(area, wx, wy, world)) { Clear("left the game or dev mode"); return; }
+	if (gamestate != GS_LEVEL || !primaryLevel || !AreaNow(area, wx, wy, world)) { Clear("left the game"); return; }
 	if (markerMap.CompareNoCase(primaryLevel->MapName) != 0) { Clear("map changed"); return; }
 	if (area != markerArea) { Clear("area changed"); return; }
 	if (primaryLevel->maptime < lastMaptime) { Clear("game loaded"); return; }

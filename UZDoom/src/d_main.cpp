@@ -1413,7 +1413,7 @@ void D_Display ()
 				StatusBar->DrawTopStuff (HUD_StatusBar);
 			}
 			DD_FacesDraw(); // Doomerfall: quest follower faces, none outside a bridge session
-			DD_FindNpcDraw(); // Doomerfall: debug find-NPC marker (dd_findnpc.cpp), none without one
+			DD_FindNpcDraw(); // Doomerfall: Find NPC marker (dd_findnpc.cpp), none without one
 			//stb.Unclock();
 			//Printf("Stbar = %f\n", stb.TimeMS());
 		}

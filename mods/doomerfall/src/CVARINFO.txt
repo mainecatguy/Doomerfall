@@ -7,6 +7,9 @@ user int dd_hudtextstep = 1;
 // Show damage numbers (Options > HUD Options; zscript/DoomerfallDamageNumbers.zs). -1 means no choice made: off, or
 // on in a dev launch. Stays -1 until the player picks On or Off; the default is never saved.
 nosave int dd_damagenumbers = -1;
+// Find NPC's default key: set once N has been bound to it (or it had a key already), so a player who later clears or
+// moves the binding keeps their choice (set by DefaultKey in UZDoom/src/dd_findnpc.cpp).
+user bool dd_findnpc_keyset = false;
 // Dev launch (the owner's play folder passes +dd_dev 1). Changes the default for this launch only; never saved.
 nosave noarchive bool dd_dev = false;
 // Test hook: dump the encounter monster pool (zscript/EncounterPoolTest.zs).

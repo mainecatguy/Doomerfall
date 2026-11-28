@@ -1,4 +1,4 @@
-// Doomerfall: Daggerfall's side of the debug find-NPC tool (dd_dev only; Doom's side is UZDoom/src/dd_findnpc.cpp).
+// Doomerfall: Daggerfall's side of Find NPC (a player control; Doom's side is UZDoom/src/dd_findnpc.cpp).
 //
 // In:  DFB_KIND_FIND_NPC with a name, full or partial, matched case-insensitively.
 // Out: for each match a DFB_KIND_FIND_TEXT label and a DFB_KIND_FIND_MATCH target, then DFB_KIND_FIND_END.

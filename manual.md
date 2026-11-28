@@ -670,14 +670,22 @@ words painted into the menu pictures (such as the character sheet's headings and
 - A Daggerfall Unity texture pack that replaces a menu picture shows as the pack made it. If it replaces one of the
   four popups' pictures, that popup keeps the pack's own painted row words instead of drawing them as text.
 
-## Developer tools (dev mode)
+## Find NPC
 
-- Find NPC (dev mode only, `dd_dev 1`): press N (Doomerfall Controls, "Find NPC by name") or type `dd_findnpc [name]`
-  in the console. The box opens listing the NPCs your active quests name: pick one with the arrows and Enter (or click). Or type any part of a name (any word of it; small typos are fine) to filter the list, closest
-  matches first, then everyone Daggerfall knows. A gold chevron points at the door of the
-  building they are in when you are outside, or at the NPC when you share their building or dungeon, with the name and
-  distance (at the screen edge when off screen). Someone in another place is named in text with the place and
-  building. It clears when you change area or search again.
+Press **N** (rebind it in Options, Customize Controls, Doomerfall Controls as **Find NPC**) to find someone. N is set
+for you when it is free; if you already use N for something else, Find NPC starts with no key and you can give it one
+there. The window opens listing the NPCs your active quests name: choose one with Up/Down and Enter, or click it. Or
+type any part of a name (any word of it; small typos are fine) to narrow the list, closest matches first and your
+quests' NPCs before anyone else; Backspace deletes, Esc closes.
+
+A gold chevron then points at the door of the building they are in when you are outside, or at the person when you
+share their building or dungeon, with the name and distance (at the screen edge when they are off screen). Someone in
+another place is named in text with the place and building. The pointer clears when you change area (go through a
+door, travel, load a save) or search again.
+
+Find NPC only knows people you have a reason to look for: the NPCs your active quests name, wherever they are, and the
+people of the town you are in. For anyone else it says that nobody matches. (Typing `dd_findnpc <name>` in the console
+searches directly.)
 
 ## The dead stay dead
 
