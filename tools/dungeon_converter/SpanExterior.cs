@@ -15,6 +15,10 @@ using System.Linq;
 static partial class Program
 {
     static int? SkyCeiling; // WriteMap gives the ceiling at this height the sky texture (null: never)
+    // --exact-terrain: terrain triangles (Instance == TerrainInstance) keep their exact plane even when nearly flat, as
+    // the town raster's terrain sectors do, instead of rounding to ZQuant. Off: AssignPlanes is unchanged.
+    const int TerrainInstance = -2;
+    static bool exactTerrainPlanes;
 
     static partial class City
     {
@@ -37,8 +41,9 @@ static partial class Program
                 double len = Math.Sqrt(Dot(n, n));
                 if (len < 1e-9) return;
                 if ((n.Z > 0) != up) { (b, c) = (c, b); n = new V3(-n.X, -n.Y, -n.Z); }
-                tris.Add(new Tri { A = a, B = b, C = c, N = new V3(n.X / len, n.Y / len, n.Z / len), Instance = -1 });
+                tris.Add(new Tri { A = a, B = b, C = c, N = new V3(n.X / len, n.Y / len, n.Z / len), Instance = up ? TerrainInstance : -1 });
             }
+            exactTerrainPlanes = args.Contains("--exact-terrain");
             V3 P(int tx, int ty) => new V3(DoomX(tx), DoomY(ty), DoomZ(tx, ty));
             for (int ty = by0; ty < by1; ty++)
                 for (int tx = bx0; tx < bx1; tx++)
