@@ -396,10 +396,7 @@ public:
 	void DrawAltHUD();
 
 	bool ForceHUDScale(bool on) { std::swap(ForcedScale, on); return on; }	// This is for SBARINFO which should not use BeginStatusBar or BeginHUD.
-	int GetTopOfStatusbar() const
-	{
-		return SBarTop;
-	}
+	int GetTopOfStatusbar() const; // [Doomerfall] the screen bottom while the Doomerfall HUD replaces the status bar
 	void DoDrawAutomapHUD(int crdefault, int highlight);
 	void ClearInterpolation()
 	{

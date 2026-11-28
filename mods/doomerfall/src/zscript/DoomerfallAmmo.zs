@@ -29,7 +29,7 @@ class DoomerfallAmmoTiers : StaticEventHandler
 		loadedTier = -1;
 	}
 
-	static DoomerfallAmmoTiers Get()
+	static clearscope DoomerfallAmmoTiers Get()
 	{
 		return DoomerfallAmmoTiers(StaticEventHandler.Find("DoomerfallAmmoTiers"));
 	}
@@ -46,7 +46,7 @@ class DoomerfallAmmoTiers : StaticEventHandler
 			loadedTier = f.Size() > 0 ? f[0].ToInt() : -1;
 			loadedType = f.Size() > 1 ? f[1].ToInt() : -1;
 			loadedTags = f.Size() > 2 ? f[2] : "";
-			if (loadedTier < 0 || loadedTier >= TIERCOUNT || loadedType < 0 || loadedType >= AMMOICONS.Size()) loadedTier = -1;
+			if (loadedTier < 0 || loadedTier >= TIERCOUNT || loadedType < 0 || loadedType >= 4) loadedTier = -1;
 			loadedName = loadedTier < 0 ? "" : AmmoName(loadedType, loadedTier);
 			DDLog.Debug(String.Format("Doomerfall: loaded ammo %s", loadedTier < 0 ? "none" : loadedName));
 		}
@@ -74,11 +74,19 @@ class DoomerfallAmmoTiers : StaticEventHandler
 	Weapon reloadGun;
 	int reloadTic;
 
-	static bool IsReserve(class<Inventory> c)
+	static clearscope bool IsReserve(class<Inventory> c)
 	{
 		if (!c) return false;
 		let d = GetDefaultByType(c);
 		return d is "Clip" || d is "Shell" || d is "RocketAmmo" || d is "Cell";
+	}
+
+	// 0 bullets, 1 shells, 2 rockets, 3 cells for a reserve ammo class, else -1.
+	static clearscope int KindOf(class<Inventory> c)
+	{
+		if (!c) return -1;
+		let d = GetDefaultByType(c);
+		return d is "Clip" ? 0 : d is "Shell" ? 1 : d is "RocketAmmo" ? 2 : d is "Cell" ? 3 : -1;
 	}
 
 	void TickReload()
@@ -115,11 +123,9 @@ class DoomerfallAmmoTiers : StaticEventHandler
 		}
 	}
 
-	// The ammo loaded in the ready gun, shown at the bottom of the screen: the tier's tinted pickup sprite, its name, and
-	// its tags (none exist yet: Silver's creature bonus and the quiet tag are backlog items). Daggerfall clears it with
-	// the weapon (fists, or a gun with no reserve ammo).
+	// The ammo loaded in the ready gun, which the HUD shows (DoomerfallHud.zs): the tier's tinted icon and name.
+	// Daggerfall clears it with the weapon (fists, or a gun with no reserve ammo). Tags (none exist yet) are not shown.
 	const TIERCOUNT = 10;
-	static const String AMMOICONS[] = { "CLIPA0", "SHELA0", "ROCKA0", "CELLA0" };
 
 	// The ammo's name, as Daggerfall's inventory gives it: the plain name for Regular ("Bullets"), else the material
 	// first ("Silver Bullets") (owner, 2026-11-26). Each DFAmmo class's Tag holds it, so the look label, pickup message
@@ -132,61 +138,6 @@ class DoomerfallAmmoTiers : StaticEventHandler
 	}
 	int loadedTier, loadedType;
 	String loadedTags, loadedName;
-
-	override void RenderOverlay(RenderEvent e)
-	{
-		if (loadedTier < 0 || !rules || automapactive || consoleplayer < 0) return;
-		let p = players[consoleplayer];
-		if (p.mo == null || p.health <= 0 || p.camera != p.mo) return;
-		int scale = DoomerfallText.Scale();
-		int fh = SmallFont.GetHeight() * scale;
-		int bottom = min(StatusBar.GetTopOfStatusBar(), int(Screen.GetHeight() * 0.85)) - fh * 3; // Above "Sneaking".
-		String text = loadedName;
-		int textW = SmallFont.StringWidth(text) * scale;
-		int x = Screen.GetWidth() * 3 / 4;
-		TextureID icon = TexMan.CheckForTexture(AMMOICONS[loadedType], TexMan.Type_Sprite);
-		if (loadedTags != "")
-		{
-			Screen.DrawText(SmallFont, Font.CR_GREEN, x - SmallFont.StringWidth(loadedTags) * scale / 2, bottom - fh, loadedTags, DTA_ScaleX, scale, DTA_ScaleY, scale);
-			bottom -= fh;
-		}
-		Screen.DrawText(SmallFont, Font.CR_GOLD, x - textW / 2, bottom - fh, text, DTA_ScaleX, scale, DTA_ScaleY, scale);
-		if (icon.IsValid())
-		{
-			Vector2 size = TexMan.GetScaledSize(icon);
-			double s = scale * 1.5;
-			Screen.DrawTexture(icon, false, x - size.x * s / 2, bottom - fh - 2 * scale - size.y * s,
-				DTA_DestWidthF, size.x * s, DTA_DestHeightF, size.y * s, DTA_TopOffset, 0, DTA_LeftOffset, 0,
-				DTA_TranslationIndex, Translation.GetID(String.Format("DFAmmoTier%d", loadedTier)));
-		}
-		DrawBarIcon(p);
-	}
-
-	// DRLA's status bar (screen size 10 or less, statusbar.txt "statusbar normal, forcescaled") draws no ammo icon: the
-	// word "AMMO" is painted into its ammo box (RLZHUD1, centred at 160,100 of the bar's 320x200). The loaded tier's
-	// icon covers that word, in the bar's own 320x200 coordinates. The fullscreen HUDs draw the reserve item's Icon
-	// instead, which TickIcons sets.
-	const BarLabelX = 255; // The word's black panel in the bar: x 255-266, y 172-197.
-	const BarLabelY = 172;
-	const BarLabelW = 12;
-	const BarLabelH = 26;
-
-	ui void DrawBarIcon(PlayerInfo p)
-	{
-		if (CVar.FindCVar("screenblocks").GetInt() > 10 || !TexMan.CheckForTexture("RLZHUD1", TexMan.Type_Any).IsValid()) return;
-		class<Inventory> special = String.Format("%s", "RLSpecialHUD"); // Looked up at run time: only DRLA has it.
-		if (special && p.mo.FindInventory(special)) return; // DRLA draws another bar then.
-		TextureID icon = TexMan.CheckForTexture(String.Format("DFAI%s%d", ICONLETTERS[loadedType], loadedTier), TexMan.Type_Any);
-		if (!icon.IsValid()) return;
-		Vector2 pos, size;
-		[pos, size] = Screen.VirtualToRealCoords((BarLabelX, BarLabelY), (BarLabelW, BarLabelH), (320, 200));
-		Screen.Clear(int(pos.x), int(pos.y), int(ceil(pos.x + size.x)), int(ceil(pos.y + size.y)), Color(255, 0, 0, 0));
-		Vector2 tex = TexMan.GetScaledSize(icon);
-		double s = min((BarLabelW - 2) / tex.x, (BarLabelH - 2) / tex.y);
-		Vector2 at = (BarLabelX + (BarLabelW - tex.x * s) / 2, BarLabelY + (BarLabelH - tex.y * s) / 2);
-		[pos, size] = Screen.VirtualToRealCoords(at, tex * s, (320, 200));
-		Screen.DrawTexture(icon, false, pos.x, pos.y, DTA_DestWidthF, size.x, DTA_DestHeightF, size.y, DTA_TopOffset, 0, DTA_LeftOffset, 0);
-	}
 
 	override void WorldUnloaded(WorldEvent e)
 	{
@@ -253,34 +204,8 @@ class DoomerfallAmmoTiers : StaticEventHandler
 		pendingSeed.Push(inv.DD_LootSeed());
 	}
 
-	// The status bar's ammo symbol is the loaded tier's tinted icon (owner, 2026-11-27: "that's how players will know what
-	// kind of ammo they have equipped"). The player's reserve item of the loaded type takes DFAI<type><tier> from
-	// TEXTURES.ammoicons (tools/ammoicon/make_textures.py); the other reserve items keep their class's own icon. Checked
-	// every tic, because Doom makes a reserve item afresh when that ammo first arrives. Only in a Daggerfall session.
-	static const String ICONLETTERS[] = { "C", "S", "R", "E" };
-	static const String RESERVES[] = { "Clip", "Shell", "RocketAmmo", "Cell" };
-
-	void TickIcons()
-	{
-		let mo = players[consoleplayer].mo;
-		if (!mo) return;
-		for (int t = 0; t < RESERVES.Size(); t++)
-		{
-			let inv = mo.FindInventory(RESERVES[t]);
-			if (!inv) continue;
-			TextureID want = GetDefaultByType(inv.GetClass()).Icon;
-			if (t == loadedType && loadedTier >= 0)
-			{
-				TextureID tinted = TexMan.CheckForTexture(String.Format("DFAI%s%d", ICONLETTERS[t], loadedTier), TexMan.Type_Any);
-				if (tinted.IsValid()) want = tinted;
-			}
-			if (inv.Icon != want) inv.Icon = want;
-		}
-	}
-
 	override void WorldTick()
 	{
-		if (rules && consoleplayer >= 0) TickIcons();
 		if (reloadGun) TickReload();
 		if (luckKind.Size() > 0) SpawnLuckDrops();
 		for (int i = pending.Size() - 1; i >= 0; i--)

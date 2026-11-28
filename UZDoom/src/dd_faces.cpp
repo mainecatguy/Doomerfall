@@ -1,35 +1,36 @@
-// [Doomerfall] Quest follower faces on Doom's HUD (card questfaces).
-// In:  DFB_FACES_SLOT, which Daggerfall rewrites whenever the face list of its own HUD changes (DoomerfallFaces.cs).
-// Out: a small row of the same portraits near the top left of the screen.
+// [Doomerfall] The engine's part of the Doomerfall HUD (cards hud, questfaces), drawn by the mod (DoomerfallHud.zs).
+// In:  DFB_FACES_SLOT, which Daggerfall rewrites whenever the face list of its own HUD changes (DoomerfallFaces.cs),
+//      and DFB_HUD_ART_SLOT, the character's portrait, Daggerfall's compass strip and vital bars (DoomerfallHudArt.cs).
+// Out: those pictures as textures (DoomerfallFace1-3, DDHUDPortrait, DDHUDCompass, DDHUDBar0-2); whether the mod's HUD replaces
+//      Doom's status bar (DD_HudState), which also gives the view the whole screen; Doom's messages for the mod's
+//      notification area (DD_HudTakeNotify).
 // Daggerfall owns the list, its saves, and its loads. Doom keeps no faces of its own: it shows exactly what the newest
 // slot version holds, so a face Daggerfall drops (or a load does not have) disappears here too.
 
 #include <cstring>
 
 #include "../../bridge/doomerfall_bridge.h"
-#include "am_map.h"
 #include "bitmap.h"
 #include "d_player.h"
 #include "doomstat.h"
+#include "events.h"
 #include "gamestate.h"
 #include "printf.h"
 #include "texturemanager.h"
 #include "textures.h"
-#include "v_draw.h"
-#include "v_video.h"
+#include "vm.h"
 
 void DD_BridgeLog(const char *text);
 bool DD_BridgeUiActive();
+bool DD_BridgeHasSession();
+const int32_t *DD_BridgeSheet();
+bool DD_ItemsRules();
+void R_SetViewSize(int blocks);
+EXTERN_CVAR(Int, screenblocks)
 void DD_FaceTestFrame(dfb_session *session, int count, uint32_t version); // dd_facetest.cpp, test only
 
 namespace
 {
-// Placement on Doom's screen, in Daggerfall's 320x200 HUD units scaled to the screen height. Daggerfall itself draws
-// the faces at full size in a column at (8, 36); Doom shows them at FaceScale of that size in a row, below the lines
-// of pickup and Daggerfall messages at the top left and away from the combat HUD at the bottom.
-constexpr double FaceScale = 0.45;
-constexpr double RowX = 4, RowY = 44, Gap = 3;
-
 class DDFaceTexture : public FTexture
 {
 	TArray<uint8_t> image;
@@ -52,7 +53,6 @@ struct Face
 {
 	FGameTexture *texture;
 	DDFaceTexture *pixels;
-	int displayWidth, displayHeight;
 };
 
 Face faces[DFB_FACES_MAX];
@@ -60,19 +60,71 @@ int faceCount;
 uint32_t slotVersion;
 TArray<uint8_t> slot;
 
-Face &EnsureTexture(int i)
+Face &EnsureTexture(Face &face, const char *name)
 {
-	static const char *const names[DFB_FACES_MAX] = { "DoomerfallFace1", "DoomerfallFace2", "DoomerfallFace3" };
-	Face &face = faces[i];
-	FGameTexture *found = TexMan.FindGameTexture(names[i], ETextureType::Override);
+	FGameTexture *found = TexMan.FindGameTexture(name, ETextureType::Override);
 	if (!found || found != face.texture)
 	{
 		face.pixels = new DDFaceTexture;
-		face.texture = MakeGameTexture(face.pixels, names[i], ETextureType::Override);
+		face.texture = MakeGameTexture(face.pixels, name, ETextureType::Override);
 		face.texture->SetUpscaleFlag(false, true);
 		TexMan.AddGameTexture(face.texture);
 	}
 	return face;
+}
+
+void SetPicture(Face &face, const char *name, const uint8_t *bgra, int width, int height)
+{
+	EnsureTexture(face, name);
+	face.pixels->SetPixels(bgra, width, height);
+	face.texture->SetSize(width, height);
+	face.texture->CleanHardwareData();
+}
+
+Face artFaces[DFB_HUD_ART_KINDS]; // By DFB_HUD_ART_*
+uint32_t artVersion;
+bool hudReplaces; // The mod's HUD stands in for Doom's status bar.
+
+// The character's portrait, the compass strip and the vital bars. They stay until Daggerfall writes others.
+void RefreshArt(dfb_session *session)
+{
+	static const char *const names[DFB_HUD_ART_KINDS] = { "DDHUDPortrait", "DDHUDCompass", "DDHUDBar0", "DDHUDBar1", "DDHUDBar2" };
+	if (dfb_bulk_version(session, DFB_HUD_ART_SLOT) == artVersion) return;
+	slot.Resize(DFB_BULK_BYTES);
+	uint32_t size = 0, version = 0;
+	if (dfb_bulk_read(session, DFB_HUD_ART_SLOT, slot.Data(), slot.Size(), &size, &version) != DFB_GOT) return; // Busy: next frame.
+	artVersion = version;
+	dfb_hud_art head;
+	if (size < sizeof(head)) return;
+	memcpy(&head, slot.Data(), sizeof(head));
+	if (head.format != DFB_HUD_ART_FORMAT_VERSION) return;
+	uint32_t at = sizeof(head);
+	for (uint32_t i = 0; i < head.count; i++)
+	{
+		dfb_hud_picture picture;
+		if (size - at < sizeof(picture)) break;
+		memcpy(&picture, slot.Data() + at, sizeof(picture));
+		at += sizeof(picture);
+		if (!picture.width || !picture.height || picture.width > 1024 || picture.height > 1024) break;
+		const uint32_t bytes = picture.width * picture.height * 4;
+		if (size - at < bytes) break;
+		if (picture.kind < DFB_HUD_ART_KINDS) SetPicture(artFaces[picture.kind], names[picture.kind], slot.Data() + at, picture.width, picture.height);
+		at += bytes;
+	}
+	char line[64];
+	snprintf(line, sizeof(line), "hud: read art v%u, %u picture(s)", version, head.count);
+	DD_BridgeLog(line);
+}
+
+// Only on a generated Daggerfall map in a bridge session with a valid character and the mod loaded: plain Doom keeps
+// its own HUD.
+void UpdateHudState()
+{
+	const bool now = DD_BridgeHasSession() && DD_ItemsRules() && DD_BridgeSheet() && PClass::FindClass("DoomerfallHud");
+	if (now == hudReplaces) return;
+	hudReplaces = now;
+	R_SetViewSize(screenblocks); // The view takes the status bar's room, or gives it back.
+	DD_BridgeLog(now ? "hud: Doomerfall HUD on" : "hud: Doomerfall HUD off");
 }
 
 // Takes the newest slot version. A version that does not parse clears the row, because Doom must never show a face
@@ -98,12 +150,8 @@ void Refresh(dfb_session *session)
 		at += sizeof(face);
 		const uint32_t bytes = face.width * face.height * 4;
 		if (!face.width || !face.height || face.width > DFB_FACE_MAX_SIDE || face.height > DFB_FACE_MAX_SIDE || size - at < bytes) break;
-		Face &shown = EnsureTexture(faceCount);
-		shown.pixels->SetPixels(slot.Data() + at, face.width, face.height);
-		shown.texture->SetSize(face.width, face.height);
-		shown.texture->CleanHardwareData();
-		shown.displayWidth = face.display_width ? face.display_width : face.width;
-		shown.displayHeight = face.display_height ? face.display_height : face.height;
+		static const char *const names[DFB_FACES_MAX] = { "DoomerfallFace1", "DoomerfallFace2", "DoomerfallFace3" };
+		SetPicture(faces[faceCount], names[faceCount], slot.Data() + at, face.width, face.height);
 		at += bytes;
 		faceCount++;
 	}
@@ -117,23 +165,34 @@ void DD_FacesFrame(dfb_session *session)
 {
 	if (!session) return;
 	Refresh(session);
+	RefreshArt(session);
+	UpdateHudState();
 	DD_FaceTestFrame(session, faceCount, slotVersion);
 }
 
-// Drawn with the status bar, so it is hidden with the HUD, on the automap, and behind Daggerfall's menus.
-void DD_FacesDraw()
+bool DD_HudReplaces() { return hudReplaces && DD_BridgeHasSession() && gamestate == GS_LEVEL; }
+
+// Doom's message lines go to the mod's notification area instead of Doom's corner.
+bool DD_HudTakeNotify(const char *text)
 {
-	if (!faceCount || gamestate != GS_LEVEL || automapactive || DD_BridgeUiActive() || consoleplayer < 0) return;
-	const player_t &player = players[consoleplayer];
-	if (!player.mo || player.camera != player.mo) return;
-	const double unit = twod->GetHeight() / 200.0;
-	double x = RowX * unit;
-	const double y = RowY * unit;
-	for (int i = 0; i < faceCount; i++)
-	{
-		const Face &face = faces[i];
-		const double w = face.displayWidth * unit * FaceScale, h = face.displayHeight * unit * FaceScale;
-		DrawTexture(twod, face.texture, x, y, DTA_DestWidthF, w, DTA_DestHeightF, h, DTA_LeftOffset, 0, DTA_TopOffset, 0, TAG_DONE);
-		x += w + Gap * unit * FaceScale;
-	}
+	if (!DD_HudReplaces()) return false;
+	FString line = text;
+	line.StripRight();
+	FString name;
+	name.Format("dfhud_doom:%s", line.GetChars());
+	staticEventManager.Console(-1, name, 0, 0, 0, false, true);
+	return true;
+}
+
+// 0: Doom's own HUD. 1: the mod draws its HUD. 2: it replaces Doom's but is hidden behind a Daggerfall menu.
+DEFINE_ACTION_FUNCTION(AActor, DD_HudState)
+{
+	PARAM_PROLOGUE;
+	ACTION_RETURN_INT(!DD_HudReplaces() ? 0 : DD_BridgeUiActive() ? 2 : 1);
+}
+
+DEFINE_ACTION_FUNCTION(AActor, DD_HudFaces)
+{
+	PARAM_PROLOGUE;
+	ACTION_RETURN_INT(DD_BridgeHasSession() ? faceCount : 0);
 }

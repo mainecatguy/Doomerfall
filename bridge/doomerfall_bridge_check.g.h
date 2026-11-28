@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0x35239459841b33f8ULL
+#define DFB_SCHEMA_HASH 0xeac4b8dd38b5cb18ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -217,6 +217,15 @@ static_assert((DFB_PLF_SLOWFALL) == (1u), DFB_STALE);
 static_assert((DFB_PLF_OUTDOOR_WATER) == (2u), DFB_STALE);
 static_assert((DFB_PLF_WATER_WALKING) == (4u), DFB_STALE);
 static_assert((DFB_UZM_SWIMMING) == (1u), DFB_STALE);
+static_assert((DFB_HUD_ART_SLOT) == (2u), DFB_STALE);
+static_assert((DFB_HUD_ART_FORMAT_VERSION) == (1u), DFB_STALE);
+static_assert((DFB_HUD_ART_PORTRAIT) == (0u), DFB_STALE);
+static_assert((DFB_HUD_ART_COMPASS) == (1u), DFB_STALE);
+static_assert((DFB_HUD_ART_BAR_HEALTH) == (2u), DFB_STALE);
+static_assert((DFB_HUD_ART_BAR_FATIGUE) == (3u), DFB_STALE);
+static_assert((DFB_HUD_ART_BAR_MAGICKA) == (4u), DFB_STALE);
+static_assert((DFB_HUD_ART_KINDS) == (5u), DFB_STALE);
+static_assert((DFB_HUD_PORTRAIT_MAX_SIDE) == (96u), DFB_STALE);
 static_assert((DFB_FACES_SLOT) == (1u), DFB_STALE);
 static_assert((DFB_FACES_FORMAT_VERSION) == (1u), DFB_STALE);
 static_assert((DFB_FACES_MAX) == (3u), DFB_STALE);
@@ -395,6 +404,20 @@ static_assert((DFB_FACT_SESSION) == (2u), DFB_STALE);
 static_assert((DFB_PLACE_NO_NAME) == (65535u), DFB_STALE);
 static_assert((DFB_TOWNSFOLK_STREETS) == (0u), DFB_STALE);
 static_assert((DFB_TOWNSFOLK_INTERIOR) == (1u), DFB_STALE);
+
+static_assert(sizeof(dfb_hud_art) == 8, DFB_STALE);
+static_assert(offsetof(dfb_hud_art, format) == 0, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_hud_art::format), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_hud_art, count) == 4, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_hud_art::count), uint32_t>::value, DFB_STALE);
+
+static_assert(sizeof(dfb_hud_picture) == 12, DFB_STALE);
+static_assert(offsetof(dfb_hud_picture, kind) == 0, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_hud_picture::kind), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_hud_picture, width) == 4, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_hud_picture::width), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_hud_picture, height) == 8, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_hud_picture::height), uint32_t>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_faces) == 8, DFB_STALE);
 static_assert(offsetof(dfb_faces, format) == 0, DFB_STALE);

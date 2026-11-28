@@ -66,6 +66,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         DoomerfallDoomItems doomItems;
         DoomerfallHotkeys hotkeys;
         DoomerfallAmmo ammo;
+        internal DoomerfallAmmo AmmoForTest { get { return ammo; } } // DoomerfallHudShotsTest
         DoomerfallNewGame newGame;
         DoomerfallPlainLoad plainLoad;
         DoomerfallMonsters monsters;
@@ -75,6 +76,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         DoomerfallDoors doors;
         DoomerfallSheet sheet;
         DoomerfallFaces faces;
+        DoomerfallHudArt hudArt;
         internal DoomerfallSheet Sheet { get { return sheet; } }
         DoomerfallTownspeople townspeople;
         DoomerfallGuards guards;
@@ -166,6 +168,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallSkillXpTest.Attach(gameObject, sync, Environment.GetCommandLineArgs()); // test only: -dfskillxptest
             DoomerfallEnchantSkillsTest.Attach(gameObject, sync, Environment.GetCommandLineArgs()); // test only: -dfenchantskillstest
             faces = new DoomerfallFaces(this);
+            hudArt = new DoomerfallHudArt(this);
+            DoomerfallHudShotsTest.Attach(this, sync); // test only: -dfhudshots
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dffacetest") >= 0)
                 gameObject.AddComponent<DoomerfallFaceTest>().Init(this, sync); // Test only
             damageBonus = new DoomerfallDamageBonus(this, sync);
@@ -324,6 +328,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             fallState.Fill(ref own);
             sheet.Publish();
             faces.Publish();
+            hudArt.Publish();
             DoomerfallBusy.Fill(ref own, false);
             DfbNative.dfb_publish_state(session, ref own, ownSize);
         }
@@ -593,6 +598,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             fallState.Fill(ref own);
             sheet.Publish();
             faces.Publish();
+            hudArt.Publish();
             DoomerfallBusy.Fill(ref own, true);
             DfbNative.dfb_publish_state(session, ref own, ownSize);
 

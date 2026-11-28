@@ -81,6 +81,8 @@ void FNotifyBuffer::Clear()
 
 }
 
+bool DD_HudTakeNotify(const char *text); // [Doomerfall]
+
 void FNotifyBuffer::AddString(int printlevel, FString source)
 {
 	if (!show_messages ||
@@ -115,6 +117,8 @@ void FNotifyBuffer::AddString(int printlevel, FString source)
 		lastNotifyString = source;
 		countedIdentical = 1;
 	}
+
+	if (DD_HudTakeNotify(source.GetChars())) return; // [Doomerfall] dd_faces.cpp: the HUD's notification area
 
 	source.StripRight();
     // insert the suffix directly as part ofthe message string

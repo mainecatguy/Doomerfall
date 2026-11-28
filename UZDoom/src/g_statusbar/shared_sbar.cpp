@@ -987,6 +987,13 @@ DEFINE_ACTION_FUNCTION_NATIVE(DBaseStatusBar, RefreshBackground, RefreshBackgrou
 	return 0;
 }
 
+bool DD_HudReplaces(); // [Doomerfall] dd_faces.cpp
+
+int DBaseStatusBar::GetTopOfStatusbar() const
+{
+	return DD_HudReplaces() ? twod->GetHeight() : SBarTop;
+}
+
 //---------------------------------------------------------------------------
 //
 // DrawCrosshair
