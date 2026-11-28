@@ -149,8 +149,9 @@ class DoomerfallHud : StaticEventHandler
 		Mark("compass", x, y, w, h);
 	}
 
-	// Left to right and top to bottom: HP, fatigue (64 to a point), magicka. The bars are as Daggerfall Unity draws its own
-	// (HUDVitals.cs): 4 x 32 pixels of its 320x200 screen, 4 apart, one such pixel being 5.4 of ours.
+	// Left to right and top to bottom: HP, fatigue (64 to a point), magicka, each as current/max in its bar's colour and
+	// without a label (owner, 2026-11-28). The bars are as Daggerfall Unity draws its own (HUDVitals.cs): 4 x 32 pixels of
+	// its 320x200 screen, 4 apart, one such pixel being 5.4 of ours.
 	ui void DrawVitals(PlayerInfo p)
 	{
 		int now[3], most[3];
@@ -160,7 +161,7 @@ class DoomerfallHud : StaticEventHandler
 		most[1] = Actor.DD_SheetValue(5) / 64;
 		now[2] = Actor.DD_SheetValue(6);
 		most[2] = Actor.DD_SheetValue(7);
-		static const String Names[] = { "HP", "FT", "MP" };
+		static const int Colours[] = { Font.CR_RED, Font.CR_GREEN, Font.CR_LIGHTBLUE }; // Plain Doom blue is too dim to read.
 		static const String Bars[] = { "barHP", "barFT", "barMP" };
 		static const String Texts[] = { "textHP", "textFT", "textMP" };
 		double dfPixel = 5.4 * Unit();
@@ -174,7 +175,7 @@ class DoomerfallHud : StaticEventHandler
 			Color fill = i == 0 ? Color(255, 192, 32, 32) : i == 1 ? Color(255, 32, 160, 48) : Color(255, 40, 88, 208);
 			if (filled > 0) Screen.Clear(x, bottom - filled, x + w, bottom, fill);
 			Mark(Bars[i], x, bottom - h, w, h); // The whole bar's room, filled or not.
-			Label(Texts[i], String.Format("%s %d", Names[i], now[i]), AtX(260, LEFT), (948 + i * 42) * Unit(), 200 * Unit(), false, Font.CR_WHITE);
+			Label(Texts[i], String.Format("%d/%d", now[i], most[i]), AtX(260, LEFT), (948 + i * 42) * Unit(), 190 * Unit(), false, Colours[i]);
 		}
 	}
 
