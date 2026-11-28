@@ -68,7 +68,7 @@ def run(exe, args, out, profile):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", type=Path, required=True)
-    ap.add_argument("--rev", default="HEAD")
+    ap.add_argument("--rev", default="7e11cf8d")  # the last revision before Profile.cs and the marks
     args = ap.parse_args()
     build_ref(args.root, args.rev)
     bad = 0
