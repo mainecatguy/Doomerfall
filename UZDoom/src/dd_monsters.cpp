@@ -568,6 +568,20 @@ void DD_MonstersEnterDungeon(FLevelLocals *Level, int mapId, bool firstVisit, bo
 	DD_DebugPrintf("DDENC spawned %d stock leaders without a bridge\n", spawned);
 }
 
+// Called when a town building's interior starts, with a bridge. A building has no seeded army (no encounter markers),
+// so its only encounters are quest foes from Daggerfall's list (a foe at a building marker, or a 'create foe' ambush),
+// each planned as a pack around its counted leader exactly as a dungeon's quest foes are. The first list after entering
+// plans every pack again and spawns the mooks that are neither dead nor present (the world table keeps only changed
+// ones), as a dungeon visit does; nothing waits for it, since most buildings have no quest foe.
+void DD_MonstersEnterInterior(FLevelLocals *Level, int spaceId)
+{
+	claims.clear();
+	markers.clear();
+	dungeonMapId = spaceId;
+	leadersPending = true;
+	DD_DebugPrintf("DDMON interior %d: quest foes only\n", spaceId);
+}
+
 // The plans travel in the save with the world table (dd_treadmill.cpp DDTreadmill_Serialize).
 FString DD_MonstersSavePlans()
 {
@@ -626,12 +640,18 @@ void DD_MonstersTestEncounters(FLevelLocals *Level, const dfb_encounter_area &a,
 	SpawnEncounters(Level, true);
 }
 
-void DD_MonstersTick(FLevelLocals *Level)
+// An interior's tick: the treadmill already ran the location records this tic.
+void DD_MonstersTickInterior(FLevelLocals *Level)
 {
-	DD_LocationsTick(Level);
 	ApplyRows(Level);
 	RunClaims(Level);
 	RunTestKill(Level);
+}
+
+void DD_MonstersTick(FLevelLocals *Level)
+{
+	DD_LocationsTick(Level);
+	DD_MonstersTickInterior(Level);
 }
 
 bool DD_MonstersEvent(const dfb_event &e)
@@ -701,7 +721,7 @@ void DD_MonstersFrame(dfb_session *session, uint32_t context, bool inSpace, int3
 		accepted.clear();
 		incoming.clear();
 		incomingReady = false;
-		wantList = inSpace && context == DFB_WORLD_DUNGEON;
+		wantList = inSpace && (context == DFB_WORLD_DUNGEON || context == DFB_WORLD_INTERIOR);
 	}
 	if (wantList && gamestate == GS_LEVEL)
 	{
@@ -718,7 +738,7 @@ void DD_MonstersResync()
 	claims.clear();
 	incoming.clear();
 	incomingReady = false;
-	wantList = spaceValid && currentContext == DFB_WORLD_DUNGEON;
+	wantList = spaceValid && (currentContext == DFB_WORLD_DUNGEON || currentContext == DFB_WORLD_INTERIOR);
 }
 
 void DD_MonsterDied(dfb_session *session, AActor *mo)
@@ -728,7 +748,8 @@ void DD_MonsterDied(dfb_session *session, AActor *mo)
 	double x, y, z, yaw;
 	int target = -1;
 	const bool inSpace = DDTreadmill_PlayerSpace(x, y, z, yaw, target);
-	const dfb_monster_death death{ mo->ddRecordId, inSpace ? uint32_t(DFB_WORLD_DUNGEON) : uint32_t(DFB_WORLD_NONE), target, float(mo->X()), float(mo->Y()), float(mo->floorz), 0 };
+	const uint32_t context = !inSpace ? uint32_t(DFB_WORLD_NONE) : currentContext == DFB_WORLD_INTERIOR ? uint32_t(DFB_WORLD_INTERIOR) : uint32_t(DFB_WORLD_DUNGEON);
+	const dfb_monster_death death{ mo->ddRecordId, context, target, float(mo->X()), float(mo->Y()), float(mo->floorz), 0 };
 	dfb_event e{};
 	e.kind = DFB_KIND_MONSTER_DEATH;
 	e.tic = gametic;

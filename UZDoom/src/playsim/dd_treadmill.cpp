@@ -82,6 +82,8 @@ CVAR(String, dd_tm_warp, "", CVAR_NOSAVE | CVAR_MOD)		// "tileX tileY": moves th
 
 void DD_MonstersEnterDungeon(FLevelLocals *Level, int mapId, bool firstVisit, bool bridged);
 void DD_MonstersTick(FLevelLocals *Level);
+void DD_MonstersEnterInterior(FLevelLocals *Level, int spaceId);	// dd_monsters.cpp: quest foe packs in a town building
+void DD_MonstersTickInterior(FLevelLocals *Level);
 void DD_NpcSetup(AActor *mo, uint64_t id, bool awaitList);
 void DD_NpcsTick(FLevelLocals *Level);
 void DD_TownsfolkTick(FLevelLocals *Level);
@@ -2321,6 +2323,7 @@ namespace
 		// Daggerfall's record of the place is applied before any mook is planned (DD_LocationsTick, then ApplyRows).
 		if (DDPlaceKey place; t.space && DD_BridgeHasSession() && DDTreadmill_CurrentSpace(place)) DD_LocationsEntered(place);
 		if (t.space && t.spaceId >= DUNGEON_SPACE) DD_MonstersEnterDungeon(Level, t.dungeonMapId, firstVisit, DD_BridgeHasSession());
+		else if (t.space && DD_BridgeHasSession()) DD_MonstersEnterInterior(Level, t.spaceId);
 		if (t.space) DD_DebugPrintf("DDTM place %s map %s %s: map items %d, replaced by rows %d, restored %d, missing classes %d\n", t.place.GetChars(), t.map.GetChars(),
 			firstVisit ? "first visit" : "revisit", mapItems, replaced, restored, missingClassCount);
 		if (t.group >= 0 || (t.space && t.spaceId < DUNGEON_SPACE)) SpawnTownContents(Level, t.space);
@@ -3238,6 +3241,7 @@ void DDTreadmill_Tick(FLevelLocals *Level)
 		if (!t.space && runtimeTowns) RefreshTownSeason(Level, t.group);
 		if (!t.space && townNatureWinter != DDTownCache::IsWinter()) RefreshTownNature(Level, t);
 		if (t.space && t.spaceId >= DUNGEON_SPACE && DD_BridgeHasSession()) DD_MonstersTick(Level);
+		else if (t.space && DD_BridgeHasSession()) DD_MonstersTickInterior(Level);
 		if (t.space) return;	// Interiors and dungeons are left through their doors.
 		const double tx = (pmo->X() / DOOM_PER_DF + t.originX) / 256, ty = (pmo->Y() / DOOM_PER_DF + t.originY) / 256;
 		if (!handoff.pending && pmo->health > 0 && !t.Near(tx, ty, t.ExitMargin())) BeginHandoff(Level, pmo, "DDOVER01");

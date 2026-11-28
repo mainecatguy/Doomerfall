@@ -336,6 +336,7 @@ namespace DaggerfallWorkshop.Game.Questing
 
             // Increment count
             pendingFoesSpawned++;
+            Doomerfall.DoomerfallMonsters.AmbushPlaced?.Invoke(ParentQuest, foeSymbol, spawnCounter, pendingFoesSpawned - 1, gameObjects[pendingFoesSpawned - 1]); // Doomerfall: null outside a bridge session
         }
 
         // Fine tunes foe position slightly based on mobility and enables GameObject
