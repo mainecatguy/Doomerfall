@@ -140,7 +140,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             quest = questName == null
                 ? QuestMachine.Instance.ParseQuest("QFTEST01", Source)
-                : QuestMachine.Instance.ParseQuest(questName, QuestMachine.Instance.GetQuestSourceText(questName));
+                : QuestMachine.Instance.ParseQuest(questName, QuestMachine.Instance.GetQuestSourceText(questName)
+                    // A dungeon has no house to resolve; the Place is moved here below anyway.
+                    .Select(l => dungeon && l.StartsWith("Place " + placeName + " ") ? "Place " + placeName + " remote dungeon" : l).ToArray());
             if (quest == null)
             {
                 bridge.LogLine("questfoetest: could not parse " + questName);
