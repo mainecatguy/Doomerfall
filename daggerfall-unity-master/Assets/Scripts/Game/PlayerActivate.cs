@@ -1680,12 +1680,26 @@ namespace DaggerfallWorkshop.Game
         }
 
         // Player has clicked on a pickpocket target in steal mode
-        public void Pickpocket(DaggerfallEntityBehaviour target = null)
+        // Doomerfall: Steal on a passive guard, which is a Doom actor (ActivateMobileEnemy's EnemyClass case).
+        public void DoomerfallPickpocketEnemy(EnemyEntity enemy, float distance)
+        {
+            if (enemy.PickpocketByPlayerAttempted)
+                return;
+            if (distance > PickpocketDistance)
+            {
+                DaggerfallUI.SetMidScreenText(TextManager.Instance.GetLocalizedText("youAreTooFarAway"));
+                return;
+            }
+            enemy.PickpocketByPlayerAttempted = true;
+            Pickpocket(null, enemy);
+        }
+
+        public void Pickpocket(DaggerfallEntityBehaviour target = null, EnemyEntity doomEnemy = null)
         {
             const int foundNothingValuableTextId = 8999;
 
             PlayerEntity player = GameManager.Instance.PlayerEntity;
-            EnemyEntity enemyEntity = null;
+            EnemyEntity enemyEntity = doomEnemy;
             if (target != null)
                 enemyEntity = target.Entity as EnemyEntity;
             player.TallySkill(DFCareer.Skills.Pickpocket, 1);
@@ -1724,13 +1738,15 @@ namespace DaggerfallWorkshop.Game
                 DaggerfallUI.Instance.PopupMessage(notSuccessfulMessage);
 
                 // Register crime and start spawning guards.
-                if (target == null) // target is a townsperson
+                if (target == null && doomEnemy == null) // target is a townsperson
                 {
                     player.CrimeCommitted = PlayerEntity.Crimes.Pickpocketing;
                     player.SpawnCityGuards(true);
                 }
 
                 // Make enemies in an area aggressive if player failed to pickpocket a non-hostile one.
+                if (doomEnemy != null) // Doomerfall: a passive guard in Doom
+                    GameManager.Instance.MakeEnemiesHostile();
                 EnemyMotor enemyMotor = null;
                 if (target != null)
                     enemyMotor = target.GetComponent<EnemyMotor>();

@@ -49,7 +49,7 @@ void DBot::Think ()
 	if (enemy && enemy->health <= 0)
 		enemy = nullptr;
 
-	if (player->mo->health > 0 && !DD_PassiveGuardHolds(player->mo)) //Still alive [Doomerfall] a passive guard holds its post
+	if (player->mo->health > 0 && DD_PassiveGuardThinks(this)) //Still alive [Doomerfall] a passive guard holds its post until it has a foe
 	{
 		if ((teamplay || !deathmatch) && !DD_IsGuardBot(player->mo)) // [Doomerfall] guards follow no one
 			mate = Choose_Mate ();

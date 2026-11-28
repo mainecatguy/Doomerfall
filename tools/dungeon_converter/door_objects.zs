@@ -46,6 +46,7 @@ class DFDoorBlocker : Actor
 class DFDoorListener : Actor
 {
 	virtual bool IsFirstDoorText() { return false; }	// a DoorText record (99) not yet activated: it runs before the lock check
+	virtual bool HoldsForWarning() { return false; }	// that first activation shows a warning and leaves the door shut
 	virtual void DoorTrigger(Actor user) {}			// ExecuteActionOnToggle: the player toggled the door
 	virtual void DirectTrigger(Actor user) {}		// PlayerActivate's direct trigger, after the door's own handling
 }
@@ -204,7 +205,13 @@ class DFDoor : Actor
 			return;
 		}
 		bool text = listener && listener.IsFirstDoorText();
-		if (text) listener.DoorTrigger(user);
+		if (text)
+		{
+			// As DaggerfallActionDoor.Open: the first use only warns. Without Daggerfall nobody shows it, so it opens.
+			bool warns = listener.HoldsForWarning() && DFDoorHandler.LocksHold();
+			listener.DoorTrigger(user);
+			if (warns) return;
+		}
 		if (lockValue > 0 && IsShut() && DFDoorHandler.LocksHold())
 		{
 			EventHandler.SendNetworkEvent(String.Format("dfdoor_ask:%d:%d", loadId, lockValue));

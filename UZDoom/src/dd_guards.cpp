@@ -5,10 +5,11 @@
 // A guard bot never respawns: its slot is freed and Daggerfall keeps its corpse (dd_townsfolk.cpp). All guard bots leave at a level change.
 // Passive guard bots: each passive Daggerfall marker (RDB Action 99, flagged by the converter) becomes the same bot,
 // drawn with that marker's own Daggerfall mobile archive and armed with a projectile weapon. It keeps the placement's
-// monster id, so its death is an ordinary monster death (dd_monsters.cpp). It holds its post, and monsters do not
-// target it (CF_NOTARGET), until the player hurts any passive guard bot: then all of them turn hostile together, as Daggerfall's
-// GameManager.MakeEnemiesHostile does, hunt the player, and jump about while they fight. Daggerfall is told of the
-// provocation and of each kill by the player, and decides the crime (DoomerfallPassiveGuards.cs).
+// monster id, so its death is an ordinary monster death (dd_monsters.cpp). As Daggerfall Unity with enemy infighting
+// on: monsters may attack it, and it fights the monsters it sees while otherwise holding its post. It leaves the player
+// alone until the player hurts any passive guard bot, or Daggerfall runs MakeEnemiesHostile (a failed pickpocket, a
+// castle trespass, a quest; DoomerfallPassiveGuards.cs): then all of them turn hostile together, hunt the player, and
+// jump about while they fight. Hurting or killing one is no crime, as in Daggerfall Unity.
 // Nothing here runs until Daggerfall sends a guard or a converted map has a passive marker.
 
 #include <cinttypes>
@@ -81,6 +82,9 @@ int ArchiveFor(int mobile, int flags, uint64_t id)
 enum PassiveKind : uint8_t { NotPassive, Holding, Provoked };
 PassiveKind passiveKind[MAXPLAYERS];
 int slotArchive[MAXPLAYERS], slotMobile[MAXPLAYERS];
+bool makeHostile;	// Daggerfall ran MakeEnemiesHostile
+constexpr int RetargetTics = 8;
+constexpr double FoeRange = 2048;
 
 std::vector<Pending> pending;
 uint32_t currentContext;
@@ -190,7 +194,6 @@ void Spawn(FLevelLocals *Level, const Pending &g)
 	passiveKind[slot] = g.passive ? Holding : NotPassive;
 	slotArchive[slot] = g.passive ? ArchiveFor(g.mobile, g.flags, g.id) : GuardArchive;
 	slotMobile[slot] = g.mobile;
-	if (g.passive) p.cheats |= CF_NOTARGET;	// while it holds its post, monsters leave it alone (cleared when provoked)
 	DD_MobileSprite(mo, slotArchive[slot], g.passive ? IdleRecord : MoveRecords, mo->Angles.Yaw.Degrees(), Level->Players[consoleplayer]->camera);
 	DD_DebugPrintf("DDGUARD spawned %s%016" PRIx64 " in slot %d with %s at %.1f,%.1f, mobile %d archive %d\n", g.passive ? "passive " : "", g.id, slot, arm.weapon, mo->X(), mo->Y(), g.mobile, slotArchive[slot]);
 }
@@ -198,7 +201,7 @@ void Spawn(FLevelLocals *Level, const Pending &g)
 int RecordsFor(AActor *mo)
 {
 	// The player pawn's attack states are one state each, and its pain is two.
-	if (DD_PassiveGuardHolds(mo)) return IdleRecord;
+	if (DD_PassiveGuardHolds(mo) && !(mo->player->Bot && mo->player->Bot->enemy)) return IdleRecord;
 	FState *s = mo->state, *pain = mo->FindState(NAME_Pain);
 	if (s && (s == mo->FindState(NAME_Missile) || s == mo->FindState(NAME_Melee))) return AttackRecords;
 	if (s && pain && (s == pain || s == pain->NextState)) return HurtRecords;
@@ -217,7 +220,6 @@ void Bury(FLevelLocals *Level, int slot)
 		const bool creature = mobile >= 0 && mobile <= 42;
 		const DDDfImage image = DD_DfBillboard(creature ? MonsterCorpse[mobile][0] : 380, creature ? MonsterCorpse[mobile][1] : 1, 0);
 		if (image.tex.isValid()) { body->picnum = image.tex; body->Scale = image.scale; body->renderflags &= ~(RF_INVISIBLE | RF_XFLIP); }
-		players[slot].cheats &= ~CF_NOTARGET;
 		passiveKind[slot] = NotPassive;
 	}
 	// Nothing may keep pointing at the slot once it is reset, or its next think reads a player with no pawn.
@@ -233,6 +235,7 @@ void Bury(FLevelLocals *Level, int slot)
 
 bool DD_GuardsEvent(const dfb_event &e)
 {
+	if (e.kind == DFB_KIND_ENEMIES_HOSTILE) { makeHostile = true; return true; }
 	if (e.kind != DFB_KIND_GUARD_SPAWN) return false;
 	dfb_guard_spawn g;
 	memcpy(&g, e.payload, sizeof(g));
@@ -249,38 +252,85 @@ bool HurtByPlayer(int slot)
 	return a && a->player && !a->player->Bot;
 }
 
-void SendPassive(dfb_session *session, int slot, uint32_t what)
+// All passive guards turn on the player together (GameManager.MakeEnemiesHostile).
+void ProvokeAll(AActor *hunted, const char *why)
 {
-	if (!session) return;
-	const dfb_passive_guard body{ players[slot].mo->ddRecordId, what, uint32_t(slotMobile[slot]) };
-	dfb_event e{};
-	e.kind = DFB_KIND_PASSIVE_GUARD;
-	e.tic = gametic;
-	memcpy(e.payload, &body, sizeof(body));
-	dfb_send(session, &e);
+	int count = 0;
+	for (int k = 0; k < MAXPLAYERS; k++)
+		if (passiveKind[k] == Holding)
+		{
+			passiveKind[k] = Provoked;
+			count++;
+			// As EnemyMotor.MakeEnemyHostileToAttacker: they know who to hunt, even in a dark court out of sight.
+			if (players[k].Bot) players[k].Bot->enemy = hunted;
+		}
+	if (count) DD_DebugPrintf("DDGUARD %d passive guards turn hostile: %s\n", count, why);
 }
 
-// Hurting one passive guard makes all of them hostile (GameManager.MakeEnemiesHostile).
-void Provoke(dfb_session *session)
+// The player hurting one passive guard, or Daggerfall's own MakeEnemiesHostile.
+void Provoke()
 {
 	for (int i = 0; i < MAXPLAYERS; i++)
-	{
-		if (!playeringame[i] || !players[i].mo || passiveKind[i] != Holding || !HurtByPlayer(i)) continue;
-		int count = 0;
-		for (int k = 0; k < MAXPLAYERS; k++)
-			if (passiveKind[k] == Holding)
-			{
-				passiveKind[k] = Provoked;
-				players[k].cheats &= ~CF_NOTARGET;
-				count++;
-				// As EnemyMotor.MakeEnemyHostileToAttacker: they know who to hunt, even in a dark court out of sight.
-				if (players[k].Bot) players[k].Bot->enemy = players[i].attacker;
-			}
-		SendPassive(session, i, DFB_PASSIVE_PROVOKED);
-		DD_DebugPrintf("DDGUARD passive %016" PRIx64 " hurt by the player: %d passive guards turn hostile\n", players[i].mo->ddRecordId, count);
-		return;
-	}
+		if (playeringame[i] && players[i].mo && passiveKind[i] == Holding && HurtByPlayer(i))
+		{
+			ProvokeAll(players[i].attacker, "the player hurt one");
+			break;
+		}
+	if (makeHostile) ProvokeAll(players[consoleplayer].mo, "Daggerfall made enemies hostile");
+	makeHostile = false;
 }
+
+// The nearest living hostile monster the guard sees. In Daggerfall a guard's team differs from every monster here.
+AActor *MonsterFoe(AActor *guard)
+{
+	AActor *best = nullptr;
+	double closest = FoeRange;
+	auto it = guard->Level->GetThinkerIterator<AActor>();
+	while (AActor *mo = it.Next())
+	{
+		if (!(mo->flags3 & MF3_ISMONSTER) || !(mo->flags & MF_SHOOTABLE) || (mo->flags & (MF_FRIENDLY | MF_CORPSE)) || mo->health <= 0) continue;
+		const double d = guard->Distance2D(mo);
+		if (d < closest && P_CheckSight(guard, mo, SF_IGNOREVISIBILITY)) { closest = d; best = mo; }
+	}
+	return best;
+}
+
+// Rescans are staggered by slot so a court of guards does not search the army on the same tic.
+bool RetargetTic(const AActor *guard) { return (guard->Level->maptime + int(guard->player - players)) % RetargetTics == 0; }
+}
+
+// From DBot::Think: whether this bot acts this tic. A holding passive guard acts only while it has a monster to fight.
+// A provoked one turns on a monster it sees when it cannot see its present enemy.
+bool DD_PassiveGuardThinks(DBot *bot)
+{
+	AActor *mo = bot->player->mo;
+	if (!DD_IsPassiveGuardBot(mo)) return true;
+	if (DD_PassiveGuardHolds(mo))
+	{
+		if (bot->enemy && (bot->enemy->health <= 0 || bot->enemy->player)) bot->enemy = nullptr;
+		if (RetargetTic(mo)) bot->enemy = MonsterFoe(mo);
+		return bot->enemy != nullptr;
+	}
+	if (RetargetTic(mo) && bot->enemy && !P_CheckSight(mo, bot->enemy, SF_IGNOREVISIBILITY))
+		if (AActor *foe = MonsterFoe(mo)) bot->enemy = foe;
+	return true;
+}
+
+// From DBot::Find_enemy, with the player it found: a holding guard targets only monsters, a provoked one the nearer.
+AActor *DD_PassiveGuardEnemy(AActor *guard, AActor *playerFound)
+{
+	if (!DD_IsPassiveGuardBot(guard)) return playerFound;
+	if (DD_PassiveGuardHolds(guard)) return guard->player->Bot->enemy;
+	AActor *monster = MonsterFoe(guard);
+	if (!monster || (playerFound && guard->Distance2D(playerFound) <= guard->Distance2D(monster))) return playerFound;
+	return monster;
+}
+
+// The id crouching Use on this actor steals from: a holding passive guard of a class type (Daggerfall Unity pickpockets
+// no creatures). 0 for anything else.
+uint64_t DD_PassiveGuardStealId(const AActor *mo)
+{
+	return DD_PassiveGuardHolds(mo) && slotMobile[mo->player - players] >= 128 ? mo->ddRecordId : 0;
 }
 
 void DD_QueuePassiveGuard(uint64_t id, double x, double y, int mobile, int markerFlags)
@@ -306,7 +356,7 @@ bool DD_PassiveGuardHolds(const AActor *mo)
 
 void DD_PassiveGuardJump(AActor *mo, uint32_t &buttons)
 {
-	if (DD_IsPassiveGuardBot(mo) && !DD_PassiveGuardHolds(mo) && mo->player->Bot && mo->player->Bot->enemy && pr_ddguard() < 10) buttons |= BT_JUMP;
+	if (DD_IsPassiveGuardBot(mo) && mo->player->Bot && mo->player->Bot->enemy && pr_ddguard() < 10) buttons |= BT_JUMP;
 }
 
 void DD_GuardsFrame(dfb_session *session, uint32_t context, bool inSpace, int32_t target)
@@ -334,18 +384,13 @@ void DD_GuardsFrame(dfb_session *session, uint32_t context, bool inSpace, int32_
 	}
 	pending.clear();
 
-	Provoke(session);
+	Provoke();
 	AActor *camera = Level->Players[consoleplayer]->camera;
 	for (int i = 0; i < MAXPLAYERS; i++)
 	{
 		if (!playeringame[i] || !players[i].Bot || !DD_IsGuardBot(players[i].mo)) continue;
 		AActor *mo = players[i].mo;
-		if (mo->health <= 0)
-		{
-			if (passiveKind[i] != NotPassive && HurtByPlayer(i)) SendPassive(session, i, DFB_PASSIVE_KILLED);
-			Bury(Level, i);
-			continue;
-		}
+		if (mo->health <= 0) { Bury(Level, i); continue; }
 		if (passiveKind[i] == Provoked && Level->maptime % 35 == 0)
 		{
 			// A Cajun bot fires only with line of sight (P_CheckSight) and does not path around walls.
@@ -363,24 +408,25 @@ void DD_GuardDied(dfb_session *session, AActor *mo)
 {
 	if ((mo->ddRecordId >> 61) != DFB_GUARD_TAG) return;
 	DD_CorpseFell(session, mo, mo->ddRecordId, true, 0, 0);	// guards are only relayed inside buildings
-	const dfb_guard_death death{ mo->ddRecordId };
+	const bool byPlayer = mo->player && HurtByPlayer(int(mo->player - players));
+	const dfb_guard_death death{ mo->ddRecordId, byPlayer };
 	dfb_event e{};
 	e.kind = DFB_KIND_GUARD_DEATH;
 	e.tic = gametic;
 	memcpy(e.payload, &death, sizeof(death));
 	dfb_send(session, &e);
-	DD_DebugPrintf("DDGUARD died %016" PRIx64 "\n", death.id);
+	DD_DebugPrintf("DDGUARD died %016" PRIx64 " by the player %d\n", death.id, byPlayer);
 }
 
 // FCajunMaster::End, before a level change: guard bots belong to the place they were spawned in.
 void DD_GuardsLeaveLevel(FCajunMaster &bots)
 {
 	pending.clear();
+	makeHostile = false;
 	for (int i = 0; i < MAXPLAYERS; i++)
 		if (playeringame[i] && players[i].Bot && DD_IsGuardBot(players[i].mo))
 		{
 			DD_DebugPrintf("DDGUARD removed slot %d at a level change\n", i);
-			players[i].cheats &= ~CF_NOTARGET;
 			passiveKind[i] = NotPassive;
 			bots.ClearPlayer(i, false);
 		}

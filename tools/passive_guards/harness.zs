@@ -1,9 +1,15 @@
 // Test harness for passive guard bots (tools/passive_guards/run_passive.py). Inside a converted dungeon (MAP01) it
 // waits for the passive guard bots (player pawns other than the console player's), watches them for 10 s (they must
-// not attack or chase), has the player hurt the nearest one, watches 8 s more (they must attack, move and jump), then
-// has the player kill the nearest one. Prints PG lines to the console log only.
+// not attack or chase), sets off one trigger (SCENARIO, chosen by run_passive.py), watches 8 s more, then for "hurt" has
+// the player kill the nearest one. Scenarios: hurt (the player hurts one), steal (crouching Use on one until the guards
+// turn), door (uses a trespass-warning door twice), quest (Daggerfall's -dfhostiletest), monster (no trigger: an imp
+// attacks a guard). Prints PG lines to the console log only.
 class PGHarness : EventHandler
 {
+	const SCENARIO = "@SCENARIO@";
+	DFAction warnDoor;
+	Actor imp;
+	int impStart, botHitsOnImp, stolen;
 	int first, attacksBefore, attacksAfter, jumps, startHp, stage, shotsBefore, shotsAfter, hitsBefore, hitsAfter, damageAfter;
 	double movedBefore, movedAfter;
 	Array<double> lastX, lastY, closest, closestDz;
@@ -64,6 +70,7 @@ class PGHarness : EventHandler
 
 	override void WorldThingDamaged(WorldEvent e)
 	{
+		if (imp && e.Thing == imp && e.DamageSource && e.DamageSource.player && e.DamageSource.player != players[consoleplayer]) botHitsOnImp++;
 		if (!first || e.Thing != players[consoleplayer].mo || !e.DamageSource || !e.DamageSource.player || e.DamageSource.player == players[consoleplayer]) return;
 		if (stage == 0) hitsBefore++;
 		else if (stage == 1) { hitsAfter++; damageAfter += e.Damage; }
@@ -136,11 +143,66 @@ class PGHarness : EventHandler
 				Console.Printf("PGMOVE player to %.1f,%.1f,%.1f in sight of slot %d: %d", seen.x, seen.y, seen.z, n.PlayerNumber(), n.CheckSight(p, SF_IGNOREVISIBILITY));
 			}
 		}
+		if (SCENARIO == "monster" && t == 35 * 4)
+		{
+			PlayerPawn n = Nearest(p);
+			for (double a = 0; n && !imp && a < 360; a += 20)
+			{
+				Actor m = Actor.Spawn("HellKnight", n.Vec3Offset(cos(a) * 128, sin(a) * 128, 0));
+				if (m && m.TestMobjLocation() && m.CheckSight(n, SF_IGNOREVISIBILITY)) { imp = m; m.target = n; impStart = m.health; }
+				else if (m) m.Destroy();
+			}
+			Console.Printf("PGMONSTER spawned %d next to slot %d", imp != null, n ? n.PlayerNumber() : -1);
+		}
+		if (SCENARIO == "monster" && t > 35 * 4 && t % 70 == 0)
+			Console.Printf("PGFIGHT t=%d monster hp=%d/%d bot hits on it=%d bots=%d attacktics=%d hits on player=%d", t / 35, imp ? imp.health : 0, impStart, botHitsOnImp, count, attacksBefore + attacksAfter, hitsBefore + hitsAfter);
+		if (SCENARIO == "steal" && t >= 35 * 10 && t < 35 * 17 && stolen < count)
+		{
+			// One guard each second: stand next to it, face it, then hold crouch and press Use.
+			int phase = (t - 350) % 35;
+			int seen = 0;
+			PlayerPawn n = null;
+			for (int i = 0; i < MAXPLAYERS && !n; i++)
+				if (Bot(i) && seen++ == stolen) n = Bot(i);
+			if (n && phase == 0)
+				for (double a = 0; a < 360; a += 30)
+				{
+					p.SetOrigin(n.Vec3Offset(cos(a) * 48, sin(a) * 48, 0), false);
+					p.angle = p.AngleTo(n);
+					p.pitch = 0;
+					if (p.CheckPosition(p.pos.xy) && p.CheckSight(n, SF_IGNOREVISIBILITY)) break;
+				}
+			if (n && phase >= 10 && phase < 14)
+			{
+				p.angle = p.AngleTo(n);
+				p.player.cmd.buttons |= BT_CROUCH;
+				if (phase == 12) { p.player.cmd.buttons |= BT_USE; Console.Printf("PGSTEAL slot %d dist %.0f", n.PlayerNumber(), p.Distance2D(n)); }
+			}
+			if (phase == 34) stolen++;
+		}
+		if (SCENARIO == "door" && (t == 35 * 10 || t == 35 * 13))
+		{
+			if (!warnDoor)
+			{
+				ThinkerIterator it = ThinkerIterator.Create("DFAction");
+				DFAction a;
+				while (a = DFAction(it.Next()))
+					if (a.flag == 99 && a.axis > 5 && a.door && a.index > 0 && a.trigger == DFAction.TR_DOOR) { warnDoor = a; break; }
+			}
+			if (warnDoor)
+			{
+				Console.Printf("PGDOOR use: record %d index %d axis %d activations %d open %.0f", warnDoor.loadId, warnDoor.index, warnDoor.axis, warnDoor.activationCount, warnDoor.door.swung);
+				warnDoor.door.Toggle(p);
+			}
+			else Console.Printf("PGDOOR none found");
+		}
+		if (SCENARIO == "door" && warnDoor && (t == 35 * 12 || t == 35 * 16))
+			Console.Printf("PGDOOR after: activations %d swung %.0f moving %d", warnDoor.activationCount, warnDoor.door.swung, warnDoor.door.moving);
 		if (t == 35 * 10 && stage == 0)
 		{
 			Console.Printf("PGIGNORED bots=%d hp=%d->%d moved=%.1f attacktics=%d", count, startHp, p.health, movedBefore, attacksBefore);
 			PlayerPawn n = Nearest(p);
-			if (n)
+			if (n && SCENARIO == "hurt")
 			{
 				Console.Printf("PGPROVOKE slot %d sees the player: %d", n.PlayerNumber(), n.CheckSight(p, SF_IGNOREVISIBILITY));
 				n.DamageMobj(p, p, 5, 'None');
@@ -150,7 +212,7 @@ class PGHarness : EventHandler
 		}
 		// The door harness keeps the player in god mode, which refuses every hit. Suspend it while the provoked guards
 		// shoot, and restore it after a couple of hits (Daggerfall owns HP, so they would otherwise kill the test player).
-		if (stage == 1 && t == 35 * 10)
+		if (stage == 1 && t == 35 * 10 && SCENARIO == "hurt")
 		{
 			p.GiveInventoryType("PGNoGod");
 			p.player.cheats &= ~CF_GODMODE;
@@ -167,7 +229,7 @@ class PGHarness : EventHandler
 				Console.Printf("PGMISSILE %d closest %.0f dz %.0f still flying %d", k, closest[k], closestDz[k], tracked[k] != null);
 			Console.Printf("PGHOSTILE bots=%d moved=%.1f attacktics=%d jumptics=%d shots=%d hits=%d damage=%d (before provoking: shots=%d hits=%d)", count, movedAfter, attacksAfter, jumps, shotsAfter, hitsAfter, damageAfter, shotsBefore, hitsBefore);
 			PlayerPawn n = Nearest(p);
-			if (n) n.DamageMobj(p, p, 100000, 'None');
+			if (n && SCENARIO == "hurt") n.DamageMobj(p, p, 100000, 'None');
 			if (p.FindInventory("PGNoGod")) { p.TakeInventory("PGNoGod", 1); p.player.cheats |= CF_GODMODE; }
 			stage = 2;
 		}

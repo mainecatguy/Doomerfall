@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0x231162dcbe209ae3ULL
+#define DFB_SCHEMA_HASH 0x98b474516ae79edaULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -132,6 +132,7 @@ static_assert((DFB_KIND_SKILL_XP) == (181), DFB_STALE);
 static_assert((DFB_KIND_DOOR_USE) == (190), DFB_STALE);
 static_assert((DFB_KIND_DOOR_STATE) == (191), DFB_STALE);
 static_assert((DFB_KIND_LOCKPICK) == (192), DFB_STALE);
+static_assert((DFB_KIND_DOOR_WARNING) == (195), DFB_STALE);
 static_assert((DFB_KIND_DOOR_TEXT) == (194), DFB_STALE);
 static_assert((DFB_DOOR_DUNGEON) == (1u), DFB_STALE);
 static_assert((DFB_PICK_MISS) == (0u), DFB_STALE);
@@ -168,9 +169,7 @@ static_assert((DFB_KIND_CORPSE_PLACE) == (70), DFB_STALE);
 static_assert((DFB_KIND_GUARD_SPAWN) == (160), DFB_STALE);
 static_assert((DFB_KIND_GUARD_DEATH) == (161), DFB_STALE);
 static_assert((DFB_GUARD_TAG) == (4u), DFB_STALE);
-static_assert((DFB_KIND_PASSIVE_GUARD) == (162), DFB_STALE);
-static_assert((DFB_PASSIVE_PROVOKED) == (1u), DFB_STALE);
-static_assert((DFB_PASSIVE_KILLED) == (2u), DFB_STALE);
+static_assert((DFB_KIND_ENEMIES_HOSTILE) == (163), DFB_STALE);
 static_assert((DFB_NPC_TAG) == (6u), DFB_STALE);
 static_assert((DFB_NPC_TAG_SHIFT) == (61u), DFB_STALE);
 static_assert((DFB_TOWNSPERSON_TAG) == (7u), DFB_STALE);
@@ -991,17 +990,25 @@ static_assert(std::is_same<decltype(dfb_guard_spawn::count), uint16_t>::value, D
 static_assert(offsetof(dfb_guard_spawn, pad) == 38, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_guard_spawn::pad), uint16_t>::value, DFB_STALE);
 
-static_assert(sizeof(dfb_guard_death) == 8, DFB_STALE);
+static_assert(sizeof(dfb_guard_death) == 16, DFB_STALE);
 static_assert(offsetof(dfb_guard_death, id) == 0, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_guard_death::id), uint64_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_guard_death, by_player) == 8, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_guard_death::by_player), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_guard_death, pad) == 12, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_guard_death::pad), uint32_t>::value, DFB_STALE);
 
-static_assert(sizeof(dfb_passive_guard) == 16, DFB_STALE);
-static_assert(offsetof(dfb_passive_guard, id) == 0, DFB_STALE);
-static_assert(std::is_same<decltype(dfb_passive_guard::id), uint64_t>::value, DFB_STALE);
-static_assert(offsetof(dfb_passive_guard, what) == 8, DFB_STALE);
-static_assert(std::is_same<decltype(dfb_passive_guard::what), uint32_t>::value, DFB_STALE);
-static_assert(offsetof(dfb_passive_guard, mobile_type) == 12, DFB_STALE);
-static_assert(std::is_same<decltype(dfb_passive_guard::mobile_type), uint32_t>::value, DFB_STALE);
+static_assert(sizeof(dfb_door_warning) == 24, DFB_STALE);
+static_assert(offsetof(dfb_door_warning, id) == 0, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_door_warning::id), uint64_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_door_warning, index) == 8, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_door_warning::index), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_door_warning, axis) == 12, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_door_warning::axis), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_door_warning, count) == 16, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_door_warning::count), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_door_warning, pad) == 20, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_door_warning::pad), uint32_t>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_surface_frame) == 40, DFB_STALE);
 static_assert(offsetof(dfb_surface_frame, width) == 0, DFB_STALE);

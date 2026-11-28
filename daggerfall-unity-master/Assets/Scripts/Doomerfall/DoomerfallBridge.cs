@@ -242,6 +242,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             info = gameObject.AddComponent<DoomerfallInfo>();
             info.Init(this, sync);
             DoomerfallHudMessages.Install(this); // Daggerfall's HUD messages go to Doom's HUD
+            DoomerfallPassiveGuards.Install(this);
+            DoomerfallHostileTest.Attach(this); // test only: -dfhostiletest
             DoomerfallHudMessagesTest.Attach(this, sync); // test only: -dfhudtest
             doors = gameObject.AddComponent<DoomerfallDoors>();
             doors.Init(this, sync, info);
@@ -477,10 +479,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         townspeople.OnCorpsePlace(ev.corpsePlace.id, ev.corpsePlace.x, ev.corpsePlace.y, ev.corpsePlace.z, ev.corpsePlace.space, ev.corpsePlace.creature, guards);
                         break;
                     case Dfb.KIND_GUARD_DEATH:
-                        guards.OnDeath(ev.guardDeath.id);
+                        guards.OnDeath(ev.guardDeath.id, ev.guardDeath.byPlayer != 0);
                         break;
-                    case Dfb.KIND_PASSIVE_GUARD:
-                        DoomerfallPassiveGuards.OnEvent(this, ref ev.passiveGuard);
+                    case Dfb.KIND_DOOR_WARNING:
+                        DoomerfallPassiveGuards.OnDoorWarning(ref ev.doorWarning);
                         break;
                     case Dfb.KIND_TOWNSFOLK_REQUEST:
                         townspeople.OnRequest();

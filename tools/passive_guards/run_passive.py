@@ -1,7 +1,8 @@
 """Paired passive guard test: enters a town's dungeon door (a castle) with both real games on a private desktop, holds
 the arrival for about 35 s while tools/passive_guards/harness.zs watches, provokes and kills passive guard bots.
 
-Usage: run_passive.py --uzdoom EXE --kit DIR --data DIR --converter EXE --out DIR GROUP [--mod PK3 ...]
+Usage: run_passive.py --scenario hurt|steal|door|quest|monster --uzdoom EXE --kit DIR --data DIR --converter EXE
+       --out DIR GROUP [--mod PK3 ...]   (quest also needs --dfu-flag=-dfhostiletest --dfu-flag=15)
 It reuses tools/runtime_dungeons/run_entries.py (door press, conversion, launcher) in its "shot" mode with a longer
 hold, plus the harness. Prints the PG lines, Daggerfall's "passive guards:" lines and Doom's DDGUARD/DDENC passive lines.
 """
@@ -17,11 +18,14 @@ ENTRIES = HERE.parent / "runtime_dungeons" / "run_entries.py"
 
 def main():
     args = sys.argv[1:]
+    at = args.index("--scenario")
+    scenario = args[at + 1]
+    del args[at:at + 2]
     out = Path(args[args.index("--out") + 1])
     out.mkdir(parents=True, exist_ok=True)
     harness = out / "pg_harness.pk3"
     with zipfile.ZipFile(harness, "w") as z:
-        z.writestr("zscript.txt", 'version "4.10"\n' + (HERE / "harness.zs").read_text())
+        z.writestr("zscript.txt", 'version "4.10"\n' + (HERE / "harness.zs").read_text().replace("@SCENARIO@", scenario))
         z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "PGHarness" }\n')
     text = ENTRIES.read_text()
     # The door harness keeps the player in god mode; harness.zs suspends it (PGNoGod) while the provoked guards shoot.
@@ -37,7 +41,7 @@ def main():
         con = run / "log-console.txt"
         uz = run / "uz.log"
         df = run / "df.log"
-        for path, keys in ((con, ("PG", "DTARRIVE", "DTDONE")), (uz, ("DDGUARD", "passive")), (df, ("passive guards:", "Daggerfall is in dungeon"))):
+        for path, keys in ((con, ("PG", "DTARRIVE", "DTDONE")), (uz, ("DDGUARD", "passive")), (df, ("passive guards:", "hostiletest:", "hud:", "talk:", "Daggerfall is in dungeon"))):
             if not path.exists():
                 print(f"   no {path.name}")
                 continue
