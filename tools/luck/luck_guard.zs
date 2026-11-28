@@ -39,16 +39,18 @@ class LGHarness : StaticEventHandler
 		p.bNOTARGET = true;
 		players[0].cheats |= CF_GODMODE;
 		timer++;
+		if (level.maptime % (35 * 10) == 0) Console.Printf("LGTICK phase %d timer %d sync %d map %s", phase, timer, CVar.FindCVar("dd_sync_df_phase").GetInt(), level.MapName);
 		if (timer > LIMIT) { Console.Printf("LGDONE timeout phase %d kills %d", phase, kills); phase = 9; return; }
 		switch (phase)
 		{
 		case 0:	// Outside: walk into the tavern's door.
-			if (level.maptime < 8 || CVar.FindCVar("dd_sync_df_phase").GetInt() != 3) break;
-			if (Inside() || timer < 60) break;
-			p.SetOrigin((DOORDATA[0] + DOORDATA[3] * 48, DOORDATA[1] + DOORDATA[4] * 48, DOORDATA[2]), false);
+			if (level.maptime < 8 || CVar.FindCVar("dd_sync_df_phase").GetInt() != 3) { timer = 0; break; }
+			if (Inside()) { phase = 1; timer = 0; break; }
+			if (timer < 60) break;			p.SetOrigin((DOORDATA[0] + DOORDATA[3] * 48, DOORDATA[1] + DOORDATA[4] * 48, DOORDATA[2]), false);
 			p.vel = (0, 0, 0);
 			p.angle = atan2(-DOORDATA[4], -DOORDATA[3]);
-			if (timer == 80) { CVar.FindCVar("dd_tm_use").SetInt(1); phase = 1; timer = 0; }
+			if (timer == 80) CVar.FindCVar("dd_tm_use").SetInt(1);
+			if (timer == 35 * 20) { Console.Printf("LGDONE door did not open"); phase = 9; }
 			break;
 		case 1:	// Inside: wait for the first guard.
 			if (!Inside()) { if (timer > 35 * 20) { Console.Printf("LGDONE door did not open"); phase = 9; } break; }
