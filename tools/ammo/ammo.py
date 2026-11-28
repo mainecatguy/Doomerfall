@@ -42,7 +42,7 @@ argv, sys.argv = sys.argv, sys.argv[:1]
 import install  # noqa: E402  (only for its registry isolation)
 sys.argv = argv
 
-REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\weaponmaterials-stage")  # Was review\verify-ammoname-stage, earlier review\shop-ammo (left locked by two test games), earlier review\ammosizefix, earlier review\ammo, ammo-pickup, ammo-equip, ammo-tiers, ammo-change, weapon-material-damage, then ammosize, for earlier ammo runs.
+REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\ammoprices-stage")  # Was review\weaponmaterials-stage, earlier review\verify-ammoname-stage, earlier review\shop-ammo (left locked by two test games), earlier review\ammosizefix, earlier review\ammo, ammo-pickup, ammo-equip, ammo-tiers, ammo-change, weapon-material-damage, then ammosize, for earlier ammo runs.
 SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\runtime-dungeons")  # Data and sprite package (the runtime dungeon run).
 CACHE_SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\ammosizefix") / "data" / "cache"  # The town cache with the test door.
 BUILD = Path(r"D:\dev\DoomDaggerfall-build")
@@ -414,7 +414,38 @@ def shop_checks(console, df_body):
     ok &= fired
     for row in spent:
         print("  fired", *row)
-    print("shop:", "PASS" if ok and fired else "FAIL")
+    priced = quote_checks(df_body)
+    print("shop:", "PASS" if ok and fired and priced else "FAIL")
+
+
+# The approved tier table (work/queue/ammotiers/done/04, owner 2026-11-27 Q&A item 36): price per round is the tier's
+# multiple of the type's base reference. Nothing is 1x; Regular is 3x. Kept apart from DoomerfallAmmoTiers.cs on purpose.
+PRICE_BASE = {"Bullets": 1, "Shells": 3, "Rockets": 10, "Energy Cells": 10}
+PRICE_MUL = {"Regular": 3, "Steel": 5, "Silver": 7, "Moonstone": 14, "Dwemer": 15, "Adamantium": 28, "Orichalcum": 32,
+             "Mithril": 40, "Ebony": 45, "Daedric": 75}
+
+
+def quote_checks(df_body):
+    """One round of every type and tier quoted in the open trade window: its value is the table's price, and the
+    window's cost (Daggerfall's price at the shop's quality) follows the value; a saved old-price stack is repriced."""
+    ok, seen = True, 0
+    region = re.search(r"region price (\d+)/1000", df_body)
+    region = int(region.group(1)) if region else 1000
+    for kind, rest in re.findall(r"shopammo: quote ([A-Za-z ]+?):(.*)", df_body):
+        for tier, value, cost, trade in re.findall(r"\[(\w+): value (\d+) cost (\d+) trade (\d+)\]", rest):
+            want = PRICE_BASE.get(kind, -1) * PRICE_MUL.get(tier, -1)
+            # Daggerfall's FormulaHelper.CalculateCost at the test store's quality 10: 2 x (value x region / 1000).
+            want_cost = 2 * max(1, want * region // 1000)
+            good = int(value) == want and int(cost) == want_cost and int(trade) > 0
+            ok &= good
+            seen += 1
+            print(f"  quote {kind:13} {tier:10} value {value:>4} (table {want:>4}) shop cost {cost:>5} (formula {want_cost:>5}) trade {trade:>5} {'PASS' if good else 'FAIL'}")
+    rep = re.search(r"shopammo: reprice: .* became (\d+) gold", df_body)
+    rep_ok = bool(rep) and int(rep.group(1)) == 30
+    print("  reprice of a saved 10-gold Regular cell stack:", rep.group(1) if rep else "missing", "PASS" if rep_ok else "FAIL")
+    full = seen == len(PRICE_BASE) * len(PRICE_MUL)
+    print("prices:", "PASS" if ok and full and rep_ok else "FAIL", f"({seen} of {len(PRICE_BASE) * len(PRICE_MUL)} type/tier quotes)")
+    return ok and full and rep_ok
 
 
 def check():

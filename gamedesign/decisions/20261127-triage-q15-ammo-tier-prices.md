@@ -5,3 +5,5 @@
   Cells at 10 gold is settled.
 - **Rests on:** Owner `20261126-energy-weapons-owner.md` (cells 10 gold); the earlier tier table (Regular 3x).
 - **Challenge:** Keeping the old tier-to-tier ratios is a natural lean, but prices are economy, never minor. Kept.
+- **Superseded:** Owner answered (Q&A item 36, `20261127-qa-batch5-owner.md`): Regular is back at 3x the base
+  reference, every tier keeps its table multiple.

@@ -451,9 +451,11 @@ half (at least 1).
 rockets and energy cells, and restock them whenever Daggerfall restocks the shop. A typical general store holds about
 300 bullets, 120 shells, 30 rockets and 300 cells, and an armorer about half that. Each shop has its own habits, which
 stay the same in every game. Some carry far more of one kind, an occasional one deals almost only in a single kind, a
-few are big depots and some are nearly empty. Better shops stock more. Regular ammo costs 1 gold a bullet, 3 a shell,
-10 a rocket and 10 a cell, before the shop's own prices. Weapon smiths also sometimes stock higher tiers, in packs of
-80 bullets, 20 shells, 8 rockets or 100 cells.
+few are big depots and some are nearly empty. Better shops stock more. Regular ammo costs 3 gold a bullet, 9 a shell,
+30 a rocket and 30 a cell, before the shop's own prices. Energy cells are expensive on purpose. Weapon smiths also sometimes stock higher tiers, in packs of
+80 bullets, 20 shells, 8 rockets or 100 cells. Higher tiers cost more per round. A cell or a rocket costs 30 gold at
+Regular, 50 Steel, 70 Silver, 140 Moonstone, 150 Dwemer, 280 Adamantium, 320 Orichalcum, 400 Mithril, 450 Ebony and
+750 Daedric. A bullet costs a tenth of that and a shell three tenths.
 
 **Every shop has its own rhythm, the same in every game.** Some get a small delivery every few days; others get one
 big delivery on a fixed day each week, fortnight or month, and their shelves thin out in between, so it pays to learn
