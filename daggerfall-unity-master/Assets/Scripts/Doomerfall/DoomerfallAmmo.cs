@@ -242,7 +242,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             boundReady = false;
             gunType = -1;
             sentLoaded = null; // Doom shows the loaded ammo again once it reports its ready gun.
-            bridge.LogLine("ammo: after load Daggerfall holds" + Totals() + "; " + SaveTiers());
+            PlayerEntity player = GameManager.Instance.PlayerEntity;
+            int repriced = DoomerfallAmmoTiers.Reprice(player.Items) + DoomerfallAmmoTiers.Reprice(player.WagonItems) + DoomerfallAmmoTiers.Reprice(player.OtherItems);
+            bridge.LogLine("ammo: after load Daggerfall holds" + Totals() + "; " + SaveTiers() + "; repriced " + repriced + " stacks");
         }
 
         // DFB_KIND_AMMO_READY: Doom's ready weapon changed and uses this reserve ammo ("" for none). Status holds

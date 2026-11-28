@@ -29,12 +29,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         internal const int Regular = 0, Daedric = 9;
 
-        // The owner's table, in its order, except Regular's price: the owner's table had 3, and the shop ammo card
-        // (2026-11-26) sets Regular at the base prices (bullets 1, shells 3, rockets 10, cells 10). Tint ramps are the darkest and lightest colours of each material's metal dye
+        // The owner's table, in its order. Prices are multiples of each type's base reference; nothing is 1x, Regular is 3x
+        // (owner, 2026-11-27, Q&A item 36). Tint ramps are the darkest and lightest colours of each material's metal dye
         // table (ImageProcessing.GetMetalColorTable) in ART_PAL.COL, the palette of Daggerfall's item pictures.
         internal static readonly Tier[] Tiers =
         {
-            T("Regular",    WeaponMaterialTypes.Iron,       0.00,  1,1.0f,  44,  44,  45, 119, 119, 119),
+            T("Regular",    WeaponMaterialTypes.Iron,       0.00,  3, 1.0f,  44,  44,  45, 119, 119, 119),
             T("Steel",      WeaponMaterialTypes.Steel,      0.20,  5, 1.0f,  44,  44,  44, 220, 220, 220),
             T("Silver",     WeaponMaterialTypes.Silver,     0.10,  7, 1.0f,  94,  94, 109, 254, 255, 199),
             T("Moonstone",  WeaponMaterialTypes.Elven,      0.35, 14, 0.5f, 110, 110, 110, 254, 255, 199),
@@ -87,6 +87,22 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal static int Price(int type, int tier) { return DoomerfallAmmo.Types[type].basePrice * Tiers[tier].priceMul; }
         internal static float Weight(int type, int tier) { return DoomerfallAmmo.Types[type].baseWeightKg * Tiers[tier].weightMul; }
         internal static int Stack(int type) { return ShopPack[type]; }
+
+        // A stack saves its own value, and a new stack merges into an old one, so stacks from before a price change are
+        // brought to the table's price. Returns how many stacks changed.
+        internal static int Reprice(ItemCollection items)
+        {
+            int changed = 0;
+            for (int i = 0; items != null && i < items.Count; i++)
+            {
+                DoomerfallAmmoItem ammo = items.GetItem(i) as DoomerfallAmmoItem;
+                if (ammo == null || ammo.AmmoType < 0)
+                    continue;
+                int price = Price(ammo.AmmoType, ammo.Tier);
+                if (ammo.value != price) { ammo.value = price; changed++; }
+            }
+            return changed;
+        }
 
         // An ammo's tags (such as reduced_noise), shown as player state while it is loaded (owner, 2026-11-24). None exist
         // yet: Silver's creature bonus and the quiet tag are backlog items. They show under Doom's loaded ammo icon.

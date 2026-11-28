@@ -258,6 +258,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (stack is DoomerfallAmmoItem && stack.TemplateIndex == delivered.TemplateIndex)
                 {
                     stack.stackCount = Mathf.Max(stack.stackCount, delivered.stackCount);
+                    stack.value = delivered.value; // a stack shelved before a price change takes the current price
                     return;
                 }
             }
