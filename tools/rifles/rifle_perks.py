@@ -1,6 +1,9 @@
 """Paired check of the Rifles perks (mods/doomerfall/src/zscript/DoomerfallRifles.zs).
 
-usage: python tools/rifles/rifle_perks.py <play folder> <work folder>
+usage: python tools/rifles/rifle_perks.py <play folder> <work folder> [--travel]
+
+--travel runs rifle_travel.zs instead: both bonus pools must still work after a map change (E1M1 to E1M2). The script
+then also fails unless the harness reports PASS.
 
 <play folder> is a paired play folder (doomerfall-launcher.exe, uzdoom/, dfu/). It is copied once to <work folder>/play,
 and doomerfall.pk3 there is built from this worktree. One launch through the launcher and quiet_run.py: UZDoom on
@@ -27,8 +30,12 @@ BAD = re.compile(r'Script error, "(doomerfall|rifle-perks)\.pk3|(doomerfall|rifl
 
 
 def main():
+    travel = "--travel" in sys.argv
+    if travel:
+        sys.argv.remove("--travel")
     if len(sys.argv) != 3:
         sys.exit(__doc__)
+    source_file, handler = ("rifle_travel.zs", "RifleTravel") if travel else ("rifle_perks.zs", "RiflePerks")
     source, work = Path(sys.argv[1]), Path(sys.argv[2]).resolve()
     work.mkdir(parents=True, exist_ok=True)
     play = work / "play"
@@ -37,8 +44,8 @@ def main():
     subprocess.run([sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py"), str(play / "doomerfall.pk3")], check=True)
     harness = work / "rifle-perks.pk3"
     with zipfile.ZipFile(harness, "w") as z:
-        z.write(Path(__file__).with_name("rifle_perks.zs"), "zscript.txt")
-        z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "RiflePerks" }\n')
+        z.write(Path(__file__).with_name(source_file), "zscript.txt")
+        z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "%s" }\n' % handler)
 
     run = play / "run"
     run.mkdir(exist_ok=True)
@@ -70,7 +77,11 @@ def main():
     errors = [l for l in text.splitlines() if BAD.search(l)]
     print("errors:", errors[:5])
     print("done" if "RIFLET done" in text else "NOT FINISHED", con)
-    sys.exit(0 if "RIFLET done" in text and not errors else 1)
+    for line in text.splitlines():
+        if "RIFLET travel" in line:
+            print(line)
+    passed = not travel or "RIFLET travel result PASS" in text
+    sys.exit(0 if "RIFLET done" in text and not errors and passed else 1)
 
 
 if __name__ == "__main__":

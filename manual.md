@@ -359,7 +359,8 @@ Arsenal's Marksman, Sniper and Anti-Materiel rifles.
 - **100:** a shot passes through every enemy in its path. The first enemy behind the one you hit takes full damage, and
   each one after that takes three quarters as much as the one before.
 - A rifle whose shot is several bullets at once, like the Anti-Materiel Rifle, gets the extra 30 and the bonus damage
-  once per shot. Rifles that already shoot through enemies, like the Gauss Rifle, keep doing so in their own way.
+  once per shot on each enemy it hits. A shot that hits several enemies gives each of them both, with up to 500 bonus
+  damage each. Rifles that already shoot through enemies, like the Gauss Rifle, keep doing so in their own way.
 - These only work in the Daggerfall world, and your current skill counts.
 
 ## Falling and jumping

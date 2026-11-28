@@ -277,7 +277,23 @@ class DoomerfallRiflesPerks : Inventory
 	override void BeginPlay()
 	{
 		Super.BeginPlay();
+		ResetClocks();
+	}
+
+	// The item travels with the player, but level.maptime starts again on each map, so the tics kept here mean nothing
+	// there. Both pools start the new map full.
+	override void Travelled()
+	{
+		Super.Travelled();
+		ResetClocks();
+	}
+
+	void ResetClocks()
+	{
 		lastShotTic = cripplePoolTic = -100000;
+		shotTics.Clear();
+		shotShare.Clear();
+		hitVictim = null;
 		hitTic = -1;
 	}
 
