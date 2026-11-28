@@ -48,6 +48,11 @@ def old_perks(skill):
     bands, suppress = skill >= 50, skill >= 75
     v += [3 if skill >= 25 and per == 1 else 0, 25 if bands else 0, 1 if bands else 0, 7 if bands else 0, 1 if bands else 0,
           1000 if bands else 0, 500 if suppress else 0, 4000 if suppress else 0, 5000 if suppress else 0]
+    # Rifles (owner, 2026-11-26 and 2026-11-28): new rules, from the rifles card rather than old code.
+    p25, p50 = skill >= 25, skill >= 50
+    v += [6000 * c // 100, 30 if p25 else 0, 4000 if p50 else 2000 if p25 else 0, 7500 if p25 else 0, 1000 if p25 else 0,
+          2000 if p25 else 0, 1 if p50 else 0, 100 if p50 else 0, 10000 if p50 else 0, 500 if p50 else 0,
+          2000 if p50 else 0, 20000 if skill >= 75 else 0, 7500 if skill >= 100 else 0]
     return v
 
 
@@ -166,7 +171,7 @@ def main():
                 fail(f"luck drop types {got} do not follow 30/25/10/3 (chi-square {chi:.2f})")
         elif kind == "stat" and t[2:4] != ["-1", "0"]:
             fail(f"without a Daggerfall character Agility reads {t[2]} and HasCharacter {t[3]}")
-    rules = len(old_perks(0))  # 48: 39, plus skillperks 09's nine
+    rules = len(old_perks(0))  # 61: 39, plus skillperks 09's nine and Rifles' thirteen
     want_counts = {"perk": rules * 111, "get": rules, "attr": 102, "jump": 111, "fall": 401, "height": 5, "luck": 9, "luckmix": 1, "luckhash": 1, "stat": 1, "done": 1}
     if counts != want_counts:
         fail(f"line counts {counts}, want {want_counts}")

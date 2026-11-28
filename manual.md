@@ -341,6 +341,27 @@ Pistols covers pistols, such as the stock pistol, the Pistol, the Handcannon and
 - The stock Doom pistol has no reload, so the faster reloads do nothing for it; everything else works with it.
 - These only work in the Daggerfall world, and your current skill counts.
 
+### Rifles
+
+Rifles covers ballistic semi-automatic and single-shot rifles, such as the Light Carbine and the Doom Roguelike
+Arsenal's Marksman, Sniper and Anti-Materiel rifles.
+
+- Rifle damage rises with your Rifles skill: up to 60% more at 100.
+- **25:** every rifle shot does 30 extra damage, raised by your other bonuses. Rifles reload 20% faster.
+  **Cripple:** your hits cripple enemies. Each hit adds as much cripple as the share of the enemy's health it took (a hit
+  for a tenth of its health adds 10%), up to 75%. A crippled enemy walks and attacks that much slower, until it dies.
+  Every 2 seconds your next hit also adds an extra 10%, however weak it is.
+- **50:** rifles reload 40% faster. A shot goes through the first enemy and hits one more behind it.
+  **Bonus damage:** you get +100 and up to +100% damage over 2 seconds (but not more than 500 over 2 seconds). The bonus
+  builds back up after each shot, hit or miss: wait 2 seconds for all of it; after 1 second you get half.
+- **75:** crippled enemies take 2% more damage for every 1% of cripple, up to 150% more. This counts for damage from
+  anything, so you can cripple a big monster with a rifle and finish it with another gun.
+- **100:** a shot passes through every enemy in its path. The first enemy behind the one you hit takes full damage, and
+  each one after that takes three quarters as much as the one before.
+- A rifle whose shot is several bullets at once, like the Anti-Materiel Rifle, gets the extra 30 and the bonus damage
+  once per shot. Rifles that already shoot through enemies, like the Gauss Rifle, keep doing so in their own way.
+- These only work in the Daggerfall world, and your current skill counts.
+
 ## Falling and jumping
 
 In Daggerfall's world, falls hurt:

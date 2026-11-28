@@ -7,7 +7,7 @@
 //      character, and then every rule here reads "no change", so stock Doom and plain WADs are unchanged.
 // Out: rule values and factors. The systems that act on them (DoomerfallAttributes.zs, DoomerfallJump.zs and the gun
 //      skill perks DoomerfallAutomatics.zs, DoomerfallExplosives.zs, DoomerfallShotguns.zs, DoomerfallEnergy.zs,
-//      DoomerfallPistols.zs) hold
+//      DoomerfallPistols.zs, DoomerfallRifles.zs) hold
 //      no rule numbers of their own.
 //
 // A new perk or attribute adds its formula here, reading the sheet value it depends on, and its system asks for it.
@@ -26,6 +26,7 @@ class DoomerfallRules : StaticEventHandler
 	const SkillAutomatics = 5;
 	const SkillExplosives = 6;
 	const SkillPistols = 7;
+	const SkillRifles = 8;
 	const SkillEnergy = 9;
 
 	// ---- Sheet reads ----
@@ -186,6 +187,20 @@ class DoomerfallRules : StaticEventHandler
 		AutoSuppressBp,      // 75: each hit slows the enemy's movement by this much more (5%) ...
 		AutoSuppressMaxBp,   // ... up to this much (40%) ...
 		AutoSuppressFadeMs,  // ... fading evenly to nothing over this long after the last hit (5 s)
+		// Rifles (owner, 2026-11-26 and 2026-11-28; DoomerfallRifles.zs)
+		RifleDamageBp,       // damage bonus, +0% to +60% by skill
+		RifleFlat,           // 25: flat damage per hit (30), before every percentage
+		RifleReloadBp,       // reloads take this much less time: 20% at 25, 40% at 50
+		RifleCrippleMaxBp,   // 25: hits cripple, adding damage / max HP, up to this much (75%)
+		RifleCripplePoolBp,  // ... plus this much (10%) on the next hit ...
+		RifleCripplePoolMs,  // ... refilling this long after it is used
+		RiflePen,            // 50: more enemies a shot passes through (1)
+		RiflePoolFlat,       // 50: a full bonus pool's flat damage (100) ...
+		RiflePoolBp,         // ... its share of the hit's damage (100% more) ...
+		RiflePoolCap,        // ... and the most both together add (500); all scale with how full it is
+		RiflePoolRefillMs,   // ... refilling from empty in this long (2 s)
+		RifleCrippleTakenBp, // 75: damage taken per cripple, 20000 = 2% more per 1% cripple
+		RifleOverpenBp,      // 100: no penetration limit; each enemy after the first beyond the hit takes this share (75%)
 		RuleCount
 	};
 
@@ -210,7 +225,8 @@ class DoomerfallRules : StaticEventHandler
 		if (rule <= ShotCollideDamage) return SkillShotguns;
 		if (rule <= EnergyBurstRadius) return SkillEnergy;
 		if (rule <= PistFragmentTurnCdeg) return SkillPistols;
-		return SkillAutomatics;
+		if (rule <= AutoSuppressFadeMs) return SkillAutomatics;
+		return SkillRifles;
 	}
 
 	// The rules themselves, from the skill's value.
@@ -273,6 +289,20 @@ class DoomerfallRules : StaticEventHandler
 		case AutoSuppressBp:     return skill >= 75 ? 500 : 0;
 		case AutoSuppressMaxBp:  return skill >= 75 ? 4000 : 0;
 		case AutoSuppressFadeMs: return skill >= 75 ? 5000 : 0;
+
+		case RifleDamageBp:      return 6000 * s / 100;
+		case RifleFlat:          return skill >= 25 ? 30 : 0;
+		case RifleReloadBp:      return skill >= 50 ? 4000 : skill >= 25 ? 2000 : 0;
+		case RifleCrippleMaxBp:  return skill >= 25 ? 7500 : 0;
+		case RifleCripplePoolBp: return skill >= 25 ? 1000 : 0;
+		case RifleCripplePoolMs: return skill >= 25 ? 2000 : 0;
+		case RiflePen:           return skill >= 50 ? 1 : 0;
+		case RiflePoolFlat:      return skill >= 50 ? 100 : 0;
+		case RiflePoolBp:        return skill >= 50 ? 10000 : 0;
+		case RiflePoolCap:       return skill >= 50 ? 500 : 0;
+		case RiflePoolRefillMs:  return skill >= 50 ? 2000 : 0;
+		case RifleCrippleTakenBp: return skill >= 75 ? 20000 : 0;
+		case RifleOverpenBp:     return skill >= 100 ? 7500 : 0;
 		}
 		return 0;
 	}
