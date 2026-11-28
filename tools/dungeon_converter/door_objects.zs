@@ -58,7 +58,8 @@ class DFDoor : Actor
 	const RATE = 90.0 / (1.5 * 35);	// OpenDuration 1.5 s
 
 	Array<DFDoorBlocker> links;
-	Array<double> linkX;
+	Array<double> linkX;			// each link's place along the leaf
+	bool leafAlongY;				// the leaf runs along the model's Y axis (rowY is then the row's X)
 	DFDoorVisual visual;
 	String visualName;			// a class named by model (runtime dungeons), in place of the slot number
 	double pivotX, pivotY, pivotZ, closedAngle, swung, rowY, centerX, centerY, bottom, top, linkRadius;
@@ -87,21 +88,50 @@ class DFDoor : Actor
 		pivotX = px; pivotY = py; pivotZ = pz; closedAngle = angle; swingDir = 1;
 		centerX = (x0 + x1) / 2; centerY = (y0 + y1) / 2; rowY = centerY;
 		bottom = pz + z0; top = pz + z1;
-		linkRadius = (y1 - y0) / 2;
-		double length = x1 - x0, span = length - 2 * linkRadius;
-		int count = int(ceil(span / (2 * linkRadius))) + 1;
-		for (int i = 0; i < count; i++)
-		{
-			linkX.Push(x0 + linkRadius + (count > 1 ? span * i / (count - 1) : 0));
-			let link = DFDoorBlocker(Spawn("DFDoorBlocker", (px, py, bottom), NO_REPLACE));
-			link.door = self;
-			link.A_SetSize(linkRadius, top - bottom, false);
-			links.Push(link);
-		}
+		MakeLinks(x0, x1, y0, y1);
 		class<Actor> kind = visualName.Length() ? visualName : String.Format("DFDoorVisual%d", slot); // generated per model by DoorExport.cs
 		visual = DFDoorVisual(Spawn(kind, (px, py, pz), NO_REPLACE));
 		checkPhase = abs(int(px) + int(py)) % 35;
 		Place(false);
+	}
+
+	// A row of square links down the long side of the model's footprint, as thick as its short side. Most door models
+	// run along their X axis, some (55006, 55011, 55030, ...) along Y: laying those along X made one square as wide as
+	// the door that filled the doorway it had just opened.
+	void MakeLinks(double x0, double x1, double y0, double y1)
+	{
+		leafAlongY = y1 - y0 > x1 - x0;
+		double start = leafAlongY ? y0 : x0, length = leafAlongY ? y1 - y0 : x1 - x0;
+		rowY = leafAlongY ? centerX : centerY;
+		linkRadius = (leafAlongY ? x1 - x0 : y1 - y0) / 2;
+		double span = length - 2 * linkRadius;
+		int count = int(ceil(span / (2 * linkRadius))) + 1;
+		linkX.Clear();
+		links.Clear();
+		for (int i = 0; i < count; i++)
+		{
+			linkX.Push(start + linkRadius + (count > 1 ? span * i / (count - 1) : 0));
+			let link = DFDoorBlocker(Spawn("DFDoorBlocker", (pivotX, pivotY, bottom), NO_REPLACE));
+			link.door = self;
+			link.A_SetSize(linkRadius, top - bottom, false);
+			links.Push(link);
+		}
+	}
+
+	// A save made before leaves along Y were handled holds the wide square links: build them again where the leaf is.
+	void Relink(double x0, double x1, double y0, double y1)
+	{
+		if (leafAlongY == (y1 - y0 > x1 - x0)) return;
+		foreach (link : links) if (link) link.Destroy();
+		MakeLinks(x0, x1, y0, y1);
+		passable = false;
+		Place(false);
+		UpdateBlocking();
+	}
+
+	vector2 LinkAt(int i, double angle)
+	{
+		return leafAlongY ? ToWorld(rowY, linkX[i], angle) : ToWorld(linkX[i], rowY, angle);
 	}
 
 	void Place(bool interpolate)
@@ -109,7 +139,7 @@ class DFDoor : Actor
 		double angle = closedAngle + swung * swingDir;
 		for (int i = 0; i < links.Size(); i++)
 		{
-			vector2 at = ToWorld(linkX[i], rowY, angle);
+			vector2 at = LinkAt(i, angle);
 			links[i].SetOrigin((at.x, at.y, bottom), false);
 		}
 		vector2 middle = ToWorld(centerX, centerY, angle);
@@ -160,7 +190,7 @@ class DFDoor : Actor
 		double angle = closedAngle + next * swingDir;
 		for (int i = 0; i < links.Size(); i++)
 		{
-			vector2 at = ToWorld(linkX[i], rowY, angle);
+			vector2 at = LinkAt(i, angle);
 			let it = BlockThingsIterator.CreateFromPos(at.x, at.y, bottom, top - bottom, linkRadius, false);
 			while (it.Next())
 			{
@@ -270,6 +300,7 @@ class DFDoor : Actor
 class DFDoorHandler : EventHandler
 {
 	Array<DFDoor> doors;
+	bool linksChecked;	// false only in a save or snapshot made before Relink existed, and until the map's first spawn
 
 	// True while Daggerfall is attached (dd_bridge.cpp sets dd_bridge_session). Without it nobody can answer a locked
 	// door, so locks do not hold.
@@ -369,9 +400,41 @@ class DFDoorHandler : EventHandler
 		return same ? open : -1;
 	}
 
+	// Doors restored from an older save or snapshot keep their links: match each to its DFDOORS line and check them.
+	// The engine does not call WorldLoaded on a map handler restored from a save, so the first tick does it.
+	override void WorldTick()
+	{
+		if (linksChecked) return;
+		linksChecked = true;
+		if (DFDungeonData.OnDungeonMap()) Relink();
+	}
+
+	static void Relink()
+	{
+		Array<String> lines;
+		DFDungeonData.Read("DFDOORS").Split(lines, "\n", TOK_SKIPEMPTY);
+		Array<DFDoor> found;	// collected first: Relink destroys and spawns thinkers, which breaks a running iterator
+		let it = ThinkerIterator.Create("DFDoor");
+		DFDoor next;
+		while (next = DFDoor(it.Next())) found.Push(next);
+		foreach (d : found)
+		{
+			foreach (text : lines)
+			{
+				Array<String> f;
+				text.Split(f, " ", TOK_SKIPEMPTY);
+				if (f.Size() < 11 || abs(f[1].ToDouble() - d.pivotX) > 0.01 || abs(f[2].ToDouble() - d.pivotY) > 0.01
+					|| abs(f[3].ToDouble() - d.pivotZ) > 0.01 || abs(f[4].ToDouble() - d.closedAngle) > 0.01) continue;
+				d.Relink(f[5].ToDouble(), f[6].ToDouble(), f[7].ToDouble(), f[8].ToDouble());
+				break;
+			}
+		}
+	}
+
 	override void WorldLoaded(WorldEvent e)
 	{
 		if (e.IsSaveGame || e.IsReopen || !DFDungeonData.OnDungeonMap()) return;
+		linksChecked = true;	// doors spawned below are laid out by Setup
 		String body = DFDungeonData.Read("DFDOORS");
 		if (!body.Length()) return;
 		Array<String> lines;
