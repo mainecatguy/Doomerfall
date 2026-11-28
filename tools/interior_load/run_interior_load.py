@@ -7,7 +7,7 @@ building or dungeon), its screen fade has ended and its quest machine keeps tick
 
 Usage:
   run_interior_load.py assemble <uzdoom build> <bridge build> <launcher build> [<data stage>]
-  run_interior_load.py run <case[xN]> ... [--normal] [--tag name]
+  run_interior_load.py run <case[xN]> ... [--normal] [--tag name] [--slowboot ms]
 Cases: bugged, building, dungeon, outdoor (a -loadgame at startup, which races Daggerfall's start), and
 chain (an outdoor load at startup, then building, dungeon and building loads from Doom's console).
 INTERIORLOAD_REVIEW overrides the copy that is run. Results go to <review>/test/results.txt.
@@ -77,7 +77,7 @@ def judge(place, uz, df):
     if not resumed:
         return ["Doom never resumed the load"]
     tail = uz[resumed[-1]:]
-    maptimes = [int(v) for v in re.findall(r"\[bridge\] tic=\d+ maptime=(\d+)", tail)]
+    maptimes = [int(v) for v in re.findall(r"\btic=\d+ maptime=(\d+)", tail)]
     df_tail = df[max(0, df.rfind("restoring Daggerfall from the bundle")):]
     probes = re.findall(r"loadprobe: quest_ticks=(\d+) fade=(\w+) in_game=(\w+) paused=(\w+) inside=(\w+)", df_tail)
     missing = []
@@ -103,7 +103,7 @@ def judge(place, uz, df):
     return missing
 
 
-def play(case, run, normal):
+def play(case, run, normal, slow):
     shutil.rmtree(run, ignore_errors=True)
     (run / "saves").mkdir(parents=True)
     for name, (source, _) in SAVES.items():
@@ -121,6 +121,8 @@ def play(case, run, normal):
         uz += ["+exec", str(run / "chain.cfg")]
     df = ["-dfflow", str(GAME / "DAGGER"), "-dfbridgelog", str(df_log), "-dfloadprobe", "-screen-fullscreen", "0",
           "-screen-width", "640", "-screen-height", "360"]
+    if slow:
+        df += ["-dfslowboot", str(slow)]
     limit = TIMEOUT + (45 if chain else 0)
     command = [sys.executable, QUIET, "--timeout", str(limit), "--", str(REVIEW / "doomerfall-launcher.exe")]
     if not normal:
@@ -178,6 +180,11 @@ def main():
     if normal:
         args.remove("--normal")
     tag = ""
+    slow = 0
+    if "--slowboot" in args:  # Daggerfall's frames take this long until its start ends, so the load arrives first.
+        at = args.index("--slowboot")
+        slow = int(args[at + 1])
+        del args[at:at + 2]
     if "--tag" in args:
         at = args.index("--tag")
         tag = args[at + 1] + "-"
@@ -185,13 +192,13 @@ def main():
     (REVIEW / "test").mkdir(parents=True, exist_ok=True)
     failed = total = 0
     with open(REVIEW / "test" / "results.txt", "a", encoding="utf-8") as out:
-        out.write(f"\n=== run {time.ctime()} {'normal' if normal else 'minimized'} {tag}\n")
+        out.write(f"\n=== run {time.ctime()} {'normal' if normal else 'minimized'} {tag} slowboot={slow}\n")
         for arg in args:
             case, count = re.match(r"([a-z]+?)(?:x(\d+))?$", arg).groups()
             for index in range(int(count or 1)):
                 name = f"{tag}{case}-{'n' if normal else 'm'}{index}"
                 started = time.time()
-                missing, order = play(case, REVIEW / "test" / name, normal)
+                missing, order = play(case, REVIEW / "test" / name, normal, slow)
                 total += 1
                 failed += bool(missing)
                 line = f"{'FAIL' if missing else 'PASS'} {name}: {order}, {time.time() - started:.0f} s {'; '.join(missing)}"

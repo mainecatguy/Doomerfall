@@ -161,6 +161,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallAttributesTest.Attach(this, sync); // test only: -dfattrtest
             sheet = new DoomerfallSheet(this, sync, Environment.GetCommandLineArgs());
             DoomerfallAgilityTest.Attach(this, sync); // test only: -dfagilitytest
+            DoomerfallLoadProbeTest.Attach(this); // test only: -dfloadprobe
             DoomerfallWillpowerTest.Attach(this, sync); // test only: -dfwillpowertest
             DoomerfallLuckTest.Attach(this, sync); // test only: -dflucktest
             DoomerfallSkillXpTest.Attach(gameObject, sync, Environment.GetCommandLineArgs()); // test only: -dfskillxptest

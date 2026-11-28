@@ -1926,6 +1926,7 @@ void D_StartTitle();
 namespace
 {
 constexpr int64_t LoadTimeoutNs = 30000000000LL, LoadPeerWaitNs = 15000000000LL, DeathViewNs = 2500000000LL, LoadStallNs = 10000000000LL;
+constexpr int64_t LoadBootWaitNs = 60000000000LL; // Daggerfall's whole start, on a slow or busy machine.
 enum LoadState { LoadIdle, LoadPending, LoadWaitDf, LoadWaitResume };
 enum DeathState { DeathNone, DeathView, DeathMenu };
 LoadState loadState = LoadIdle;
@@ -2183,6 +2184,9 @@ void HandleLoadResume(const dfb_event &e)
 	deathState = DeathNone;
 	pauseext = false;
 	M_ClearMenus();
+	// A lowered console pauses the level. A menu load has closed it already, but a -loadgame load that waited for
+	// Daggerfall's start restores under the title, where the console can still be down.
+	C_HideConsole();
 	DD_ItemsResync();
 	DD_MonstersResync();
 	DD_LocationsResync();
@@ -2243,8 +2247,11 @@ void PumpLoad(int64_t now)
 {
 	if (loadState == LoadPending && saveState == SaveIdle && !saveStartPending && uiState == UiClosed)
 	{
-		if (peerSeen && !peerStale) LoadStart();
-		else if (now - loadStartNs > LoadPeerWaitNs) LoadRefuse("Daggerfall is not responding");
+		// With -dfflow, Daggerfall is still starting while its phase is BOOT, and the last steps of that start would pause
+		// it and return it to its title over a loaded game. The load waits for them, as New Game does.
+		const bool booting = flowMode && peerState.df_phase == DFB_DF_PHASE_BOOT;
+		if (peerSeen && !peerStale && !booting) LoadStart();
+		else if (now - loadStartNs > (peerSeen && booting ? LoadBootWaitNs : LoadPeerWaitNs)) LoadRefuse("Daggerfall is not responding");
 	}
 	if (loadState == LoadWaitDf || loadState == LoadWaitResume)
 	{
