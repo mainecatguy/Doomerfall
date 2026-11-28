@@ -168,6 +168,8 @@ def run(name, building, rates, stock_mods, building_levels=False, nth=0, ledger=
     if runs.exists():
         shutil.rmtree(runs)
     (runs / "saves").mkdir(parents=True)
+    if "--opengl" in sys.argv:   # Vulkan sometimes cannot make a device on quiet_run's private desktop
+        (runs / "uzdoom.ini").write_text("[GlobalSettings]\nvid_preferbackend=1\n")
     uz_log, df_log, console = runs / "uz.log", runs / "df.log", runs / f"log-{name}.txt"
     door = building_doors(building)[nth]
     text = (REPO / "tools" / "shop_menu" / "harness.zs").read_text().replace("@DOOR@", ", ".join(door[3:8]))
@@ -227,6 +229,7 @@ ap.add_argument("--lockpicks", action="store_true", help="also pass -dflockpicks
 ap.add_argument("--nth", type=int, default=0, help="which door of that building type (0 = first), for run and the demo")
 ap.add_argument("--demo-building", default="GeneralStore", help="assemble: building type the demo starts facing")
 ap.add_argument("--review", help="demo folder to assemble into or run from (default: the shop shelves demo)")
+ap.add_argument("--opengl", action="store_true", help="run: start UZDoom on OpenGL (a private desktop may refuse Vulkan)")
 ap.add_argument("--fresh-data", action="store_true", help="assemble: remake the data even if present")
 ap.add_argument("--build-tag", default="shoplvl", help="assemble: use the builds in BUILD/{uzdoom,bridge,launcher}-TAG")
 args = ap.parse_args()
