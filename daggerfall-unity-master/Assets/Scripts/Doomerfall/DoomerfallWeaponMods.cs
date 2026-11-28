@@ -110,6 +110,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return pool[index];
         }
 
+        internal static bool IsPack(DaggerfallUnityItem item) { DoomerfallDoomItem d = item as DoomerfallDoomItem; return d != null && Is(d.DoomClass); }
+
+        /// <summary>Whether a mod pack at this shelf position sells on this shop day: a hash, never Unity's generator.</summary>
+        internal static bool SellsToday(int daySeed, int position, float chance) { return Unit(Hash(daySeed, position, 0x5E11, 0)) < chance; }
+
         static float Unit(uint h) { return (h >> 8) * (1f / 16777216f); }
 
         internal static uint Hash(int a, int b, int c, int d)
