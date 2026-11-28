@@ -31,6 +31,13 @@ class RulesTest : EventHandler
 			for (int k = 0; k <= 600; k++) bits = bits .. (DoomerfallRules.LuckAmmoDrop(lucks[i], k / 1000.0) ? "1" : "0");
 			Console.Printf("RULESTEST luck %d %s", lucks[i], bits);
 		}
+		String mix = ""; // Luck drop ammo type over the roll range, one digit per 1/680 (cell centres, off the boundaries).
+		for (int k = 0; k < 680; k++) mix = mix .. DoomerfallRules.LuckAmmoType((k + 0.5) / 680.0);
+		Console.Printf("RULESTEST luckmix %s %d %d", mix, DoomerfallRules.LuckAmmoType(0), DoomerfallRules.LuckAmmoType(0.99999999));
+		// The real drop path's type over many deaths: DoomerfallAmmoTiers' Luck seed and hash from spread-out loot seeds.
+		int types[4];
+		for (int i = 1; i <= 200000; i++) types[DoomerfallRules.LuckAmmoType(DoomerfallAmmoTiers.Unit(DoomerfallAmmoTiers.LuckSeed(i * 0x5bd1e995), 2))]++;
+		Console.Printf("RULESTEST luckhash %d %d %d %d", types[0], types[1], types[2], types[3]);
 		Console.Printf("RULESTEST stat %d %d", DoomerfallRules.Stat(DoomerfallRules.StatAgility), DoomerfallRules.HasCharacter());
 		Console.Printf("RULESTEST done");
 	}

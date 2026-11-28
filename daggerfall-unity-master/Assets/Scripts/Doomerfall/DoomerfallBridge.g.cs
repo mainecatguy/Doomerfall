@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0xc40a5c289f7d5775UL;
+        public const ulong SchemaHash = 0x613840408e947693UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -1317,9 +1317,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(16)] public double x;
         [FieldOffset(24)] public double y;
         [FieldOffset(32)] public ushort mobileType;  // Daggerfall's MobileTypes, 146 for the city watch
-        [FieldOffset(34)] public ushort index;
+        [FieldOffset(34)] public ushort index;  // place in this call, 0..count-1
         [FieldOffset(36)] public ushort count;
-        [FieldOffset(38)] public ushort pad;
+        [FieldOffset(38)] public ushort number;  // this guard's running number among the guards called in this building in this game (saved with it)
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 8)]

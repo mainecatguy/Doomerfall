@@ -29,6 +29,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal DoomerfallLocations Locations { get; set; }
         internal DoomerfallTownspeople Townspeople { get; set; }
         internal DoomerfallDoors Doors { get; set; }
+        internal DoomerfallGuards Guards { get; set; }
         internal DoomerfallHotkeys Hotkeys { get; set; }
         internal DoomerfallAmmo Ammo { get; set; }
         bool holding;
@@ -102,6 +103,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Townspeople.ForgetWorld();
             if (Doors != null)
                 Doors.ForgetWorld();
+            if (Guards != null)
+                Guards.ForgetWorld();
             AudioListener.volume = DoomerfallQuiet.Volume(1);
             start.EnableVideos = true;
             DaggerfallUI.Instance.enableVideos = true;

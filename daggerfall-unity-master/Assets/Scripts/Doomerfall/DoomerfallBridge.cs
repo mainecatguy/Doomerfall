@@ -273,6 +273,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             ui.PlainLoad = plainLoad;
             guards = gameObject.AddComponent<DoomerfallGuards>();
             guards.Init(this, sync);
+            save.Guards = guards;
+            newGame.Guards = guards;
+            plainLoad.Guards = guards;
             gameObject.AddComponent<DoomerfallCityLights>().Init(this);
             gameObject.AddComponent<DoomerfallWorldLook>().Init(this);
             gameObject.AddComponent<DoomerfallPerks>().Init(this, sync);

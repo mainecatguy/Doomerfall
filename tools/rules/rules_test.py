@@ -8,6 +8,7 @@ usage: python quiet_run.py --timeout 120 -- python tools/rules/rules_test.py <uz
 Runs DOOM.WAD E1M1 with doomerfall.pk3 and a harness that prints every rule over its whole input range, no bridge.
 """
 import math, re, subprocess, sys, time, zipfile
+from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -82,6 +83,12 @@ def new_fall(units, safe):
     return int(5.0 * m) if m > 0 else 0
 
 
+def chi_square(counts, weights):
+    """Pearson's chi-square of counts against the mix the weights give (16.27 is p = 0.001 at 3 degrees of freedom)."""
+    n, total = sum(counts), sum(weights)
+    return sum((c - n * w / total) ** 2 / (n * w / total) for c, w in zip(counts, weights)) if n else float("inf")
+
+
 def main():
     exe, work = Path(sys.argv[1]), Path(sys.argv[2])
     work.mkdir(parents=True, exist_ok=True)
@@ -146,10 +153,21 @@ def main():
             want = "".join("1" if luck > 0 and (k / 1000.0) * 200 < min(luck, 100) else "0" for k in range(601))
             if t[3] != want:
                 fail(f"luck {luck}: drop pattern differs")
+        elif kind == "luckmix":
+            # Owner 2026-11-27: clips 30, shells 25, rockets 10, cells 3 of 68.
+            want = "0" * 300 + "1" * 250 + "2" * 100 + "3" * 30
+            if t[2:5] != [want, "0", "3"]:
+                fail(f"luck ammo mix differs: {Counter(t[2]) if len(t) > 2 else t}, ends {t[3:5]}")
+        elif kind == "luckhash":
+            got = list(map(int, t[2:6]))
+            chi = chi_square(got, [30, 25, 10, 3])
+            print(f"luck ammo types over {sum(got)} hashed deaths: {got}, chi-square {chi:.2f} (3 dof, limit 16.27)")
+            if sum(got) != 200000 or chi > 16.27:
+                fail(f"luck drop types {got} do not follow 30/25/10/3 (chi-square {chi:.2f})")
         elif kind == "stat" and t[2:4] != ["-1", "0"]:
             fail(f"without a Daggerfall character Agility reads {t[2]} and HasCharacter {t[3]}")
     rules = len(old_perks(0))  # 48: 39, plus skillperks 09's nine
-    want_counts = {"perk": rules * 111, "get": rules, "attr": 102, "jump": 111, "fall": 401, "height": 5, "luck": 9, "stat": 1, "done": 1}
+    want_counts = {"perk": rules * 111, "get": rules, "attr": 102, "jump": 111, "fall": 401, "height": 5, "luck": 9, "luckmix": 1, "luckhash": 1, "stat": 1, "done": 1}
     if counts != want_counts:
         fail(f"line counts {counts}, want {want_counts}")
     for b in bad[:20]:
