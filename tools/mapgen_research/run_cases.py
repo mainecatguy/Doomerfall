@@ -1,4 +1,4 @@
-"""Shared map generator research (work/notes/20261128-113243.md): runs converter cases and prints the key lines.
+"""Shared map generator research (work/notes/20261128-113243-mapgen.md): runs converter cases and prints the key lines.
 
 Usage:
   python tools/mapgen_research/run_cases.py --converter <exe> --out <dir outside the repo> CASE [CASE ...]

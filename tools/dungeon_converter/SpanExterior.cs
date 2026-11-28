@@ -1,4 +1,4 @@
-// Research only (shared map generator proposal, work/notes/20261128-113243.md). Opt-in with --span-exterior on a
+// Research only (shared map generator proposal, work/notes/20261128-113243-mapgen.md). Opt-in with --span-exterior on a
 // --group town conversion; the running game never passes it, so town output is unchanged.
 //
 // Runs the dungeon span-grid pipeline (BuildGrid .. WriteMap, the same steps building interiors use) on the town's
