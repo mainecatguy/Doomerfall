@@ -70,7 +70,7 @@ class LGHarness : StaticEventHandler
 			}
 			quiet = 0;
 			kills++;
-			Console.Printf("LGKILL %d player %d at %.0f %.0f", kills, g.PlayerNumber(), g.pos.x, g.pos.y);
+			Console.Printf("LGKILL %d player %d at %.0f %.0f seed %d", kills, g.PlayerNumber(), g.pos.x, g.pos.y, g.DD_GuardSeed());
 			g.DamageMobj(p, p, 1000000, 'None', DMG_FORCED);
 			break;
 		}

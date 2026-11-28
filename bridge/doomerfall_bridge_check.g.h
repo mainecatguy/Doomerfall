@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0x063e698129fba6ebULL
+#define DFB_SCHEMA_HASH 0x835ee618dd886bf1ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -985,8 +985,8 @@ static_assert(offsetof(dfb_guard_spawn, index) == 34, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_guard_spawn::index), uint16_t>::value, DFB_STALE);
 static_assert(offsetof(dfb_guard_spawn, count) == 36, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_guard_spawn::count), uint16_t>::value, DFB_STALE);
-static_assert(offsetof(dfb_guard_spawn, pad) == 38, DFB_STALE);
-static_assert(std::is_same<decltype(dfb_guard_spawn::pad), uint16_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_guard_spawn, number) == 38, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_guard_spawn::number), uint16_t>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_guard_death) == 8, DFB_STALE);
 static_assert(offsetof(dfb_guard_death, id) == 0, DFB_STALE);

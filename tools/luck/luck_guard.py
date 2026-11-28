@@ -6,8 +6,10 @@ portable Daggerfall Unity, for example review\\town-corpses) with this checkout'
 (D:\\dev\\DoomDaggerfall-build\\uzdoom-items), launcher, bridge, Daggerfall Unity build and doomerfall.pk3, and writes
 the demo play.bat. The folder also has tools/fixed_drops/paired.py's play layout, so tools/luck/luck_paired.py can use it.
 run: town start at noon with DRLA, Daggerfall's -dfguardtest (it calls the guards inside the Gothway tavern) and
--dflucktest <luck>; the harness (luck_guard.zs) kills each guard bot that comes in. Wrap it in quiet_run.py.
-Checks: guards were killed; every guard death logged exactly one Luck roll naming the Luck; a guard drops exactly when
+-dflucktest <luck>, and -dfguardtwice (once the first call's guards are dead, it calls them again in the same tavern);
+the harness (luck_guard.zs) kills each guard bot that comes in. Wrap it in quiet_run.py.
+Checks: two calls, running numbers 0..n-1 across both; guards of both calls killed; no two guards share a Luck seed;
+guards were killed; every guard death logged exactly one Luck roll naming the Luck; a guard drops exactly when
 roll < Luck/200; one Luck drop and one tiered pickup per drop roll.
 check runs DOOM.WAD E1M1 with no bridge, stock and with DRLA (tools/town_corpses' check, on this folder).
 """
@@ -90,7 +92,7 @@ def run(luck):
     console = runs / "log-console.txt"
     uz = ["-noactivate", "-nosound", "-noautoload", "-file", str(harness), "+logfile", "console", "+wipetype", "0",
           "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+dd_debugmessages", "0"] + tc.size_args(1280, 800)
-    df = ["-dfmute", "-dftownhour", "12", "-dfguardtest", "-dflucktest", str(luck)]
+    df = ["-dfmute", "-dftownhour", "12", "-dfguardtest", "-dfguardtwice", "-dflucktest", str(luck)]
     proc = subprocess.Popen(tc.launch_args(runs, uz, df, True), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     reason, end = "timeout", time.time() + 320
     try:
@@ -118,7 +120,16 @@ def run(luck):
     drops = DROP.findall(body)
     pickups = len(re.findall(r"^LGPICKUP DFAmmo_", body, re.M))
     p = min(luck, 100) / 200
+    seeds = [int(s) for s in re.findall(r"^LGKILL .* seed (-?\d+)", body, re.M)]
+    dfl = tc.read(runs / "df.log")
+    calls = [int(n) for n in re.findall(r"guards: sent \S+ \(1 of (\d+),", dfl)]
+    numbers = [int(n) for n in re.findall(r"guards: sent \S+ \(\d+ of \d+, number (\d+) in ", dfl)]
+    print("guard calls", calls, "numbers", numbers, "seeds", seeds)
     checks = [
+        (f"guards were called twice in the building ({len(calls)} calls)", len(calls) == 2 and "called SpawnCityGuards(true) again" in dfl),
+        ("running numbers count on across the calls", numbers == list(range(sum(calls)))),
+        ("guards from both calls were killed", len(seeds) > (calls[0] if calls else 0)),
+        (f"no two guards share a Luck seed ({len(set(seeds))} distinct of {len(seeds)})", seeds and 0 not in seeds and len(set(seeds)) == len(seeds)),
         ("run ended normally", reason == "done" and "LGDONE kills" in body),
         ("guards were killed", kills > 0 and deaths >= kills),
         (f"one Luck roll per guard death ({len(rolls)} rolls, {deaths} deaths)", len(rolls) == deaths),

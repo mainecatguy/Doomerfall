@@ -27,6 +27,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // Guard ids end up in saves (a kept corpse is keyed by its guard's id), so the serial starts from the clock: a new
         // session never reuses an id an earlier session saved.
         ulong serial = (ulong)System.DateTime.UtcNow.Ticks;
+        // How many guards each building has called this session. Doom seeds a guard's Luck drop roll from its building
+        // and this running number, so a second call in the same building rolls new guards instead of repeating the first.
+        readonly Dictionary<string, int> calledIn = new Dictionary<string, int>();
 
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync)
         {
@@ -70,6 +73,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return;
             }
             float units = DoomPerDaggerfall / MeshReader.GlobalScale;
+            GameManager game = GameManager.Instance;
+            string building = "B" + game.PlayerGPS.CurrentMapID + ":" + game.PlayerEnterExit.BuildingDiscoveryData.buildingKey;
+            int called;
+            calledIn.TryGetValue(building, out called);
             for (int i = 0; i < pending.Count; i++)
             {
                 GameObject guard = pending[i];
@@ -90,9 +97,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 e.guardSpawn.mobileType = (ushort)MobileTypes.Knight_CityWatch;
                 e.guardSpawn.index = (ushort)i;
                 e.guardSpawn.count = (ushort)pending.Count;
+                e.guardSpawn.number = (ushort)called++;
                 bridge.Send(ref e);
-                bridge.LogLine(string.Format("guards: sent {0:x16} ({1} of {2}) at doom {3:F1},{4:F1} target {5}, corpse texture {6}", id, i + 1, pending.Count, e.guardSpawn.x, e.guardSpawn.y, peer.spaceTarget, corpses[id]));
+                bridge.LogLine(string.Format("guards: sent {0:x16} ({1} of {2}, number {7} in {8}) at doom {3:F1},{4:F1} target {5}, corpse texture {6}", id, i + 1, pending.Count, e.guardSpawn.x, e.guardSpawn.y, peer.spaceTarget, corpses[id], e.guardSpawn.number, building));
             }
+            calledIn[building] = called;
             pending.Clear();
         }
 

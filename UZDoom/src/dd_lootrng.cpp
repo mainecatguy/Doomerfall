@@ -174,7 +174,8 @@ DEFINE_ACTION_FUNCTION(AActor, DD_LootSeed)
 
 // [Doomerfall] A guard bot's fixed seed (its Luck drop roll, DoomerfallAmmo.zs), folded to 32 bits; 0 for anything else.
 // A guard is a player pawn, so DD_LootDied never seeds it; dd_guards.cpp Spawn sets its ddLootId from the building's
-// map and the guard's place in Daggerfall's call instead, so the same guard rolls the same in every game.
+// map and the guard's running number among the guards Daggerfall called there, so the same guard rolls the same in
+// every game and a second call in the building does not repeat the first.
 DEFINE_ACTION_FUNCTION(AActor, DD_GuardSeed)
 {
 	PARAM_SELF_PROLOGUE(AActor);

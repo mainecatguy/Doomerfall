@@ -41,7 +41,7 @@ constexpr int GuardArchive = 399;	// Knight_CityWatch's texture
 constexpr int MoveRecords = 0, AttackRecords = 5, HurtRecords = 10, IdleRecord = 15;
 constexpr double Spread = 40;
 
-struct Pending { uint64_t id; uint32_t context; int32_t target; DVector2 pos; int index; };
+struct Pending { uint64_t id; uint32_t context; int32_t target; DVector2 pos; int index; int number; };
 struct Arm { const char *weapon, *ammo; int amount; };
 
 // Vanilla Doom's weapons except the BFG and the fist, with enough ammo to keep firing.
@@ -148,11 +148,11 @@ void Spawn(FLevelLocals *Level, const Pending &g)
 	AActor *mo = Level->SpawnPlayer(&start, slot);
 	if (!mo) { Level->BotInfo.ClearPlayer(slot, false); DD_DebugPrintf("DDGUARD could not spawn %016" PRIx64 "\n", g.id); return; }
 	mo->ddRecordId = g.id;
-	// Its fixed seed (the Luck drop roll, DD_GuardSeed): the building's map and the guard's place in Daggerfall's call,
-	// the same in every game. Not the id, which counts from the clock so saves never reuse it. Saved with the pawn.
+	// Its fixed seed (the Luck drop roll, DD_GuardSeed): the building's map and the guard's running number among the
+	// guards Daggerfall called in that building this session (dfb_guard_spawn.number), the same in every game. Not the id, which counts from the clock so saves never reuse it. Saved with the pawn.
 	uint64_t where = 0xcbf29ce484222325ull;
 	for (const char *c = Level->MapName.GetChars(); *c; c++) where = (where ^ uint8_t(tolower(*c))) * 0x100000001b3ull;
-	mo->ddLootId = DD_LootSeedOf(where ^ (uint64_t(g.index) << 48), 0x6775617264736565ull);
+	mo->ddLootId = DD_LootSeedOf(where ^ (uint64_t(g.number) << 48), 0x6775617264736565ull);
 	mo->flags &= ~MF_FRIENDLY;	// Players are teammates only while both are friendly, so the player can hurt guards and they the player.
 	mo->Translation = NO_TRANSLATION;
 	Settle(mo, g.pos, g.index);
@@ -194,7 +194,7 @@ bool DD_GuardsEvent(const dfb_event &e)
 	if (e.kind != DFB_KIND_GUARD_SPAWN) return false;
 	dfb_guard_spawn g;
 	memcpy(&g, e.payload, sizeof(g));
-	pending.push_back({ g.id, g.context, g.target, DVector2(g.x, g.y), g.index });
+	pending.push_back({ g.id, g.context, g.target, DVector2(g.x, g.y), g.index, g.number });
 	return true;
 }
 
