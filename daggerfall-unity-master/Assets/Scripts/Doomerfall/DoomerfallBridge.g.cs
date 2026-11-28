@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0xd126e65bad172703UL;
+        public const ulong SchemaHash = 0xeac4b8dd38b5cb18UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -221,6 +221,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint HUD_ART_FORMAT_VERSION = 1;
         public const uint HUD_ART_PORTRAIT = 0;  // the character's head, as Daggerfall's large HUD shows it
         public const uint HUD_ART_COMPASS = 1;  // COMPASS.IMG
+        public const uint HUD_ART_BAR_HEALTH = 2;  // Daggerfall's red vital bar, MAIN04I0.IMG (owner: health is red)
+        public const uint HUD_ART_BAR_FATIGUE = 3;  // its green one, MAIN03I0.IMG
+        public const uint HUD_ART_BAR_MAGICKA = 4;  // its blue one, MAIN05I0.IMG
+        public const uint HUD_ART_KINDS = 5;
         public const uint HUD_PORTRAIT_MAX_SIDE = 96;
         public const uint FACES_SLOT = 1;
         public const uint FACES_FORMAT_VERSION = 1;

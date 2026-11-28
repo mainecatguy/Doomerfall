@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0xd126e65bad172703ULL
+#define DFB_SCHEMA_HASH 0xeac4b8dd38b5cb18ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -221,6 +221,10 @@ static_assert((DFB_HUD_ART_SLOT) == (2u), DFB_STALE);
 static_assert((DFB_HUD_ART_FORMAT_VERSION) == (1u), DFB_STALE);
 static_assert((DFB_HUD_ART_PORTRAIT) == (0u), DFB_STALE);
 static_assert((DFB_HUD_ART_COMPASS) == (1u), DFB_STALE);
+static_assert((DFB_HUD_ART_BAR_HEALTH) == (2u), DFB_STALE);
+static_assert((DFB_HUD_ART_BAR_FATIGUE) == (3u), DFB_STALE);
+static_assert((DFB_HUD_ART_BAR_MAGICKA) == (4u), DFB_STALE);
+static_assert((DFB_HUD_ART_KINDS) == (5u), DFB_STALE);
 static_assert((DFB_HUD_PORTRAIT_MAX_SIDE) == (96u), DFB_STALE);
 static_assert((DFB_FACES_SLOT) == (1u), DFB_STALE);
 static_assert((DFB_FACES_FORMAT_VERSION) == (1u), DFB_STALE);

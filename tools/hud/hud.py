@@ -1,7 +1,7 @@
 """Paired screenshots and rectangle log of the Doomerfall HUD, with both real games through the launcher, minimized.
 Based on tools/questfaces/faces.py.
 
-usage: hud.py assemble | update | mod | names WIDTH HEIGHT | walk | saveload | death | run NAME [WIDTH HEIGHT [MAP]] | rects NAME... | check
+usage: hud.py assemble | update | mod | names WIDTH HEIGHT | walk | drain | saveload | death | run NAME [WIDTH HEIGHT [MAP]] | rects NAME... | check
 assemble: builds the review folder from this worktree's builds (tools/hud/build_native.py and a Unity build).
 update:   copies only fresh builds and the mod into the review folder.
 mod:      rebuilds only the mod in the review folder.
@@ -31,7 +31,7 @@ argv, sys.argv = sys.argv, sys.argv[:1]
 import install  # noqa: E402  (only for its registry isolation)
 sys.argv = argv
 
-REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\hud-2")
+REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\hud-3")
 SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\batch18-stage")  # Data, sprite package.
 BUILD = Path(r"D:\dev\DoomDaggerfall-build")
 UZ_BUILD = BUILD / "uzdoom-hud" / "Release"
@@ -236,6 +236,13 @@ def death():
     run("death", seconds=50, every=2, at=[(18, "kill")])
 
 
+def drain():
+    """Damage and healing, with screenshots during and after the bar's change."""
+    steps = ["wait 350", "screenshot", "wait 35", "hurtme 40", "wait 10", "screenshot", "wait 12", "screenshot", "wait 70", "screenshot",
+             "wait 35", "give health", "wait 10", "screenshot", "wait 12", "screenshot", "wait 70", "screenshot", "wait 35"]
+    run("drain", seconds=55, steps=steps)
+
+
 def check():
     runs = REVIEW / "run" / "check"
     runs.mkdir(parents=True, exist_ok=True)
@@ -258,7 +265,7 @@ def check():
 REGIONS = {"face1": (8, 164, 8, 128), "face2": (8, 164, 136, 256), "compass": (666, 1254, 4, 60), "message": (610, 1310, 72, 420),
            "portrait": (8, 128, 912, 1072), "barHP": (140, 163, 895, 1068), "barFT": (183, 206, 895, 1068), "barMP": (226, 249, 895, 1068),
            "textHP": (260, 390, 927, 969), "textFT": (260, 390, 969, 1011), "textMP": (260, 390, 1011, 1053),
-           "weapon": (1180, 1288, 950, 1006), "ammoIcon5": (1188, 1280, 1007, 1061), "weaponName": (1294, 1714, 958, 998),
+           "weapon": (1165, 1273, 950, 1006), "ammoIcon5": (1173, 1265, 1007, 1061), "weaponName": (1294, 1714, 958, 998),
            "ammoName": (1294, 1714, 1014, 1054), "magazine": (1720, 1825, 958, 998), "pool": (1720, 1825, 1014, 1054),
            "ammoIcon4": (1844, 1908, 974, 1038)}
 # Each picture and the name on its row.
@@ -292,6 +299,11 @@ def rects(*names):
             middles = [sorted({(y + h / 2) / unit for x, y, w, h in boxes.get(what, ())}) for what in (picture, label)]
             if any(abs(p - n) > 1.5 for p in middles[0] for n in middles[1]):
                 problems.append(f"row not aligned: {picture} {middles[0]} / {label} {middles[1]}")
+            # From the widest picture's right edge to the name's first letter (its rectangle has 3 of padding).
+            gap = (min((x for x, y, w, h in boxes.get(label, ())), default=0) - max((x + w for x, y, w, h in boxes.get(picture, ())), default=0)) / unit + 3
+            print(f"  margin {picture} -> {label}: {gap:.1f} at 1080 lines")
+            if gap < 20:
+                problems.append(f"margin under 20: {picture} / {label} {gap:.1f}")
         kinds = sorted(boxes)
         for i, a in enumerate(kinds):
             for b in kinds[i + 1:]:
@@ -314,4 +326,4 @@ if __name__ == "__main__":
     elif what == "run":
         run(*sys.argv[2:])
     else:
-        {"assemble": assemble, "update": update, "mod": mod, "check": check, "walk": walk, "saveload": saveload, "death": death}[what]()
+        {"assemble": assemble, "update": update, "mod": mod, "check": check, "walk": walk, "drain": drain, "saveload": saveload, "death": death}[what]()

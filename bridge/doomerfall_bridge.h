@@ -339,6 +339,10 @@ extern "C" {
 #define DFB_HUD_ART_FORMAT_VERSION 1u
 #define DFB_HUD_ART_PORTRAIT 0u /* the character's head, as Daggerfall's large HUD shows it */
 #define DFB_HUD_ART_COMPASS  1u /* COMPASS.IMG */
+#define DFB_HUD_ART_BAR_HEALTH  2u /* Daggerfall's red vital bar, MAIN04I0.IMG (owner: health is red) */
+#define DFB_HUD_ART_BAR_FATIGUE 3u /* its green one, MAIN03I0.IMG */
+#define DFB_HUD_ART_BAR_MAGICKA 4u /* its blue one, MAIN05I0.IMG */
+#define DFB_HUD_ART_KINDS       5u
 #define DFB_HUD_PORTRAIT_MAX_SIDE 96u
 
 typedef struct dfb_hud_art

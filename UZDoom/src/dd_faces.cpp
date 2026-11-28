@@ -1,7 +1,7 @@
 // [Doomerfall] The engine's part of the Doomerfall HUD (cards hud, questfaces), drawn by the mod (DoomerfallHud.zs).
 // In:  DFB_FACES_SLOT, which Daggerfall rewrites whenever the face list of its own HUD changes (DoomerfallFaces.cs),
-//      and DFB_HUD_ART_SLOT, the character's portrait and Daggerfall's compass strip (DoomerfallHudArt.cs).
-// Out: those pictures as textures (DoomerfallFace1-3, DDHUDPortrait, DDHUDCompass); whether the mod's HUD replaces
+//      and DFB_HUD_ART_SLOT, the character's portrait, Daggerfall's compass strip and vital bars (DoomerfallHudArt.cs).
+// Out: those pictures as textures (DoomerfallFace1-3, DDHUDPortrait, DDHUDCompass, DDHUDBar0-2); whether the mod's HUD replaces
 //      Doom's status bar (DD_HudState), which also gives the view the whole screen; Doom's messages for the mod's
 //      notification area (DD_HudTakeNotify).
 // Daggerfall owns the list, its saves, and its loads. Doom keeps no faces of its own: it shows exactly what the newest
@@ -81,14 +81,14 @@ void SetPicture(Face &face, const char *name, const uint8_t *bgra, int width, in
 	face.texture->CleanHardwareData();
 }
 
-Face artFaces[2]; // DFB_HUD_ART_PORTRAIT, DFB_HUD_ART_COMPASS
+Face artFaces[DFB_HUD_ART_KINDS]; // By DFB_HUD_ART_*
 uint32_t artVersion;
 bool hudReplaces; // The mod's HUD stands in for Doom's status bar.
 
-// The character's portrait and the compass strip. They stay until Daggerfall writes others.
+// The character's portrait, the compass strip and the vital bars. They stay until Daggerfall writes others.
 void RefreshArt(dfb_session *session)
 {
-	static const char *const names[2] = { "DDHUDPortrait", "DDHUDCompass" };
+	static const char *const names[DFB_HUD_ART_KINDS] = { "DDHUDPortrait", "DDHUDCompass", "DDHUDBar0", "DDHUDBar1", "DDHUDBar2" };
 	if (dfb_bulk_version(session, DFB_HUD_ART_SLOT) == artVersion) return;
 	slot.Resize(DFB_BULK_BYTES);
 	uint32_t size = 0, version = 0;
@@ -108,7 +108,7 @@ void RefreshArt(dfb_session *session)
 		if (!picture.width || !picture.height || picture.width > 1024 || picture.height > 1024) break;
 		const uint32_t bytes = picture.width * picture.height * 4;
 		if (size - at < bytes) break;
-		if (picture.kind < 2) SetPicture(artFaces[picture.kind], names[picture.kind], slot.Data() + at, picture.width, picture.height);
+		if (picture.kind < DFB_HUD_ART_KINDS) SetPicture(artFaces[picture.kind], names[picture.kind], slot.Data() + at, picture.width, picture.height);
 		at += bytes;
 	}
 	char line[64];

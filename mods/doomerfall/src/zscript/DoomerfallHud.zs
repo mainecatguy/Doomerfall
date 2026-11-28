@@ -108,7 +108,7 @@ class DoomerfallHud : StaticEventHandler
 		DrawFaces();
 		DrawCompass(p.mo.angle);
 		Picture("portrait", Art("DDHUDPortrait"), 8, 912, 120, 160, LEFT);
-		DrawVitals(p);
+		DrawVitals(p, e.FracTic);
 		if (p.health > 0) DrawWeapon(p);
 	}
 
@@ -149,18 +149,33 @@ class DoomerfallHud : StaticEventHandler
 		Mark("compass", x, y, w, h);
 	}
 
+	ui DoomerfallVitalBar vitalBars[3];
+	ui PlayerPawn barsOwner;
+	ui double barsTime;
+
 	// Left to right and top to bottom: HP, fatigue (64 to a point), magicka, each as current/max in its bar's colour and
-	// without a label (owner, 2026-11-28). The bars are as Daggerfall Unity draws its own (HUDVitals.cs): 4 x 32 pixels of
-	// its 320x200 screen, 4 apart, one such pixel being 5.4 of ours.
-	ui void DrawVitals(PlayerInfo p)
+	// without a label (owner, 2026-11-28). The bars are Daggerfall's own (DoomerfallHudBars.zs): 4 x 32 pixels of its
+	// 320x200 screen, 4 apart, one such pixel being 5.4 of ours.
+	ui void DrawVitals(PlayerInfo p, double fracTic)
 	{
-		int now[3], most[3];
+		// A new character, map or load, or a while unseen, shows the values at once.
+		double time = (level.maptime + fracTic) / TICRATE;
+		bool snap = barsOwner != p.mo || time < barsTime - 0.1 || time > barsTime + 1;
+		double passed = snap ? 0 : max(0, time - barsTime);
+		barsOwner = p.mo;
+		barsTime = time;
+
+		int now[3], most[3], raw[3], rawMost[3];
 		now[0] = max(0, p.health);
 		most[0] = p.mo.GetMaxHealth();
-		now[1] = Actor.DD_SheetValue(4) / 64; // DFB_SHEET_FATIGUE_CURRENT, MAX, MAGICKA_CURRENT, MAX
-		most[1] = Actor.DD_SheetValue(5) / 64;
-		now[2] = Actor.DD_SheetValue(6);
-		most[2] = Actor.DD_SheetValue(7);
+		raw[0] = now[0];
+		rawMost[0] = most[0];
+		raw[1] = Actor.DD_SheetValue(4); // DFB_SHEET_FATIGUE_CURRENT, MAX, MAGICKA_CURRENT, MAX
+		rawMost[1] = Actor.DD_SheetValue(5);
+		now[1] = raw[1] / 64;
+		most[1] = rawMost[1] / 64;
+		raw[2] = now[2] = Actor.DD_SheetValue(6);
+		rawMost[2] = most[2] = Actor.DD_SheetValue(7);
 		static const int Colours[] = { Font.CR_RED, Font.CR_GREEN, Font.CR_LIGHTBLUE }; // Plain Doom blue is too dim to read.
 		static const String Bars[] = { "barHP", "barFT", "barMP" };
 		static const String Texts[] = { "textHP", "textFT", "textMP" };
@@ -170,10 +185,9 @@ class DoomerfallHud : StaticEventHandler
 		for (int i = 0; i < 3; i++)
 		{
 			int x = int(AtX(140, LEFT) + i * 8 * dfPixel + 0.5);
-			double full = most[i] > 0 ? clamp(double(now[i]) / most[i], 0, 1) : 0;
-			int filled = int(h * full + 0.5);
-			Color fill = i == 0 ? Color(255, 192, 32, 32) : i == 1 ? Color(255, 32, 160, 48) : Color(255, 40, 88, 208);
-			if (filled > 0) Screen.Clear(x, bottom - filled, x + w, bottom, fill);
+			if (!vitalBars[i]) vitalBars[i] = new("DoomerfallVitalBar");
+			vitalBars[i].Advance(raw[i], rawMost[i], snap, passed);
+			vitalBars[i].Draw(i, x, bottom, w, h);
 			Mark(Bars[i], x, bottom - h, w, h); // The whole bar's room, filled or not.
 			Label(Texts[i], String.Format("%d/%d", now[i], most[i]), AtX(260, LEFT), (948 + i * 42) * Unit(), 190 * Unit(), false, Colours[i]);
 		}
@@ -203,7 +217,7 @@ class DoomerfallHud : StaticEventHandler
 		if (!gun) return;
 		// Two rows, at y 978 and 1034: the weapon's picture, name and magazine on the upper one, the ammo's icon, name and
 		// reserve on the lower one. A name has from x 1294 up to the counts.
-		Picture("weapon", WeaponArt(gun), 1180, 950, 108, 56, RIGHT);
+		Picture("weapon", WeaponArt(gun), 1165, 950, 108, 56, RIGHT);
 		Label("weaponName", gun.GetTag(), AtX(1294, RIGHT), 978 * Unit(), 420 * Unit(), false, Font.CR_GOLD);
 		if (!gun.Ammo1) return; // Fists and melee: no ammo icon, name or numbers.
 
@@ -223,7 +237,7 @@ class DoomerfallHud : StaticEventHandler
 			icon = TexMan.CheckForTexture(String.Format("DFAI%s%d", Letters[tiers.loadedType], tiers.loadedTier), TexMan.Type_Any);
 			ammoName = tiers.loadedName;
 		}
-		Icon("ammoIcon5", icon, 1188, 1007, 92, 54, RIGHT);
+		Icon("ammoIcon5", icon, 1173, 1007, 92, 54, RIGHT);
 		Label("ammoName", ammoName, AtX(1294, RIGHT), 1034 * Unit(), 420 * Unit(), false, Font.CR_GOLD);
 		if (magazine) Label("magazine", String.Format("%d", gun.Ammo1.Amount), AtX(1823, RIGHT), 978 * Unit(), 100 * Unit(), true, Font.CR_WHITE);
 		Label("pool", String.Format("%d", pool.Amount), AtX(1823, RIGHT), 1034 * Unit(), 100 * Unit(), true, Font.CR_WHITE);

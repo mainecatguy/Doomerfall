@@ -1,4 +1,5 @@
-// Doomerfall: Daggerfall's pictures for Doom's HUD: the character's head (as HUDLarge picks it) and the compass strip.
+// Doomerfall: Daggerfall's pictures for Doom's HUD: the character's head (as HUDLarge picks it), the compass strip and
+// the three vital bars HUDVitals draws (health red and fatigue green, as the owner orders them).
 // Written into DFB_HUD_ART_SLOT whenever the head changes; checked once a second.
 
 using System;
@@ -46,6 +47,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (Add(ref at, Dfb.HUD_ART_PORTRAIT, head.texture, (int)Dfb.HUD_PORTRAIT_MAX_SIDE))
                 count++;
             if (Add(ref at, Dfb.HUD_ART_COMPASS, compass, 1024))
+                count++;
+            if (Add(ref at, Dfb.HUD_ART_BAR_HEALTH, DaggerfallUI.GetTextureFromImg("MAIN04I0.IMG"), 256))
+                count++;
+            if (Add(ref at, Dfb.HUD_ART_BAR_FATIGUE, DaggerfallUI.GetTextureFromImg("MAIN03I0.IMG"), 256))
+                count++;
+            if (Add(ref at, Dfb.HUD_ART_BAR_MAGICKA, DaggerfallUI.GetTextureFromImg("MAIN05I0.IMG"), 256))
                 count++;
             Put(0, Dfb.HUD_ART_FORMAT_VERSION);
             Put(4, count);
