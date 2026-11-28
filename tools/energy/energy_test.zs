@@ -9,6 +9,10 @@ version "4.10"
 //   near     two test monsters by the target (46 units to its side, and 36 behind and 30 to the side; edges inside the
 //            64 splash radius);
 //   far      one test monster 96 units to the side of the target (edge 88 away, outside the radius, in sight).
+//   line     Railgun only: two test monsters in the line of fire, 40 and 64 units ahead of the player, so the rail
+//            pierces both before it reaches the target (energysplash 01: each pierced monster splashes 20%).
+// Each has a TID (target 1, near1 2, near2 3, far 4, line 5 and 6), which the perk's splash log names.
+// The splash-only guns (the Railgun, the Laser Shotgun and the Plasma Shotgun Mk II) run only the "splash" set.
 // Then it fires the gun a few times and logs every bit of damage and every projectile the player's gun spawned.
 
 class EnTestTarget : Actor
@@ -29,14 +33,16 @@ class EnPerkTest : EventHandler
 	int step, gun, phase, wait, t, shots;
 	Vector3 start;
 	bool startSet;
-	Actor target, near1, near2, far;
+	Actor target, near1, near2, far, line1, line2;
+	Array<String> splashOnly;
 
 	override void OnRegister()
 	{
 		static const String c[] = { "off", "dmg", "splash", "speed25", "speed", "burn25", "burn50", "burn75", "burn100", "stress" };
 		for (int i = 0; i < c.Size(); i++) cfgs.Push(c[i]);
-		static const String g[] = { "PlasmaRifle", "BFG9000", "RLPlasmaRifle", "RLLaserRifle" };
+		static const String g[] = { "PlasmaRifle", "BFG9000", "RLPlasmaRifle", "RLLaserRifle", "RLRailgun", "RLLaserShotgun", "RLPlasmaShotgunMkII" };
 		for (int i = 0; i < g.Size(); i++) { class<Actor> kk = g[i]; if (kk) guns.Push(g[i]); }
+		splashOnly.Push("RLRailgun"); splashOnly.Push("RLLaserShotgun"); splashOnly.Push("RLPlasmaShotgunMkII");
 	}
 
 	bool Arrived(String c)
@@ -71,6 +77,8 @@ class EnPerkTest : EventHandler
 		if (a == near1) return "near1";
 		if (a == near2) return "near2";
 		if (a == far) return "far";
+		if (a == line1) return "line1";
+		if (a == line2) return "line2";
 		if (a.player) return "player";
 		return a.GetClassName();
 	}
@@ -113,6 +121,8 @@ class EnPerkTest : EventHandler
 		if (near1) near1.Destroy();
 		if (near2) near2.Destroy();
 		if (far) far.Destroy();
+		if (line1) line1.Destroy();
+		if (line2) line2.Destroy();
 	}
 
 	override void WorldTick()
@@ -133,6 +143,7 @@ class EnPerkTest : EventHandler
 		{
 		case 0:
 			if (gun >= guns.Size()) { gun = 0; step++; break; }
+			if (c != "splash" && splashOnly.Find(guns[gun]) < splashOnly.Size()) { gun++; break; }
 			Console.Printf("ENTEST want %s", c);
 			phase = 1; wait = 0;
 			break;
@@ -154,6 +165,12 @@ class EnPerkTest : EventHandler
 			near1 = Put("EnTestMonster", target.Vec3Offset(0, 46, 0));
 			near2 = Put("EnTestMonster", target.Vec3Offset(36, 30, 0)); // behind and beside: a wall is 40 units south
 			far = Put("EnTestMonster", target.Vec3Offset(0, 96, 0));
+			target.ChangeTid(1); near1.ChangeTid(2); near2.ChangeTid(3); far.ChangeTid(4);
+			if (guns[gun] == "RLRailgun")
+			{
+				line1 = Put("EnTestMonster", mo.Vec3Angle(40, 0)); line1.ChangeTid(5);
+				line2 = Put("EnTestMonster", mo.Vec3Angle(64, 0)); line2.ChangeTid(6);
+			}
 			Console.Printf("ENTEST sight near1 %d near2 %d far %d", target.CheckSight(near1), target.CheckSight(near2), target.CheckSight(far));
 			Console.Printf("ENTEST case %s %s slot=%d", c, guns[gun], DoomerfallWeaponCategory.SkillSlotOf(w));
 			phase = 3; t = 0; shots = 0;

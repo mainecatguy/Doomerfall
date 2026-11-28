@@ -190,7 +190,7 @@ def frame_offset(owner, i, n):
     return i
 
 
-def trace_fire(actors, a, ammo, debug=False, held=True):
+def trace_fire(actors, a, ammo, debug=False, held=True, visit=None):
     """Fires the gun with the trigger held forever and finds the loop it settles into.
 
     The walk follows each state's next state. It keeps the gun's own counters (A_GiveInventory, A_TakeInventory and
@@ -203,6 +203,9 @@ def trace_fire(actors, a, ammo, debug=False, held=True):
 
     With held=False the trigger is pressed again at Ready but let go at every A_ReFire (it falls through): that is
     how a charge gun that fires on release (the Gauss Rifle) is fired.
+
+    visit, if given, is called with (owner, line) for every state the walk enters (tools/energy/derive_cone.py reads
+    the gun's attacks that way).
 
     Returns (shortest tics between shots in the loop, shots per loop, loop tics, note)."""
     owner, i = find_label(actors, a, 'Fire')
@@ -252,6 +255,8 @@ def trace_fire(actors, a, ammo, debug=False, held=True):
         _, t, rest = st
         if debug:
             print(f'  {owner.name}[{i}] tic {tics} {t} {rest[:90]}  inv={inv}')
+        if visit:
+            visit(owner, rest)
         if t < 0:
             return None, 0, 0, 'stops (-1 tics)'
         if SHOT.search(rest) and (not shot_tics or shot_tics[-1] != tics):

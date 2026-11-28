@@ -36,7 +36,12 @@ STRESS_VOLLEY_MS = 8.0  # a 40-hit volley, every hit converting and bursting int
 SPEED = {"speed25": 1.15, "speed": 1.6}
 BAD = re.compile(r'Script error, "(doomerfall|entest)\.pk3|(doomerfall|entest)\.pk3:zscript\S*, line \d+|\bFatal error|VM execution aborted', re.I)
 HIT = re.compile(r"energy: hit (\S+) (direct|explosion): (\d+) -> (\d+) \(x([\d.]+)\) tic (\d+) by (\S+)")
-SPLASH = re.compile(r"energy: splash from (\S+) hit (\d+) by (\S+): (\d+) enemies within (\d+) took (\d+) \((\d+) bp each\)")
+SPLASH = re.compile(r"energy: splash from (\S+) hit (\d+) by (\S+): (\d+) enemies within (\d+) took (\d+) \((\d+) bp each\)"
+                    r"(?: hits (\d+) gun (\S+) shot (\d+) tid (\d+))?")
+# energysplash 01: guns whose cone of fire is wider than 5 degrees splash 10% (DoomerfallEnergyCone); the rest 20%.
+WIDE = {"BFG9000", "RLPlasmaShotgunMkII"}
+MULTI = {"BFG9000", "RLLaserShotgun", "RLPlasmaShotgunMkII"}  # several hits on the target per shot: merged
+HITSCAN = {"RLLaserRifle", "RLLaserShotgun", "RLRailgun"}
 SPEEDL = re.compile(r"energy: speed (\S+) x([\d.]+) ([\d.]+) -> ([\d.]+)")
 DMG = re.compile(r"ENTEST dmg (\S+) (\d+) by (\S+) flags (\d+)")
 BURNL = re.compile(r"energy: burn (\S+) hit (\d+): \+([\d.]+) burn, pool ([\d.]+)")
@@ -191,7 +196,7 @@ def analyse(name, lines, checks, report):
         spl = [d for d in c["dmg"] if d[2] == "DoomerfallEnergySplash"]
         check(f"{tag}: the target was hit", lost.get("target", 0) > 0, c["dmg"][:4])
         check(f"{tag}: nothing ever splashes the player", not any(d[0] == "player" for d in spl), spl[:3])
-        hitscan = c["gun"] == "RLLaserRifle"
+        hitscan = c["gun"] in HITSCAN
         shots = [m for m in c["missiles"] if int(m.group(5)) == (0 if name != "nobridge" else -1)]
         if not hitscan:
             check(f"{tag}: the gun's projectiles were seen", shots, c["missiles"][:2])
@@ -218,19 +223,38 @@ def analyse(name, lines, checks, report):
             check(f"{tag}: both near monsters took splash", {d[0] for d in spl if d[0].startswith("near")} == {"near1", "near2"}, spl[:4])
             # The BFG's rays also hit the near monsters directly, and the far one is within 64 of near1, so it may be splashed
             # from those hits; a hit on the target must still reach exactly the two near monsters.
-            if c["gun"] != "BFG9000":
+            # The Mk II's balls fan out 10 degrees and the Railgun's pierced monsters sit near the target, so their hits
+            # elsewhere may splash further; a hit on the target must still reach exactly the two near monsters.
+            if c["gun"] not in ("BFG9000", "RLPlasmaShotgunMkII", "RLRailgun"):
                 check(f"{tag}: the far monster took no splash", not any(d[0] == "far" for d in spl), spl)
-            from_target = [s for s in c["splash"] if s.group(1) == "EnTestTarget"]
-            check(f"{tag}: a hit on the target splashes exactly the two near monsters (not the far one)",
-                  from_target and all(int(s.group(4)) == 2 for s in from_target), [s.group(0) for s in from_target][:3])
-            check(f"{tag}: the hit enemy takes no splash from its own hit", not any(d[0] == "target" for d in spl) or c["gun"] == "BFG9000", spl[:4])
+            from_target = [s for s in c["splash"] if s.group(11) == "1"]
+            if c["gun"] != "RLRailgun":
+                check(f"{tag}: a hit on the target splashes exactly the two near monsters (not the far one)",
+                      from_target and all(int(s.group(4)) == 2 for s in from_target), [s.group(0) for s in from_target][:3])
+            share = 1000 if c["gun"] in WIDE else 2000
+            check(f"{tag}: every splash names its enemy and shot", c["splash"] and all(s.group(11) for s in c["splash"]), [s.group(0) for s in c["splash"]][:2])
+            keys = [(s.group(11), s.group(10)) for s in c["splash"]]
+            check(f"{tag}: one splash per enemy per shot", len(keys) == len(set(keys)), sorted(keys))
+            check(f"{tag}: the gun is named and its share is {share // 100}% ({'wide' if share == 1000 else 'narrow'} cone)",
+                  all(s.group(9) == c["gun"] and int(s.group(7)) == share for s in c["splash"]), [s.group(0) for s in c["splash"]][:2])
+            if c["gun"] in MULTI:
+                most = max((int(s.group(8) or 0) for s in from_target), default=0)
+                check(f"{tag}: a shot's several hits on the target merge into one splash (up to {most} hits in one)", most >= 2,
+                      [s.group(0) for s in from_target][:3])
+            else:
+                check(f"{tag}: one hit per splash", all(s.group(8) == "1" for s in c["splash"]), [s.group(0) for s in c["splash"]][:3])
+            if c["gun"] == "RLRailgun":
+                pierced = {s.group(11) for s in c["splash"]}
+                check(f"{tag}: both pierced monsters and the target splash, each at 20% of the rail's hit on it",
+                      {"1", "5", "6"} <= pierced, sorted(pierced))
+            check(f"{tag}: the hit enemy takes no splash from its own hit", not any(d[0] == "target" for d in spl) or c["gun"] in ("BFG9000", "RLRailgun"), spl[:4])
             bad = []
             for s in c["splash"]:
                 n, hit, total = int(s.group(4)), int(s.group(2)), int(s.group(6))
-                lo, hi = min(rounded(hit, 0.2)), max(rounded(hit, 0.2))
-                if not (n * lo <= total <= n * hi) or int(s.group(5)) != 64 or int(s.group(7)) != 2000:
+                lo, hi = min(rounded(hit, share / 10000)), max(rounded(hit, share / 10000))
+                if not (n * lo <= total <= n * hi) or int(s.group(5)) != 64 or int(s.group(7)) != share:
                     bad.append(s.group(0))
-            check(f"{tag}: each splash is 20% of the hit to each enemy within 64", not bad, bad[:3])
+            check(f"{tag}: each splash is {share // 100}% of the hit to each enemy within 64", not bad, bad[:3])
             check(f"{tag}: splash never splashes again", not any(s.group(3) == "DoomerfallEnergySplash" for s in c["splash"]))
             check(f"{tag}: no damage bonus without the damage rule", not c["hits"])
             report.append(f"{name} {tag}: {len(c['splash'])} splashes; near took {sum(d[1] for d in spl if d[0].startswith('near'))}, "
