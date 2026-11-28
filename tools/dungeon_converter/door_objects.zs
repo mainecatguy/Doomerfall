@@ -204,7 +204,7 @@ class DFDoor : Actor
 			StartSwing(-1);
 			return;
 		}
-		bool text = listener && listener.IsFirstDoorText();
+		bool text = listener && listener.IsFirstDoorText() && user == players[consoleplayer].mo;
 		if (text)
 		{
 			// As DaggerfallActionDoor.Open: the first use only warns. Without Daggerfall nobody shows it, so it opens.

@@ -176,7 +176,7 @@ class PGHarness : EventHandler
 			{
 				p.angle = p.AngleTo(n);
 				p.player.cmd.buttons |= BT_CROUCH;
-				if (phase == 12) { p.player.cmd.buttons |= BT_USE; Console.Printf("PGSTEAL slot %d dist %.0f", n.PlayerNumber(), p.Distance2D(n)); }
+				if (phase == 12) { p.player.cmd.buttons |= BT_USE; p.player.usedown = false; p.CheckUse(); Console.Printf("PGSTEAL slot %d dist %.0f", n.PlayerNumber(), p.Distance2D(n)); }
 			}
 			if (phase == 34) stolen++;
 		}

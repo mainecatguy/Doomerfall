@@ -264,6 +264,8 @@ class DFAction : DFDoorListener
 	void Receive(Actor from, int source)
 	{
 		if (IsPlaying() || !TriggerAccepts(source)) return;
+		// Only the player sets off a DoorText record, as in Daggerfall: never a monster or a guard bot (it can be trespassing).
+		if (flag == 99 && source != FROM_ACTION && from != players[consoleplayer].mo) return;
 		activationCount++;
 		if (flag != 12) ActivateNext(self); // a riddle continues only through DFActionRules.AnswerAccepted
 		Perform(from);
