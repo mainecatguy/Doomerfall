@@ -336,13 +336,20 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         // Use on a container. Daggerfall decides everything in its own activation, once Doom has opened the window
-        // that will show it, in the mode Doom asked for: Steal while crouching, otherwise Grab.
+        // that will show it, in the mode Doom asked for: Steal while crouching, otherwise Grab (also for Info).
         internal void OnTake(uint request, ulong id, uint mode)
         {
             uint status = Dfb.ITEM_REFUSED;
             Pile pile = default(Pile);
             float distance = 0;
-            if (!windowOpen && Find(id, out pile, out status, out distance))
+            bool found = !windowOpen && Find(id, out pile, out status, out distance);
+            // As in Daggerfall (PlayerActivate), Info never clicks a quest item; its name is the crosshair label.
+            if (pile.quest && mode == Dfb.TAKE_INFO)
+            {
+                bridge.LogLine(string.Format("items: info {0} on {1:x16} (quest item): left in place", request, id));
+                return;
+            }
+            if (found)
             {
                 if (pile.quest)
                 {

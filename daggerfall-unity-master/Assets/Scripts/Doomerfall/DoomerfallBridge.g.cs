@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x063e698129fba6ebUL;
+        public const ulong SchemaHash = 0xba132065e2016aa1UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -185,6 +185,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint ITEM_WINDOW = 5;  // Daggerfall will show its own window for this container; Doom opens DFB_UI_LOOT
         public const uint TAKE_GRAB = 0;  // Daggerfall's Grab interaction
         public const uint TAKE_STEAL = 1;  // Daggerfall's Steal interaction; the player is crouching
+        public const uint TAKE_INFO = 2;  // the Info control: Grab on a pile or container, and nothing on a quest item
         public const uint INFO_NPC = 1;  // dfb_info_request.id is an NPC id
         public const uint INFO_BUILDING = 2;  // world_x and world_z are the point on the building Doom's view ray hit; for DFB_KIND_INFO, id is the ray's length to it in Daggerfall units (0 if unknown)
         public const uint INFO_MONSTER = 3;  // a Doom monster, named by the DFB_KIND_INFO_NAME just before

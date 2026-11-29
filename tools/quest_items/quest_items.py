@@ -6,7 +6,8 @@ assemble  copies this lane's UZDoom, launcher, bridge and Daggerfall Unity build
 run       loads the "Bugged" save (inside The Woodwing Residence), or with --town starts in Privateer's Hold's town and
           goes into the dungeon. Daggerfall's -dfquestitemtest starts the shipped quest there with that place's own quest
           item markers; route.zs takes the item with Use and, in a building, leaves and goes back in. --load loads an
-          autosave from an earlier run and reports whether the item with --id shows.
+          autosave from an earlier run and reports whether the item with --id shows. The route presses Info on the quest
+          item before Use; --box grab|steal instead opens the house's furniture container.
 check     E1M1 of DOOM.WAD with no bridge, stock and with DRLA.
 """
 import argparse
@@ -95,12 +96,12 @@ def harness(path, mode, item_id):
         z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "QIRoute" }\n')
 
 
-def run(name, quest, town, marker, turnin, load, item_id):
+def run(name, quest, town, marker, turnin, load, item_id, box):
     runs = REVIEW / "run"
     saves = runs / "saves"
     saves.mkdir(parents=True, exist_ok=True)
     pk3 = runs / f"{name}_harness.pk3"
-    harness(pk3, "load" if load else "dungeon" if town else "building", item_id)
+    harness(pk3, "box-" + box if box else "load" if load else "dungeon" if town else "building", item_id)
     # A copy, since this run's own autosaves can overwrite the file it loads.
     source = Path(load) if load else SAVE
     shutil.copy2(source, saves / "start.zds")
@@ -129,7 +130,7 @@ def run(name, quest, town, marker, turnin, load, item_id):
     while time.time() < end and proc.poll() is None:
         time.sleep(0.25)
         body = read(console)
-        if "QIDONE" in body:
+        if "QIDONE" in body or box and "menu 5 opened" in read(df_log):  # the window pauses Doom
             reason = "route finished"
             time.sleep(1)
             break
@@ -144,7 +145,7 @@ def run(name, quest, town, marker, turnin, load, item_id):
         if line.startswith("QI") or any(k in line for k in FATAL):
             print(line[:300])
     for line in read(df_log).splitlines():
-        if re.search(r"questitemtest|quest item|ledger restored|error|xception", line):
+        if re.search(r"questitemtest|quest item|items: (use|info|opening|activating)|menu 5 opened|ledger restored|error|xception", line):
             print("df", line[:400])
     log = REVIEW / "dfu" / "PortableAppdata" / "Player.log"
     kinds = sorted({l[:150] for l in read(log).splitlines() if "Exception" in l})
@@ -177,11 +178,12 @@ ap.add_argument("--town", action="store_true")
 ap.add_argument("--marker", type=int, default=0)
 ap.add_argument("--turnin", action="store_true")
 ap.add_argument("--load")
+ap.add_argument("--box", choices=("grab", "steal"), help="building run: Use on the furniture container instead")
 ap.add_argument("--id", default="")
 args = ap.parse_args()
 if args.command == "assemble":
     assemble()
 elif args.command == "run":
-    run(args.name, args.quest, args.town, args.marker, args.turnin, args.load, args.id)
+    run(args.name, args.quest, args.town, args.marker, args.turnin, args.load, args.id, args.box)
 else:
     check()

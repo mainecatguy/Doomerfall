@@ -291,6 +291,7 @@ extern "C" {
 #define DFB_ITEM_WINDOW    5u  /* Daggerfall will show its own window for this container; Doom opens DFB_UI_LOOT */
 #define DFB_TAKE_GRAB      0u  /* Daggerfall's Grab interaction */
 #define DFB_TAKE_STEAL     1u  /* Daggerfall's Steal interaction; the player is crouching */
+#define DFB_TAKE_INFO      2u  /* the Info control: Grab on a pile or container, and nothing on a quest item */
 
 #define DFB_INFO_NPC       1u  /* dfb_info_request.id is an NPC id */
 #define DFB_INFO_BUILDING  2u  /* world_x and world_z are the point on the building Doom's view ray hit; for DFB_KIND_INFO, id is the ray's length to it in Daggerfall units (0 if unknown) */
