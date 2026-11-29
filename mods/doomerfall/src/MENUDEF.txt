@@ -1,7 +1,8 @@
 // Defines the Doomerfall Controls submenu. Its entry in Options > Customize Controls is inserted
 // next to the other submenus by Doomerfall_Events.UiTick (zscript/Doomerfall.zs), because
 // AddOptionMenu can only append (below "Reset to defaults").
-// All actions are unbound by default; bindings are saved in the player's config like any other.
+// The actions are unbound by default except Find NPC, which the engine binds to N once Daggerfall runs, when N is
+// free (DefaultKey in UZDoom/src/dd_findnpc.cpp). Bindings are saved in the player's config like any other.
 // Interacting (Grab, Steal while crouching, talk, shops, containers) is Doom's own Use control, so it has no entry here.
 // Damage numbers over hit monsters (zscript/DoomerfallDamageNumbers.zs). Off by default; on by default in a dev launch.
 AddOptionMenu "HUDOptions"
@@ -27,5 +28,5 @@ OptionMenu "DoomerfallControlsMenu"
 	Control "Info", "netevent df_info"
 	Control "Status (location, time, health)", "netevent df_status"
 	Control "Change Ammo", "netevent df_change_ammo"
-	Control "Find NPC by name (dev mode only)", "dd_findnpc"
+	Control "Find NPC", "dd_findnpc"
 }

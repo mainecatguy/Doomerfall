@@ -52,7 +52,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             GameManager game = GameManager.Instance;
             if (!sync || !sync.InGame || game.SaveLoadManager.LoadInProgress || !game.PlayerGPS.HasCurrentLocation)
                 return;
-            if (!seeded && !game.PlayerEnterExit.IsPlayerInside)
+            // Only once Doom drives the player: before that, a new game still stands in Daggerfall city, not in Doom's town.
+            if (!seeded && sync.Engaged && !game.PlayerEnterExit.IsPlayerInside)
             {
                 if (readyAt == 0)
                     readyAt = Time.realtimeSinceStartup + 3f;
