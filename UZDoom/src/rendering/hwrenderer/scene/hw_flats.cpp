@@ -39,6 +39,12 @@
 #include "texturemanager.h"
 #include "hw_viewpointbuffer.h"
 #include "m_round.h"
+#include "hw_dfmesh.h" // [Doomerfall]
+
+// [Doomerfall] Dungeon water's strength on Daggerfall maps in mesh view: the surface's opacity, 0 clear to 1 solid.
+// Change the default here; it is applied when drawing, so built and cached maps and old saves take it too. Not
+// archived, so an old ini cannot hold an old value.
+CVAR(Float, dd_wateralpha, 0.7f, 0)
 
 #ifdef _DEBUG
 CVAR(Int, gl_breaksec, -1, 0)
@@ -338,6 +344,10 @@ void HWFlat::DrawFlat(HWDrawInfo *di, FRenderState &state, bool translucent)
 	int rel = getExtraLight();
 
 	state.SetNormal(plane.plane.Normal().X, plane.plane.Normal().Z, plane.plane.Normal().Y);
+
+	// [Doomerfall] In mesh view the only translucent 3D floor planes are dungeon water.
+	if ((renderflags & SSRF_RENDER3DPLANES) && alpha < 1.f && DFMesh_HideCollider(di->Level))
+		alpha = clamp<float>(dd_wateralpha, 0.f, 1.f);
 
 	SetColor(state, di->Level, di->lightmode, lightlevel, rel, di->isFullbrightScene(), Colormap, alpha);
 	SetFog(state, di->Level, di->lightmode, lightlevel, rel, di->isFullbrightScene(), &Colormap, false);
