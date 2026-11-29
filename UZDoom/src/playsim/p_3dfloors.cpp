@@ -159,7 +159,13 @@ void P_Add3DFloor(sector_t* sec, sector_t* sec2, line_t* master, int flags, int 
 	ffloor->top.vindex = ffloor->bottom.vindex = -1;
 
 	// The engine cannot handle sloped translucent floors. Sorry
-	if (ffloor->top.plane->isSlope() || ffloor->bottom.plane->isSlope())
+	// [Doomerfall] A sloped plane without a texture is never drawn (except as fog), so it forces nothing. Converted
+	// dungeon water over a ramp is a flat translucent surface on an untextured sloped bottom; made opaque, it lands in
+	// the plain flat list, which the Daggerfall mesh view does not draw, and the water is invisible.
+	auto drawnSlope = [flags](const F3DFloor::planeref &p) {
+		return p.plane->isSlope() && ((flags & FF_FOG) || p.model->GetTexture(p.isceiling).isValid());
+	};
+	if (drawnSlope(ffloor->top) || drawnSlope(ffloor->bottom))
 	{
 		ffloor->alpha = 255;
 		ffloor->flags &= ~FF_ADDITIVETRANS;
