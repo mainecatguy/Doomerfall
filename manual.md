@@ -650,7 +650,12 @@ comes by letter) pays the top amount, as before.
   does not count, but it fights on.
 - Dead pack members stay dead when you leave and come back, and after a save and load. An ambush pack that you leave
   alive is still there when you come back.
-- Ambushes outdoors (in streets and the wilderness) do not appear yet.
+- An ambush outdoors (in a street or the wilderness) is, for now, a single Imp for each enemy the quest sends, and it
+  counts as that enemy. It turns up near you again if you leave it behind, until you kill it. At most three of one
+  quest enemy are after you at once.
+- Hurting a quest leader for the first time counts too, for quests that react to it. When a quest takes an enemy away,
+  its whole pack leaves.
+- A quest's messages after a kill now open and wait for you to close them.
 
 ## Town notice boards
 

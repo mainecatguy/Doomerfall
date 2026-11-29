@@ -50,7 +50,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         DoomerfallBridge bridge;
         string questName, placeName = "_house_", turnInTask, removeFoe;
-        bool outdoors, turnedIn, removed;
+        bool outdoors, turnedIn, removed, keepBoxes;
         float turnInAt = -1, removeAt = -1;
         StaticNPC giver;
         Quest quest;
@@ -62,6 +62,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             bridge = owner;
             string[] args = Environment.GetCommandLineArgs();
+            keepBoxes = Array.IndexOf(args, "-dfquestkeepboxes") >= 0;   // a demo: the player reads and closes them
             turnInTask = Option(args, "-dfquestturnin");
             removeFoe = Option(args, "-dfquestremove");
             int at = Array.IndexOf(args, "-dfquestfoetest");
@@ -83,7 +84,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             if (!GameManager.HasInstance || !DaggerfallUI.Instance || step > 2)
                 return;
-            CloseStuckBox();
+            if (!keepBoxes)
+                CloseStuckBox();
             if (step == 0)
                 Arm();
             else
