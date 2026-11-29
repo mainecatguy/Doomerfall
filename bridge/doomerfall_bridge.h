@@ -199,6 +199,10 @@ extern "C" {
    adds the XP to its pool and tallies the uses with its own skill advancement. */
 #define DFB_KIND_SKILL_XP      181  /* UZ to DF; payload: dfb_skill_xp */
 
+/* Punch and kick fatigue (owner, 2026-11-28). DRLA's fist moves report the DRLA stamina they spent; Daggerfall charges
+   1/25 of that in displayed fatigue points, keeping the fractions. */
+#define DFB_KIND_FIST_STAMINA  182  /* UZ to DF; payload: dfb_fist_stamina */
+
 /* Locked doors. Doom owns each live lock on the current map (its door's lock value: the converted map's starting lock,
    then action records and picks) and runs Daggerfall's door order itself. Daggerfall owns the rules and the player: it is
    asked about an attempt (chance or refusal) and does the pick bookkeeping. Lock changes (picks, levers) are kept in the
@@ -207,6 +211,7 @@ extern "C" {
 #define DFB_KIND_DOOR_USE      190  /* UZ to DF; Use on a shut door Doom holds locked; state is its live lock value; payload: dfb_door */
 #define DFB_KIND_DOOR_STATE    191  /* DF to UZ; an answer to DOOR_USE (flags DFB_DOOR_PICK or _OPEN); payload: dfb_door */
 #define DFB_KIND_LOCKPICK      192  /* UZ to DF; the minigame result for a DFB_DOOR_PICK answer; state is DFB_PICK_*; Doom opens the door itself on a hit; payload: dfb_door */
+#define DFB_KIND_DOOR_WARNING  195  /* UZ to DF; a DoorText record ran (DaggerfallAction.DoorText); payload: dfb_door_warning */
 #define DFB_KIND_DOOR_TEXT     194  /* DF to UZ; a HUD message about a door (Daggerfall's words); payload: dfb_info_text; DFB_INFO_MORE as on INFO_TEXT */
 #define DFB_DOOR_DUNGEON   1u
 #define DFB_PICK_MISS      0u  /* dfb_door.state on DFB_KIND_LOCKPICK */
@@ -272,6 +277,10 @@ extern "C" {
 #define DFB_KIND_GUARD_SPAWN   160  /* DF to UZ; payload: dfb_guard_spawn */
 #define DFB_KIND_GUARD_DEATH   161  /* UZ to DF; that guard's Doom bot died; payload: dfb_guard_death */
 #define DFB_GUARD_TAG           4u
+/* Passive guard bots (dd_guards.cpp): each passive fixed enemy (Action 99) is a Doom bot that holds its post until one of
+   Daggerfall's triggers turns them all hostile. Its id is the placement's monster id; its death is a DFB_KIND_MONSTER_DEATH.
+   Crouching Use on a holding one is a DFB_KIND_NPC_USE with its monster id. */
+#define DFB_KIND_ENEMIES_HOSTILE    163 /* DF to UZ; Daggerfall ran MakeEnemiesHostile; no payload */
 
 #define DFB_NPC_TAG             6u
 #define DFB_NPC_TAG_SHIFT       61u
@@ -817,6 +826,12 @@ typedef struct dfb_skill_xp
 	uint32_t pad;
 } dfb_skill_xp;
 
+typedef struct dfb_fist_stamina
+{
+	uint32_t stamina;     /* DRLA stamina points the fist moves spent since the last event */
+	uint32_t pad;
+} dfb_fist_stamina;
+
 typedef struct dfb_run_time
 {
 	uint32_t tics;        /* game tics spent running since the last event */
@@ -1064,7 +1079,18 @@ typedef struct dfb_guard_spawn
 typedef struct dfb_guard_death
 {
 	uint64_t id;
+	uint32_t by_player;   /* the player dealt the last damage: killing the city watch is Daggerfall's murder */
+	uint32_t pad;
 } dfb_guard_death;
+
+typedef struct dfb_door_warning
+{
+	uint64_t id;          /* the door record's Daggerfall Unity LoadID */
+	uint32_t index;       /* the DoorText record's Index (text 7700 + index) */
+	uint32_t axis;        /* its ActionAxisRawValue (over 5 is trespassing) */
+	uint32_t count;       /* its activationCount, this activation included */
+	uint32_t pad;
+} dfb_door_warning;
 
 /* Describes one frame in the UI surface. Pixels are BGRA, top row first, width * 4 bytes per row. */
 typedef struct dfb_surface_frame

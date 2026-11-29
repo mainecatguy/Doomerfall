@@ -31,14 +31,14 @@ TIMEOUT = 200
 # (work/notes/20261127-033904.md). Doom 2 MAP01 has real walls next to the start.
 MAP = sys.argv[3] if len(sys.argv) > 3 and sys.argv[2] == "run" else "MAP01"
 STEPS = "20,26,50,75,100,20,26,50,75,100"  # twice: the town (and its walls) loads well after the first steps
-KNOCK = re.compile(r"shotguns: knock (\S+) pellets (\d+) share ([\d.]+) size ([\d.]+) speed ([\d.]+)( stagger)?")
+KNOCK = re.compile(r"shotguns: knock (\S+) pellets (\d+) share ([\d.]+) size ([\d.]+) slow ([\d.]+) speed ([\d.]+)( stagger)?")
 SLAM = re.compile(r"shotguns: slam (\S+) speed share ([\d.]+) damage (\d+) \(most (\d+)\)")
 
 
 def rules(skill):
     s = max(0, min(skill, 100))
     most, knock = skill >= 100, skill >= 75
-    return {"dmg": 7500 * s // 100, "reload": 3500 if skill >= 25 else 0, "pellets": 10000 if most else 5000 if skill >= 50 else 0,
+    return {"dmg": 7500 * s // 100, "reload": 7000 if most else 3500 if skill >= 25 else 0, "pellets": 10000 if most else 5000 if skill >= 50 else 0,
             "knock": 20000 if most else 10000 if knock else 0, "slam": 400 if most else 200 if knock else 0, "collide": 0}
 
 

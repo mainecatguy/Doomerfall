@@ -118,6 +118,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (!world || LoadRunning)
                 return;
 
+            if (InGame)
+                transition.Watch(game, ref peer, travelHold);
+
             // Daggerfall follows Doom through doors. Indoors there is no exterior position to apply.
             if (InGame && transition.Update(game))
             {
@@ -314,25 +317,29 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             targetX = Mathf.Clamp((int)peer.worldX, MapsFile.MinWorldCoordX, MapsFile.MaxWorldCoordX - 1);
             targetZ = Mathf.Clamp((int)peer.worldZ, MapsFile.MinWorldCoordZ, MapsFile.MaxWorldCoordZ - 1);
-            int dx = targetX - gps.WorldX, dz = targetZ - gps.WorldZ;
-            worstLag = Math.Max(worstLag, Distance(dx, dz));
-
-            Transform player = gps.transform;
-            player.rotation = Quaternion.Euler(0, 90f - peer.yawDegrees, 0);
+            worstLag = Math.Max(worstLag, Distance(targetX - gps.WorldX, targetZ - gps.WorldZ));
+            gps.transform.rotation = Quaternion.Euler(0, 90f - peer.yawDegrees, 0);
             applies++;
+            MoveTo(world, gps, targetX, targetZ, peer.mapPixelX, peer.mapPixelY);
+            verifyPending = true;
+        }
 
-            if (Math.Abs(peer.mapPixelX - world.MapPixelX) > TeleportPixels || Math.Abs(peer.mapPixelY - world.MapPixelY) > TeleportPixels)
+        // Moves the hidden player to a world position. The streaming world updates the GPS on its next frame.
+        internal void MoveTo(StreamingWorld world, PlayerGPS gps, int worldX, int worldZ, int pixelX, int pixelY)
+        {
+            if (Math.Abs(pixelX - world.MapPixelX) > TeleportPixels || Math.Abs(pixelY - world.MapPixelY) > TeleportPixels)
             {
                 teleports++;
-                world.TeleportToWorldCoordinates(targetX, targetZ);
-                verifyPending = true;
+                world.TeleportToWorldCoordinates(worldX, worldZ);
                 return;
             }
 
+            int dx = worldX - gps.WorldX, dz = worldZ - gps.WorldZ;
+            Transform player = gps.transform;
             Vector3 position = player.position;
             position.x += dx / StreamingWorld.SceneMapRatio;
             position.z += dz / StreamingWorld.SceneMapRatio;
-            GameObject terrainObject = world.GetTerrainFromPixel(peer.mapPixelX, peer.mapPixelY);
+            GameObject terrainObject = world.GetTerrainFromPixel(pixelX, pixelY);
             Terrain terrain = terrainObject ? terrainObject.GetComponent<Terrain>() : null;
             if (terrain)
             {
@@ -340,7 +347,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 position.y = terrain.SampleHeight(position) + terrain.transform.position.y + controller.height / 2f + 0.15f;
             }
             player.position = position;
-            verifyPending = true;
         }
 
         // The transform of the space Doom reports, once Daggerfall has finished entering that same space.

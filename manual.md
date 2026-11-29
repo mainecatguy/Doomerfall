@@ -302,11 +302,15 @@ Shotguns covers shotguns, such as the stock shotgun, the Double Shotgun, the Ass
 - **25:** shotguns reload about 35% faster. For a shotgun that pumps or reloads after every shot, such as the stock
   shotgun, that is the pump after each shot, so it fires about a quarter faster.
 - **50:** shotguns fire 50% more pellets.
-- **75, knockback:** a shotgun blast shoves the enemy away from you and staggers it. The more pellets hit, the harder
-  the shove, so it is strongest up close and with a big shotgun such as the Double Shotgun. Big, heavy enemies move
-  less, and a light shove does not stagger. An enemy knocked into a wall takes up to 200 extra damage, more the faster
-  it hits. This happens once per shot, not once per pellet.
-- **100:** shotguns fire twice as many pellets, and the knockback and wall damage are twice as strong (up to 400).
+- **75, knockback:** a shotgun blast staggers the enemy and shoves it away from you, on top of the push the pellets
+  already give. A full Double Shotgun blast throws a man-sized enemy about 10 feet farther than its pellets alone
+  would. Slow shotguns shove much harder than fast ones: what counts is how many shots the gun really gets off over
+  time, counting its reloads, at its base speed (your reload perks do not lower the shove). The more pellets hit, the
+  harder the shove, so it is strongest up close. Big, heavy enemies move less, and a light shove does not stagger. An
+  enemy knocked into a wall takes up to 200 extra damage, more the faster it hits. This happens once per shot, not once
+  per pellet.
+- **100:** shotguns fire twice as many pellets and reload another 35% faster (70% faster in all), and the knockback
+  (about 20 extra feet from a full Double Shotgun blast) and wall damage are twice as strong (up to 400).
 - Only pellets from the shotgun itself count. These only work in the Daggerfall world, and your current skill counts.
 - Shotguns that fire energy balls instead of pellets, such as the Plasma Shotgun, use Shotguns only when it is higher
   than your Energy Weapons skill. Then their balls get the damage bonus and the knockback, but you do not yet get more
@@ -437,6 +441,11 @@ whichever of its skills is higher, never both at once.
 - Fists always take the first square of hotkey 1. You can't remove or replace them there. Key 1's other squares
   take items as usual, and pressing 1 again moves on to them.
 - Raising your fists only lowers your gun. Press the gun's key to raise it again, with its magazine as you left it.
+- Punches and kicks cost your Daggerfall **fatigue**, the number on your character sheet. A punch costs 0.04 (25
+  punches make 1 point), a combo uppercut 0.2 and a kick 0.4. Some gloves and boots make their moves cost more or less.
+- DRLA's stamina and its bar are gone, so you are never too tired to kick and your punches never weaken. Pickups that
+  refilled stamina do not restore fatigue; their other effects still work.
+- If your fatigue reaches zero you collapse, as in Daggerfall.
 
 ### Seeing a gun's skills
 
@@ -559,9 +568,17 @@ Shops that sell Doom guns sometimes have one, and a few shops (tinkerers) see th
 dungeons a pack sometimes lies beside a gun a monster dropped. The same shop day and the same kill give the same pack
 in every game.
 
-To fit one, Use it in the inventory (it is listed with weapons): it goes to your combat inventory. Then use it there
-twice with the gun you want to mod in your hands: the first use asks, the second fits it. The gun keeps the mod. Info
-on a pack shows whether it is rare.
+To fit one, hold the gun you want to mod and press the pack's hotkey, or Use it in the inventory (it is listed with
+weapons; the inventory closes). It is fitted at once, with no second press, and the gun keeps the mod. If it cannot be
+fitted (you have no gun in your hands, the gun can take no more mods, or that gun cannot take that pack), a message
+says why and the pack stays in your inventory. Some combinations of mods let you assemble a different weapon, and the
+game then asks: Fire confirms, AltFire declines.
+
+The Onyx pack is for armor, not guns: it makes the Doom armor you are wearing indestructible. Doom armor cannot be worn
+yet, so for now it can only be kept or sold. Info on a pack shows whether it is rare.
+
+A pack you already had waiting in your combat inventory from an earlier version still works there: use it twice (the
+first use asks, the second fits it).
 
 ## Light and darkness
 
@@ -660,6 +677,16 @@ A door you have picked open reads **Door**.
 - A door you picked open **stays unlocked**: after saving and loading, and after you leave the dungeon and come back.
 - Levers and other switches in a dungeon can still lock, unlock, open and close doors, as in Daggerfall.
 
+## Guards in castles
+
+- Castle guards and other peaceful residents hold their posts and leave you alone. They fight monsters that come into
+  view, and monsters attack them.
+- They all turn on you at once if you hurt one (weapon or spell), fail to pickpocket one, open a castle door after it
+  warned you away (where Daggerfall counts that as trespassing), or a quest turns them against you. A door's first use
+  shows its warning and leaves it shut; using it again opens it.
+- **Pickpocket:** crouch and press Use on a guard of a human class (knight, battlemage, archer). One try per guard.
+- Hurting or killing a castle guard is no crime. Killing a town's city watch is **Murder**.
+
 ## Talking, trading and stealing
 
 These skills work as in Daggerfall and improve as you use them:
@@ -742,14 +769,22 @@ words painted into the menu pictures (such as the character sheet's headings and
 - A Daggerfall Unity texture pack that replaces a menu picture shows as the pack made it. If it replaces one of the
   four popups' pictures, that popup keeps the pack's own painted row words instead of drawing them as text.
 
-## Developer tools (dev mode)
+## Find NPC
 
-- Find NPC (dev mode only, `dd_dev 1`): press N (Doomerfall Controls, "Find NPC by name") or type `dd_findnpc [name]`
-  in the console. The box opens listing the NPCs your active quests name: pick one with the arrows and Enter (or click). Or type any part of a name (any word of it; small typos are fine) to filter the list, closest
-  matches first, then everyone Daggerfall knows. A gold chevron points at the door of the
-  building they are in when you are outside, or at the NPC when you share their building or dungeon, with the name and
-  distance (at the screen edge when off screen). Someone in another place is named in text with the place and
-  building. It clears when you change area or search again.
+Press **N** (rebind it in Options, Customize Controls, Doomerfall Controls as **Find NPC**) to find someone. N is set
+for you when it is free; if you already use N for something else, Find NPC starts with no key and you can give it one
+there. The window opens listing the NPCs your active quests name: choose one with Up/Down and Enter, or click it. Or
+type any part of a name (any word of it; small typos are fine) to narrow the list, closest matches first and your
+quests' NPCs before anyone else; Backspace deletes, Esc closes.
+
+A gold chevron then points at the door of the building they are in when you are outside, or at the person when you
+share their building or dungeon, with the name and distance (at the screen edge when they are off screen). Someone in
+another place is named in text with the place and building. The pointer clears when you change area (go through a
+door, travel, load a save) or search again.
+
+Find NPC only knows people you have a reason to look for: the NPCs your active quests name, wherever they are, and the
+people of the town you are in. For anyone else it says that nobody matches. (Typing `dd_findnpc <name>` in the console
+searches directly.)
 
 ## The dead stay dead
 

@@ -209,6 +209,7 @@ static partial class Program
             RelieveCeilings();
             ApplyDoors();
             AssignPlanes();
+            if (smoothDungeon) AbsorbSlivers(); // off unless the research flag --interior-smooth set it
             var nodes = BuildNodes(out var edges);
             int startNode = FindStart(nodes, entranceMarker);
             string wad = Path.Combine(outDir, "interior.wad");
@@ -216,6 +217,7 @@ static partial class Program
             var stats = WriteMap(wad, nodes[startNode], WritePoints(nodes, edges, startNode));
             Console.WriteLine($"pickups: none indoors ({buildingType})");
             scene.WriteRuntimeEntry(ddtPath, wad, info.ToString(), OutputMapName);
+            if (fidelityDir != null) RunFidelity(wad, OutputMapName, entranceMarker); // test only (--fidelity)
             File.Delete(wad);
             Console.WriteLine($"interior {OutputMapName} {location.Name} {blockName}:{recordIndex} type {buildingType} models {scene.Models} triangles {scene.Triangles} sectors {stats.sectors} doors {interiorDoors.Count} entries {entryIndex} {clock.ElapsedMilliseconds} ms");
             return 0;

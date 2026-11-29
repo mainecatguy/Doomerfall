@@ -77,7 +77,7 @@ void DD_InfoUiClosed();
 bool DD_InfoNetEvent(dfb_session *session, const char *name);
 bool DD_LookEvent(const dfb_event &e);
 void DD_LookFrame(dfb_session *session);
-bool DD_FindNpcEvent(const dfb_event &e); // dd_findnpc.cpp, debug find-NPC (dd_dev)
+bool DD_FindNpcEvent(const dfb_event &e); // dd_findnpc.cpp, Find NPC
 void DD_FindNpcFrame(dfb_session *session);
 bool DD_FindNpcNetEvent(dfb_session *session, const char *name);
 bool DD_TownsfolkEvent(const dfb_event &e);
@@ -96,6 +96,7 @@ double DD_BackstabFactor(AActor *player, AActor *target, AActor *inflictor, int3
 void DD_FacesFrame(dfb_session *session);
 bool DD_ClimbNetEvent(dfb_session *session, const char *name);
 bool DD_SkillXpNetEvent(dfb_session *session, const char *name); // dd_skillxp.cpp
+bool DD_FistFatigueNetEvent(dfb_session *session, const char *name); // dd_fistfatigue.cpp
 bool DD_GuardsEvent(const dfb_event &e);
 bool DD_DoorsEvent(const dfb_event &e);
 bool DD_DoorsNetEvent(dfb_session *session, const char *name);
@@ -1031,7 +1032,7 @@ void DD_BridgeMonsterDied(AActor *mo)
 // A ZScript pickup request, seen as its network event runs. False for every other event and outside a session.
 bool DD_BridgeItemNetEvent(const char *name)
 {
-	return session && (DD_ItemsNetEvent(session, name) || DD_InfoNetEvent(session, name) || DD_FindNpcNetEvent(session, name) || DD_ClimbNetEvent(session, name) || DD_SkillXpNetEvent(session, name) || DD_DoorsNetEvent(session, name) || DD_SetupNetEvent(name));
+	return session && (DD_ItemsNetEvent(session, name) || DD_InfoNetEvent(session, name) || DD_FindNpcNetEvent(session, name) || DD_ClimbNetEvent(session, name) || DD_SkillXpNetEvent(session, name) || DD_FistFatigueNetEvent(session, name) || DD_DoorsNetEvent(session, name) || DD_SetupNetEvent(name));
 }
 
 bool DD_IsDrlaSpawner(AActor *mo);
@@ -1061,6 +1062,7 @@ static uint32_t RestState()
 		// A guard bot (dd_guards.cpp) is a hostile player pawn, not a monster; it hunts the player through its bot's enemy.
 		const bool guard = mo != pmo && mo->player && mo->player->mo == mo && mo->player->Bot && DD_IsGuardBot(mo);
 		if (!guard && !(mo->flags3 & MF3_ISMONSTER)) continue;
+		if (guard && DD_PassiveGuardHolds(mo)) continue;	// a passive guard is not hostile until provoked
 		if (mo->health <= 0 || (mo->flags & (MF_FRIENDLY | MF_CORPSE)) || DD_IsDrlaSpawner(mo)) continue;
 		const bool sees = (guard ? mo->player->Bot->enemy == pmo : mo->target == pmo) && P_CheckSight(mo, pmo, SF_IGNOREVISIBILITY);
 		if (!sees && (mo->Pos() - pmo->Pos()).Length() > RestingDistance) continue;
@@ -1926,6 +1928,7 @@ void D_StartTitle();
 namespace
 {
 constexpr int64_t LoadTimeoutNs = 30000000000LL, LoadPeerWaitNs = 15000000000LL, DeathViewNs = 2500000000LL, LoadStallNs = 10000000000LL;
+constexpr int64_t LoadBootWaitNs = 60000000000LL; // Daggerfall's whole start, on a slow or busy machine.
 enum LoadState { LoadIdle, LoadPending, LoadWaitDf, LoadWaitResume };
 enum DeathState { DeathNone, DeathView, DeathMenu };
 LoadState loadState = LoadIdle;
@@ -2183,6 +2186,9 @@ void HandleLoadResume(const dfb_event &e)
 	deathState = DeathNone;
 	pauseext = false;
 	M_ClearMenus();
+	// A lowered console pauses the level. A menu load has closed it already, but a -loadgame load that waited for
+	// Daggerfall's start restores under the title, where the console can still be down.
+	C_HideConsole();
 	DD_ItemsResync();
 	DD_MonstersResync();
 	DD_LocationsResync();
@@ -2243,8 +2249,11 @@ void PumpLoad(int64_t now)
 {
 	if (loadState == LoadPending && saveState == SaveIdle && !saveStartPending && uiState == UiClosed)
 	{
-		if (peerSeen && !peerStale) LoadStart();
-		else if (now - loadStartNs > LoadPeerWaitNs) LoadRefuse("Daggerfall is not responding");
+		// With -dfflow, Daggerfall is still starting while its phase is BOOT, and the last steps of that start would pause
+		// it and return it to its title over a loaded game. The load waits for them, as New Game does.
+		const bool booting = flowMode && peerState.df_phase == DFB_DF_PHASE_BOOT;
+		if (peerSeen && !peerStale && !booting) LoadStart();
+		else if (now - loadStartNs > (peerSeen && booting ? LoadBootWaitNs : LoadPeerWaitNs)) LoadRefuse("Daggerfall is not responding");
 	}
 	if (loadState == LoadWaitDf || loadState == LoadWaitResume)
 	{

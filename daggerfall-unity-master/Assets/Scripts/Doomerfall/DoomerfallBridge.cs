@@ -163,9 +163,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallAttributesTest.Attach(this, sync); // test only: -dfattrtest
             sheet = new DoomerfallSheet(this, sync, Environment.GetCommandLineArgs());
             DoomerfallAgilityTest.Attach(this, sync); // test only: -dfagilitytest
+            DoomerfallLoadProbeTest.Attach(this); // test only: -dfloadprobe
             DoomerfallWillpowerTest.Attach(this, sync); // test only: -dfwillpowertest
             DoomerfallLuckTest.Attach(this, sync); // test only: -dflucktest
             DoomerfallSkillXpTest.Attach(gameObject, sync, Environment.GetCommandLineArgs()); // test only: -dfskillxptest
+            DoomerfallFistFatigueTest.Attach(gameObject, sync, Environment.GetCommandLineArgs()); // test only: -dffisttest
             DoomerfallEnchantSkillsTest.Attach(gameObject, sync, Environment.GetCommandLineArgs()); // test only: -dfenchantskillstest
             faces = new DoomerfallFaces(this);
             hudArt = new DoomerfallHudArt(this);
@@ -226,6 +228,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallMaterialDamageTest.Attach(this, ammo); // test only: -dfmaterialtest
             DoomerfallAmmoPileTest.Attach(this, ammo); // test only: -dfammopiletest
             DoomerfallStartingGunTest.Attach(this); // test only: -dfstartguntest <skills>
+            DoomerfallModPackUseTest.Attach(this); // test only: -dfmodpacktest
             newGame = gameObject.AddComponent<DoomerfallNewGame>();
             newGame.Init(this, sync, Environment.GetCommandLineArgs());
             newGame.Items = items;
@@ -248,6 +251,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             info = gameObject.AddComponent<DoomerfallInfo>();
             info.Init(this, sync);
             DoomerfallHudMessages.Install(this); // Daggerfall's HUD messages go to Doom's HUD
+            DoomerfallPassiveGuards.Install(this);
+            DoomerfallHostileTest.Attach(this); // test only: -dfhostiletest
             DoomerfallHudMessagesTest.Attach(this, sync); // test only: -dfhudtest
             doors = gameObject.AddComponent<DoomerfallDoors>();
             doors.Init(this, sync, info);
@@ -493,7 +498,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         townspeople.OnCorpsePlace(ev.corpsePlace.id, ev.corpsePlace.x, ev.corpsePlace.y, ev.corpsePlace.z, ev.corpsePlace.space, ev.corpsePlace.creature, guards);
                         break;
                     case Dfb.KIND_GUARD_DEATH:
-                        guards.OnDeath(ev.guardDeath.id);
+                        guards.OnDeath(ev.guardDeath.id, ev.guardDeath.byPlayer != 0);
+                        break;
+                    case Dfb.KIND_DOOR_WARNING:
+                        DoomerfallPassiveGuards.OnDoorWarning(ref ev.doorWarning);
                         break;
                     case Dfb.KIND_TOWNSFOLK_REQUEST:
                         townspeople.OnRequest();
@@ -507,7 +515,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     case Dfb.KIND_LOOK:
                         info.OnLook(ev.infoRequest.request, ev.infoRequest.target, ev.infoRequest.id, ev.infoRequest.worldX, ev.infoRequest.worldZ);
                         break;
-                    case Dfb.KIND_FIND_NPC: // debug find-NPC, dd_dev only (DoomerfallFindNpc.cs)
+                    case Dfb.KIND_FIND_NPC: // Find NPC (DoomerfallFindNpc.cs)
                         DoomerfallFindNpc.Find(this, sync, townspeople, ev.infoText.request, ReadText(8), ev.infoText.style == Dfb.FIND_LIST);
                         break;
                     case Dfb.KIND_INFO:
@@ -564,6 +572,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         break;
                     case Dfb.KIND_SKILL_XP:
                         DoomerfallSkillXp.OnEvent(this, ev.skillXp.xp, ev.skillXp.skill, ev.skillXp.uses);
+                        break;
+                    case Dfb.KIND_FIST_STAMINA:
+                        DoomerfallFistFatigue.OnSpent(this, ev.fistStamina.stamina);
                         break;
                     case Dfb.KIND_RUN_TIME:
                         DoomerfallRunning.OnRunTime(this, ev.runTime.tics);

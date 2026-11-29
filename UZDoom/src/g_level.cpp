@@ -83,6 +83,8 @@
 #include "g_hub.h"
 #include "g_levellocals.h"
 #include "playsim/dd_treadmill.h" // [Doomerfall]
+#include "playsim/dd_log.h" // [Doomerfall]
+bool DD_OnDaggerfallMap(FLevelLocals *Level); // [Doomerfall] dd_monsters.cpp
 #include "actorinlines.h"
 #include "i_time.h"
 #include "p_maputl.h"
@@ -1429,7 +1431,10 @@ void FLevelLocals::DoLoadLevel(const FString &nextmapname, int position, bool au
 	{
 		FString mapname = nextmapname;
 		mapname.ToUpper();
-		Printf(PRINT_NONOTIFY, "\n" TEXTCOLOR_NORMAL "%s\n\n" TEXTCOLOR_BOLD "%s - %s\n\n", console_bar, mapname.GetChars(), LevelName.GetChars());
+		// [Doomerfall] A generated DD... area's banner names an internal map, so it is a diagnostic there. Privateer's Hold
+		// (MAP01) has a readable name and keeps the stock banner.
+		const PrintFlag bannerLevel = mapname.IndexOf("DD") == 0 && DD_OnDaggerfallMap(this) ? PrintFlag(DD_DebugLevel() | PRINT_NONOTIFY) : PRINT_NONOTIFY;
+		Printf(bannerLevel, "\n" TEXTCOLOR_NORMAL "%s\n\n" TEXTCOLOR_BOLD "%s - %s\n\n", console_bar, mapname.GetChars(), LevelName.GetChars());
 	}
 
 	// Set the sky map.

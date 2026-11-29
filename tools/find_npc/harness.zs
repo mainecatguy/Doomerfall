@@ -14,7 +14,7 @@ class FNHarness : StaticEventHandler // Static: it must keep its stage across th
 	int useTimer;
 
 	// Posted key presses reach Doom only while a menu captures input (in play it reads raw input), so the harness
-	// opens the find menu the N key opens: twice outdoors, ten seconds after the last closed, then once indoors.
+	// presses N itself (FNPressN): twice outdoors, ten seconds after the last closed, then once indoors.
 	override void UiTick()
 	{
 		bool open = Menu.GetCurrentMenu() != null;
@@ -34,7 +34,7 @@ class FNHarness : StaticEventHandler // Static: it must keep its stage across th
 		}
 		menus++;
 		Console.Printf("FNMENU %d", menus);
-		Menu.SetMenu("DoomerfallFindNpcMenu");
+		Menu.SetMenu("FNPressN");
 		wasOpen = true;
 	}
 
@@ -87,5 +87,23 @@ class FNHarness : StaticEventHandler // Static: it must keep its stage across th
 			String cls = mo.GetClassName();
 			if (mo.bISMONSTER && !mo.player && !(cls.Left(2) ~== "DF")) mo.Destroy(); // keep NPCs and townspeople
 		}
+	}
+}
+
+// Presses N as the player does: runs whatever N is bound to in the run's config (the driver passes no binds, so it is
+// Find NPC's default). ZScript may run a console command only from menu code, through a safe command item's "yes", so
+// this one-frame menu does it from its drawer and closes first: the command opens the find menu in its place.
+class FNPressN : GenericMenu
+{
+	bool done;
+
+	override void Drawer()
+	{
+		if (done) return;
+		done = true;
+		String cmd = Bindings.GetBinding(0x31);
+		Console.Printf("FNKEY N=[%s]", cmd);
+		Close();
+		if (cmd != "") OptionMenuItemSafeCommand(new("OptionMenuItemSafeCommand")).Init("", cmd).MenuEvent(Menu.MKEY_MBYes, false);
 	}
 }

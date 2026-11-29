@@ -25,7 +25,7 @@ static partial class Program
         [10] = "start marker: entrance (starting block) and block water level (Water.cs); castle flag unused",
         [11] = "quest spawn marker: quest foes (DoomerfallMonsters); quest persons have no Doom actor (quest card)",
         [15] = "random enemy: encounter marker (EnemyRoster); slot, underwater table, spawn distance not used (encounter cards)",
-        [16] = "fixed enemy: encounter marker (EnemyRoster); mobile type 99 skipped as in DFU; passive ones still hostile (owner question)",
+        [16] = "fixed enemy: encounter marker (EnemyRoster); mobile type 99 skipped as in DFU; passive ones (Action 99) flagged for Doom's passive guard bots (dd_guards.cpp)",
         [18] = "quest item marker: quest items have no Doom side (quest card)",
         [19] = "random treasure: treasure marker; DFU loot listed by DoomerfallItems",
     };
@@ -49,6 +49,7 @@ static partial class Program
         var dungeon = new SortedDictionary<int, int>();
         var dungeonActions = new SortedDictionary<string, int>();
         var passiveBlocks = new SortedDictionary<string, int>();
+        var passiveTypes = new SortedDictionary<string, int>();
         var invalidBlocks = new SortedDictionary<string, int>();
         var enemyActionBlocks = new SortedDictionary<string, int>();
         var slots = new SortedDictionary<int, int>();
@@ -83,7 +84,7 @@ static partial class Program
                     else
                     {
                         if (below) underwaterFixed++;
-                        if (f.Action == PassiveReaction) { passive++; Bump(passiveBlocks, blocks.GetBlockName(b)); }
+                        if (f.Action == PassiveReaction) { passive++; Bump(passiveBlocks, blocks.GetBlockName(b)); Bump(passiveTypes, $"{f.FactionOrMobileId & 0xff}{(f.IsCustomData ? "c" : "")}"); }
                         if (IsSkippedFixedEnemy(f)) { invalid++; Bump(invalidBlocks, blocks.GetBlockName(b)); }
                     }
                 }
@@ -109,7 +110,7 @@ static partial class Program
         foreach (var p in interior) Console.WriteLine($"INTERIOR 199:{p.Key} {p.Value} | {(InteriorHandling.TryGetValue(p.Key, out var h) ? h : Ignored)}");
         foreach (var p in exterior)
             Console.WriteLine($"EXTERIOR {(p.Key >= 1000 ? "misc" : "building")} 199:{p.Key % 1000} {p.Value} | {(p.Key % 1000 is 8 or 10 ? "arrival comes from Daggerfall's position through the bridge; skipped" : Ignored)}");
-        Console.WriteLine($"FIXED passive (Action 99) {passive} | no action record (enemy markers are inactive in DFU); spawns a hostile monster until the owner decides; blocks {Join(passiveBlocks)}");
+        Console.WriteLine($"FIXED passive (Action 99) {passive} | no action record (enemy markers are inactive in DFU); each becomes a passive guard bot; mobile types {Join(passiveTypes)}; blocks {Join(passiveBlocks)}");
         Console.WriteLine($"FIXED mobile type 99 {invalid} | skipped, as RDBLayout.AddFixedRDBEnemy; blocks {Join(invalidBlocks)}");
         foreach (var p in dungeonActions)
         {

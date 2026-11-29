@@ -492,6 +492,16 @@ namespace
 		return tiles.data();
 	}
 
+	// Record 0..55 of a ground archive, from the generated locations' textures. Invalid when there is none.
+	FTextureID GroundRecord(int archive, int record)
+	{
+		const int key = archive * 64 + record;
+		auto id = groundTextures.find(key);
+		if (id == groundTextures.end())
+			id = groundTextures.emplace(key, FlatTexture(FStringf("dfmesh/a%03dr%02d.png", archive, record).GetChars())).first;
+		return id->second;
+	}
+
 	// The floor texture and its rotation for global tile gx, gy. The flat's 192-unit repeat matches the tile grid, and
 	// Daggerfall Unity's rotate and flip are quarter turns of the tile image.
 	FTextureID GroundAt(int gx, int gy, DAngle &angle)
@@ -500,14 +510,11 @@ namespace
 		DDNature_Load();	// the climates; without DDNATURE every pixel is woodland, as for the nature flats
 		const int px = std::clamp(gx / PIXEL_TILES, 0, WORLD_W - 1), north = std::clamp(gy / PIXEL_TILES, 0, WORLD_H - 1);
 		const uint8_t tile = TilesOf(px, north)[std::clamp(gx - px * PIXEL_TILES, 0, PIXEL_TILES - 1) + std::clamp(gy - north * PIXEL_TILES, 0, PIXEL_TILES - 1) * PIXEL_TILES];
-		const int key = DDNature_GroundArchive(px, north, groundWinter) * 64 + (tile & 63);
-		auto id = groundTextures.find(key);
-		if (id == groundTextures.end())
-			id = groundTextures.emplace(key, FlatTexture(FStringf("dfmesh/a%03dr%02d.png", key / 64, key % 64).GetChars())).first;
-		if (!id->second.isValid()) return baseFloor;
+		const FTextureID ground = GroundRecord(DDNature_GroundArchive(px, north, groundWinter), tile & 63);
+		if (!ground.isValid()) return baseFloor;
 		static const double turns[4] = { 0, 270, 180, 90 };	// none, rotate, flip, both (CityExport.AddTerrain's UVs)
 		angle = DAngle::fromDeg(turns[tile >> 6]);
-		return id->second;
+		return ground;
 	}
 
 	void RewriteGrid()
@@ -2222,7 +2229,7 @@ namespace
 		if (EnterDoor(Level, pmo, d)) return;
 		pendingDoor = best;
 		DDTownCache::Request(DoorGroup(d), 0);
-		Printf(PRINT_HIGH, "Opening...\n");
+		DD_DebugPrintf("DDTM door: opening, waiting for the area to be converted\n");
 	}
 
 	// Keeps the outdoor location in memory while the player is in it or in one of its interiors.
@@ -2563,7 +2570,7 @@ namespace
 
 	void DDTreadmill_TestDropTable()
 	{
-		Printf(PrintFlag(PRINT_HIGH | PRINT_NONOTIFY), "DDLOC test: loading without Doom's world table (%d rows, %d visited places dropped)\n", int(table.size()), int(visitedSpaces.size()));
+		DD_DebugPrintf("DDLOC test: loading without Doom's world table (%d rows, %d visited places dropped)\n", int(table.size()), int(visitedSpaces.size()));
 		table.clear();
 		buckets.clear();
 		visitedSpaces.clear();
@@ -2609,8 +2616,8 @@ static void RestoreDoors(const char *place, FString text)
 	int open = -2;
 	PClass::FindFunction(&func, "DFDoorHandler", "Restore");
 	if (func) { VMValue params[] = { &text }; VMReturn ret(&open); VMCall(func, params, 1, &ret, 1); }
-	if (open >= 0) Printf(PrintFlag(PRINT_HIGH | PRINT_NONOTIFY), "DDLOC %s: doors restored, %d open\n", place, open);
-	else Printf(PrintFlag(PRINT_HIGH | PRINT_NONOTIFY), "DDLOC %s: the doors were recorded from another conversion; they reset\n", place);
+	if (open >= 0) DD_DebugPrintf("DDLOC %s: doors restored, %d open\n", place, open);
+	else DD_DebugPrintf("DDLOC %s: the doors were recorded from another conversion; they reset\n", place);
 }
 
 // The current dungeon's record as it stands: its cached rows, overridden by what every live actor would park as.
@@ -2669,7 +2676,7 @@ void DDTreadmill_ApplyPlace(FLevelLocals *Level, const DDPlaceKey &place, const 
 	DDPlaceKey current;
 	if (!DDTreadmill_CurrentSpace(current) || !(current == place))
 	{
-		Printf(PrintFlag(PRINT_HIGH | PRINT_NONOTIFY), TEXTCOLOR_ORANGE "DDLOC record of place kind %u %d:%d arrived outside that place; ignored\n", place.kind, place.mapId, place.key);
+		DD_DebugPrintf(TEXTCOLOR_ORANGE "DDLOC record of place kind %u %d:%d arrived outside that place; ignored\n", place.kind, place.mapId, place.key);
 		return;
 	}
 	const Town &t = towns[currentTown];
@@ -2688,7 +2695,7 @@ void DDTreadmill_ApplyPlace(FLevelLocals *Level, const DDPlaceKey &place, const 
 	std::sort(theirs.begin(), theirs.end());
 	if (mine == theirs)
 	{
-		Printf(PrintFlag(PRINT_HIGH | PRINT_NONOTIFY), "DDLOC %s: Doom's cache matches Daggerfall's record (%d facts)\n", name, int(facts.size()));
+		DD_DebugPrintf("DDLOC %s: Doom's cache matches Daggerfall's record (%d facts)\n", name, int(facts.size()));
 		return;
 	}
 	// A save made in this place: its snapshot came back with the live actors (and their record ids), but the save keeps
@@ -2712,7 +2719,7 @@ void DDTreadmill_ApplyPlace(FLevelLocals *Level, const DDPlaceKey &place, const 
 				Store(FromFact(f, t));
 				stored++;
 			}
-			Printf(PrintFlag(PRINT_HIGH | PRINT_NONOTIFY), "DDLOC %s: the save's snapshot stands (%d of the record's monsters and corpses are live); %d facts refill the cache, nothing rebuilt\n",
+			DD_DebugPrintf("DDLOC %s: the save's snapshot stands (%d of the record's monsters and corpses are live); %d facts refill the cache, nothing rebuilt\n",
 				name, live, stored);
 			return;
 		}
@@ -2742,7 +2749,7 @@ void DDTreadmill_ApplyPlace(FLevelLocals *Level, const DDPlaceKey &place, const 
 		Restore(Level, r);
 		restored++;
 	}
-	Printf(PrintFlag(PRINT_HIGH | PRINT_NONOTIFY), "DDLOC %s: rebuilt from Daggerfall's record (Doom's cache had %d rows, the record %d): removed %d, restored %d, gone %d, missing classes %d\n",
+	DD_DebugPrintf("DDLOC %s: rebuilt from Daggerfall's record (Doom's cache had %d rows, the record %d): removed %d, restored %d, gone %d, missing classes %d\n",
 		name, int(mine.size()), int(facts.size()), int(stale.size()), restored, gone, missingClassCount);
 }
 
@@ -2886,7 +2893,7 @@ void DDTreadmill_ApplyChunk(FLevelLocals *Level, int cx, int cy, const std::vect
 	}
 	quietStore = false;
 	dd_tm_records = int(table.size());
-	Printf(PrintFlag(PRINT_HIGH | PRINT_NONOTIFY), "DDLOC O%d,%d: rebuilt from Daggerfall's record (Doom's cache had %d rows, the record %d)\n", cx, cy, int(mine.size()), int(facts.size()));
+	DD_DebugPrintf("DDLOC O%d,%d: rebuilt from Daggerfall's record (Doom's cache had %d rows, the record %d)\n", cx, cy, int(mine.size()), int(facts.size()));
 }
 
 // The overworld's terrain sectors are rewritten from Daggerfall's height map on every load (Resume -> PrepareLevel), so
@@ -2902,7 +2909,7 @@ void DDTreadmill_PrepareSectorSave(FLevelLocals *Level)
 		base.ceilingplane = t.sec->ceilingplane;
 		for (int k = 0; k < 2; k++) base.planes[k] = t.sec->planes[k];
 	}
-	Printf("DDTM save skips the terrain of %d sectors (rebuilt on load)\n", int(tris.size()));
+	DD_DebugPrintf("DDTM save skips the terrain of %d sectors (rebuilt on load)\n", int(tris.size()));
 }
 
 void DDTreadmill_Serialize(FLevelLocals *Level, FSerializer &arc)
@@ -3109,6 +3116,14 @@ bool DDTreadmill_HorizonFrame(DDHorizonFrame &f)
 		f.offY = -originY * double(SPACING) - HALF;
 		f.offZ = 0;
 		f.x0 = originX; f.x1 = originX + CELLS; f.y0 = originY; f.y1 = originY + CELLS;
+		// A distant town's mesh reaches past the window: the ring leaves that ground to it.
+		const uint8_t *mesh;
+		size_t size;
+		int key;
+		if (const Town *lod = LodTown(); lod && (!runtimeTowns || DDTreadmill_LodMesh(mesh, size, key)))
+		{
+			f.mx0 = lod->visual.x0; f.mx1 = lod->visual.x1; f.my0 = lod->visual.y0; f.my1 = lod->visual.y1;
+		}
 	}
 	else if (townActive && currentTown >= 0 && !towns[currentTown].space && LoadWorld())
 	{
@@ -3126,6 +3141,20 @@ bool DDTreadmill_HorizonFrame(DDHorizonFrame &f)
 float DDTreadmill_HorizonHeight(int gx, int gy)
 {
 	return SampleVertex(std::clamp(gx, 0, WORLD_W * PIXEL_TILES), std::clamp(gy, 0, WORLD_H * PIXEL_TILES));
+}
+
+bool DDTreadmill_HorizonWater(float height)
+{
+	return height <= OCEAN * UNITS_PER_SAMPLE * DOOM_PER_DF - Z_BASE + 0.5;
+}
+
+int DDTreadmill_HorizonGround(int gx, int gy, bool water)
+{
+	DDNature_Load();	// the climates, as GroundAt
+	const int px = std::clamp(gx / PIXEL_TILES, 0, WORLD_W - 1), north = std::clamp(gy / PIXEL_TILES, 0, WORLD_H - 1);
+	// Daggerfall Unity's ground records: 0 water, 2 grass (snow in a winter set).
+	const FTextureID id = GroundRecord(DDNature_GroundArchive(px, north, DDTownCache::IsWinter()), water ? 0 : 2);
+	return id.isValid() ? id.GetIndex() : -1;
 }
 
 void DDTreadmill_HorizonFlats(int px, int north, std::vector<DDHorizonFlat> &out)

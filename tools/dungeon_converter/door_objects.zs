@@ -46,6 +46,7 @@ class DFDoorBlocker : Actor
 class DFDoorListener : Actor
 {
 	virtual bool IsFirstDoorText() { return false; }	// a DoorText record (99) not yet activated: it runs before the lock check
+	virtual bool HoldsForWarning() { return false; }	// that first activation shows a warning and leaves the door shut
 	virtual void DoorTrigger(Actor user) {}			// ExecuteActionOnToggle: the player toggled the door
 	virtual void DirectTrigger(Actor user) {}		// PlayerActivate's direct trigger, after the door's own handling
 }
@@ -233,8 +234,14 @@ class DFDoor : Actor
 			StartSwing(-1);
 			return;
 		}
-		bool text = listener && listener.IsFirstDoorText();
-		if (text) listener.DoorTrigger(user);
+		bool text = listener && listener.IsFirstDoorText() && user == players[consoleplayer].mo;
+		if (text)
+		{
+			// As DaggerfallActionDoor.Open: the first use only warns. Without Daggerfall nobody shows it, so it opens.
+			bool warns = listener.HoldsForWarning() && DFDoorHandler.LocksHold();
+			listener.DoorTrigger(user);
+			if (warns) return;
+		}
 		if (lockValue > 0 && IsShut() && DFDoorHandler.LocksHold())
 		{
 			EventHandler.SendNetworkEvent(String.Format("dfdoor_ask:%d:%d", loadId, lockValue));
@@ -349,7 +356,7 @@ class DFDoorHandler : EventHandler
 		String text = DFDungeonData.Read("DFDOORS");
 		if (!text.Length()) return 0;
 		int h = -2128831035;	// FNV-1a
-		for (int i = 0; i < text.Length(); i++) h = (h ^ text.ByteAt(i)) * 16777619;
+		for (int i = 0; i < int(text.Length()); i++) h = (h ^ text.ByteAt(i)) * 16777619;
 		return h | 1;
 	}
 
@@ -386,7 +393,7 @@ class DFDoorHandler : EventHandler
 		{
 			if (same)
 			{
-				bool want = (n >> 2) < f[1].Length() && (f[1].Mid(n >> 2, 1).ToInt(16) >> (n & 3)) & 1;
+				bool want = (n >> 2) < int(f[1].Length()) && (f[1].Mid(n >> 2, 1).ToInt(16) >> (n & 3)) & 1;
 				d.moving = 0; d.stalled = false; d.swung = want ? d.SWING : 0;
 				d.Place(false); d.SetSightOpen(want); d.UpdateBlocking();
 				if (want) open++;

@@ -41,7 +41,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         DoomerfallInfo info;
         StaticNPC pending;
         MobilePersonNPC pendingMobile;
-        ulong pendingId;
+        ulong pendingId, pendingGuard;
         uint pendingRequest;
         PlayerActivateModes pendingMode;
         float pendingDistance, answerBy;
@@ -77,6 +77,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             standIns.Clear();
             pending = null;
             pendingMobile = null;
+            pendingGuard = 0;
+            DoomerfallPassiveGuards.ForgetWorld();
         }
 
         internal void OnUse(uint request, ulong id, uint mode, double distance)
@@ -89,6 +91,25 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             string name = "none";
             if (!sync.LoadRunning && GameManager.HasInstance && sync.InGame && !GameManager.IsGamePaused)
             {
+                pendingGuard = 0;
+                if (DoomerfallPassiveGuards.IsGuardId(id))
+                {
+                    // Steal on a passive guard (dd_guards.cpp). PlayerActivate checks the reach once Doom opens the window.
+                    pending = null;
+                    pendingMobile = null;
+                    pendingGuard = id;
+                    pendingRequest = request;
+                    pendingDistance = meters;
+                    answerBy = Time.unscaledTime + AnswerSeconds;
+                    var answer = new DfbEvent
+                    {
+                        kind = Dfb.KIND_NPC_USE_RESULT,
+                        tic = (uint)Time.frameCount,
+                        npcUseResult = new DfbNpcUseResult { id = id, request = request, status = Dfb.NPC_USE_WINDOW },
+                    };
+                    bridge.Send(ref answer);
+                    return;
+                }
                 if ((id >> 61) == Dfb.TOWNSPERSON_TAG)
                     mobile = StandIn(id);
                 else
@@ -189,6 +210,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             MobilePersonNPC mobile = pendingMobile;
             pending = null;
             pendingMobile = null;
+            ulong guard = pendingGuard;
+            pendingGuard = 0;
+            if (guard != 0 && Time.unscaledTime <= answerBy)
+            {
+                float distance = pendingDistance;
+                info.Capture(pendingRequest, () => DoomerfallPassiveGuards.Steal(guard, distance), "talk: pickpocketing a passive guard");
+                bridge.LogLine("talk: top window after activation is " + TopWindowName());
+                return true;
+            }
             if ((!npc && !mobile) || Time.unscaledTime > answerBy)
                 return false;
             info.Capture(pendingRequest, () => Activate(npc, mobile, pendingMode, pendingDistance),

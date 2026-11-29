@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0xeac4b8dd38b5cb18UL;
+        public const ulong SchemaHash = 0xf20eb9a801bab4c8UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -129,9 +129,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_AMMO_UNLOADED = 179;  // UZ to DF; request echoes AMMO_UNLOAD; status is the rounds taken out of the magazine, or 0xFFFFFFFF refused
         public const ushort KIND_AMMO_LOADED = 180;  // DF to UZ; request is the loaded tier (0xFFFFFFFF none), status the ammo type (0 Clip to 3 Cell); cls is the ammo's tags, comma separated
         public const ushort KIND_SKILL_XP = 181;  // UZ to DF; payload: dfb_skill_xp
+        public const ushort KIND_FIST_STAMINA = 182;  // UZ to DF; payload: dfb_fist_stamina
         public const ushort KIND_DOOR_USE = 190;  // UZ to DF; Use on a shut door Doom holds locked; state is its live lock value; payload: dfb_door
         public const ushort KIND_DOOR_STATE = 191;  // DF to UZ; an answer to DOOR_USE (flags DFB_DOOR_PICK or _OPEN); payload: dfb_door
         public const ushort KIND_LOCKPICK = 192;  // UZ to DF; the minigame result for a DFB_DOOR_PICK answer; state is DFB_PICK_*; Doom opens the door itself on a hit; payload: dfb_door
+        public const ushort KIND_DOOR_WARNING = 195;  // UZ to DF; a DoorText record ran (DaggerfallAction.DoorText); payload: dfb_door_warning
         public const ushort KIND_DOOR_TEXT = 194;  // DF to UZ; a HUD message about a door (Daggerfall's words); payload: dfb_info_text; DFB_INFO_MORE as on INFO_TEXT
         public const uint DOOR_DUNGEON = 1;
         public const uint PICK_MISS = 0;  // dfb_door.state on DFB_KIND_LOCKPICK
@@ -169,6 +171,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_GUARD_SPAWN = 160;  // DF to UZ; payload: dfb_guard_spawn
         public const ushort KIND_GUARD_DEATH = 161;  // UZ to DF; that guard's Doom bot died; payload: dfb_guard_death
         public const uint GUARD_TAG = 4;
+        public const ushort KIND_ENEMIES_HOSTILE = 163;  // DF to UZ; Daggerfall ran MakeEnemiesHostile; no payload
         public const uint NPC_TAG = 6;
         public const uint NPC_TAG_SHIFT = 61;
         public const uint TOWNSPERSON_TAG = 7;
@@ -406,8 +409,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint TOWNSFOLK_INTERIOR = 1;
 
         // Native size of every generated struct, for the attach check.
-        public static readonly Type[] StructTypes = { typeof(DfbHudArt), typeof(DfbHudPicture), typeof(DfbFaces), typeof(DfbFace), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };
-        public static readonly int[] StructSizes = { 8, 12, 8, 16, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 24, 16, 32, 32, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 8, 40, 24, 16, 40, 32, 8, 16, 256, 256, 56 };
+        public static readonly Type[] StructTypes = { typeof(DfbHudArt), typeof(DfbHudPicture), typeof(DfbFaces), typeof(DfbFace), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbFistStamina), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbDoorWarning), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };
+        public static readonly int[] StructSizes = { 8, 12, 8, 16, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 8, 24, 16, 32, 32, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 16, 24, 40, 24, 16, 40, 32, 8, 16, 256, 256, 56 };
     }
 
     static class DfbBytes
@@ -523,7 +526,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(16)] public DfbRunTime runTime;  // RUN_TIME
         [FieldOffset(16)] public DfbSneakHits sneakHits;  // SNEAK_HITS
         [FieldOffset(16)] public DfbSkillXp skillXp;  // SKILL_XP
+        [FieldOffset(16)] public DfbFistStamina fistStamina;  // FIST_STAMINA
         [FieldOffset(16)] public DfbDoor door;  // DOOR_USE, DOOR_STATE, LOCKPICK
+        [FieldOffset(16)] public DfbDoorWarning doorWarning;  // DOOR_WARNING
         [FieldOffset(16)] public DfbPlainLoad plainLoad;  // PLAIN_LOAD
         [FieldOffset(16)] public DfbNpcUse npcUse;  // NPC_USE
         [FieldOffset(16)] public DfbNpcUseResult npcUseResult;  // NPC_USE_RESULT
@@ -1088,6 +1093,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 8)]
+    struct DfbFistStamina
+    {
+        [FieldOffset(0)] public uint stamina;  // DRLA stamina points the fist moves spent since the last event
+        [FieldOffset(4)] public uint pad;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 8)]
     struct DfbRunTime
     {
         [FieldOffset(0)] public uint tics;  // game tics spent running since the last event
@@ -1349,10 +1361,22 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(38)] public ushort number;  // this guard's running number among the guards called in this building in this game (saved with it)
     }
 
-    [StructLayout(LayoutKind.Explicit, Size = 8)]
+    [StructLayout(LayoutKind.Explicit, Size = 16)]
     struct DfbGuardDeath
     {
         [FieldOffset(0)] public ulong id;
+        [FieldOffset(8)] public uint byPlayer;  // the player dealt the last damage: killing the city watch is Daggerfall's murder
+        [FieldOffset(12)] public uint pad;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 24)]
+    struct DfbDoorWarning
+    {
+        [FieldOffset(0)] public ulong id;  // the door record's Daggerfall Unity LoadID
+        [FieldOffset(8)] public uint index;  // the DoorText record's Index (text 7700 + index)
+        [FieldOffset(12)] public uint axis;  // its ActionAxisRawValue (over 5 is trespassing)
+        [FieldOffset(16)] public uint count;  // its activationCount, this activation included
+        [FieldOffset(20)] public uint pad;
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 40)]

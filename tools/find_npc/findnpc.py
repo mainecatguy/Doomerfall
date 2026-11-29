@@ -1,8 +1,9 @@
-"""Tests the debug find-NPC tool (dd_findnpc) in a paired run with both real games on quiet_run's private desktop.
+"""Tests Find NPC (dd_findnpc, N by default) in a paired run with both real games on quiet_run's private desktop.
 
 usage: findnpc.py assemble | run | check
-assemble: the review folder (D:\\dev\\DoomDaggerfall-loop\\review\\find-npc) from this lane's builds, with play.bat.
-run: in the town by Privateer's Hold. Daggerfall's -dffindtest starts two real quests, leaves one quest person in another
+assemble: the review folder (D:\\dev\\DoomDaggerfall-loop\\review\\find-npc-control) from this lane's builds, with play.bat.
+run: in the town by Privateer's Hold, from an existing config made by a plain launch first (no N bind in it). The
+     driver passes no binds: the harness presses N through the binding the mod gave it once Daggerfall ran. Daggerfall's -dffindtest starts two real quests, leaves one quest person in another
      town and points another's place at a building of this town. The harness opens the find menu (as N does); it opens
      with the active quests' NPCs listed, and the driver:
      (c) types the far quest person's surname with two letters swapped (a typo): Doom must show where in text;
@@ -10,7 +11,10 @@ run: in the town by Privateer's Hold. Daggerfall's -dffindtest starts two real q
          must point at that building's door (checked against the town map's door list) and follow the player turning;
      then the harness walks into building door 0 (the marker must clear on the area change), and
      (b) types one word of a resident's name there: the marker must point at that NPC's own actor.
-check: DOOM.WAD E1M1 with no bridge, stock and with the DRLA set, running dd_findnpc there, and -norun.
+check: DOOM.WAD E1M1 with no bridge: pure stock, stock with the mod, and with the DRLA set, running dd_findnpc there, and -norun.
+keys: plain Doom with the mod (no Daggerfall): N stays free, and Find NPC is listed in Doomerfall Controls. Then short
+      paired runs that quit cleanly (so the config is saved): an existing config gets N; a binding moved to M stays on
+      M; N bound to something else is left alone.
 """
 import argparse
 import math
@@ -31,7 +35,7 @@ sk = {"__file__": str(REPO / "tools" / "status_key" / "statuskey.py"), "__name__
 exec(compile(sk_source.split("\nap = argparse.ArgumentParser()")[0], "statuskey.py", "exec"), sk)  # its helpers only
 sys.argv = argv
 
-REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\find-npc")
+REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\find-npc-control")
 LANE = REPO.parent / "DoomDaggerfall-build"
 UZ_BUILD = LANE / "uzdoom" / "Release"
 BRIDGE_DLL = LANE / "bridge" / "Release" / "doomerfall_bridge.dll"
@@ -45,7 +49,7 @@ QUIET, GAME, MODS, DRLA, DATA, GROUP = sk["QUIET"], sk["GAME"], sk["MODS"], sk["
 FATAL = sk["FATAL"]
 read, lumps = sk["read"], sk["lumps"]
 VK_N, VK_O, VK_ENTER, VK_ESC, VK_DOWN = 0x4E, 0x4F, 0x0D, 0x1B, 0x28
-BINDS = ["+bind", "n", "dd_findnpc", "+bind", "o", "netevent fn_go", "+dd_dev", "1"]
+BINDS = ["+bind", "o", "netevent fn_go"]  # no N bind and no dev mode: Find NPC's key must come from the mod
 DRAW = re.compile(r"findnpc: draw (on|edge) screen (-?\d+) (-?\d+) target (\S+) (\S+) (\S+) player (\S+) (\S+) yaw (\S+) distance (\d+) actor (\d) centre (\d+)")
 
 
@@ -69,23 +73,25 @@ def write_demo():
     dagger = GAME / "DAGGER"
     (REVIEW / "play.bat").write_text(
         "@echo off\r\n"
-        "rem Find an NPC by name (a debug aid, dev mode only). Starts in the town outside Privateer's Hold with DRLA, dev mode on.\r\n"
-        "rem Press N (or type dd_findnpc in the console). The box lists the NPCs your active quests name: arrows + Enter (or click) to pick.\r\n"
+        "rem Find NPC, a normal control now. Starts in the town outside Privateer's Hold with DRLA.\r\n"
+        "rem Press N (Options, Customize Controls, Doomerfall Controls, Find NPC; N is set for you when it is free). The box lists the NPCs your active quests name: arrows + Enter (or click) to pick.\r\n"
+        "rem For this demo two quests are started for you once you arrive: in the list, the person in \"the test building\" is in a house of this town (pick them and follow the chevron).\r\n"
         "rem Or type any part of a name (any word, small typos are fine) to filter it, closest first, then everyone; Enter picks.\r\n"
         "rem A gold chevron then points at their building's door when you are outside, or at the NPC when you are in the same\r\n"
         "rem building; at the screen edge when off screen, with the name and distance. Someone in another place is shown as text.\r\n"
-        "rem It clears when you change area (go through a door, travel, load) or search again. dd_findnpc <name> searches directly.\r\n"
+        "rem It clears when you change area (go through a door, travel, load) or search again. A name nobody has says so in the window.\r\n"
         "set \"HERE=%~dp0\"\r\n"
         "if not exist \"%HERE%play\" mkdir \"%HERE%play\"\r\n"
         "set BINDS=\r\n"
-        "if not exist \"%HERE%play\\uzdoom.ini\" set BINDS=--uzdoom-arg +bind --uzdoom-arg n --uzdoom-arg dd_findnpc --uzdoom-arg +bind --uzdoom-arg q --uzdoom-arg \"netevent df_info\"\r\n"
+        "if not exist \"%HERE%play\\uzdoom.ini\" set BINDS=--uzdoom-arg +bind --uzdoom-arg q --uzdoom-arg \"netevent df_info\"\r\n"
         f"start \"\" \"%HERE%doomerfall-launcher.exe\" --nodraw --uzdoom \"%HERE%uzdoom\\uzdoom.exe\" --dfu \"%HERE%dfu\\DaggerfallUnity.exe\" --iwad \"{GAME / 'wads' / 'DOOM2.WAD'}\" {mods} {data} "
         "--mod \"%HERE%dfitems.pk3\" --mod \"%HERE%doomerfall.pk3\" --mod \"%HERE%doomerfall-drla.pk3\" --uzdoom-cwd \"%HERE%play\" --log \"%HERE%play\\launcher.log\" "
         "--uzdoom-arg -config --uzdoom-arg \"%HERE%play\\uzdoom.ini\" --uzdoom-arg -savedir --uzdoom-arg \"%HERE%play\\saves\" --uzdoom-arg -dfbridgelog --uzdoom-arg \"%HERE%play\\uz.log\" "
         "--uzdoom-arg -ddtowncache --uzdoom-arg \"%HERE%data\\cache\" --uzdoom-arg -ddconverter --uzdoom-arg \"%HERE%data\\converter\\DungeonConverter.exe\" "
-        f"--uzdoom-arg -ddarena2 --uzdoom-arg \"{dagger}\\ARENA2\" --uzdoom-arg -skill --uzdoom-arg 3 --uzdoom-arg +map --uzdoom-arg DDT{GROUP:05d} --uzdoom-arg +dd_dev --uzdoom-arg 1 "
+        f"--uzdoom-arg -ddarena2 --uzdoom-arg \"{dagger}\\ARENA2\" --uzdoom-arg -skill --uzdoom-arg 3 --uzdoom-arg +map --uzdoom-arg DDT{GROUP:05d} "
         "--uzdoom-arg +vid_fullscreen --uzdoom-arg 0 --uzdoom-arg +i_pauseinbackground --uzdoom-arg 0 "
         f"--dfu-arg -dfbridgelog --dfu-arg \"%HERE%play\\df.log\" --dfu-arg -dfsynctest --dfu-arg \"{dagger}\" "
+        "--dfu-arg -dffindtest --dfu-arg \"%HERE%play\\findtest.log\" "
         "--dfu-arg -screen-fullscreen --dfu-arg 0 --dfu-arg -screen-width --dfu-arg 1280 --dfu-arg -screen-height --dfu-arg 800 %BINDS%\r\n",
         newline="")
 
@@ -160,6 +166,13 @@ class Run:
     def go(self):
         for path in (self.uz_log, self.df_log, self.console, self.launcher, self.test):
             path.unlink(missing_ok=True)
+        # An existing uzdoom.ini from before: a plain launch (no Daggerfall) writes it, and must not bind N.
+        ini = self.dir / "uz.ini"
+        ini.unlink(missing_ok=True)
+        code = plain(self.dir, ini, "existing", [REVIEW / "doomerfall.pk3"], [], "DOOM2.WAD", "MAP01")
+        saved = bindings(ini)
+        self.case(code == 0 and ini.exists() and "[Doom.Bindings]" in read(ini) and not re.search(r"(?mi)^n=", saved) and "dd_findnpc" not in saved,
+                  f"an existing config from a plain launch (exit {code}), with no N binding in it")
         uz = ["-noactivate", "-config", str(self.dir / "uz.ini"), "-savedir", str(self.dir / "saves"), "-dfbridgelog", str(self.uz_log), "-nosound", "-noautoload", "-skill", "3",
               "-ddtowncache", str(REVIEW / "data" / "cache"), "-ddconverter", str(REVIEW / "data" / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
               *BINDS, "+logfile", "findnpc", "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0",
@@ -187,6 +200,8 @@ class Run:
 
     def drive(self):
         quest = self.wait(self.test, r"FT quest (.+?)\|(\d+)\|(.*)", 180)
+        key = self.wait(self.console, r"FNKEY N=\[(.*?)\]", 120)
+        self.case(key and key.group(1) == "dd_findnpc", f"N is Find NPC in the existing config once Daggerfall runs: {key and key.group(1)}")
         far = self.wait(self.test, r"FT far (.+?)\|(.*)", 5)
         ok = self.wait(self.console, r"FNSTAGE 0 outdoors", 30)
         self.case(quest and far and ok, f"setup: quests started, far {far and far.groups()}, local {quest and quest.groups()}")
@@ -279,24 +294,107 @@ class Run:
 def check():
     runs = REVIEW / "run-check"
     runs.mkdir(parents=True, exist_ok=True)
-    for label, mods in (("stock", []), ("drla", [str(MODS / n) for n in DRLA])):
+    for label, mods in (("pure", None), ("stock", []), ("drla", [str(MODS / n) for n in DRLA])):
         log = runs / f"log-check-{label}.txt"
         log.unlink(missing_ok=True)
-        files = [*mods, str(REVIEW / "doomerfall.pk3")] + ([str(REVIEW / "doomerfall-drla.pk3")] if mods else [])
+        (runs / f"check-{label}.ini").unlink(missing_ok=True)
+        files = [] if mods is None else [*mods, str(REVIEW / "doomerfall.pk3")] + ([str(REVIEW / "doomerfall-drla.pk3")] if mods else [])
         command = [sys.executable, QUIET, "--timeout", "30", "--cwd", str(runs), "--", str(REVIEW / "uzdoom" / "uzdoom.exe"), "-noactivate", "-iwad", str(GAME / "wads" / "DOOM.WAD"),
-                   "-config", str(runs / f"check-{label}.ini"), "-nosound", "-noautoload", "-skill", "3", "-file", *files, "+logfile", f"check-{label}",
+                   "-config", str(runs / f"check-{label}.ini"), "-nosound", "-noautoload", "-skill", "3", *(["-file", *files] if files else []), "+logfile", f"check-{label}",
                    "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+vid_fullscreen", "0",
-                   "+map", "E1M1", "+wait 35;dd_findnpc foo;dd_dev 1;dd_findnpc foo;wait 70;quit"]
+                   "+map", "E1M1", "+wait 35;dd_findnpc;dd_findnpc foo;wait 70;quit"]
         code = subprocess.call(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         lines = read(log).splitlines()
-        print(label, "exit", code, "| lines", len(lines), "| E1M1", any("E1M1" in l for l in lines), "| needs dd_dev", sum("needs dd_dev" in l for l in lines),
+        print(label, "exit", code, "| lines", len(lines), "| E1M1", any("E1M1" in l for l in lines), "| no-Daggerfall line", sum("only while Daggerfall is running" in l for l in lines),
+              "| N bound", bool(re.search(r"(?mi)^n=", bindings(runs / f"check-{label}.ini"))), "| menus", sum("DoomerfallFindNpcMenu" in l for l in lines),
               "| script errors", sum("Script error" in l for l in lines), "| fatal", sum(any(k in l for k in FATAL) for l in lines))
     code = subprocess.call([sys.executable, QUIET, "--timeout", "30", "--cwd", str(runs), "--", str(REVIEW / "uzdoom" / "uzdoom.exe"), "-iwad", str(GAME / "wads" / "DOOM.WAD"), "-norun", "-nosound", "-stdout"],
                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     print("-norun exit", code)
 
 
+def bindings(ini):
+    """The [Doom.Bindings] section of a saved config."""
+    text = read(ini)
+    return text.split("[Doom.Bindings]", 1)[1].split("\n[", 1)[0] if "[Doom.Bindings]" in text else ""
+
+
+def plain(cwd, ini, label, files, args, iwad="DOOM.WAD", level="E1M1"):
+    """A plain UZDoom launch (no Daggerfall) on quiet_run's desktop: logs to log-<label>.txt, quits after ~3 s."""
+    (cwd / f"log-{label}.txt").unlink(missing_ok=True)
+    command = [sys.executable, QUIET, "--timeout", "30", "--cwd", str(cwd), "--", str(REVIEW / "uzdoom" / "uzdoom.exe"), "-noactivate", "-iwad", str(GAME / "wads" / iwad),
+               "-config", str(ini), "-nosound", "-noautoload", "-skill", "3", *(["-file", *map(str, files)] if files else []), "+logfile", label,
+               "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+vid_fullscreen", "0", *args, "+map", level, "+wait 105;quit"]
+    return subprocess.call(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def paired_quit(cwd, ini, label):
+    """A paired run into the town that quits UZDoom cleanly after ~30 s of play, so its config is saved."""
+    log = cwd / f"uz-{label}.log"
+    log.unlink(missing_ok=True)
+    uz = ["-noactivate", "-config", str(ini), "-savedir", str(cwd / "saves"), "-dfbridgelog", str(log), "-nosound", "-noautoload", "-skill", "3",
+          "-ddtowncache", str(REVIEW / "data" / "cache"), "-ddconverter", str(REVIEW / "data" / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
+          "+vid_fullscreen", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+map", f"DDT{GROUP:05d}", "+wait 1050;quit"]
+    df = ["-dfbridgelog", str(cwd / f"df-{label}.log"), "-dfsynctest", str(GAME / "DAGGER"), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "400"]
+    command = [sys.executable, QUIET, "--timeout", "150", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
+               "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
+               "--uzdoom-cwd", str(cwd), "--log", str(cwd / f"launcher-{label}.log")]
+    for mod in [MODS / n for n in DRLA] + [REVIEW / "data" / n for n in DATA] + [REVIEW / "dfitems.pk3", REVIEW / "doomerfall.pk3", REVIEW / "doomerfall-drla.pk3"]:
+        command += ["--mod", str(mod)]
+    for arg in uz:
+        command += ["--uzdoom-arg", arg]
+    for arg in df:
+        command += ["--dfu-arg", arg]
+    subprocess.call(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return read(log)
+
+
+def keyset(ini):
+    return re.findall(r"(?mi)^dd_findnpc_keyset=(\w+)", read(ini))
+
+
+def keys():
+    runs = REVIEW / "run-keys"
+    runs.mkdir(parents=True, exist_ok=True)
+    harness = runs / "keys.pk3"
+    with zipfile.ZipFile(harness, "w") as z:
+        z.writestr("zscript.txt", (HERE / "keys.zs").read_text())
+        z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "FNKeys" }\n')
+    results = []
+
+    def case(ok, what):
+        results.append(bool(ok))
+        print("CASE", "pass" if ok else "FAIL", what)
+
+    a, b = runs / "a.ini", runs / "b.ini"
+    for ini in (a, b):
+        ini.unlink(missing_ok=True)
+    # Plain Doom with the mod: no Daggerfall, so no bind. This also makes the "existing config" for the paired runs.
+    code = plain(runs, a, "keys-plain", [REVIEW / "doomerfall.pk3", harness], [], "DOOM2.WAD", "MAP01")
+    log = read(runs / "log-keys-plain.txt")
+    m = re.search(r"FNKEYS N=\[(.*?)\] keys=\[(.*?)\] keyset=(-?\d) label=\[(.*?)\] submenu=\[(.*?)\]", log)
+    case(code == 0 and m and m.groups() == ("", "", "0", "Find NPC", "Doomerfall Controls") and not re.search(r"(?mi)^n=", bindings(a)),
+         f"plain Doom with the mod: N free, Find NPC listed in Doomerfall Controls (exit {code}, {m and m.groups()})")
+    shutil.copy2(a, b)
+    # 1. The existing config, Daggerfall running: N becomes Find NPC, saved on quit.
+    uz = paired_quit(runs, a, "p1")
+    case("findnpc: bound N to Find NPC" in uz and re.search(r"(?mi)^n=dd_findnpc\s*$", bindings(a)) and keyset(a) == ["true"],
+         f"existing config + Daggerfall: N bound and saved: {re.findall(r'(?mi)^n=.*$', bindings(a))} keyset {keyset(a)}")
+    # 2. The player moved it to M (as Customize Controls saves it): it stays on M, N is not taken back.
+    text = read(a)
+    a.write_text(re.sub(r"(?mi)^n=dd_findnpc\s*$", "m=dd_findnpc", text))
+    uz = paired_quit(runs, a, "p2")
+    case("bound N" not in uz and re.search(r"(?mi)^m=dd_findnpc\s*$", bindings(a)) and not re.search(r"(?mi)^n=", bindings(a)),
+         f"rebound to M: kept: {re.findall(r'(?mi)^\w+=dd_findnpc$', bindings(a))}")
+    # 3. A config with N bound to something else: left alone, and tried again next launch.
+    text = read(b)
+    b.write_text(text.replace("[Doom.Bindings]\n", "[Doom.Bindings]\nn=echo mine\n", 1) if "[Doom.Bindings]\n" in text else text + "\n[Doom.Bindings]\nn=echo mine\n")
+    uz = paired_quit(runs, b, "p3")
+    case("N is taken (echo mine)" in uz and re.search(r"(?mi)^n=echo mine\s*$", bindings(b)) and "dd_findnpc" not in bindings(b) and keyset(b) != ["true"],
+         f"N bound to something else: left alone: {re.findall(r'(?mi)^n=.*$', bindings(b))} keyset {keyset(b)}")
+    print(f"RESULT: {sum(results)} passed, {len(results) - sum(results)} failed")
+
 ap = argparse.ArgumentParser()
-ap.add_argument("command", choices=("assemble", "run", "check"))
+ap.add_argument("command", choices=("assemble", "run", "check", "keys"))
 args = ap.parse_args()
-{"assemble": assemble, "check": check, "run": lambda: Run().go()}[args.command]()
+{"assemble": assemble, "check": check, "keys": keys, "run": lambda: Run().go()}[args.command]()

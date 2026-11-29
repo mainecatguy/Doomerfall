@@ -5,9 +5,11 @@
 //   mod "dfdoor_ask:<id>:<lock>"             -> DFB_KIND_DOOR_USE
 //   mod "dflp_result:<id>:<hit|miss|cancel>" -> DFB_KIND_LOCKPICK, and still to the mod (it opens the door itself on a hit)
 //   DFB_KIND_DOOR_STATE                      -> "dflp_start:<chance>:<id>", "dfdoor_open:<id>"
+//   mod "dfdoortext:<id>:<index>:<axis>:<count>" -> DFB_KIND_DOOR_WARNING (a DoorText record ran)
 //   DFB_KIND_DOOR_TEXT                       -> Daggerfall's HUD message
 // Locks hold only in a bridge session (dd_bridge_session, door_objects.zs DFDoorHandler.LocksHold).
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
@@ -39,6 +41,20 @@ bool DD_DoorsNetEvent(dfb_session *session, const char *name)
 {
 	const bool ask = !strncmp(name, "dfdoor_ask:", 11);
 	const bool pick = !ask && !strncmp(name, "dflp_result:", 12);
+	if (!strncmp(name, "dfdoortext:", 11))
+	{
+		dfb_door_warning w{};
+		unsigned long long id = 0;
+		if (sscanf(name + 11, "%llu:%u:%u:%u", &id, &w.index, &w.axis, &w.count) != 4) return true;
+		w.id = id;
+		dfb_event e{};
+		e.kind = DFB_KIND_DOOR_WARNING;
+		e.tic = gametic;
+		memcpy(e.payload, &w, sizeof(w));
+		dfb_send(session, &e);
+		DD_BridgeLog(FStringf("doors: warning record %llu index %u axis %u count %u", id, w.index, w.axis, w.count).GetChars());
+		return true;
+	}
 	if (!ask && !pick) return false;
 	dfb_door d{};
 	d.kind = DFB_DOOR_DUNGEON;

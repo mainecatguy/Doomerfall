@@ -6,7 +6,9 @@
 //
 // Everything is computed from world tile coordinates, so the ring is the same ground on every map that shows it and
 // stays put across treadmill shifts. Nothing is stored. Inside the map's own tiles nothing is drawn; a fine band (one
-// tile per quad) meets the map's terrain edge exactly, and coarse quads (four tiles) cover the rest.
+// tile per quad) meets the map's terrain edge exactly, and coarse quads (four tiles) cover the rest. Ground a distant
+// town's mesh draws is left to it. Each quad takes its map pixel's ground in the current season: water where it lies
+// at ocean level, else grass (snow in winter).
 // The wilderness nature flats the map does not spawn itself stand on the ring as quads, from the same layout rule
 // (dd_nature.cpp) as the actors, so every map that shows a piece of ground shows the same trees there.
 // Inactive unless dd_treadmill.cpp reports a Daggerfall exterior. Collision and game logic are not touched.
@@ -18,6 +20,8 @@
 
 #include "c_cvars.h"
 #include "doomstat.h"
+#include "hw_lighting.h"
+#include "filesystem.h"
 #include "g_levellocals.h"
 #include "hw_ddhorizon.h"
 #include "hw_dfmesh.h"
@@ -39,6 +43,7 @@ CVAR(Bool, dd_horizon, true, CVAR_ARCHIVE)	// the distant terrain view on Dagger
 
 bool DD_WeatherFog(PalEntry &color, float &density);	// playsim/dd_weather.cpp
 bool DD_WeatherMeshLight(float &brightness);
+void DD_ExteriorGroundLight(FRenderState &state, ELightMode lightmode, int rel, const FColormap &cm, float alpha);	// hw_flats.cpp
 
 namespace
 {
@@ -65,8 +70,12 @@ namespace
 
 	struct Key
 	{
-		int x0, x1, y0, y1, cx, cy;
-		bool operator==(const Key &o) const { return x0 == o.x0 && x1 == o.x1 && y0 == o.y0 && y1 == o.y1 && cx == o.cx && cy == o.cy; }
+		int x0, x1, y0, y1, cx, cy, mx0, mx1, my0, my1;	// map tiles, the camera's chunk, the distant town's mesh
+		bool operator==(const Key &o) const
+		{
+			return x0 == o.x0 && x1 == o.x1 && y0 == o.y0 && y1 == o.y1 && cx == o.cx && cy == o.cy
+				&& mx0 == o.mx0 && mx1 == o.mx1 && my0 == o.my0 && my1 == o.my1;
+		}
 	};
 
 	FModelVertexBuffer *buffer;
@@ -75,6 +84,8 @@ namespace
 	bool haveBuilt, builtWinter;
 	int vertexCount, anchorX, anchorY;
 	std::vector<FModelVertex> verts;
+	struct Batch { int texture, first, count; };
+	std::vector<Batch> groundBatches;	// the terrain, one batch per ground texture (-1: the fallback)
 
 	// The ground of a coarse quad (STEP tiles, on the world grid) at a tile corner, on the same diagonal as quad() below.
 	float CoarseHeight(int x, int y)
@@ -89,8 +100,7 @@ namespace
 	// size and offsets and the coarse ground under it. Only a cache: the layout is a pure function of the pixel.
 	struct RingFlat { int gx, gy, texture; float coarseZ, sink, left, right, top, bottom; };
 	std::unordered_map<int, std::vector<RingFlat>> pixelFlats;
-	struct FlatBatch { int texture, first, count; };
-	std::vector<FlatBatch> flatBatches;	// flat quads follow the terrain in the same buffer, one batch per texture
+	std::vector<Batch> flatBatches;	// flat quads follow the terrain in the same buffer, one batch per texture
 	bool flatsIncomplete;	// the last build lacked pixels that were not laid out yet
 	Key flatsBuilt;
 
@@ -166,21 +176,26 @@ namespace
 		const Band band(key);
 		auto fineHeight = [&](int x, int y) { return band.FineHeight(x, y); };
 		const int fx0 = band.fx0, fx1 = band.fx1, fy0 = band.fy0, fy1 = band.fy1;
-		verts.clear();
+		std::unordered_map<int, std::vector<FModelVertex>> byTexture;
+		std::vector<FModelVertex> *target = nullptr;
 		auto emit = [&](int x, int y, float h) {
 			FModelVertex v;
 			v.Set(float((x - anchorX) * TILE), h, float((y - anchorY) * TILE), float(x - anchorX), float(y - anchorY));
 			v.SetNormal(0, 1, 0);
-			verts.push_back(v);
+			target->push_back(v);
 		};
-		// Two triangles per quad, split along the same diagonal as the overworld grid.
+		// Two triangles per quad, split along the same diagonal as the overworld grid. A quad lies in one map pixel.
 		auto quad = [&](int x, int y, int s, float h00, float h10, float h11, float h01) {
+			const bool water = DDTreadmill_HorizonWater(h00) && DDTreadmill_HorizonWater(h10)
+				&& DDTreadmill_HorizonWater(h11) && DDTreadmill_HorizonWater(h01);
+			target = &byTexture[DDTreadmill_HorizonGround(x, y, water)];
 			emit(x, y, h00); emit(x + s, y + s, h11); emit(x + s, y, h10);
 			emit(x, y, h00); emit(x, y + s, h01); emit(x + s, y + s, h11);
 		};
 		const int bx0 = FloorTo(key.cx - RADIUS_TILES, STEP), bx1 = CeilTo(key.cx + RADIUS_TILES, STEP);
 		const int by0 = FloorTo(key.cy - RADIUS_TILES, STEP), by1 = CeilTo(key.cy + RADIUS_TILES, STEP);
 		const double r2 = double(RADIUS_TILES) * RADIUS_TILES;
+		auto underMesh = [&](int x, int y) { return x >= key.mx0 && x < key.mx1 && y >= key.my0 && y < key.my1; };
 		for (int y = by0; y < by1; y += STEP)
 			for (int x = bx0; x < bx1; x += STEP)
 			{
@@ -190,11 +205,26 @@ namespace
 				{
 					for (int ty = y; ty < y + STEP; ty++)
 						for (int tx = x; tx < x + STEP; tx++)
-							if (tx < key.x0 || tx >= key.x1 || ty < key.y0 || ty >= key.y1)
+							if ((tx < key.x0 || tx >= key.x1 || ty < key.y0 || ty >= key.y1) && !underMesh(tx, ty))
 								quad(tx, ty, 1, fineHeight(tx, ty), fineHeight(tx + 1, ty), fineHeight(tx + 1, ty + 1), fineHeight(tx, ty + 1));
+				}
+				else if (x < key.mx1 && x + STEP > key.mx0 && y < key.my1 && y + STEP > key.my0)
+				{
+					// Partly under the distant town's mesh: the tiles outside it, on the coarse quad's own surface.
+					for (int ty = y; ty < y + STEP; ty++)
+						for (int tx = x; tx < x + STEP; tx++)
+							if (!underMesh(tx, ty))
+								quad(tx, ty, 1, CoarseHeight(tx, ty), CoarseHeight(tx + 1, ty), CoarseHeight(tx + 1, ty + 1), CoarseHeight(tx, ty + 1));
 				}
 				else quad(x, y, STEP, Height(x, y), Height(x + STEP, y), Height(x + STEP, y + STEP), Height(x, y + STEP));
 			}
+		verts.clear();
+		groundBatches.clear();
+		for (auto &group : byTexture)
+		{
+			groundBatches.push_back({ group.first, int(verts.size()), int(group.second.size()) });
+			verts.insert(verts.end(), group.second.begin(), group.second.end());
+		}
 		delete buffer;
 		buffer = new FModelVertexBuffer(false, true);
 		bufferOwner = screen;
@@ -204,8 +234,14 @@ namespace
 		buffer->UnlockVertexBuffer();
 		built = key;
 		haveBuilt = true;
-		DD_DebugPrintf("DDHORIZON built %d triangles around tile %d,%d (map tiles %d..%d x %d..%d) in %.1f ms\n",
-			vertexCount / 3, key.cx, key.cy, key.x0, key.x1, key.y0, key.y1, (I_nsTime() - start) / 1e6);
+		DD_DebugPrintf("DDHORIZON built %d triangles around tile %d,%d (map tiles %d..%d x %d..%d, town mesh %d..%d x %d..%d) in %.1f ms\n",
+			vertexCount / 3, key.cx, key.cy, key.x0, key.x1, key.y0, key.y1, key.mx0, key.mx1, key.my0, key.my1, (I_nsTime() - start) / 1e6);
+		for (const Batch &b : groundBatches)
+		{
+			FGameTexture *tex = b.texture < 0 ? nullptr : TexMan.GameByIndex(b.texture);
+			const char *name = !tex ? "DFGROUND" : tex->GetName().IsNotEmpty() ? tex->GetName().GetChars() : fileSystem.GetFileFullName(tex->GetSourceLump());
+			DD_DebugPrintf("DDHORIZON ground %s: %d triangles\n", name, b.count / 3);
+		}
 	}
 
 	FModelVertexBuffer *flatBuffer;
@@ -220,7 +256,7 @@ namespace
 	constexpr double NEAR_MOVE = TILE;	// Doom units the camera may move before the near quads turn again
 	struct NearFlat { int texture; float x, y, z, left, right, top, bottom; };	// x, y from the flat anchor
 	std::vector<NearFlat> nearFlats;	// grouped by texture
-	std::vector<FlatBatch> nearBatches;
+	std::vector<Batch> nearBatches;
 	FModelVertexBuffer *nearBuffer;
 	DFrameBuffer *nearBufferOwner;
 	bool nearDirty;
@@ -343,9 +379,10 @@ void DDHorizon_Draw(HWDrawInfo *di, FRenderState &state)
 	if (!camera) return;
 	// Rebuilt when the map's own tiles move (a treadmill shift or a new map) or the player enters another chunk.
 	const Key key{ f.x0, f.x1, f.y0, f.y1,
-		FloorTo(int(std::floor((camera->X() - f.offX) / TILE)), CHUNK), FloorTo(int(std::floor((camera->Y() - f.offY) / TILE)), CHUNK) };
+		FloorTo(int(std::floor((camera->X() - f.offX) / TILE)), CHUNK), FloorTo(int(std::floor((camera->Y() - f.offY) / TILE)), CHUNK),
+		f.mx0, f.mx1, f.my0, f.my1 };
 	const bool winter = DDTownCache::IsWinter();
-	if (winter != builtWinter) { pixelFlats.clear(); builtWinter = winter; flatsIncomplete = true; }	// the season picks the nature archive
+	if (winter != builtWinter) { pixelFlats.clear(); builtWinter = winter; flatsIncomplete = true; haveBuilt = false; }	// the season picks the ground and nature archives
 	// One heavy step per frame at most: the terrain when the key changes, else laying out one missing pixel's flats
 	// (nearest first), else the flats. Until the flats are built again the previous ones stay, in their own world place.
 	const uint64_t ddLoadTime = DD_LoadTimingStart();	// log-only, +dd_loadtiming
@@ -388,11 +425,18 @@ void DDHorizon_Draw(HWDrawInfo *di, FRenderState &state)
 		state.SetSoftLightLevel(255);
 		state.SetColor(light, light, light, 1.f);
 	}
-	else if (camera->Sector)	// the overworld: lit like the window's floor, the player's sector, including Doom's distance fade
-	{
+	// The overworld: lit from the player's sector, including Doom's distance fade.
+	const bool sectorLit = !DFMesh_HideCollider(level) && camera->Sector;
+	auto sectorLight = [&]() {
 		const int lightlevel = camera->Sector->lightlevel;
 		SetColor(state, level, di->lightmode, lightlevel, 0, di->isFullbrightScene(), camera->Sector->Colormap, 1.f);
 		SetFog(state, level, di->lightmode, lightlevel, 0, di->isFullbrightScene(), &camera->Sector->Colormap, false);
+	};
+	if (sectorLit)
+	{
+		sectorLight();
+		// The ground takes Daggerfall's flat daylight, as the window's floors do (HWFlat::DrawFlat).
+		if (!di->isFullbrightScene()) DD_ExteriorGroundLight(state, di->lightmode, getExtraLight(), camera->Sector->Colormap, 1.f);
 	}
 	state.SetObjectColor(0xffffffff);
 	state.SetAddColor(0);
@@ -404,8 +448,13 @@ void DDHorizon_Draw(HWDrawInfo *di, FRenderState &state)
 	state.mModelMatrix.loadIdentity();
 	state.mModelMatrix.translate(float(anchorX * TILE + f.offX), float(f.offZ), float(anchorY * TILE + f.offY));
 	state.EnableModelMatrix(true);
-	state.SetMaterial(TexMan.GetGameTexture(ground, true), UF_Skin, 0, CLAMP_NONE, NO_TRANSLATION, -1);
-	state.Draw(DT_Triangles, 0, vertexCount);
+	for (const Batch &b : groundBatches)
+	{
+		FGameTexture *tex = b.texture < 0 ? TexMan.GetGameTexture(ground, true) : TexMan.GameByIndex(b.texture);
+		state.SetMaterial(tex, UF_Skin, 0, CLAMP_NONE, NO_TRANSLATION, -1);
+		state.Draw(DT_Triangles, b.first, b.count);
+	}
+	if (sectorLit) sectorLight();	// the distant flats keep the sector's light
 	if (flatBufferOwner == screen && (flatBuffer || !nearFlats.empty()))	// the distant nature flats, alpha tested like sprites
 	{
 		state.mModelMatrix.loadIdentity();
@@ -414,7 +463,7 @@ void DDHorizon_Draw(HWDrawInfo *di, FRenderState &state)
 		if (flatBuffer)
 		{
 			state.SetVertexBuffer(flatBuffer->vertexBuffer(), 0, 0);
-			for (const FlatBatch &b : flatBatches)
+			for (const Batch &b : flatBatches)
 			{
 				state.SetMaterial(TexMan.GameByIndex(b.texture), UF_Skin, 0, CLAMP_XY, NO_TRANSLATION, -1);
 				state.Draw(DT_Triangles, b.first, b.count);
@@ -426,7 +475,7 @@ void DDHorizon_Draw(HWDrawInfo *di, FRenderState &state)
 		if (nearBuffer)
 		{
 			state.SetVertexBuffer(nearBuffer->vertexBuffer(), 0, 0);
-			for (const FlatBatch &b : nearBatches)
+			for (const Batch &b : nearBatches)
 			{
 				state.SetMaterial(TexMan.GameByIndex(b.texture), UF_Skin, 0, CLAMP_XY, NO_TRANSLATION, -1);
 				state.Draw(DT_Triangles, b.first, b.count);

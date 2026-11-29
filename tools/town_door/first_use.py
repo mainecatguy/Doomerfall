@@ -161,6 +161,6 @@ if proc.poll() is None:
     proc.wait()
 print("stopped:", reason)
 for line in log.splitlines():
-    if line.startswith(("FU", "DDTCONV", "DDTRANSITION")) or "Opening" in line or "will not open" in line or any(k in line for k in FATAL):
+    if line.startswith(("FU", "DDTCONV", "DDTRANSITION", "DDTM door:")) or "will not open" in line or any(k in line for k in FATAL):
         print(line[:150])
 sys.exit(0 if re.search(r"FUDONE entered", log) else 1)

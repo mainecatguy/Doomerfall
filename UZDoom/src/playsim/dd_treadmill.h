@@ -20,9 +20,14 @@ void DDTreadmill_Tick(FLevelLocals *Level);
 bool DDTreadmill_MeshOffset(double &x, double &y, double &z);
 // [Doomerfall] Distant terrain view. Doom x = globalTileX * 192 + offX (y likewise), Doom z = height + offZ.
 // [x0, x1) x [y0, y1) are the global tiles the running map draws itself. False off Daggerfall exteriors.
-struct DDHorizonFrame { double offX, offY, offZ; int x0, x1, y0, y1; };
+// [mx0, mx1) x [my0, my1) are the tiles a distant town's mesh draws the ground of, empty when none is drawn.
+struct DDHorizonFrame { double offX, offY, offZ; int x0, x1, y0, y1; int mx0 = 0, mx1 = 0, my0 = 0, my1 = 0; };
 bool DDTreadmill_HorizonFrame(DDHorizonFrame &f);
 float DDTreadmill_HorizonHeight(int gx, int gy);	// Doom height in the overworld's frame at a global tile vertex.
+bool DDTreadmill_HorizonWater(float height);	// The height (as above) is at ocean level.
+// The ground texture of a global tile's map pixel in its climate and the current season: water, or the grass record
+// (snow in winter). -1 when the texture is missing.
+int DDTreadmill_HorizonGround(int gx, int gy, bool water);
 // Distant nature flats (dd_nature.cpp's layout) of one map pixel as render data: tile corner, Doom units below the
 // ground, texture index and sprite scale. Appends nothing when nature is off or its data is missing.
 struct DDHorizonFlat { int gx, gy; float sink; int texture; float sx, sy; };

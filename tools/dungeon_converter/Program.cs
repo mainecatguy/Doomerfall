@@ -311,7 +311,7 @@ static partial class Program
                         var at = ToDoom(new V3(obj.XPos, -obj.YPos, obj.ZPos) + offset);
                         ulong placement = EnemyRoster.Hash(currentMapId, dungeonBlock.BlockName, dungeonBlock.X, dungeonBlock.Z,
                             obj.XPos, obj.YPos, obj.ZPos, f.TextureRecord, f.FactionOrMobileId);
-                        enemyPlacements.Add(new EnemyPlacement(at.X, at.Y, at.Z, placement, f.TextureRecord, f.FactionOrMobileId));
+                        enemyPlacements.Add(new EnemyPlacement(at.X, at.Y, at.Z, placement, EnemyRoster.MarkerRecord(f.TextureRecord, f.Action, f.Flags), f.FactionOrMobileId));
                     }
                     // Treasure (random treasure 199:19 and fixed treasure flats) marks where bosses guard loot.
                     if (obj.Type == DFBlock.RdbResourceTypes.Flat
@@ -1005,7 +1005,7 @@ static partial class Program
                 if (!tagBySignature.TryGetValue(signature, out int tag)) tagBySignature[signature] = tag = nextTag++;
                 sectorTag[s] = tag;
             }
-            sectorText.Append($"sector {{ heightfloor = {spans[0].F}; heightceiling = {spans[^1].C}; texturefloor = \"FLOOR0_1\"; textureceiling = \"CEIL3_5\"; lightlevel = 176;{(sectorTag[s] > 0 ? $" id = {sectorTag[s]};" : "")}{PlaneText(spans[0].FP, false)}{PlaneText(spans[^1].CP, true)} }}\n");
+            sectorText.Append($"sector {{ heightfloor = {spans[0].F}; heightceiling = {spans[^1].C}; texturefloor = \"FLOOR0_1\"; textureceiling = \"{(SkyCeiling == spans[^1].C ? "F_SKY1" : "CEIL3_5")}\"; lightlevel = 176;{(sectorTag[s] > 0 ? $" id = {sectorTag[s]};" : "")}{PlaneText(spans[0].FP, false)}{PlaneText(spans[^1].CP, true)} }}\n");
         }
 
         int doorControlBase = nextTag + 1000;

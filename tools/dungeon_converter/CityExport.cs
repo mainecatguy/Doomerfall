@@ -77,6 +77,7 @@ static partial class Program
             if (args.Contains("--interior-door-census")) return InteriorDoorCensus(groupId, arena2); // InteriorDoorCensus.cs
             if (args.Contains("--find-group")) return FindGroups(Arg("--find-group", ""), arena2);
             Collision.LegacyVoid = args.Contains("--legacy-void");
+            if (groupId >= SpaceBase && args.Contains("--fidelity")) { fidelityDir = outDir; fidelityCache = Arg("--fidelity-cache", null); smoothDungeon = args.Contains("--interior-smooth"); } // test only
             if (groupId >= SpaceBase) return RunInterior(groupId, ddtPath, outDir, arena2);
             if (groupId >= 0) mapName = RuntimeMapName(groupId);
             if ((cityName == null && groupId < 0) || outDir == null) { Console.Error.WriteLine("usage: --city <name> [--region <name>] --out <dir>, or --group <id> --ddt <file> --out <work dir>"); return 2; }
@@ -194,6 +195,7 @@ static partial class Program
             Console.WriteLine(report);
             if (args.Contains("--fidelity")) { File.WriteAllText(Path.Combine(outDir, slug + ".tops.txt"), Collision.TopSamples(rasters, 300)); File.WriteAllText(Path.Combine(outDir, slug + ".doors.txt"), string.Join("\n", scene.DoorLines) + "\n"); }
             if (args.Contains("--fidelity")) ExteriorMetric(wad, slug, outDir, Arg("--fidelity-cache", null), scene, bx0, bx1, by0, by1, map.StartX, map.StartY);
+            if (args.Contains("--span-exterior")) SpanExterior(args, scene, outDir, slug, bx0, bx1, by0, by1, map.StartX, map.StartY); // research only: SpanExterior.cs
             if (ddtPath != null) return 0; // A missing prop is reported above and does not stop the player from entering.
             return scene.BadTextures == 0 && scene.Missing == 0 && heightsPass ? 0 : 1;
         }
