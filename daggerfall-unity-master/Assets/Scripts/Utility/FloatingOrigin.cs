@@ -139,6 +139,13 @@ namespace DaggerfallWorkshop.Utility
 
         #region Public Methods
 
+        // Doomerfall: applies a pending shift now. FixedUpdate does not run while the game is paused, and a shift that
+        // lands after a door transition moves the world under the exit position the transition saved.
+        public void DoomerfallApplyPending()
+        {
+            FixedUpdate();
+        }
+
         public void ChangeTargetPlayer(GameObject newPlayer)
         {
             if (!newPlayer)
