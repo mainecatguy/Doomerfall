@@ -34,6 +34,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         const float MismatchSeconds = 3f;
         bool placed, mismatchReported;
         float mismatchFor;
+        int enteredTarget, enteredKey, enteredMap; // The building last entered for one of Doom's doors.
 
         // True until Daggerfall has reached the place Doom last reported, or has given up on it.
         internal bool Pending { get { return pending; } }
@@ -186,6 +187,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return true;
             }
 
+            enteredTarget = target;
+            enteredKey = bestDoor.buildingKey;
+            enteredMap = gps.CurrentLocation.MapTableData.MapId;
             gps.DiscoverBuilding(bestDoor.buildingKey);
             PlayerGPS.DiscoveredBuilding building;
             if (!gps.GetDiscoveredBuilding(bestDoor.buildingKey, out building))
@@ -237,18 +241,21 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 (Time.unscaledTime - startedAt) * 1000f, game.PlayerGPS.WorldX, game.PlayerGPS.WorldZ, game.PlayerEntity.CurrentHealth, enter.IsPlayerSubmerged));
         }
 
-        // Each frame of a game. Doom indoors and Daggerfall somewhere else for a few seconds means quests, loot, monsters
+        // Each frame of a game. Doom in one place and Daggerfall somewhere else for a few seconds means quests, loot, monsters
         // and saves would go to the wrong place, so it is reported once, to the log and to the player.
         internal void Watch(GameManager game, ref DfbUzState peer, bool travelling)
         {
             PlayerEnterExit enter = game.PlayerEnterExit;
             bool indoors = peer.worldContext == Dfb.WORLD_INTERIOR || peer.worldContext == Dfb.WORLD_DUNGEON;
             // Doom's state lags its door events: after an exit it still says indoors while it loads the town.
-            if (pending || travelling || enter.IsRespawning || !indoors || peer.spaceValid == 0 || want != peer.worldContext || target != peer.spaceTarget)
+            if (pending || travelling || enter.IsRespawning || want != peer.worldContext || (indoors && (peer.spaceValid == 0 || target != peer.spaceTarget)) ||
+                (!indoors && peer.worldContext != Dfb.WORLD_EXTERIOR))
                 return;
             PlayerGPS gps = game.PlayerGPS;
             int mapId = gps.HasCurrentLocation ? gps.CurrentLocation.MapTableData.MapId : 0;
-            if (Actual(enter) == peer.worldContext && (peer.worldContext != Dfb.WORLD_DUNGEON || mapId == peer.spaceTarget))
+            bool otherBuilding = peer.worldContext == Dfb.WORLD_INTERIOR && enteredTarget == target &&
+                (enter.BuildingDiscoveryData.buildingKey != enteredKey || mapId != enteredMap);
+            if (Actual(enter) == peer.worldContext && !otherBuilding && (peer.worldContext != Dfb.WORLD_DUNGEON || mapId == peer.spaceTarget))
             {
                 mismatchFor = 0;
                 mismatchReported = false;
