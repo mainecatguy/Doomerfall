@@ -1,5 +1,6 @@
 """Paired check that a normal launch (dd_debugmessages off) shows no technical line on screen or in the console.
 
+  quiet_console.py e1m1         DOOM.WAD E1M1, stock and with the DRLA set.
   quiet_console.py stage        review\\quietconsole-20261128 from review\\batch19-stage plus this branch's builds.
   quiet_run.py --timeout 200 -- python quiet_console.py newgame     New Game, arrive in the dungeon, save, load.
   quiet_run.py --timeout 200 -- python quiet_console.py town        A building, a dungeon, fast travel, save, load.
@@ -17,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -51,6 +53,18 @@ def stage():
     shutil.copy2(BUILD / "bridge-quiet" / "Release" / "doomerfall_bridge.dll",
                  REVIEW / "dfu" / "DaggerfallUnity_Data" / "Plugins" / "x86_64" / "doomerfall_bridge.dll")
     subprocess.check_call([sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py"), str(REVIEW / "doomerfall.pk3")])
+    # The converter copies door_objects.zs into these packages verbatim; apply its two warning fixes to the copies.
+    fixes = ((b"i < text.Length(); i++", b"i < int(text.Length()); i++"), (b"(n >> 2) < f[1].Length()", b"(n >> 2) < int(f[1].Length())"))
+    for name in ("ddruntime.pk3", "privateershold_doors.pk3"):
+        path, made = REVIEW / "data" / name, REVIEW / "data" / (name + ".new")
+        with zipfile.ZipFile(path) as zin, zipfile.ZipFile(made, "w", zipfile.ZIP_DEFLATED) as zout:
+            for info in zin.infolist():
+                data = zin.read(info)
+                if info.filename.lower().endswith((".zs", ".zsc", ".txt")):
+                    for old, new in fixes:
+                        data = data.replace(old, new)
+                zout.writestr(info, data)
+        made.replace(path)
     lines = (SOURCE / "play.bat").read_text(encoding="utf-8").splitlines()
     rest = [l for l in lines if not l.startswith(("@echo off", "rem"))]
     for name, extra in (("play.bat", ""), ("play-debug.bat", " --uzdoom-arg +dd_debugmessages --uzdoom-arg 1")):
@@ -133,9 +147,23 @@ class Session:
     def con(self, command):
         self.ask("con " + command)
 
-    def step(self, label, settle=2.0):
+    def dismiss(self, label):
+        """A Daggerfall message box pauses Doom; picture it, then close it as a player would."""
+        import run_new_game as ng
+        for attempt in range(4):
+            uz = read(self.uz_log)
+            if uz.rfind("Daggerfall opened menu") <= uz.rfind("ui: closed"):
+                return
+            if not attempt:
+                self.con(f'screenshot "{(self.run / (label + "-box.png")).as_posix()}"')
+                time.sleep(0.5)
+            ng.key(ng.doom_window(self.launcher), (0x0D, 0x4E, 0x1B, 0x1B)[attempt])
+            time.sleep(1.0)
+
+    def step(self, label, settle=2.0, pages=0):
         """Screen picture (with any notify lines), then the open console, then clear it for the next step."""
         time.sleep(settle)
+        self.dismiss(label)
         screen, console = self.run / f"{label}-screen.png", self.run / f"{label}-console.png"
         self.con(f'screenshot "{screen.as_posix()}"')
         time.sleep(0.5)
@@ -143,6 +171,12 @@ class Session:
         time.sleep(1.0)
         self.con(f'screenshot "{console.as_posix()}"')
         time.sleep(0.5)
+        for page in range(pages):  # Page Up through older lines: the whole history since startup.
+            import run_new_game as ng
+            for _ in range(5):
+                ng.key(ng.doom_window(self.launcher), 0x21)
+            self.con(f'screenshot "{(self.run / f"{label}-console-up{page + 1}.png").as_posix()}"')
+            time.sleep(0.5)
         self.con("toggleconsole")
         time.sleep(0.8)
         self.con("clear")
@@ -165,6 +199,23 @@ class Session:
         print("log:", len(log.splitlines()), "lines,", len(diag), "diagnostic; kinds",
               " ".join(sorted({DIAG.match(l).group(1).strip() for l in diag})))
         print("fatal:", [l for l in log.splitlines() if any(k in l for k in FATAL)][:3])
+
+
+def e1m1():
+    """DOOM.WAD E1M1 with no bridge, stock and with the DRLA set. Each runs under quiet_run.py itself."""
+    run = REVIEW / "run-checks" / "e1m1"
+    run.mkdir(parents=True, exist_ok=True)
+    for name, extra in (("stock", []), ("drla", ["-file", *map(str, MODS), str(REVIEW / "dfitems.pk3"), str(REVIEW / "doomerfall.pk3")])):
+        shot, log = run / f"{name}.png", run / f"log-{name}.txt"
+        shot.unlink(missing_ok=True)
+        log.unlink(missing_ok=True)
+        out = subprocess.run([sys.executable, r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py", "--timeout", "45", "--cwd", str(run), "--",
+                              str(REVIEW / "uzdoom" / "uzdoom.exe"), "-config", str(run / f"{name}.ini"), "-iwad", str(GAME / "wads" / "DOOM.WAD"), *extra,
+                              "+logfile", name, "+vid_fullscreen", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1",
+                              "+vid_lowerinbackground", "0", "+map", "E1M1", f'+wait 140; screenshot "{shot.as_posix()}"; wait 5; quit'],
+                             capture_output=True)
+        text = read(log)
+        print(name, "exit", out.returncode, "screenshot", shot.exists(), "E1M1 banner", "E1M1 - " in text, "fatal", [l for l in text.splitlines() if any(k in l for k in FATAL)][:3])
 
 
 def newgame(debug):
@@ -191,7 +242,7 @@ def newgame(debug):
         if "both games running" not in read(s.uz_log):
             print("New Game did not finish; last window", last)
             return
-        s.step("arrived", 3.0)
+        s.step("arrived", 3.0, pages=12)
         s.saved_and_loaded()
     finally:
         s.close()
@@ -200,12 +251,16 @@ def newgame(debug):
 
 def town(debug):
     import qa
-    s = Session("town", debug, ["+map", "DDT07154"], ["-dfsynctest", DAGGER])
+    s = Session("travel" if "travelonly" in sys.argv else "town", debug, ["+map", "DDT07154"], ["-dfsynctest", DAGGER])
     try:
         if not s.wait(lambda: s.ask("pos", 2).get("df_phase") == 3, 60, "sync phase 3"):
             return
         s.con("god")
         s.step("town", 3.0)
+        if "travelonly" in sys.argv:
+            travel(s)
+            s.saved_and_loaded()
+            return
         rows = [r.split() for r in qa.lumps(REVIEW / "data" / "cache" / "T07154.ddt")["DDDOORS"].decode().splitlines() if r.strip()]
         home = s.ask("pos")
         doors = [list(map(float, r[3:8])) for r in rows if r[0] == "0"]
@@ -218,22 +273,28 @@ def town(debug):
         def use_door(seconds):
             before = s.ask("pos").get("map")
             s.con("dd_tm_use 1")
-            return s.wait(lambda: s.ask("pos", 2).get("map") not in (None, before), seconds, "map change")
+            changed = s.wait(lambda: s.ask("pos", 2).get("map") not in (None, before), seconds, "map change")
+            time.sleep(2.0)
+            s.dismiss("door")
+            return changed
+
+        def turn_around():  # The way out is behind the player on arrival.
+            inside = s.ask("pos")
+            if "x" in inside:
+                s.ask(f"teleport {inside['x']:.1f} {inside['y']:.1f} nan {(inside['angle'] + 180) % 360:.1f}")
 
         for door in doors[:6]:  # A shut shop or house refuses; try the next.
             at_door(door)
             if use_door(12):
                 break
         s.step("building", 4.0)
-        inside = s.ask("pos")
-        s.ask(f"teleport {inside['x']:.1f} {inside['y']:.1f} nan {(inside['angle'] + 180) % 360:.1f}")
+        turn_around()
         use_door(20)
         s.step("building-exit", 3.0)
         at_door(next(list(map(float, r[3:8])) for r in rows if r[0] == "1"))
         use_door(40)
         s.step("dungeon", 4.0)
-        inside = s.ask("pos")
-        s.ask(f"teleport {inside['x']:.1f} {inside['y']:.1f} nan {(inside['angle'] + 180) % 360:.1f}")
+        turn_around()
         use_door(30)
         s.step("dungeon-exit", 3.0)
         travel(s)
@@ -259,14 +320,15 @@ def travel(s, row=2):
     time.sleep(0.7)
     ng.key(hwnd, 0x4C)  # The location list.
     time.sleep(0.6)
+    mark = len(read(s.df_log))
     ng.click(hwnd, 100, 64 + row * 6, 2)
-    if s.wait(lambda: "top window is DaggerfallMessageBox" in read(s.df_log), 5, "confirm box"):
+    if s.wait(lambda: "top window is DaggerfallMessageBox" in read(s.df_log)[mark:], 5, "confirm box"):
         time.sleep(0.3)
         ng.key(hwnd, 0x59)
-    if s.wait(lambda: "top window is DaggerfallTravelPopUp" in read(s.df_log), 8, "travel popup"):
+    if s.wait(lambda: "top window is DaggerfallTravelPopUp" in read(s.df_log)[mark:], 8, "travel popup"):
         time.sleep(0.4)
         ng.key(hwnd, 0x42)  # Begin.
-    s.wait(lambda: "travel: Doom reached" in read(s.df_log), 30, "arrival")
+    s.wait(lambda: "travel: Doom reached" in read(s.df_log)[mark:], 40, "arrival")
     s.step("travel", 4.0)
 
 
@@ -275,6 +337,8 @@ if __name__ == "__main__":
     debug = "debug" in sys.argv[2:]
     if mode == "stage":
         stage()
+    elif mode == "e1m1":
+        e1m1()
     elif mode in ("newgame", "town"):
         {"newgame": newgame, "town": town}[mode](debug)
     else:

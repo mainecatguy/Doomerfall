@@ -349,7 +349,7 @@ class DFDoorHandler : EventHandler
 		String text = DFDungeonData.Read("DFDOORS");
 		if (!text.Length()) return 0;
 		int h = -2128831035;	// FNV-1a
-		for (int i = 0; i < text.Length(); i++) h = (h ^ text.ByteAt(i)) * 16777619;
+		for (int i = 0; i < int(text.Length()); i++) h = (h ^ text.ByteAt(i)) * 16777619;
 		return h | 1;
 	}
 
@@ -386,7 +386,7 @@ class DFDoorHandler : EventHandler
 		{
 			if (same)
 			{
-				bool want = (n >> 2) < f[1].Length() && (f[1].Mid(n >> 2, 1).ToInt(16) >> (n & 3)) & 1;
+				bool want = (n >> 2) < int(f[1].Length()) && (f[1].Mid(n >> 2, 1).ToInt(16) >> (n & 3)) & 1;
 				d.moving = 0; d.stalled = false; d.swung = want ? d.SWING : 0;
 				d.Place(false); d.SetSightOpen(want); d.UpdateBlocking();
 				if (want) open++;
