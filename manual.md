@@ -559,9 +559,17 @@ Shops that sell Doom guns sometimes have one, and a few shops (tinkerers) see th
 dungeons a pack sometimes lies beside a gun a monster dropped. The same shop day and the same kill give the same pack
 in every game.
 
-To fit one, Use it in the inventory (it is listed with weapons): it goes to your combat inventory. Then use it there
-twice with the gun you want to mod in your hands: the first use asks, the second fits it. The gun keeps the mod. Info
-on a pack shows whether it is rare.
+To fit one, hold the gun you want to mod and press the pack's hotkey, or Use it in the inventory (it is listed with
+weapons; the inventory closes). It is fitted at once, with no second press, and the gun keeps the mod. If it cannot be
+fitted (you have no gun in your hands, the gun can take no more mods, or that gun cannot take that pack), a message
+says why and the pack stays in your inventory. Some combinations of mods let you assemble a different weapon, and the
+game then asks: Fire confirms, AltFire declines.
+
+The Onyx pack is for armor, not guns: it makes the Doom armor you are wearing indestructible. Doom armor cannot be worn
+yet, so for now it can only be kept or sold. Info on a pack shows whether it is rare.
+
+A pack you already had waiting in your combat inventory from an earlier version still works there: use it twice (the
+first use asks, the second fits it).
 
 ## Light and darkness
 

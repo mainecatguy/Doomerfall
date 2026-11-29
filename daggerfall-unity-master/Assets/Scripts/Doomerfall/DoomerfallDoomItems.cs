@@ -445,7 +445,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             instance.pendingUses[request] = item.UID;
             instance.Send(Dfb.KIND_DOOM_ITEM_USE, request, 0, item.DoomClass);
             instance.bridge.LogLine(string.Format("doomitems: use {0} \"{1}\" sent to Doom", request, item.DoomClass));
-            if (instance.testFolder == null)
+            if (DoomerfallWeaponMods.Is(item.DoomClass))
+            {
+                // Doom fits a mod pack to the gun in hand at once and says how it went. It is paused behind a Daggerfall
+                // window, so the inventory closes to let it happen now (card modpackuse 01).
+                DaggerfallInventoryWindow window = DaggerfallUI.UIManager.TopWindow as DaggerfallInventoryWindow;
+                if (window != null)
+                    window.CloseWindow();
+            }
+            else if (instance.testFolder == null)
                 DaggerfallUI.MessageBox("You ready the " + item.ItemName + ".");
             return true;
         }
