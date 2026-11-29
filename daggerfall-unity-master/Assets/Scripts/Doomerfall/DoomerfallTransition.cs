@@ -144,6 +144,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (want == Dfb.WORLD_DUNGEON && gps.CurrentLocation.MapTableData.MapId != target)
                 return true;
 
+            // Daggerfall is often paused here (Doom is loading); the exit saved by the transition needs the world in place.
+            game.FloatingOrigin.DoomerfallApplyPending();
+
             DoorTypes type = want == Dfb.WORLD_DUNGEON ? DoorTypes.DungeonEntrance : DoorTypes.Building;
             Vector3 player = gps.transform.position;
             DaggerfallStaticDoors bestOwner = null;
@@ -240,7 +243,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             PlayerEnterExit enter = game.PlayerEnterExit;
             bool indoors = peer.worldContext == Dfb.WORLD_INTERIOR || peer.worldContext == Dfb.WORLD_DUNGEON;
-            if (pending || travelling || enter.IsRespawning || !indoors || peer.spaceValid == 0)
+            // Doom's state lags its door events: after an exit it still says indoors while it loads the town.
+            if (pending || travelling || enter.IsRespawning || !indoors || peer.spaceValid == 0 || want != peer.worldContext || target != peer.spaceTarget)
                 return;
             PlayerGPS gps = game.PlayerGPS;
             int mapId = gps.HasCurrentLocation ? gps.CurrentLocation.MapTableData.MapId : 0;
