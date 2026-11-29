@@ -492,6 +492,16 @@ namespace
 		return tiles.data();
 	}
 
+	// Record 0..55 of a ground archive, from the generated locations' textures. Invalid when there is none.
+	FTextureID GroundRecord(int archive, int record)
+	{
+		const int key = archive * 64 + record;
+		auto id = groundTextures.find(key);
+		if (id == groundTextures.end())
+			id = groundTextures.emplace(key, FlatTexture(FStringf("dfmesh/a%03dr%02d.png", archive, record).GetChars())).first;
+		return id->second;
+	}
+
 	// The floor texture and its rotation for global tile gx, gy. The flat's 192-unit repeat matches the tile grid, and
 	// Daggerfall Unity's rotate and flip are quarter turns of the tile image.
 	FTextureID GroundAt(int gx, int gy, DAngle &angle)
@@ -500,14 +510,11 @@ namespace
 		DDNature_Load();	// the climates; without DDNATURE every pixel is woodland, as for the nature flats
 		const int px = std::clamp(gx / PIXEL_TILES, 0, WORLD_W - 1), north = std::clamp(gy / PIXEL_TILES, 0, WORLD_H - 1);
 		const uint8_t tile = TilesOf(px, north)[std::clamp(gx - px * PIXEL_TILES, 0, PIXEL_TILES - 1) + std::clamp(gy - north * PIXEL_TILES, 0, PIXEL_TILES - 1) * PIXEL_TILES];
-		const int key = DDNature_GroundArchive(px, north, groundWinter) * 64 + (tile & 63);
-		auto id = groundTextures.find(key);
-		if (id == groundTextures.end())
-			id = groundTextures.emplace(key, FlatTexture(FStringf("dfmesh/a%03dr%02d.png", key / 64, key % 64).GetChars())).first;
-		if (!id->second.isValid()) return baseFloor;
+		const FTextureID ground = GroundRecord(DDNature_GroundArchive(px, north, groundWinter), tile & 63);
+		if (!ground.isValid()) return baseFloor;
 		static const double turns[4] = { 0, 270, 180, 90 };	// none, rotate, flip, both (CityExport.AddTerrain's UVs)
 		angle = DAngle::fromDeg(turns[tile >> 6]);
-		return id->second;
+		return ground;
 	}
 
 	void RewriteGrid()
@@ -3109,6 +3116,14 @@ bool DDTreadmill_HorizonFrame(DDHorizonFrame &f)
 		f.offY = -originY * double(SPACING) - HALF;
 		f.offZ = 0;
 		f.x0 = originX; f.x1 = originX + CELLS; f.y0 = originY; f.y1 = originY + CELLS;
+		// A distant town's mesh reaches past the window: the ring leaves that ground to it.
+		const uint8_t *mesh;
+		size_t size;
+		int key;
+		if (const Town *lod = LodTown(); lod && (!runtimeTowns || DDTreadmill_LodMesh(mesh, size, key)))
+		{
+			f.mx0 = lod->visual.x0; f.mx1 = lod->visual.x1; f.my0 = lod->visual.y0; f.my1 = lod->visual.y1;
+		}
 	}
 	else if (townActive && currentTown >= 0 && !towns[currentTown].space && LoadWorld())
 	{
@@ -3126,6 +3141,20 @@ bool DDTreadmill_HorizonFrame(DDHorizonFrame &f)
 float DDTreadmill_HorizonHeight(int gx, int gy)
 {
 	return SampleVertex(std::clamp(gx, 0, WORLD_W * PIXEL_TILES), std::clamp(gy, 0, WORLD_H * PIXEL_TILES));
+}
+
+bool DDTreadmill_HorizonWater(float height)
+{
+	return height <= OCEAN * UNITS_PER_SAMPLE * DOOM_PER_DF - Z_BASE + 0.5;
+}
+
+int DDTreadmill_HorizonGround(int gx, int gy, bool water)
+{
+	DDNature_Load();	// the climates, as GroundAt
+	const int px = std::clamp(gx / PIXEL_TILES, 0, WORLD_W - 1), north = std::clamp(gy / PIXEL_TILES, 0, WORLD_H - 1);
+	// Daggerfall Unity's ground records: 0 water, 2 grass (snow in a winter set).
+	const FTextureID id = GroundRecord(DDNature_GroundArchive(px, north, DDTownCache::IsWinter()), water ? 0 : 2);
+	return id.isValid() ? id.GetIndex() : -1;
 }
 
 void DDTreadmill_HorizonFlats(int px, int north, std::vector<DDHorizonFlat> &out)

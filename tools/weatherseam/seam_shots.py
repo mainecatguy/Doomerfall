@@ -10,6 +10,7 @@ west of the City of Daggerfall, the nature-flats demo's spot), then stands froze
   high      raised 1500 units, pitched down toward the town: the whole seam
   west      level, away from the town: open ground into the distance (distance darkening)
   down      raised 2500 units, straight down: dirt, grass and stone transitions join up if tile rotations are right
+--ring replaces them with north, east, south and west from above the trees; --map DDT07154 takes them on a town's map.
 Each case is a set of hand-fed Daggerfall lines (+dd_sky): winter noon clear, winter snow, winter night, summer noon.
 Screenshots: OUT/<case>/<view>.png, log OUT/<case>/log-ws.txt. Game-derived output: keep OUT outside the repository.
 """
@@ -37,7 +38,9 @@ CASES = {
 }
 VIEWS = [("east", 0, 0, 0), ("eastdown", 0, 35, 0), ("high", 0, 25, 1500), ("west", 180, 0, 0),
          ("down", 0, 90, 2500)]  # name, angle, pitch, raise; down: straight down, tile transitions (north is up)
-LIT = ("lit", 180, 40, 128)  # --lights: pitched down at the ground ahead, where a dynamic light is attached
+# --ring: four level-ish looks from above the trees, to judge the distant terrain view (hw_ddhorizon.cpp).
+RING_VIEWS = [("north", 90, 8, 1500), ("east", 0, 8, 1500), ("south", 270, 8, 1500), ("west", 180, 8, 1500)]
+LIT = ("lit",180, 40, 128)  # --lights: pitched down at the ground ahead, where a dynamic light is attached
 
 HARNESS = r'''version "4.10"
 class WSHarness : EventHandler
@@ -121,7 +124,8 @@ def run_case(args, name, lines):
             shot = os.path.join(out, view + ".png").replace("\\", "/")
             f.write(f'alias wsstep{n} "netevent ws_view {i}; wait 30; screenshot \\"{shot}\\"; wait 5; wsstep{n + 1}"\n')
         f.write(f'alias wsstep{len(steps)} "quit"\n')
-        f.write(f'wait 70; dd_tm_warp "{args.spot}"; wait {args.settle}; wsstep0\n')
+        warp = f'dd_tm_warp "{args.spot}"; ' if args.spot and args.map == "DDOVER01" else ""
+        f.write(f'wait 70; {warp}wait {args.settle}; wsstep0\n')
     with open(os.path.join(out, "ws.ini"), "w", newline="\n") as f:
         f.write("[GlobalSettings]\nqueryiwad=false\nvid_fullscreen=false\nwin_maximized=false\nvid_defwidth=960\nvid_defheight=540\n"
                 "win_w=960\nwin_h=540\nvid_scalefactor=1\n")
@@ -139,7 +143,7 @@ def run_case(args, name, lines):
                "+vid_fullscreen", "0", "+vid_scalemode", "5", "+vid_scale_customwidth", "960", "+vid_scale_customheight", "540",
                "+screenblocks", "12", "+crosshair", "0", "+screenshot_type", "png", "+show_messages", "0",
                "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+wipetype", "0",
-               "+logfile", "log-ws.txt", *sky, "+map", "DDOVER01", "+exec", "ws.cfg"]
+               "+logfile", "log-ws.txt", *sky, "+map", args.map, "+exec", "ws.cfg"]
     proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=open(os.path.join(out, "ws.stdout"), "w"), stderr=subprocess.STDOUT)
     end, reason, text = time.time() + args.timeout + 5, "timeout", ""
     while time.time() < end:
@@ -157,7 +161,7 @@ def run_case(args, name, lines):
         proc.wait()
     print(f"== {name}: {reason}")
     for line in text.splitlines():
-        if line.startswith(("DDWEATHER exterior", "DDTM season", "DDTLOD", "DDTCACHE season")) or any(k in line for k in FATAL):
+        if line.startswith(("DDWEATHER exterior", "DDHORIZON built ", "DDHORIZON ground", "DDTOWN season", "DDTM season", "DDTLOD", "DDTCACHE season")) or any(k in line for k in FATAL):
             print("  " + line[:220])
     return reason == "exited"
 
@@ -178,7 +182,11 @@ def main():
     ap.add_argument("--lights", action="store_true", help="after the views: a dynamic light on the ground, then light-amp")
     ap.add_argument("--flip-wait", type=int, default=10, help="tics after --flip before the views (a town in view reloads in the new season)")
     ap.add_argument("--flip", help="a sky line sent after the views (another season), then the views again")
+    ap.add_argument("--map", default="DDOVER01", help="or a generated town map such as DDT07154 (no warp there)")
+    ap.add_argument("--ring", action="store_true", help="the four distant views instead of the seam views")
     args = ap.parse_args()
+    if args.ring:
+        VIEWS[:] = RING_VIEWS
     args.cache = args.cache or os.path.join(args.out, "cache")
     os.makedirs(args.cache, exist_ok=True)
     ok = True
