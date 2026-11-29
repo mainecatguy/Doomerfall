@@ -1431,8 +1431,9 @@ void FLevelLocals::DoLoadLevel(const FString &nextmapname, int position, bool au
 	{
 		FString mapname = nextmapname;
 		mapname.ToUpper();
-		// [Doomerfall] A generated Daggerfall area's banner names an internal map, so it is a diagnostic there.
-		const PrintFlag bannerLevel = DD_OnDaggerfallMap(this) ? PrintFlag(DD_DebugLevel() | PRINT_NONOTIFY) : PRINT_NONOTIFY;
+		// [Doomerfall] A generated DD... area's banner names an internal map, so it is a diagnostic there. Privateer's Hold
+		// (MAP01) has a readable name and keeps the stock banner.
+		const PrintFlag bannerLevel = mapname.IndexOf("DD") == 0 && DD_OnDaggerfallMap(this) ? PrintFlag(DD_DebugLevel() | PRINT_NONOTIFY) : PRINT_NONOTIFY;
 		Printf(bannerLevel, "\n" TEXTCOLOR_NORMAL "%s\n\n" TEXTCOLOR_BOLD "%s - %s\n\n", console_bar, mapname.GetChars(), LevelName.GetChars());
 	}
 

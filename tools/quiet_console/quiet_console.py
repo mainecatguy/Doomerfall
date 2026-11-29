@@ -43,9 +43,11 @@ rem The diagnostics still go to run\\log-uzdoom.txt. play-debug.bat shows them o
 
 
 def stage():
-    if REVIEW.exists():
-        shutil.rmtree(REVIEW)
-    shutil.copytree(SOURCE, REVIEW, ignore=shutil.ignore_patterns("run", "run-*", "play-dev.bat"))
+    if REVIEW.exists():  # Keep run-checks: the pictures and logs are the evidence the notes cite.
+        for old in REVIEW.iterdir():
+            if old.name != "run-checks":
+                shutil.rmtree(old) if old.is_dir() else old.unlink()
+    shutil.copytree(SOURCE, REVIEW, ignore=shutil.ignore_patterns("run", "run-*", "play-dev.bat"), dirs_exist_ok=True)
     release = BUILD / "uzdoom-quiet" / "Release"
     for source in [release / "uzdoom.exe", *release.glob("*.pk3")]:
         shutil.copy2(source, REVIEW / "uzdoom" / source.name)
