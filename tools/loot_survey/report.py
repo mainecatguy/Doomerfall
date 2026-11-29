@@ -3,6 +3,7 @@
 usage: python report.py <rooms.json> <survey.log> [<survey.log> ...]
 """
 import json
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -120,8 +121,8 @@ def main():
         lying = sum(mean(count[k], m, "map") for m in names) / len(names)
         crate = sum(mean(count[k], m, "crate") for m in names) / len(names)
         chance = sum(present[k][m] / loads[m] for m in names) / len(names)
-        top = ", ".join(c.replace("Dropped", "").replace("RL", "").replace("DRLAX_", "").replace("WorldSpawnPickup", "")
-                        .replace("Pickup", "") for c, _ in examples[k].most_common(4))
+        top = ", ".join(re.sub(r"^(Dropped)?(RL|DRLAX_)", "", c).replace("WorldSpawnPickup", "").replace("Pickup", "")
+                        for c, _ in examples[k].most_common(4))
         rows.append([k[0], k[1], fmt(lying), fmt(crate), fmt(lying + crate), f"{chance:.0%}", top])
     table(["kind", "tier", "lying on the map", "inside crates", "total per map", "maps with any", "most common classes (all items: maploot-items)"], rows)
 

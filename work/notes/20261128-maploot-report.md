@@ -9,12 +9,26 @@ every item that can appear is in [the item list](20261128-maploot-items.md).
 |---|---|---|---|
 | Guns | 0.20 | **none** | 0.16 (1 room in 6) |
 | Weapon mod packs | 0.028 | none (only shops and beside monsters' guns) | 0.023 (1 in 44) |
-| Health items (without +1 bonuses) | 0.40 | 0.36 | keep today's |
-| Ammo, in small-pickup equivalents (a box = 5) | 1.12 | about 0.97 | keep today's |
+| Health items (without +1 bonuses) | 0.40 | 0.36 | 0.31, plus 0.26 per hallway |
+| Ammo, in small-pickup equivalents (a box = 5) | 1.12 | about 0.97 | 0.89, plus about 0.8 per hallway |
 | Powerups | 0.097 | 0.021 | 0.078 |
 | DRLAX gizmos | 0.006 loaded, 0.010 over a campaign (point 1) | 0.036 | keep or lower, your call |
 
-- **Guns and mod packs are the real gap.** Ammo and health are already close to the target.
+- **Guns and mod packs are missing altogether. Health and ammo are well short too:** we place nothing in hallways,
+  and a typical dungeon has more major hallways (47) than rooms (44).
+
+| Whole dungeon, averages | Today | Proposed (80%) | Today is | DRLAX full rate |
+|---|---|---|---|---|
+| **Typical:** health items | 16 | 26 | 61% of proposed | 32 |
+| Typical: healing points (stimpack 10, medikit 25) | 160 | 405 | 40% | 510 |
+| Typical: ammo, small equivalents | 43 | 75 | 57% | 94 |
+| **Very large:** health items | 35 | 48 | 73% | 60 |
+| Very large: healing points | 350 | 765 | 46% | 960 |
+| Very large: ammo, small equivalents | 95 | 138 | 69% | 172 |
+
+Healing points are Doom's item values; health bonuses (+1 each, about 27 typical and 45 very large) are not counted.
+What to add is in "Suggested picks".
+
 - A **typical** dungeon at the proposed rate holds about **12 guns** (9 common, 2 to 3 exotic) and **1.8 mod packs**.
   A **very large** one holds about **22 guns** and **3.4 mod packs**.
 - About a third of DRLAX's guns come out of **supply crates** (3 of 9.4 per map).
@@ -69,7 +83,7 @@ every item that can appear is in [the item list](20261128-maploot-items.md).
 | Ammo | box | 9.1 | 0.24 | 9.4 | 98% | Clip 50, Shells 20, Rockets 5, Cells 100 |
 | Powerup | each fixed by the map | 4.3 | 0 | 4.3 | | Soulsphere 1.0, Invisibility 1.0, Berserk 0.7, Rad Suit 0.67, Visor 0.44, Invulnerability 0.22 |
 | Backpack | common, special | 0.91 | 0.04 | 0.95 | 64%, 18% | Backpack; Combat, Specialist, Scrounger |
-| Phase device | | 0.92 | 0 | 0.92 | 19% to 32% each | Normal, Homing, Recall, Experimental |
+| Phase device | | 0.92 | 0 | 0.92 | 1% (experimental) to 32% each | Normal, Homing, Recall, Experimental |
 | Map item | | 0.79 | 0.41 | 1.20 | | Computer Map, Tracking Map, Blueprint Computer |
 | Skull | | 0.027 | 0.002 | 0.029 | 3% | Hatred, Blood, Fire |
 | Supply crate (container) | | 1.9 | - | 1.9 | 85% | |
@@ -126,22 +140,24 @@ DRLAX puts almost **half** of its loot "elsewhere". We have no count of such pla
 
 ## 3. What our dungeons place today
 
-| What | How it is placed | Per room | Typical dungeon (44 rooms) | DRLAX per room |
-|---|---|---|---|---|
-| Health | stimpacks only | 0.36 | about 16 | 0.40 (stimpack + medikit) |
-| Clips | small only | 0.39 | about 17 | ammo is 0.52 items, |
-| Shells | small only | 0.38 | about 17 | 1.12 small equivalents |
-| Rockets | small only | 0.16 | about 7 | |
-| Cells | small only | 0.039 | about 2 | |
-| Powerups | about 2% of spots | 0.021 | about 1 | 0.097 |
-| Gizmo kits | about 2% of spots | 0.036 | about 1.6 | 0.006 loaded, 0.010 campaign |
-| Guns on the floor | not placed | 0 | 0 | 0.20 |
-| Weapon mod packs on the floor | not placed | 0 | 0 | 0.028 |
-| Mod packs beside monsters' guns | about 1 per 25 guns dropped | (follows kills) | | not map loot |
-| Luck drops | per monster death, Luck / 2 percent (25% at Luck 50), ammo only | (follows kills) | | not map loot |
-| Daggerfall treasure piles | Daggerfall's markers and tables | 0.34 piles | 15 piles | |
-| Corridors | no pickups | 0 | | DRLAX does use hallways |
-| Houses and shops | no pickups (your decision) | 0 | | |
+Typical dungeon = 44 rooms and 47 major hallways. We place **nothing in hallways**.
+
+| What | How it is placed | Today per room | Today per hallway | DRLAX per room | DRLAX per hallway | Typical dungeon today | Typical at 80% of DRLAX |
+|---|---|---|---|---|---|---|---|
+| Health items | stimpacks only | 0.36 | 0 | 0.40 (stimpack + medikit) | 0.32 | about 16 | 26 |
+| Ammo items | small only: clips 0.39, shells 0.38, rockets 0.16, cells 0.039 | 0.97 | 0 | 0.52 (small + box) | 0.48 | about 43 | 36 |
+| Ammo, small equivalents | a box = 5 | 0.97 | 0 | 1.12 | about 0.96 | about 43 | 75 |
+| Powerups | about 2% of spots | 0.021 | 0 | 0.097 | 0.028 | about 1 | 4.4 |
+| Gizmo kits | about 2% of spots | 0.036 | 0 | 0.006 loaded, 0.010 campaign | 0.001 loaded | about 1.6 | 0.33 (campaign) |
+| Guns on the floor | not placed | 0 | 0 | 0.20 | 0.13 | 0 | 12 |
+| Weapon mod packs on the floor | not placed | 0 | 0 | 0.028 | 0.021 | 0 | 1.8 |
+
+Also placed today, none of it map loot or a count of floor items:
+
+- **Mod packs beside monsters' guns:** about 1 per 25 guns dropped.
+- **Luck drops:** per monster death, Luck / 2 percent (25% at Luck 50), ammo only.
+- **Daggerfall treasure piles:** Daggerfall's markers and tables; 0.34 per room, 15 in a typical dungeon.
+- **Houses and shops:** no pickups (your decision).
 
 The per-room numbers are averages over 60 dungeons spread through the game. A single dungeon leans (some are full of
 shells).
@@ -185,7 +201,7 @@ Sampled dungeons run from 3 to 112 rooms.
 | Powerups | 0.078 | 0.022 | 4.4 | 9 | | |
 | Gizmos, 80% of the campaign rate (we place about 1.6 / 3.5 today) | 0.008 | - | 0.33 | 0.74 | | |
 | Gizmos, 80% of the first-map loads | 0.005 | 0.001 | 0.27 | 0.56 | | |
-| Supply crates, if built | 0.034 | 0.013 | 2.1 | 4.3 | 3.2 | 5.0 |
+| Supply crates, if built | 0.035 | 0.013 | 2.1 | 4.3 | 3.2 | 5.0 |
 | Phase devices | 0.017 | 0.013 | 1.3 | 2.5 | | |
 | Backpacks | 0.016 | 0.022 | 1.7 | 3.0 | | |
 | Armor / shards / boots (if ever usable) | 0.045 / 0.025 / 0.018 | 0.010 / 0.075 / 0.040 | 2.4 / 4.6 / 2.7 | 5.1 / 7.4 / 4.5 | | |
@@ -203,9 +219,13 @@ guns in a typical dungeon, a tenth more in a very large one).
 
 1. **Guns:** the table's per-room and per-hallway rates, added as new spots, so nothing now placed is crowded out.
 2. **Mod packs:** the table's rates.
-3. **Health and ammo:** keep today's count (already about at parity). Optionally turn some spots into medikits and ammo
-   boxes, keeping the same healing and ammo totals. Today's health is stimpacks only, so it heals less than DRLAX's
-   (about 3.6 points of Doom healing per room against DRLAX's full 6.6).
+3. **Health and ammo:** keep today's room pickups and add to them.
+   - **Medikits:** 0.13 per room and 0.09 per hallway. Typical: 10 added, giving 26 health items and about 410
+     healing points (target 26 and 405). Very large: 19 added, giving 54 items and about 825 points (target 48 and
+     765, so slightly over).
+   - **Hallway ammo:** 0.29 small pickups and 0.10 boxes per hallway. Typical: about 37 small equivalents added,
+     giving 80 (target 75). Very large: about 53 added, giving 148 (target 138).
+   - Health bonuses (0.17 per room, 0.42 per hallway) are extra, once checked against Daggerfall HP.
 4. **Powerups:** today 0.02 per room against a target of 0.078. Your 2% share was a deliberate choice, so this is
    yours to change or keep.
 5. **Everything else:** decide kind by kind from point 5.

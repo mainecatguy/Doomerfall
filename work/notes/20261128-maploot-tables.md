@@ -48,20 +48,20 @@ Loads per map: {'E2M1': 49, 'E2M2': 49, 'E2M3': 49, 'E2M4': 49, 'E2M5': 49, 'E2M
 | map item | computer map | 0.49 | 0 | 0.49 | 49% | Allmap |
 | map item | tracking map | 0.16 | 0 | 0.16 | 16% | TrackingMap |
 | supply crate | crate | 1.9 | 0 | 1.9 | 85% | SupplyCrate |
-| gizmo | AppraiserObject | 0.027 | 0 | 0.027 | 3% | DAX_AppraiserObject |
-| gizmo | BatteryPlatformObject | 0.045 | 0.002 | 0.048 | 5% | DAX_BatteryPlatformObject |
-| gizmo | DimensionalBox | 0.12 | 0 | 0.12 | 12% | DAX_DimensionalBox |
-| gizmo | SkullShrineObject | 0.027 | 0.002 | 0.029 | 3% | DAX_SkullShrineObject |
-| gizmo | TomeOfSinsObject | 0.039 | 0 | 0.039 | 4% | DAX_TomeOfSinsObject |
-| DRLAX item | BarrelCombinerKit | 0 | 0.007 | 0.007 | 1% | DAX_BarrelCombinerKit |
-| DRLAX item | CursedDagger | 0.014 | 0.014 | 0.027 | 3% | DAX_CursedDagger |
-| DRLAX item | MagneticCoilKit | 0 | 0.007 | 0.007 | 1% | DAX_MagneticCoilKit |
-| DRLAX item | NanoTape | 0 | 0.016 | 0.016 | 2% | DAX_NanoTape |
-| DRLAX item | ParticleColliderKit | 0 | 0.009 | 0.009 | 1% | DAX_ParticleColliderKit |
-| DRLAX item | QuantumEngineKit | 0 | 0.016 | 0.016 | 2% | DAX_QuantumEngineKit |
-| DRLAX item | RadarDevice | 0.068 | 0 | 0.068 | 6% | DAX_RadarDevice |
-| DRLAX item | SawArm | 0 | 0.011 | 0.011 | 1% | DAX_SawArm |
-| DRLAX item | SmokeBomb | 0.066 | 0 | 0.066 | 6% | DAX_SmokeBomb |
+| gizmo | AppraiserObject | 0.027 | 0 | 0.027 | 3% | AppraiserObject |
+| gizmo | BatteryPlatformObject | 0.045 | 0.002 | 0.048 | 5% | BatteryPlatformObject |
+| gizmo | DimensionalBox | 0.12 | 0 | 0.12 | 12% | DimensionalBox |
+| gizmo | SkullShrineObject | 0.027 | 0.002 | 0.029 | 3% | SkullShrineObject |
+| gizmo | TomeOfSinsObject | 0.039 | 0 | 0.039 | 4% | TomeOfSinsObject |
+| DRLAX item | BarrelCombinerKit | 0 | 0.007 | 0.007 | 1% | BarrelCombinerKit |
+| DRLAX item | CursedDagger | 0.014 | 0.014 | 0.027 | 3% | CursedDagger |
+| DRLAX item | MagneticCoilKit | 0 | 0.007 | 0.007 | 1% | MagneticCoilKit |
+| DRLAX item | NanoTape | 0 | 0.016 | 0.016 | 2% | NanoTape |
+| DRLAX item | ParticleColliderKit | 0 | 0.009 | 0.009 | 1% | ParticleColliderKit |
+| DRLAX item | QuantumEngineKit | 0 | 0.016 | 0.016 | 2% | QuantumEngineKit |
+| DRLAX item | RadarDevice | 0.068 | 0 | 0.068 | 6% | RadarDevice |
+| DRLAX item | SawArm | 0 | 0.011 | 0.011 | 1% | SawArm |
+| DRLAX item | SmokeBomb | 0.066 | 0 | 0.066 | 6% | SmokeBomb |
 
 ### Table 1b: per map
 
