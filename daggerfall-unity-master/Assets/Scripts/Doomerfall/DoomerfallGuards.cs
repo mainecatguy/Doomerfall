@@ -6,6 +6,7 @@
 // Daggerfall copy is removed. A guard id is tag (3 bits, value 4) | spawn serial (61).
 // Only interior spawns are relayed for now; others are logged and stay inert.
 
+using DaggerfallWorkshop.Game.Entity;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -181,8 +182,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             EnemyBasics.ReverseCorpseTexture(texture, out archive, out record);
         }
 
-        internal void OnDeath(ulong id)
+        internal void OnDeath(ulong id, bool byPlayer)
         {
+            // Killing the city watch, as DaggerfallEntityBehaviour.HandleAttackFromSource ("Handle killing guards").
+            if (byPlayer && GameManager.HasInstance)
+            {
+                PlayerEntity player = GameManager.Instance.PlayerEntity;
+                player.TallyCrimeGuildRequirements(false, 1);
+                player.CrimeCommitted = PlayerEntity.Crimes.Murder;
+                bridge.LogLine(string.Format("guards: the player killed {0:x16}; crime {1}", id, player.CrimeCommitted));
+            }
             GameObject guard;
             if (!copies.TryGetValue(id, out guard))
             {

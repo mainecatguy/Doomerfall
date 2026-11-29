@@ -794,6 +794,7 @@ namespace DaggerfallWorkshop.Game
         /// </summary>
         public void MakeEnemiesHostile()
         {
+            Doomerfall.DoomerfallPassiveGuards.OnEnemiesHostile(); // Doom's passive guards
             foreach (DaggerfallEntityBehaviour entityBehaviour in ActiveGameObjectDatabase.GetActiveEnemyBehaviours())
             { 
                 if (entityBehaviour.EntityType == EntityTypes.EnemyMonster || entityBehaviour.EntityType == EntityTypes.EnemyClass)

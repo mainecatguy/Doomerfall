@@ -1061,6 +1061,7 @@ static uint32_t RestState()
 		// A guard bot (dd_guards.cpp) is a hostile player pawn, not a monster; it hunts the player through its bot's enemy.
 		const bool guard = mo != pmo && mo->player && mo->player->mo == mo && mo->player->Bot && DD_IsGuardBot(mo);
 		if (!guard && !(mo->flags3 & MF3_ISMONSTER)) continue;
+		if (guard && DD_PassiveGuardHolds(mo)) continue;	// a passive guard is not hostile until provoked
 		if (mo->health <= 0 || (mo->flags & (MF_FRIENDLY | MF_CORPSE)) || DD_IsDrlaSpawner(mo)) continue;
 		const bool sees = (guard ? mo->player->Bot->enemy == pmo : mo->target == pmo) && P_CheckSight(mo, pmo, SF_IGNOREVISIBILITY);
 		if (!sees && (mo->Pos() - pmo->Pos()).Length() > RestingDistance) continue;

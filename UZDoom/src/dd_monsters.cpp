@@ -17,6 +17,7 @@
 
 #include "../../bridge/doomerfall_bridge.h"
 #include "dd_encounter_placer.h"
+#include "dd_guards.h"
 #include "dd_lootrng.h"
 #include "dd_locations.h"
 #include "vm.h"
@@ -177,6 +178,7 @@ namespace
 constexpr int ClaimTics = 35;
 constexpr double ClaimRange = 40;
 constexpr int MarkerMagic = 7365;	// EnemyRoster.MarkerMagic in the converter
+constexpr int PassiveFlag = 0x100;	// EnemyRoster.PassiveFlag: a passive fixed enemy, which becomes a passive guard bot (dd_guards.cpp)
 constexpr uint64_t PlacementMask = (uint64_t(1) << (DFB_MONSTER_TAG_SHIFT - DFB_MONSTER_MEMBER_BITS)) - 1;
 constexpr uint64_t MemberMask = (uint64_t(1) << DFB_MONSTER_MEMBER_BITS) - 1;
 
@@ -362,7 +364,7 @@ void SpawnEncounters(FLevelLocals *Level, bool mapLeaders)
 {
 	std::unordered_set<uint64_t> dead, present;
 	std::vector<Placement> army, quests, ambushes;
-	for (const Marker &m : markers) army.push_back({ m.placement, m.pos, m.record == 16 ? (m.mobile & 0xff) : -1, false });
+	for (const Marker &m : markers) if (!(m.record & PassiveFlag)) army.push_back({ m.placement, m.pos, m.record == 16 ? (m.mobile & 0xff) : -1, false });
 	for (const Row &r : incoming)
 	{
 		if (r.state == DFB_MONSTER_DEAD) dead.insert(r.id);
@@ -381,6 +383,14 @@ void SpawnEncounters(FLevelLocals *Level, bool mapLeaders)
 		}
 		for (const Claim &c : claims) present.insert(c.id);
 	}
+	// Passive markers are no encounter: each living one not already here is a passive guard bot on its marker.
+	if (mapLeaders)
+		for (const Marker &m : markers)
+			if ((m.record & PassiveFlag) && !dead.count(LeaderId(m.placement)) && !present.count(LeaderId(m.placement)))
+			{
+				DD_QueuePassiveGuard(LeaderId(m.placement), m.pos.X, m.pos.Y, m.mobile & 0xff, m.record);
+				DD_DebugPrintf("DDENC passive guard %016" PRIx64 " mobile %d at %.1f,%.1f,%.1f\n", LeaderId(m.placement), m.mobile & 0xff, m.pos.X, m.pos.Y, m.pos.Z);
+			}
 	auto known = plans.find(dungeonMapId);
 	const bool revisit = known != plans.end();
 	auto missing = [&](const Placement &p) { return !dead.count(LeaderId(p.placement)) && !present.count(LeaderId(p.placement)); };

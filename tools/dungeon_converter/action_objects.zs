@@ -10,6 +10,8 @@ class DFActionRules play
 	static void Request(DFAction a, String kind, Actor user)
 	{
 		a.ruleRequests++;
+		// Daggerfall shows the door's warning or counts the trespass (DaggerfallAction.DoorText).
+		if (kind == "doortext") EventHandler.SendNetworkEvent(String.Format("dfdoortext:%d:%d:%d:%d", a.loadId, a.index, a.axis, a.activationCount));
 		if (a.ruleRequests == 1)
 			{ let dbg = CVar.FindCVar("dd_debugmessages"); Console.PrintfEx((dbg && dbg.GetBool()) ? PRINT_HIGH : PRINT_HIGH | PRINT_NONOTIFY | PRINT_NOCONSOLE, "DFRULE %s record=%d flag=%d index=%d axis=%d magnitude=%d", kind, a.id, a.flag, a.index, a.axis, a.magnitude); } // diagnostics: on screen only with dd_debugmessages
 	}
@@ -262,6 +264,8 @@ class DFAction : DFDoorListener
 	void Receive(Actor from, int source)
 	{
 		if (IsPlaying() || !TriggerAccepts(source)) return;
+		// Only the player sets off a DoorText record, as in Daggerfall: never a monster or a guard bot (it can be trespassing).
+		if (flag == 99 && source != FROM_ACTION && from != players[consoleplayer].mo) return;
 		activationCount++;
 		if (flag != 12) ActivateNext(self); // a riddle continues only through DFActionRules.AnswerAccepted
 		Perform(from);
@@ -320,6 +324,8 @@ class DFAction : DFDoorListener
 	// PlayerActivate's direct trigger). DaggerfallActionDoor.Open runs a first-activation DoorText record (with an
 	// index and a Door, Direct or MultiTrigger trigger) before its lock check.
 	override bool IsFirstDoorText() { return flag == 99 && index > 0 && activationCount == 0 && (trigger == TR_DOOR || trigger == TR_DIRECT || trigger == TR_MULTI); }
+	// DaggerfallAction.DoorText leaves ActionEnabled false when it has a warning to show, and the door then stays shut.
+	override bool HoldsForWarning() { return index != 0 && index != 6 && index != 11 && index != 12 && index != 15 && index != 17 && index != 19; }
 	override void DoorTrigger(Actor user) { Receive(user, FROM_DOOR); }
 	override void DirectTrigger(Actor user) { Receive(user, FROM_DIRECT); }
 

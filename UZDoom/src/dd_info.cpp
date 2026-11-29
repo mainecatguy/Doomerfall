@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "dd_guards.h"
 #include "../../bridge/doomerfall_bridge.h"
 #include "actor.h"
 #include "actorinlines.h"
@@ -232,9 +233,18 @@ bool DD_InfoUseNpc(dfb_session *session, player_t *player, bool crouching)
 	double distance;
 	FLineTraceData trace;
 	AActor *best = Pick(player, npc, distance, wall, trace);
-	if (!best || !npc) return false;
+	// Crouching Use on a holding passive guard (dd_guards.cpp) is Daggerfall's Steal on it.
+	uint64_t guard = 0;
+	if (crouching)
+	{
+		AActor *pmo = player->mo;
+		FLineTraceData hit;
+		if (P_LineTrace(pmo, pmo->Angles.Yaw, InfoReach, pmo->Angles.Pitch, 0, player->viewz - pmo->Z(), 0, 0, &hit) && hit.HitType == TRACE_HitActor)
+			if ((guard = DD_PassiveGuardStealId(hit.HitActor))) distance = hit.Distance;
+	}
+	if (!guard && (!best || !npc)) return false;
 	dfb_npc_use use{};
-	use.id = NpcId(best);
+	use.id = guard ? guard : NpcId(best);
 	use.request = nextRequest++;
 	use.mode = crouching ? DFB_TAKE_STEAL : DFB_TAKE_GRAB;
 	use.distance = distance / DoomPerDf;
