@@ -162,7 +162,7 @@ class Session:
             ng.key(ng.doom_window(self.launcher), (0x0D, 0x4E, 0x1B, 0x1B)[attempt])
             time.sleep(1.0)
 
-    def step(self, label, settle=2.0, pages=0):
+    def step(self, label, settle=2.0):
         """Screen picture (with any notify lines), then the open console, then clear it for the next step."""
         time.sleep(settle)
         self.dismiss(label)
@@ -173,12 +173,6 @@ class Session:
         time.sleep(1.0)
         self.con(f'screenshot "{console.as_posix()}"')
         time.sleep(0.5)
-        for page in range(pages):  # Page Up through older lines: the whole history since startup.
-            import run_new_game as ng
-            for _ in range(5):
-                ng.key(ng.doom_window(self.launcher), 0x21)
-            self.con(f'screenshot "{(self.run / f"{label}-console-up{page + 1}.png").as_posix()}"')
-            time.sleep(0.5)
         self.con("toggleconsole")
         time.sleep(0.8)
         self.con("clear")
@@ -192,7 +186,7 @@ class Session:
         self.step("saved", 1.0)
         mark = len(read(self.console))
         self.con("load qc")
-        self.wait(lambda: "DD" in read(self.console)[mark:] and self.ask("pos", 2).get("df_phase") == 3, 40, "loaded")
+        self.wait(lambda: "both games resumed" in read(self.console)[mark:], 40, "loaded")
         self.step("loaded", 4.0)
 
     def report(self):
@@ -244,7 +238,7 @@ def newgame(debug):
         if "both games running" not in read(s.uz_log):
             print("New Game did not finish; last window", last)
             return
-        s.step("arrived", 3.0, pages=12)
+        s.step("arrived", 3.0)
         s.saved_and_loaded()
     finally:
         s.close()
