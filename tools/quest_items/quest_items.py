@@ -70,6 +70,10 @@ def assemble():
                            "-p:ItemGalleryBuildRoot=D:\\dev\\DoomDaggerfall-build\\quest-items-gallery\\", "--", str(GAME / "DAGGER" / "ARENA2"), str(templates),
                            str(REPO / "mods" / "daggerfall_items"), str(REVIEW / "dfitems.pk3"), str(REVIEW / "dfitems-manifest.tsv")], stdin=subprocess.DEVNULL)
     subprocess.check_call([sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py"), str(REVIEW / "doomerfall.pk3")])
+    # The one-click demo: the "Bugged" save, with the quest item test in its played (not unattended) form.
+    (REVIEW / "play").mkdir(exist_ok=True)
+    shutil.copy2(SAVE, REVIEW / "play" / "save18.zds")
+    (REVIEW / "play.bat").write_text(read(HERE / "play.bat"), newline="\r\n")
     print("assembled", REVIEW)
 
 
@@ -104,7 +108,7 @@ def run(name, quest, town, marker, turnin, load, item_id):
     for path in (uz_log, df_log, console, launcher):
         path.unlink(missing_ok=True)
     data = REVIEW / "data"
-    uz = ["-noactivate", "-dfflow", "-config", str(runs / f"{name}.ini"), "-savedir", str(saves), "-dfbridgelog", str(uz_log), "-nosound",
+    uz = ["-noactivate"] + ([] if town else ["-dfflow"]) + ["-config", str(runs / f"{name}.ini"), "-savedir", str(saves), "-dfbridgelog", str(uz_log), "-nosound",
           "-ddtowncache", str(data / "cache"), "-ddconverter", str(data / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
           "+logfile", name, "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0",
           "+dd_debugmessages", "1", "-file", str(pk3), "-ddmontest"] + (["+map", "DDT07154"] if town else ["-loadgame", "start.zds"])

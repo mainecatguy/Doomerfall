@@ -150,9 +150,22 @@ class QIRoute : StaticEventHandler
 		case 5:
 			if (timer == 35 * 8) { Piles("after re-entry", target); Finish("route"); }
 			break;
-		case 6: // Dungeon: let the turn-in happen.
-			if (timer == 35 * 16) { Piles("16 s after taking", target); Finish("route"); }
+		case 6: // Dungeon: let the turn-in happen, then Use an ordinary pile, which should still open Daggerfall's window.
+			if (timer == 35 * 16) { Piles("16 s after taking", target); phase = 7; timer = 0; }
 			break;
+		case 7:
+		{
+			// The pile nearest the player among those there before the quest.
+			Actor nearest = null;
+			let it = ThinkerIterator.Create("DoomerfallWorldItem");
+			DoomerfallWorldItem other;
+			while (other = DoomerfallWorldItem(it.Next()))
+				if (before.Find(other.dfId) != before.Size() && (!nearest || p.Distance3D(other) < p.Distance3D(nearest))) nearest = other;
+			if (!nearest) { Console.Printf("QIFAIL no ordinary pile"); Finish("failed"); break; }
+			if (timer % (35 * 4) == 35 && timer < 35 * 12) { Console.Printf("QI ordinary pile %s", DoomerfallWorldItem(nearest).dfId); attempt = 8; TryTake(p, nearest); }
+			if (timer == 35 * 14) Finish("route");
+			break;
+		}
 		}
 	}
 }

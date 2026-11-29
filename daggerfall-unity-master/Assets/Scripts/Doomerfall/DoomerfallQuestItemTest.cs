@@ -57,6 +57,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // Minimized runs can leave a HUD fade stuck, and Doom cannot always close Daggerfall's popups unattended.
         void Unstick()
         {
+            // The demo is played by a person, who reads and closes the boxes.
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfquestitemdemo") >= 0)
+                return;
             FadeBehaviour fade = DaggerfallUI.Instance.FadeBehaviour;
             if (!fade.FadeInProgress || SaveLoadManager.Instance.LoadInProgress)
                 fadeSince = -1;
