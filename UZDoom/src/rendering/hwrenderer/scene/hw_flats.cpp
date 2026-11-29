@@ -39,6 +39,16 @@
 #include "texturemanager.h"
 #include "hw_viewpointbuffer.h"
 #include "m_round.h"
+#include "hw_dfmesh.h" // [Doomerfall]
+
+// [Doomerfall] Dungeon water's strength on Daggerfall maps in mesh view: the surface's opacity, 0 clear to 1 solid.
+// Change the default here; it is applied when drawing, so built and cached maps and old saves take it too. Not
+// archived, so an old ini cannot hold an old value.
+CVAR(Float, dd_wateralpha, 0.7f, 0)
+// The surface keeps this brightness at every distance and however dark the room: the water texture is a very dark blue
+// that dungeon darkness turns black, and then more opacity only makes it harder to see.
+static constexpr float DD_WATER_LIGHT = 0.65f;
+void DD_FlatBaseLight(FRenderState &state, ELightMode lightmode, float brightness, int rel, const FColormap &cm, float alpha);
 
 #ifdef _DEBUG
 CVAR(Int, gl_breaksec, -1, 0)
@@ -339,9 +349,14 @@ void HWFlat::DrawFlat(HWDrawInfo *di, FRenderState &state, bool translucent)
 
 	state.SetNormal(plane.plane.Normal().X, plane.plane.Normal().Z, plane.plane.Normal().Y);
 
+	// [Doomerfall] In mesh view the only translucent 3D floor planes are dungeon water.
+	const bool ddWater = (renderflags & SSRF_RENDER3DPLANES) && alpha < 1.f && DFMesh_HideCollider(di->Level);
+	if (ddWater) alpha = clamp<float>(dd_wateralpha, 0.f, 1.f);
+
 	SetColor(state, di->Level, di->lightmode, lightlevel, rel, di->isFullbrightScene(), Colormap, alpha);
 	SetFog(state, di->Level, di->lightmode, lightlevel, rel, di->isFullbrightScene(), &Colormap, false);
 	if (!ceiling && !di->isFullbrightScene()) DD_ExteriorGroundLight(state, di->lightmode, rel, Colormap, alpha);	// [Doomerfall]
+	if (ddWater && !di->isFullbrightScene()) DD_FlatBaseLight(state, di->lightmode, DD_WATER_LIGHT, rel, Colormap, alpha);	// [Doomerfall]
 	state.SetObjectColor(FlatColor | 0xff000000);
 	state.SetAddColor(AddColor | 0xff000000);
 	state.ApplyTextureManipulation(TextureFx);
