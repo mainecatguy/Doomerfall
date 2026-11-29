@@ -517,7 +517,20 @@ void UseFromDaggerfall(uint32_t request, const char *name)
 	PClassActor *cls = PClass::FindActor(name);
 	player_t *player = consoleplayer >= 0 ? &players[consoleplayer] : nullptr;
 	bool used = false;
+	int modPack = 0; // [Doomerfall] DoomerfallWeaponMods.UseNow: 0 not a mod pack, 1 used, 2 refused and already said why
 	if (cls && cls->IsDescendantOf(NAME_Inventory) && player && player->mo && player->health > 0 && primaryLevel && gamestate == GS_LEVEL)
+	{
+		VMFunction *f = nullptr;
+		PClass::FindFunction(&f, "DoomerfallWeaponMods", "UseNow");
+		if (f)
+		{
+			VMValue params[] = { (void *)player->mo, (void *)cls };
+			VMReturn ret(&modPack);
+			VMCall(f, params, 2, &ret, 1);
+		}
+		used = modPack == 1;
+	}
+	if (!modPack && cls && cls->IsDescendantOf(NAME_Inventory) && player && player->mo && player->health > 0 && primaryLevel && gamestate == GS_LEVEL)
 	{
 		AActor *mo = Spawn(primaryLevel, cls, player->mo->Pos(), NO_REPLACE);
 		if (mo)
@@ -529,7 +542,7 @@ void UseFromDaggerfall(uint32_t request, const char *name)
 			if (!used) mo->Destroy();
 		}
 	}
-	if (!used) Printf(PRINT_HIGH, "You cannot use that now.\n");
+	if (!used && modPack != 2) Printf(PRINT_HIGH, "You cannot use that now.\n");
 	Printf(PRINT_LOG, "doomitems: use %s from Daggerfall (request %u): %s\n", name, request, used ? "applied" : "refused");
 	SendDoomItem(DFB_KIND_DOOM_ITEM_USED, request, used ? DFB_ITEM_TAKEN : DFB_ITEM_REFUSED, name);
 }

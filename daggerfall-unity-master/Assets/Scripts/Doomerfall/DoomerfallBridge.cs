@@ -227,6 +227,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallMaterialDamageTest.Attach(this, ammo); // test only: -dfmaterialtest
             DoomerfallAmmoPileTest.Attach(this, ammo); // test only: -dfammopiletest
             DoomerfallStartingGunTest.Attach(this); // test only: -dfstartguntest <skills>
+            DoomerfallModPackUseTest.Attach(this); // test only: -dfmodpacktest
             newGame = gameObject.AddComponent<DoomerfallNewGame>();
             newGame.Init(this, sync, Environment.GetCommandLineArgs());
             newGame.Items = items;

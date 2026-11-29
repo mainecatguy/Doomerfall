@@ -3,7 +3,8 @@
 // A mod pack is a DoomerfallDoomItem named by its DRLA pickup class, like any Doom item the player takes. Daggerfall
 // owns its price and weight: 600 gold for a basic pack, 1,800 for an exotic one, 0.5 kg, no material (owner and product
 // owner, 2026-11-27). Using it hands it to Doom (DoomerfallDoomItems.Use), where DRLA's own mod pack use fits it to the
-// gun in hand; the gun then carries the mod in its saved state (DoomerfallGuns.zs).
+// gun in hand at once, without DRLA's "use again" step (owner, 2026-11-28; DoomerfallWeaponMods.zs UseNow); the gun then
+// carries the mod in its saved state (DoomerfallGuns.zs). A pack Doom refuses stays in Daggerfall's inventory.
 //
 // Rarity follows DRLA's own spawners (ItemSpawners.txt): its "basic" packs are the non-rare ones, its "exotic" packs
 // the rare ones. DRLA's armor mod pack and the joke Arti pack are not weapon mods and are left out.
@@ -61,7 +62,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 item.ItemName,
                 IsExotic(item.DoomClass) ? "Weapon mod pack. Rarity: Rare" : "Weapon mod pack. Rarity: Common",
             };
-            lines.AddRange(DoomerfallDoomItem.Wrap("Use it to take it into combat, then use it there again to fit it to the gun in your hands.", 44));
+            lines.AddRange(DoomerfallDoomItem.Wrap(item.DoomClass == "RLOnyxModItem"
+                ? "Use it to make the Doom armor you wear indestructible."
+                : "Use it to fit it to the gun in your hands.", 44));
             lines.Add(string.Format("Weight: {0:0.##} kilograms", item.weightInKg));
             return DaggerfallUnity.Instance.TextProvider.CreateTokens(TextFile.Formatting.JustifyCenter, lines.ToArray());
         }
