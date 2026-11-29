@@ -113,13 +113,13 @@ class DoomerfallAmmoTiers : StaticEventHandler
 		if (magazine && reload)
 		{
 			p.SetPsprite(PSP_WEAPON, reload);
-			Console.PrintfEx(PRINT_LOG, "DFAMMO reload %s", gun.GetClassName());
+			DDLog.Debug(String.Format("DFAMMO reload %s", gun.GetClassName()));
 		}
 		else
 		{
 			p.PendingWeapon = gun;
 			p.SetPsprite(PSP_WEAPON, gun.GetDownState());
-			Console.PrintfEx(PRINT_LOG, "DFAMMO redraw %s", gun.GetClassName());
+			DDLog.Debug(String.Format("DFAMMO redraw %s", gun.GetClassName()));
 		}
 	}
 
@@ -314,8 +314,8 @@ class DoomerfallAmmoTiers : StaticEventHandler
 		// monster happened to die; anything else from its map and spot.
 		int seed = lootSeed != 0 ? Mix(Mix(0x011c9dc5, lootSeed), type + 1) : Seed(spawned, type);
 		Drop(plain.pos, plain.vel, type, box, dropped, seed);
-		Console.PrintfEx(PRINT_LOG, "DFAMMO size %s%s %s -> %d rounds", box ? "large " : "small ", TypeNames[type], dropped ? "dropped" : "placed",
-			DoomerfallAmmoPickup.Rounds(type, box, dropped));
+		DDLog.Debug(String.Format("DFAMMO size %s%s %s -> %d rounds", box ? "large " : "small ", TypeNames[type], dropped ? "dropped" : "placed",
+			DoomerfallAmmoPickup.Rounds(type, box, dropped)));
 		plain.Destroy();
 	}
 

@@ -393,7 +393,7 @@ void SpawnEncounters(FLevelLocals *Level, bool mapLeaders)
 		for (const auto *set : { &dead, &present })
 			for (uint64_t id : *set) accounted += placements.count(PlacementOf(id)) != 0 && !(set == &present && dead.count(id));
 		if (!revisit || accounted < known->second.mooks) wantedArmy = placements;
-		else Printf("DDENC all %d planned mooks are dead or present; not planning again\n", known->second.mooks);
+		else DD_DebugPrintf("DDENC all %d planned mooks are dead or present; not planning again\n", known->second.mooks);
 	}
 	for (const Placement &p : quests) if (mapLeaders || missing(p)) wantedQuests.insert(p.placement);
 	for (const Placement &p : ambushes) if (mapLeaders || missing(p)) wantedAmbushes.insert(p.placement);

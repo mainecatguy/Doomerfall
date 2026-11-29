@@ -22,6 +22,7 @@
 #include "p_spec.h"
 #include "playsim/dd_treadmill.h"
 #include "printf.h"
+#include "playsim/dd_log.h"
 #include "sbar.h"
 #include "texturemanager.h"
 #include "v_font.h"
@@ -77,7 +78,7 @@ void UseAsGrab(player_t *player)
 // Daggerfall holds the line, 0 for its default.
 void Show(const std::string &text, bool mid, uint32_t holdMs = 0)
 {
-	Printf(PRINT_LOG, "%s\n", text.c_str());
+	DD_DebugPrintf("%s\n", text.c_str());
 	FString name;
 	name.Format("%s%u:%s", mid ? "dfhud_mid:" : "dfhud_top:", holdMs, text.c_str());
 	staticEventManager.Console(-1, name, 0, 0, 0, false, true);

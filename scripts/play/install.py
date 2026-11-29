@@ -37,7 +37,7 @@ start "" "%HERE%doomerfall-launcher.exe" --nodraw --uzdoom "%HERE%uzdoom\uzdoom.
 # What to try, for the owner. One line each, written into play.bat as rem lines.
 TRY = [
     "What to try in this build (integration at 399b9c24). If a key does nothing, bind it in Options, Customize Controls, Doomerfall Controls.",
-    " 1. Dungeons: walk to the dungeon door of any town; 'Opening...' shows for up to ~10 s on the first visit, then you are inside. Try a crypt, and Privateer's Hold. Tilted-door dungeons and loading a save inside a freshly converted dungeon are unverified.",
+    " 1. Dungeons: walk to the dungeon door of any town; the Loading... screen shows for up to ~10 s on the first visit, then you are inside. Try a crypt, and Privateer's Hold. Tilted-door dungeons and loading a save inside a freshly converted dungeon are unverified.",
     " 2. New Game has no DRLA class menu and no class kit; the fist is on hotkey 1.",
     " 3. The Light Carbine (a semi-automatic Battle Rifle, +20% damage) drops from Battle Rifle monsters about half the time.",
     " 4. Drop a pile of one ammo type: it shows Doom's clip, shells, rocket or cell sprite, and stays that way after leaving and coming back.",
