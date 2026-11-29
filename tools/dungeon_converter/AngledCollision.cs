@@ -113,7 +113,7 @@ static partial class Program
             }
             if (up && best >= 0 && bestNormal < RampNormal) steepFloorSpans[Math.Min(9, (int)(bestNormal * 10))]++;
             if (!up && smoothDungeon && !allowSteep && best >= 0 && bestNormal >= CeilingNormal && bestNormal < DungeonCeilingNormal) steep = bestPlane;
-            if (best < 0 || bestNormal >= FlatNormal || bestNormal < (up ? (smoothDungeon ? RampNormal : 0.75) : (smoothDungeon && !allowSteep ? DungeonCeilingNormal : CeilingNormal))) return -1;
+            if (best < 0 || (bestNormal >= FlatNormal && !(exactTerrainPlanes && tris[best].Instance == TerrainInstance)) || bestNormal < (up ? (smoothDungeon ? RampNormal : 0.75) : (smoothDungeon && !allowSteep ? DungeonCeilingNormal : CeilingNormal))) return -1;
             var key = ((long)Math.Round(bestPlane.Gx * 2000), (long)Math.Round(bestPlane.Gy * 2000), (long)Math.Round(bestPlane.H * 2));
             if (up && bestNormal < MinPlaneNormal) bestPlane = Flatten(bestPlane, rampCenters[key]);
             if (!ids.TryGetValue(key, out int id)) { ids[key] = id = surfacePlanes.Count; surfacePlanes.Add(bestPlane); }
