@@ -268,7 +268,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             if (removeFoe == null || removed)
                 return;
-            Foe foe = quest.GetFoe(new Symbol(removeFoe));
+            bool end = removeFoe.StartsWith("end:");   // end:_foe_ ends the whole quest once Doom has that foe
+            Foe foe = quest.GetFoe(new Symbol(end ? removeFoe.Substring(4) : removeFoe));
             DoomerfallMonsters monsters = GetComponent<DoomerfallMonsters>();
             if (foe == null || !monsters.HasListed(foe))
                 return;
@@ -277,7 +278,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (Time.unscaledTime < removeAt)
                 return;
             removed = true;
-            foe.IsHidden = true;
+            if (end)
+                quest.EndQuest();
+            else
+                foe.IsHidden = true;
             bridge.LogLine("questfoetest: removed foe " + removeFoe);
         }
 

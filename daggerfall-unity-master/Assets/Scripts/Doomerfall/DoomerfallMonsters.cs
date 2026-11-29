@@ -37,8 +37,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     {
         const float PollSeconds = 0.25f;
         const float DoomPerDaggerfall = 0.75f;
-        const float OutdoorSeconds = 1f;
-        const int OutdoorPerFoe = 3;         // live outdoor ambushes of one quest foe
         const float FoeMemberSpacing = 48f;   // Doom units between a quest foe's members
         const string LedgerFile = "DoomerfallMonsters.json";
         const ulong PlacementMask = (1UL << (int)(Dfb.MONSTER_TAG_SHIFT - Dfb.MONSTER_MEMBER_BITS)) - 1;
@@ -98,7 +96,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         uint generation;
         ulong lastHash;
         bool resend;
-        float nextPoll, nextOutdoor;
+        float nextPoll;
+        readonly List<ulong> outdoorNew = new List<ulong>();        // outdoor ambushes Doom has not been asked for yet
+        readonly HashSet<ulong> outdoorGone = new HashSet<ulong>(); // and ones it has been told to remove
         // Every foe listed as living, so one the quest removes (even as it ends) can be told to leave.
         readonly Dictionary<ulong, Foe> listed = new Dictionary<ulong, Foe>();
         DoomerfallMonsterQuestTest questTest; // Test only, null without -dfmonsterquest or -dfmonsterreport.
@@ -124,6 +124,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return;
             ledger = new LedgerData();
             listed.Clear();
+            outdoorNew.Clear();
+            outdoorGone.Clear();
             ForgetSpace();
         }
 
@@ -484,11 +486,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         p.foe != null ? p.foe.Name : "?", p.wave, p.member));
                     continue;
                 }
-                if (outdoor && LiveOutdoor(p.quest.UID, p.foe.Name) >= OutdoorPerFoe)
-                {
-                    Destroy(p.copy);
-                    continue;
-                }
                 // CreateFoe's spawn counter restarts when its task runs again, and two actions can create the same foe,
                 // so the id comes from the ledger's own saved sequence instead.
                 ulong hash = AmbushHash(FoeHash(p.quest.UID, p.foe.Name), (int)(ledger.nextAmbush++ & 0x7FFFFFFF), 0);
@@ -503,6 +500,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 };
                 ledger.ambushes[key] = a;
                 ambushCopies[key] = p.copy;
+                if (outdoor)
+                    outdoorNew.Add(Convert.ToUInt64(key, 16));
                 resend = true;
                 bridge.LogLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
                     "monsters: ambush {0} quest {1} foe {2} wave {3} member {4} at doom {5:F1},{6:F1},{7:F1} in {8} {9} building {10}",
@@ -511,36 +510,30 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             pendingAmbushes.Clear();
         }
 
-        int LiveOutdoor(ulong questUid, string foe)
-        {
-            int live = 0;
-            foreach (KeyValuePair<string, Ambush> entry in ledger.ambushes)
-                if (entry.Value.outdoor && entry.Value.questUid == questUid && entry.Value.foe == foe && !ledger.deaths.ContainsKey(entry.Key))
-                    live++;
-            return live;
-        }
-
-        // Outdoor ambushes follow the player: while one lives, Doom is asked to keep its Imp near.
+        // Doom is asked once for each outdoor ambush's Imp. It is told to remove one whose foe the quest removed, or whose
+        // quest has ended.
         void SendOutdoor()
         {
-            if (Time.unscaledTime < nextOutdoor)
-                return;
-            nextOutdoor = Time.unscaledTime + OutdoorSeconds;
             foreach (KeyValuePair<string, Ambush> entry in ledger.ambushes)
             {
                 if (!entry.Value.outdoor || ledger.deaths.ContainsKey(entry.Key))
                     continue;
                 ulong id = Convert.ToUInt64(entry.Key, 16);
+                Quest quest = QuestMachine.Instance.GetQuest(entry.Value.questUid);
                 Foe foe = AmbushFoe(entry.Value);
-                if (foe == null && !listed.TryGetValue(id, out foe))
+                bool over = foe == null || foe.IsHidden || quest.QuestComplete;
+                if (over ? !outdoorGone.Add(id) : !outdoorNew.Contains(id))
                     continue;
-                listed[id] = foe;
+                if (!over)
+                    listed[id] = foe;
                 DfbEvent e = default(DfbEvent);
                 e.kind = Dfb.KIND_OUTDOOR_FOE;
                 e.tic = (uint)Time.frameCount;
-                e.monster = new DfbMonster { id = id, state = foe.IsHidden ? Dfb.MONSTER_GONE : Dfb.MONSTER_PLACE, enemyType = (int)foe.FoeType };
+                e.monster = new DfbMonster { id = id, state = over ? Dfb.MONSTER_GONE : Dfb.MONSTER_PLACE };
                 bridge.Send(ref e);
+                bridge.LogLine(string.Format("monsters: outdoor ambush {0} {1}", entry.Key, over ? "gone" : "asked for"));
             }
+            outdoorNew.Clear();
         }
 
         // For -dfquestfoetest: whether Doom has been sent this foe.
@@ -822,6 +815,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (ledger.ambushes == null)
                 ledger.ambushes = new Dictionary<string, Ambush>();
             listed.Clear();
+            outdoorNew.Clear();     // a loaded Imp is in Doom's own save
+            outdoorGone.Clear();
             ambushCopies.Clear();   // Daggerfall's own load rebuilt its copies; they stay frozen by the bridge's DisableAI
             pendingAmbushes.Clear();
             ForgetSpace();

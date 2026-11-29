@@ -148,7 +148,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_MONSTER = 52;  // DF to UZ; one quest foe to place, or one dead id; payload: dfb_monster
         public const ushort KIND_MONSTERS_END = 53;  // DF to UZ; the list is complete; payload: dfb_world_items
         public const ushort KIND_MONSTER_HURT = 57;  // UZ to DF; a quest leader was first damaged; payload: dfb_monster_death
-        public const ushort KIND_OUTDOOR_FOE = 58;  // DF to UZ; one outdoor quest ambush, resent while it lives: Doom keeps it near the player, or removes it (DFB_MONSTER_GONE); payload: dfb_monster, generation and position unused
+        public const ushort KIND_OUTDOOR_FOE = 58;  // DF to UZ; one outdoor quest ambush: Doom spawns it once near the player, or removes it (DFB_MONSTER_GONE); payload: dfb_monster, generation and position unused
         public const ushort KIND_MONSTERS_REQUEST = 54;  // UZ to DF; send the current list again; payload: dfb_world_items
         public const ushort KIND_ENCOUNTER_AREA = 55;  // DF to UZ; one per list; payload: dfb_encounter_area
         public const ushort KIND_ENCOUNTER_TEXT = 56;  // DF to UZ; one name for that list's area; payload: dfb_encounter_text

@@ -533,27 +533,19 @@ void WatchLeaders(dfb_session *session, FLevelLocals *Level, uint32_t context, i
 }
 
 // An outdoor quest ambush: one Imp (or what a mod puts in its place), the counted leader, on open ground near the
-// player. Outdoor actors do not outlast the area, so Daggerfall asks again while it lives, and this spawns it again
-// when it is not there.
+// player. Daggerfall asks once; a request waits here only until there is room for it.
 void SpawnOutdoor(FLevelLocals *Level)
 {
 	RunClaims(Level);
-	if (outdoorWanted.empty()) return;
+	if (outdoorWanted.empty() || Level->maptime % 5) return;
 	AActor *pmo = Level->Players[consoleplayer]->mo;
 	PClassActor *imp = PClass::FindActor("DoomImp");
 	if (!pmo || !imp) return;
-	for (uint64_t id : outdoorWanted)
+	for (size_t w = 0; w < outdoorWanted.size();)
 	{
-		bool waiting = reported.count(id) != 0;
-		for (const Claim &claim : claims) waiting |= claim.id == id;
-		AActor *mo = nullptr;
-		auto it = Level->GetThinkerIterator<AActor>();
-		while (AActor *other = it.Next())
-			if (other->ddRecordId == id) mo = other;
-			else if (other->ddHandoffId == id) waiting = true;
-		if (waiting || (mo && (mo->health <= 0 || mo->Distance2D(pmo) < 6000))) continue;
-		if (mo) { mo->ClearCounters(); mo->Destroy(); }
-		for (int n = 0; n < 16; n++)
+		const uint64_t id = outdoorWanted[w];
+		bool done = reported.count(id) || FindById(Level, id);
+		for (int n = 0; n < 16 && !done; n++)
 		{
 			// Each ambush starts at its own bearing, so ones that arrive together do not stand inside each other.
 			const DAngle angle = pmo->Angles.Yaw + DAngle::fromDeg((n + int((id >> DFB_MONSTER_MEMBER_BITS) % 8)) % 8 * 45);
@@ -566,12 +558,13 @@ void SpawnOutdoor(FLevelLocals *Level)
 			probe->ClearCounters();
 			probe->Destroy();
 			if (!open || !SpawnMook(Level, imp, id, spot, true)) continue;
+			done = true;
 			questLeaders.insert(id);
 			DD_DebugPrintf("DDENC outdoor quest ambush %016" PRIx64 " imp at %.1f,%.1f,%.1f\n", id, spot.X, spot.Y, spot.Z);
-			break;
 		}
+		if (done) outdoorWanted.erase(outdoorWanted.begin() + w);
+		else w++;
 	}
-	outdoorWanted.clear();
 }
 
 void ApplyRows(FLevelLocals *Level)
@@ -792,7 +785,11 @@ bool DD_MonstersEvent(const dfb_event &e)
 		dfb_monster m;
 		memcpy(&m, e.payload, sizeof(m));
 		if (currentContext != DFB_WORLD_EXTERIOR || gamestate != GS_LEVEL) return true;
-		if (m.state == DFB_MONSTER_GONE) RemovePack(primaryLevel, m.id);
+		if (m.state == DFB_MONSTER_GONE)
+		{
+			outdoorWanted.erase(std::remove(outdoorWanted.begin(), outdoorWanted.end(), m.id), outdoorWanted.end());
+			RemovePack(primaryLevel, m.id);
+		}
 		else if (std::find(outdoorWanted.begin(), outdoorWanted.end(), m.id) == outdoorWanted.end()) outdoorWanted.push_back(m.id);
 		return true;
 	}

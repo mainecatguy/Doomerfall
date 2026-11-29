@@ -228,8 +228,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         bool traveled;
         Questing.Place journalPlace; // The journal's travel button closed the menu; Doom's fast travel opens on this place.
         float journalPlaceUntil;
-        const float StuckFadeSeconds = 3f;
-        float fadeSince;
         int waitFrames, hudFrames, pending, surfaceWidth, surfaceHeight, basisWidth, basisHeight;
         uint frameId;
         byte[] pixels;
@@ -326,28 +324,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
         }
 
-        // Daggerfall's fade only advances while it draws its GUI, which a covered or minimized window may not do. While a
-        // fade lasts, quests do not tick and a click on an NPC is ignored, so one that never ends is cleared.
-        void ClearStuckFade()
-        {
-            FadeBehaviour fade = DaggerfallUI.Instance ? DaggerfallUI.Instance.FadeBehaviour : null;
-            if (!fade || !fade.FadeInProgress || bridge.PositionSync.LoadRunning)
-                fadeSince = 0;
-            else if (fadeSince == 0)
-                fadeSince = Time.unscaledTime;
-            else if (Time.unscaledTime - fadeSince > StuckFadeSeconds)
-            {
-                fade.ClearFade();
-                fadeSince = 0;
-                bridge.LogLine("ui: cleared a screen fade that had not ended");
-            }
-        }
-
         // Daggerfall can open a window by itself, such as a quest's message or prompt, and pauses behind it. Nobody
         // sees it unless Doom shows it, so ask Doom for a menu until it opens one or the window goes away.
         void AskForOwnWindow()
         {
-            ClearStuckFade();
             DoomerfallPositionSync sync = bridge.PositionSync;
             IUserInterfaceWindow top = DaggerfallUI.Instance ? DaggerfallUI.UIManager.TopWindow : null;
             if (top == null || top is DaggerfallHUD || !GameManager.HasInstance || sync.LoadRunning || !sync.InGame || sync.Phase != Dfb.DF_PHASE_PLAY)
