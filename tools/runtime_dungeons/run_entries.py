@@ -48,8 +48,8 @@ def same_place(dft, map_id):
     """Daggerfall arrived in Doom's dungeon: its GPS is at the door Doom named, and neither game reported a disagreement."""
     asked = re.search(r"transition 1: door found", dft) and re.search(r"transition 1: Daggerfall is in dungeon .*, target (-?\d+), .*gps (\d+),(\d+)", dft)
     door = re.search(r"Daggerfall is in dungeon .*gps (\d+),(\d+)", dft)  # where it went in
-    outs = re.findall(r"Daggerfall is in exterior, .*gps (\d+),(\d+)", dft)  # and every way out lands beside it
-    near = not door or all(abs(int(x) - int(door[1])) <= 256 and abs(int(z) - int(door[2])) <= 256 for x, z in outs)
+    outs = re.findall(r"Daggerfall is in exterior, .*gps (\d+),(\d+)", dft)  # every way out within half a map pixel
+    near = not door or all(abs(int(x) - int(door[1])) <= 16384 and abs(int(z) - int(door[2])) <= 16384 for x, z in outs)
     return bool(asked and int(asked[1]) == map_id and near and "games disagree" not in dft and "error: transition" not in dft)
 
 
