@@ -543,10 +543,8 @@ void UseFromDaggerfall(uint32_t request, const char *name)
 			if (!used) mo->Destroy();
 		}
 	}
-	if (!used && modPack != 2) Printf(PRINT_HIGH, "You cannot use that now.
-");
-	DD_DebugPrintf("doomitems: use %s from Daggerfall (request %u): %s
-", name, request, used ? "applied" : "refused");
+	if (!used && modPack != 2) Printf(PRINT_HIGH, "You cannot use that now.\n");
+	DD_DebugPrintf("doomitems: use %s from Daggerfall (request %u): %s\n", name, request, used ? "applied" : "refused");
 	SendDoomItem(DFB_KIND_DOOM_ITEM_USED, request, used ? DFB_ITEM_TAKEN : DFB_ITEM_REFUSED, name);
 }
 
