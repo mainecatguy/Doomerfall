@@ -949,6 +949,12 @@ namespace DaggerfallWorkshop.Game
             ActivateLootContainer(hit, loot);
         }
 
+        // Doomerfall: Doom's Use reached a quest item at a marker. Daggerfall's own click on it.
+        public bool DoomerfallClickQuestResource(QuestResourceBehaviour questResourceBehaviour)
+        {
+            return TriggerQuestResourceBehaviourClick(questResourceBehaviour);
+        }
+
         // Doomerfall: Doom's Info control named this building. Daggerfall's own Info interaction for it.
         public void DoomerfallInfoBuilding(StaticBuilding building)
         {
