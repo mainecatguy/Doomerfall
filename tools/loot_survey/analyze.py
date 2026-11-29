@@ -53,7 +53,8 @@ FIXED = {
     "recallphasedevice": ("phase device", "recall"), "experimentalphasedevice": ("phase device", "experimental"),
 }
 GIZMOS = {"drlax_dimensionalbox", "drlax_weaponrecycler", "drlax_modreviser", "drlax_modextractor", "drlax_familiardeployer",
-          "drlax_demonstatueobject", "drlax_skullshrineobject", "drlax_tomeofsinsobject", "drlax_batteryplatformobject"}
+          "drlax_demonstatueobject", "drlax_skullshrineobject", "drlax_tomeofsinsobject", "drlax_batteryplatformobject",
+          "drlax_appraiserobject"}
 IGNORE = re.compile(r"(card|yellowskull|redskull|blueskull)$|raritybeam|barrel|deadbody|gibbed|spawner|spot$|fog|smoke|crumb|flare", re.I)
 
 

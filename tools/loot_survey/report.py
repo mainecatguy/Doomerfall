@@ -122,8 +122,8 @@ def main():
         chance = sum(present[k][m] / loads[m] for m in names) / len(names)
         top = ", ".join(c.replace("Dropped", "").replace("RL", "").replace("DRLAX_", "").replace("WorldSpawnPickup", "")
                         .replace("Pickup", "") for c, _ in examples[k].most_common(4))
-        rows.append([k[0], k[1], fmt(lying), fmt(crate), fmt(lying + crate), f"{chance:.0%}", str(len(examples[k])), top])
-    table(["kind", "tier", "lying on the map", "inside crates", "total per map", "maps with any", "different items", "most common"], rows)
+        rows.append([k[0], k[1], fmt(lying), fmt(crate), fmt(lying + crate), f"{chance:.0%}", top])
+    table(["kind", "tier", "lying on the map", "inside crates", "total per map", "maps with any", "most common classes (all items: maploot-items)"], rows)
 
     print("### Table 1b: per map\n")
     groups = ["weapon", "modpack", "armor", "boots", "health", "ammo", "powerup", "supply crate"]

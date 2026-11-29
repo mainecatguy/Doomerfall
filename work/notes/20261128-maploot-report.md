@@ -1,28 +1,29 @@
 # Dungeon loot parity, part 1: DRLAX's map loot rates
 
-Report only. No game code changed. Every item kind and tier is in [the full tables](20261128-maploot-tables.md).
+Report only. No game code changed. Rates for every kind and tier are in [the full tables](20261128-maploot-tables.md);
+every item that can appear is in [the item list](20261128-maploot-items.md).
 
 ## The short version
 
 | per room | DRLAX on Doom E2 | Our dungeons today | Proposed (80%) |
 |---|---|---|---|
 | Guns | 0.20 | **none** | 0.16 (1 room in 6) |
-| Weapon mod packs | 0.027 | none (only shops and beside monsters' guns) | 0.022 (1 in 45) |
+| Weapon mod packs | 0.028 | none (only shops and beside monsters' guns) | 0.023 (1 in 44) |
 | Health items (without +1 bonuses) | 0.40 | 0.36 | keep today's |
 | Ammo, in small-pickup equivalents (a box = 5) | 1.12 | about 0.97 | keep today's |
-| Powerups | 0.096 | 0.021 | 0.077 |
-| DRLAX gizmos | about 0.010 (from code) | 0.036 | keep or lower, your call |
+| Powerups | 0.097 | 0.021 | 0.078 |
+| DRLAX gizmos | 0.006 loaded, 0.010 over a campaign (point 1) | 0.036 | keep or lower, your call |
 
 - **Guns and mod packs are the real gap.** Ammo and health are already close to the target.
-- A **typical** dungeon at the proposed rate holds about **12 guns** (9 common, 2 to 3 exotic) and **1.7 mod packs**.
-  A **very large** one holds about **22 guns** and **3 mod packs**.
+- A **typical** dungeon at the proposed rate holds about **12 guns** (9 common, 2 to 3 exotic) and **1.8 mod packs**.
+  A **very large** one holds about **22 guns** and **3.4 mod packs**.
 - About a third of DRLAX's guns come out of **supply crates** (3 of 9.4 per map).
 - **One choice to make first:** "80% per room and hallway" and "80% per floor area" differ. See point 4.
 
 ## How this was measured
 
 - **Loads:** Doom E2M1 to E2M9 with DRLA Arsenal 1.1.5 and `drlax_1.2b.pk3`, Ultra-Violence, Marine, no monsters,
-  stock settings. **42 to 43 loads of each map** (383 in all). After each load, every loose item was logged; then every
+  stock settings. **49 loads of each map** (441 in all). After each load, every loose item was logged; then every
   supply crate was broken and what came out was logged too. Nothing from monsters is counted.
 - **Code:** DRLA's spawner tables. They agree with the loads:
 
@@ -32,10 +33,11 @@ Report only. No game code changed. Every item kind and tier is in [the full tabl
 | 1 ammo box in 7 becomes a mod pack | 1.5 packs per map | 1.4 lying on the map |
 | Armor bonus spawner usually gives nothing | 1.9 shards per map | 1.9 |
 | Supply crates, rolled beside powerups | 1.8 per map | 1.9 |
-| Guns from one crate | 1.60, 57% of them common | 1.63, 56% |
+| Guns from one crate | 1.60, 57% of them common | 1.62, 55% |
 
-- **Not covered by the loads:** gizmos (they depend on how many maps you have played), and anything that needs DRLAX
-  unlocks (familiars, demon statue). Other player classes were not loaded and may differ.
+- **Only partly covered by the loads:** gizmos. Each load is a new game, so it only shows the first map's gizmo
+  (point 1). Anything that needs DRLAX unlocks (familiars, demon statue) never appears. Other player classes were
+  not loaded and may differ.
 
 ## 1. Kinds of loot, with rates on E2 (per map, average of nine)
 
@@ -44,37 +46,44 @@ Report only. No game code changed. Every item kind and tier is in [the full tabl
 | Kind | Tier | Lying | In crates | Total | Maps with any | Examples |
 |---|---|---|---|---|---|---|
 | Gun | common | 5.0 | 1.7 | 6.7 | 100% | Pistol, Shotgun, Rocket Launcher, Plasma Rifle, Chainsaw |
-| Gun | exotic | 0.46 | 1.3 | 1.8 | 78% | Handcannon, Marksman Pistol, Blaster, Uzi |
-| Gun | superior | 0.11 | 0 | 0.11 | 10% | PP7, Hunting Revolver, Vanguard Rifle |
-| Gun | assembled | 0.07 | 0 | 0.07 | 6% | High Power BFG, Micro Launcher, Heavy Double Shotgun |
-| Gun | unique | 0.008 | 0.021 | 0.029 | 3% | Jackhammer, Railgun, Marathon Shotguns |
-| Gun | demonic, legendary | about 0.002 (code estimate) | 0 | about 0.002 | none seen | Unmaker, BFG Infinity, Longhorn |
-| Mod pack | basic | 1.2 | 0.19 | 1.4 | 66% | Power, Bulk, Agility, Technical |
-| Mod pack | exotic | 0.16 | 0.02 | 0.18 | 17% | Sniper, Onyx, Firestorm, Nano |
-| Mod pack | armor | 0.06 | 0.06 | 0.12 | 12% | Armor Mod |
+| Gun | exotic | 0.48 | 1.3 | 1.8 | 79% | Handcannon, Marksman Pistol, Blaster, Uzi |
+| Gun | superior | 0.11 | 0 | 0.11 | 11% | PP7, Hunting Revolver, Vanguard Rifle |
+| Gun | assembled | 0.063 | 0 | 0.063 | 6% | High Power BFG, Micro Launcher, Heavy Double Shotgun |
+| Gun | unique | 0.011 | 0.025 | 0.036 | 4% | Jackhammer, Railgun, Marathon Shotguns |
+| Gun | demonic, legendary | 0.002 seen, about 0.003 from code | 0 | about 0.003 | 1 load in 441 | Longhorn (the one seen); Unmaker, BFG Infinity |
+| Mod pack | basic | 1.2 | 0.20 | 1.4 | 66% | Power, Bulk, Agility, Technical |
+| Mod pack | exotic | 0.17 | 0.03 | 0.19 | 18% | Sniper, Onyx, Firestorm, Nano |
+| Mod pack | armor | 0.07 | 0.06 | 0.14 | 13% | Armor Mod |
 | Armor | common | 1.6 | 0.01 | 1.6 | 83% | Green, Blue, Red Armor |
-| Armor | exotic, assembled | 0.55 | 0.02 | 0.58 | about 25% each | Medical, Tower Shield, Fireproof Blue |
-| Armor | unique | 0.05 | 0.01 | 0.06 | 6% | Malek's Armor, Blazing Phoenix |
-| Armor | demonic, legendary | 0.026 | 0 | 0.026 | 1% to 2% | Necro, Angelic |
+| Armor | exotic, assembled, O-mod | 0.56 | 0.03 | 0.58 | 25% to 28% | Medical, Tower Shield, Fireproof Blue |
+| Armor | unique | 0.05 | 0.007 | 0.06 | 6% | Malek's Armor, Blazing Phoenix |
+| Armor | demonic, legendary | 0.031 | 0 | 0.031 | 1% to 2% | Necro, Angelic |
 | Armor shard | | 1.9 | 0 | 1.9 | 67% | Armor Bonus |
-| Boots | common | 0.93 | 0.01 | 0.94 | 53% | Steel, Protective, Plasteel |
-| Boots | exotic, assembled | 0.30 | 0.03 | 0.33 | 10% to 20% | Gothic, Shockwave, Grappling |
-| Boots | unique, demonic | 0.003 | 0.018 | 0.021 | 2% | Leonidas Boots, Demonic Boots |
+| Boots | common | 0.92 | 0.01 | 0.93 | 53% | Steel, Protective, Plasteel |
+| Boots | exotic, assembled | 0.29 | 0.03 | 0.32 | 9% to 20% | Gothic, Shockwave, Grappling |
+| Boots | unique, demonic | 0.007 | 0.016 | 0.022 | 2% | Leonidas Boots, Demonic Boots |
 | Health | +1 bonus | 12 | 0 | 12 | 78% | Health Bonus |
 | Health | stimpack | 10 | 0 | 10 | 78% | |
 | Health | medikit | 7.0 | 0.04 | 7.0 | 90% | |
 | Ammo | small | 17 | 0 | 17 | 78% | Clip 10, Shells 4, Rocket 1, Cell 20 |
-| Ammo | box | 9.2 | 0.23 | 9.4 | 98% | Clip 50, Shells 20, Rockets 5, Cells 100 |
+| Ammo | box | 9.1 | 0.24 | 9.4 | 98% | Clip 50, Shells 20, Rockets 5, Cells 100 |
 | Powerup | each fixed by the map | 4.3 | 0 | 4.3 | | Soulsphere 1.0, Invisibility 1.0, Berserk 0.7, Rad Suit 0.67, Visor 0.44, Invulnerability 0.22 |
-| Backpack | common, special | 0.90 | 0.04 | 0.94 | 64%, 18% | Backpack; Combat, Specialist, Scrounger |
-| Phase device | | 0.92 | 0 | 0.92 | 20% to 30% each | Normal, Homing, Recall, Experimental |
-| Map item | | 0.79 | 0.39 | 1.18 | | Computer Map, Tracking Map, Blueprint Computer |
-| Skull | | 0.029 | 0.003 | 0.03 | 3% | Hatred, Blood, Fire |
+| Backpack | common, special | 0.91 | 0.04 | 0.95 | 64%, 18% | Backpack; Combat, Specialist, Scrounger |
+| Phase device | | 0.92 | 0 | 0.92 | 19% to 32% each | Normal, Homing, Recall, Experimental |
+| Map item | | 0.79 | 0.41 | 1.20 | | Computer Map, Tracking Map, Blueprint Computer |
+| Skull | | 0.027 | 0.002 | 0.029 | 3% | Hatred, Blood, Fire |
 | Supply crate (container) | | 1.9 | - | 1.9 | 85% | |
-| Gizmo | | about 0.4 a map over a campaign (code) | | | | Recycler, Reviser, Extractor, Dimensional Box, Tome of Sins, Skull Shrine |
-| DRLAX item | | 0.13 | 0.08 | 0.21 | 1% to 6% each | Smoke Bomb, Radar Device, Cursed Dagger, weapon kits |
+| Gizmo | first map of a game (loads) | 0.27 | 0.004 | 0.27 | about 25% | Dimensional Box 0.12; Battery 0.048, Tome of Sins 0.039, Skull Shrine 0.029, Appraiser 0.027 |
+| Gizmo | over a campaign (code) | | | about 0.4 | | the above, plus Recycler, Reviser, Extractor, familiar deployer |
+| DRLAX item | | 0.15 | 0.08 | 0.23 | 1% to 6% each | Smoke Bomb, Radar Device, Cursed Dagger, weapon kits |
 
-"Special" armor and boots (set pieces, from crates) are counted under their base item's tier.
+"Special" armor and boots (set pieces, from crates) are counted under their base item's tier. Every possible item of
+each kind and tier, with how often each was seen, is in [the item list](20261128-maploot-items.md).
+
+**Gizmos, loads against code.** DRLAX puts the first machine of a game on one of its first four maps, then one every 2
+or 3 maps. Each load is a new game, so a load holds one a quarter of the time (code 0.25, loads 0.27), and only from the
+first machine set: the Dimensional Box or one quest machine. A campaign averages about 0.4 a map (code only), and later
+machines include the Recycler, Reviser and Extractor. **The campaign figure is the one to compare with our dungeons.**
 
 ## 2. Rates per room and per major hallway
 
@@ -97,20 +106,23 @@ DRLAX puts almost **half** of its loot "elsewhere". We have no count of such pla
 |---|---|---|
 | Gun, common | 0.15 (1 in 7) | 0.10 (1 in 10) |
 | Gun, exotic | 0.040 (1 in 25) | 0.025 (1 in 40) |
-| Gun, superior + assembled | 0.005 (1 in 230) | 0.002 (1 in 520) |
-| Gun, unique and up | 0.0006 (1 in 1600) | 0.0003 (1 in 3100) |
-| Mod pack, basic | 0.022 (1 in 45) | 0.016 (1 in 63) |
-| Mod pack, exotic | 0.0034 (1 in 300) | 0.0022 (1 in 450) |
-| Armor (all tiers) | 0.055 | 0.012 |
-| Armor shard | 0.031 | 0.095 |
-| Boots (all tiers) | 0.023 | 0.051 |
+| Gun, superior + assembled | 0.004 (1 in 230) | 0.002 (1 in 600) |
+| Gun, unique and up | 0.0009 (1 in 1100) | 0.0003 (1 in 3600) |
+| Mod pack, basic | 0.022 (1 in 45) | 0.017 (1 in 60) |
+| Mod pack, exotic | 0.0034 (1 in 290) | 0.0025 (1 in 400) |
+| Mod pack, armor | 0.0024 (1 in 420) | 0.0022 (1 in 450) |
+| Armor (all tiers) | 0.056 | 0.012 |
+| Armor shard | 0.031 | 0.093 |
+| Boots (all tiers) | 0.023 | 0.050 |
 | Health bonus / stimpack / medikit | 0.22 / 0.23 / 0.17 | 0.52 / 0.21 / 0.11 |
-| Ammo small / box | 0.37 / 0.15 | 0.36 / 0.13 |
-| Powerups (all) | 0.096 | 0.028 |
-| Backpacks | 0.019 | 0.028 |
-| Phase devices | 0.022 | 0.015 |
+| Ammo small / box | 0.37 / 0.15 | 0.36 / 0.12 |
+| Powerups (all) | 0.097 | 0.028 |
+| Backpacks | 0.020 | 0.028 |
+| Phase devices | 0.021 | 0.016 |
 | Map items | 0.024 | 0.035 |
-| Supply crates | 0.043 (1 in 23) | 0.017 (1 in 60) |
+| Supply crates | 0.043 (1 in 23) | 0.016 (1 in 62) |
+| Gizmos, first map of a game (loads) | 0.006 | 0.001 |
+| Gizmos, over a campaign (code; no room or hallway split) | 0.010 | - |
 
 ## 3. What our dungeons place today
 
@@ -121,10 +133,10 @@ DRLAX puts almost **half** of its loot "elsewhere". We have no count of such pla
 | Shells | small only | 0.38 | about 17 | 1.12 small equivalents |
 | Rockets | small only | 0.16 | about 7 | |
 | Cells | small only | 0.039 | about 2 | |
-| Powerups | about 2% of spots | 0.021 | about 1 | 0.096 |
-| Gizmo kits | about 2% of spots | 0.036 | about 1.6 | about 0.010 |
+| Powerups | about 2% of spots | 0.021 | about 1 | 0.097 |
+| Gizmo kits | about 2% of spots | 0.036 | about 1.6 | 0.006 loaded, 0.010 campaign |
 | Guns on the floor | not placed | 0 | 0 | 0.20 |
-| Weapon mod packs on the floor | not placed | 0 | 0 | 0.027 |
+| Weapon mod packs on the floor | not placed | 0 | 0 | 0.028 |
 | Mod packs beside monsters' guns | about 1 per 25 guns dropped | (follows kills) | | not map loot |
 | Luck drops | per monster death, Luck / 2 percent (25% at Luck 50), ammo only | (follows kills) | | not map loot |
 | Daggerfall treasure piles | Daggerfall's markers and tables | 0.34 piles | 15 piles | |
@@ -159,21 +171,24 @@ Sampled dungeons run from 3 to 112 rooms.
 |---|---|---|---|---|---|---|
 | Gun, common | 0.12 | 0.08 | 9 | 17 | 12 | 19 |
 | Gun, exotic | 0.032 | 0.020 | 2.3 | 4.5 | 3.1 | 4.9 |
-| Gun, superior + assembled | 0.003 | 0.002 | 0.22 (1 dungeon in 5) | 0.44 | 0.32 | 0.51 |
-| Gun, unique | 0.0005 | 0.0002 | 0.03 (1 in 30) | 0.07 (1 in 15) | 0.05 | 0.08 |
-| Gun, demonic or legendary | about 1/15 of the unique rate, on top (code estimate) | | about 1 dungeon in 400 | about 1 in 200 | | |
-| Mod pack, basic | 0.018 | 0.013 | 1.4 | 2.6 | 1.8 | 2.8 |
-| Mod pack, exotic | 0.003 | 0.002 | 0.20 | 0.38 | 0.26 | 0.41 |
+| Gun, superior + assembled | 0.003 | 0.001 | 0.22 (1 dungeon in 5) | 0.43 | 0.33 | 0.50 |
+| Gun, unique | 0.0007 | 0.0002 | 0.04 (1 in 25) | 0.08 (1 in 12) | 0.06 | 0.10 |
+| Gun, demonic or legendary | about 1/11 of the unique rate, on top (code estimate; the one sighting alone gives 1 in 500 and 1 in 200) | | about 1 dungeon in 300 | about 1 in 140 | | |
+| Mod pack, basic | 0.018 | 0.013 | 1.4 | 2.7 | 1.8 | 2.8 |
+| Mod pack, exotic | 0.003 | 0.002 | 0.21 | 0.40 | 0.27 | 0.43 |
+| Mod pack, armor | 0.002 | 0.002 | 0.17 | 0.31 | 0.20 | 0.31 |
 | Health stimpack | 0.18 | 0.16 | 16 | 29 | 18 | 29 |
 | Health medikit | 0.13 | 0.09 | 10 | 19 | 13 | 20 |
 | Health bonus | 0.17 | 0.42 | 27 | 45 | 23 | 36 |
 | Ammo small | 0.29 | 0.29 | 26 | 48 | 31 | 48 |
 | Ammo box | 0.12 | 0.10 | 10 | 18 | 12 | 19 |
-| Powerups | 0.077 | 0.022 | 4.4 | 9 | | |
+| Powerups | 0.078 | 0.022 | 4.4 | 9 | | |
+| Gizmos, 80% of the campaign rate (we place about 1.6 / 3.5 today) | 0.008 | - | 0.33 | 0.74 | | |
+| Gizmos, 80% of the first-map loads | 0.005 | 0.001 | 0.27 | 0.56 | | |
 | Supply crates, if built | 0.034 | 0.013 | 2.1 | 4.3 | 3.2 | 5.0 |
-| Phase devices | 0.017 | 0.012 | 1.3 | 2.5 | | |
-| Backpacks | 0.015 | 0.022 | 1.7 | 3.0 | | |
-| Armor / shards / boots (if ever usable) | 0.044 / 0.025 / 0.018 | 0.010 / 0.076 / 0.041 | 2.4 / 4.6 / 2.7 | 5.0 / 7.5 / 4.5 | | |
+| Phase devices | 0.017 | 0.013 | 1.3 | 2.5 | | |
+| Backpacks | 0.016 | 0.022 | 1.7 | 3.0 | | |
+| Armor / shards / boots (if ever usable) | 0.045 / 0.025 / 0.018 | 0.010 / 0.075 / 0.040 | 2.4 / 4.6 / 2.7 | 5.1 / 7.4 / 4.5 | | |
 
 Gun and pack numbers **include what DRLAX puts in crates**. If crates are built, do not add those guns again on the
 floor: about a third of the gun budget goes into crates.
@@ -191,7 +206,7 @@ guns in a typical dungeon, a tenth more in a very large one).
 3. **Health and ammo:** keep today's count (already about at parity). Optionally turn some spots into medikits and ammo
    boxes, keeping the same healing and ammo totals. Today's health is stimpacks only, so it heals less than DRLAX's
    (about 3.6 points of Doom healing per room against DRLAX's full 6.6).
-4. **Powerups:** today 0.02 per room against a target of 0.077. Your 2% share was a deliberate choice, so this is
+4. **Powerups:** today 0.02 per room against a target of 0.078. Your 2% share was a deliberate choice, so this is
    yours to change or keep.
 5. **Everything else:** decide kind by kind from point 5.
 
@@ -220,14 +235,15 @@ guns in a typical dungeon, a tenth more in a very large one).
 | Computer map, tracking map | - | **No.** Doom's automap is never shown on Daggerfall maps |
 | Blueprint computer | Depends on "DRLA recipes as Daggerfall rewards" (backlog) | Later |
 | Skulls | Check how they work with Daggerfall-style corpses; the Skull Shrine kit needs them | Probably; not tested |
-| Gizmos | Already placed, at about 3 to 4 times DRLAX's campaign rate | Yes. The battery quest machine is not one of ours |
+| Gizmos | Already placed, at about 4 times DRLAX's campaign rate (6 times the first-map loads) | Yes. The battery quest machine is not one of ours |
 | DRLAX items (kits, daggers, smoke bombs) | Item support one by one; several only suit one class | Mostly not without design |
 | Dead marine bodies with gear (DRLAX) | Not recommended: marine corpses in Daggerfall | Their items are already in the counts above |
 
 ## Limits of these numbers
 
-- E2's rare tiers are rare: unique guns were seen about 11 times in 383 loads, demonic and legendary guns never. Treat
-  those two rows as rough.
+- E2's rare tiers are rare: in 441 loads, unique guns were seen about 16 times (lying or in crates), one legendary gun
+  once (a Longhorn) and no demonic gun. The code expects about 1.4 demonic or legendary guns in that many loads, so the
+  two agree, but treat those rows as rough.
 - Powerups on E2 are placed by the map's author, so their rate says "what E2 has", not a DRLA rule.
 - The room and hallway rule is a judgment. A different rule changes per-room rates, but the floor-area columns do not
   depend on it.
