@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0x1d4362cbb5b46e5bULL
+#define DFB_SCHEMA_HASH 0xf20eb9a801bab4c8ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -129,6 +129,7 @@ static_assert((DFB_KIND_AMMO_UNLOAD) == (178), DFB_STALE);
 static_assert((DFB_KIND_AMMO_UNLOADED) == (179), DFB_STALE);
 static_assert((DFB_KIND_AMMO_LOADED) == (180), DFB_STALE);
 static_assert((DFB_KIND_SKILL_XP) == (181), DFB_STALE);
+static_assert((DFB_KIND_FIST_STAMINA) == (182), DFB_STALE);
 static_assert((DFB_KIND_DOOR_USE) == (190), DFB_STALE);
 static_assert((DFB_KIND_DOOR_STATE) == (191), DFB_STALE);
 static_assert((DFB_KIND_LOCKPICK) == (192), DFB_STALE);
@@ -746,6 +747,12 @@ static_assert(offsetof(dfb_skill_xp, uses) == 8, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_skill_xp::uses), uint32_t>::value, DFB_STALE);
 static_assert(offsetof(dfb_skill_xp, pad) == 12, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_skill_xp::pad), uint32_t>::value, DFB_STALE);
+
+static_assert(sizeof(dfb_fist_stamina) == 8, DFB_STALE);
+static_assert(offsetof(dfb_fist_stamina, stamina) == 0, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_fist_stamina::stamina), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_fist_stamina, pad) == 4, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_fist_stamina::pad), uint32_t>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_run_time) == 8, DFB_STALE);
 static_assert(offsetof(dfb_run_time, tics) == 0, DFB_STALE);

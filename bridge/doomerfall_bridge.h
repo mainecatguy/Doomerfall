@@ -199,6 +199,10 @@ extern "C" {
    adds the XP to its pool and tallies the uses with its own skill advancement. */
 #define DFB_KIND_SKILL_XP      181  /* UZ to DF; payload: dfb_skill_xp */
 
+/* Punch and kick fatigue (owner, 2026-11-28). DRLA's fist moves report the DRLA stamina they spent; Daggerfall charges
+   1/25 of that in displayed fatigue points, keeping the fractions. */
+#define DFB_KIND_FIST_STAMINA  182  /* UZ to DF; payload: dfb_fist_stamina */
+
 /* Locked doors. Doom owns each live lock on the current map (its door's lock value: the converted map's starting lock,
    then action records and picks) and runs Daggerfall's door order itself. Daggerfall owns the rules and the player: it is
    asked about an attempt (chance or refusal) and does the pick bookkeeping. Lock changes (picks, levers) are kept in the
@@ -821,6 +825,12 @@ typedef struct dfb_skill_xp
 	uint32_t uses;        /* uses of that skill since the last event */
 	uint32_t pad;
 } dfb_skill_xp;
+
+typedef struct dfb_fist_stamina
+{
+	uint32_t stamina;     /* DRLA stamina points the fist moves spent since the last event */
+	uint32_t pad;
+} dfb_fist_stamina;
 
 typedef struct dfb_run_time
 {

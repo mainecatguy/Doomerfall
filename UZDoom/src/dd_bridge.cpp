@@ -96,6 +96,7 @@ double DD_BackstabFactor(AActor *player, AActor *target, AActor *inflictor, int3
 void DD_FacesFrame(dfb_session *session);
 bool DD_ClimbNetEvent(dfb_session *session, const char *name);
 bool DD_SkillXpNetEvent(dfb_session *session, const char *name); // dd_skillxp.cpp
+bool DD_FistFatigueNetEvent(dfb_session *session, const char *name); // dd_fistfatigue.cpp
 bool DD_GuardsEvent(const dfb_event &e);
 bool DD_DoorsEvent(const dfb_event &e);
 bool DD_DoorsNetEvent(dfb_session *session, const char *name);
@@ -1031,7 +1032,7 @@ void DD_BridgeMonsterDied(AActor *mo)
 // A ZScript pickup request, seen as its network event runs. False for every other event and outside a session.
 bool DD_BridgeItemNetEvent(const char *name)
 {
-	return session && (DD_ItemsNetEvent(session, name) || DD_InfoNetEvent(session, name) || DD_FindNpcNetEvent(session, name) || DD_ClimbNetEvent(session, name) || DD_SkillXpNetEvent(session, name) || DD_DoorsNetEvent(session, name) || DD_SetupNetEvent(name));
+	return session && (DD_ItemsNetEvent(session, name) || DD_InfoNetEvent(session, name) || DD_FindNpcNetEvent(session, name) || DD_ClimbNetEvent(session, name) || DD_SkillXpNetEvent(session, name) || DD_FistFatigueNetEvent(session, name) || DD_DoorsNetEvent(session, name) || DD_SetupNetEvent(name));
 }
 
 bool DD_IsDrlaSpawner(AActor *mo);
