@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x063e698129fba6ebUL;
+        public const ulong SchemaHash = 0x33e5e6e1d1ebaaa0UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -147,6 +147,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_MONSTERS_BEGIN = 51;  // DF to UZ; starts one full list for a dungeon; payload: dfb_world_items
         public const ushort KIND_MONSTER = 52;  // DF to UZ; one quest foe to place, or one dead id; payload: dfb_monster
         public const ushort KIND_MONSTERS_END = 53;  // DF to UZ; the list is complete; payload: dfb_world_items
+        public const ushort KIND_MONSTER_HURT = 57;  // UZ to DF; a quest leader was first damaged; payload: dfb_monster_death
+        public const ushort KIND_OUTDOOR_FOE = 58;  // DF to UZ; one outdoor quest ambush, resent while it lives: Doom keeps it near the player, or removes it (DFB_MONSTER_GONE); payload: dfb_monster, generation and position unused
         public const ushort KIND_MONSTERS_REQUEST = 54;  // UZ to DF; send the current list again; payload: dfb_world_items
         public const ushort KIND_ENCOUNTER_AREA = 55;  // DF to UZ; one per list; payload: dfb_encounter_area
         public const ushort KIND_ENCOUNTER_TEXT = 56;  // DF to UZ; one name for that list's area; payload: dfb_encounter_text
@@ -177,6 +179,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint MONSTER_MEMBER_BITS = 12;
         public const uint MONSTER_PLACE = 1;  // a living quest foe's encounter; the id is its leader (member 0), standing at this position
         public const uint MONSTER_DEAD = 2;  // Daggerfall has this id as dead
+        public const uint MONSTER_GONE = 3;  // the quest removed this foe: its whole pack leaves, with no deaths
         public const uint ITEM_TAKEN = 0;  // everything in the pile moved to the player
         public const uint ITEM_PARTIAL = 1;  // some moved; the rest stays in the pile
         public const uint ITEM_TOO_HEAVY = 2;  // nothing moved, because of the weight limit
@@ -493,8 +496,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(16)] public DfbPlainLoad plainLoad;  // PLAIN_LOAD
         [FieldOffset(16)] public DfbNpcUse npcUse;  // NPC_USE
         [FieldOffset(16)] public DfbNpcUseResult npcUseResult;  // NPC_USE_RESULT
-        [FieldOffset(16)] public DfbMonsterDeath monsterDeath;  // MONSTER_DEATH
-        [FieldOffset(16)] public DfbMonster monster;  // MONSTER
+        [FieldOffset(16)] public DfbMonsterDeath monsterDeath;  // MONSTER_DEATH, MONSTER_HURT
+        [FieldOffset(16)] public DfbMonster monster;  // MONSTER, OUTDOOR_FOE
         [FieldOffset(16)] public DfbEncounterArea encounterArea;  // ENCOUNTER_AREA
         [FieldOffset(16)] public DfbEncounterText encounterText;  // ENCOUNTER_TEXT
         [FieldOffset(16)] public DfbNpc npc;  // NPC

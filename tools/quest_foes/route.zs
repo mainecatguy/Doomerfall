@@ -32,6 +32,16 @@ class QFRoute : StaticEventHandler
 		return n;
 	}
 
+	// One point of damage to every monster near the player, where the quest marker is, so a quest leader is 'injured'.
+	static void Hurt(PlayerPawn p)
+	{
+		let it = ThinkerIterator.Create("Actor");
+		Actor mo;
+		while (mo = Actor(it.Next()))
+			if (mo.bISMONSTER && mo.health > 1 && p.Distance3D(mo) < 400) mo.DamageMobj(p, p, 1, 'None', DMG_FORCED | DMG_NO_PAIN);
+		Console.Printf("QF hurt the monsters nearby");
+	}
+
 	void Finish(String why) { Console.Printf("QFDONE %s", why); done = true; }
 
 	void Press(PlayerPawn p, vector3 at, double angle)
@@ -78,6 +88,7 @@ class QFRoute : StaticEventHandler
 			// Turn slowly: Daggerfall places a 'create foe' ambush 5 to 20 m away just outside its camera's view, which
 			// in a small house only fits in some directions.
 			p.angle += 2;
+			if (timer == 35 * 3) Hurt(p);
 			if (timer % EVERY != 1) break;
 			if (kills < KILLCOUNT)
 			{
@@ -105,7 +116,8 @@ class QFRoute : StaticEventHandler
 			if (timer >= 35 * 4 && timer % (35 * 3) == 0) Press(p, arrival, arrivalAngle + 180);
 			break;
 		case 4: // Back inside: let the list arrive, then count.
-			if (timer < 35 * 8) break;
+			if (timer == 35 * 8) Console.Printf("QFCOUNT living %d", Living());
+			if (timer < 35 * 25) break;	// Time for a turn-in after a load (-dfquestturnin).
 			Console.Printf("QFREENTRY living %d, at leave %d", Living(), atLeave);
 			Finish("route");
 			break;

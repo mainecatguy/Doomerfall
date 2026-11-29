@@ -63,7 +63,7 @@ def read(path):
 
 def assemble(runtime):
     REVIEW.mkdir(parents=True, exist_ok=True)
-    for name, source in (("uzdoom", BUILD / "uzdoom-quiet" / "Release"), ("dfu", REPO / "daggerfall-unity-master" / "Builds" / "Windows64")):
+    for name, source in (("uzdoom", BUILD / "uzdoom-questsbasic" / "Release"), ("dfu", REPO / "daggerfall-unity-master" / "Builds" / "Windows64")):
         if (REVIEW / name).exists():
             shutil.rmtree(REVIEW / name)
         shutil.copytree(source, REVIEW / name, ignore=shutil.ignore_patterns("*.pdb", "*.ini", "*_BackUpThisFolder_ButDontShipItWithYourGame"))
@@ -75,14 +75,14 @@ def assemble(runtime):
             shutil.copy2(source, REVIEW / "uzdoom" / extra)
     plugins = REVIEW / "dfu" / "DaggerfallUnity_Data" / "Plugins" / "x86_64"
     plugins.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(BUILD / "bridge-quiet" / "Release" / "doomerfall_bridge.dll", plugins / "doomerfall_bridge.dll")
+    shutil.copy2(BUILD / "bridge-questsbasic" / "Release" / "doomerfall_bridge.dll", plugins / "doomerfall_bridge.dll")
     (REVIEW / "dfu" / "Portable.txt").write_text("")
     install.isolate_registry(REVIEW / "dfu")
     if not (REVIEW / "data").exists():
         shutil.copytree(STAGE / "data", REVIEW / "data")
     if runtime:
         shutil.copy2(runtime, REVIEW / "data" / "ddruntime.pk3")
-    shutil.copy2(BUILD / "launcher-quiet" / "Release" / "doomerfall-launcher.exe", REVIEW / "doomerfall-launcher.exe")
+    shutil.copy2(BUILD / "launcher-questsbasic" / "Release" / "doomerfall-launcher.exe", REVIEW / "doomerfall-launcher.exe")
     for pk3 in ("dfitems.pk3", "doomerfall-drla.pk3"):
         shutil.copy2(STAGE / pk3, REVIEW / pk3)
     subprocess.check_call([sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py"), str(REVIEW / "doomerfall.pk3")])
@@ -142,13 +142,16 @@ def launch(name, extra_uz, extra_df, timeout, done, save=None, town=False):
     return console, uz_log, df_log
 
 
-def run(name, quest=None, kills=4, load=None, stay=False, town=False):
+def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=None, remove=None, outdoor=False, wild=False):
     runs = REVIEW / "run"
     runs.mkdir(parents=True, exist_ok=True)
     harness = runs / f"{name}_harness.pk3"
     import zipfile
     with zipfile.ZipFile(harness, "w") as z:
-        if quest:
+        if outdoor:
+            z.writestr("zscript.txt", (HERE / "outdoor.zs").read_text().replace("@WILD@", "true" if wild else "false"))
+            z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "QFOutdoor" }\n')
+        elif quest:
             ddtown = ddt_lumps(REVIEW / "data" / "cache" / f"T{SPACE}.ddt")["DDTOWN"].decode()
             exit_row = next(l.split()[1:6] for l in ddtown.splitlines() if l.startswith("exit "))
             text = (HERE / "route.zs").read_text().replace("@EXIT@", ", ".join(exit_row)).replace("@KILLS@", str(kills)).replace("@MODE@", "dungeon" if town else "stay" if stay else "load" if load else "fresh")
@@ -163,14 +166,14 @@ def run(name, quest=None, kills=4, load=None, stay=False, town=False):
     if load:  # A copy, since this run's own autosaves can overwrite the file it loads.
         save = runs / f"{name}-loaded.zds"
         shutil.copy2(load, save)
-    df = ["-dfquestfoetest"] + ([quest] if quest else [])
+    df = ["-dfquestfoetest"] + ([quest] if quest else []) + (["-dfquestturnin", turnin] if turnin else []) + (["-dfquestremove", remove] if remove else [])
     console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"], df, 220 if quest else 110, "QFDONE", save, town)
     for line in read(console).splitlines():
         if line.startswith(("QF", "DDMON", "DDENC")) or any(k in line for k in FATAL):
             print(line[:400])
     for line in read(df_log).splitlines():
-        if re.search(r"monsters: |encounters: facts building|questfoetest:|error|xception", line):
-            print("df", line[:300])
+        if re.search(r"monsters: (?!list)|questfoetest:|cleared a screen fade|error|xception", line):
+            print("df", line[:220])
     kinds = sorted({l[:150] for l in read(REVIEW / "dfu" / "PortableAppdata" / "Player.log").splitlines() if "Exception" in l})
     print("Player.log exception kinds:", len(kinds))
     for line in kinds[:5]:
@@ -201,12 +204,16 @@ ap.add_argument("--kills", type=int, default=4, help="with --quest: one follower
 ap.add_argument("--load", help="with --quest: an autosave from an earlier run to load instead of the Bugged save")
 ap.add_argument("--town", action="store_true", help="with --quest: a fresh session in Privateer's Hold's town (no save); go into the dungeon, start the quest there, kill and count")
 ap.add_argument("--stay", action="store_true", help="with --quest and --load: a save in a dungeon; kill, then only count")
+ap.add_argument("--turnin", help="with --quest: the task after which the quest giver is used")
+ap.add_argument("--remove", help="with --quest: a foe symbol to hide, as 'remove foe' does, once Doom has it")
+ap.add_argument("--outdoor", action="store_true", help="with --quest and --town: stay in the town street; hurt then kill each ambush Imp")
+ap.add_argument("--wild", action="store_true", help="with --outdoor: leave the town for the wilderness first")
 args = ap.parse_args()
 if args.command == "runtime":
     runtime_package()
 elif args.command == "assemble":
     assemble(args.runtime)
 elif args.command == "run":
-    run(args.name, args.quest, args.kills, args.load, args.stay, args.town)
+    run(args.name, args.quest, args.kills, args.load, args.stay, args.town, args.turnin, args.remove, args.outdoor, args.wild)
 else:
     check()

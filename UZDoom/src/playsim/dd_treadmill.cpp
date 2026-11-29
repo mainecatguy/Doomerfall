@@ -84,6 +84,7 @@ void DD_MonstersEnterDungeon(FLevelLocals *Level, int mapId, bool firstVisit, bo
 void DD_MonstersTick(FLevelLocals *Level);
 void DD_MonstersEnterInterior(FLevelLocals *Level, int spaceId);	// dd_monsters.cpp: quest foe packs in a town building
 void DD_MonstersTickInterior(FLevelLocals *Level);
+void DD_MonstersTickOutdoor(FLevelLocals *Level);
 void DD_NpcSetup(AActor *mo, uint64_t id, bool awaitList);
 void DD_NpcsTick(FLevelLocals *Level);
 void DD_TownsfolkTick(FLevelLocals *Level);
@@ -3233,6 +3234,8 @@ void DDTreadmill_Tick(FLevelLocals *Level)
 		else DD_DebugPrintf("DDPLAINLOAD no building door within %.0f units of %.1f,%.1f in %s (nearest %.1f)\n", buildingRequest.tolerance,
 			buildingRequest.x, buildingRequest.y, Level->MapName.GetChars(), best ? bestDistance : -1.0);
 	}
+
+	if (DD_BridgeHasSession() && !(townActive && towns[currentTown].space)) DD_MonstersTickOutdoor(Level);
 
 	if (townActive)
 	{

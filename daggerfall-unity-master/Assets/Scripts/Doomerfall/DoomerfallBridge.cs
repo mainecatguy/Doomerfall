@@ -458,6 +458,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     case Dfb.KIND_MONSTER_DEATH:
                         monsters.OnDeath(ev.monsterDeath.id, ev.monsterDeath.context, ev.monsterDeath.target, ev.monsterDeath.x, ev.monsterDeath.y, ev.monsterDeath.z);
                         break;
+                    case Dfb.KIND_MONSTER_HURT:
+                        monsters.OnHurt(ev.monsterDeath.id);
+                        break;
                     case Dfb.KIND_MONSTERS_REQUEST:
                         monsters.OnRequest();
                         break;
