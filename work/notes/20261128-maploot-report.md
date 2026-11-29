@@ -12,7 +12,7 @@ every item that can appear is in [the item list](20261128-maploot-items.md).
 | Health items (without +1 bonuses) | 0.40 | 0.36 | 0.31, plus 0.26 per hallway |
 | Ammo, in small-pickup equivalents (a box = 5) | 1.12 | about 0.97 | 0.89, plus about 0.8 per hallway |
 | Powerups | 0.097 | 0.021 | 0.078 |
-| DRLAX gizmos | 0.006 loaded, 0.010 over a campaign (point 1) | 0.036 | keep or lower, your call |
+| DRLAX gizmos | 0.006 loaded, 0.010 over a campaign (point 1) | 0.043 (spots and treasure piles) | keep or lower, your call |
 
 - **Guns and mod packs are missing altogether. Health and ammo are well short too:** we place nothing in hallways,
   and a typical dungeon has more major hallways (47) than rooms (44).
@@ -28,6 +28,11 @@ every item that can appear is in [the item list](20261128-maploot-items.md).
 
 Healing points are Doom's item values; health bonuses (+1 each, about 27 typical and 45 very large) are not counted.
 What to add is in "Suggested picks".
+
+**Kill drops change the ammo picture (point 3).** The table above is floor pickups only. Luck drops, at Luck 50 with
+every monster killed in an area level 1 dungeon, add about 20 ammo equivalents to a typical dungeon (43 becomes 63, so
+57% of proposed becomes 84%) and 30 to a very large one (95 becomes 125, 69% becomes 91%). At area level 30 they add
+hundreds. DRLAX's map rates exclude monster drops, so whether to count ours is your call.
 
 - A **typical** dungeon at the proposed rate holds about **12 guns** (9 common, 2 to 3 exotic) and **1.8 mod packs**.
   A **very large** one holds about **22 guns** and **3.4 mod packs**.
@@ -148,14 +153,35 @@ Typical dungeon = 44 rooms and 47 major hallways. We place **nothing in hallways
 | Ammo items | small only: clips 0.39, shells 0.38, rockets 0.16, cells 0.039 | 0.97 | 0 | 0.52 (small + box) | 0.48 | about 43 | 36 |
 | Ammo, small equivalents | a box = 5 | 0.97 | 0 | 1.12 | about 0.96 | about 43 | 75 |
 | Powerups | about 2% of spots | 0.021 | 0 | 0.097 | 0.028 | about 1 | 4.4 |
-| Gizmo kits | about 2% of spots | 0.036 | 0 | 0.006 loaded, 0.010 campaign | 0.001 loaded | about 1.6 | 0.33 (campaign) |
+| Gizmo kits | about 2% of spots, plus a 2% roll per treasure pile | 0.043 (spots 0.036, piles 0.007) | 0 | 0.006 loaded, 0.010 campaign | 0.001 loaded | about 1.9 (very large 4.1) | 0.33 (campaign) |
+| **Kill drop:** Luck ammo, small equivalents (Luck 50, level 1, all killed) | 25% per death, half a small pickup | 0.45 | (follows monsters) | not map loot (1.12 from the floor) | about 0.96 from the floor | about 20 (very large 30) | 75 from the floor |
+| **Kill drop:** mod packs beside monsters' guns | 1 per 25 guns dropped | at most 0.15 (see below) | (follows monsters) | 0.028 from the floor | 0.021 from the floor | at most 6 (very large 10) | 1.8 from the floor |
 | Guns on the floor | not placed | 0 | 0 | 0.20 | 0.13 | 0 | 12 |
 | Weapon mod packs on the floor | not placed | 0 | 0 | 0.028 | 0.021 | 0 | 1.8 |
 
-Also placed today, none of it map loot or a count of floor items:
+**Kill drops: how they were estimated.** Monster counts come from one measured dungeon, Privateer's Hold (42 encounter
+markers; 91 monsters at area level 1, 2,040 at level 30; `work/notes`, encounter runs), scaled by each size's marker
+count. Other armies will differ, so treat these as rough.
 
-- **Mod packs beside monsters' guns:** about 1 per 25 guns dropped.
-- **Luck drops:** per monster death, Luck / 2 percent (25% at Luck 50), ammo only.
+| Luck 50, every monster killed | Typical, level 1 | Very large, level 1 | Typical, level 30 | Very large, level 30 |
+|---|---|---|---|---|
+| Encounter markers (converter) | 74 | 110 | 74 | 110 |
+| Monsters | about 160 | about 240 | about 3,600 | about 5,300 |
+| Luck drops (25% of deaths) | 40 | 60 | 900 | 1,300 |
+| Ammo, small equivalents (half each) | 20 | 30 | 450 | 660 |
+| Drops per room | 0.9 | 0.6 | 20 | 14 |
+| Ammo equivalents per room | 0.45 | 0.31 | 10 | 7 |
+| Floor ammo today, without drops (proposed) | 43 (75) | 95 (138) | 43 (75) | 95 (138) |
+| Floor ammo plus Luck drops | 63 | 125 | about 490 | about 760 |
+
+The drop chance is Luck / 2 percent, so Luck 100 doubles these and Luck 0 gives none. Tier ammo does not change counts.
+
+- **Mod packs beside monsters' guns:** packs = guns dropped / 25. **The number of guns dropped could not be
+  estimated:** it depends on which monsters each army buys and on each monster's own drop rolls, and no run has counted
+  it. If every monster dropped a gun, level 1 would give at most 6 packs in a typical dungeon (0.15 per room) and 10 in
+  a very large one. If a share *s* of monsters drop one, multiply by *s*; matching the 1.8 floor packs proposed takes
+  about 28% of a typical level 1 dungeon's monsters. To measure it: kill everything in a sample of converted dungeons
+  at a few area levels and count the dropped guns and packs in the debug log.
 - **Daggerfall treasure piles:** Daggerfall's markers and tables; 0.34 per room, 15 in a typical dungeon.
 - **Houses and shops:** no pickups (your decision).
 
@@ -199,7 +225,7 @@ Sampled dungeons run from 3 to 112 rooms.
 | Ammo small | 0.29 | 0.29 | 26 | 48 | 31 | 48 |
 | Ammo box | 0.12 | 0.10 | 10 | 18 | 12 | 19 |
 | Powerups | 0.078 | 0.022 | 4.4 | 9 | | |
-| Gizmos, 80% of the campaign rate (we place about 1.6 / 3.5 today) | 0.008 | - | 0.33 | 0.74 | | |
+| Gizmos, 80% of the campaign rate (we place about 1.9 / 4.1 today) | 0.008 | - | 0.33 | 0.74 | | |
 | Gizmos, 80% of the first-map loads | 0.005 | 0.001 | 0.27 | 0.56 | | |
 | Supply crates, if built | 0.035 | 0.013 | 2.1 | 4.3 | 3.2 | 5.0 |
 | Phase devices | 0.017 | 0.013 | 1.3 | 2.5 | | |
@@ -224,7 +250,8 @@ guns in a typical dungeon, a tenth more in a very large one).
      healing points (target 26 and 405). Very large: 19 added, giving 54 items and about 825 points (target 48 and
      765, so slightly over).
    - **Hallway ammo:** 0.29 small pickups and 0.10 boxes per hallway. Typical: about 37 small equivalents added,
-     giving 80 (target 75). Very large: about 53 added, giving 148 (target 138).
+     giving 80 (target 75). Very large: about 53 added, giving 148 (target 138). These are floor counts only: with
+     Luck drops on top (Luck 50, level 1) they reach about 100 and 178, so add less if you count kill drops.
    - Health bonuses (0.17 per room, 0.42 per hallway) are extra, once checked against Daggerfall HP.
 4. **Powerups:** today 0.02 per room against a target of 0.078. Your 2% share was a deliberate choice, so this is
    yours to change or keep.
@@ -255,7 +282,7 @@ guns in a typical dungeon, a tenth more in a very large one).
 | Computer map, tracking map | - | **No.** Doom's automap is never shown on Daggerfall maps |
 | Blueprint computer | Depends on "DRLA recipes as Daggerfall rewards" (backlog) | Later |
 | Skulls | Check how they work with Daggerfall-style corpses; the Skull Shrine kit needs them | Probably; not tested |
-| Gizmos | Already placed, at about 4 times DRLAX's campaign rate (6 times the first-map loads) | Yes. The battery quest machine is not one of ours |
+| Gizmos | Already placed, at about 4 times DRLAX's campaign rate (7 times the first-map loads), counting spots and treasure piles | Yes. The battery quest machine is not one of ours |
 | DRLAX items (kits, daggers, smoke bombs) | Item support one by one; several only suit one class | Mostly not without design |
 | Dead marine bodies with gear (DRLAX) | Not recommended: marine corpses in Daggerfall | Their items are already in the counts above |
 
