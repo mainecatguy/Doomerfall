@@ -76,22 +76,24 @@ def expected_cards():
 
 def custom_rule(lists, first_language=11):
     """The proposal's custom-class rule, written separately from the C#."""
-    out = list(lists)
+    # an entry no data could hold (shown with no name) or a skill listed twice is treated like a removed language
+    out = [s if s not in lists[:p] else "" for p, s in enumerate(lists)]
     # monster-language numbers still read as languages; the sheet shows unused slots 11-12 with no name
     removed = {norm(NAMES[i]) for i in range(first_language, 13)} | {""}
     usable = [norm(n) for n in NAMES if norm(n) not in ("criticalstrike", "centaurian", "impish") and norm(n) not in DF_WEAPONS]
     usable = [n if n not in ("orcish", "harpy", "giantish", "dragonish", "nymph", "daedric", "spriggan") else
               GUNS[["orcish", "harpy", "giantish", "dragonish", "nymph", "daedric", "spriggan"].index(n)] for n in usable]
 
-    def free(cands):
-        for c in cands + usable:
+    def free(cands, daggerfall_only=False):
+        for c in cands + [u for u in usable if not (daggerfall_only and u in GUNS)]:
             if c not in out:
                 return c
+    # step 1 replaces removed skills with Daggerfall skills only, never a Doom skill (owner's two-step remap)
     for p, s in enumerate(out):
         if s in removed:
-            out[p] = free(["etiquette", "streetwise", "mercantile", "medical"])
+            out[p] = free(["etiquette", "streetwise", "mercantile", "medical"], True)
         elif s == "criticalstrike":
-            out[p] = free(["shortblade", "longblade", "axe", "bluntweapon", "archery", "running"])
+            out[p] = free(["shortblade", "longblade", "axe", "bluntweapon", "archery", "running"], True)
     default = dict(zip(DF_WEAPONS, ["pistols", "automatics", "shotguns", "melee", "rifles"]))
     for p, s in enumerate(out):
         if s in default:
@@ -234,6 +236,41 @@ def main():
     check(e is not None and e["lists"] == cards[17], "full new game (Knight): guns card on the sheet")
     if e:
         check(reached_doom("new game knight"), "full new game (Knight): gun skills reached Doom")
+
+    # Sheet converter: valid saves load exactly as saved and log no conversion; the broken sheet converts and logs.
+    prints = {}
+    for l in df_lines:
+        if "class card test: fingerprint " in l:
+            key, rest = l.split("fingerprint ", 1)[1].split(" | ", 1)
+            prints[key] = rest
+
+    # The converter writes to the Unity log (DFU's own log handler), so read its lines from Player.log.
+    player_log = DEMO / "dfu" / "PortableAppdata" / "Player.log"
+    conv = [l for l in (player_log.read_text(encoding="utf-8", errors="replace").splitlines() if player_log.exists() else [])
+            if l.startswith("Doomerfall sheet converter: ")]
+    for l in conv:
+        print("     ", l[:300])
+
+    def conv_for(cls):
+        return [l for l in conv if f"(class {cls})" in l]
+    for name in ("valid custom", "valid warrior"):
+        b, a = prints.get(name + " before save"), prints.get(name + " loaded")
+        check(b is not None and a == b, f"{name}: loads exactly as saved (lists, level sums, every skill value, practice, raise marks)")
+        if b is not None and a != b:
+            print("      before", b, "\n      after ", a)
+    check(bool(conv) and conv_for("Test Gunner") == [], "valid custom (Test Gunner): no conversion logged")
+    check(len(conv_for("Warrior")) == 1, "valid warrior: no conversion logged (the one Warrior line is the pre-card warrior)")
+    b, a = entries.get("broken custom before save"), entries.get("broken custom loaded")
+    want = custom_rule(b["lists"]) if b else None
+    check(a is not None and a["lists"] == want, f"broken sheet (empty slot, duplicate, Critical Strike, language, Short Blade) converts: {want}")
+    if a and want and a["lists"] != want:
+        print("      got     ", a["lists"])
+    check(a is not None and b is not None and a["calc"] == a["level"] == b["level"], "broken sheet keeps its level")
+    broken = conv_for("Test Broken")
+    check(len(broken) == 1 and all(x in broken[0] for x in ("invalid skill -1", "Stealth -> ", "Critical Strike -> ", "Short Blade -> ", "removed language")),
+          "broken sheet: conversion logged with each changed slot")
+    check(len(conv_for("Test Duelist")) == 1, "old custom class: conversion logged")
+    check(any("save from before the gun skills" in l for l in conv), "pre-gun-skills save: conversion logged")
     check(any("class card test: done" in l for l in df_lines), "test ran to the end")
     print("RESULT", "PASS" if not failures else f"FAIL ({len(failures)})")
     return 0 if not failures else 1

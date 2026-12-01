@@ -302,11 +302,8 @@ namespace DaggerfallWorkshop.Game.Serialization
             entity.StartingLevelUpSkillSum = data.playerEntity.startingLevelUpSkillSum;
             if ((entity.CurrentLevelUpSkillSum = data.playerEntity.currentLevelUpSkillSum) == 0)
                 entity.SetCurrentLevelUpSkillSum();
-            // Doomerfall: the class card may change the class lists; rebase the level-up sum so the level holds.
-            int savedLevelUpSkillSum = entity.CurrentLevelUpSkillSum;
-            entity.Career.ApplyClassCard(firstLanguageSlot, placeholderFiller);
-            entity.SetCurrentLevelUpSkillSum();
-            entity.StartingLevelUpSkillSum += entity.CurrentLevelUpSkillSum - savedLevelUpSkillSum;
+            // Doomerfall: converts out-of-date class lists (class card, removed skills) and logs it; a valid sheet is untouched.
+            Doomerfall.DoomerfallSheetConverter.ConvertOnLoad(entity, firstLanguageSlot, placeholderFiller);
             entity.Items.DeserializeItems(data.playerEntity.items);
             entity.WagonItems.DeserializeItems(data.playerEntity.wagonItems);
             entity.OtherItems.DeserializeItems(data.playerEntity.otherItems);
