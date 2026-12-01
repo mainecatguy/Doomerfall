@@ -1282,6 +1282,8 @@ namespace DaggerfallWorkshop.Game.Entity
                 {
                     skillUses[skillId] = 0;
                 }
+                if (amount > 0)
+                    Doomerfall.DoomerfallSkillsNow.RaiseEarned(this, skillId); // Doomerfall: skills rise when earned, not at rest
             }
             catch (Exception ex)
             {
@@ -1387,59 +1389,15 @@ namespace DaggerfallWorkshop.Game.Entity
         /// </summary>
         public void RaiseSkills()
         {
-            const int youAreNowAMasterOfTextID = 4020;
-
             if (GameManager.Instance.PlayerDeath.DeathInProgress)
                 return;
 
-            DaggerfallDateTime now = DaggerfallUnity.Instance.WorldTime.Now;
-            if ((now.ToClassicDaggerfallTime() - timeOfLastSkillIncreaseCheck) <= 360)
-                return;
-
-            timeOfLastSkillIncreaseCheck = now.ToClassicDaggerfallTime();
-
-            for (short i = 0; i < skillUses.Length; i++)
-            {
-                if (DaggerfallSkills.IsRemovedSkill((DFCareer.Skills)i))
-                    continue; // Doomerfall: unused monster language slots never rise
-                int skillAdvancementMultiplier = DaggerfallSkills.GetAdvancementMultiplier((DFCareer.Skills)i);
-                float careerAdvancementMultiplier = Career.AdvancementMultiplier;
-                int usesNeededForAdvancement = FormulaHelper.CalculateSkillUsesForAdvancement(skills.GetPermanentSkillValue(i), skillAdvancementMultiplier, careerAdvancementMultiplier, level);
-                int reflexesMod = 0x10000 - (((int)reflexes - 2) << 13);
-                int calculatedSkillUses = (skillUses[i] * reflexesMod) >> 16;
-
-                if (calculatedSkillUses >= usesNeededForAdvancement)
-                {
-                    skillUses[i] = 0;
-
-                    if (skills.GetPermanentSkillValue(i) < 100 && (skills.GetPermanentSkillValue(i) < 95 || !AlreadyMasteredASkill()))
-                    {
-                        skills.SetPermanentSkillValue(i, (short)(skills.GetPermanentSkillValue(i) + 1));
-                        SetSkillRecentlyIncreased(i);
-                        SetCurrentLevelUpSkillSum();
-                        DaggerfallUI.Instance.PopupMessage(TextManager.Instance.GetLocalizedText("skillImprove").Replace("%s", DaggerfallUnity.Instance.TextProvider.GetSkillName((DFCareer.Skills)i)));
-                        if (skills.GetPermanentSkillValue(i) == 100)
-                        {
-                            List<DFCareer.Skills> primarySkills = GetPrimarySkills();
-                            if (primarySkills.Contains((DFCareer.Skills)i))
-                            {
-                                ITextProvider textProvider = DaggerfallUnity.Instance.TextProvider;
-                                TextFile.Token[] tokens;
-                                tokens = textProvider.GetRSCTokens(youAreNowAMasterOfTextID);
-                                if (tokens != null && tokens.Length > 0)
-                                {
-                                    DaggerfallMessageBox messageBox = new DaggerfallMessageBox(DaggerfallUI.UIManager);
-                                    messageBox.SetTextTokens(tokens);
-                                    messageBox.ClickAnywhereToClose = true;
-                                    messageBox.ParentPanel.BackgroundColor = Color.clear;
-                                    messageBox.Show();
-                                }
-                                DaggerfallUI.Instance.PlayOneShot(SoundClips.ArenaFanfareLevelUp);
-                            }
-                        }
-                    }
-                }
-            }
+            // Doomerfall: skills rise the moment they are earned (DoomerfallSkillsNow, from TallySkill), so rest and fast
+            // travel only check the level, every time, without Daggerfall's 6-hour wait. Any uses still waiting (a tally
+            // during death, or a save from before this change) are given here.
+            timeOfLastSkillIncreaseCheck = DaggerfallUnity.Instance.WorldTime.Now.ToClassicDaggerfallTime();
+            for (int i = 0; skillUses != null && i < skillUses.Length; i++)
+                Doomerfall.DoomerfallSkillsNow.RaiseEarned(this, i);
 
             if (CheckForLevelUp())
                 DaggerfallUI.PostMessage(DaggerfallUIMessages.dfuiOpenCharacterSheetWindow);

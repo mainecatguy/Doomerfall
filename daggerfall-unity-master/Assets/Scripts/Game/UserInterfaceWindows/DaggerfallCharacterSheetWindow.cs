@@ -451,6 +451,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
                     leveling = false;
                     PlayerEntity.Stats = statsRollout.WorkingStats;
                     NativePanel.Components.Remove(statsRollout);
+                    if (PlayerEntity.CheckForLevelUp()) { Refresh(); return false; } // Doomerfall: every level earned before this rest, one rollout each
                 }
             }
             else
