@@ -84,6 +84,7 @@ namespace DaggerfallWorkshop.Game.Questing
                 player.transform.position = resumePosition;
                 resumePending = false;
                 SetComplete();
+                Doomerfall.DoomerfallQuestStandIns.Moved?.Invoke(ParentQuest); // Doomerfall: Doom follows; null outside a bridge session
                 return;
             }
 
@@ -113,6 +114,7 @@ namespace DaggerfallWorkshop.Game.Questing
             // Spawn inside dungeon at this world position
             DFPosition mapPixel = MapsFile.LongitudeLatitudeToMapPixel((int)location.MapTableData.Longitude, location.MapTableData.Latitude);
             DFPosition worldPos = MapsFile.MapPixelToWorldCoord(mapPixel.X, mapPixel.Y);
+            Doomerfall.DoomerfallQuestStandIns.Moving?.Invoke(ParentQuest); // Doomerfall: hold the position sync; null outside a bridge session
             GameManager.Instance.PlayerEnterExit.RespawnPlayer(
                 worldPos.X,
                 worldPos.Y,

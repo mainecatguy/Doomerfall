@@ -84,6 +84,14 @@ namespace DaggerfallWorkshop.Game.Questing
 
         public override void Update(Task caller)
         {
+            // Doomerfall stand-in until Doom has player spells: reaching this task (a hit, a Use, or arriving) counts as the cast.
+            if (taskSymbol != null && Doomerfall.DoomerfallQuestStandIns.CastCounts != null && Doomerfall.DoomerfallQuestStandIns.CastCounts(ParentQuest, taskSymbol))
+            {
+                ParentQuest.StartTask(taskSymbol);
+                SetComplete();
+                return;
+            }
+
             // Validate
             if (spellID == -1 || classicEffects == null || classicEffects.Length == 0 || taskSymbol == null || lastReadySpell == null)
             {

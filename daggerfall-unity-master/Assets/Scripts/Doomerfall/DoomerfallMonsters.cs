@@ -521,7 +521,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 ulong id = Convert.ToUInt64(entry.Key, 16);
                 Quest quest = QuestMachine.Instance.GetQuest(entry.Value.questUid);
                 Foe foe = AmbushFoe(entry.Value);
-                bool over = foe == null || foe.IsHidden || quest.QuestComplete;
+                bool over = foe == null || Gone(foe) || quest.QuestComplete;
                 if (over ? !outdoorGone.Add(id) : !outdoorNew.Contains(id))
                     continue;
                 if (!over)
@@ -534,6 +534,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 bridge.LogLine(string.Format("monsters: outdoor ambush {0} {1}", entry.Key, over ? "gone" : "asked for"));
             }
             outdoorNew.Clear();
+        }
+
+        // Removed by the quest ('remove foe'), or calmed ('restrain foe', a stand-in: the pack vanishes with no kill and
+        // does not come back; DoomerfallQuestStandIns). Doom is told it is gone.
+        static bool Gone(Foe foe)
+        {
+            return foe.IsHidden || foe.IsRestrained;
         }
 
         // For -dfquestfoetest: whether Doom has been sent this foe.
@@ -566,7 +573,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     // Member 0 stands on the marker. Later members keep the old 48-unit grid offsets, so leaders of
                     // one foe do not start stuck inside each other.
                     float dx = (member % 3) * FoeMemberSpacing, dy = (member / 3) * FoeMemberSpacing;
-                    if (foe.IsHidden)
+                    if (Gone(foe))
                         listed[id] = foe;   // removed by the quest: listed below as gone
                     else if (!ledger.deaths.ContainsKey(Key(id)))
                     {
@@ -581,14 +588,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Foe foe = !a.outdoor && InPlace(a.mapId, a.interior, a.building) ? AmbushFoe(a) : null;
                 if (foe != null)
                     listed[Convert.ToUInt64(entry.Key, 16)] = foe;
-                if (foe != null && !foe.IsHidden && !ledger.deaths.ContainsKey(entry.Key))
+                if (foe != null && !Gone(foe) && !ledger.deaths.ContainsKey(entry.Key))
                     rows.Add(new DfbMonster { id = Convert.ToUInt64(entry.Key, 16), state = Dfb.MONSTER_PLACE, x = a.x, y = a.y, z = a.z, enemyType = (int)foe.FoeType });
             }
             foreach (KeyValuePair<string, Death> death in ledger.deaths)
                 if (InPlace(death.Value.mapId, death.Value.interior, death.Value.building))
                     rows.Add(new DfbMonster { id = Convert.ToUInt64(death.Key, 16), state = Dfb.MONSTER_DEAD });
             foreach (KeyValuePair<ulong, Foe> entry in listed)
-                if (entry.Value.IsHidden)
+                if (Gone(entry.Value))
                     rows.Add(new DfbMonster { id = entry.Key, state = Dfb.MONSTER_GONE });
             ulong hashOut = 17;
             foreach (DfbMonster row in rows)

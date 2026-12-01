@@ -9,6 +9,9 @@
 // If the quest has a Questor, an NPC of this building is clicked first, so that NPC is the quest giver.
 // -dfquestturnin TASK: once TASK is set, the quest giver is used as Doom's Use does it (or clicked directly when no
 // such NPC is loaded). -dfquestremove _foe_: once Doom has had that foe for a while, it is hidden as 'remove foe' does.
+// -dfquestprompt: a quest's Yes/No prompt gets Yes (the player's choice) before the stuck-box close.
+// -dfquestset _task_: 5 s after the quest starts, that task is set (for a step the run cannot play, such as a click on
+// an NPC elsewhere in town followed by a timer).
 // Doom should spawn each foe as a mook pack (DoomerfallMonsters). The test logs each foe's kills and the quest's
 // triggered tasks. With the test quest, once both foes are killed it writes and reads back the monster ledger and asks
 // Doom for the list again, so a run shows the deaths persist.
@@ -49,9 +52,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         };
 
         DoomerfallBridge bridge;
-        string questName, placeName = "_house_", turnInTask, removeFoe;
-        bool outdoors, turnedIn, removed, keepBoxes;
-        float turnInAt = -1, removeAt = -1;
+        string questName, placeName = "_house_", turnInTask, removeFoe, setTask;
+        bool outdoors, turnedIn, removed, keepBoxes, promptYes, taskSet;
+        float turnInAt = -1, removeAt = -1, setAt = -1;
         StaticNPC giver;
         Quest quest;
         float hudSince = -1, boxSince = -1;
@@ -65,6 +68,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             keepBoxes = Array.IndexOf(args, "-dfquestkeepboxes") >= 0;   // a demo: the player reads and closes them
             turnInTask = Option(args, "-dfquestturnin");
             removeFoe = Option(args, "-dfquestremove");
+            setTask = Option(args, "-dfquestset");
+            promptYes = Array.IndexOf(args, "-dfquestprompt") >= 0;
             int at = Array.IndexOf(args, "-dfquestfoetest");
             if (at < 0 || at + 1 >= args.Length || args[at + 1].StartsWith("-"))
                 return;
@@ -121,6 +126,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (box == null && offer)
                 box = DaggerfallUI.UIManager.TopWindow as DaggerfallGuildServicePopupWindow;
             if (box == null)
+                box = DaggerfallUI.UIManager.TopWindow as DaggerfallInventoryWindow;   // a reward ('give pc'): the player's Exit
+            if (box == null)
             {
                 boxSince = -1;
                 return;
@@ -128,6 +135,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (boxSince < 0)
                 boxSince = Time.unscaledTime;
             if (Time.unscaledTime - boxSince < BoxStuckAfter)
+                return;
+            if (promptYes && box is DaggerfallMessageBox)
+            {
+                bridge.LogLine("questfoetest: pressing Yes on the box:" + BoxText());
+                typeof(DaggerfallMessageBox).GetMethod("RaiseOnButtonClickEvent", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                    .Invoke(box, new object[] { box, DaggerfallMessageBox.MessageBoxButtons.Yes });
+            }
+            boxSince = -1;
+            if (DaggerfallUI.UIManager.TopWindow != box)
                 return;
             bridge.LogLine("questfoetest: message box open for " + BoxStuckAfter + " s, closed by the test:" + BoxText());
             box.CloseWindow();
@@ -230,6 +246,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             TurnIn();
             Remove();
+            SetTask();
             List<string> parts = new List<string>();
             foreach (Foe foe in quest.GetAllResources(typeof(Foe)).Cast<Foe>())
                 parts.Add(foe.Symbol.Name + " kills " + foe.KillCount);
@@ -241,9 +258,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DfbUzState peer;
             bridge.ReadPeerState(out peer);
             PlayerEnterExit enter = GameManager.Instance.PlayerEnterExit;
-            string gates = sync == null ? "no sync" : string.Format("load {0} in game {1} peer context {2} target {3} space {4} building {5} dungeon {6} window {7}",
+            string gates = sync == null ? "no sync" : string.Format("load {0} in game {1} peer context {2} target {3} space {4} building {5} dungeon {6} window {7} df map {8} {9} hold {10}",
                 sync.LoadRunning, sync.InGame, peer.worldContext, peer.spaceTarget, sync.ItemSpace(ref peer) != null, enter.IsPlayerInsideBuilding, enter.IsPlayerInsideDungeon,
-                DaggerfallUI.UIManager.TopWindow == null ? "none" : DaggerfallUI.UIManager.TopWindow.GetType().Name + BoxText());
+                DaggerfallUI.UIManager.TopWindow == null ? "none" : DaggerfallUI.UIManager.TopWindow.GetType().Name + BoxText(),
+                GameManager.Instance.PlayerGPS.CurrentMapID, GameManager.Instance.PlayerGPS.HasCurrentLocation ? GameManager.Instance.PlayerGPS.CurrentLocation.Name : "-", sync.QuestMoveHold);
             string now = string.Format("questfoetest: {0} {1}: {2} (time scale {3}; {4})", quest.QuestName,
                 quest.QuestComplete ? "complete" : "running", string.Join(", ", parts.ToArray()), Time.timeScale, gates);
             if (now != last)
@@ -287,6 +305,19 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 GameManager.Instance.PlayerActivate.DoomerfallUseNpc(npc, PlayerActivateModes.Grab, 1f);
             else if (person != null)
                 person.SetPlayerClicked();
+        }
+
+        void SetTask()
+        {
+            if (setTask == null || taskSet)
+                return;
+            if (setAt < 0)
+                setAt = Time.unscaledTime + 5f;
+            if (Time.unscaledTime < setAt)
+                return;
+            taskSet = true;
+            quest.StartTask(new Symbol(setTask));
+            bridge.LogLine("questfoetest: set task " + setTask);
         }
 
         void Remove()

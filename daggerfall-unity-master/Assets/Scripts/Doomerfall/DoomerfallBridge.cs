@@ -271,6 +271,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             plainLoad.Hotkeys = hotkeys;
             plainLoad.Ammo = ammo;
             ui.PlainLoad = plainLoad;
+            gameObject.AddComponent<DoomerfallQuestStandIns>().Init(this, sync);
             guards = gameObject.AddComponent<DoomerfallGuards>();
             guards.Init(this, sync);
             gameObject.AddComponent<DoomerfallCityLights>().Init(this);

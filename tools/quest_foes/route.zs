@@ -89,7 +89,7 @@ class QFRoute : StaticEventHandler
 			// in a small house only fits in some directions.
 			p.angle += 2;
 			if (timer == 35 * 3) Hurt(p);
-			if (timer % EVERY != 1) break;
+			if (timer % EVERY != 1 || (KILLCOUNT == 0 && timer < 35 * 15)) break;	// No kills: time for the hurt and what the quest does after it.
 			if (kills < KILLCOUNT)
 			{
 				CVar.FindCVar("dd_mon_test_kill").SetInt(kills == 0 ? 1 : 2);

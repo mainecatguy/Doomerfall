@@ -115,7 +115,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (!game.IsReady)
                 return;
             StreamingWorld world = game.StreamingWorld;
-            if (!world || LoadRunning)
+            if (!world || LoadRunning || QuestMoveHold)
                 return;
 
             // Daggerfall follows Doom through doors. Indoors there is no exterior position to apply.
@@ -244,7 +244,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // False means the world cannot take the position yet.
         internal bool ApplyForSave(ref DfbUzState peer)
         {
-            if (travelHold || transition.Pending)
+            if (travelHold || transition.Pending || QuestMoveHold)
                 return false;
             GameManager game = GameManager.Instance;
             if (game.PlayerEnterExit.IsPlayerInside)
@@ -278,6 +278,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         // A load replaces Daggerfall's place. Doom reports its restored side of the door before the load ends.
         internal bool LoadRunning { get; set; }
+
+        // A quest teleport moved Daggerfall's player; held until Doom reports the new place (DoomerfallQuestStandIns).
+        internal bool QuestMoveHold { get; set; }
 
         // Daggerfall has booted and waits behind Doom's title with no game.
         internal void SetMenuPhase() { phase = Dfb.DF_PHASE_MENU; }
