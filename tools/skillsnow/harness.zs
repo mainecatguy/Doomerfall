@@ -11,12 +11,12 @@ class SNHarness : StaticEventHandler // static: a loaded save restores only the 
 
 	override void OnRegister() { Console.Printf("SNREGISTERED"); }
 
-	// The title map is the first world; the save Doom's console loads is the second. Runs once, on that one.
+	// The title map reports no WorldLoaded here, so the save Doom's console loads is the first world. Runs once, on that one.
 	override void WorldLoaded(WorldEvent e) { ready = 0; worlds++; loadedAt = level.maptime; Console.Printf("SNWORLD %d save %d", worlds, e.IsSaveGame); }
 
 	override void WorldTick()
 	{
-		if (done || worlds < 2 || !playeringame[0] || !players[0].mo) return;
+		if (done || worlds < 1 || !playeringame[0] || !players[0].mo) return;
 		let p = players[0].mo;
 		players[0].cheats |= CF_GODMODE;
 		if (!ready && level.maptime >= loadedAt + 350)
