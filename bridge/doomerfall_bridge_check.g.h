@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0xff13ee76ef8f56a2ULL
+#define DFB_SCHEMA_HASH 0xc869c20189357963ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -1004,13 +1004,17 @@ static_assert(std::is_same<decltype(dfb_corpse_place::creature), uint32_t>::valu
 static_assert(offsetof(dfb_corpse_place, reserved) == 36, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_corpse_place::reserved), uint32_t>::value, DFB_STALE);
 
-static_assert(sizeof(dfb_townsperson_death) == 24, DFB_STALE);
+static_assert(sizeof(dfb_townsperson_death) == 32, DFB_STALE);
 static_assert(offsetof(dfb_townsperson_death, id) == 0, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_townsperson_death::id), uint64_t>::value, DFB_STALE);
 static_assert(offsetof(dfb_townsperson_death, world_x) == 8, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_townsperson_death::world_x), double>::value, DFB_STALE);
 static_assert(offsetof(dfb_townsperson_death, world_z) == 16, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_townsperson_death::world_z), double>::value, DFB_STALE);
+static_assert(offsetof(dfb_townsperson_death, by_player) == 24, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_townsperson_death::by_player), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_townsperson_death, pad) == 28, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_townsperson_death::pad), uint32_t>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_guard_spawn) == 40, DFB_STALE);
 static_assert(offsetof(dfb_guard_spawn, id) == 0, DFB_STALE);

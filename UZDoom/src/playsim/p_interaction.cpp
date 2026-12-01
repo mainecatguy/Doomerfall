@@ -315,12 +315,13 @@ void ClientObituary (AActor *self, AActor *inflictor, AActor *attacker, int dmgf
 EXTERN_CVAR (Int, fraglimit)
 
 void DD_BridgeMonsterDied(AActor *mo); // [Doomerfall]
+AActor *DD_DyingSource; // [Doomerfall] the killer, while DD_BridgeMonsterDied runs
 #include "dd_lootrng.h" // [Doomerfall]
 #include "dd_shotsource.h" // [Doomerfall]
 
 void AActor::Die (AActor *source, AActor *inflictor, int dmgflags, FName MeansOfDeath)
 {
-	if (ddRecordId) DD_BridgeMonsterDied(this); // [Doomerfall] Zero on every stock actor.
+	if (ddRecordId) { DD_DyingSource = source; DD_BridgeMonsterDied(this); DD_DyingSource = nullptr; } // [Doomerfall] Zero on every stock actor.
 	bool wasgibbed = (health < GetGibHealth());
 
 	// Check to see if unmorph Actors need to be killed as well. Originally this was always

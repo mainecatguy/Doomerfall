@@ -177,8 +177,9 @@ bool WorldOf(const AActor *mo, DVector2 &world)
 
 void Spawn(FLevelLocals *Level, const Pending &g)
 {
-	for (int i = 0; i < MAXPLAYERS; i++)	// Daggerfall sends its outdoor guards again on each request.
-		if (playeringame[i] && players[i].mo && players[i].mo->ddRecordId == g.id) return;
+	if (!g.passive && g.context == DFB_WORLD_EXTERIOR)	// Daggerfall sends its outdoor guards again on each request.
+		for (int i = 0; i < MAXPLAYERS; i++)
+			if (playeringame[i] && players[i].mo && players[i].mo->ddRecordId == g.id) return;
 	int slot = -1;
 	for (int i = 0; i < MAXPLAYERS; i++)
 		if (!playeringame[i]) { slot = i; break; }

@@ -316,11 +316,10 @@ void DD_CorpseFell(dfb_session *session, AActor *mo, uint64_t id, bool interior,
 }
 
 // Called by P_DamageMobj for any actor with a ddRecordId. Daggerfall only lets the player hurt townspeople
-// (DaggerfallEntityBehaviour.HandleAttackFromSource); enemies never attack them. A guard bot (dd_guards.cpp) is a player
-// pawn but an enemy, and its stray shots must not make a murder of the player's.
+// (DaggerfallEntityBehaviour.HandleAttackFromSource); enemies never attack them.
 bool DD_TownsfolkRefuseDamage(AActor *target, AActor *source)
 {
-	return IsTownspersonId(target->ddRecordId) && !(source && source->player && !source->player->Bot);
+	return IsTownspersonId(target->ddRecordId) && !(source && source->player);
 }
 
 void DD_CreaturesTick(FLevelLocals *Level);	// dd_creatures.cpp
@@ -473,7 +472,10 @@ void DD_TownsfolkResync()
 void DD_TownsfolkDied(dfb_session *session, AActor *mo)
 {
 	if (!IsTownspersonId(mo->ddRecordId) || !killed.insert(mo->ddRecordId).second) return;
-	dfb_townsperson_death death{ mo->ddRecordId, 0, 0 };
+	// A guard bot (dd_guards.cpp) is a player pawn, so its stray shots can kill a townsperson; that is no crime of the player's.
+	extern AActor *DD_DyingSource;	// p_interaction.cpp
+	const AActor *killer = DD_DyingSource;
+	dfb_townsperson_death death{ mo->ddRecordId, 0, 0, !(killer && killer->player && killer->player->Bot), 0 };
 	auto row = rows.find(mo->ddRecordId);
 	if (row != rows.end() && !indoors)
 	{

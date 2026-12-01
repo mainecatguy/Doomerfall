@@ -1064,10 +1064,12 @@ typedef struct dfb_townsperson_death
 	uint64_t id;
 	double world_x;
 	double world_z;
+	uint32_t by_player;   /* 0 when a guard bot dealt the killing blow: Daggerfall records the death but no crime */
+	uint32_t pad;
 } dfb_townsperson_death;
 
 /* One guard Daggerfall spawned. For DFB_WORLD_INTERIOR, x and y are Doom units in that interior's map, like an item;
-   target is the interior's space target. Other contexts are not relayed yet. */
+   target is the interior's space target. For DFB_WORLD_EXTERIOR, x and y are Daggerfall world units (x east, y north). */
 typedef struct dfb_guard_spawn
 {
 	uint64_t id;
