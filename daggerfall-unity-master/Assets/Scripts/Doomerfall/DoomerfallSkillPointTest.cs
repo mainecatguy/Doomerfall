@@ -79,7 +79,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             player.StartingLevelUpSkillSum = player.CurrentLevelUpSkillSum + 28 - 15 * player.Level;
             string before = Values(player, skills);
             foreach (DFCareer.Skills skill in skills)
-                player.TallySkill(skill, 20000); // Capped at 20000 by TallySkill; far more than one point needs below 95.
+                player.TallySkill(skill, (short)DoomerfallSkillsNow.UsesForNextPoint(player, (int)skill)); // exactly one point; it rises at once
             player.TimeOfLastSkillIncreaseCheck = 0;
             player.RaiseSkills();
             Write(string.Format("round {0}: skill check ran, {1} -> {2} (ready to level up {3})", round, before, Values(player, skills), player.ReadyToLevelUp));
@@ -92,7 +92,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             round = 2;
             player.SetCurrentLevelUpSkillSum();
             player.StartingLevelUpSkillSum = player.CurrentLevelUpSkillSum + 28 - 15 * player.Level;
-            player.TallySkill(DFCareer.Skills.Climbing, 20000);
+            player.TallySkill(DFCareer.Skills.Climbing, (short)(DoomerfallSkillsNow.UsesForNextPoint(player, (int)DFCareer.Skills.Climbing) - 1)); // skills now rise when earned
             player.TimeOfLastSkillIncreaseCheck = 0;
             player.CurrentHealth = Math.Max(1, player.MaxHealth / 4);
             Write("primed: " + Values(player, new[] { DFCareer.Skills.Climbing }) + ", the next rest or fast travel raises it");

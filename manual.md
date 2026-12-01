@@ -67,12 +67,16 @@ that heard the earlier shot is alert. This way a loud gun can still land a sneak
 you before. Your first hit wakes it up, so the bonus is for the opening hit: every pellet of one shotgun blast that lands together counts, the next
 shot does not. Each such sneak hit also practises Backstabbing, ten times as much as a hit practises a weapon skill in Daggerfall.
 
-Skills only go up, and a new level is only granted, when time passes: when you **rest** (see Resting) or **fast
-travel**. Daggerfall checks your skills at most once every 6 game hours.
+A skill goes up **the moment** you have practised it enough, in the middle of a fight if that is when it happens. No
+practice is wasted: practice beyond what the point needed counts toward the next point, and enough practice for two
+points gives two.
 
 When a skill goes up by a point, you hear Daggerfall's fanfare and the top of the screen says **"Your <skill> skill
-has improved."** If several skills go up at once, the fanfare plays once and each skill gets its own message. This
-happens when you close the message at the end of a rest, or once you have arrived from fast travel.
+has improved."** If several skills go up at once, the fanfare plays once and each skill gets its own message.
+
+A new **level** waits until you **rest** (see Resting) or **fast travel**. Your skill points count toward it as soon as
+you earn them, so nothing is lost however long you wait, and if you have earned more than one level by then, you get
+every one of them at that rest, one after another.
 
 When you have earned a level, Doom's HUD says **"You have reached level N"**, and Daggerfall's character sheet opens
 by itself inside Doom (after you wake up, or when you arrive):
@@ -702,7 +706,7 @@ These skills work as in Daggerfall and improve as you use them:
 - **Medical:** every hour you rest heals you more with a higher Medical skill, and trains it (see Resting).
 - **Lockpicking:** see Locked doors. Doors of town buildings are never locked in Doomerfall yet.
 
-Like every skill, these only go up when Daggerfall checks your skills, after a rest or fast travel (see Levelling up).
+Like every skill, these go up the moment you have practised them enough (see Levelling up).
 
 ### People your quests send you to
 

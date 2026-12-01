@@ -122,7 +122,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             PlayerEntity player = GameManager.HasInstance ? GameManager.Instance.PlayerEntity : null;
             SaveLoadManager saves = SaveLoadManager.Instance;
-            if (player == null || !sync.InGame || sync.LoadRunning || sync.Phase != Dfb.DF_PHASE_PLAY || DoomerfallNewGame.HoldsNewCharacter ||
+            // HoldingCharacter, not HoldsNewCharacter: the latter is true for a whole -dfflow session, which kept every
+            // real session from showing perks. A new character is held from the frame its skills are assigned
+            // (StartNewCharacter calls CharacterPlaced in the same frame) until Doom arrives, so its skills never count.
+            if (player == null || !sync.InGame || sync.LoadRunning || sync.Phase != Dfb.DF_PHASE_PLAY || DoomerfallNewGame.HoldingCharacter ||
                 (saves != null && saves.LoadInProgress))
             {
                 hasBaseline = false; // A perk already waiting still shows; a load or new character clears it.
