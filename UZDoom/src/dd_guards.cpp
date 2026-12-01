@@ -3,6 +3,9 @@
 // with one random vanilla weapon (never the BFG), drawn with the Daggerfall guard's sprite (archive 399). The guard id
 // lives in the pawn's ddRecordId, so dd_guards.h can tell guard bots apart; the bot code hunts players with them.
 // A guard bot never respawns: its slot is freed and Daggerfall keeps its corpse (dd_townsfolk.cpp). All guard bots leave at a level change.
+// Outdoors a spawn comes in Daggerfall world units. Daggerfall keeps its outdoor guards while Doom is on another map, as
+// Daggerfall Unity does: each outdoor map asks for them once (DFB_KIND_GUARDS_REQUEST), and on leaving a map Doom
+// reports where each outdoor bot stood (DFB_KIND_GUARD_PLACE), so it comes back there.
 // Passive guard bots: each passive Daggerfall marker (RDB Action 99, flagged by the converter) becomes the same bot,
 // drawn with that marker's own Daggerfall mobile archive and armed with a projectile weapon. It keeps the placement's
 // monster id, so its death is an ordinary monster death (dd_monsters.cpp). As Daggerfall Unity with enemy infighting
@@ -36,6 +39,7 @@
 #include "texturemanager.h"
 #include "playsim/dd_log.h" // [Doomerfall]
 #include "playsim/dd_dftextures.h"
+#include "playsim/dd_treadmill.h"
 
 bool DD_MobileSprite(AActor *mo, int archive, int base, double facing, AActor *camera);
 void DD_CorpseFell(dfb_session *session, AActor *mo, uint64_t id, bool interior, double worldX, double worldZ);
@@ -88,6 +92,11 @@ constexpr int RetargetTics = 8;
 constexpr double FoeRange = 2048;
 
 std::vector<Pending> pending;
+constexpr double DoomPerDf = 0.75;
+bool askOutdoors = true;	// Outdoor guards have not been asked for on this map yet.
+DVector2 lastWorld[MAXPLAYERS];	// Each outdoor guard bot's latest Daggerfall world position (x east, y north).
+bool outdoorSlot[MAXPLAYERS];
+dfb_session *guardSession;	// The session of the latest frame, for reports at a level change.
 uint32_t currentContext;
 int32_t currentTarget = -1;
 bool spaceValid;
@@ -156,8 +165,20 @@ void Settle(AActor *mo, const DVector2 &at, int index)
 	mo->ClearInterpolation();
 }
 
+// Outdoors, a Doom position in Daggerfall world units: the treadmill's mapping is a plain 0.75 scale around the player.
+bool WorldOf(const AActor *mo, DVector2 &world)
+{
+	double px, py, pz, yaw;
+	const AActor *pmo = mo->Level->Players[consoleplayer]->mo;
+	if (!pmo || DDTreadmill_PlayerWorld(px, py, pz, yaw) != DD_AREA_EXTERIOR) return false;
+	world = DVector2(px, py) + (mo->Pos().XY() - pmo->Pos().XY()) / DoomPerDf;
+	return true;
+}
+
 void Spawn(FLevelLocals *Level, const Pending &g)
 {
+	for (int i = 0; i < MAXPLAYERS; i++)	// Daggerfall sends its outdoor guards again on each request.
+		if (playeringame[i] && players[i].mo && players[i].mo->ddRecordId == g.id) return;
 	int slot = -1;
 	for (int i = 0; i < MAXPLAYERS; i++)
 		if (!playeringame[i]) { slot = i; break; }
@@ -197,11 +218,16 @@ void Spawn(FLevelLocals *Level, const Pending &g)
 	Settle(mo, g.pos, g.index);
 	if (AActor *pmo = Level->Players[consoleplayer]->mo) mo->Angles.Yaw = mo->AngleTo(pmo);
 	Level->localEventManager->PlayerEntered(slot, false);
-	const struct Arm &arm = g.passive ? PassiveArms[pr_ddguard() % (sizeof(PassiveArms) / sizeof(PassiveArms[0]))] : Arms[pr_ddguard() % (sizeof(Arms) / sizeof(Arms[0]))];
+	// An outdoor guard comes back after each map change, so its weapon follows from its id, not a new roll.
+	const unsigned roll = g.context == DFB_WORLD_EXTERIOR && !g.passive ? unsigned((g.id ^ (g.id >> 29)) * 0x9E3779B97F4A7C15ull >> 40) : pr_ddguard();
+	const struct Arm &arm = g.passive ? PassiveArms[pr_ddguard() % (sizeof(PassiveArms) / sizeof(PassiveArms[0]))] : Arms[roll % (sizeof(Arms) / sizeof(Arms[0]))];
 	Arm(mo, arm);
 	passiveKind[slot] = g.passive ? Holding : NotPassive;
 	slotArchive[slot] = g.passive ? ArchiveFor(g.mobile, g.flags, g.id) : GuardArchive;
 	slotMobile[slot] = g.mobile;
+	outdoorSlot[slot] = !g.passive && g.context == DFB_WORLD_EXTERIOR;
+	lastWorld[slot] = DVector2(0, 0);
+	if (outdoorSlot[slot]) WorldOf(mo, lastWorld[slot]);
 	DD_MobileSprite(mo, slotArchive[slot], g.passive ? IdleRecord : MoveRecords, mo->Angles.Yaw.Degrees(), Level->Players[consoleplayer]->camera);
 	DD_DebugPrintf("DDGUARD spawned %s%016" PRIx64 " in slot %d with %s at %.1f,%.1f, mobile %d archive %d\n", g.passive ? "passive " : "", g.id, slot, arm.weapon, mo->X(), mo->Y(), g.mobile, slotArchive[slot]);
 }
@@ -406,17 +432,35 @@ void DD_GuardsFrame(dfb_session *session, uint32_t context, bool inSpace, int32_
 	bool dead = false;
 	for (int i = 0; i < MAXPLAYERS && !dead; i++)
 		dead = playeringame[i] && players[i].Bot && DD_IsGuardBot(players[i].mo) && players[i].mo->health <= 0;
-	if (!pending.empty() || dead) P_UnPredictClient();
-	for (const Pending &g : pending)
+	guardSession = session;
+	if (context != DFB_WORLD_EXTERIOR) askOutdoors = true;
+	double probeX, probeY;
+	if (askOutdoors && session && context == DFB_WORLD_EXTERIOR && DDTreadmill_WorldToLocal(0, 0, probeX, probeY))
 	{
-		if (!g.passive && (g.context != DFB_WORLD_INTERIOR || !spaceValid || g.context != currentContext || g.target != currentTarget))
+		askOutdoors = false;
+		dfb_event e{};
+		e.kind = DFB_KIND_GUARDS_REQUEST;
+		e.tic = gametic;
+		dfb_send(session, &e);
+		DD_DebugPrintf("DDGUARD asked for outdoor guards\n");
+	}
+	if (!pending.empty() || dead) P_UnPredictClient();
+	std::vector<Pending> later;
+	for (Pending g : pending)
+	{
+		if (!g.passive && g.context == DFB_WORLD_EXTERIOR && currentContext == DFB_WORLD_EXTERIOR)
+		{
+			// Between maps the world has no Doom position yet: the guard waits for the next map.
+			if (!DDTreadmill_WorldToLocal(g.pos.X, g.pos.Y, g.pos.X, g.pos.Y)) { later.push_back(g); continue; }
+		}
+		else if (!g.passive && (g.context != DFB_WORLD_INTERIOR || !spaceValid || g.context != currentContext || g.target != currentTarget))
 		{
 			DD_DebugPrintf("DDGUARD dropped %016" PRIx64 ": it is for context %u target %d, Doom is in %u target %d\n", g.id, g.context, g.target, currentContext, currentTarget);
 			continue;
 		}
 		Spawn(Level, g);
 	}
-	pending.clear();
+	pending.swap(later);
 
 	Provoke();
 	AActor *camera = Level->Players[consoleplayer]->camera;
@@ -424,7 +468,20 @@ void DD_GuardsFrame(dfb_session *session, uint32_t context, bool inSpace, int32_
 	{
 		if (!playeringame[i] || !players[i].Bot || !DD_IsGuardBot(players[i].mo)) continue;
 		AActor *mo = players[i].mo;
-		if (mo->health <= 0) { Bury(Level, i); continue; }
+		if (mo->health <= 0) { outdoorSlot[i] = false; Bury(Level, i); continue; }
+		if (outdoorSlot[i])
+		{
+			WorldOf(mo, lastWorld[i]);
+			// PlayerEntity.SpawnCityGuard makes each guard hostile to the player (MakeEnemyHostileToAttacker), so it knows
+			// where to go. A Cajun bot that cannot see its enemy roams after a random item; this one heads for the player.
+			DBot *bot = players[i].Bot;
+			AActor *pmo = Level->Players[consoleplayer]->mo;
+			if (pmo && pmo->health > 0 && RetargetTic(mo) && !P_CheckSight(mo, pmo, SF_IGNOREVISIBILITY))
+			{
+				bot->enemy = pmo;
+				bot->dest = pmo;
+			}
+		}
 		if (passiveKind[i] == Provoked && Level->maptime % 35 == 0)
 		{
 			// A Cajun bot fires only with line of sight (P_CheckSight) and does not path around walls.
@@ -441,7 +498,9 @@ void DD_GuardsFrame(dfb_session *session, uint32_t context, bool inSpace, int32_
 void DD_GuardDied(dfb_session *session, AActor *mo)
 {
 	if ((mo->ddRecordId >> 61) != DFB_GUARD_TAG) return;
-	DD_CorpseFell(session, mo, mo->ddRecordId, true, 0, 0);	// guards are only relayed inside buildings
+	DVector2 world(0, 0);
+	const bool outdoors = WorldOf(mo, world);
+	DD_CorpseFell(session, mo, mo->ddRecordId, !outdoors, world.X, world.Y);
 	const bool byPlayer = mo->player && HurtByPlayer(int(mo->player - players));
 	const dfb_guard_death death{ mo->ddRecordId, byPlayer };
 	dfb_event e{};
@@ -457,9 +516,27 @@ void DD_GuardsLeaveLevel(FCajunMaster &bots)
 {
 	pending.clear();
 	makeHostile = false;
+	askOutdoors = true;
 	for (int i = 0; i < MAXPLAYERS; i++)
 		if (playeringame[i] && players[i].Bot && DD_IsGuardBot(players[i].mo))
 		{
+			if (outdoorSlot[i] && guardSession && players[i].mo->health > 0)
+			{
+				// Daggerfall keeps this guard where Doom last had it.
+				dfb_guard_spawn place{};
+				place.id = players[i].mo->ddRecordId;
+				place.context = DFB_WORLD_EXTERIOR;
+				place.target = -1;
+				place.x = lastWorld[i].X;
+				place.y = lastWorld[i].Y;
+				dfb_event e{};
+				e.kind = DFB_KIND_GUARD_PLACE;
+				e.tic = gametic;
+				memcpy(e.payload, &place, sizeof(place));
+				dfb_send(guardSession, &e);
+				DD_DebugPrintf("DDGUARD left %016" PRIx64 " at world %.0f,%.0f\n", place.id, place.x, place.y);
+			}
+			outdoorSlot[i] = false;
 			DD_DebugPrintf("DDGUARD removed slot %d at a level change\n", i);
 			passiveKind[i] = NotPassive;
 			bots.ClearPlayer(i, false);

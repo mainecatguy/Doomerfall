@@ -316,10 +316,11 @@ void DD_CorpseFell(dfb_session *session, AActor *mo, uint64_t id, bool interior,
 }
 
 // Called by P_DamageMobj for any actor with a ddRecordId. Daggerfall only lets the player hurt townspeople
-// (DaggerfallEntityBehaviour.HandleAttackFromSource); enemies never attack them.
+// (DaggerfallEntityBehaviour.HandleAttackFromSource); enemies never attack them. A guard bot (dd_guards.cpp) is a player
+// pawn but an enemy, and its stray shots must not make a murder of the player's.
 bool DD_TownsfolkRefuseDamage(AActor *target, AActor *source)
 {
-	return IsTownspersonId(target->ddRecordId) && !(source && source->player);
+	return IsTownspersonId(target->ddRecordId) && !(source && source->player && !source->player->Bot);
 }
 
 void DD_CreaturesTick(FLevelLocals *Level);	// dd_creatures.cpp

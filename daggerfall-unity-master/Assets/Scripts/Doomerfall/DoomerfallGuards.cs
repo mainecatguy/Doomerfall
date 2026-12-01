@@ -4,7 +4,11 @@
 // makes that copy inert (no motor, senses, or attack, on top of the bridge's DisableAI) and tells Doom, which runs a
 // hostile bot in its place. Guards spawned in one frame are one group. When Doom reports a guard's bot dead, its
 // Daggerfall copy is removed. A guard id is tag (3 bits, value 4) | spawn serial (61).
-// Only interior spawns are relayed for now; others are logged and stay inert.
+// Outdoors, guards go to Doom in Daggerfall world units. Guards that did not come through Spawned (a FoeSpawner's, when
+// no townsperson was near to turn into one, or ones a load brought back) are found by a scan of the active city watch
+// while outdoors. Daggerfall keeps its outdoor copies while Doom is on another map, as Daggerfall Unity keeps them while
+// the player is inside: Doom asks for them again on each outdoor map (OnRequest) and reports where each one stood when
+// it left (OnPlace), so it comes back there. Copies Daggerfall destroys (the location unloads) are forgotten.
 
 using DaggerfallWorkshop.Game.Entity;
 using System.Collections.Generic;
@@ -30,6 +34,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         readonly List<GameObject> pending = new List<GameObject>();
         readonly Dictionary<ulong, GameObject> copies = new Dictionary<ulong, GameObject>();
         readonly Dictionary<ulong, int> corpses = new Dictionary<ulong, int>(); // EnemyDeath's corpse texture, taken at spawn
+        // Outdoor copies: their world position (x east, z north; where Doom last had them) and their number in the location.
+        readonly Dictionary<ulong, Vector2> outdoorWorld = new Dictionary<ulong, Vector2>();
+        readonly Dictionary<ulong, ushort> outdoorNumber = new Dictionary<ulong, ushort>();
+        readonly HashSet<GameObject> known = new HashSet<GameObject>();
+        readonly List<ulong> scratch = new List<ulong>();
+        const float ScanSeconds = 0.5f;
+        float nextScan;
+        bool resend;
         // Guard ids end up in saves (a kept corpse is keyed by its guard's id), so the serial starts from the clock: a new
         // session never reuses an id an earlier session saved.
         ulong serial = (ulong)System.DateTime.UtcNow.Ticks;
@@ -91,8 +103,93 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         void OnSpawned(GameObject guard)
         {
+            if (!guard || !known.Add(guard))
+                return;
             MakeInert(guard);
             pending.Add(guard);
+        }
+
+        // Doom is outdoors on a new map: every outdoor guard Daggerfall still has goes to it again.
+        internal void OnRequest()
+        {
+            resend = true;
+            nextScan = 0;
+        }
+
+        // Where Doom last had an outdoor guard, when it left that map.
+        internal void OnPlace(ulong id, double worldX, double worldZ)
+        {
+            if (outdoorWorld.ContainsKey(id))
+                outdoorWorld[id] = new Vector2((float)worldX, (float)worldZ);
+        }
+
+        // Active city watch that did not come through Spawned: a FoeSpawner's (PlayerEntity.SpawnCityGuards when no
+        // townsperson is near), or ones a load restored.
+        void ScanOutdoors()
+        {
+            foreach (DaggerfallEntityBehaviour behaviour in ActiveGameObjectDatabase.GetActiveEnemyBehaviours())
+            {
+                EnemyEntity enemy = behaviour.Entity as EnemyEntity;
+                if (enemy != null && enemy.MobileEnemy.ID == (int)MobileTypes.Knight_CityWatch && behaviour.gameObject.activeInHierarchy)
+                    OnSpawned(behaviour.gameObject);
+            }
+        }
+
+        static Vector2 WorldOf(GameObject guard)
+        {
+            GameManager game = GameManager.Instance;
+            Vector3 d = (guard.transform.position - game.PlayerObject.transform.position) / MeshReader.GlobalScale;
+            return new Vector2(game.PlayerGPS.WorldX + d.x, game.PlayerGPS.WorldZ + d.z);
+        }
+
+        void SendOutdoor(ulong id, Vector2 world, int index, int count, ushort number)
+        {
+            DfbEvent e = default(DfbEvent);
+            e.kind = Dfb.KIND_GUARD_SPAWN;
+            e.tic = (uint)Time.frameCount;
+            e.guardSpawn.id = id;
+            e.guardSpawn.context = Dfb.WORLD_EXTERIOR;
+            e.guardSpawn.target = -1;
+            e.guardSpawn.x = world.x;
+            e.guardSpawn.y = world.y;
+            e.guardSpawn.mobileType = (ushort)MobileTypes.Knight_CityWatch;
+            e.guardSpawn.index = (ushort)index;
+            e.guardSpawn.count = (ushort)count;
+            e.guardSpawn.number = number;
+            bridge.Send(ref e);
+            bridge.LogLine(string.Format("guards: sent outdoor {0:x16} ({1} of {2}, number {3}) at world {4:F0},{5:F0}", id, index + 1, count, number, world.x, world.y));
+        }
+
+        // Outdoors: forget destroyed copies, pick up unreported city watch, and after Doom's request send every copy again.
+        void UpdateOutdoors()
+        {
+            if (Time.unscaledTime < nextScan)
+                return;
+            nextScan = Time.unscaledTime + ScanSeconds;
+            scratch.Clear();
+            foreach (KeyValuePair<ulong, GameObject> c in copies)
+                if (!c.Value)
+                    scratch.Add(c.Key);
+            foreach (ulong id in scratch)
+                Forget(id);
+            known.RemoveWhere(g => !g);
+            ScanOutdoors();
+            if (!resend)
+                return;
+            resend = false;
+            int index = 0;
+            foreach (KeyValuePair<ulong, Vector2> c in outdoorWorld)
+                SendOutdoor(c.Key, c.Value, index++, outdoorWorld.Count, outdoorNumber[c.Key]);
+            if (index > 0)
+                bridge.LogLine("guards: sent " + index + " outdoor guards again on Doom's request");
+        }
+
+        void Forget(ulong id)
+        {
+            copies.Remove(id);
+            corpses.Remove(id);
+            outdoorWorld.Remove(id);
+            outdoorNumber.Remove(id);
         }
 
         internal static void MakeInert(GameObject guard)
@@ -107,19 +204,30 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         void LateUpdate()
         {
+            if (!GameManager.HasInstance)
+                return;
+            GameManager game = GameManager.Instance;
+            bool outdoors = game.IsReady && game.PlayerEnterExit && !game.PlayerEnterExit.IsPlayerInside && game.PlayerGPS && game.PlayerObject;
+            if (outdoors && sync.InGame)
+                UpdateOutdoors();
             if (pending.Count == 0)
                 return;
             DfbUzState peer;
             bridge.ReadPeerState(out peer);
-            Transform space = peer.worldContext == Dfb.WORLD_INTERIOR ? sync.ItemSpace(ref peer) : null;
+            if (outdoors)
+            {
+                if (peer.worldContext == Dfb.WORLD_EXTERIOR)
+                    SendNewOutdoors(); // otherwise they wait until Doom is outdoors too
+                return;
+            }
+            Transform space = peer.worldContext == Dfb.WORLD_INTERIOR && !outdoors ? sync.ItemSpace(ref peer) : null;
             if (!space)
             {
-                bridge.LogLine(string.Format("guards: {0} spawned in context {1}, not relayed (only interiors are), Daggerfall's copies stay inert", pending.Count, peer.worldContext));
+                bridge.LogLine(string.Format("guards: {0} spawned in context {1}, Daggerfall outdoors {2}; not relayed, Daggerfall's copies stay inert", pending.Count, peer.worldContext, outdoors));
                 pending.Clear();
                 return;
             }
             float units = DoomPerDaggerfall / MeshReader.GlobalScale;
-            GameManager game = GameManager.Instance;
             string building = "B" + game.PlayerGPS.CurrentMapID + ":" + game.PlayerEnterExit.BuildingDiscoveryData.buildingKey;
             int called;
             ledger.calledIn.TryGetValue(building, out called);
@@ -148,6 +256,33 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 bridge.LogLine(string.Format("guards: sent {0:x16} ({1} of {2}, number {7} in {8}) at doom {3:F1},{4:F1} target {5}, corpse texture {6}", id, i + 1, pending.Count, e.guardSpawn.x, e.guardSpawn.y, peer.spaceTarget, corpses[id], e.guardSpawn.number, building));
             }
             ledger.calledIn[building] = called;
+            pending.Clear();
+        }
+
+        // Guards Daggerfall made outdoors this frame (or found by the scan), as one group. The running number counts the
+        // guards called in this location, as a building's does indoors.
+        void SendNewOutdoors()
+        {
+            string location = "L" + GameManager.Instance.PlayerGPS.CurrentMapID;
+            int called;
+            ledger.calledIn.TryGetValue(location, out called);
+            int count = 0;
+            foreach (GameObject guard in pending)
+                if (guard)
+                    count++;
+            int index = 0;
+            foreach (GameObject guard in pending)
+            {
+                if (!guard)
+                    continue;
+                ulong id = ((ulong)Dfb.GUARD_TAG << 61) | (++serial & ((1UL << 61) - 1));
+                copies[id] = guard;
+                corpses[id] = CorpseTexture(guard);
+                outdoorWorld[id] = WorldOf(guard);
+                outdoorNumber[id] = (ushort)called++;
+                SendOutdoor(id, outdoorWorld[id], index++, count, outdoorNumber[id]);
+            }
+            ledger.calledIn[location] = called;
             pending.Clear();
         }
 
@@ -198,8 +333,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 bridge.LogLine(string.Format("guards: death {0:x16} has no Daggerfall copy here", id));
                 return;
             }
-            copies.Remove(id);
-            corpses.Remove(id);
+            Forget(id);
             if (guard)
                 Destroy(guard);
             bridge.LogLine(string.Format("guards: death {0:x16}, removed Daggerfall's copy", id));

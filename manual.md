@@ -687,6 +687,19 @@ A door you have picked open reads **Door**.
 - **Pickpocket:** crouch and press Use on a guard of a human class (knight, battlemage, archer). One try per guard.
 - Hurting or killing a castle guard is no crime. Killing a town's city watch is **Murder**.
 
+## City watch outdoors
+
+- A crime in town (a failed pickpocket, a murder, attacking a watchman) calls the city watch, by Daggerfall's own rules
+  for when they come and how many. Nearby watchmen and some townspeople become guards on the spot; if nobody is near,
+  2 to 5 guards arrive a short way off, out of your view.
+- The guards look like Daggerfall's city watch and fight like Doom players, each with a Doom weapon. They know where you
+  are and come for you.
+- You cannot rest while a guard sees you or is within 12 m.
+- The watch stays in town while you are in a building: step back out and they are still there, where you left them. They
+  are gone once you travel away.
+- A guard you kill leaves Daggerfall's guard body, and killing one is **Murder**.
+- Guards do not offer you the chance to surrender yet, indoors or out. Kill them or leave town.
+
 ## Talking, trading and stealing
 
 These skills work as in Daggerfall and improve as you use them:
@@ -697,8 +710,8 @@ These skills work as in Daggerfall and improve as you use them:
   prices, and every completed trade trains it.
 - **Pickpocket:** crouch (the screen shows **Sneaking**) and press Use on a person walking about town to try to pick
   their pocket. You get one try per person (the game may forget who you tried after you load a save or meet a great
-  many people). If it works you may find a few gold pieces. If it fails, the game records it as a crime, but no
-  guards come after you in the streets yet. Stealing from shop shelves and from containers in homes also uses Pickpocket.
+  many people). If it works you may find a few gold pieces. If it fails, the game records it as a crime and the city
+  watch comes after you (see City watch outdoors). Stealing from shop shelves and from containers in homes also uses Pickpocket.
 - **Medical:** every hour you rest heals you more with a higher Medical skill, and trains it (see Resting).
 - **Lockpicking:** see Locked doors. Doors of town buildings are never locked in Doomerfall yet.
 
@@ -788,4 +801,4 @@ searches directly.)
 
 ## The dead stay dead
 
-A townsperson you kill in town dies with Daggerfall's blood splash and, as in Daggerfall, leaves no body. They stay dead when you leave and come back and after you save and load, and killing one is still murder. (A town watchman is different: as in Daggerfall, attacking one turns them into the city watch, and outdoors that watch does not come after you in Doom yet, so the watchman just vanishes.) City guards who come into a building after you leave a body when killed, as in Daggerfall, and the body stays there when you leave and come back and after you save and load.
+A townsperson you kill in town dies with Daggerfall's blood splash and, as in Daggerfall, leaves no body. They stay dead when you leave and come back and after you save and load, and killing one is still murder. (A town watchman is different: as in Daggerfall, attacking one is assault and turns them into a hostile city watch guard on that spot.) City guards who come into a building after you leave a body when killed, as in Daggerfall, and the body stays there when you leave and come back and after you save and load.
