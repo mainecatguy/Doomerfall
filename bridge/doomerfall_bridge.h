@@ -151,7 +151,7 @@ extern "C" {
    Doom inventory (DRLA's magazine RL<Weapon>Clip, mods, mod limit) travels as GUN_STATE lines: request, status is the
    amount, cls is the Doom inventory class. All payloads: dfb_doom_item. */
 #define DFB_KIND_HOTKEY        150  /* UZ to DF; a hotkey press on a generated map; request is the key 0-9, status DFB_HOTKEY_PLAIN, _CTRL, or _ALT */
-#define DFB_KIND_GUN_STATE     151  /* both ways; one state line of the gun named by the next GUN_EQUIP (DF to UZ) or GUN_STASHED (UZ to DF) with the same request */
+#define DFB_KIND_GUN_STATE     151  /* both ways; one state line of the gun named by the next GUN_EQUIP (DF to UZ) or GUN_STASHED (UZ to DF) with the same request; UZ to DF with request 0 and cls DoomerfallGunSpent<k>: the held gun's damage enchantment k spent this many bonus points (Daggerfall wears the gun) */
 #define DFB_KIND_GUN_EQUIP     152  /* DF to UZ; take every gun Doom holds and give this one (a world pickup class), without changing ammo; status DFB_GUN_* */
 #define DFB_KIND_GUN_STASHED   153  /* UZ to DF; Doom took this gun (pickup class) away; its GUN_STATE lines came just before */
 #define DFB_KIND_GUN_KEPT      154  /* UZ to DF; DFB_GUN_ADOPT kept Doom's ready gun (pickup class) as the active one */
@@ -164,6 +164,7 @@ extern "C" {
 #define DFB_GUN_CLEAR  2u  /* cls is empty; take every gun */
 #define DFB_GUN_SELECT 3u  /* Doom already holds cls as the active gun; raise it */
 #define DFB_GUN_FIST   4u  /* cls is empty; raise the fist (given if missing); the active gun stays in Doom, lowered */
+#define DFB_GUN_REFRESH 5u /* cls is empty; set the held gun's DoomerfallGunMagic* GUN_STATE lines (its damage enchantments, DoomerfallGunMagic.zs) sent just before; nothing else changes */
 
 /* Climbing. Doom runs the climb with the DFB_SHEET_CLIMB_* chances and reports each skill roll it made. */
 #define DFB_KIND_CLIMB_USES    170  /* UZ to DF; Daggerfall tallies this many Climbing skill uses; payload: dfb_climb_uses */

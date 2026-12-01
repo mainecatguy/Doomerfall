@@ -424,7 +424,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             // Weapon or armour, excluding arrows
             bool isWeaponOrArmor =
                 (item.ItemGroup == ItemGroups.Weapons || item.ItemGroup == ItemGroups.Armor) &&
-                !item.IsOfTemplate(ItemGroups.Weapons, (int)Weapons.Arrow);
+                !item.IsOfTemplate(ItemGroups.Weapons, (int)Weapons.Arrow) || Doomerfall.DoomerfallGunEnchants.IsGun(item); // [Doomerfall] guns
 
             if (selectedTabPage == DaggerfallInventoryWindow.TabPages.WeaponsAndArmor)
             {   // Weapons and armor
@@ -599,7 +599,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             Refresh();
 
             // Update item name only when selected item changes - or other refreshes will reset custom item name
-            itemNameLabel.Text = (selectedItem != null) ? selectedItem.shortName : string.Empty;
+            itemNameLabel.Text = Doomerfall.DoomerfallGunEnchants.MakerName(selectedItem); // [Doomerfall] a gun's name, not its Doom state
         }
 
         private void SelectedItemButton_OnMouseClick(BaseScreenComponent sender, Vector2 position)
@@ -645,7 +645,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
                     continue;
 
                 // Filter if enchantment is weapon-only and this is not a weapon item
-                if (effect.HasItemMakerFlags(ItemMakerFlags.WeaponOnly) && selectedItem.ItemGroup != ItemGroups.Weapons)
+                if (effect.HasItemMakerFlags(ItemMakerFlags.WeaponOnly) && selectedItem.ItemGroup != ItemGroups.Weapons && !Doomerfall.DoomerfallGunEnchants.IsGun(selectedItem)) // [Doomerfall] guns
                     continue;
 
                 // Filter if any current primary enchantments are exclusive to this one
@@ -690,7 +690,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
                     continue;
 
                 // Filter if enchantment is weapon-only and this is not a weapon item
-                if (effect.HasItemMakerFlags(ItemMakerFlags.WeaponOnly) && selectedItem.ItemGroup != ItemGroups.Weapons)
+                if (effect.HasItemMakerFlags(ItemMakerFlags.WeaponOnly) && selectedItem.ItemGroup != ItemGroups.Weapons && !Doomerfall.DoomerfallGunEnchants.IsGun(selectedItem)) // [Doomerfall] guns
                     continue;
 
                 // Filter if any current primary enchantments are exclusive to this one
@@ -758,7 +758,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             combinedEnchantments.AddRange(powersList.GetEnchantments());
             combinedEnchantments.AddRange(sideEffectsList.GetEnchantments());
             selectedItem.SetEnchantments(combinedEnchantments.ToArray(), GameManager.Instance.PlayerEntity);
-            selectedItem.RenameItem(itemNameLabel.Text);
+            if (!Doomerfall.DoomerfallGunEnchants.IsGun(selectedItem)) selectedItem.RenameItem(itemNameLabel.Text); // [Doomerfall] a gun keeps its name
 
             // Play enchantment sound effect
             DaggerfallUI.Instance.PlayOneShot(SoundClips.MakeItem);
@@ -859,7 +859,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
                 if (effect.IsEnchantmentExclusiveTo(currentPowers, comparerParam) || effect.IsEnchantmentExclusiveTo(currentSideEffects, comparerParam))
                     continue;
 
-                enchantmentSecondaryPicker.ListBox.AddItem(enchantment.SecondaryDisplayName, -1, enchantment);
+                enchantmentSecondaryPicker.ListBox.AddItem(Doomerfall.DoomerfallGunEnchants.PickerName(selectedItem, enchantment), -1, enchantment); // [Doomerfall] 3x on guns
             }
 
             enchantmentSecondaryPicker.ListBox.SelectedIndex = 0;

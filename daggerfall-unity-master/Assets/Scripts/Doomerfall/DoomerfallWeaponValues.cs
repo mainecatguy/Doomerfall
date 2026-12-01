@@ -83,6 +83,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // Gives a Doom item its weight and value from the file. Items without an entry keep what they have.
         internal static void Apply(DoomerfallDoomItem item)
         {
+            DoomerfallGunEnchants.EnsureCondition(item); // a gun's condition, as a longsword of its material
             Entry e = Find(item.DoomClass);
             if (e == null)
             {

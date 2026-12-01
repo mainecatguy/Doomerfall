@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0xf20eb9a801bab4c8UL;
+        public const ulong SchemaHash = 0x4c34b366e153faddUL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -100,7 +100,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint DOOM_ITEM_SLOT_SHIFT = 8;
         public const uint DOOM_ITEM_SLOT_MASK = 0xf00;
         public const ushort KIND_HOTKEY = 150;  // UZ to DF; a hotkey press on a generated map; request is the key 0-9, status DFB_HOTKEY_PLAIN, _CTRL, or _ALT
-        public const ushort KIND_GUN_STATE = 151;  // both ways; one state line of the gun named by the next GUN_EQUIP (DF to UZ) or GUN_STASHED (UZ to DF) with the same request
+        public const ushort KIND_GUN_STATE = 151;  // both ways; one state line of the gun named by the next GUN_EQUIP (DF to UZ) or GUN_STASHED (UZ to DF) with the same request; UZ to DF with request 0 and cls DoomerfallGunSpent<k>: the held gun's damage enchantment k spent this many bonus points (Daggerfall wears the gun)
         public const ushort KIND_GUN_EQUIP = 152;  // DF to UZ; take every gun Doom holds and give this one (a world pickup class), without changing ammo; status DFB_GUN_*
         public const ushort KIND_GUN_STASHED = 153;  // UZ to DF; Doom took this gun (pickup class) away; its GUN_STATE lines came just before
         public const ushort KIND_GUN_KEPT = 154;  // UZ to DF; DFB_GUN_ADOPT kept Doom's ready gun (pickup class) as the active one
@@ -113,6 +113,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint GUN_CLEAR = 2;  // cls is empty; take every gun
         public const uint GUN_SELECT = 3;  // Doom already holds cls as the active gun; raise it
         public const uint GUN_FIST = 4;  // cls is empty; raise the fist (given if missing); the active gun stays in Doom, lowered
+        public const uint GUN_REFRESH = 5;  // cls is empty; set the held gun's DoomerfallGunMagic* GUN_STATE lines (its damage enchantments, DoomerfallGunMagic.zs) sent just before; nothing else changes
         public const ushort KIND_CLIMB_USES = 170;  // UZ to DF; Daggerfall tallies this many Climbing skill uses; payload: dfb_climb_uses
         public const ushort KIND_RUN_TIME = 169;  // UZ to DF; the player ran this many Doom tics (35 a second); payload: dfb_run_time
         public const ushort KIND_SNEAK_HITS = 168;  // UZ to DF; the player landed this many hits on unaware enemies; payload: dfb_sneak_hits

@@ -18,8 +18,8 @@ using UnityEngine;
 
 namespace DaggerfallWorkshop.Game.Doomerfall
 {
-    // One Doom item. A gun has a Daggerfall material; a weapon has the weight and value of DoomerfallWeaponValues; no Doom
-    // item has condition or enchantments yet.
+    // One Doom item. A gun has a Daggerfall material, a condition and may carry Daggerfall enchantments
+    // (DoomerfallGunEnchants); a weapon has the weight and value of DoomerfallWeaponValues.
     public class DoomerfallDoomItem : DaggerfallUnityItem, ICustomItemImage, ICustomItemInfo
     {
         internal const int DoomTemplate = 9100;
@@ -150,6 +150,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             else
                 lines.Add(ItemName);
             lines.Add(string.Format("Material: {0}", MaterialName));
+            lines.AddRange(DoomerfallGunEnchants.InfoLines(this)); // condition and enchantments
             lines.Add(string.Format("Weight: {0:0.##} kilograms", weightInKg));
             return DaggerfallUnity.Instance.TextProvider.CreateTokens(TextFile.Formatting.JustifyCenter, lines.ToArray());
         }
@@ -188,6 +189,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return lines;
         }
         public override string LongName { get { return ItemName; } }
+        public override int GetEnchantmentPower() { return IsGun ? DoomerfallGunEnchants.EnchantmentPower(this) : base.GetEnchantmentPower(); }
         public override bool IsStackable() { return false; }
         public override bool UseItem(ItemCollection collection)
         {
@@ -260,7 +262,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 index = DoomerfallDoomItem.DoomTemplate,
                 name = "Doom item",
                 baseWeight = DoomerfallDoomItem.DefaultWeightKg,
-                isNotRepairable = true,
+                isNotRepairable = false, // guns wear (DoomerfallGunEnchants); other Doom items have no condition to repair
                 worldTextureArchive = placeholder.worldTextureArchive,
                 worldTextureRecord = placeholder.worldTextureRecord,
                 playerTextureArchive = placeholder.playerTextureArchive,

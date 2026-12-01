@@ -4,7 +4,8 @@
 //
 //   dfg_state:<request>:<amount>:<class>  one state line of the gun the next dfg_equip gives
 //   dfg_equip:<request>:<flags>:<pickup>  take every gun and give this one; flags 1 keep the ready gun, 2 give nothing,
-//                                         3 raise the held gun, 4 raise the fist (no gun changes hands)
+//                                         3 raise the held gun, 4 raise the fist (no gun changes hands), 5 set the
+//                                         held gun's enchantment lines (DoomerfallGunMagic.zs) and change nothing else
 //   dfg_drop:<request>:<flags>:<pickup>   Daggerfall's inventory window dropped this Doom item: spawn its pickup in front
 //                                         of the player, carrying the gun's dfg_state lines (flags 0x200: the gun Doom
 //                                         holds, whose live state goes instead); answers dfg_out:dropped
@@ -17,6 +18,7 @@ class DoomerfallGuns : EventHandler
 	const FlagClear = 2;
 	const FlagSelect = 3;
 	const FlagFist = 4;
+	const FlagRefresh = 5; // DFB_GUN_REFRESH: only the enchantment lines change
 	const Taken = 0;   // DFB_ITEM_TAKEN
 	const Refused = 4; // DFB_ITEM_REFUSED
 
@@ -95,7 +97,7 @@ class DoomerfallGuns : EventHandler
 			{
 				if (i is "Weapon") continue;
 				String name = i.GetClassName();
-				if (name.Length() <= n.Length() || name.Left(n.Length()) != n || EndsWith(name, "TypeWeapon")) continue;
+				if ((name.Length() <= n.Length() || name.Left(n.Length()) != n || EndsWith(name, "TypeWeapon")) && !DoomerfallGunMagicPools.IsState(name)) continue;
 				extras.Push(i);
 			}
 			for (int j = 0; j < extras.Size(); j++)
@@ -202,7 +204,7 @@ class DoomerfallGuns : EventHandler
 		{
 			if (i is "Weapon") continue;
 			String name = i.GetClassName();
-			if (name.Length() <= n.Length() || name.Left(n.Length()) != n) continue;
+			if ((name.Length() <= n.Length() || name.Left(n.Length()) != n) && !DoomerfallGunMagicPools.IsState(name)) continue; // and the gun's enchantment lines
 			if (EndsWith(name, "TypeWeapon")) continue; // DRLA's weapon family token, shared by every pistol and so on.
 			extras.Push(i);
 		}
@@ -235,6 +237,18 @@ class DoomerfallGuns : EventHandler
 			return;
 		}
 		Weapon ready = mo.player.ReadyWeapon;
+		if (flags == FlagRefresh)
+		{
+			// Daggerfall changed the held gun's enchantment lines (DoomerfallGunMagic.zs); its live pools stay.
+			for (int j = 0; request == stateRequest && j < stateNames.Size(); j++)
+				{
+				class<Inventory> c = stateNames[j];
+				if (DoomerfallGunMagicPools.IsState(stateNames[j]) && stateNames[j].IndexOf("Pool") < 0) SetAmount(mo, c, stateAmounts[j]);
+			}
+			stateNames.Clear(); stateAmounts.Clear(); stateRequest = 0;
+			Tell("done", request, Taken, "");
+			return;
+		}
 		if (flags == FlagFist)
 		{
 			// Hotkey 1 is always the fist (owner, 2026-11-26). The active gun stays here, lowered, as for SELECT.
