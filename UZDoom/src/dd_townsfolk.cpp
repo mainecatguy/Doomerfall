@@ -472,10 +472,7 @@ void DD_TownsfolkResync()
 void DD_TownsfolkDied(dfb_session *session, AActor *mo)
 {
 	if (!IsTownspersonId(mo->ddRecordId) || !killed.insert(mo->ddRecordId).second) return;
-	// A guard bot (dd_guards.cpp) is a player pawn, so its stray shots can kill a townsperson; that is no crime of the player's.
-	extern AActor *DD_DyingSource;	// p_interaction.cpp
-	const AActor *killer = DD_DyingSource;
-	dfb_townsperson_death death{ mo->ddRecordId, 0, 0, !(killer && killer->player && killer->player->Bot), 0 };
+	dfb_townsperson_death death{ mo->ddRecordId, 0, 0 };
 	auto row = rows.find(mo->ddRecordId);
 	if (row != rows.end() && !indoors)
 	{

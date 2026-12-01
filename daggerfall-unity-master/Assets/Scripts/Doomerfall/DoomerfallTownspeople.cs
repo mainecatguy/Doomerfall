@@ -527,8 +527,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
         }
 
-        // byPlayer is false when a guard bot dealt the killing blow: the death stands, but it is no crime of the player's.
-        internal void OnDeath(ulong id, double worldX, double worldZ, bool byPlayer = true)
+        internal void OnDeath(ulong id, double worldX, double worldZ)
         {
             if (!dead.Add(id))
             {
@@ -538,10 +537,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             ledger.dead.Add(id.ToString("x16"));
             TownPerson p = FindPersonAnyState(id);
             bridge.LogLine(string.Format("town: death {0:x16} {1} at {2:F0},{3:F0}; {4} dead in all", id, p != null ? p.Name + " (" + p.habit + ")" : "not in this town", worldX, worldZ, dead.Count));
-            if (p != null && GameManager.HasInstance && byPlayer)
+            if (p != null && GameManager.HasInstance)
                 ApplyCrime(p, worldX, worldZ);
-            else if (!byPlayer)
-                bridge.LogLine("town: killed by a guard bot, no crime");
             nextPoll = 0;
         }
 

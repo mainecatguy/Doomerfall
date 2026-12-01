@@ -493,7 +493,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         npcs.OnRequest();
                         break;
                     case Dfb.KIND_TOWNSPERSON_DEATH:
-                        townspeople.OnDeath(ev.townspersonDeath.id, ev.townspersonDeath.worldX, ev.townspersonDeath.worldZ, ev.townspersonDeath.byPlayer != 0);
+                        townspeople.OnDeath(ev.townspersonDeath.id, ev.townspersonDeath.worldX, ev.townspersonDeath.worldZ);
                         break;
                     case Dfb.KIND_CORPSE_PLACE:
                         townspeople.OnCorpsePlace(ev.corpsePlace.id, ev.corpsePlace.x, ev.corpsePlace.y, ev.corpsePlace.z, ev.corpsePlace.space, ev.corpsePlace.creature, guards);
