@@ -180,6 +180,42 @@ def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=Non
         print("  ", line)
 
 
+def full(name, guild=None, quest="N0C00Y12"):
+    """The whole quest on foot from a fresh session outside Privateer's Hold (full.zs). Without --guild, a scout run that
+    walks into a known building of the next town so Daggerfall logs that town's Mages Guild buildings."""
+    runs = REVIEW / "run"
+    runs.mkdir(parents=True, exist_ok=True)
+    data = REVIEW / "data"
+    doors = [l.split() for l in ddt_lumps(data / "cache" / "T07154.ddt")["DDDOORS"].decode().splitlines() if l.strip()]
+    target = str(guild or 8325798)
+    gdoor = next(d for d in doors if d[0] == "0" and d[1] == target)
+    pdoor = next(d for d in doors if d[0] == "1" and d[1] == "187853213")
+    import zipfile
+    with zipfile.ZipFile(data / "privateershold_doors.pk3") as z:
+        dexit = next(l.split()[1:6] for l in z.read("DDDUNGN").decode().splitlines() if l.startswith("exit"))
+    interior = data / "cache" / f"T{target}.ddt"
+    gexit = ["0.0"] * 5
+    if interior.exists():
+        gexit = next((l.split()[1:6] for l in ddt_lumps(interior)["DDTOWN"].decode().splitlines() if l.startswith("exit ")), gexit)
+    print("guild door", gdoor, "guild exit", gexit, "dungeon door", pdoor[3:8], "dungeon exit", dexit)
+    text = (HERE / "full.zs").read_text()
+    for key, value in (("@GUILD@", gdoor[3:8]), ("@GEXIT@", gexit), ("@DOOR@", pdoor[3:8]), ("@DEXIT@", dexit)):
+        text = text.replace(key, ", ".join(value))
+    text = text.replace("@SCOUT@", "0" if guild else "1")
+    harness = runs / f"{name}_harness.pk3"
+    with zipfile.ZipFile(harness, "w") as z:
+        z.writestr("zscript.txt", text)
+        z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "QFFull" }\n')
+    df = ["-dfquestfoetest", quest + ":offer", "-dfquestturnin", "_mondead_"]
+    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"], df, 300, "QFDONE", None, True)
+    for line in read(console).splitlines():
+        if line.startswith(("QF", "DDMON")) or any(k in line for k in FATAL):
+            print(line[:300])
+    for line in read(df_log).splitlines():
+        if re.search(r"questfoetest:|monsters: (?!list)|ui: |error|xception", line):
+            print("df", line[:260])
+
+
 def check():
     runs = REVIEW / "run"
     runs.mkdir(parents=True, exist_ok=True)
@@ -196,7 +232,8 @@ def check():
 
 
 ap = argparse.ArgumentParser()
-ap.add_argument("command", choices=("runtime", "assemble", "run", "check"))
+ap.add_argument("command", choices=("runtime", "assemble", "run", "full", "check"))
+ap.add_argument("--guild", type=int, help="with full: the Mages Guild's Doom space id (from a scout run's log)")
 ap.add_argument("name", nargs="?", default="t")
 ap.add_argument("--runtime", help="a ddruntime.pk3 to use instead of the find-NPC stage's")
 ap.add_argument("--quest", help="a shipped quest to start in the building (route.zs instead of harness.zs)")
@@ -215,5 +252,7 @@ elif args.command == "assemble":
     assemble(args.runtime)
 elif args.command == "run":
     run(args.name, args.quest, args.kills, args.load, args.stay, args.town, args.turnin, args.remove, args.outdoor, args.wild)
+elif args.command == "full":
+    full(args.name, args.guild)
 else:
     check()

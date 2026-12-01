@@ -70,8 +70,23 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return;
             string[] parts = args[at + 1].Split(':');   // QUEST or QUEST:_place_
             questName = parts[0].ToUpperInvariant();
-            if (parts.Length > 1)
+            offer = parts.Length > 1 && parts[1] == "offer";
+            if (parts.Length > 1 && !offer)
                 placeName = parts[1];
+        }
+
+        // QUEST:offer (DoomerfallQuestOfferTest.cs): the quest is taken from a Mages Guild's real offer window instead.
+        bool offer;
+        int offerStep, npcTry;
+        float offerAt;
+        bool AcceptedOffer()
+        {
+            Quest started = DoomerfallQuestOfferTest.Step(bridge, questName, ref offerStep, ref npcTry, ref offerAt);
+            if (started == null)
+                return false;
+            quest = started;
+            step = 1;
+            return true;
         }
 
         static string Option(string[] args, string name)
@@ -84,6 +99,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             if (!GameManager.HasInstance || !DaggerfallUI.Instance || step > 2)
                 return;
+            if (offer && step == 0)
+            {
+                AcceptedOffer();
+                return;
+            }
             if (!keepBoxes)
                 CloseStuckBox();
             if (step == 0)
@@ -96,7 +116,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // cannot show them, so the paired game waits for ever. The test closes one that stays open, and logs it.
         void CloseStuckBox()
         {
-            DaggerfallMessageBox box = DaggerfallUI.UIManager.TopWindow as DaggerfallMessageBox;
+            // Offer mode: also the guild window that Use on a guild quest giver opens (the player's Exit).
+            UserInterface.UserInterfaceWindow box = DaggerfallUI.UIManager.TopWindow as DaggerfallMessageBox;
+            if (box == null && offer)
+                box = DaggerfallUI.UIManager.TopWindow as DaggerfallGuildServicePopupWindow;
             if (box == null)
             {
                 boxSince = -1;
@@ -251,11 +274,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 turnInAt = Time.unscaledTime + 3f;
             if (Time.unscaledTime < turnInAt)
                 return;
-            turnedIn = true;
             Person person = quest.GetPerson(new Symbol("_qgiver_"));
             PlayerEnterExit enter = GameManager.Instance.PlayerEnterExit;
             StaticNPC npc = !enter.IsPlayerInsideBuilding || person == null || !person.IsQuestor ? null
                 : enter.Interior.GetComponentsInChildren<StaticNPC>().FirstOrDefault(n => QuestMachine.Instance.IsNPCDataEqual(n.Data, person.QuestorData));
+            if (offer && !npc)
+                return;   // the player walks back to the quest giver
+            turnedIn = true;
             bridge.LogLine(string.Format("questfoetest: turn in at {0} (fade {1})", npc ? "NPC " + npc.DisplayName + " by Use" : "a direct click, no quest giver loaded",
                 DaggerfallUI.Instance.FadeBehaviour.FadeInProgress));
             if (npc)
