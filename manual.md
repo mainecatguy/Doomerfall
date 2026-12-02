@@ -756,7 +756,9 @@ comes by letter) pays the top amount, as before.
 - Dead pack members stay dead when you leave and come back, and after a save and load. An ambush pack that you leave
   alive is still there when you come back.
 - An ambush outdoors (in a street or the wilderness) is, for now, a single Imp for each enemy the quest sends, and it
-  counts as that enemy. It leaves if its quest ends.
+  counts as that enemy. It leaves if its quest ends. If that enemy was carrying a quest item (for example, thieves
+  who took what you were delivering), you take the item as soon as the Imp dies: "You take ..." appears and it is in
+  your inventory. Outdoors there is nothing to loot.
 - Hurting a quest leader for the first time counts too, for quests that react to it. When a quest takes an enemy away,
   its whole pack leaves.
 - A quest's messages after a kill now open and wait for you to close them.

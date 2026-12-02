@@ -1,0 +1,79 @@
+# key | status | note
+# supported: works in a bridge session today (run = seen in a paired run; code = read, not run).
+# stand-in: works the bare-bones way (see note). stuck: can stop the quests that use it.
+Person (questor group) | supported | run: the quest giver is a layout NPC; Use runs Daggerfall's click (cards A, questnpcs)
+Person (named / face / group / faction) | supported | run: quest people are placed as Doom actors in buildings and dungeons (questnpcs, D runs c1/f1)
+Place remote/local dungeon | supported | run: any dungeon converts on entry; quest markers come from the dungeon (A, B)
+Place remote/local building | supported | run: town building interiors convert at runtime (A, B)
+Place permanent | supported | code: same as other places; main quest castles and dungeons not run (see the stuck list)
+Item | supported | run: Daggerfall's inventory (B)
+Foe | supported | run: a quest foe is a mook pack whose leader counts (A)
+Clock | supported | Daggerfall time
+variable | supported | Daggerfall quest state
+task header | supported | Daggerfall quest state
+until ... performed (repeating task) | supported | Daggerfall quest state
+global variable link | supported | Daggerfall globals, set by other quests (main quest backbone)
+global set by a main quest dungeon action | stuck | Doom only logs dungeon action 31 (Mantellan Crux, Lysandus' Tomb); backlog dungeon-action-set-quest-global
+when task / and / or / not | supported | Daggerfall quest state
+when pc enters/exits | supported | code: Daggerfall's PlayerEnterExit, driven by Doom's transitions
+when skill level | supported | Daggerfall character sheet
+when attribute level | supported | Daggerfall character sheet
+when repute with | supported | Daggerfall factions
+when npc is available | supported | Daggerfall quest state
+daily from | supported | Daggerfall time
+pc at | supported | run: N0B00Y08, A0C00Y06 (C); _BRISIEN start (D)
+clicked npc | supported | run: Use on layout and quest-placed NPCs (A, questnpcs, D)
+clicked item | supported | run: Use on a quest item (B)
+toting item and clicked npc | supported | run: O0B10Y05, N0C00Y11 (B), F0B00Y00 (D)
+killed foe | supported | run: dungeon, building and ambush kills count (A)
+injured foe | supported | run: first hit (A)
+dropped item at place | supported | code: Daggerfall's inventory window drop, which Doom shows; not run (5 quests)
+use item do (item used) | supported | code: Use in Daggerfall's inventory window; not run
+cast spell do | stand-in | counts when its task is reached (C)
+cast effect do | stand-in | as cast spell do (C)
+level completed | supported | Daggerfall character level
+repute exceeds do | supported | Daggerfall factions
+have item | supported | Daggerfall inventory
+start timer / stop timer | supported | Daggerfall time
+start task / setvar | supported | Daggerfall quest state
+clear / unset task | supported | Daggerfall quest state
+end quest | supported | Daggerfall quest state
+start quest / run quest | supported | run: _BRISIEN starts S0000999 (D)
+log / remove log step | supported | Daggerfall journal
+say | supported | run: Daggerfall's message box shown in Doom (A to D)
+prompt (yes/no) | supported | run: M0B40Y05 (C)
+prompt multi | supported | code: Daggerfall window, shown like prompt; not run
+give pc (reward) | supported | run: reward inventory window shown in Doom (A to D)
+give item to foe | supported | run: a quest foe's drop holds its queued items (DoomerfallMonsters.Roll); not for outdoor ambush Imps (below)
+get item | supported | Daggerfall inventory
+take item from pc | supported | Daggerfall inventory
+place npc | supported | run: questnpcs, C0B00Y03 (D)
+place foe | supported | run: dungeon and building markers (A)
+place item | supported | run: building and dungeon markers (B); on a moving dungeon piece it stays put
+create npc | supported | code: hot placement at home, listed like place npc
+create npc at | supported | code: as create npc
+create foe | stand-in | run: indoors a mook pack at Daggerfall's spot; outdoors one Imp near the player (A)
+hide npc | supported | run: C0B00Y03 (D); questnpcs
+restore npc | supported | code: next presence poll shows it again (questnpcs)
+destroy npc | supported | code: as hide npc
+mute npc | supported | Daggerfall talk
+add / drop face | supported | run: Doom's HUD shows Daggerfall's follower faces (questfaces, D)
+add / drop as questor | supported | Daggerfall quest state; the NPC is clicked by Use like any quest person
+remove foe | supported | run: pack removed live (A)
+restrain foe | stand-in | the pack vanishes, no kill counted (C)
+cast spell on foe | stand-in | ignored in Doom; Daggerfall applies it to its hidden copy. No shipped condition waits on it
+teleport pc / transfer pc | stand-in | run: into a dungeon, Doom follows (C); into a building with no start point it stops at the door
+reveal location | supported | Daggerfall map
+change repute | supported | Daggerfall factions
+legal repute | supported | Daggerfall factions
+make permanent | supported | Daggerfall quest state
+make pc diseased | supported | code: Daggerfall effect; how it shows in Doom is the spells area
+cure pc disease | supported | code: Daggerfall effect
+pay money | supported | Daggerfall inventory
+play video | supported | code: a Daggerfall window, asked to Doom like any other; not run
+play sound | supported | Daggerfall audio (muted in a session; no quest waits on it)
+rumor mill | supported | Daggerfall talk
+dialog link / add dialog | supported | Daggerfall talk
+pick one of | supported | Daggerfall quest state
+item given to an ambush foe | stuck | outdoors the ambush is one Imp and no drop is rolled, so the item is lost (A). Indoors it drops
+killed ambush foe (needed) | stand-in | outdoors one Imp; it can be lost on fast travel and is not asked for again (A)

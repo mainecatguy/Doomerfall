@@ -15,3 +15,42 @@ detailed cards for the proper versions are in `work/queue/quests/proposed/`; reu
 | Talk and deliver cases questnpcs never ran | Sweep only | proposed card 3 |
 | Cure quests and how the diseases play | Sweep only | proposed card 10; `lycanthropy-and-vampirism` |
 | Main quest: every step and dungeon mechanisms | Sweep only | proposed card 11; `support-main-quest-dungeon-quest-steps` |
+
+## Detail from questsbasic 04 (stuck-quest sweep)
+
+
+**Waiting on:** owner design for each item below (packs outdoors, calmed foes, player spells), and the dungeon action
+work for the main quest. The basic quest cards A to D (2026-11-28 to 2026-12-01) built the bare-bones stand-ins; this
+lists what they left out. Table of every quest command and its status: `work/notes/20261201-184222.md`, made by
+`tools/quest_sweep/quest_sweep.py`.
+
+### Still stuck (quests that can stop)
+
+- **Main quest globals set by dungeon action 31** (Mantellan Crux, Lysandus' Tomb): Doom only logs the action.
+  Blocks S0000009, S0000016, S0000988 (and with them the main quest's end). See `dungeon-action-set-quest-global.md`.
+- **Main quest permanent places not run**: castles and main quest dungeons were never entered in a quest run
+  (`Place permanent`, 26 quests). See `support-main-quest-dungeon-quest-steps.md`.
+
+### Stand-ins to replace
+
+- Outdoor ambushes (`create foe` outdoors): one Imp near the player, whatever the foe; ignores Daggerfall's chosen
+  spot; can be lost on fast travel and is not asked for again (22 quests need such a kill).
+- Item given to an outdoor ambush foe: it goes straight to the player's inventory with "You take X." when the Imp dies
+  (no drop piles outdoors). 10 quests: K0C00Y07, K0C30Y03, Q0C4XY04, R0C11Y19, R0C30Y25, R0C4XY23, R0C60Y24,
+  S0000007, S0000009, S0000012. Each ambush wave carries a clone, so several copies can arrive.
+- `_BRISIEN` was played in parts, not in one game (`work/notes/20261201-195509.md`): New Game start-up, Lady Brisienna
+  placed and met by Use (`_S.06_` set), and the letter's town gate. Not seen: the letter text itself, and the trip to the
+  real tavern. The cure quests were not played.
+- Calmed foe (`restrain foe`, 24 quests): the pack vanishes; it cannot be talked to or attacked later.
+- Foe teams, infighting, spells cast on foes: ignored in Doom.
+- Named spell casts (`cast X spell do`, 3 quests): count when their task is reached, not on a real cast at a target.
+- Teleport into a building with no start point stops at its door; no fade or message in Doom.
+- Quest item on a moving dungeon piece does not ride it.
+- Living followers of a dead quest leader vanish on leave and return.
+- Guild quest turn-in: in a harness run Doom did not show the guild window that Use on a guild quest giver opens
+  (`work/notes/20261201-161356-questsbasic.md`); not reproduced in normal play yet.
+
+### Not run (believed to work, never exercised in a paired run)
+
+- `dropped item at place` (5 quests), `use item do` (52), `prompt multi` (16, main quest), `play video` (3),
+  disease and cure quests ($CUREVAM, $CUREWER), travel to a real remote dungeon or town for a quest.
