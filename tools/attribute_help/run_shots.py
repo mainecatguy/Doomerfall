@@ -5,6 +5,8 @@ isolated settings as tools/travel_hint/run_shots.py, then runs it on a private d
 screenshots show Daggerfall's art, so they stay in the review folder, outside the repo.
 
     python tools/attribute_help/run_shots.py [--nostage]
+
+check_drift.py is the cheap check of the numbers; this one is for the popups' fit, and needs a build.
 """
 import re
 import shutil
@@ -24,15 +26,19 @@ DEMO = Path(r"D:\dev\DoomDaggerfall-loop\review\ammo-pile")  # source of the pri
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
 
-# What the report must say for the test's fixed character (level 5; STR 62, WIL 70, AGI 33, END 55, SPD 80,
-# Luck 120 or Daggerfall's cap), computed here from the formulas independently of the game code.
+# What the report must say for the test's fixed character (level 5; STR 62, INT 45, WIL 70, AGI 33, END 55, PER 40,
+# SPD 80, Luck 120 or Daggerfall's cap), computed here by hand from the formulas. check_drift.py covers every value.
 EXPECT = [
-    "Yours (62): +62% melee damage.",                      # 1 + 62/100
+    "Yours (62): +62% melee, +4.8% those guns.",           # 62 x 1%; -20 + 62 x 0.4
+    "Yours (45): x0.98 enchantment damage.",               # 0.75 + 45 x 0.005 = 0.975
     "Yours (70): -8% damage taken.",                       # (300-70)/250 = 0.92
-    "Yours (33): +13.2% handling, 4.95% dodge.",           # 0.4*33, 0.15*33
+    "Yours (33): -3.4% guns, -6.8% rifles/pistols,",       # (33-50) x 0.2, x 0.4
+    "+13.2% reload and switch speed.",                     # 0.4*33
     "Yours (55): " + str(round(50 + 55 + 4 * 55 / 15)) + " max HP at level 5.",  # 119.67 -> 120
+    "Yours (40): x0.95 enchantment damage.",               # 0.75 + 40 x 0.005
     "Yours (80): +15% move speed.",                        # 0.75 + 80/200 = 1.15
-    "50% chance a kill drops ammo.",                       # Luck / 2; Luck above 100 counts as 100 (or capped at 100)
+    "50% ammo drop, 5% super crit.",                       # Luck / 2, (Luck-50) x 0.1; above 100 counts as 100 (or capped)
+    "of gun enchantments (shown at base value):",
     "in combat and from the environment:",                 # Willpower scales only Doom's damage, as manual.md says
 ]
 
@@ -40,7 +46,7 @@ EXPECT = [
 def stage(dfu):
     if dfu.exists():
         shutil.rmtree(dfu)
-    shutil.copytree(REPO / "daggerfall-unity-master" / "Builds" / "Windows64", dfu, ignore=shutil.ignore_patterns("*.pdb"))
+    shutil.copytree(REPO / "daggerfall-unity-master" / "Builds" / "Windows64", dfu, ignore=shutil.ignore_patterns("*.pdb", "PortableAppdata"))
     (dfu / "Portable.txt").write_text("")
     install.isolate_registry(dfu)
     (dfu / "PortableAppdata").mkdir()

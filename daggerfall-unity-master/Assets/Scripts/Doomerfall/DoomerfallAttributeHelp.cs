@@ -2,13 +2,15 @@
 // Doomerfall, with its formula and the player's own result, under Daggerfall's own text (owner, 2026-11-26).
 // Only in a bridge session, where the rules apply; elsewhere the popup is Daggerfall's alone.
 //
-// The text mirrors the rules where they are built. Keep it in step when a rule changes:
-//   Strength   mods/doomerfall/src/zscript/DoomerfallRules.zs        melee damage x (1 + STR / 100)
-//   Willpower  UZDoom/src/dd_bridge.cpp DD_BridgeWillpowerDamage      Doom combat/environment damage taken x (300 - WIL) / 250, last (not Daggerfall's own damage)
-//   Agility    mods/doomerfall/src/zscript/DoomerfallRules.zs        reload/switch x (1 + 0.4 AGI / 100), evade 15% AGI / 100
-//   Endurance  DoomerfallEndurance.MaxHealth                         50 + END + (level - 1) x END / 15
-//   Speed      mods/doomerfall/src/zscript/DoomerfallRules.zs        move speed x (0.75 + SPD / 200)
-//   Luck       mods/doomerfall/src/zscript/DoomerfallRules.zs LuckAmmoDrop  each monster or guard death: Luck / 2 % chance (0-50%) to drop one ammo pickup
+// The text mirrors the rules where they are built. python tools/attribute_help/check_drift.py compiles this file and
+// fails when its numbers differ from the rules'; run it when a rule or this text changes.
+//   Strength      DoomerfallRules.zs StrengthMeleeBp, StrengthGunBp (which hits: DoomerfallAttributes.zs AttackBp)
+//   Intelligence, Personality   DoomerfallRules.zs EnchantAttrFactor (applied in DoomerfallGunMagic.zs)
+//   Willpower     UZDoom/src/dd_bridge.cpp DD_BridgeWillpowerDamage (not Daggerfall's own damage)
+//   Agility       DoomerfallRules.zs AgilityGunBp, AgilityHandlingBonus
+//   Endurance     DoomerfallEndurance.MaxHealth
+//   Speed         DoomerfallRules.zs SpeedFactor (climbing: DoomerfallClimb.zs; swimming stacks: DoomerfallSwim.zs)
+//   Luck          DoomerfallRules.zs LuckAmmoDrop, LuckCritChance, LuckCritFactor (whose deaths: DoomerfallAmmo.zs)
 // All use the live value (fortify and drain count). Every one but Endurance counts values above 100 as 100.
 
 using System;
@@ -105,16 +107,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 case DFCareer.Stats.Strength:
                     return new[] {
-                        "In Doomerfall, Strength raises melee damage:",
-                        "damage x (1 + Strength / 100), double at 100.",
-                        "Melee is your fists and Melee-skill weapons;",
-                        "shots fired from a gun never get it. " + Over100,
-                        yours + Signed(v) + "% melee damage.",
+                        "In Doomerfall, Strength raises melee damage",
+                        "(fists and Melee-skill weapons) by 1% per point,",
+                        "double at 100. Shotguns, explosives and",
+                        "automatics: -20% at 0, normal at 50, +20% at 100.",
+                        Over100,
+                        yours + Signed(v) + "% melee, " + Signed(0.4 * v - 20) + "% those guns.",
                     };
                 case DFCareer.Stats.Intelligence:
                     return new[] {
-                        "In Doomerfall, Intelligence scales the damage of",
-                        "gun enchantments: x0.75 at 0, x1 at 50, x1.5 at 100,",
+                        "In Doomerfall, Intelligence multiplies the damage",
+                        "of gun enchantments (shown at base value):",
+                        "x0.75 at 0, x1 at 50, x1.5 at 100,",
                         "times Personality's. No extra cost. " + Over100,
                         "Its Daggerfall effects stay.",
                         yours + "x" + N(EnchantFactor(v)) + " enchantment damage.",
@@ -130,11 +134,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     };
                 case DFCareer.Stats.Agility:
                     return new[] {
-                        "In Doomerfall, Agility speeds reloads and weapon",
-                        "switches: speed x (1 + 0.4 x Agility / 100).",
-                        "Chance to dodge any hit: 15% x Agility / 100.",
-                        Over100,
-                        yours + Signed(0.4 * v) + "% handling, " + N(0.15 * v) + "% dodge.",
+                        "In Doomerfall, Agility changes every gun's damage:",
+                        "-10% at 0, normal at 50, +10% at 100.",
+                        "Rifles and pistols get that twice: -20% to +20%.",
+                        "Reloads and weapon switches also run faster,",
+                        "up to 40% faster at 100. " + Over100,
+                        yours + Signed((v - 50) * 0.2) + "% guns, " + Signed((v - 50) * 0.4) + "% rifles/pistols,",
+                        Signed(0.4 * v) + "% reload and switch speed.",
                     };
                 case DFCareer.Stats.Endurance:
                     return new[] {
@@ -146,26 +152,30 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     };
                 case DFCareer.Stats.Personality:
                     return new[] {
-                        "In Doomerfall, Personality scales the damage of",
-                        "gun enchantments: x0.75 at 0, x1 at 50, x1.5 at 100,",
+                        "In Doomerfall, Personality multiplies the damage",
+                        "of gun enchantments (shown at base value):",
+                        "x0.75 at 0, x1 at 50, x1.5 at 100,",
                         "times Intelligence's. No extra cost. " + Over100,
                         "Its Daggerfall effects stay.",
                         yours + "x" + N(EnchantFactor(v)) + " enchantment damage.",
                     };
                 case DFCareer.Stats.Speed:
                     return new[] {
-                        "In Doomerfall, Speed sets how fast you walk and run:",
-                        "speed x (0.75 + Speed / 200). x0.75 at 0, x1 at 50,",
-                        "x1.25 at 100. Not climbing or jumping. " + Over100,
+                        "In Doomerfall, Speed sets how fast you walk, run,",
+                        "climb and swim: speed x (0.75 + Speed / 200).",
+                        "x0.75 at 0, x1 at 50, x1.25 at 100.",
+                        "It does not change jump height. " + Over100,
                         yours + Signed((v - 50) * 0.5) + "% move speed.",
                     };
                 case DFCareer.Stats.Luck:
                     return new[] {
-                        "In Doomerfall, every monster or guard that dies,",
-                        "whoever killed it, may drop ammo: a Luck / 2 %",
-                        "chance, 25% at 50, 50% at 100. Summoned never.",
-                        "Luck keeps its Daggerfall effects. " + Over100,
-                        yours + N(v / 2.0) + "% chance a kill drops ammo.",
+                        "In Doomerfall, any monster or guard that dies",
+                        "may drop ammo: a Luck / 2 % chance (summoned",
+                        "and revived monsters never). Above 50, your hits",
+                        "can also super crit for 5x damage: a 0.1% chance",
+                        "per point above 50, 5% at 100. " + Over100,
+                        "Luck keeps its Daggerfall effects.",
+                        yours + N(v / 2.0) + "% ammo drop, " + N(Math.Max(0, v - 50) * 0.1) + "% super crit.",
                     };
                 default:
                     return new string[0];
