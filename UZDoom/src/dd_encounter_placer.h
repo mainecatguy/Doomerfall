@@ -16,5 +16,7 @@ struct DDEncMookOut { uint64_t id; PClassActor *cls; DVector3 pos; int placement
 // Plans the request (header = the area, location and region lines) and finds a spot for every mook. Member 0 of each
 // placement is its leader, on the placement's exact point. Returns false when there is no planner.
 // occupied: mooks of an earlier request (the seeded army) that this request's mooks keep clear of.
+// outdoor: an outdoor pack, which skips the whole-map walks from the entrance and the treasure markers (an outdoor map
+// has neither, and is far bigger than a dungeon).
 bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::vector<DDEncPlacementIn> &list, std::vector<DDEncMookOut> &out,
-	const std::vector<DDEncMookOut> *occupied = nullptr);
+	const std::vector<DDEncMookOut> *occupied = nullptr, bool outdoor = false);

@@ -533,7 +533,7 @@ public:
 }
 
 bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::vector<DDEncPlacementIn> &list, std::vector<DDEncMookOut> &out,
-	const std::vector<DDEncMookOut> *occupied)
+	const std::vector<DDEncMookOut> *occupied, bool outdoor)
 {
 	out.clear();
 	VMFunction *fPlan = nullptr;
@@ -574,7 +574,7 @@ bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::v
 	{
 		const FPlayerStart *ps = Level->playerstarts[0].type != 0 ? &Level->playerstarts[0] : (Level->AllPlayerStarts.Size() ? &Level->AllPlayerStarts[0] : nullptr);
 		Node n;
-		if (ps)
+		if (ps && !outdoor)
 		{
 			const DVector2 xy = ps->pos.XY();
 			const double z = Level->PointInSector(xy)->floorplane.ZatPoint(xy) + ps->pos.Z;
@@ -587,7 +587,7 @@ bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::v
 		auto it = Level->GetThinkerIterator<AActor>();
 		while (AActor *mo = it.Next())
 		{
-			if (mo->GetClass() != spotClass || mo->args[0] != TreasureMagic) continue;
+			if (outdoor || mo->GetClass() != spotClass || mo->args[0] != TreasureMagic) continue;
 			piles++;
 			Node n;
 			if (pl.StartNode(mo->Pos(), n)) chests.push_back(n);
@@ -668,7 +668,7 @@ bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::v
 		pl.stuckLeaders, pl.promotes, pl.moves, pl.droppedPoints, *dd_enc_spacing, std::min(*dd_enc_spacing, *dd_enc_min_spacing), pl.crowded, int(cells), pl.checks, pl.skippedFull);
 	// Card 7 contract check: the plan's spent points must equal the summed cost of the mooks actually handed out.
 	DD_DebugPrintf("DDENC contract placed-cost %lld empty-placements %d\n", (long long)placedCost, emptyPlacements);
-	if (!hasEntrance) DD_DebugPrintf("DDENC warning: no entrance marker (player start); bosses use the planner's fallback\n");
+	if (!hasEntrance && !outdoor) DD_DebugPrintf("DDENC warning: no entrance marker (player start); bosses use the planner's fallback\n");
 	DD_DebugPrintf("DDENC timing measure %.1f ms plan %.1f ms place %.1f ms finish %.1f ms total %.1f ms digest %016" PRIx64 "\n",
 		ms(t1 - t0), ms(t2 - t1), ms(t3 - t2), ms(t4 - t3), ms(t4 - t0), digest);
 	return true;

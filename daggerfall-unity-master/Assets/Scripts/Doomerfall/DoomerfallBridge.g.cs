@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x2656e89fe71c932eUL;
+        public const ulong SchemaHash = 0x270fe54e2e4fec53UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -149,7 +149,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_MONSTER = 52;  // DF to UZ; one quest foe to place, or one dead id; payload: dfb_monster
         public const ushort KIND_MONSTERS_END = 53;  // DF to UZ; the list is complete; payload: dfb_world_items
         public const ushort KIND_MONSTER_HURT = 57;  // UZ to DF; a quest leader was first damaged; payload: dfb_monster_death
-        public const ushort KIND_OUTDOOR_FOE = 58;  // DF to UZ; one outdoor quest ambush: Doom spawns it once near the player, or removes it (DFB_MONSTER_GONE); payload: dfb_monster, generation and position unused
+        public const ushort KIND_OUTDOOR_FOE = 58;  // DF to UZ; one outdoor pack (a quest ambush, DFB_MONSTER_PLACE, or a random encounter, DFB_MONSTER_AMBUSH): Doom plans and spawns it once near the player from the outdoor facts sent just before it (DFB_KIND_ENCOUNTER_AREA and _TEXT with generation 0), or removes it (DFB_MONSTER_GONE); payload: dfb_monster, generation and position unused
         public const ushort KIND_MONSTERS_REQUEST = 54;  // UZ to DF; send the current list again; payload: dfb_world_items
         public const ushort KIND_ENCOUNTER_AREA = 55;  // DF to UZ; one per list; payload: dfb_encounter_area
         public const ushort KIND_ENCOUNTER_TEXT = 56;  // DF to UZ; one name for that list's area; payload: dfb_encounter_text
@@ -181,6 +181,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint MONSTER_PLACE = 1;  // a living quest foe's encounter; the id is its leader (member 0), standing at this position
         public const uint MONSTER_DEAD = 2;  // Daggerfall has this id as dead
         public const uint MONSTER_GONE = 3;  // the quest removed this foe: its whole pack leaves, with no deaths
+        public const uint MONSTER_AMBUSH = 4;  // a living random encounter's pack (outdoors: DFB_KIND_OUTDOOR_FOE); the id is its leader (member 0)
         public const uint ITEM_TAKEN = 0;  // everything in the pile moved to the player
         public const uint ITEM_PARTIAL = 1;  // some moved; the rest stays in the pile
         public const uint ITEM_TOO_HEAVY = 2;  // nothing moved, because of the weight limit
@@ -1105,7 +1106,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     {
         [FieldOffset(0)] public ulong id;
         [FieldOffset(8)] public uint generation;
-        [FieldOffset(12)] public uint state;  // DFB_MONSTER_PLACE or DFB_MONSTER_DEAD
+        [FieldOffset(12)] public uint state;  // DFB_MONSTER_PLACE, DFB_MONSTER_AMBUSH or DFB_MONSTER_DEAD
         [FieldOffset(16)] public float x;
         [FieldOffset(20)] public float y;
         [FieldOffset(24)] public float z;

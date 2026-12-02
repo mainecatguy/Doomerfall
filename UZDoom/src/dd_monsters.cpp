@@ -209,7 +209,10 @@ uint32_t acceptedGeneration, currentContext;
 int32_t currentTarget = -1;
 std::unordered_set<uint64_t> questLeaders, hurtReported;	// listed quest leaders, watched until first damaged
 std::unordered_map<uint64_t, int> leaderHealth;
-std::vector<uint64_t> outdoorWanted;	// outdoor quest ambushes Daggerfall asked for
+// An outdoor pack Daggerfall asked for (a quest ambush or a random encounter), with the outdoor facts sent before it.
+struct OutdoorWant { uint64_t id; bool quest; int enemyType; Facts facts; };
+std::vector<OutdoorWant> outdoorWanted;
+Facts outdoorFacts;	// the latest outdoor facts (encounter area and texts with generation 0)
 int watchTime;
 bool spaceValid, wantList, incomingReady, leadersPending;
 int dungeonMapId = -1;
@@ -330,17 +333,18 @@ void CollectMarkers(FLevelLocals *Level)
 }
 
 // Plans and places every mook (dd_encounter_placer.cpp). False when the planner or the facts are missing.
-bool PlaceMooks(FLevelLocals *Level, const std::vector<Placement> &list, std::vector<DDEncMookOut> &mooks, const std::vector<DDEncMookOut> *occupied)
+bool PlaceMooks(FLevelLocals *Level, const std::vector<Placement> &list, std::vector<DDEncMookOut> &mooks, const std::vector<DDEncMookOut> *occupied,
+	const Facts &use = facts, bool outdoor = false)
 {
-	if (!facts.have) return false;
-	const dfb_encounter_area &a = facts.area;
+	if (!use.have) return false;
+	const dfb_encounter_area &a = use.area;
 	FString header;
 	header.AppendFormat("area\t%d\t%d\t%d\t%.3f\t%.3f\t%s\t%d\t%d\n", a.dungeon_index, a.location_id, a.region_index, a.world_x, a.world_y,
-		facts.type.GetChars(), a.area_level, a.seed_offset);
-	header.AppendFormat("location\t%s\nregion\t%s\n", facts.location.GetChars(), facts.region.GetChars());
+		use.type.GetChars(), a.area_level, a.seed_offset);
+	header.AppendFormat("location\t%s\nregion\t%s\n", use.location.GetChars(), use.region.GetChars());
 	std::vector<DDEncPlacementIn> in;
 	for (const Placement &p : list) in.push_back({ p.placement, p.pos, p.enemyType, p.quest });
-	if (!DD_PlaceEncounters(Level, header, in, mooks, occupied)) return false;
+	if (!DD_PlaceEncounters(Level, header, in, mooks, occupied, outdoor)) return false;
 	int mismatched = 0;
 	for (const DDEncMookOut &m : mooks)
 		mismatched += m.member == 0 && m.id != LeaderId(list[m.placement].placement);
@@ -532,35 +536,73 @@ void WatchLeaders(dfb_session *session, FLevelLocals *Level, uint32_t context, i
 	}
 }
 
-// An outdoor quest ambush: one Imp (or what a mod puts in its place), the counted leader, on open ground near the
-// player. Daggerfall asks once; a request waits here only until there is room for it.
+// The leader's spot for an outdoor pack: open ground 256 to 640 units from the player, tried with a stock Imp's body.
+// Out of the player's sight where possible; near the player's height first (stairs, not a roof), then within 256.
+bool OutdoorLeaderSpot(FLevelLocals *Level, AActor *pmo, uint64_t id, DVector3 &spot)
+{
+	PClassActor *imp = PClass::FindActor("DoomImp");
+	if (!imp) return false;
+	static const double radii[] = { 512, 384, 640, 256 };
+	bool found = false;
+	for (int pass = 0; pass < 3 && !found; pass++)	// 0: hidden and level; 1: hidden; 2: in sight
+	{
+		for (int n = 0; n < 64 && !found; n++)
+		{
+			// Each pack starts at its own bearing, so packs that arrive together do not crowd one spot.
+			const DAngle angle = pmo->Angles.Yaw + DAngle::fromDeg(((n % 16) + int((id >> DFB_MONSTER_MEMBER_BITS) % 16)) % 16 * 22.5 + 180);
+			const DVector2 at = pmo->Pos().XY() + angle.ToVector(radii[n / 16]);
+			AActor *probe = Spawn(Level, imp, DVector3(at, ONFLOORZ), NO_REPLACE);
+			if (!probe) return false;
+			const double dz = fabs(probe->Z() - pmo->Z());
+			const bool open = P_TestMobjLocation(probe) && dz <= (pass == 0 ? 48 : 256) && !(probe->Sector->MoreFlags & SECMF_UNDERWATER);
+			const bool hidden = open && pass < 2 && !P_CheckSight(pmo, probe, SF_IGNOREVISIBILITY);
+			if (open && (pass == 2 || hidden)) { spot = probe->Pos(); found = true; }
+			probe->ClearCounters();
+			probe->Destroy();
+		}
+	}
+	return found;
+}
+
+// An outdoor pack (a quest ambush or a random encounter): one placement at a leader spot near the player, planned by
+// the encounter planner from the outdoor facts exactly as a dungeon placement at that area level, and spawned whole.
+// Daggerfall asks once; a request waits here only until there is room for it. Without a plan the leader alone comes,
+// from the stock roster (a quest ambush: the Imp), as before.
 void SpawnOutdoor(FLevelLocals *Level)
 {
 	RunClaims(Level);
 	if (outdoorWanted.empty() || Level->maptime % 5) return;
 	AActor *pmo = Level->Players[consoleplayer]->mo;
-	PClassActor *imp = PClass::FindActor("DoomImp");
-	if (!pmo || !imp) return;
+	if (!pmo) return;
 	for (size_t w = 0; w < outdoorWanted.size();)
 	{
-		const uint64_t id = outdoorWanted[w];
+		const OutdoorWant want = outdoorWanted[w];
+		const uint64_t id = want.id;
+		DVector3 spot;
 		bool done = reported.count(id) || FindById(Level, id);
-		for (int n = 0; n < 16 && !done; n++)
+		if (!done && OutdoorLeaderSpot(Level, pmo, id, spot))
 		{
-			// Each ambush starts at its own bearing, so ones that arrive together do not stand inside each other.
-			const DAngle angle = pmo->Angles.Yaw + DAngle::fromDeg((n + int((id >> DFB_MONSTER_MEMBER_BITS) % 8)) % 8 * 45);
-			const DVector2 at = pmo->Pos().XY() + angle.ToVector(n < 8 ? 384. : 192.);
-			// The spot is tried with the stock Imp, which is then swapped for whatever the loaded mods make of it.
-			AActor *probe = Spawn(Level, imp, DVector3(at, ONFLOORZ), NO_REPLACE);
-			if (!probe) break;
-			const bool open = P_TestMobjLocation(probe) && fabs(probe->Z() - pmo->Z()) <= 256;
-			const DVector3 spot = probe->Pos();
-			probe->ClearCounters();
-			probe->Destroy();
-			if (!open || !SpawnMook(Level, imp, id, spot, true)) continue;
 			done = true;
-			questLeaders.insert(id);
-			DD_DebugPrintf("DDENC outdoor quest ambush %016" PRIx64 " imp at %.1f,%.1f,%.1f\n", id, spot.X, spot.Y, spot.Z);
+			const auto t0 = std::chrono::steady_clock::now();
+			const std::vector<Placement> list{ { PlacementOf(id), spot, want.enemyType, want.quest } };
+			std::vector<DDEncMookOut> mooks;
+			int spawned = 0, leaders = 0;
+			if (PlaceMooks(Level, list, mooks, nullptr, want.facts, true))
+			{
+				for (const DDEncMookOut &m : mooks)
+					if (SpawnMook(Level, m.cls, m.id, m.pos, false)) { spawned++; leaders += m.member == 0; }
+			}
+			else
+			{
+				PClassActor *cls = want.quest ? PClass::FindActor("DoomImp") : RosterClass(PlacementOf(id));
+				spawned = leaders = SpawnLeader(Level, cls, id, spot, true, "outdoor, no plan");
+			}
+			if (want.quest) questLeaders.insert(id);
+			const auto &a = want.facts.area;
+			DD_DebugPrintf("DDENC outdoor %s %016" PRIx64 " enemy %d leader spot %.1f,%.1f,%.1f: spawned %d mooks (%d leaders) of %d planned, '%s' region %d area level %d genome %d, %.1f ms\n",
+				want.quest ? "quest ambush" : "encounter", id, want.enemyType, spot.X, spot.Y, spot.Z, spawned, leaders, int(mooks.size()),
+				want.facts.type.GetChars(), a.region_index, a.area_level, a.dungeon_index,
+				std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
 		}
 		if (done) outdoorWanted.erase(outdoorWanted.begin() + w);
 		else w++;
@@ -729,7 +771,8 @@ void DD_MonstersTickInterior(FLevelLocals *Level)
 	RunTestKill(Level);
 }
 
-// Outdoors (a town street or the wilderness): only quest ambushes, spawned during the playsim tic like the rest.
+// Outdoors (a town street or the wilderness): only the outdoor packs Daggerfall asks for (quest ambushes and random
+// encounters), spawned during the playsim tic like the rest.
 void DD_MonstersTickOutdoor(FLevelLocals *Level)
 {
 	if (currentContext == DFB_WORLD_EXTERIOR) SpawnOutdoor(Level);
@@ -759,17 +802,19 @@ bool DD_MonstersEvent(const dfb_event &e)
 		dfb_encounter_area a;
 		memcpy(&a, e.payload, sizeof(a));
 		if (acceptedGeneration && a.generation == acceptedGeneration) { acceptedFacts.area = a; acceptedFacts.have = true; }
+		else if (a.generation == 0) { outdoorFacts = Facts(); outdoorFacts.area = a; outdoorFacts.have = true; }	// an outdoor pack's facts
 		return true;
 	}
 	case DFB_KIND_ENCOUNTER_TEXT:
 	{
 		dfb_encounter_text t;
 		memcpy(&t, e.payload, sizeof(t));
-		if (!acceptedGeneration || t.generation != acceptedGeneration) return true;
+		Facts *into = t.generation == 0 ? &outdoorFacts : acceptedGeneration && t.generation == acceptedGeneration ? &acceptedFacts : nullptr;
+		if (!into) return true;
 		const FString text = PayloadText(t.text, sizeof(t.text));
-		if (t.field == DFB_ENCOUNTER_LOCATION_NAME) acceptedFacts.location = text;
-		else if (t.field == DFB_ENCOUNTER_REGION_NAME) acceptedFacts.region = text;
-		else if (t.field == DFB_ENCOUNTER_DUNGEON_TYPE) acceptedFacts.type = text;
+		if (t.field == DFB_ENCOUNTER_LOCATION_NAME) into->location = text;
+		else if (t.field == DFB_ENCOUNTER_REGION_NAME) into->region = text;
+		else if (t.field == DFB_ENCOUNTER_DUNGEON_TYPE) into->type = text;
 		return true;
 	}
 	case DFB_KIND_MONSTER:
@@ -785,12 +830,14 @@ bool DD_MonstersEvent(const dfb_event &e)
 		dfb_monster m;
 		memcpy(&m, e.payload, sizeof(m));
 		if (currentContext != DFB_WORLD_EXTERIOR || gamestate != GS_LEVEL) return true;
+		auto same = [&](const OutdoorWant &w) { return w.id == m.id; };
 		if (m.state == DFB_MONSTER_GONE)
 		{
-			outdoorWanted.erase(std::remove(outdoorWanted.begin(), outdoorWanted.end(), m.id), outdoorWanted.end());
+			outdoorWanted.erase(std::remove_if(outdoorWanted.begin(), outdoorWanted.end(), same), outdoorWanted.end());
 			RemovePack(primaryLevel, m.id);
 		}
-		else if (std::find(outdoorWanted.begin(), outdoorWanted.end(), m.id) == outdoorWanted.end()) outdoorWanted.push_back(m.id);
+		else if (std::find_if(outdoorWanted.begin(), outdoorWanted.end(), same) == outdoorWanted.end())
+			outdoorWanted.push_back({ m.id, m.state != DFB_MONSTER_AMBUSH, m.enemy_type, outdoorFacts });
 		return true;
 	}
 	case DFB_KIND_MONSTERS_END:
