@@ -102,9 +102,9 @@ def check(out, mode):
             print(f"{name} {r[0]} identified: {r[7]}", "ok" if r[7] == "True" else "NO")
             ok &= r[7] == "True"
             # ... and its info lists every power: Cast When Strikes (type 2) with its damage, each other one by
-            # Daggerfall's name, marked "no effect on guns yet" (magic mode: Vampiric, 6:1).
+            # Daggerfall's name (magic mode: Vampiric, 6:1, "Vampiric effect when strikes").
             other = sum(1 for p in r[3].split(",") if p and not p.startswith("2:"))
-            listed = r[8].count(": no effect on guns yet")
+            listed = 1 if "Vampiric effect" in r[8] else 0
             good = listed >= other
             print(f"{name} {r[0]} info lists {listed} non-strike power(s), the gun has {other}", "ok" if good else "NO")
             ok &= good

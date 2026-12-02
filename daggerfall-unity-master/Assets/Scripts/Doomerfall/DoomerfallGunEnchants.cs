@@ -239,8 +239,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         // Lines for a gun's info box: its condition, each Cast When Strikes power, then every other power by the name
-        // Daggerfall's own info gives it (%mpw: "Vampiric effect at range", "Cast when held: Light"). A gun is never equipped
-        // in Daggerfall's sense, so those do nothing on it yet (manual, Enchanted guns).
+        // Daggerfall's own info gives it (%mpw: "Vampiric effect when strikes", "Cast when held: Light"), with no claim about
+        // what it does on a gun.
         internal static List<string> InfoLines(DoomerfallDoomItem gun)
         {
             List<string> lines = new List<string>();
@@ -258,7 +258,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     names.Add(t.text.Trim());
             for (int i = 0; i < magic.Length && i < names.Count && magic[i].type != EnchantmentTypes.None; i++)
                 if (magic[i].type != EnchantmentTypes.CastWhenStrikes)
-                    lines.Add(names[i] + ": no effect on guns yet");
+                    lines.Add(names[i]); // named only: whether each works on a gun is not checked (Feather Weight does change weight)
             return lines;
         }
 

@@ -491,8 +491,7 @@ their name and powers show at once, with no need for the identify service.
 - Guns have a condition, shown in their info. Enchantment damage wears the gun very slowly. At 0 the gun still fires,
   but its enchantments do nothing until it is repaired.
 - Other weapon enchantments (spells that do not deal damage, Potent Vs, Vampiric) can be put on a gun but do nothing
-  on it yet. The item maker marks such spells "(no gun effect)", and the gun's info lists each such power with "no
-  effect on guns yet".
+  on it yet. The item maker marks such spells "(no gun effect)". The gun's info lists every other power by name.
 
 ## No shields (for now)
 
