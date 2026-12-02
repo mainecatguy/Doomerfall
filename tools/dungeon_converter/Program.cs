@@ -474,6 +474,10 @@ static partial class Program
             foreach (var hit in hits[c].OrderBy(h => h.z))
             {
                 if (hit.up) floor = hit.z;
+                // A down face just above the open floor is no ceiling: no one fits under it. Where two models overlap (one
+                // room's ceiling a few units above the next room's floor), it is the room above standing on that face, so
+                // the room keeps its floor instead of turning solid up to its ceiling (badmesh, work/notes/20261201-232214.md).
+                else if (floor != null && Quant(hit.z) - Quant(floor.Value) < MinSpan) { floor = hit.z; reversedFloors++; }
                 else if (floor != null)
                 {
                     int f = Quant(floor.Value), top = Quant(hit.z);
@@ -482,7 +486,10 @@ static partial class Program
                 }
             }
         }
+        if (reversedFloors > 0) Console.WriteLine($"down faces just above a floor kept as floors: {reversedFloors}");
     }
+
+    static int reversedFloors;
 
     // A wall crossing the line between two cell centers makes the cell behind it solid over the wall's
     // own height range. Lintels and sills therefore shape an opening instead of closing it.
