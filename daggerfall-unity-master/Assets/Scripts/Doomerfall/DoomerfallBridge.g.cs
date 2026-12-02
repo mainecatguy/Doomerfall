@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0xf20eb9a801bab4c8UL;
+        public const ulong SchemaHash = 0xc10b269496594116UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -142,6 +142,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint DOOR_OPEN = 1;  // dfb_door.flags: unlock this door and open it, not as the player's toggle (Castle Daggerfall's foyer doors)
         public const uint DOOR_PICK = 2;  // start the minigame with chance; picks is the count held
         public const ushort KIND_PLAIN_LOAD = 220;  // DF to UZ; payload: dfb_plain_load
+        public const ushort KIND_QUEST_MOVE = 222;  // DF to UZ; a quest moved the player ('teleport pc', 'transfer pc'); Doom goes to that place as a plain load does, and Daggerfall holds its position sync until Doom reports it; payload: dfb_plain_load
         public const ushort KIND_STARTER = 221;  // UZ to DF; the starter gun; payload: dfb_doom_item, cls the pistol's world pickup class (empty for none), request its weapon slot (low 8 bits, 255 for none) plus (reserve ammo type + 1) << 8 (0 Clip to 3 Cell), status the class's start amount of that ammo
         public const ushort KIND_NPC_USE = 100;  // UZ to DF; payload: dfb_npc_use
         public const ushort KIND_NPC_USE_RESULT = 101;  // DF to UZ; payload: dfb_npc_use_result
@@ -149,6 +150,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_MONSTERS_BEGIN = 51;  // DF to UZ; starts one full list for a dungeon; payload: dfb_world_items
         public const ushort KIND_MONSTER = 52;  // DF to UZ; one quest foe to place, or one dead id; payload: dfb_monster
         public const ushort KIND_MONSTERS_END = 53;  // DF to UZ; the list is complete; payload: dfb_world_items
+        public const ushort KIND_MONSTER_HURT = 59;  // UZ to DF; a quest leader was first damaged; payload: dfb_monster_death
+        public const ushort KIND_OUTDOOR_FOE = 58;  // DF to UZ; one outdoor quest ambush: Doom spawns it once near the player, or removes it (DFB_MONSTER_GONE); payload: dfb_monster, generation and position unused
         public const ushort KIND_MONSTERS_REQUEST = 54;  // UZ to DF; send the current list again; payload: dfb_world_items
         public const ushort KIND_ENCOUNTER_AREA = 55;  // DF to UZ; one per list; payload: dfb_encounter_area
         public const ushort KIND_ENCOUNTER_TEXT = 56;  // DF to UZ; one name for that list's area; payload: dfb_encounter_text
@@ -182,6 +185,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint MONSTER_PLACE = 1;  // a living quest foe's encounter; the id is its leader (member 0), standing at this position
         public const uint MONSTER_DEAD = 2;  // Daggerfall has this id as dead
         public const uint MONSTER_AMBUSH = 3;  // a living random encounter's pack (a rest ambush); the id is its leader (member 0), standing at this position
+        public const uint MONSTER_GONE = 4;  // the quest removed this foe: its whole pack leaves, with no deaths
         public const uint ITEM_TAKEN = 0;  // everything in the pile moved to the player
         public const uint ITEM_PARTIAL = 1;  // some moved; the rest stays in the pile
         public const uint ITEM_TOO_HEAVY = 2;  // nothing moved, because of the weight limit
@@ -529,11 +533,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(16)] public DfbFistStamina fistStamina;  // FIST_STAMINA
         [FieldOffset(16)] public DfbDoor door;  // DOOR_USE, DOOR_STATE, LOCKPICK
         [FieldOffset(16)] public DfbDoorWarning doorWarning;  // DOOR_WARNING
-        [FieldOffset(16)] public DfbPlainLoad plainLoad;  // PLAIN_LOAD
+        [FieldOffset(16)] public DfbPlainLoad plainLoad;  // PLAIN_LOAD, QUEST_MOVE
         [FieldOffset(16)] public DfbNpcUse npcUse;  // NPC_USE
         [FieldOffset(16)] public DfbNpcUseResult npcUseResult;  // NPC_USE_RESULT
-        [FieldOffset(16)] public DfbMonsterDeath monsterDeath;  // MONSTER_DEATH
-        [FieldOffset(16)] public DfbMonster monster;  // MONSTER
+        [FieldOffset(16)] public DfbMonsterDeath monsterDeath;  // MONSTER_DEATH, MONSTER_HURT
+        [FieldOffset(16)] public DfbMonster monster;  // MONSTER, OUTDOOR_FOE
         [FieldOffset(16)] public DfbEncounterArea encounterArea;  // ENCOUNTER_AREA
         [FieldOffset(16)] public DfbEncounterText encounterText;  // ENCOUNTER_TEXT
         [FieldOffset(16)] public DfbNpc npc;  // NPC
@@ -1147,7 +1151,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     {
         [FieldOffset(0)] public ulong id;
         [FieldOffset(8)] public uint generation;
-        [FieldOffset(12)] public uint state;  // DFB_MONSTER_PLACE, DFB_MONSTER_AMBUSH or DFB_MONSTER_DEAD
+        [FieldOffset(12)] public uint state;  // DFB_MONSTER_PLACE, DFB_MONSTER_AMBUSH, DFB_MONSTER_DEAD or DFB_MONSTER_GONE
         [FieldOffset(16)] public float x;
         [FieldOffset(20)] public float y;
         [FieldOffset(24)] public float z;

@@ -224,6 +224,7 @@ extern "C" {
    its default class through the New Game chain, goes to the saved place, sends STARTER, then DFB_KIND_NEWGAME_ARRIVED.
    Daggerfall answers DFB_KIND_NEWGAME_GO and gives the starting weapon (the owner's rules, 2026-11-24). */
 #define DFB_KIND_PLAIN_LOAD    220  /* DF to UZ; payload: dfb_plain_load */
+#define DFB_KIND_QUEST_MOVE    222  /* DF to UZ; a quest moved the player ('teleport pc', 'transfer pc'); Doom goes to that place as a plain load does, and Daggerfall holds its position sync until Doom reports it; payload: dfb_plain_load */
 #define DFB_KIND_STARTER       221  /* UZ to DF; the starter gun; payload: dfb_doom_item, cls the pistol's world pickup class (empty for none), request its weapon slot (low 8 bits, 255 for none) plus (reserve ammo type + 1) << 8 (0 Clip to 3 Cell), status the class's start amount of that ammo */
 
 /* Use on an NPC Doom draws. Daggerfall runs its own activation of that NPC (Grab, or Steal while crouching). Any HUD
@@ -238,6 +239,8 @@ extern "C" {
 #define DFB_KIND_MONSTERS_BEGIN    51  /* DF to UZ; starts one full list for a dungeon; payload: dfb_world_items */
 #define DFB_KIND_MONSTER           52  /* DF to UZ; one quest foe to place, or one dead id; payload: dfb_monster */
 #define DFB_KIND_MONSTERS_END      53  /* DF to UZ; the list is complete; payload: dfb_world_items */
+#define DFB_KIND_MONSTER_HURT      59  /* UZ to DF; a quest leader was first damaged; payload: dfb_monster_death */
+#define DFB_KIND_OUTDOOR_FOE       58  /* DF to UZ; one outdoor quest ambush: Doom spawns it once near the player, or removes it (DFB_MONSTER_GONE); payload: dfb_monster, generation and position unused */
 #define DFB_KIND_MONSTERS_REQUEST  54  /* UZ to DF; send the current list again; payload: dfb_world_items */
 /* Encounters: the area facts the encounter planner needs, sent inside each monster list (between BEGIN and END).
    Each Daggerfall enemy is one encounter whose leader is member 0; only the leader's death counts for drops and quests. */
@@ -293,6 +296,7 @@ extern "C" {
 #define DFB_MONSTER_PLACE  1u  /* a living quest foe's encounter; the id is its leader (member 0), standing at this position */
 #define DFB_MONSTER_DEAD   2u  /* Daggerfall has this id as dead */
 #define DFB_MONSTER_AMBUSH 3u  /* a living random encounter's pack (a rest ambush); the id is its leader (member 0), standing at this position */
+#define DFB_MONSTER_GONE   4u  /* the quest removed this foe: its whole pack leaves, with no deaths */
 
 #define DFB_ITEM_TAKEN     0u  /* everything in the pile moved to the player */
 #define DFB_ITEM_PARTIAL   1u  /* some moved; the rest stays in the pile */
@@ -876,7 +880,7 @@ typedef struct dfb_monster
 {
 	uint64_t id;
 	uint32_t generation;
-	uint32_t state;       /* DFB_MONSTER_PLACE, DFB_MONSTER_AMBUSH or DFB_MONSTER_DEAD */
+	uint32_t state;       /* DFB_MONSTER_PLACE, DFB_MONSTER_AMBUSH, DFB_MONSTER_DEAD or DFB_MONSTER_GONE */
 	float x;
 	float y;
 	float z;

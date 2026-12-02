@@ -745,6 +745,26 @@ comes by letter) pays the top amount, as before.
   cannot save. Daggerfall's clock stops too, so poison, disease and other timed effects do not run during the wait.
   The menu and console still work, so you can quit. A very large dungeon army can also show **Loading...** for a second or two as you enter.
 
+## Quest foes and ambushes
+
+- A quest enemy is a pack, not a single monster. This is true in a dungeon, in a town building (such as the house
+  where a contract target hides), and for an ambush a quest sends after you indoors. One monster in each pack is its
+  leader: it stood on the spot where the pack appeared. Killing the leader counts for the quest. The rest of the pack
+  does not count, but it fights on.
+- Dead pack members stay dead when you leave and come back, and after a save and load. An ambush pack that you leave
+  alive is still there when you come back.
+- An ambush outdoors (in a street or the wilderness) is, for now, a single Imp for each enemy the quest sends, and it
+  counts as that enemy. It leaves if its quest ends.
+- Hurting a quest leader for the first time counts too, for quests that react to it. When a quest takes an enemy away,
+  its whole pack leaves.
+- A quest's messages after a kill now open and wait for you to close them.
+- When a quest calms an enemy (for example, you agree to spare it), the enemy and its whole pack vanish at once. It does
+  not count as a kill, drops nothing, and does not come back.
+- For now you cannot cast spells. A quest that asks you to cast a named spell (such as Sleep) counts it as cast when you
+  reach that step: by hitting the target, using it, or arriving at the place.
+- When a quest teleports you (for example, into a dungeon), the game loads that place and puts you where the quest
+  sent you. Saving waits until you have arrived.
+
 ## Town notice boards
 
 Every walled town has a notice board beside each side of its gates, as in Daggerfall. Press Use (or Info) on one to

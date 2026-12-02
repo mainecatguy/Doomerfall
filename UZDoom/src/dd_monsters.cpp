@@ -213,6 +213,10 @@ std::unordered_set<uint64_t> reported;
 Facts acceptedFacts, incomingFacts, facts;
 uint32_t acceptedGeneration, currentContext;
 int32_t currentTarget = -1;
+std::unordered_set<uint64_t> questLeaders, hurtReported;	// listed quest leaders, watched until first damaged
+std::unordered_map<uint64_t, int> leaderHealth;
+std::vector<uint64_t> outdoorWanted;	// outdoor quest ambushes Daggerfall asked for
+int watchTime;
 bool spaceValid, wantList, incomingReady, leadersPending, alertSeen;
 int dungeonMapId = -1;
 
@@ -519,6 +523,81 @@ bool SpawnMayRun()
 	return false;
 }
 
+// A quest removed the foe: every living member of its pack leaves, with no death reported.
+void RemovePack(FLevelLocals *Level, uint64_t id)
+{
+	std::vector<AActor *> gone;
+	auto it = Level->GetThinkerIterator<AActor>();
+	while (AActor *mo = it.Next())
+	{
+		const uint64_t own = mo->ddRecordId ? mo->ddRecordId : mo->ddHandoffId;
+		if (IsMonsterId(own) && PlacementOf(own) == PlacementOf(id) && mo->health > 0) gone.push_back(mo);
+	}
+	for (AActor *mo : gone) { mo->ClearCounters(); mo->Destroy(); }
+	for (size_t n = claims.size(); n-- > 0;)
+		if (PlacementOf(claims[n].id) == PlacementOf(id)) claims.erase(claims.begin() + n);
+	questLeaders.erase(id);
+	if (!gone.empty()) DD_DebugPrintf("DDMON quest removed %016" PRIx64 ": %d actors gone\n", id, int(gone.size()));
+}
+
+// Reports each quest leader's first damage. Its health is compared with what it had when first seen.
+void WatchLeaders(dfb_session *session, FLevelLocals *Level, uint32_t context, int32_t target)
+{
+	if (questLeaders.empty() || abs(Level->maptime - watchTime) < 5) return;
+	watchTime = Level->maptime;
+	auto it = Level->GetThinkerIterator<AActor>();
+	while (AActor *mo = it.Next())
+	{
+		const uint64_t id = mo->ddRecordId;
+		if (!id || mo->health <= 0 || !questLeaders.count(id) || hurtReported.count(id)) continue;
+		auto seen = leaderHealth.emplace(id, max(mo->health, mo->SpawnHealth())).first;
+		if (mo->health >= seen->second) continue;
+		hurtReported.insert(id);
+		const dfb_monster_death hurt{ id, context, target, float(mo->X()), float(mo->Y()), float(mo->floorz), 0 };
+		dfb_event e{};
+		e.kind = DFB_KIND_MONSTER_HURT;
+		e.tic = gametic;
+		memcpy(e.payload, &hurt, sizeof(hurt));
+		dfb_send(session, &e);
+		DD_DebugPrintf("DDMON hurt %016" PRIx64 " health %d of %d\n", id, mo->health, seen->second);
+	}
+}
+
+// An outdoor quest ambush: one Imp (or what a mod puts in its place), the counted leader, on open ground near the
+// player. Daggerfall asks once; a request waits here only until there is room for it.
+void SpawnOutdoor(FLevelLocals *Level)
+{
+	RunClaims(Level);
+	if (outdoorWanted.empty() || Level->maptime % 5) return;
+	AActor *pmo = Level->Players[consoleplayer]->mo;
+	PClassActor *imp = PClass::FindActor("DoomImp");
+	if (!pmo || !imp) return;
+	for (size_t w = 0; w < outdoorWanted.size();)
+	{
+		const uint64_t id = outdoorWanted[w];
+		bool done = reported.count(id) || FindById(Level, id);
+		for (int n = 0; n < 16 && !done; n++)
+		{
+			// Each ambush starts at its own bearing, so ones that arrive together do not stand inside each other.
+			const DAngle angle = pmo->Angles.Yaw + DAngle::fromDeg((n + int((id >> DFB_MONSTER_MEMBER_BITS) % 8)) % 8 * 45);
+			const DVector2 at = pmo->Pos().XY() + angle.ToVector(n < 8 ? 384. : 192.);
+			// The spot is tried with the stock Imp, which is then swapped for whatever the loaded mods make of it.
+			AActor *probe = Spawn(Level, imp, DVector3(at, ONFLOORZ), NO_REPLACE);
+			if (!probe) break;
+			const bool open = P_TestMobjLocation(probe) && fabs(probe->Z() - pmo->Z()) <= 256;
+			const DVector3 spot = probe->Pos();
+			probe->ClearCounters();
+			probe->Destroy();
+			if (!open || !SpawnMook(Level, imp, id, spot, true)) continue;
+			done = true;
+			questLeaders.insert(id);
+			DD_DebugPrintf("DDENC outdoor quest ambush %016" PRIx64 " imp at %.1f,%.1f,%.1f\n", id, spot.X, spot.Y, spot.Z);
+		}
+		if (done) outdoorWanted.erase(outdoorWanted.begin() + w);
+		else w++;
+	}
+}
+
 void ApplyRows(FLevelLocals *Level)
 {
 	if (!incomingReady || DD_LocationsWaiting()) return;	// Daggerfall's record of the place comes first.
@@ -534,6 +613,8 @@ void ApplyRows(FLevelLocals *Level)
 	if (mapLeaders) DD_SetupDone("monsters");
 	for (const Row &r : incoming)
 	{
+		if (r.state == DFB_MONSTER_PLACE && (r.id & MemberMask) == 0) questLeaders.insert(r.id);
+		if (r.state == DFB_MONSTER_GONE) RemovePack(Level, r.id);
 		if (r.state != DFB_MONSTER_DEAD || reported.count(r.id)) continue;
 		// Daggerfall has it dead and this session did not kill it, so a mismatched state must not revive it.
 		AActor *mo = FindById(Level, r.id);
@@ -601,6 +682,20 @@ void DD_MonstersEnterDungeon(FLevelLocals *Level, int mapId, bool firstVisit, bo
 	DD_DebugPrintf("DDENC spawned %d stock leaders without a bridge\n", spawned);
 }
 
+// Called when a town building's interior starts, with a bridge. A building has no seeded army (no encounter markers),
+// so its only encounters are quest foes from Daggerfall's list (a foe at a building marker, or a 'create foe' ambush),
+// each planned as a pack around its counted leader exactly as a dungeon's quest foes are. The first list after entering
+// plans every pack again and spawns the mooks that are neither dead nor present (the world table keeps only changed
+// ones), as a dungeon visit does; nothing waits for it, since most buildings have no quest foe.
+void DD_MonstersEnterInterior(FLevelLocals *Level, int spaceId)
+{
+	claims.clear();
+	markers.clear();
+	dungeonMapId = spaceId;
+	leadersPending = true;
+	DD_DebugPrintf("DDMON interior %d: quest foes only\n", spaceId);
+}
+
 // The plans travel in the save with the world table (dd_treadmill.cpp DDTreadmill_Serialize).
 FString DD_MonstersSavePlans()
 {
@@ -660,13 +755,26 @@ void DD_MonstersTestEncounters(FLevelLocals *Level, const dfb_encounter_area &a,
 	SpawnEncounters(Level, true);
 }
 
-// Daggerfall's enemy alert (EnemySenses): raised while an enemy hunts the player and can see them. Checked once a second.
-void DD_MonstersTick(FLevelLocals *Level)
+// An interior's tick: the treadmill already ran the location records this tic.
+void DD_MonstersTickInterior(FLevelLocals *Level)
 {
-	DD_LocationsTick(Level);
 	ApplyRows(Level);
 	RunClaims(Level);
 	RunTestKill(Level);
+}
+
+// Outdoors (a town street or the wilderness): only quest ambushes, spawned during the playsim tic like the rest.
+void DD_MonstersTickOutdoor(FLevelLocals *Level)
+{
+	if (currentContext == DFB_WORLD_EXTERIOR) SpawnOutdoor(Level);
+}
+
+// A dungeon's tick. Daggerfall's enemy alert (EnemySenses): raised while an enemy hunts the player and can see them.
+// Checked once a second.
+void DD_MonstersTick(FLevelLocals *Level)
+{
+	DD_LocationsTick(Level);
+	DD_MonstersTickInterior(Level);
 	if (Level->maptime % TICRATE == 0 && !alertSeen)
 	{
 		auto it = Level->GetThinkerIterator<AActor>();
@@ -714,6 +822,19 @@ bool DD_MonstersEvent(const dfb_event &e)
 			accepted.push_back({ m.id, m.state, DVector3(m.x, m.y, m.z), m.enemy_type });
 		return true;
 	}
+	case DFB_KIND_OUTDOOR_FOE:
+	{
+		dfb_monster m;
+		memcpy(&m, e.payload, sizeof(m));
+		if (currentContext != DFB_WORLD_EXTERIOR || gamestate != GS_LEVEL) return true;
+		if (m.state == DFB_MONSTER_GONE)
+		{
+			outdoorWanted.erase(std::remove(outdoorWanted.begin(), outdoorWanted.end(), m.id), outdoorWanted.end());
+			RemovePack(primaryLevel, m.id);
+		}
+		else if (std::find(outdoorWanted.begin(), outdoorWanted.end(), m.id) == outdoorWanted.end()) outdoorWanted.push_back(m.id);
+		return true;
+	}
 	case DFB_KIND_MONSTERS_END:
 	{
 		dfb_world_items b;
@@ -742,7 +863,7 @@ void DD_MonstersFrame(dfb_session *session, uint32_t context, bool inSpace, int3
 		accepted.clear();
 		incoming.clear();
 		incomingReady = false;
-		wantList = inSpace && context == DFB_WORLD_DUNGEON;
+		wantList = inSpace && (context == DFB_WORLD_DUNGEON || context == DFB_WORLD_INTERIOR);
 	}
 	if (wantList && gamestate == GS_LEVEL)
 	{
@@ -757,6 +878,11 @@ void DD_MonstersFrame(dfb_session *session, uint32_t context, bool inSpace, int3
 		e.tic = gametic;
 		dfb_send(session, &e);
 	}
+	if (session && gamestate == GS_LEVEL)
+	{
+		if (context != DFB_WORLD_EXTERIOR) outdoorWanted.clear();
+		WatchLeaders(session, primaryLevel, context, currentTarget);
+	}
 }
 
 // A load replaced every actor, so what this session reported no longer describes them. A restored level already
@@ -764,12 +890,15 @@ void DD_MonstersFrame(dfb_session *session, uint32_t context, bool inSpace, int3
 void DD_MonstersResync()
 {
 	reported.clear();
+	hurtReported.clear();
+	leaderHealth.clear();
+	outdoorWanted.clear();
 	claims.clear();
 	armySpots.clear();
 	armySpotsValid = false;
 	incoming.clear();
 	incomingReady = false;
-	wantList = spaceValid && currentContext == DFB_WORLD_DUNGEON;
+	wantList = spaceValid && (currentContext == DFB_WORLD_DUNGEON || currentContext == DFB_WORLD_INTERIOR);
 }
 
 void DD_MonsterDied(dfb_session *session, AActor *mo)
@@ -780,7 +909,8 @@ void DD_MonsterDied(dfb_session *session, AActor *mo)
 	int target = -1;
 	const bool inSpace = DDTreadmill_PlayerSpace(x, y, z, yaw, target);
 	const uint32_t flags = mo->target && mo->target->player ? DFB_MONSTER_DEATH_HUNTING : 0u;
-	const dfb_monster_death death{ mo->ddRecordId, inSpace ? uint32_t(DFB_WORLD_DUNGEON) : uint32_t(DFB_WORLD_NONE), target, float(mo->X()), float(mo->Y()), float(mo->floorz), flags };
+	const uint32_t context = !inSpace ? uint32_t(DFB_WORLD_NONE) : currentContext == DFB_WORLD_INTERIOR ? uint32_t(DFB_WORLD_INTERIOR) : uint32_t(DFB_WORLD_DUNGEON);
+	const dfb_monster_death death{ mo->ddRecordId, context, target, float(mo->X()), float(mo->Y()), float(mo->floorz), flags };
 	dfb_event e{};
 	e.kind = DFB_KIND_MONSTER_DEATH;
 	e.tic = gametic;

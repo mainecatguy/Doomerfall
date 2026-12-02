@@ -193,6 +193,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 gameObject.AddComponent<DoomerfallTalkTest>().Init(this);
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfquestnpctest") >= 0)
                 gameObject.AddComponent<DoomerfallQuestNpcTest>().Init(this); // Test only
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfquestfoetest") >= 0)
+                gameObject.AddComponent<DoomerfallQuestFoeTest>().Init(this); // Test only
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfshoptest") >= 0)
                 gameObject.AddComponent<DoomerfallShopTest>().Init(this);
             ui =gameObject.AddComponent<DoomerfallUi>();
@@ -282,6 +284,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             plainLoad.Hotkeys = hotkeys;
             plainLoad.Ammo = ammo;
             ui.PlainLoad = plainLoad;
+            gameObject.AddComponent<DoomerfallQuestStandIns>().Init(this, sync);
             guards = gameObject.AddComponent<DoomerfallGuards>();
             guards.Init(this, sync);
             save.Guards = guards;
@@ -473,11 +476,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         items.OnTake(ev.itemTake.request, ev.itemTake.id, ev.itemTake.mode);
                         break;
                     case Dfb.KIND_MONSTER_DEATH:
-                        monsters.OnDeath(ev.monsterDeath.id, ev.monsterDeath.target, ev.monsterDeath.x, ev.monsterDeath.y, ev.monsterDeath.z);
+                        monsters.OnDeath(ev.monsterDeath.id, ev.monsterDeath.context, ev.monsterDeath.target, ev.monsterDeath.x, ev.monsterDeath.y, ev.monsterDeath.z);
                         DoomerfallEncounters.OnMonsterDeath(ev.monsterDeath.flags);
                         break;
                     case Dfb.KIND_ENEMY_ALERT:
                         DoomerfallEncounters.OnEnemyAlert();
+                        break;
+                    case Dfb.KIND_MONSTER_HURT:
+                        monsters.OnHurt(ev.monsterDeath.id);
                         break;
                     case Dfb.KIND_MONSTERS_REQUEST:
                         monsters.OnRequest();

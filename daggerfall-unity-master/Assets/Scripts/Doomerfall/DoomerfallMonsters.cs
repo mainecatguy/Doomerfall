@@ -6,6 +6,14 @@
 // updates the quest foe, rolls the drop with Daggerfall's loot tables, and keeps the drop so a rebuilt dungeon can show
 // it again. Each monster list also carries the area facts Doom's encounter planner needs. A random encounter
 // (DoomerfallEncounters) is one more encounter in its dungeon's list, an ambush, kept here until its leader dies.
+//
+// Quest foes outside dungeons use the same packs. In a town building, a foe at a building marker is listed like a
+// dungeon's, with the town's area facts. A 'create foe' ambush that Daggerfall places in a building or dungeon
+// (CreateFoe calls AmbushPlaced) becomes a quest placement too: its Daggerfall copy is made inert, and an ambush record
+// in this ledger keeps where it stands, so the pack is there again on re-entry and after a load until its leader dies.
+// Every quest pack is added on top of the place's seeded army with its own ids (gamedesign.md, Handling multiple
+// enemies). There is no outdoor pack system yet, so an outdoor ambush is one Imp near the player, the counted leader.
+// Doom also reports a quest leader's first damage, and is told when the quest removes a foe.
 
 using System;
 using System.Collections.Generic;
@@ -30,7 +38,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     {
         const float PollSeconds = 0.25f;
         const float DoomPerDaggerfall = 0.75f;
-        const float PopupSeconds = 4f;
         const float FoeMemberSpacing = 48f;   // Doom units between a quest foe's members
         const string LedgerFile = "DoomerfallMonsters.json";
         const ulong PlacementMask = (1UL << (int)(Dfb.MONSTER_TAG_SHIFT - Dfb.MONSTER_MEMBER_BITS)) - 1;
@@ -43,6 +50,20 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             public int x, y, z;          // Daggerfall units within the dungeon, whole so a rebuilt pile keeps its identity.
             public bool rolled;
             public ItemData_v1[] drop;
+            public int building;         // the building key when it died in a town building (interior is true), else 0
+            public bool interior;
+        }
+
+        // One 'create foe' member Daggerfall placed: a quest placement until its leader dies or its quest ends.
+        public sealed class QuestAmbush
+        {
+            public ulong questUid;
+            public string foe;
+            public int wave, member;     // CreateFoe's spawn counter, and which of that spawn's foes it is
+            public int mapId, building;
+            public bool interior;
+            public float x, y, z;        // Doom units within the space, z up
+            public bool outdoor;         // in a town street or the wilderness: Doom keeps it near the player
         }
 
         /// <summary>A random encounter's pack in a dungeon: its leader's id, where it stands (Doom units in the dungeon's
@@ -59,8 +80,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public sealed class LedgerData
         {
             public Dictionary<string, Death> deaths = new Dictionary<string, Death>();
-            public List<Ambush> ambushes = new List<Ambush>();
+            public List<Ambush> ambushes = new List<Ambush>();               // random encounters (rest ambushes)
+            public Dictionary<string, QuestAmbush> questAmbushes = new Dictionary<string, QuestAmbush>();
+            public long nextAmbush;      // every quest ambush placement takes the next number; saved, so an id is never reused
         }
+
+        /// <summary>Set only in a bridge session. CreateFoe calls it for each foe it placed near the player.</summary>
+        public static Action<Quest, Symbol, int, int, GameObject> AmbushPlaced;
+
+        struct PendingAmbush { public Quest quest; public Symbol foe; public int wave, member; public GameObject copy; }
+        readonly List<PendingAmbush> pendingAmbushes = new List<PendingAmbush>();
+        readonly Dictionary<string, GameObject> ambushCopies = new Dictionary<string, GameObject>();
 
 
         DoomerfallBridge bridge;
@@ -70,13 +100,19 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         readonly HashSet<ulong> piled = new HashSet<ulong>();
         readonly List<DfbMonster> rows = new List<DfbMonster>();
         int placementsMap = -1, placementsLevel = 1, lastSpace;
+        int placeMap = -1, placeBuilding;      // where the current list is for: a dungeon, or a building when placeInterior
+        bool placeInterior;
         DfbEncounterArea area;
         string areaLocation = string.Empty, areaRegion = string.Empty, areaType = string.Empty;
         static int[][] dungeonPrefix;   // per region, the dungeon index of each map table entry
         uint generation;
         ulong lastHash;
         bool resend;
-        float nextPoll, popupUntil;
+        float nextPoll;
+        readonly List<ulong> outdoorNew = new List<ulong>();        // outdoor ambushes Doom has not been asked for yet
+        readonly HashSet<ulong> outdoorGone = new HashSet<ulong>(); // and ones it has been told to remove
+        // Every foe listed as living, so one the quest removes (even as it ends) can be told to leave.
+        readonly Dictionary<ulong, Foe> listed = new Dictionary<ulong, Foe>();
         DoomerfallMonsterQuestTest questTest; // Test only, null without -dfmonsterquest or -dfmonsterreport.
 
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync)
@@ -85,11 +121,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             sync = positionSync;
             questTest = DoomerfallMonsterQuestTest.Create(owner);
             DaggerfallWorkshop.Game.Utility.StartGameBehaviour.OnStartGame += OnStartGame;
+            AmbushPlaced = OnAmbushPlaced;
         }
 
         void OnDestroy()
         {
             DaggerfallWorkshop.Game.Utility.StartGameBehaviour.OnStartGame -= OnStartGame;
+            AmbushPlaced = null;
         }
 
         void OnStartGame(object sender, EventArgs e)
@@ -97,6 +135,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (SaveLoadManager.Instance != null && SaveLoadManager.Instance.LoadInProgress)
                 return;
             ledger = new LedgerData();
+            listed.Clear();
+            outdoorNew.Clear();
+            outdoorGone.Clear();
             ForgetSpace();
         }
 
@@ -167,6 +208,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return h ^ (h >> 29);
         }
 
+        // One encounter per ambush foe: the foe, CreateFoe's spawn counter, and the foe within that spawn.
+        static ulong AmbushHash(ulong foeHash, int wave, int member)
+        {
+            return FoeMemberHash(Mix(foeHash, 0x41000000L + wave), member);
+        }
+
         static bool IsLeader(ulong id)
         {
             return (id & MemberMask) == 0;
@@ -179,7 +226,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         void Update()
         {
-            ClosePopups();
             if (Time.unscaledTime < nextPoll && !resend)
                 return;
             nextPoll = Time.unscaledTime + PollSeconds;
@@ -188,41 +234,40 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (questTest != null)
                 questTest.Poll();
 
+            RecordAmbushes();
             DfbUzState peer;
             bridge.ReadPeerState(out peer);
-            if (peer.worldContext != Dfb.WORLD_DUNGEON)
+            if (peer.worldContext == Dfb.WORLD_EXTERIOR)
+                SendOutdoor();
+            if (peer.worldContext != Dfb.WORLD_DUNGEON && peer.worldContext != Dfb.WORLD_INTERIOR)
                 return;
             Transform space = sync.ItemSpace(ref peer);
-            if (!space || !GameManager.Instance.PlayerEnterExit.IsPlayerInsideDungeon)
+            PlayerEnterExit enter = GameManager.Instance.PlayerEnterExit;
+            bool interior = peer.worldContext == Dfb.WORLD_INTERIOR;
+            if (!space || (interior ? !enter.IsPlayerInsideBuilding : !enter.IsPlayerInsideDungeon))
                 return;
             int map = GameManager.Instance.PlayerGPS.CurrentLocation.MapTableData.MapId;
-            if (map != peer.spaceTarget)
+            if (!interior && map != peer.spaceTarget)
                 return;
             if (space.GetInstanceID() != lastSpace)
             {
                 lastSpace = space.GetInstanceID();
                 ForgetSpace();
             }
-            BuildPlacements(map);
-            ShowDrops(space, map);
-            ulong hash = CollectRows(map);
+            placeInterior = interior;
+            placeMap = map;
+            placeBuilding = interior ? enter.BuildingDiscoveryData.buildingKey : 0;
+            if (interior)
+                BuildInterior(map, peer.spaceTarget);
+            else
+                BuildPlacements(map);
+            ShowDrops(space);
+            ulong hash = CollectRows();
             if (hash == lastHash && !resend)
                 return;
             lastHash = hash;
             resend = false;
             Publish(ref peer);
-        }
-
-        // Daggerfall pauses behind a quest message after a kill, and Doom cannot show those windows yet.
-        void ClosePopups()
-        {
-            if (Time.unscaledTime >= popupUntil || !DaggerfallUI.Instance)
-                return;
-            DaggerfallMessageBox box = DaggerfallUI.UIManager.TopWindow as DaggerfallMessageBox;
-            if (box == null)
-                return;
-            box.CloseWindow();
-            bridge.LogLine("monsters: closed a quest message Doom cannot show yet");
         }
 
         void BuildPlacements(int map)
@@ -266,6 +311,39 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 "encounters: facts map {0} dungeonIndex {1} locationId {2} name '{3}' region {4} '{5}' world {6:F1},{7:F1} type {8} theme {9} areaLevel {10} seedOffset {11}",
                 area.mapId, area.dungeonIndex, area.locationId, areaLocation, area.regionIndex, areaRegion, area.worldX, area.worldY,
                 area.dungeonType, areaType, area.areaLevel, area.seedOffset));
+        }
+
+        // A town building has no seeded army. Its quest packs plan from the town's facts: the town's area level and region,
+        // and a place key from the town's map id, so every building of a town draws from the same fixed armies. Towns
+        // have no encounter theme, so the planner leans only by region (it logs "no theme row" for "Town").
+        void BuildInterior(int map, int spaceTarget)
+        {
+            int key = -2 - (map * 4096 + (placeBuilding & 4095));
+            if (placementsMap == key && area.mapId == spaceTarget)
+                return;
+            placementsMap = key;
+            placements.Clear();
+            DFLocation location = GameManager.Instance.PlayerGPS.CurrentLocation;
+            int areaLevel = placementsLevel = DoomerfallDrops.AreaLevel(location);
+            DFPosition pixel = MapsFile.LongitudeLatitudeToMapPixel(location.MapTableData.Longitude, location.MapTableData.Latitude);
+            area = new DfbEncounterArea
+            {
+                mapId = spaceTarget,                                // Doom's id for this interior, which its planner matches
+                dungeonIndex = -1 - location.MapTableData.MapId,    // never a dungeon's index
+                locationId = (int)location.Exterior.RecordElement.Header.LocationId,
+                regionIndex = location.RegionIndex,
+                worldX = pixel.X + 0.5f,
+                worldY = pixel.Y + 0.5f,
+                dungeonType = -1,
+                areaLevel = areaLevel,
+                seedOffset = 0,
+            };
+            areaLocation = location.Name ?? string.Empty;
+            areaRegion = location.RegionName ?? string.Empty;
+            areaType = "Town";
+            bridge.LogLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "encounters: facts building {0} of map {1} space {2} name '{3}' region {4} '{5}' areaLevel {6}",
+                placeBuilding, map, spaceTarget, areaLocation, area.regionIndex, areaRegion, areaLevel));
         }
 
         void BuildArea(DFLocation location, DFRegion.DungeonTypes type, int areaLevel)
@@ -316,10 +394,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return dungeonPrefix[region][index];
         }
 
-        // Every foe assigned to a marker in this dungeon, by id.
-        void ForEachQuestFoe(int map, Action<Foe, QuestMarker, ulong> visit)
+        // Every foe assigned to a marker in this dungeon or building, by id.
+        void ForEachQuestFoe(Action<Foe, QuestMarker, ulong> visit)
         {
-            SiteLink[] links = QuestMachine.Instance.GetSiteLinks(SiteTypes.Dungeon, map);
+            SiteLink[] links = placeInterior
+                ? QuestMachine.Instance.GetSiteLinks(SiteTypes.Building, placeMap, placeBuilding)
+                : QuestMachine.Instance.GetSiteLinks(SiteTypes.Dungeon, placeMap);
             if (links == null)
                 return;
             HashSet<ulong> seen = new HashSet<ulong>();
@@ -356,6 +436,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             ulong want = (id >> (int)Dfb.MONSTER_MEMBER_BITS) & PlacementMask;
             foeMember = 0;
+            QuestAmbush ambush;
+            if (ledger.questAmbushes.TryGetValue(Key(MakeId(want, 0)), out ambush))
+            {
+                foeMember = 1000 + ambush.wave * 8 + ambush.member;
+                return AmbushFoe(ambush);
+            }
             foreach (ulong uid in QuestMachine.Instance.GetAllActiveQuests())
             {
                 Quest quest = QuestMachine.Instance.GetQuest(uid);
@@ -376,14 +462,122 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return null;
         }
 
-        ulong CollectRows(int map)
+        static Foe AmbushFoe(QuestAmbush ambush)
+        {
+            Quest quest = QuestMachine.Instance.GetQuest(ambush.questUid);
+            return quest != null ? quest.GetFoe(new Symbol(ambush.foe)) : null;
+        }
+
+        bool InPlace(int mapId, bool interior, int building)
+        {
+            return mapId == placeMap && interior == placeInterior && (!interior || building == placeBuilding);
+        }
+
+        void OnAmbushPlaced(Quest quest, Symbol foe, int wave, int member, GameObject copy)
+        {
+            DoomerfallGuards.MakeInert(copy);
+            pendingAmbushes.Add(new PendingAmbush { quest = quest, foe = foe, wave = wave, member = member, copy = copy });
+        }
+
+        // Each foe CreateFoe placed since the last poll becomes an ambush record where Daggerfall put it, in Doom units
+        // within the building or dungeon. Daggerfall places them in its own copy of the space Doom shows.
+        void RecordAmbushes()
+        {
+            if (pendingAmbushes.Count == 0)
+                return;
+            PlayerEnterExit enter = GameManager.Instance.PlayerEnterExit;
+            bool interior = enter.IsPlayerInsideBuilding;
+            Transform space = interior ? (enter.Interior ? enter.Interior.transform : null) : enter.IsPlayerInsideDungeon && enter.Dungeon ? enter.Dungeon.transform : null;
+            float units = DoomPerDaggerfall / MeshReader.GlobalScale;
+            foreach (PendingAmbush p in pendingAmbushes)
+            {
+                bool outdoor = !enter.IsPlayerInside;
+                if (!p.copy || p.quest == null || (!space && !outdoor))
+                {
+                    bridge.LogLine(string.Format("monsters: ambush {0} wave {1} member {2} not relayed; its space is gone",
+                        p.foe != null ? p.foe.Name : "?", p.wave, p.member));
+                    continue;
+                }
+                // CreateFoe's spawn counter restarts when its task runs again, and two actions can create the same foe,
+                // so the id comes from the ledger's own saved sequence instead.
+                ulong hash = AmbushHash(FoeHash(p.quest.UID, p.foe.Name), (int)(ledger.nextAmbush++ & 0x7FFFFFFF), 0);
+                string key = Key(MakeId(hash, 0));
+                Vector3 local = outdoor ? Vector3.zero : space.InverseTransformPoint(p.copy.transform.position);
+                QuestAmbush a = new QuestAmbush
+                {
+                    questUid = p.quest.UID, foe = p.foe.Name, wave = p.wave, member = p.member,
+                    mapId = GameManager.Instance.PlayerGPS.CurrentLocation.MapTableData.MapId,
+                    building = interior ? enter.BuildingDiscoveryData.buildingKey : 0, interior = interior,
+                    x = local.x * units, y = local.z * units, z = local.y * units, outdoor = outdoor,
+                };
+                ledger.questAmbushes[key] = a;
+                ambushCopies[key] = p.copy;
+                if (outdoor)
+                    outdoorNew.Add(Convert.ToUInt64(key, 16));
+                resend = true;
+                bridge.LogLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "monsters: ambush {0} quest {1} foe {2} wave {3} member {4} at doom {5:F1},{6:F1},{7:F1} in {8} {9} building {10}",
+                    key, p.quest.QuestName, p.foe.Name, p.wave, p.member, a.x, a.y, a.z, outdoor ? "outdoors" : interior ? "building" : "dungeon", a.mapId, a.building));
+            }
+            pendingAmbushes.Clear();
+        }
+
+        // Doom is asked once for each outdoor ambush's Imp. It is told to remove one whose foe the quest removed, or whose
+        // quest has ended.
+        void SendOutdoor()
+        {
+            foreach (KeyValuePair<string, QuestAmbush> entry in ledger.questAmbushes)
+            {
+                if (!entry.Value.outdoor || ledger.deaths.ContainsKey(entry.Key))
+                    continue;
+                ulong id = Convert.ToUInt64(entry.Key, 16);
+                Quest quest = QuestMachine.Instance.GetQuest(entry.Value.questUid);
+                Foe foe = AmbushFoe(entry.Value);
+                bool over = foe == null || Gone(foe) || quest.QuestComplete;
+                if (over ? !outdoorGone.Add(id) : !outdoorNew.Contains(id))
+                    continue;
+                if (!over)
+                    listed[id] = foe;
+                DfbEvent e = default(DfbEvent);
+                e.kind = Dfb.KIND_OUTDOOR_FOE;
+                e.tic = (uint)Time.frameCount;
+                e.monster = new DfbMonster { id = id, state = over ? Dfb.MONSTER_GONE : Dfb.MONSTER_PLACE };
+                bridge.Send(ref e);
+                bridge.LogLine(string.Format("monsters: outdoor ambush {0} {1}", entry.Key, over ? "gone" : "asked for"));
+            }
+            outdoorNew.Clear();
+        }
+
+        // Removed by the quest ('remove foe'), or calmed ('restrain foe', a stand-in: the pack vanishes with no kill and
+        // does not come back; DoomerfallQuestStandIns). Doom is told it is gone.
+        static bool Gone(Foe foe)
+        {
+            return foe.IsHidden || foe.IsRestrained;
+        }
+
+        // For -dfquestfoetest: whether Doom has been sent this foe.
+        internal bool HasListed(Foe foe)
+        {
+            return listed.ContainsValue(foe);
+        }
+
+        // Doom reports a quest leader's first damage, which is Daggerfall's 'injured' foe.
+        internal void OnHurt(ulong id)
+        {
+            int foeMember;
+            Foe foe = FindFoe(id, out foeMember);
+            if (foe == null || foe.InjuredTrigger)
+                return;
+            foe.SetInjured();
+            bridge.LogLine(string.Format("monsters: hurt {0}, quest foe {1} injured", Key(id), foe.Symbol.Name));
+        }
+
+        ulong CollectRows()
         {
             rows.Clear();
             float units = DoomPerDaggerfall / MeshReader.GlobalScale;
-            ForEachQuestFoe(map, (foe, marker, hash) =>
+            ForEachQuestFoe((foe, marker, hash) =>
             {
-                if (foe.IsHidden)
-                    return;
                 Vector3 local = new Vector3(marker.dungeonX * RDBLayout.RDBSide, 0, marker.dungeonZ * RDBLayout.RDBSide) + marker.flatPosition;
                 for (int member = 0; member < foe.SpawnCount; member++)
                 {
@@ -391,16 +585,33 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     // Member 0 stands on the marker. Later members keep the old 48-unit grid offsets, so leaders of
                     // one foe do not start stuck inside each other.
                     float dx = (member % 3) * FoeMemberSpacing, dy = (member / 3) * FoeMemberSpacing;
-                    if (!ledger.deaths.ContainsKey(Key(id)))
+                    if (Gone(foe))
+                        listed[id] = foe;   // removed by the quest: listed below as gone
+                    else if (!ledger.deaths.ContainsKey(Key(id)))
+                    {
+                        listed[id] = foe;
                         rows.Add(new DfbMonster { id = id, state = Dfb.MONSTER_PLACE, x = local.x * units + dx, y = local.z * units + dy, z = local.y * units, enemyType = (int)foe.FoeType });
+                    }
                 }
             });
             foreach (Ambush ambush in ledger.ambushes)
-                if (ambush.mapId == map && !ledger.deaths.ContainsKey(ambush.id))
+                if (InPlace(ambush.mapId, false, 0) && !ledger.deaths.ContainsKey(ambush.id))
                     rows.Add(new DfbMonster { id = Convert.ToUInt64(ambush.id, 16), state = Dfb.MONSTER_AMBUSH, x = ambush.x, y = ambush.y, z = ambush.z, enemyType = ambush.enemy });
+            foreach (KeyValuePair<string, QuestAmbush> entry in ledger.questAmbushes)
+            {
+                QuestAmbush a = entry.Value;
+                Foe foe = !a.outdoor && InPlace(a.mapId, a.interior, a.building) ? AmbushFoe(a) : null;
+                if (foe != null)
+                    listed[Convert.ToUInt64(entry.Key, 16)] = foe;
+                if (foe != null && !Gone(foe) && !ledger.deaths.ContainsKey(entry.Key))
+                    rows.Add(new DfbMonster { id = Convert.ToUInt64(entry.Key, 16), state = Dfb.MONSTER_PLACE, x = a.x, y = a.y, z = a.z, enemyType = (int)foe.FoeType });
+            }
             foreach (KeyValuePair<string, Death> death in ledger.deaths)
-                if (death.Value.mapId == map)
+                if (InPlace(death.Value.mapId, death.Value.interior, death.Value.building))
                     rows.Add(new DfbMonster { id = Convert.ToUInt64(death.Key, 16), state = Dfb.MONSTER_DEAD });
+            foreach (KeyValuePair<ulong, Foe> entry in listed)
+                if (Gone(entry.Value))
+                    rows.Add(new DfbMonster { id = entry.Key, state = Dfb.MONSTER_GONE });
             ulong hashOut = 17;
             foreach (DfbMonster row in rows)
                 hashOut = ((hashOut ^ row.id) * 1099511628211UL) ^ row.state;
@@ -485,15 +696,26 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         internal void OnDeath(ulong id, int target, float x, float y, float z)
         {
+            OnDeath(id, Dfb.WORLD_DUNGEON, target, x, y, z);
+        }
+
+        // A death in a building is kept under Daggerfall's building, since Doom's interior target is only a session id.
+        internal void OnDeath(ulong id, uint context, int target, float x, float y, float z)
+        {
             string key = Key(id);
             if (ledger.deaths.ContainsKey(key))
             {
                 bridge.LogLine("monsters: repeat death ignored " + key);
                 return;
             }
+            bool interior = context == Dfb.WORLD_INTERIOR;
+            if (interior && !placeInterior)
+                bridge.LogLine("monsters: death " + key + " in a building Daggerfall has not listed yet; kept under map " + placeMap);
             ledger.deaths[key] = new Death
             {
-                mapId = target,
+                mapId = interior ? placeMap : target,
+                interior = interior,
+                building = interior ? placeBuilding : 0,
                 x = Mathf.RoundToInt(x / DoomPerDaggerfall),
                 y = Mathf.RoundToInt(y / DoomPerDaggerfall),
                 z = Mathf.RoundToInt(z / DoomPerDaggerfall),
@@ -506,24 +728,30 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 resend = true;
                 return;
             }
+            GameObject copy;
+            if (ambushCopies.TryGetValue(key, out copy))
+            {
+                ambushCopies.Remove(key);
+                if (copy)
+                    Destroy(copy);   // Daggerfall's inert copy of the ambush foe; the kill is counted below, not by it
+            }
             int foeMember;
             Foe foe = FindFoe(id, out foeMember);
             if (foe != null)
             {
                 foe.SetInjured();
                 foe.IncrementKills();
-                popupUntil = Time.unscaledTime + PopupSeconds;
             }
             bridge.LogLine(string.Format("monsters: death {0} target {1}, leader, quest foe {2}, kills {3}", key, target, foe != null ? foe.Symbol.Name : "none", foe != null ? foe.KillCount : 0));
             resend = true;
         }
 
-        void ShowDrops(Transform space, int map)
+        void ShowDrops(Transform space)
         {
             foreach (KeyValuePair<string, Death> entry in ledger.deaths)
             {
                 Death death = entry.Value;
-                if (death.mapId != map)
+                if (!InPlace(death.mapId, death.interior, death.building))
                     continue;
                 ulong id = Convert.ToUInt64(entry.Key, 16);
                 if (!death.rolled)
@@ -592,7 +820,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // with their drops and quest meaning.
         internal void WriteLedger(string folder)
         {
-            LedgerData saved = new LedgerData();
+            LedgerData saved = new LedgerData { nextAmbush = ledger.nextAmbush };
             int left = 0;
             foreach (KeyValuePair<string, Death> entry in ledger.deaths)
             {
@@ -612,8 +840,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (!ledger.deaths.TryGetValue(ambush.id, out leader) || !leader.rolled)
                     saved.ambushes.Add(ambush);
             }
+            // A quest ambush whose quest is over can never be listed again.
+            foreach (KeyValuePair<string, QuestAmbush> entry in ledger.questAmbushes)
+                if (QuestMachine.Instance.GetQuest(entry.Value.questUid) != null)
+                    saved.questAmbushes[entry.Key] = entry.Value;
             File.WriteAllText(Path.Combine(folder, LedgerFile), SaveLoadManager.Serialize(typeof(LedgerData), saved, false), new UTF8Encoding(false));
-            bridge.LogLine(string.Format("monsters: ledger written with {0} deaths, {1} ambushes, {2} followers left to the location record", saved.deaths.Count, saved.ambushes.Count, left));
+            bridge.LogLine(string.Format("monsters: ledger written with {0} deaths, {1} ambushes, {2} quest ambushes, {3} followers left to the location record", saved.deaths.Count, saved.ambushes.Count, saved.questAmbushes.Count, left));
         }
 
         // A follower whose death the location record kept (WriteLedger left it out of this file).
@@ -634,6 +866,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 ledger.deaths = new Dictionary<string, Death>();
             if (ledger.ambushes == null)
                 ledger.ambushes = new List<Ambush>();
+            if (ledger.questAmbushes == null)
+                ledger.questAmbushes = new Dictionary<string, QuestAmbush>();
+            listed.Clear();
+            outdoorNew.Clear();     // a loaded Imp is in Doom's own save
+            outdoorGone.Clear();
+            ambushCopies.Clear();   // Daggerfall's own load rebuilt its copies; they stay frozen by the bridge's DisableAI
+            pendingAmbushes.Clear();
             ForgetSpace();
             bridge.LogLine("monsters: ledger restored with " + ledger.deaths.Count + " deaths");
         }

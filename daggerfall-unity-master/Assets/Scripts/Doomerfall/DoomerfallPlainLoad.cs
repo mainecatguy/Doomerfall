@@ -106,13 +106,25 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             yield return null;
             yield return null;
 
+            string where;
+            DfbPlainLoad place = Place(out where);
+            var e = new DfbEvent { kind = Dfb.KIND_PLAIN_LOAD, tic = (uint)Time.frameCount, plainLoad = place };
+            bridge.Send(ref e);
+            bridge.LogLine(string.Format("plain load: {0} held in {1}, world {2},{3} yaw {4:F0}, space start {5:F1},{6:F1},{7:F1} yaw {8:F0}, health {9}/{10}, {11} items",
+                game.PlayerEntity.Name, where, place.worldX, place.worldZ, place.yawDegrees, place.startX, place.startY, place.startZ, place.startYaw,
+                game.PlayerEntity.CurrentHealth, game.PlayerEntity.MaxHealth, game.PlayerEntity.Items.Count));
+        }
+
+        // Where Daggerfall has the player now, as Doom needs it to go there (also a quest's teleport, DoomerfallQuestStandIns).
+        internal static DfbPlainLoad Place(out string where)
+        {
+            GameManager game = GameManager.Instance;
             PlayerEnterExit enter = game.PlayerEnterExit;
             PlayerGPS gps = game.PlayerGPS;
             Transform player = game.PlayerObject.transform;
             float scale = MeshReader.GlobalScale;
             var place = new DfbPlainLoad { worldX = gps.WorldX, worldZ = gps.WorldZ, dungeonMapId = -1, startX = float.NaN, startY = float.NaN, startZ = float.NaN };
             place.yawDegrees = Mathf.Repeat(90f - player.eulerAngles.y, 360f);
-            string where;
             Transform space = null;
             if (enter.IsPlayerInsideDungeon && enter.Dungeon)
             {
@@ -160,11 +172,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 float relative = (Quaternion.Inverse(space.rotation) * player.rotation).eulerAngles.y;
                 place.startYaw = Mathf.Repeat(90f - relative, 360f);
             }
-            var e = new DfbEvent { kind = Dfb.KIND_PLAIN_LOAD, tic = (uint)Time.frameCount, plainLoad = place };
-            bridge.Send(ref e);
-            bridge.LogLine(string.Format("plain load: {0} held in {1}, world {2},{3} yaw {4:F0}, space start {5:F1},{6:F1},{7:F1} yaw {8:F0}, health {9}/{10}, {11} items",
-                game.PlayerEntity.Name, where, gps.WorldX, gps.WorldZ, place.yawDegrees, place.startX, place.startY, place.startZ, place.startYaw,
-                game.PlayerEntity.CurrentHealth, game.PlayerEntity.MaxHealth, game.PlayerEntity.Items.Count));
+            return place;
         }
 
         // DFB_KIND_STARTER, sent by Doom just before it arrives.

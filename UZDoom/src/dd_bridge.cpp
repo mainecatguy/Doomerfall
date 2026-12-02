@@ -99,6 +99,9 @@ bool DD_SkillXpNetEvent(dfb_session *session, const char *name); // dd_skillxp.c
 bool DD_FistFatigueNetEvent(dfb_session *session, const char *name); // dd_fistfatigue.cpp
 bool DD_GuardsEvent(const dfb_event &e);
 bool DD_DoorsEvent(const dfb_event &e);
+bool DD_QuestMoveEvent(const dfb_event &e, int64_t now); // [Doomerfall] dd_questmove.cpp
+void DD_QuestMovePump(int64_t now);
+bool DD_QuestMoveRunning(); // no save while Doom follows a quest's teleport (Daggerfall holds its side)
 bool DD_DoorsNetEvent(dfb_session *session, const char *name);
 void DD_DoorsFrame(uint32_t context, bool inSpace, int32_t target);
 void DD_SetupLevelLoaded(bool fromSave);
@@ -375,7 +378,7 @@ void HandleEvent(const dfb_event &e, int64_t now)
 		Log("hello from Daggerfall (seq %u)", e.seq);
 		break;
 	default:
-		if (!DD_ItemsEvent(e) && !DD_MonstersEvent(e) && !DD_LocationsEvent(e) && !DD_NpcsEvent(e) && !DD_InfoEvent(e) && !DD_LookEvent(e) && !DD_FindNpcEvent(e) && !DD_TownsfolkEvent(e) && !DD_GuardsEvent(e) && !DD_DoorsEvent(e)) unknownKinds++; // contract rule 7: skip, never fatal
+		if (!DD_ItemsEvent(e) && !DD_MonstersEvent(e) && !DD_LocationsEvent(e) && !DD_NpcsEvent(e) && !DD_InfoEvent(e) && !DD_LookEvent(e) && !DD_FindNpcEvent(e) && !DD_TownsfolkEvent(e) && !DD_GuardsEvent(e) && !DD_DoorsEvent(e) && !DD_QuestMoveEvent(e, now)) unknownKinds++; // contract rule 7: skip, never fatal
 		break;
 	}
 }
@@ -1500,7 +1503,7 @@ FString WhereForLog()
 
 bool SaveReady()
 {
-	return uiState == UiClosed && !flowHold && !DD_LoadingActive() && !DDTreadmill_HandoffPending() && peerSeen && !peerStale && peerState.df_phase == DFB_DF_PHASE_PLAY;
+	return uiState == UiClosed && !flowHold && !DD_LoadingActive() && !DDTreadmill_HandoffPending() && peerSeen && !peerStale && peerState.df_phase == DFB_DF_PHASE_PLAY && !DD_QuestMoveRunning();
 }
 
 fs::path SavePath(const char *utf8) { return fs::path(std::u8string(reinterpret_cast<const char8_t *>(utf8))); }
@@ -2935,6 +2938,7 @@ void DD_BridgeFrame()
 	PumpLoad(now);
 	PumpNewGame(now);
 	PumpNewGameSave(now);
+	DD_QuestMovePump(now); // [Doomerfall] a quest's teleport (dd_questmove.cpp)
 	RunUiTest(now);
 	DD_BridgeTestFrame(now); // Test only, does nothing without a test flag (dd_bridge_test.cpp).
 	dfb_flush(session);

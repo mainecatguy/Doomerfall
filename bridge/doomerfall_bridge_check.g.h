@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0xf20eb9a801bab4c8ULL
+#define DFB_SCHEMA_HASH 0xc10b269496594116ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -142,6 +142,7 @@ static_assert((DFB_PICK_CANCEL) == (2u), DFB_STALE);
 static_assert((DFB_DOOR_OPEN) == (1u), DFB_STALE);
 static_assert((DFB_DOOR_PICK) == (2u), DFB_STALE);
 static_assert((DFB_KIND_PLAIN_LOAD) == (220), DFB_STALE);
+static_assert((DFB_KIND_QUEST_MOVE) == (222), DFB_STALE);
 static_assert((DFB_KIND_STARTER) == (221), DFB_STALE);
 static_assert((DFB_KIND_NPC_USE) == (100), DFB_STALE);
 static_assert((DFB_KIND_NPC_USE_RESULT) == (101), DFB_STALE);
@@ -149,6 +150,8 @@ static_assert((DFB_KIND_MONSTER_DEATH) == (50), DFB_STALE);
 static_assert((DFB_KIND_MONSTERS_BEGIN) == (51), DFB_STALE);
 static_assert((DFB_KIND_MONSTER) == (52), DFB_STALE);
 static_assert((DFB_KIND_MONSTERS_END) == (53), DFB_STALE);
+static_assert((DFB_KIND_MONSTER_HURT) == (59), DFB_STALE);
+static_assert((DFB_KIND_OUTDOOR_FOE) == (58), DFB_STALE);
 static_assert((DFB_KIND_MONSTERS_REQUEST) == (54), DFB_STALE);
 static_assert((DFB_KIND_ENCOUNTER_AREA) == (55), DFB_STALE);
 static_assert((DFB_KIND_ENCOUNTER_TEXT) == (56), DFB_STALE);
@@ -182,6 +185,7 @@ static_assert((DFB_MONSTER_MEMBER_BITS) == (12u), DFB_STALE);
 static_assert((DFB_MONSTER_PLACE) == (1u), DFB_STALE);
 static_assert((DFB_MONSTER_DEAD) == (2u), DFB_STALE);
 static_assert((DFB_MONSTER_AMBUSH) == (3u), DFB_STALE);
+static_assert((DFB_MONSTER_GONE) == (4u), DFB_STALE);
 static_assert((DFB_ITEM_TAKEN) == (0u), DFB_STALE);
 static_assert((DFB_ITEM_PARTIAL) == (1u), DFB_STALE);
 static_assert((DFB_ITEM_TOO_HEAVY) == (2u), DFB_STALE);
