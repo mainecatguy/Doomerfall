@@ -149,10 +149,10 @@ namespace DaggerfallConnect
             for (int p = 0; p < result.Length; p++)
             {
                 bool language = DFCareer.IsRemovedSkill(result[p]) || (result[p] >= firstLanguageSlot && result[p] <= S.Impish);
-                if (language)
-                    result[p] = FirstFree(result, LanguageFallback);
+                if (language) // step 1 takes Daggerfall skills only, never a Doom skill (owner, two-step remap)
+                    result[p] = FirstFree(result, LanguageFallback, true);
                 else if (result[p] == S.CriticalStrike)
-                    result[p] = FirstFree(result, CriticalStrikeFallback);
+                    result[p] = FirstFree(result, CriticalStrikeFallback, true);
             }
             if (GunsMode)
             {
@@ -168,15 +168,16 @@ namespace DaggerfallConnect
             return result;
         }
 
-        // First candidate the list lacks; if all are taken, the first skill the list lacks that a class may hold.
-        static S FirstFree(S[] list, S[] candidates)
+        // First candidate the list lacks; if all are taken, the first skill the list lacks that a class may hold
+        // (with daggerfallOnly, not one of the Doom skills in slots 4-10).
+        static S FirstFree(S[] list, S[] candidates, bool daggerfallOnly = false)
         {
             foreach (S s in candidates)
                 if (Array.IndexOf(list, s) < 0)
                     return s;
             for (S s = S.Medical; s < S.Count; s++)
                 if (Array.IndexOf(list, s) < 0 && s != S.CriticalStrike && !DFCareer.IsRemovedSkill(s)
-                    && !(GunsMode && Array.IndexOf(DaggerfallWeapons, s) >= 0))
+                    && !(GunsMode && Array.IndexOf(DaggerfallWeapons, s) >= 0) && !(daggerfallOnly && DFCareer.IsLegacyLanguageSlot((int)s)))
                     return s;
             return S.Medical; // unreachable: 33 usable skills, 12 slots
         }

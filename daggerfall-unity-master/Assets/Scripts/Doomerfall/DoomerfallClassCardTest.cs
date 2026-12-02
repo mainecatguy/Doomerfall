@@ -117,6 +117,29 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             yield return LoadAndWait(saves, "GunsCustom");
             LogCharacter("guns custom loaded" + (loaded ? "" : " (load timed out)"));
 
+            // Sheet converter: valid saves (this custom class, and the carded Warrior) load exactly as saved.
+            yield return SaveLoadFingerprint(saves, "valid custom", "ValidCustom");
+            AssignNew(new ClassFile(ClassPath(16)).Career, 16, false);
+            GameManager.Instance.PlayerEntity.Level = 3;
+            yield return SaveLoadFingerprint(saves, "valid warrior", "ValidWarrior");
+
+            // Sheet converter: a sheet no Daggerfall data could make (an empty slot, a skill twice) plus Critical Strike,
+            // a removed language and an old weapon skill. It must load, convert and log, at the same level.
+            custom = new ClassFile(ClassPath(16)).Career;
+            custom.Name = "Test Broken";
+            SetLists(custom, new[] { S.Stealth, S.Running, S.Dodging, S.Medical, S.Climbing, S.Swimming,
+                S.Etiquette, S.Jumping, S.Lockpicking, S.Mercantile, S.Pickpocket, S.Backstabbing });
+            AssignNew(custom, 16, true);
+            SetLists(GameManager.Instance.PlayerEntity.Career, new[] { S.None, S.Stealth, S.Stealth, S.CriticalStrike, S.ShortBlade, S.Centaurian,
+                S.Etiquette, S.Jumping, S.Lockpicking, S.Mercantile, S.Pickpocket, S.Backstabbing });
+            GameManager.Instance.PlayerEntity.SetCurrentLevelUpSkillSum();
+            GameManager.Instance.PlayerEntity.StartingLevelUpSkillSum = GameManager.Instance.PlayerEntity.CurrentLevelUpSkillSum;
+            LogCharacter("broken custom before save");
+            saves.Save(character, "BrokenCustom");
+            yield return new WaitForSecondsRealtime(1.5f);
+            yield return LoadAndWait(saves, "BrokenCustom");
+            LogCharacter("broken custom loaded" + (loaded ? "" : " (load timed out)"));
+
             // Custom classes that share a preset's (Mage's) other skills but chose different weapon skills keep them:
             // a guns-mode one keeps its own picks; an older one converts by the default map, not to the Mage card.
             yield return SaveLoadCustom(saves, "Test Lookalike", new[] { S.Mysticism, S.Alteration, S.Thaumaturgy, S.Illusion, S.Destruction,
@@ -165,6 +188,30 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             yield return new WaitForSecondsRealtime(2f);
             LogCharacter("new game knight");
             Log("done");
+        }
+
+        IEnumerator SaveLoadFingerprint(SaveLoadManager saves, string label, string saveName)
+        {
+            LogFingerprint(label + " before save");
+            saves.Save(character, saveName);
+            yield return new WaitForSecondsRealtime(1.5f);
+            yield return LoadAndWait(saves, saveName);
+            LogFingerprint(label + " loaded" + (loaded ? "" : " (load timed out)"));
+        }
+
+        // Everything the sheet converter could touch: class lists, level state, every skill value, practice and raise marks.
+        void LogFingerprint(string label)
+        {
+            PlayerEntity p = GameManager.Instance.PlayerEntity;
+            var values = new List<string>();
+            for (int i = 0; i < DaggerfallSkills.Count; i++)
+                values.Add(p.Skills.GetPermanentSkillValue(i).ToString());
+            var lists = System.Array.ConvertAll(p.Career.SkillLists(), s => ((int)s).ToString());
+            var uses = p.SkillUses == null ? new string[0] : System.Array.ConvertAll(p.SkillUses, u => u.ToString());
+            var raised = p.SkillsRecentlyRaised == null ? new string[0] : System.Array.ConvertAll(p.SkillsRecentlyRaised, u => u.ToString());
+            Log(string.Format("fingerprint {0} | {1} | {2} {3} {4} {5} | {6} | {7} | {8}", label, string.Join(",", lists), p.Career.Name,
+                p.Level, p.StartingLevelUpSkillSum, p.CurrentLevelUpSkillSum, string.Join(",", values.ToArray()),
+                string.Join(",", uses), string.Join(",", raised)));
         }
 
         IEnumerator SaveLoadCustom(SaveLoadManager saves, string className, S[] lists, string label, string saveName)
