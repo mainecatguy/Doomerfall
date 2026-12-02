@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0xf20eb9a801bab4c8UL;
+        public const ulong SchemaHash = 0xd75f4d2fa6b6645eUL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -233,6 +233,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint FACES_FORMAT_VERSION = 1;
         public const uint FACES_MAX = 3;  // Daggerfall's HUD shows at most three faces
         public const uint FACE_MAX_SIDE = 64;
+        public const uint HOTKEY_ROW_SLOT = 3;
+        public const uint HOTKEY_ROW_FORMAT_VERSION = 1;
+        public const uint HOTKEY_ROW_MAX = 30;  // 10 keys, 3 plain squares each
+        public const uint HOTKEY_ART_MAX_SIDE = 48;
+        public const uint HOTKEY_FIST = 1;  // dfb_hotkey_entry.flags: the fist (cls empty, no pixels)
+        public const uint HOTKEY_HAND = 2;  // the item in hand: the gun Doom holds (or the fist) came from this square
         public const uint SHEET_SLOT = 0;
         public const int SHEET_FORMAT_VERSION = 13;  // 3: skill slots 4-6 are the gun skills, 7-12 unused; 4: slot 7 is Pistols; 5: slot 8 is Rifles; 6: slots 9-10 are Energy Weapons and Melee; 7: Automatics perk rules; 8: Explosives perk rules; 9: Shotguns perk rules; 10: Energy Weapons perk rules; 11: Energy Weapons burn rules; 12: Pistols perk rules; 13: Automatics bands, free shot, suppression
         public const int SHEET_INTS = 203;
@@ -409,8 +415,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint TOWNSFOLK_INTERIOR = 1;
 
         // Native size of every generated struct, for the attach check.
-        public static readonly Type[] StructTypes = { typeof(DfbHudArt), typeof(DfbHudPicture), typeof(DfbFaces), typeof(DfbFace), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbFistStamina), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbDoorWarning), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };
-        public static readonly int[] StructSizes = { 8, 12, 8, 16, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 8, 24, 16, 32, 32, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 16, 24, 40, 24, 16, 40, 32, 8, 16, 256, 256, 56 };
+        public static readonly Type[] StructTypes = { typeof(DfbHudArt), typeof(DfbHudPicture), typeof(DfbFaces), typeof(DfbFace), typeof(DfbHotkeyRow), typeof(DfbHotkeyEntry), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbFistStamina), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbDoorWarning), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };
+        public static readonly int[] StructSizes = { 8, 12, 8, 16, 20, 60, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 8, 24, 16, 32, 32, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 16, 24, 40, 24, 16, 40, 32, 8, 16, 256, 256, 56 };
     }
 
     static class DfbBytes
@@ -459,6 +465,66 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(4)] public uint height;
         [FieldOffset(8)] public uint displayWidth;  // the size Daggerfall draws it, in its 320x200 HUD units
         [FieldOffset(12)] public uint displayHeight;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 20)]
+    struct DfbHotkeyRow
+    {
+        [FieldOffset(0)] public uint format;  // DFB_HOTKEY_ROW_FORMAT_VERSION
+        [FieldOffset(4)] public uint count;  // entries that follow, at most DFB_HOTKEY_ROW_MAX, by key then square
+        [FieldOffset(8)] public uint pressSerial;  // counts the player's plain hotkey presses; Doom shows a key's whole stack after each
+        [FieldOffset(12)] public int pressKey;  // the key of the newest plain press, or -1
+        [FieldOffset(16)] public int pressSquare;  // the square that press picked, or -1 when it found nothing
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 60)]
+    struct DfbHotkeyEntry
+    {
+        [FieldOffset(0)] public uint key;  // 0-9
+        [FieldOffset(4)] public uint square;  // 0-2
+        [FieldOffset(8)] public uint flags;  // DFB_HOTKEY_FIST, DFB_HOTKEY_HAND
+        [FieldOffset(12)] public uint width;  // pixels that follow (a Daggerfall item's inventory picture), each side at most DFB_HOTKEY_ART_MAX_SIDE; 0 for none
+        [FieldOffset(16)] public uint height;
+        [FieldOffset(20)] public uint cls0;  // a Doom item's world pickup class, whose picture Doom draws; empty for a Daggerfall item
+        [FieldOffset(24)] public uint cls1;
+        [FieldOffset(28)] public uint cls2;
+        [FieldOffset(32)] public uint cls3;
+        [FieldOffset(36)] public uint cls4;
+        [FieldOffset(40)] public uint cls5;
+        [FieldOffset(44)] public uint cls6;
+        [FieldOffset(48)] public uint cls7;
+        [FieldOffset(52)] public uint cls8;
+        [FieldOffset(56)] public uint cls9;
+
+        // Copies up to 40 bytes in. The rest of the field becomes zero.
+        public void SetCls(byte[] source, int count)
+        {
+            cls0 = (uint)DfbBytes.Read(source, count, 0, 4);
+            cls1 = (uint)DfbBytes.Read(source, count, 4, 4);
+            cls2 = (uint)DfbBytes.Read(source, count, 8, 4);
+            cls3 = (uint)DfbBytes.Read(source, count, 12, 4);
+            cls4 = (uint)DfbBytes.Read(source, count, 16, 4);
+            cls5 = (uint)DfbBytes.Read(source, count, 20, 4);
+            cls6 = (uint)DfbBytes.Read(source, count, 24, 4);
+            cls7 = (uint)DfbBytes.Read(source, count, 28, 4);
+            cls8 = (uint)DfbBytes.Read(source, count, 32, 4);
+            cls9 = (uint)DfbBytes.Read(source, count, 36, 4);
+        }
+
+        // Copies all 40 bytes out.
+        public void CopyCls(byte[] destination)
+        {
+            DfbBytes.Write(destination, 0, 4, cls0);
+            DfbBytes.Write(destination, 4, 4, cls1);
+            DfbBytes.Write(destination, 8, 4, cls2);
+            DfbBytes.Write(destination, 12, 4, cls3);
+            DfbBytes.Write(destination, 16, 4, cls4);
+            DfbBytes.Write(destination, 20, 4, cls5);
+            DfbBytes.Write(destination, 24, 4, cls6);
+            DfbBytes.Write(destination, 28, 4, cls7);
+            DfbBytes.Write(destination, 32, 4, cls8);
+            DfbBytes.Write(destination, 36, 4, cls9);
+        }
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 64)]

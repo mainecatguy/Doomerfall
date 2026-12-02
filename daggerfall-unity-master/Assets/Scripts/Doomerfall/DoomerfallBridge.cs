@@ -77,6 +77,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         DoomerfallSheet sheet;
         DoomerfallFaces faces;
         DoomerfallHudArt hudArt;
+        DoomerfallHotkeyRow hotkeyRow;
         internal DoomerfallSheet Sheet { get { return sheet; } }
         DoomerfallTownspeople townspeople;
         DoomerfallGuards guards;
@@ -173,7 +174,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallEnchantSkillsTest.Attach(gameObject, sync, Environment.GetCommandLineArgs()); // test only: -dfenchantskillstest
             faces = new DoomerfallFaces(this);
             hudArt = new DoomerfallHudArt(this);
+            hotkeyRow = new DoomerfallHotkeyRow(this);
             DoomerfallHudShotsTest.Attach(this, sync); // test only: -dfhudshots
+            DoomerfallHotkeyRowTest.Attach(this, sync); // test only: -dfhotkeyrowtest
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dffacetest") >= 0)
                 gameObject.AddComponent<DoomerfallFaceTest>().Init(this, sync); // Test only
             damageBonus = new DoomerfallDamageBonus(this, sync);
@@ -336,6 +339,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             sheet.Publish();
             faces.Publish();
             hudArt.Publish();
+            hotkeyRow.Publish();
             DoomerfallBusy.Fill(ref own, false);
             DfbNative.dfb_publish_state(session, ref own, ownSize);
         }
@@ -612,6 +616,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             sheet.Publish();
             faces.Publish();
             hudArt.Publish();
+            hotkeyRow.Publish();
             DoomerfallBusy.Fill(ref own, true);
             DfbNative.dfb_publish_state(session, ref own, ownSize);
 

@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0xf20eb9a801bab4c8ULL
+#define DFB_SCHEMA_HASH 0xd75f4d2fa6b6645eULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -233,6 +233,12 @@ static_assert((DFB_FACES_SLOT) == (1u), DFB_STALE);
 static_assert((DFB_FACES_FORMAT_VERSION) == (1u), DFB_STALE);
 static_assert((DFB_FACES_MAX) == (3u), DFB_STALE);
 static_assert((DFB_FACE_MAX_SIDE) == (64u), DFB_STALE);
+static_assert((DFB_HOTKEY_ROW_SLOT) == (3u), DFB_STALE);
+static_assert((DFB_HOTKEY_ROW_FORMAT_VERSION) == (1u), DFB_STALE);
+static_assert((DFB_HOTKEY_ROW_MAX) == (30u), DFB_STALE);
+static_assert((DFB_HOTKEY_ART_MAX_SIDE) == (48u), DFB_STALE);
+static_assert((DFB_HOTKEY_FIST) == (1u), DFB_STALE);
+static_assert((DFB_HOTKEY_HAND) == (2u), DFB_STALE);
 static_assert((DFB_SHEET_SLOT) == (0u), DFB_STALE);
 static_assert((DFB_SHEET_FORMAT_VERSION) == (13), DFB_STALE);
 static_assert((DFB_SHEET_INTS) == (203), DFB_STALE);
@@ -437,6 +443,32 @@ static_assert(offsetof(dfb_face, display_width) == 8, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_face::display_width), uint32_t>::value, DFB_STALE);
 static_assert(offsetof(dfb_face, display_height) == 12, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_face::display_height), uint32_t>::value, DFB_STALE);
+
+static_assert(sizeof(dfb_hotkey_row) == 20, DFB_STALE);
+static_assert(offsetof(dfb_hotkey_row, format) == 0, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_hotkey_row::format), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_hotkey_row, count) == 4, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_hotkey_row::count), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_hotkey_row, press_serial) == 8, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_hotkey_row::press_serial), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_hotkey_row, press_key) == 12, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_hotkey_row::press_key), int32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_hotkey_row, press_square) == 16, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_hotkey_row::press_square), int32_t>::value, DFB_STALE);
+
+static_assert(sizeof(dfb_hotkey_entry) == 60, DFB_STALE);
+static_assert(offsetof(dfb_hotkey_entry, key) == 0, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_hotkey_entry::key), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_hotkey_entry, square) == 4, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_hotkey_entry::square), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_hotkey_entry, flags) == 8, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_hotkey_entry::flags), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_hotkey_entry, width) == 12, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_hotkey_entry::width), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_hotkey_entry, height) == 16, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_hotkey_entry::height), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_hotkey_entry, cls) == 20, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_hotkey_entry::cls), char[40]>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_event) == 64, DFB_STALE);
 static_assert(offsetof(dfb_event, seq) == 0, DFB_STALE);

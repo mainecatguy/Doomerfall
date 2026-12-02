@@ -868,6 +868,8 @@ class Actor : Thinker native
 	// how many escort faces Daggerfall shows.
 	native static clearscope int DD_HudState();
 	native static clearscope int DD_HudFaces();
+	native static clearscope int DD_HotkeyValue(int entry, int field); // [Doomerfall] the HUD's hotkey row (card hud 02), see dd_faces.cpp
+	native static clearscope String DD_HotkeyClass(int entry);
 	native clearscope static int DD_SheetStat(int stat); // [Doomerfall] Daggerfall's live value of an attribute (DFCareer.Stats: 0 Strength, 6 Speed), or -1 without a Daggerfall character
 	native clearscope static int DD_SheetSkillBase(int slot); // [Doomerfall] the same for the permanent (base) value, which perks follow
 	native clearscope static int DD_SheetValue(int index); // [Doomerfall] one DFB_SHEET_* value of Daggerfall's character sheet, or -1 without a Daggerfall character

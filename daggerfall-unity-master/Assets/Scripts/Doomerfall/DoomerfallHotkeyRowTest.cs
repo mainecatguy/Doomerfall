@@ -1,0 +1,115 @@
+// Doomerfall test only (-dfhotkeyrowtest, tools/hud_hotkeys/): drives the hotkey table on a fixed clock while Doom takes
+// a screenshot every two seconds, so the HUD's hotkey row (card hud 02) can be compared with the hotkey menu.
+// Steps, each logged as "hotkey row test: <step>; row <what Daggerfall publishes>":
+//   assign  key 3: shotgun, combat shotgun; key 4: battle rifle; key 5: two potions; key 6: a cuirass
+//   menu    the inventory with key 3's hotkey menu on top (Doom shows Daggerfall's screen), then closed
+//   press   3 (shotgun, stack), 3 again (combat shotgun, stack), wait (slot 3 shows the combat shotgun, gold)
+//   other   4 (rifle): slot 3 goes back to the shotgun
+//   use     5 twice: the potions are used up and slot 5 goes blank
+//   remove  key 6's cuirass is removed
+//   fist    1 (the fist in hand)
+//   done    3, 3 again: the combat shotgun in hand, so a save made after this (hotkeys.py saveload) holds it
+
+using System;
+using System.Collections;
+using DaggerfallWorkshop.Game.Entity;
+using DaggerfallWorkshop.Game.Items;
+using DaggerfallWorkshop.Game.UserInterfaceWindows;
+using UnityEngine;
+
+namespace DaggerfallWorkshop.Game.Doomerfall
+{
+    internal sealed class DoomerfallHotkeyRowTest : MonoBehaviour
+    {
+        DoomerfallBridge bridge;
+        DoomerfallPositionSync sync;
+
+        internal static void Attach(DoomerfallBridge owner, DoomerfallPositionSync positionSync)
+        {
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfhotkeyrowtest") < 0)
+                return;
+            DoomerfallHotkeyRowTest test = owner.gameObject.AddComponent<DoomerfallHotkeyRowTest>();
+            test.bridge = owner;
+            test.sync = positionSync;
+            test.StartCoroutine(test.Run());
+        }
+
+        void Log(string what)
+        {
+            bridge.LogLine("hotkey row test: " + what + "; table " + DoomerfallHotkeys.Instance.Describe() + "; active key " +
+                DoomerfallHotkeys.Instance.ActiveKey + " square " + DoomerfallHotkeys.Instance.ActiveSquare);
+        }
+
+        IEnumerator Run()
+        {
+            while (!sync.InGame || DaggerfallUI.Instance == null || DoomerfallHotkeys.Instance == null)
+                yield return null;
+            yield return new WaitForSecondsRealtime(8f); // The starting gun is adopted first.
+            PlayerEntity player = GameManager.Instance.PlayerEntity;
+            DoomerfallHotkeys hotkeys = DoomerfallHotkeys.Instance;
+            DoomerfallDoomItem shotgun = new DoomerfallDoomItem("RLShotgun", true);
+            DoomerfallDoomItem combat = new DoomerfallDoomItem("RLCombatShotgun", true);
+            DoomerfallDoomItem rifle = new DoomerfallDoomItem("RLBattleRifle", true);
+            DaggerfallUnityItem potions = ItemBuilder.CreatePotion(ItemBuilder.CreateRandomPotion().PotionRecipeKey, 2);
+            DaggerfallUnityItem cuirass = ItemBuilder.CreateArmor(Genders.Male, Races.Breton, Armor.Cuirass, ArmorMaterialTypes.Steel);
+            foreach (DaggerfallUnityItem item in new[] { shotgun, combat, rifle, potions, cuirass })
+                player.Items.AddItem(item);
+            player.Items.AddItem(new DoomerfallAmmoItem(0, 0, 80));
+            player.Items.AddItem(new DoomerfallAmmoItem(1, 0, 40));
+            hotkeys.Assign(3, 0, shotgun);
+            hotkeys.Assign(3, 1, combat);
+            hotkeys.Assign(4, 0, rifle);
+            hotkeys.Assign(5, 0, potions);
+            hotkeys.Assign(6, 0, cuirass);
+            Log("assign");
+
+            yield return new WaitForSecondsRealtime(5f);
+            DaggerfallInventoryWindow inventory = DaggerfallUI.Instance.InventoryWindow;
+            DaggerfallUI.UIManager.PushWindow(inventory);
+            yield return new WaitForSecondsRealtime(1f);
+            DaggerfallUI.UIManager.PushWindow(new DoomerfallHotkeyPopup(DaggerfallUI.UIManager, inventory, shotgun, 3));
+            Log("menu");
+            yield return new WaitForSecondsRealtime(2f);
+            int at = Array.IndexOf(Environment.GetCommandLineArgs(), "-dfbridgelog");
+            if (at >= 0 && at + 1 < Environment.GetCommandLineArgs().Length)
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Environment.GetCommandLineArgs()[at + 1]), "df-menu.png"));
+            yield return new WaitForSecondsRealtime(3f);
+            DaggerfallUI.UIManager.PopWindow();
+            DaggerfallUI.UIManager.PopWindow();
+            Log("menu closed");
+
+            yield return new WaitForSecondsRealtime(5f);
+            hotkeys.Press(3, Dfb.HOTKEY_PLAIN);
+            Log("press 3");
+            yield return new WaitForSecondsRealtime(1.2f);
+            hotkeys.Press(3, Dfb.HOTKEY_PLAIN);
+            Log("press 3 again");
+            yield return new WaitForSecondsRealtime(4f);
+            Log("press 3 settled");
+
+            yield return new WaitForSecondsRealtime(2f);
+            hotkeys.Press(4, Dfb.HOTKEY_PLAIN);
+            Log("press 4");
+
+            yield return new WaitForSecondsRealtime(5f);
+            hotkeys.Press(5, Dfb.HOTKEY_PLAIN);
+            yield return new WaitForSecondsRealtime(0.5f);
+            hotkeys.Press(5, Dfb.HOTKEY_PLAIN);
+            Log("use 5 twice");
+
+            yield return new WaitForSecondsRealtime(5f);
+            hotkeys.Clear(6, 0);
+            Log("remove 6");
+
+            yield return new WaitForSecondsRealtime(5f);
+            hotkeys.Press(1, Dfb.HOTKEY_PLAIN);
+            Log("press 1");
+            yield return new WaitForSecondsRealtime(4f);
+            hotkeys.Press(3, Dfb.HOTKEY_PLAIN);
+            yield return new WaitForSecondsRealtime(1.2f);
+            hotkeys.Press(3, Dfb.HOTKEY_PLAIN);
+            yield return new WaitForSecondsRealtime(3f);
+            Log("done, combat shotgun in hand for a save");
+        }
+    }
+}

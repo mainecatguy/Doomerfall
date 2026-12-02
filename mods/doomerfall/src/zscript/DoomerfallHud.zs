@@ -110,6 +110,7 @@ class DoomerfallHud : StaticEventHandler
 		Picture("portrait", Art("DDHUDPortrait"), 8, 912, 120, 160, LEFT);
 		DrawVitals(p, e.FracTic);
 		if (p.health > 0) DrawWeapon(p);
+		if (p.health > 0) DrawHotkeys(); // DoomerfallHudHotkeys.zs
 	}
 
 	// Escorted and rescued quest people, stacked down from the top left corner.
