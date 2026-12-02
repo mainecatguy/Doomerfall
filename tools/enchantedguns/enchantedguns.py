@@ -101,6 +101,13 @@ def check(out, mode):
         for r in ([expected] if name == "save" else []) + takes:
             print(f"{name} {r[0]} identified: {r[7]}", "ok" if r[7] == "True" else "NO")
             ok &= r[7] == "True"
+            # ... and its info lists every power: Cast When Strikes (type 2) with its damage, each other one by
+            # Daggerfall's name, marked "no effect on guns yet" (magic mode: Vampiric, 6:1).
+            other = sum(1 for p in r[3].split(",") if p and not p.startswith("2:"))
+            listed = r[8].count(": no effect on guns yet")
+            good = listed >= other
+            print(f"{name} {r[0]} info lists {listed} non-strike power(s), the gun has {other}", "ok" if good else "NO")
+            ok &= good
         # The floor gun glows (DoomerfallGunEnchant): attached at the drop and again when the area record rebuilds it on
         # coming back (save run). A load restores the pickup from Doom's save with its light (userlights), so the load
         # run checks the autosave it loaded: the gun's light is in it.

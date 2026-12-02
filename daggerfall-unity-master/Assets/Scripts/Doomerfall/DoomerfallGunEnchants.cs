@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.Text;
 using DaggerfallConnect;
 using DaggerfallConnect.FallExe;
+using TextFile = DaggerfallConnect.Arena2.TextFile;
 using DaggerfallConnect.Save;
 using DaggerfallWorkshop.Game.Entity;
 using DaggerfallWorkshop.Game.Items;
@@ -237,7 +238,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return item == null ? string.Empty : IsGun(item) ? item.ItemName : item.shortName;
         }
 
-        // Lines for a gun's info box: its condition and each Cast When Strikes power.
+        // Lines for a gun's info box: its condition, each Cast When Strikes power, then every other power by the name
+        // Daggerfall's own info gives it (%mpw: "Vampiric effect at range", "Cast when held: Light"). A gun is never equipped
+        // in Daggerfall's sense, so those do nothing on it yet (manual, Enchanted guns).
         internal static List<string> InfoLines(DoomerfallDoomItem gun)
         {
             List<string> lines = new List<string>();
@@ -245,6 +248,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 lines.Add(string.Format("Condition: {0}%", gun.ConditionPercentage));
             foreach (Magic m in Read(gun))
                 lines.Add(m.damage ? string.Format("{0}: {1}-{2} {3} damage per hit", m.name, m.Min, m.Max, ElementName(m.element)) : m.name + ": no effect on guns yet");
+            DaggerfallEnchantment[] magic = gun.LegacyEnchantments;
+            if (magic == null || magic.Length == 0 || !gun.IsIdentified)
+                return lines;
+            // %mpw gives one text token per power, in item order, up to the first None.
+            List<string> names = new List<string>();
+            foreach (TextFile.Token t in gun.GetMacroDataSource().MagicPowers(TextFile.Formatting.Nothing) ?? new TextFile.Token[0])
+                if (t.formatting == TextFile.Formatting.Text)
+                    names.Add(t.text.Trim());
+            for (int i = 0; i < magic.Length && i < names.Count && magic[i].type != EnchantmentTypes.None; i++)
+                if (magic[i].type != EnchantmentTypes.CastWhenStrikes)
+                    lines.Add(names[i] + ": no effect on guns yet");
             return lines;
         }
 
