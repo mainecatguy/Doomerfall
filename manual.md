@@ -744,6 +744,10 @@ comes by letter) pays the top amount, as before.
   **Loading...** and pauses until it is done: nothing in the place moves or attacks you, Use does nothing, and you
   cannot save. Daggerfall's clock stops too, so poison, disease and other timed effects do not run during the wait.
   The menu and console still work, so you can quit. A very large dungeon army can also show **Loading...** for a second or two as you enter.
+- **A dungeon's way in is safe.** Around every entrance of a dungeon, up to about 500 units of walking (seven times
+  your height) or the first door, monsters start out much weaker than the rest of the dungeon: at most a small group
+  worth under a third of a normal one, and often nobody. The monsters that would have stood there are waiting further
+  in instead, so the dungeon is no easier overall. Monsters that are already awake can still walk there to find you.
 
 ## Town notice boards
 
