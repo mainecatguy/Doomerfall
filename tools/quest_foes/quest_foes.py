@@ -145,7 +145,7 @@ def launch(name, extra_uz, extra_df, timeout, done, save=None, town=False):
     return console, uz_log, df_log
 
 
-def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=None, remove=None, outdoor=False, wild=False, prompt=False, settask=None, teleport=False, use=None):
+def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=None, remove=None, outdoor=False, wild=False, prompt=False, settask=None, teleport=False, use=None, away=False):
     runs = REVIEW / "run"
     runs.mkdir(parents=True, exist_ok=True)
     harness = runs / f"{name}_harness.pk3"
@@ -155,7 +155,7 @@ def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=Non
             z.writestr("zscript.txt", (HERE / "teleport.zs").read_text().replace("@LOAD@", "true" if load else "false"))
             z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "QFTeleport" }\n')
         elif outdoor:
-            z.writestr("zscript.txt", (HERE / "outdoor.zs").read_text().replace("@WILD@", "true" if wild else "false"))
+            z.writestr("zscript.txt", (HERE / "outdoor.zs").read_text().replace("@WILD@", "true" if wild else "false").replace("@AWAY@", "true" if away else "false"))
             z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "QFOutdoor" }\n')
         elif quest:
             ddtown = ddt_lumps(REVIEW / "data" / "cache" / f"T{SPACE}.ddt")["DDTOWN"].decode()
@@ -174,7 +174,7 @@ def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=Non
         shutil.copy2(load, save)
     df = ["-dfquestfoetest"] + ([quest] if quest else []) + (["-dfquestturnin", turnin] if turnin else []) + (["-dfquestremove", remove] if remove else [])
     df += (["-dfquestprompt"] if prompt else []) + (["-dfquestset", settask] if settask else []) + (["-dfquestuse", use] if use else [])
-    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"], df, 260 if teleport else 300 if outdoor else 220 if quest else 110, "QFDONE", save, town)
+    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"], df, 260 if teleport else (420 if away else 300) if outdoor else 220 if quest else 110, "QFDONE", save, town)
     for line in read(console).splitlines():
         if line.startswith(("QF", "DDMON", "DDENC", "DDTRAVEL", "DDTRANSITION")) or any(k in line for k in FATAL):
             print(line[:400])
@@ -255,6 +255,7 @@ ap.add_argument("--prompt", action="store_true", help="with --quest: press Yes o
 ap.add_argument("--use", help="with --quest: quest people (comma-separated) to Use once each when they are here")
 ap.add_argument("--set", help="with --quest: a task to set 5 s after the quest starts")
 ap.add_argument("--teleport", action="store_true", help="with --quest: teleport.zs, which only watches Doom follow the quest's teleport")
+ap.add_argument("--away", action="store_true", help="with --outdoor: step out of the town and back before using the piles")
 ap.add_argument("--wild", action="store_true", help="with --outdoor: leave the town for the wilderness first")
 args = ap.parse_args()
 if args.command == "runtime":
@@ -262,7 +263,7 @@ if args.command == "runtime":
 elif args.command == "assemble":
     assemble(args.runtime)
 elif args.command == "run":
-    run(args.name, args.quest, args.kills, args.load, args.stay, args.town, args.turnin, args.remove, args.outdoor, args.wild, args.prompt, args.set, args.teleport, args.use)
+    run(args.name, args.quest, args.kills, args.load, args.stay, args.town, args.turnin, args.remove, args.outdoor, args.wild, args.prompt, args.set, args.teleport, args.use, args.away)
 elif args.command == "full":
     full(args.name, args.guild)
 else:

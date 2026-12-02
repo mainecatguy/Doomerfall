@@ -4,12 +4,33 @@ version "4.14"
 // (outdoorpacks 01); the only monsters near the player in this test are theirs. Every few seconds: hurt one (the quest's
 // 'injured'), then kill the whole pack, so its leader dies. After two waves, walks to each Daggerfall pile in view
 // (DoomerfallWorldItem, an outdoor drop) and presses Use on it, so Daggerfall's loot window opens (the Daggerfall test
-// takes everything and closes it).
-class QFOutdoor : EventHandler
+// takes everything and closes it). --away: before that, steps out of the town and back, so the pile leaves
+// Daggerfall's scene and must be put back from the location record. Static, so the state survives Doom's map changes.
+class QFOutdoor : StaticEventHandler
 {
 	const WAVECOUNT = 1;   // R0C11Y19 sends all its waves within a minute; one sweep kills them all
-	int timer, step, waves, useTimer, uses;
+	const AWAYSTEPS = 1;   // one 6000-unit step leaves the town map, and Daggerfall drops the pile from its scene (run a0)
+	int timer, step, waves, useTimer, uses, awayStep, awayTimer;
 	bool done;
+
+	// --away: one 6000-unit step every 5 s once Daggerfall has settled; south first, then back north, then 10 s to settle.
+	bool Away(PlayerPawn p)
+	{
+		if (!@AWAY@ || awayStep >= AWAYSTEPS * 2 + 2) return false;
+		if (awayStep == 0 && CountPiles() == 0) return false;   // wait for the leader's pile first
+		if (++awayTimer < 35 * 5 || CVar.FindCVar("dd_sync_df_phase").GetInt() != 3) return true;
+		awayTimer = 0;
+		if (awayStep < AWAYSTEPS * 2)
+		{
+			double dy = awayStep < AWAYSTEPS ? -6000 : 6000;
+			Console.Printf("QF away step %d on %s from %.0f %.0f %.0f, piles %d", awayStep, level.MapName, p.pos.x, p.pos.y, p.pos.z, CountPiles());
+			p.SetOrigin((p.pos.x, p.pos.y + dy, p.pos.z + 64), false);
+			p.vel = (0, 0, 0);
+		}
+		else Console.Printf("QF back on %s at %.0f %.0f %.0f, piles %d", level.MapName, p.pos.x, p.pos.y, p.pos.z, CountPiles());
+		awayStep++;
+		return true;
+	}
 
 	static void Note(Actor mo, String what)
 	{
@@ -65,6 +86,7 @@ class QFOutdoor : EventHandler
 		if (level.maptime % 350 == 1) Console.Printf("QF outdoor map %s monsters %d waves %d piles %d", level.MapName, living, waves, CountPiles());
 		if (waves >= WAVECOUNT)
 		{
+			if (Away(p)) return;
 			Pickup(p);
 			return;
 		}
