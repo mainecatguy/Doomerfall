@@ -19,7 +19,7 @@ using UnityEngine;
 
 namespace DaggerfallWorkshop.Game.Doomerfall
 {
-    internal sealed class DoomerfallItems : MonoBehaviour
+    internal sealed partial class DoomerfallItems : MonoBehaviour
     {
         const float PollSeconds = 0.25f;
         const float DoomPerDaggerfall = 0.75f;
@@ -39,6 +39,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         struct Pile
         {
             public DaggerfallLoot loot;
+            public Questing.QuestResourceBehaviour quest; // A quest item at a marker, with no loot (DoomerfallQuestItems.cs).
             public string key;
             public Vector3 local;
         }
@@ -103,6 +104,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             live.Clear();
             roster.Clear();
+            questRoster.Clear();
             restored.Clear();
             lastHash = 0;
             resend = true;
@@ -279,6 +281,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             foreach (int instance in gone)
                 roster.Remove(instance);
+            CollectQuestItems(space, units, ref hash);
             return hash;
         }
 
@@ -333,14 +336,26 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         // Use on a container. Daggerfall decides everything in its own activation, once Doom has opened the window
-        // that will show it, in the mode Doom asked for: Steal while crouching, otherwise Grab.
+        // that will show it, in the mode Doom asked for: Steal while crouching, otherwise Grab (also for Info).
         internal void OnTake(uint request, ulong id, uint mode)
         {
             uint status = Dfb.ITEM_REFUSED;
             Pile pile = default(Pile);
             float distance = 0;
-            if (!windowOpen && Find(id, out pile, out status, out distance))
+            bool found = !windowOpen && Find(id, out pile, out status, out distance);
+            // As in Daggerfall (PlayerActivate), Info never clicks a quest item; its name is the crosshair label.
+            if (pile.quest && mode == Dfb.TAKE_INFO)
             {
+                bridge.LogLine(string.Format("items: info {0} on {1:x16} (quest item): left in place", request, id));
+                return;
+            }
+            if (found)
+            {
+                if (pile.quest)
+                {
+                    TakeQuestItem(request, id, pile.quest, distance);
+                    return;
+                }
                 window = pile;
                 windowMode = mode == Dfb.TAKE_STEAL ? PlayerActivateModes.Steal : PlayerActivateModes.Grab;
                 windowAnswerBy = Time.unscaledTime + WindowAnswerSeconds;
@@ -359,6 +374,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             uint status;
             float distance;
             Find(id, out pile, out status, out distance);
+            if (pile.quest)
+                return QuestItemName(pile.quest);
             DaggerfallLoot loot = pile.loot;
             if (!loot || IsFurniture(loot))
                 return "";
@@ -383,7 +400,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (!space)
                 return false;
             Collect(space);
-            if (!live.TryGetValue(id, out pile) || !pile.loot)
+            if (!live.TryGetValue(id, out pile) || (!pile.loot && !pile.quest))
             {
                 status = Dfb.ITEM_GONE;
                 return false;
@@ -391,7 +408,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Vector3 player = GameManager.Instance.PlayerObject.transform.position;
             Vector3 target = space.TransformPoint(pile.local);
             Known known;
-            if (IsFurniture(pile.loot) && roster.TryGetValue(pile.loot.GetInstanceID(), out known))
+            if (pile.loot && IsFurniture(pile.loot) && roster.TryGetValue(pile.loot.GetInstanceID(), out known))
                 target = space.TransformPoint(known.box.ClosestPoint(space.InverseTransformPoint(player)));
             Vector3 offset = target - player;
             offset.y = 0;
@@ -452,14 +469,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             resend = true;
         }
 
-        void SendResult(uint request, ulong id, uint status, int remaining)
+        void SendResult(uint request, ulong id, uint status, int remaining, int taken = 0, byte[] name = null)
         {
             byte[] body = new byte[48];
             BitConverter.GetBytes(id).CopyTo(body, 0);
             BitConverter.GetBytes(request).CopyTo(body, 8);
             BitConverter.GetBytes(status).CopyTo(body, 12);
-            BitConverter.GetBytes(0).CopyTo(body, 16);
+            BitConverter.GetBytes(taken).CopyTo(body, 16);
             BitConverter.GetBytes(remaining).CopyTo(body, 20);
+            if (name != null)
+                name.CopyTo(body, 24);
             DfbEvent e = default(DfbEvent);
             e.kind = Dfb.KIND_ITEM_RESULT;
             e.tic = (uint)Time.frameCount;

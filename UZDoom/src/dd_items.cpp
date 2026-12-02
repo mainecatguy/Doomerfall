@@ -1116,7 +1116,7 @@ bool DD_ItemsInfoPress(player_t *player)
 	if (!useRules || !DD_BridgeHasSession() || !player || !player->mo || player->health <= 0) return false;
 	AActor *best = ItemInView(player, false);
 	if (!best) return false;
-	SendTake(strtoull(best->StringVar(FName("dfId")).GetChars(), nullptr, 16), DFB_TAKE_GRAB);
+	SendTake(strtoull(best->StringVar(FName("dfId")).GetChars(), nullptr, 16), DFB_TAKE_INFO);
 	return true;
 }
 

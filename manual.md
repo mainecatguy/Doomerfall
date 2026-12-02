@@ -712,8 +712,10 @@ Like every skill, these go up the moment you have practised them enough (see Lev
 
 When a quest tells you to meet someone in a building or a dungeon, that person stands where the quest put them, as in
 Daggerfall. Press **Use (E)** on them to talk, hand over quest items, or collect your reward. When the quest is done with
-them, or sends them somewhere else, they disappear from that spot. Items a quest leaves lying in a building do not show
-up yet.
+them, or sends them somewhere else, they disappear from that spot.
+
+Items a quest leaves lying in a building or a dungeon show where the quest put them. Stand close, look at the item and
+press **Use (E)** to take it. It goes into your inventory, and it stays gone.
 
 ### Quest rewards
 

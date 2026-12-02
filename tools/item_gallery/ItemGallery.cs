@@ -80,6 +80,8 @@ static class ItemGallery
 
         using var doc = JsonDocument.Parse(File.ReadAllText(args[1]));
         var entries = new List<Entry>();
+        // A quest item at a marker shows its template's world sprite (Doomerfall's DoomerfallQuestItems.cs).
+        var worldSprites = new SortedSet<(int, int)>();
         int nominalVariants = 0, templates = 0;
         foreach (var t in doc.RootElement.EnumerateArray())
         {
@@ -89,6 +91,7 @@ static class ItemGallery
             int playerA = t.GetProperty("playerTextureArchive").GetInt32(), playerR = t.GetProperty("playerTextureRecord").GetInt32();
             bool ingredient = t.GetProperty("isIngredient").GetBoolean();
             string name = t.GetProperty("name").GetString();
+            worldSprites.Add((worldA, worldR));
             if (!groupOf.TryGetValue(index, out var group)) group = ItemGroups.None;
             nominalVariants += Math.Max(1, variants);
 
@@ -168,35 +171,36 @@ static class ItemGallery
             // Loot pile icons, centered like Daggerfall's billboards. DoomerfallWorldItem draws these.
             var pileTextures = new StringBuilder($"graphic \"DPNOSPR\", 32, 32\n{{\n\tOffset 16, 16\n\tPatch \"{Placeholder}\", 0, 0\n}}\n");
             int pileIcons = 0;
-            foreach (int archive in LootArchives)
+            // Every loot record, and the artifacts' sprites (male and female), which artifact quest items show.
+            foreach (int archive in LootArchives.Concat(new[] { ArtifactMaleArchive, ArtifactMaleArchive + 1 }))
+                for (int record = 0; record < (Open(archive)?.RecordCount ?? 0); record++)
+                    worldSprites.Add((archive, record));
+            foreach (var (archive, record) in worldSprites)
             {
                 var file = Open(archive);
-                if (file == null) continue;
-                for (int record = 0; record < file.RecordCount; record++)
+                if (file == null || record < 0 || record >= file.RecordCount) continue;
+                var key = (archive, record);
+                if (!written.TryGetValue(key, out var size))
                 {
-                    var key = (archive, record);
-                    if (!written.TryGetValue(key, out var size))
+                    size = null;
+                    var image = file.GetDFBitmap(record, 0);
+                    if (image?.Data != null && image.Width > 0 && image.Height > 0 && image.Data.Any(p => p != 0 && p != 0xff))
                     {
-                        size = null;
-                        var image = file.GetDFBitmap(record, 0);
-                        if (image?.Data != null && image.Width > 0 && image.Height > 0 && image.Data.Any(p => p != 0 && p != 0xff))
+                        using var s = zip.CreateEntry($"graphics/dfitems/{TextureName(archive, record)}.png", CompressionLevel.Fastest).Open();
+                        WritePng(s, image.Width, image.Height, (x, y) =>
                         {
-                            using var s = zip.CreateEntry($"graphics/dfitems/{TextureName(archive, record)}.png", CompressionLevel.Fastest).Open();
-                            WritePng(s, image.Width, image.Height, (x, y) =>
-                            {
-                                int p = image.Data[y * image.Width + x], c = p * 3 + file.Palette.HeaderLength;
-                                var b = file.Palette.PaletteBuffer;
-                                return (b[c], b[c + 1], b[c + 2], (byte)(p == 0 || p == 0xff ? 0 : 255));
-                            });
-                            size = (image.Width, image.Height);
-                        }
-                        written[key] = size;
+                            int p = image.Data[y * image.Width + x], c = p * 3 + file.Palette.HeaderLength;
+                            var b = file.Palette.PaletteBuffer;
+                            return (b[c], b[c + 1], b[c + 2], (byte)(p == 0 || p == 0xff ? 0 : 255));
+                        });
+                        size = (image.Width, image.Height);
                     }
-                    if (size is (int w, int h))
-                    {
-                        pileTextures.Append($"graphic \"DP{archive:D3}{record:D3}\", {w}, {h}\n{{\n\tOffset {w / 2}, {h / 2}\n\tPatch \"{TextureName(archive, record)}\", 0, 0\n}}\n");
-                        pileIcons++;
-                    }
+                    written[key] = size;
+                }
+                if (size is (int w, int h))
+                {
+                    pileTextures.Append($"graphic \"DP{archive:D3}{record:D3}\", {w}, {h}\n{{\n\tOffset {w / 2}, {h / 2}\n\tPatch \"{TextureName(archive, record)}\", 0, 0\n}}\n");
+                    pileIcons++;
                 }
             }
             WriteText(zip, "textures.dfitems", pileTextures.ToString());
