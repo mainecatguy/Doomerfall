@@ -63,20 +63,22 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             hotkeys.Assign(6, 0, cuirass);
             Log("assign");
 
-            yield return new WaitForSecondsRealtime(5f);
-            DaggerfallInventoryWindow inventory = DaggerfallUI.Instance.InventoryWindow;
-            DaggerfallUI.UIManager.PushWindow(inventory);
-            yield return new WaitForSecondsRealtime(1f);
-            DaggerfallUI.UIManager.PushWindow(new DoomerfallHotkeyPopup(DaggerfallUI.UIManager, inventory, shotgun, 3));
-            Log("menu");
-            yield return new WaitForSecondsRealtime(2f);
-            int at = Array.IndexOf(Environment.GetCommandLineArgs(), "-dfbridgelog");
-            if (at >= 0 && at + 1 < Environment.GetCommandLineArgs().Length)
-                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Environment.GetCommandLineArgs()[at + 1]), "df-menu.png"));
-            yield return new WaitForSecondsRealtime(3f);
-            DaggerfallUI.UIManager.PopWindow();
-            DaggerfallUI.UIManager.PopWindow();
-            Log("menu closed");
+            // The inventory is opened from Doom (hotkeys.py sends "netevent df_inventory"), so Doom shows Daggerfall's screen.
+            float giveUp = Time.realtimeSinceStartup + 12f;
+            while (!(DaggerfallUI.UIManager.TopWindow is DaggerfallInventoryWindow) && Time.realtimeSinceStartup < giveUp)
+                yield return null;
+            DaggerfallInventoryWindow inventory = DaggerfallUI.UIManager.TopWindow as DaggerfallInventoryWindow;
+            if (inventory != null)
+            {
+                yield return new WaitForSecondsRealtime(1f);
+                DaggerfallUI.UIManager.PushWindow(new DoomerfallHotkeyPopup(DaggerfallUI.UIManager, inventory, shotgun, 3));
+                Log("menu");
+                yield return new WaitForSecondsRealtime(5f);
+                DaggerfallUI.UIManager.PopWindow();
+                yield return new WaitForSecondsRealtime(0.5f);
+                inventory.CloseWindow();
+            }
+            Log(inventory != null ? "menu closed" : "no inventory opened");
 
             yield return new WaitForSecondsRealtime(5f);
             hotkeys.Press(3, Dfb.HOTKEY_PLAIN);

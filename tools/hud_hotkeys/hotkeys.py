@@ -24,6 +24,22 @@ hud.UZ_BUILD = hud.BUILD / f"uzdoom-{SUFFIX}" / "Release"
 ROW = (458, 1294, 954, 1058)
 
 
+_run = hud.run
+
+
+def quiet_run(*args, **kwargs):
+    """hud.run without its one line per screenshot."""
+    import contextlib
+    import io
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        _run(*args, **kwargs)
+    print("\n".join(l for l in buffer.getvalue().splitlines() if "DTSHOT" not in l))
+
+
+hud.run = quiet_run
+
+
 def update():
     review = hud.REVIEW
     if (review / "uzdoom").exists():
@@ -52,7 +68,7 @@ def assemble():
 
 def row(width="1920", height="1080"):
     name = f"row{height}" if width == "1920" else f"row{width}x{height}"
-    hud.run(name, width, height, seconds=95, every=2, df_test="-dfhotkeyrowtest")
+    hud.run(name, width, height, seconds=100, every=2, at=[(13, "netevent df_inventory")], df_test="-dfhotkeyrowtest")
     df = hud.read(hud.REVIEW / "run" / name / "df.log")
     for line in df.splitlines():
         if "hotkey row" in line or "Exception" in line:
@@ -102,11 +118,19 @@ def rects(*names):
         unit = height / 1080
         shift = 960 - width / 2 / unit
         problems, row_names = [], [w for w in boxes if w.startswith("hotkey") and not w.startswith("hotkeyStack")]
-        for what in row_names:
+        for what in row_names if abs(width / unit - 1920) < 1 else ():  # The card's region is given for 16:9
             for x, y, w, h in boxes[what]:
                 x0, x1, y0, y1 = x / unit + shift, (x + w) / unit + shift, y / unit, (y + h) / unit
                 if x0 < ROW[0] - 0.5 or x1 > ROW[1] + 0.5 or y0 < ROW[2] - 0.5 or y1 > ROW[3] + 0.5:
                     problems.append(f"outside the row's region: {what} {(x, y, w, h)}")
+        # hud.rects compares every rectangle an element ever had, so a slot's row picture and its own stack (never drawn in
+        # the same frame) show up there. Here: every hotkey element against every other HUD element.
+        others = [w for w in boxes if not w.startswith("hotkey")]
+        for a in (w for w in boxes if w.startswith("hotkey")):
+            for b in others:
+                if any(p[0] < q[0] + q[2] - 1 and q[0] < p[0] + p[2] - 1 and p[1] < q[1] + q[3] - 1 and q[1] < p[1] + p[3] - 1
+                       for p in boxes[a] for q in boxes[b]):
+                    problems.append(f"overlaps the rest of the HUD: {a} / {b}")
         stacks = sorted(w for w in boxes if w.startswith("hotkeyStack"))
         print(name, "row elements:", len(row_names), "stack elements:", stacks, "row problems:", len(problems))
         for problem in problems[:20]:

@@ -6,7 +6,12 @@
 // its squares stacked upward, the first at the bottom, the one the press picked bigger.
 extend class DoomerfallHud
 {
-	const HOTKEY_LEFT = 464;    // Design x of the row's first slot (key 1); slots are 64 wide, 6 apart, centred on the screen
+	// The row sits in the gap between the vitals (to x 458 from the left edge) and the weapon picture (from 1164 counted
+	// from the right edge): 706 design pixels at 16:9, which places it as the mockup (first slot at x 464). Slots are 64
+	// wide, 6 apart (694 in all), centred in the gap; a narrower screen (16:10, 4:3) shrinks the row to fit the gap.
+	const HOTKEY_GAP_LEFT = 458;
+	const HOTKEY_GAP_RIGHT = 1164;
+	const HOTKEY_ROW_WIDTH = 694;
 	const HOTKEY_PITCH = 70;
 	const HOTKEY_NUMBER_Y = 985; // Centre line of each number
 	const HOTKEY_BOX_Y = 1006;   // Top of each picture's box, 58 x 43, bottom 1049
@@ -29,10 +34,14 @@ extend class DoomerfallHud
 		int pressKey = now < hotkeyStackUntil ? Actor.DD_HotkeyValue(-1, 2) : -1;
 		int pressSquare = Actor.DD_HotkeyValue(-1, 3);
 
+		// Screen pixels from here on. u: one design pixel of the row.
+		double gapLeft = AtX(HOTKEY_GAP_LEFT, LEFT), gap = AtX(HOTKEY_GAP_RIGHT, RIGHT) - gapLeft;
+		double u = Unit() * min(1, gap / ((HOTKEY_GAP_RIGHT - HOTKEY_GAP_LEFT) * Unit()));
+		double rowLeft = gapLeft + (gap - HOTKEY_ROW_WIDTH * u) / 2;
 		for (int i = 0; i < 10; i++)
 		{
 			int key = (i + 1) % 10;
-			double centre = HOTKEY_LEFT + i * HOTKEY_PITCH + 32;
+			double centre = rowLeft + (i * HOTKEY_PITCH + 32) * u;
 			int first = -1, shown = -1, entries = 0;
 			bool hand = false;
 			for (int e = 0; e < count; e++)
@@ -48,28 +57,28 @@ extend class DoomerfallHud
 			if (key == pressKey && entries > 0)
 			{
 				// The whole stack, upward from the row's own box.
-				double bottom = HOTKEY_BOX_Y + 43;
+				double bottom = (HOTKEY_BOX_Y + 43) * Unit();
 				for (int e = 0; e < count; e++)
 				{
 					if (Actor.DD_HotkeyValue(e, 0) != key) continue;
 					bool big = Actor.DD_HotkeyValue(e, 1) == pressSquare;
-					double w = big ? 76 : 58, h = big ? 56 : 43;
+					double w = (big ? 76 : 58) * u, h = (big ? 56 : 43) * u;
 					HotkeyPicture(String.Format("hotkeyStack%d.%d", key, Actor.DD_HotkeyValue(e, 1)), e, centre - w / 2, bottom - h, w, h);
-					bottom -= h + 4;
+					bottom -= h + 4 * u;
 				}
-				numberY = bottom - 14;
+				numberY = bottom / Unit() - 14;
 				numberName = "hotkeyStackNumber";
 			}
 			else if (shown >= 0)
-				HotkeyPicture(String.Format("hotkey%d", key), shown, centre - 29, HOTKEY_BOX_Y, 58, 43);
+				HotkeyPicture(String.Format("hotkey%d", key), shown, centre - 29 * u, (HOTKEY_BOX_Y + 43) * Unit() - 43 * u, 58 * u, 43 * u);
 			String text = String.Format("%d", key);
 			double w = SmallFont.StringWidth(text) * FontScale() + 6 * Unit();
-			Label(String.Format("%s%d", numberName, key), text, AtX(centre, CENTRE) - w / 2, numberY * Unit(), 64 * Unit(), false,
+			Label(String.Format("%s%d", numberName, key), text, centre - w / 2, numberY * Unit(), 64 * u, false,
 				hand ? Font.CR_GOLD : Font.CR_WHITE);
 		}
 	}
 
-	// One entry's picture in a design box: the fist, a Daggerfall item's picture, or a Doom item's own.
+	// One entry's picture in a box of screen pixels: the fist, a Daggerfall item's picture, or a Doom item's own.
 	ui void HotkeyPicture(String what, int entry, double x, double y, double w, double h)
 	{
 		TextureID tex;
@@ -80,7 +89,7 @@ extend class DoomerfallHud
 			class<Actor> cls = Actor.DD_HotkeyClass(entry);
 			if (cls) tex = ClassArt(cls);
 		}
-		Picture(what, tex, x, y, w, h, CENTRE);
+		PictureAt(what, tex, x, y, w, h);
 	}
 
 	// A Doom item's world picture, found as WeaponArt finds a held weapon's.
