@@ -27,8 +27,9 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     shots = out / "shots"
     shots.mkdir(exist_ok=True)
-    for old in shots.glob("*.png"):
-        old.unlink()
+    if mode == "shot":  # perf takes no screenshots and leaves the last shot run's pictures
+        for old in shots.glob("*.png"):
+            old.unlink()
     mod = out / "doomerfall.pk3"
     subprocess.run([sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py"), str(mod)], check=True, stdout=subprocess.DEVNULL)
     harness = out / "glowshot.pk3"
