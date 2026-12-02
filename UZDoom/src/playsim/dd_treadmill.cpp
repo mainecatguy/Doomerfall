@@ -227,6 +227,7 @@ namespace
 	struct Handoff
 	{
 		bool pending = false;
+		bool oldMapShown = false;	// [Doomerfall] the map being left is still on screen (until the next map's setup)
 		double x = 0, y = 0, z = 0, feet = 0, aboveFloor = 0;
 		DVector3 vel;
 		DVector2 playerVel;
@@ -1927,6 +1928,7 @@ namespace
 		// This tic's move still happens on the old map, so the arrival point is one tic ahead.
 		const DVector3 world = ToWorld(pmo->Pos() + pmo->Vel, originX, originY);
 		handoff.pending = true;
+		handoff.oldMapShown = true;
 		handoff.x = world.X;
 		handoff.y = world.Y;
 		handoff.z = world.Z;
@@ -2990,6 +2992,7 @@ void DDTreadmill_BeginMap(FLevelLocals *Level)
 	DD_BodiesBeginMap(Level);	// monster movement width (dd_monsters.cpp)
 	natureActors.clear();	// [Doomerfall] the old map's nature flats went with it
 	townNature.clear();
+	handoff.oldMapShown = false;
 	DDTreadmill_WideNodes = false;
 	static const bool hasTowns = fileSystem.CheckNumForName("DDTOWN") >= 0 || fileSystem.CheckNumForName("DDGROUPS") >= 0;
 	if (!hasTowns || !Level->isPrimaryLevel()) return;
@@ -3109,7 +3112,8 @@ bool DDTreadmill_MeshOffset(double &x, double &y, double &z)
 // [Doomerfall] The distant terrain view (hw_ddhorizon.cpp): where world tiles sit on this map, and the tiles it draws itself.
 bool DDTreadmill_HorizonFrame(DDHorizonFrame &f)
 {
-	if (!primaryLevel || handoff.pending) return false;
+	// The map being left keeps its distant view: its last frame stays on screen while the next map loads.
+	if (!primaryLevel || (handoff.pending && !handoff.oldMapShown)) return false;
 	if (DDTreadmill_Active)
 	{
 		f.offX = -originX * double(SPACING) - HALF;
