@@ -7,6 +7,7 @@ run NAME [--wild] [--load]
            encounter roll certain and moves the clock to a night spawn window; packs.zs counts the pack, autosaves
            mid-fight, kills it and checks Doom's rest rule. --wild leaves the town first. --load resumes the newest
            autosave of an earlier run instead (-dfloadtest) and counts what came back.
+play [--wild] writes the owner's demo, play.bat (play-wild.bat): the same start, visible windows, no harness.
 check      DOOM.WAD E1M1 stock and with the DRLA set: no script errors, and -norun exits 1337.
 """
 import argparse
@@ -28,6 +29,7 @@ sys.argv = argv
 REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\outdoor-packs")
 FROM = Path(r"D:\dev\DoomDaggerfall-loop\review\quest-foes")
 UZBUILD = REPO.parent / "DoomDaggerfall-build" / "uzdoom"
+LANEBUILD = REPO.parent / "DoomDaggerfall-build"
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
 MODS = GAME.parent / "GameMods"
@@ -52,19 +54,20 @@ def assemble():
     shutil.copytree(REPO / "daggerfall-unity-master" / "Builds" / "Windows64", REVIEW / "dfu", ignore=shutil.ignore_patterns("*.pdb", "*_BackUpThisFolder_ButDontShipItWithYourGame"))
     plugins = REVIEW / "dfu" / "DaggerfallUnity_Data" / "Plugins" / "x86_64"
     plugins.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(FROM / "dfu" / "DaggerfallUnity_Data" / "Plugins" / "x86_64" / "doomerfall_bridge.dll", plugins / "doomerfall_bridge.dll")
+    shutil.copy2(LANEBUILD / "bridge" / "Release" / "doomerfall_bridge.dll", plugins / "doomerfall_bridge.dll")
     (REVIEW / "dfu" / "Portable.txt").write_text("")
     install.isolate_registry(REVIEW / "dfu")
     if not (REVIEW / "data").exists():
         shutil.copytree(FROM / "data", REVIEW / "data")
-    for name in ("doomerfall-launcher.exe", "dfitems.pk3", "doomerfall-drla.pk3"):
+    shutil.copy2(LANEBUILD / "launcher" / "Release" / "doomerfall-launcher.exe", REVIEW / "doomerfall-launcher.exe")
+    for name in ("dfitems.pk3", "doomerfall-drla.pk3"):
         shutil.copy2(FROM / name, REVIEW / name)
     subprocess.check_call([sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py"), str(REVIEW / "doomerfall.pk3")])
     print("assembled", REVIEW)
 
 
-def run(name, wild, load):
-    runs = REVIEW / "run"
+def run(name, wild, load, demo=False):
+    runs = REVIEW / ("play" if demo else "run")
     saves = runs / "saves"
     saves.mkdir(parents=True, exist_ok=True)
     autosaves = sorted(saves.glob("auto*.zds"), key=lambda p: p.stat().st_mtime)
@@ -88,7 +91,7 @@ def run(name, wild, load):
     uz = ["-noactivate", "-config", str(runs / f"{name}.ini"), "-savedir", str(saves), "-dfbridgelog", str(uz_log), "-nosound",
           "-ddtowncache", str(data / "cache"), "-ddconverter", str(data / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
           "+logfile", name, "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0",
-          "+dd_debugmessages", "1", "+map", "DDT07154", "-file", str(harness)] + (["-dfloadtest", f"resume:{resume}"] if load else [])
+          "+dd_debugmessages", "1", "+map", "DDT07154"] + ([] if demo else ["-file", str(harness)]) + (["-dfloadtest", f"resume:{resume}"] if load else [])
     df = ["-dfsynctest", str(GAME / "DAGGER"), "-dfbridgelog", str(df_log), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
     df += [] if load else ["-dfoutdoorpacktest"] + (["wild"] if wild else [])
     timeout = 240
@@ -101,6 +104,12 @@ def run(name, wild, load):
         command += ["--uzdoom-arg", arg]
     for arg in df:
         command += ["--dfu-arg", arg]
+    if demo:  # writes the owner's play.bat: visible windows, no harness, no time limit
+        command = [c for c in command[command.index("--") + 1:] if c not in ("--minimized", "--nodraw")]
+        bat = REVIEW / ("play-wild.bat" if wild else "play.bat")
+        bat.write_text(chr(10).join(["@echo off", "mkdir %~dp0play 2>nul", subprocess.list2cmdline(command), ""]))
+        print("wrote", bat)
+        return
     proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     reason, end = "timeout", time.time() + timeout + 3
     while time.time() < end and proc.poll() is None:
@@ -138,16 +147,18 @@ def check():
         log.unlink(missing_ok=True)
         args = ["-iwad", str(GAME / "wads" / "DOOM.WAD"), "-config", str(runs / f"check-{label}.ini"), "+map", "E1M1", "+logfile", str(log),
                 "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0"] + (["-file"] + mods if mods else [])
-        code = subprocess.call([sys.executable, QUIET, "--timeout", "25", "--cwd", str(runs), "--", str(uz)] + args)
-        body = read(log)
+        out = subprocess.run([sys.executable, QUIET, "--timeout", "25", "--cwd", str(runs), "--", str(uz), "-stdout"] + args,
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace")
+        code, body = out.returncode, out.stdout + out.stderr + read(log)
+        log.write_text(body)
         errors = len(re.findall(r"Script error|ZScript error|VM execution aborted", body))
-        print(label, "exit", code, "script errors", errors, "E1M1 loaded", "E1M1" in body, "fatal", any(k in body for k in FATAL))
+        print(label, "exit", code, "script errors", errors, "E1M1 loaded", "E1M1" in body or "Hangar" in body, "fatal", any(k in body for k in FATAL))
     code = subprocess.call([sys.executable, QUIET, "--timeout", "25", "--", str(uz), "-iwad", str(GAME / "wads" / "DOOM.WAD"), "-norun", "-nosound", "-config", str(runs / "check-norun.ini")])
     print("norun exit", code)
 
 
 ap = argparse.ArgumentParser()
-ap.add_argument("command", choices=("assemble", "run", "check"))
+ap.add_argument("command", choices=("assemble", "run", "play", "check"))
 ap.add_argument("name", nargs="?", default="town")
 ap.add_argument("--wild", action="store_true")
 ap.add_argument("--load", action="store_true")
@@ -156,5 +167,7 @@ if args.command == "assemble":
     assemble()
 elif args.command == "run":
     run(args.name, args.wild, args.load)
+elif args.command == "play":
+    run("play", args.wild, False, demo=True)
 else:
     check()

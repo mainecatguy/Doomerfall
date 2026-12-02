@@ -650,8 +650,19 @@ comes by letter) pays the top amount, as before.
   does not count, but it fights on.
 - Dead pack members stay dead when you leave and come back, and after a save and load. An ambush pack that you leave
   alive is still there when you come back.
-- An ambush outdoors (in a street or the wilderness) is, for now, a single Imp for each enemy the quest sends, and it
-  counts as that enemy. It leaves if its quest ends.
+- An ambush outdoors (in a street or the wilderness) is a pack too, for each enemy the quest sends. It appears on open
+  ground near you, out of sight where it can. Its leader counts as that enemy. It leaves if its quest ends.
+
+## Random encounters outdoors
+
+- Out in a town at night, or anywhere in the wilderness, Daggerfall's random encounters happen as in Daggerfall (the
+  same odds and times, whether you walk, wait or rest), but each one is a pack of Doom monsters instead of one
+  creature. The pack fits the place: its area level and its region's favourite monsters. It appears on open ground
+  near you, out of sight where it can, and wakes you if you are resting.
+- The same place at the same moment always brings the same pack.
+- You can rest again once the pack near you is dead or far away.
+- A pack is kept in a save. Once you go indoors or travel well away, it is gone for good: its monsters do not wait for
+  you.
 - Hurting a quest leader for the first time counts too, for quests that react to it. When a quest takes an enemy away,
   its whole pack leaves.
 - A quest's messages after a kill now open and wait for you to close them.
