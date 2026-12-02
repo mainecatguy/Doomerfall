@@ -52,14 +52,15 @@ MEASURED = re.compile(r"ATTRRW measured str=(-?\d+) agi=(-?\d+) luck=(-?\d+) drl
 
 
 def factor(kind1, kind2, rifle, s, a):
-    """The rule (DoomerfallAttributeEffects.AttackFactor) for one weapon's tags."""
+    """The rule (DoomerfallAttributeEffects.AttackBp) for one weapon's tags: Strength and Agility are "increased" and
+    add (damagestacking 01)."""
     if kind1 in ("melee", "unarmed"):
         return 1 + s / 100
     f = 1.0
     if {kind1, kind2} & {"shotgun", "explosive", "automatic"}:
-        f *= 0.8 + 0.004 * s
+        f += -0.2 + 0.004 * s
     rp = "pistol" in (kind1, kind2) or rifle
-    f *= 1 + (a - 50) * (0.004 if rp else 0.002)
+    f += (a - 50) * (0.004 if rp else 0.002)
     return f
 
 

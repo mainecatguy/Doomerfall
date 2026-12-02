@@ -14,11 +14,12 @@
 // Melee means attacks made with a weapon in the Melee skill or the fists (Hand-to-Hand); a firearm is any other weapon
 // of the player's. The types are DoomerfallWeaponCategory's two categories (a weapon with two gets what each allows)
 // and DoomerfallRifleTag's rifles. What decides is the attack that dealt the damage, not what is held when it lands
-// (AttackKind). The factors multiply with each other and with every other damage modifier.
+// (AttackKind). Strength and Agility are "increased" bonuses, added into the hit's one pool with every other increased
+// bonus; the super crit is its own 5x (DoomerfallDamagePool).
 // Values are capped at 100 and read live on every use, so a change on the sheet applies at once.
 // Without a Daggerfall character the item is never given, so stock Doom and plain WADs are unchanged.
 
-class DoomerfallAttributeEffects : Inventory
+class DoomerfallAttributeEffects : DoomerfallHitPart
 {
 	// meleeTic[t % HeldTics] == t when the owner held a melee weapon or fists at the end of tic t (level.totaltime, the clock GetAge counts).
 	const HeldTics = 2048; // about a minute; a projectile older than that gets no bonus
@@ -54,17 +55,17 @@ class DoomerfallAttributeEffects : Inventory
 		return c == DoomerfallWeaponCategory.Shotgun || c == DoomerfallWeaponCategory.Explosive || c == DoomerfallWeaponCategory.Automatic;
 	}
 
-	// Strength and Agility's factor for a hit of this kind by a weapon of these categories (first, second) and class.
-	static double AttackFactor(int kind, int first, int second, class<Weapon> gun)
+	// Strength and Agility's increased damage, in 1/10000ths, for a hit of this kind by a weapon of these categories
+	// (first, second) and class. The two add.
+	static int AttackBp(int kind, int first, int second, class<Weapon> gun)
 	{
-		if (kind == AttackMelee) return StrengthMeleeFactor();
-		if (kind != AttackGun) return 1.0;
-		double f = 1.0;
+		if (kind == AttackMelee) return DoomerfallRules.StrengthMeleeBp(DoomerfallRules.Stat(DoomerfallRules.StatStrength));
+		if (kind != AttackGun) return 0;
+		int bp = 0;
 		if (IsStrengthGunCategory(first) || IsStrengthGunCategory(second))
-			f *= DoomerfallRules.StrengthGunFactor(DoomerfallRules.Stat(DoomerfallRules.StatStrength));
+			bp += DoomerfallRules.StrengthGunBp(DoomerfallRules.Stat(DoomerfallRules.StatStrength));
 		bool rp = first == DoomerfallWeaponCategory.Pistol || second == DoomerfallWeaponCategory.Pistol || DoomerfallRifleTag.IsRifleClass(gun);
-		f *= DoomerfallRules.AgilityGunFactor(DoomerfallRules.Stat(DoomerfallRules.StatAgility), rp);
-		return f;
+		return bp + DoomerfallRules.AgilityGunBp(DoomerfallRules.Stat(DoomerfallRules.StatAgility), rp);
 	}
 
 	static bool HoldsMelee(Actor mo)
@@ -232,23 +233,21 @@ class DoomerfallAttributeEffects : Inventory
 		return SpeedFactor();
 	}
 
-	// Offensive only: damage the owner deals to something else. On the offensive call P_DamageMobj passes the target as
-	// "source".
-	override void ModifyDamage(int damage, Name damageType, out int newdamage, bool passive, Actor inflictor, Actor source, int flags, double angle)
+	// The owner's hit on something else (DoomerfallDamagePool): Strength and Agility into the increased pool, the crit
+	// as its own multiplier.
+	override void AddHit(DoomerfallDamagePool pool, int damage, Actor inflictor, Actor victim, int flags)
 	{
-		if (passive || damage <= 0 || source == owner) return;
 		int kind, first, second;
 		class<Weapon> gun;
 		[kind, first, second, gun] = AttackKind(inflictor, flags);
 		if (kind == AttackNone) return;
-		double f = AttackFactor(kind, first, second, gun);
-		if (LuckyHit(inflictor, flags)) f *= DoomerfallRules.LuckCritFactor;
-		if (f != 1.0) newdamage = max(1, int(damage * f));
+		pool.AddIncreased(AttackBp(kind, first, second, gun));
+		if (LuckyHit(inflictor, flags)) pool.AddMore(DoomerfallRules.LuckCritFactor);
 	}
 }
 
-// Gives each player the effects item while Daggerfall has a character, and records each tic whether a melee weapon
-// was held. Cheap: one native call and one inventory lookup per player per tic.
+// Gives each player the effects item and the damage pool while Daggerfall has a character, and records each tic
+// whether a melee weapon was held. Cheap: one native call and two inventory lookups per player per tic.
 class DoomerfallAttributes : EventHandler
 {
 	override void WorldTick()
@@ -265,6 +264,7 @@ class DoomerfallAttributes : EventHandler
 				fx = DoomerfallAttributeEffects(mo.FindInventory("DoomerfallAttributeEffects"));
 			}
 			if (fx) fx.RecordHeld();
+			if (!mo.FindInventory("DoomerfallDamagePool")) mo.GiveInventory("DoomerfallDamagePool", 1);
 		}
 	}
 }

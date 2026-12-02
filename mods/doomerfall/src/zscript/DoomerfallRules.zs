@@ -43,8 +43,12 @@ class DoomerfallRules : StaticEventHandler
 
 	// ---- Attributes (owner, 2026-11-26; manual.md "Attributes"). Each takes Stat(): 0..100, or -1 (no change). ----
 
-	// Attribute rework (owner, 2026-11-27: gamedesign/decisions/20261127-attribute-rework-owner.md). The damage factors
-	// multiply with each other and with every other damage modifier (damagestacking 01 reviews that).
+	// Attribute rework (owner, 2026-11-27: gamedesign/decisions/20261127-attribute-rework-owner.md). The damage bonuses
+	// are "increased": DoomerfallDamagePool adds their *Bp forms into the hit's one pool. The *Factor forms are the same
+	// rule as a lone multiplier (1 + bp / 10000).
+	clearscope static int StrengthMeleeBp(int v) { return v < 0 ? 0 : v * 100; }
+	clearscope static int StrengthGunBp(int v) { return v < 0 ? 0 : clamp(v, 0, 100) * 40 - 2000; }
+	clearscope static int AgilityGunBp(int v, bool rifleOrPistol) { return v < 0 ? 0 : (clamp(v, 0, 100) - 50) * (rifleOrPistol ? 40 : 20); }
 	// Strength: melee damage +0% at 0 to +100% at 100.
 	clearscope static double StrengthMeleeFactor(int v) { return v < 0 ? 1.0 : 1.0 + v / 100.0; }
 	// Strength: shotguns, explosives and automatics -20% at 0, normal at 50, +20% at 100.

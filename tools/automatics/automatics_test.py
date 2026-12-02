@@ -47,6 +47,7 @@ class Peer:
     def sheet(self, cfg):
         v = [0] * SHEET_INTS
         v[0], v[1], v[2], v[159] = SHEET_FORMAT_VERSION, 1, 1, 1
+        v[16:32] = [50] * 16  # every attribute 50 (base and live): no attribute bonus joins the damage pool, no crit
         for k, x in RULES[cfg].items():
             v[k] = x
         data = struct.pack(f"<{SHEET_INTS}i", *v)
@@ -154,7 +155,8 @@ def analyse(name, lines, checks, held=False):
             bad.append(f"{len(c['hits'])} hit lines with no damage rule")
         for h in c["hits"]:
             k_ = index[int(h.group(8))]
-            want = base_f * ((1 + rules[156] / 10000) if rules.get(157) and k_ <= rules[157] else 1)
+            # The burst bonus is "increased": it adds to the skill's damage bonus (damagestacking 01).
+            want = base_f + (rules[156] / 10000 if rules.get(157) and k_ <= rules[157] else 0)
             if abs(float(h.group(7)) - want) > 1e-3 or (rules.get(157) and int(h.group(3)) != k_):
                 bad.append(f"tic {h.group(8)} shot {k_}: x{h.group(7)} counted {h.group(3)}, want x{want:.4f}")
             d, n = int(h.group(5)), int(h.group(6))

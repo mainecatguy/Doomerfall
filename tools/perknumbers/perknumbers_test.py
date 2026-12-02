@@ -4,7 +4,7 @@ usage: python quiet_run.py --timeout 600 -- python tools/perknumbers/perknumbers
 
 The fake Daggerfall peer writes a character sheet with live skills and attributes only (no hand-picked rule set, no
 dd_ruletest), so Doom's rules (DoomerfallRules.Compute) produce every number checked here:
-  e49 / e50  Explosives 49 / 50: the direct rocket hit gets x(1 + skill bonus) and, from 50, x1.5 more; splash only
+  e49 / e50  Explosives 49 / 50: the direct rocket hit gets x(1 + skill bonus), from 50 x(1 + skill bonus + 0.5); splash only
              the skill bonus.
   e100       Explosives 100 and every attribute 100: Inpulsa's blast from a 1000-health monster is 250 at the centre,
              falls off over radius 128 like a rocket's (damage x (1 - distance / 128)), with no bonus of any kind.
@@ -144,7 +144,7 @@ def analyse(name, lines, checks, report):
         if c["kind"] == "shot":
             expl = SHEETS[c["cfg"]][0]
             bonus = 1 + 6000 * expl // 100 / 10000
-            direct = bonus * (1.5 if expl >= 50 else 1)
+            direct = bonus + (0.5 if expl >= 50 else 0)  # +50% direct is "increased": adds to the skill bonus
             hits = [h for h in found(HIT, ls) if h.group(1) == "PNTarget"]
             d = [h for h in hits if h.group(2) == "direct"]
             s = [h for h in hits if h.group(2) == "splash"]
@@ -154,7 +154,7 @@ def analyse(name, lines, checks, report):
                 raw, got = int(d[0].group(3)), int(d[0].group(4))
                 check(f"{tag}: direct damage {raw} -> {got} rounds from {raw * direct:.2f}", got in (int(raw * direct), int(raw * direct) + 1), d[0].group(0))
                 report.append(f"{name} {tag}: direct {raw} -> {got} (x{float(d[0].group(5)):.4f} = skill x{bonus:.3f}"
-                              f"{' x Explosives 50 1.5' if expl >= 50 else ''}); splash {[h.group(3) + '->' + h.group(4) for h in s]}")
+                              f"{' + Explosives 50 0.5' if expl >= 50 else ''}); splash {[h.group(3) + '->' + h.group(4) for h in s]}")
         elif c["kind"] == "chain":
             blasts = found(BLAST, ls)
             check(f"{tag}: one blast of 250 (25% of 1000), radius 128", [(b.group(1), int(b.group(3)), int(b.group(4))) for b in blasts] == [("PNChainMonster", 250, 128)],

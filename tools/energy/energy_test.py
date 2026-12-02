@@ -59,6 +59,7 @@ class Peer:
     def sheet(self, cfg):
         v = [0] * SHEET_INTS
         v[0], v[1], v[2], v[159] = SHEET_FORMAT_VERSION, 1, 1, 1
+        v[16:32] = [50] * 16  # every attribute 50 (base and live): no attribute bonus joins the damage pool, no crit
         v[24 + 2] = 50  # live Willpower 50: neutral
         for k, x in RULES[cfg].items():
             v[k] = x

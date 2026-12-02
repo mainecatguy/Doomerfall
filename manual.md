@@ -243,6 +243,13 @@ A skill earns a **perk** when it reaches 25, 50, 75 and 100. You can read every 
 - So far, Jumping and the gun skills (Shotguns, Automatics, Explosives and Pistols) have perks. The window says when a perk
   does not work yet.
 
+**How damage bonuses stack.** Percentage damage bonuses from your attributes and skill perks add together, then
+multiply your damage once: a shotgun at Shotguns 100 (+75%), Strength 100 (+20%) and Agility 100 (+10%) does
++105%, about 2 times the damage. A few bonuses multiply on their own instead: your weapon's and ammo's material,
+Backstabbing, the Pistols fire-rate multipliers, Luck's 5x super critical hit, and the Rifles bonus damage and
+cripple bonus. Flat extra damage that counts as the bullet's own (Automatics 50, Rifles 25) is raised by all of them;
+the Pistols 100-damage bonus is always just 100.
+
 ### Automatics
 
 Automatics covers chainguns, miniguns and other rapid-fire guns, such as the stock chaingun and the Battle Rifle. The
@@ -271,7 +278,7 @@ Uzi and its variants are Automatics too.
   slow fades away over 5 seconds after your last hit, and a new hit adds to what is left.
 - **100:** automatic guns use only 1 ammo for every 4 shots. Each hit now makes the enemy take 2% more damage from
   everything, up to 30% in total.
-- The bonuses add up: a burst shot at 100 does 1.6 x 1.3, about twice the damage.
+- The bonuses add up: a burst shot at 100 does +60% +30% = 1.9 times the damage, before your other bonuses join in.
 - Only hits from the automatic gun itself get these bonuses. A rocket, grenade or exploding barrel that goes off while
   you hold an automatic gets nothing. A shot from an automatic gun keeps its bonus even if you switch weapons, or
   save and load, before it lands, and so does anything the shot sets off (its explosion or fragments).

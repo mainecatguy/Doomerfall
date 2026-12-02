@@ -17,9 +17,10 @@
 //   100            the shot passes through every enemy on its line: the first beyond the one hit takes full damage, each
 //                  after that 3/4 of the one before.
 //
-// Order of one hit: the player's DamageMultiply and Daggerfall damage bonus, then DoomerfallRiflesPerks (+30, +x%; kept
-// first in the player's inventory so the player's other multipliers raise the +30 too), then those other multipliers, then
-// on the enemy DoomerfallCripple (pool bonus, which the player's multipliers therefore never raise, then the 75 bonus).
+// Order of one hit: the player's DamageMultiply and Daggerfall damage bonus, then DoomerfallDamagePool (the +30 as the
+// shot's own damage, the skill's +x% in the increased pool with the player's other increased bonuses), then on the enemy
+// DoomerfallCripple (pool bonus, which the player's bonuses therefore never raise, then the 75 bonus; both "more", owner
+// 2026-11-28).
 class DoomerfallRifles : StaticEventHandler
 {
 	const RiflesSkill = DoomerfallWeaponCategory.RiflesSlot;
@@ -93,17 +94,7 @@ class DoomerfallRifles : StaticEventHandler
 		{
 			let mo = playeringame[i] ? players[i].mo : null;
 			if (!mo || mo.health <= 0) continue;
-			let perks = mo.FindInventory("DoomerfallRiflesPerks");
-			if (!perks)
-			{
-				mo.GiveInventory("DoomerfallRiflesPerks", 1);
-				continue;
-			}
-			if (mo.Inv != perks) // new items go in front: keep the +30 ahead of the player's other multipliers
-			{
-				mo.RemoveInventory(perks);
-				mo.AddInventory(perks);
-			}
+			if (!mo.FindInventory("DoomerfallRiflesPerks")) mo.GiveInventory("DoomerfallRiflesPerks", 1);
 		}
 	}
 
@@ -246,7 +237,7 @@ class DoomerfallRiflesTracer : LineTracer
 }
 
 // On the player while Daggerfall's character is loaded: the damage bonus, the +30, the shots' bonus pool, faster reloads.
-class DoomerfallRiflesPerks : Inventory
+class DoomerfallRiflesPerks : DoomerfallHitPart
 {
 	const Kept = 32; // shots remembered, for projectiles still in flight
 
@@ -333,10 +324,17 @@ class DoomerfallRiflesPerks : Inventory
 		return victim == hitVictim && hitTic == level.maptime ? hitDamage : dealt;
 	}
 
-	override void ModifyDamage(int damage, Name damageType, out int newdamage, bool passive, Actor inflictor, Actor source, int flags)
+	class<Weapon> hitGun;
+	double hitFlat;
+	int hitBp;
+	bool hitting;
+
+	// A hit of a Rifles gun's on another (DoomerfallDamagePool): the +30 once per shot on each enemy as the shot's own
+	// damage (raised by the engine's factors), the skill's damage into the increased pool.
+	override void AddHit(DoomerfallDamagePool pool, int damage, Actor inflictor, Actor source, int flags)
 	{
-		// Active: source is the actor being hit. The player's own hits on others only.
-		if (passive || damage <= 0 || !owner || !owner.player || !source || source == owner) return;
+		hitting = false;
+		if (!owner || !owner.player || !source) return;
 		class<Weapon> gun;
 		int skill;
 		DoomerfallShotTag tag;
@@ -351,10 +349,12 @@ class DoomerfallRiflesPerks : Inventory
 			c.flatShot = fired;
 			flat = DoomerfallRifles.Rule(DoomerfallRules.RifleFlat) * early;
 		}
-		double factor = 1 + DoomerfallRifles.Rule(DoomerfallRules.RifleDamageBp) / 10000.;
-		if (flat > 0 || factor != 1) newdamage = DoomerfallRifles.Round((damage + flat) * factor);
-		DoomerfallRifles.Log(String.Format("hit %s with %s: %d -> %d (flat %.1f x%.4f) tic %d", source.GetClassName(), gun.GetClassName(),
-			damage, newdamage > 0 ? newdamage : damage, flat, factor, level.maptime));
+		hitting = true;
+		hitGun = gun;
+		hitFlat = flat;
+		hitBp = DoomerfallRifles.Rule(DoomerfallRules.RifleDamageBp);
+		pool.AddFlat(flat);
+		pool.AddIncreased(hitBp);
 
 		// The pool's bonus is added on the enemy, after all of the player's multipliers.
 		if (fired == level.maptime) Shot(fired);
@@ -362,6 +362,15 @@ class DoomerfallRiflesPerks : Inventory
 		c.pending = self;
 		c.pendingTic = level.maptime;
 		c.pendingShot = fired;
+	}
+
+	// The log line; the x is this skill's own increased part.
+	override void Dealt(int damage, int dealt, Actor victim)
+	{
+		if (!hitting) return;
+		hitting = false;
+		DoomerfallRifles.Log(String.Format("hit %s with %s: %d -> %d (flat %.1f x%.4f) tic %d", victim ? victim.GetClassName() : 'None', hitGun.GetClassName(),
+			damage, dealt, hitFlat, 1 + hitBp / 10000., level.maptime));
 	}
 
 	// Faster reloads, as Pistols does them. Runs after the player's weapon frames moved this tic.

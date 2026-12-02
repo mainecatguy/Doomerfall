@@ -277,7 +277,7 @@ class DoomerfallShotguns : StaticEventHandler
 }
 
 // On the player while Daggerfall's character is loaded: the damage bonus, more pellets and faster reloads.
-class DoomerfallShotgunsPerks : Inventory
+class DoomerfallShotgunsPerks : DoomerfallHitPart
 {
 	Weapon trackedGun;
 	State lastState;
@@ -312,14 +312,24 @@ class DoomerfallShotgunsPerks : Inventory
 		return more;
 	}
 
-	override void ModifyDamage(int damage, Name damageType, out int newdamage, bool passive, Actor inflictor, Actor source, int flags)
+	int hitBp;
+	Actor hitBy;
+
+	// A pellet of the gun's on another (DoomerfallDamagePool): the skill's damage into the increased pool.
+	override void AddHit(DoomerfallDamagePool pool, int damage, Actor inflictor, Actor victim, int flags)
 	{
-		// Active: source is the actor being hit. The player's own hits on others only.
-		if (passive || damage <= 0 || !owner || source == owner || !DoomerfallShotguns.FromGun(owner, inflictor)) return;
-		int bp = DoomerfallShotguns.Rule(DoomerfallShotguns.ShotDamageBp);
-		if (bp <= 0) return;
-		newdamage = DoomerfallShotguns.Scale(damage, 1 + bp / 10000.);
-		DoomerfallShotguns.Log(String.Format("hit %s with %s: %d -> %d", source ? source.GetClassName() : 'None', inflictor.GetClassName(), damage, newdamage));
+		hitBp = 0;
+		if (!owner || !DoomerfallShotguns.FromGun(owner, inflictor)) return;
+		hitBp = max(0, DoomerfallShotguns.Rule(DoomerfallShotguns.ShotDamageBp));
+		hitBy = inflictor;
+		pool.AddIncreased(hitBp);
+	}
+
+	override void Dealt(int damage, int dealt, Actor victim)
+	{
+		if (hitBp <= 0) return;
+		DoomerfallShotguns.Log(String.Format("hit %s with %s: %d -> %d", victim ? victim.GetClassName() : 'None', hitBy ? hitBy.GetClassName() : 'None', damage, dealt));
+		hitBp = 0;
 	}
 
 	// Runs after the player's weapon frames moved this tic, so a frame entered this tic still has all its tics.

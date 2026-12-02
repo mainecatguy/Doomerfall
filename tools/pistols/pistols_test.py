@@ -63,6 +63,7 @@ class Peer:
     def sheet(self, cfg):
         v = [0] * SHEET_INTS
         v[0], v[1], v[2], v[159] = SHEET_FORMAT_VERSION, 1, 1, 1
+        v[16:32] = [50] * 16  # every attribute 50 (base and live): no attribute bonus joins the damage pool, no crit
         v[32 + 7] = v[67 + 7] = 50  # Pistols above the other gun skills, so a two-skill pistol uses Pistols
         for k, x in RULES[cfg].items():
             v[k] = x
