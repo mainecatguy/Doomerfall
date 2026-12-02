@@ -61,7 +61,9 @@ class DoomerfallGunMagicPool5 : DoomerfallGunMagic {}
 class DoomerfallGunMagicPool6 : DoomerfallGunMagic {}
 class DoomerfallGunMagicPool7 : DoomerfallGunMagic {}
 
-class DoomerfallGunMagicPools : EventHandler
+// Static, so a save made before this handler existed still runs it (a loaded save restores only the level handlers it
+// held); its own state is only the unreported spent points, and the pools live in the player's inventory.
+class DoomerfallGunMagicPools : StaticEventHandler
 {
 	const Slots = 8;
 	const PoolFactor = 90;       // a full pool is 90 x the spell's average damage

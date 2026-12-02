@@ -33,6 +33,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal const double WearPerPointCost = 1.0 / 800000.0;
         const string StatePrefix = "DoomerfallGunMagic";
         const string SpentPrefix = "DoomerfallGunSpent";
+        // Two uses of existing gun events, kept out of bridge/doomerfall_bridge.h because its text is the bridge schema (a
+        // change there needs a new bridge DLL and UZDoom): GUN_EQUIP status 5 sets the held gun's DoomerfallGunMagic lines
+        // sent just before and changes nothing else (DoomerfallGuns.zs FlagRefresh); GUN_STATE from Doom with request 0
+        // and class DoomerfallGunSpent<k> reports enchantment k's spent points. dd_items.cpp passes both through as is.
+        const uint GunRefresh = 5;
         static readonly short[] ConditionByMaterial = { 4, 6, 6, 8, 12, 16, 20, 24, 28, 32 }; // ItemBuilder.conditionMultipliersByMaterial
 
         // One Cast When Strikes power of a gun.
@@ -80,7 +85,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return doom != null && doom.IsGun;
         }
 
-        static ItemTemplate Longsword { get { return DaggerfallUnity.Instance.ItemHelper.GetItemTemplate(ItemGroups.Weapons, (int)Weapons.Longsword); } }
+        static ItemTemplate? longsword;
+        internal static ItemTemplate Longsword
+        {
+            get
+            {
+                ItemHelper helper = DaggerfallUnity.Instance.ItemHelper;
+                if (!longsword.HasValue)
+                    longsword = helper.GetItemTemplate(ItemGroups.Weapons, helper.GetGroupIndex(ItemGroups.Weapons, (int)Weapons.Longsword));
+                return longsword.Value;
+            }
+        }
 
         // A gun with no condition yet (new, or saved before guns had one) gets a longsword's for its material.
         internal static void EnsureCondition(DoomerfallDoomItem gun)
@@ -286,7 +301,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 int eq = line.IndexOf('=');
                 Send(Dfb.KIND_GUN_STATE, request, uint.Parse(line.Substring(eq + 1)), line.Substring(0, eq));
             }
-            Send(Dfb.KIND_GUN_EQUIP, request, Dfb.GUN_REFRESH, "");
+            Send(Dfb.KIND_GUN_EQUIP, request, GunRefresh, "");
             bridge.LogLine(string.Format("gunmagic: refresh \"{0}\" (request {1}): {2}", gun.ItemName, request, Describe(gun)));
             sentUid = gun.UID;
             sentSpec = spec;

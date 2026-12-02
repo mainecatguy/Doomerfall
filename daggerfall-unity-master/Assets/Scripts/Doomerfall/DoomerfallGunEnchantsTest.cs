@@ -46,7 +46,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         static EnchantmentSettings Strikes(short spell)
         {
-            return new EnchantmentSettings { Version = 1, EffectKey = CastWhenStrikes.EffectKey, ClassicType = EnchantmentTypes.CastWhenStrikes, ClassicParam = spell };
+            return new EnchantmentSettings { Version = 1, EffectKey = CastWhenStrikes.EffectKey, ClassicType = EnchantmentTypes.CastWhenStrikes, ClassicParam = spell, SecondaryDisplayName = TextManager.Instance.GetLocalizedSpellName(spell) };
         }
 
         void Update()
@@ -79,7 +79,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             enchantedAt = Time.unscaledTime;
             nextLog = enchantedAt + 5f;
             Log(string.Format("GUN \"{0}\" material {1} level {2} condition {3}/{4}", gun.ItemName, gun.Material, GameManager.Instance.PlayerEntity.Level, gun.currentCondition, gun.maxCondition));
-            int expect = DaggerfallUnity.Instance.ItemHelper.GetItemTemplate(ItemGroups.Weapons, (int)Weapons.Longsword).hitPoints * new[] { 4, 6, 6, 8, 12, 16, 20, 24, 28, 32 }[(int)gun.Material] / 4;
+            int expect = DoomerfallGunEnchants.Longsword.hitPoints * new[] { 4, 6, 6, 8, 12, 16, 20, 24, 28, 32 }[(int)gun.Material] / 4;
             Check(gun.maxCondition == expect && expect > 0, string.Format("condition is a longsword's: {0} (expected {1})", gun.maxCondition, expect));
             Check(DoomerfallGunEnchants.IsGun(gun), "the item maker lists the gun with weapons and allows weapon-only powers");
             Check(DoomerfallGunEnchants.MakerName(gun) == gun.ItemName, "the item maker's name box shows \"" + DoomerfallGunEnchants.MakerName(gun) + "\"");

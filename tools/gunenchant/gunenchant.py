@@ -108,11 +108,11 @@ def run():
         z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "GMHarness" }\n')
     test, console = d / "gunenchant-test.log", d / "log-gunenchant.txt"
     extra_uz = ["-noactivate", "-nosound", "+logfile", "gunenchant", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1",
-                "+vid_lowerinbackground", "0", "+dd_perklog", "1", "+wait 700;load start.zds"]
+                "+vid_lowerinbackground", "0", "+dd_perklog", "1", "+wait 1400;load start.zds"]  # 40 s: a fresh Daggerfall build starts slowly
     extra_df = ["-dfgunenchanttest", str(test), "-screen-width", "640", "-screen-height", "360"]
-    command = [sys.executable, QUIET, "--timeout", "170", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized"] + launch_args(REVIEW, d, extra_uz, extra_df, [harness])
+    command = [sys.executable, QUIET, "--timeout", "200", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized"] + launch_args(REVIEW, d, extra_uz, extra_df, [harness])
     proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    end = time.time() + 165
+    end = time.time() + 195
     while time.time() < end and proc.poll() is None:
         if "GEDONE" in read(test) or any(k in read(console) for k in FATAL):
             time.sleep(2)
