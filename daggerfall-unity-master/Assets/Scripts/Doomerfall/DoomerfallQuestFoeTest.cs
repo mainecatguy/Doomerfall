@@ -10,6 +10,8 @@
 // -dfquestturnin TASK: once TASK is set, the quest giver is used as Doom's Use does it (or clicked directly when no
 // such NPC is loaded). -dfquestremove _foe_: once Doom has had that foe for a while, it is hidden as 'remove foe' does.
 // -dfquestprompt: a quest's Yes/No prompt gets Yes (the player's choice) before the stuck-box close.
+// -dfquestuse _person_[,_person_...]: each of these quest people is used as Doom's Use does it, once, after it has
+// stood in this building or dungeon with the HUD up for 3 s (a rescue's captive, a delivery's contact).
 // -dfquestset _task_: 5 s after the quest starts, that task is set (for a step the run cannot play, such as a click on
 // an NPC elsewhere in town followed by a timer).
 // Doom should spawn each foe as a mook pack (DoomerfallMonsters). The test logs each foe's kills and the quest's
@@ -53,6 +55,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         DoomerfallBridge bridge;
         string questName, placeName = "_house_", turnInTask, removeFoe, setTask;
+        readonly List<string> useLeft = new List<string>();
+        float useAt = -1;
         bool outdoors, turnedIn, removed, keepBoxes, promptYes, taskSet;
         float turnInAt = -1, removeAt = -1, setAt = -1;
         StaticNPC giver;
@@ -69,6 +73,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             turnInTask = Option(args, "-dfquestturnin");
             removeFoe = Option(args, "-dfquestremove");
             setTask = Option(args, "-dfquestset");
+            if (Option(args, "-dfquestuse") != null)
+                useLeft.AddRange(Option(args, "-dfquestuse").Split(','));
             promptYes = Array.IndexOf(args, "-dfquestprompt") >= 0;
             int at = Array.IndexOf(args, "-dfquestfoetest");
             if (at < 0 || at + 1 >= args.Length || args[at + 1].StartsWith("-"))
@@ -186,7 +192,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 : QuestMachine.Instance.ParseQuest(questName, QuestMachine.Instance.GetQuestSourceText(questName)
                     // A dungeon has no house to resolve; the Place is moved here below anyway.
                     .Select(l => dungeon && l.StartsWith("Place " + placeName + " ") ? "Place " + placeName + " remote dungeon" : l)
-                    .Select(l => outdoors ? l.Replace("every 12 minutes", "every 1 minutes").Replace("with 5% success", "with 100% success") : l).ToArray());
+                    .Select(l => outdoors ? System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(l, @"every \d+ minutes", "every 1 minutes"), @"with \d+% success", "with 100% success") : l).ToArray());
             if (quest == null)
             {
                 bridge.LogLine("questfoetest: could not parse " + questName);
@@ -245,6 +251,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         void Watch()
         {
             TurnIn();
+            UsePerson();
             Remove();
             SetTask();
             List<string> parts = new List<string>();
@@ -292,7 +299,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 turnInAt = Time.unscaledTime + 3f;
             if (Time.unscaledTime < turnInAt)
                 return;
-            Person person = quest.GetPerson(new Symbol("_qgiver_"));
+            Person person = quest.GetAllResources(typeof(Person)).Cast<Person>().FirstOrDefault(p => p.IsQuestor);
             PlayerEnterExit enter = GameManager.Instance.PlayerEnterExit;
             StaticNPC npc = !enter.IsPlayerInsideBuilding || person == null || !person.IsQuestor ? null
                 : enter.Interior.GetComponentsInChildren<StaticNPC>().FirstOrDefault(n => QuestMachine.Instance.IsNPCDataEqual(n.Data, person.QuestorData));
@@ -305,6 +312,33 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 GameManager.Instance.PlayerActivate.DoomerfallUseNpc(npc, PlayerActivateModes.Grab, 1f);
             else if (person != null)
                 person.SetPlayerClicked();
+        }
+
+        void UsePerson()
+        {
+            if (useLeft.Count == 0 || quest.QuestComplete || !(DaggerfallUI.UIManager.TopWindow is DaggerfallHUD))
+            {
+                useAt = -1;
+                return;
+            }
+            PlayerEnterExit enter = GameManager.Instance.PlayerEnterExit;
+            Transform space = enter.IsPlayerInsideDungeon && enter.Dungeon ? enter.Dungeon.transform : enter.IsPlayerInsideBuilding && enter.Interior ? enter.Interior.transform : null;
+            StaticNPC npc = space == null ? null : space.GetComponentsInChildren<QuestResourceBehaviour>()
+                .Where(b => b.QuestUID == quest.UID && b.TargetSymbol != null && b.TargetSymbol.Name == useLeft[0])
+                .Select(b => b.GetComponent<StaticNPC>()).FirstOrDefault(n => n);
+            if (!npc)
+            {
+                useAt = -1;
+                return;
+            }
+            if (useAt < 0)
+                useAt = Time.unscaledTime + 3f;
+            if (Time.unscaledTime < useAt)
+                return;
+            bridge.LogLine(string.Format("questfoetest: use {0} ({1}) by Use", useLeft[0], npc.DisplayName));
+            useLeft.RemoveAt(0);
+            useAt = -1;
+            GameManager.Instance.PlayerActivate.DoomerfallUseNpc(npc, PlayerActivateModes.Grab, 1f);
         }
 
         void SetTask()

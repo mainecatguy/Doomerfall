@@ -142,7 +142,7 @@ def launch(name, extra_uz, extra_df, timeout, done, save=None, town=False):
     return console, uz_log, df_log
 
 
-def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=None, remove=None, outdoor=False, wild=False, prompt=False, settask=None, teleport=False):
+def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=None, remove=None, outdoor=False, wild=False, prompt=False, settask=None, teleport=False, use=None):
     runs = REVIEW / "run"
     runs.mkdir(parents=True, exist_ok=True)
     harness = runs / f"{name}_harness.pk3"
@@ -170,7 +170,7 @@ def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=Non
         save = runs / f"{name}-loaded.zds"
         shutil.copy2(load, save)
     df = ["-dfquestfoetest"] + ([quest] if quest else []) + (["-dfquestturnin", turnin] if turnin else []) + (["-dfquestremove", remove] if remove else [])
-    df += (["-dfquestprompt"] if prompt else []) + (["-dfquestset", settask] if settask else [])
+    df += (["-dfquestprompt"] if prompt else []) + (["-dfquestset", settask] if settask else []) + (["-dfquestuse", use] if use else [])
     console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"], df, 260 if teleport else 220 if quest else 110, "QFDONE", save, town)
     for line in read(console).splitlines():
         if line.startswith(("QF", "DDMON", "DDENC", "DDTRAVEL", "DDTRANSITION")) or any(k in line for k in FATAL):
@@ -249,6 +249,7 @@ ap.add_argument("--turnin", help="with --quest: the task after which the quest g
 ap.add_argument("--remove", help="with --quest: a foe symbol to hide, as 'remove foe' does, once Doom has it")
 ap.add_argument("--outdoor", action="store_true", help="with --quest and --town: stay in the town street; hurt then kill each ambush Imp")
 ap.add_argument("--prompt", action="store_true", help="with --quest: press Yes on the quest's Yes/No prompt")
+ap.add_argument("--use", help="with --quest: quest people (comma-separated) to Use once each when they are here")
 ap.add_argument("--set", help="with --quest: a task to set 5 s after the quest starts")
 ap.add_argument("--teleport", action="store_true", help="with --quest: teleport.zs, which only watches Doom follow the quest's teleport")
 ap.add_argument("--wild", action="store_true", help="with --outdoor: leave the town for the wilderness first")
@@ -258,7 +259,7 @@ if args.command == "runtime":
 elif args.command == "assemble":
     assemble(args.runtime)
 elif args.command == "run":
-    run(args.name, args.quest, args.kills, args.load, args.stay, args.town, args.turnin, args.remove, args.outdoor, args.wild, args.prompt, args.set, args.teleport)
+    run(args.name, args.quest, args.kills, args.load, args.stay, args.town, args.turnin, args.remove, args.outdoor, args.wild, args.prompt, args.set, args.teleport, args.use)
 elif args.command == "full":
     full(args.name, args.guild)
 else:

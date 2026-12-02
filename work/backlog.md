@@ -42,6 +42,7 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 - [Talk to stationary NPCs](backlog/talk-to-stationary-npcs.md): Interact opens Daggerfall's real talk window.
 - [NPC shops and services](backlog/npc-shops-and-services.md): Open real trade and service windows.
 - [NPC quest givers](backlog/npc-quest-givers.md): Run real quest offers and turn-ins.
+- [Quests: the full version](backlog/quests-full-version.md): What the basic quest stand-ins left out, and the quests still stuck.
 - [Hostile NPC sprites](backlog/hostile-npc-sprites.md): Choose visuals for NPCs that fight.
 - [NPC self defense with one Doom bot](backlog/npc-self-defense-doom-bot.md): Hostile NPCs use one bot template.
 

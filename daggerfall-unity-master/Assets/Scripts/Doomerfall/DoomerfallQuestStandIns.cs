@@ -32,6 +32,25 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         int sendIn = -1;
         float holdUntil;
 
+        /// <summary>
+        /// Item given to an ambush foe ('give item X to _foe_') that died outdoors, where Doom's ambush is one Imp and
+        /// there are no drop piles: the quest items go straight to the player's inventory with a HUD line each, so
+        /// quests that need the item back do not get stuck. Returns true (the death's drop is settled).
+        /// </summary>
+        internal static bool TakeOutdoorFoeItems(DoomerfallBridge bridge, Foe foe)
+        {
+            DaggerfallWorkshop.Game.Items.DaggerfallUnityItem[] items = foe.GetClonedItemQueue();
+            if (items == null)
+                return true;
+            foreach (DaggerfallWorkshop.Game.Items.DaggerfallUnityItem item in items)
+            {
+                GameManager.Instance.PlayerEntity.Items.AddItem(item);
+                DaggerfallUI.AddHUDText(string.Format("You take {0}.", item.LongName));
+                bridge.LogLine(string.Format("quest stand-in: {0}'s {1} taken from the outdoor ambush foe {2}", foe.ParentQuest.QuestName, item.LongName, foe.Symbol.Name));
+            }
+            return true;
+        }
+
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync)
         {
             bridge = owner;
