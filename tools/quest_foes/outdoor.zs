@@ -7,7 +7,7 @@ version "4.14"
 // takes everything and closes it).
 class QFOutdoor : EventHandler
 {
-	const WAVES = 2;
+	const WAVECOUNT = 1;   // R0C11Y19 sends all its waves within a minute; one sweep kills them all
 	int timer, step, waves, useTimer, uses;
 	bool done;
 
@@ -63,7 +63,7 @@ class QFOutdoor : EventHandler
 			return;
 		}
 		if (level.maptime % 350 == 1) Console.Printf("QF outdoor map %s monsters %d waves %d piles %d", level.MapName, living, waves, CountPiles());
-		if (waves >= WAVES)
+		if (waves >= WAVECOUNT)
 		{
 			Pickup(p);
 			return;
@@ -92,7 +92,7 @@ class QFOutdoor : EventHandler
 		if (!pile || uses >= 4)
 		{
 			Console.Printf("QF piles left %d after %d presses", CountPiles(), uses);
-			if (waves >= WAVES + 3) { done = true; Console.Printf("QFDONE outdoor"); }
+			if (waves >= WAVECOUNT + 3) { done = true; Console.Printf("QFDONE outdoor"); }
 			waves++;
 			return;
 		}

@@ -116,6 +116,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return;
             }
             if (!keepBoxes)
+                // A town session (-dfsynctest) never opens Doom's menus, so Doom's DFB_UI_LOOT answer to a pile's Use is
+                // stood in for here: Daggerfall's own activation then opens the pile's window, as in play.
+                if (outdoors && DaggerfallUI.UIManager.TopWindow is DaggerfallHUD && FindObjectOfType<DoomerfallItems>() is DoomerfallItems items)
+                    items.OpenWindow();
                 CloseStuckBox();
             if (step == 0)
                 Arm();

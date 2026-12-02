@@ -35,6 +35,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         readonly List<DaggerfallLoot> found = new List<DaggerfallLoot>();
         // Outdoors: piles seen this stint, with whether they were empty when last seen.
         readonly Dictionary<ulong, bool> seenEmpty = new Dictionary<ulong, bool>();
+        // Outdoors: the map pixel each pile was last seen in. Daggerfall's scene cache drops piles only on a map pixel
+        // change, so a pile gone while the player is still on that pixel was removed by Daggerfall (emptied through its
+        // loot window, which destroys it on close, maybe before a poll saw it empty) and must not be put back.
+        readonly Dictionary<ulong, long> seenAtPixel = new Dictionary<ulong, long>();
 
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync, DoomerfallLocations ledger)
         {
@@ -64,11 +68,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             GameManager game = GameManager.Instance;
             PlayerEnterExit enter = game.PlayerEnterExit;
             if (SaveLoadManager.Instance != null && SaveLoadManager.Instance.LoadInProgress)
+            {
+                seenAtPixel.Clear();   // a load rebuilds the scene; its piles come back from the record
                 return;
+            }
             int map = game.PlayerGPS.CurrentLocation.MapTableData.MapId;
             if (enter.IsPlayerInside)
             {
                 seenEmpty.Clear();
+                seenAtPixel.Clear();
                 Transform space = enter.IsPlayerInsideDungeon ? (enter.Dungeon ? enter.Dungeon.transform : null) : (enter.Interior ? enter.Interior.transform : null);
                 if (!space)
                     return;
@@ -165,6 +173,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     live[loot.LoadID] = loot;
             }
             int px = Mathf.FloorToInt(game.PlayerGPS.WorldX / (float)ChunkUnits), py = Mathf.FloorToInt(game.PlayerGPS.WorldZ / (float)ChunkUnits);
+            long pixel = ((long)game.PlayerGPS.CurrentMapPixel.X << 32) | (uint)game.PlayerGPS.CurrentMapPixel.Y;
 
             // Every recorded exterior pile: kept, put back, or forgotten once it was seen empty.
             Dictionary<long, List<DoomerfallLocations.PileData>> chunks = new Dictionary<long, List<DoomerfallLocations.PileData>>();
@@ -178,7 +187,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     if (live.ContainsKey(pile.loadId))
                         continue;   // still in the scene: the scan below records it where it is now
                     bool empty;
-                    if (seenEmpty.TryGetValue(pile.loadId, out empty) && empty)
+                    long seenPixel;
+                    if ((seenEmpty.TryGetValue(pile.loadId, out empty) && empty) || (seenAtPixel.TryGetValue(pile.loadId, out seenPixel) && seenPixel == pixel))
                     {
                         forgotten++;
                         continue;
@@ -196,6 +206,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             foreach (DaggerfallLoot loot in live.Values)
             {
                 seenEmpty[loot.LoadID] = loot.Items.Count == 0;
+                seenAtPixel[loot.LoadID] = pixel;
                 if (loot.Items.Count == 0)
                     continue;
                 double wx, wz;
