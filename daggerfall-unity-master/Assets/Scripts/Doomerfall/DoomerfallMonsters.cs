@@ -93,6 +93,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             public List<Ambush> ambushes = new List<Ambush>();               // random encounters (rest ambushes)
             public Dictionary<string, QuestAmbush> questAmbushes = new Dictionary<string, QuestAmbush>();
             public long nextAmbush;      // every quest ambush placement takes the next number; saved, so an id is never reused
+            // Outdoor quest ambushes: how many of a foe's quest items ("quest uid:foe symbol") a leader has dropped, so a
+            // later wave brings no copy (owner, 2026-12-01).
+            public Dictionary<string, int> questItemsDropped = new Dictionary<string, int>();
         }
 
         /// <summary>Set only in a bridge session. CreateFoe calls it for each foe it placed near the player.</summary>
@@ -248,6 +251,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DfbUzState peer;
             bridge.ReadPeerState(out peer);
             MarkLeftPacks();
+            DoomerfallQuestStandIns.WatchCalm(bridge, listed.Values);
             if (peer.worldContext == Dfb.WORLD_EXTERIOR)
                 SendOutdoor();
             if (peer.worldContext != Dfb.WORLD_DUNGEON && peer.worldContext != Dfb.WORLD_INTERIOR)
@@ -800,7 +804,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         // A death in a building is kept under Daggerfall's building, since Doom's interior target is only a session id.
-        internal void OnDeath(ulong id, uint context, int target, float x, float y, float z)
+        internal void OnDeath(ulong id, uint context, int target, float x, float y, float z, double worldX = 0, double worldZ = 0)
         {
             string key = Key(id);
             if (ledger.deaths.ContainsKey(key))
@@ -852,7 +856,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 foe.IncrementKills();
                 QuestAmbush ambushed;
                 if (ledger.questAmbushes.TryGetValue(key, out ambushed) && ambushed.outdoor)
-                    ledger.deaths[key].rolled = DoomerfallQuestStandIns.TakeOutdoorFoeItems(bridge, foe);   // no piles outdoors
+                    ledger.deaths[key].rolled = DoomerfallQuestStandIns.DropOutdoorFoeItems(bridge, foe, ledger.questItemsDropped, worldX, worldZ);
             }
             bridge.LogLine(string.Format("monsters: death {0} target {1}, leader, quest foe {2}, kills {3}", key, target, foe != null ? foe.Symbol.Name : "none", foe != null ? foe.KillCount : 0));
             resend = true;
@@ -933,6 +937,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal void WriteLedger(string folder)
         {
             LedgerData saved = new LedgerData { nextAmbush = ledger.nextAmbush };
+            foreach (KeyValuePair<string, int> entry in ledger.questItemsDropped)
+                if (QuestMachine.Instance.GetQuest(ulong.Parse(entry.Key.Substring(0, entry.Key.IndexOf(':')))) != null)
+                    saved.questItemsDropped[entry.Key] = entry.Value;
             int left = 0;
             foreach (KeyValuePair<string, Death> entry in ledger.deaths)
             {
@@ -980,6 +987,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 ledger.ambushes = new List<Ambush>();
             if (ledger.questAmbushes == null)
                 ledger.questAmbushes = new Dictionary<string, QuestAmbush>();
+            if (ledger.questItemsDropped == null)
+                ledger.questItemsDropped = new Dictionary<string, int>();
             listed.Clear();
             outdoorNew.Clear();     // a loaded outdoor pack is in Doom's own save
             outdoorGone.Clear();

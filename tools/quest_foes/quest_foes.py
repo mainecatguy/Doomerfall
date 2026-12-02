@@ -37,6 +37,9 @@ REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\quest-foes")
 STAGE = Path(r"D:\dev\DoomDaggerfall-loop\review\findnpc-stage")
 SAVE = STAGE / "run" / "saves" / "save18.zds"
 BUILD = Path(r"D:\dev\DoomDaggerfall-build")
+# Build folders (relative to BUILD); QF_UZ, QF_BRIDGE and QF_LAUNCHER name another lane's.
+import os  # noqa: E402
+UZ_BUILD, BRIDGE_BUILD, LAUNCHER_BUILD = (os.environ.get(k, d) for k, d in (("QF_UZ", "uzdoom-questsbasic"), ("QF_BRIDGE", "bridge-questsbasic"), ("QF_LAUNCHER", "launcher-questsbasic")))
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
 MODS = GAME.parent / "GameMods"
@@ -63,7 +66,7 @@ def read(path):
 
 def assemble(runtime):
     REVIEW.mkdir(parents=True, exist_ok=True)
-    for name, source in (("uzdoom", BUILD / "uzdoom-questsbasic" / "Release"), ("dfu", REPO / "daggerfall-unity-master" / "Builds" / "Windows64")):
+    for name, source in (("uzdoom", BUILD / UZ_BUILD / "Release"), ("dfu", REPO / "daggerfall-unity-master" / "Builds" / "Windows64")):
         if (REVIEW / name).exists():
             shutil.rmtree(REVIEW / name)
         shutil.copytree(source, REVIEW / name, ignore=shutil.ignore_patterns("*.pdb", "*.ini", "*_BackUpThisFolder_ButDontShipItWithYourGame"))
@@ -75,14 +78,14 @@ def assemble(runtime):
             shutil.copy2(source, REVIEW / "uzdoom" / extra)
     plugins = REVIEW / "dfu" / "DaggerfallUnity_Data" / "Plugins" / "x86_64"
     plugins.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(BUILD / "bridge-questsbasic" / "Release" / "doomerfall_bridge.dll", plugins / "doomerfall_bridge.dll")
+    shutil.copy2(BUILD / BRIDGE_BUILD / "Release" / "doomerfall_bridge.dll", plugins / "doomerfall_bridge.dll")
     (REVIEW / "dfu" / "Portable.txt").write_text("")
     install.isolate_registry(REVIEW / "dfu")
     if not (REVIEW / "data").exists():
         shutil.copytree(STAGE / "data", REVIEW / "data")
     if runtime:
         shutil.copy2(runtime, REVIEW / "data" / "ddruntime.pk3")
-    shutil.copy2(BUILD / "launcher-questsbasic" / "Release" / "doomerfall-launcher.exe", REVIEW / "doomerfall-launcher.exe")
+    shutil.copy2(BUILD / LAUNCHER_BUILD / "Release" / "doomerfall-launcher.exe", REVIEW / "doomerfall-launcher.exe")
     for pk3 in ("dfitems.pk3", "doomerfall-drla.pk3"):
         shutil.copy2(STAGE / pk3, REVIEW / pk3)
     subprocess.check_call([sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py"), str(REVIEW / "doomerfall.pk3")])
@@ -171,12 +174,12 @@ def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=Non
         shutil.copy2(load, save)
     df = ["-dfquestfoetest"] + ([quest] if quest else []) + (["-dfquestturnin", turnin] if turnin else []) + (["-dfquestremove", remove] if remove else [])
     df += (["-dfquestprompt"] if prompt else []) + (["-dfquestset", settask] if settask else []) + (["-dfquestuse", use] if use else [])
-    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"], df, 260 if teleport else 220 if quest else 110, "QFDONE", save, town)
+    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"], df, 260 if teleport else 300 if outdoor else 220 if quest else 110, "QFDONE", save, town)
     for line in read(console).splitlines():
         if line.startswith(("QF", "DDMON", "DDENC", "DDTRAVEL", "DDTRANSITION")) or any(k in line for k in FATAL):
             print(line[:400])
     for line in read(df_log).splitlines():
-        if re.search(r"monsters: (?!list)|questfoetest:|quest move|quest stand-in|transition|cleared a screen fade|error|xception", line):
+        if re.search(r"monsters: (?!list)|questfoetest:|quest move|quest stand-in|items: list|items: use|piles: exterior|transition|cleared a screen fade|error|xception", line):
             print("df", line[:220])
     kinds = sorted({l[:150] for l in read(REVIEW / "dfu" / "PortableAppdata" / "Player.log").splitlines() if "Exception" in l})
     print("Player.log exception kinds:", len(kinds))

@@ -8,12 +8,18 @@
 //   runs. In the shipped quests that task is reached by a hit on the target (N0B40Y07), a Use on it (N0B00Y16), or
 //   arriving at its place (N0B00Y08).
 // - Calmed foe ('restrain foe'): DoomerfallMonsters treats a restrained foe as removed (DFB_MONSTER_GONE), so its pack
-//   leaves Doom with no kill counted. Foe.IsRestrained is in Daggerfall's quest save, so it does not come back.
+//   leaves Doom with no kill counted, and the player reads "The foe surrenders and leaves." Foe.IsRestrained is in
+//   Daggerfall's quest save, so it does not come back.
+// - The teleport ends with "You are transported." once Doom has arrived.
+// - Quest items given to an outdoor ambush foe drop from the first leader that dies (DropOutdoorFoeItems).
 //
 // The static hooks are null outside a bridge session, so plain Daggerfall Unity is unchanged.
 
 using System;
+using System.Collections.Generic;
+using DaggerfallWorkshop.Game.Items;
 using DaggerfallWorkshop.Game.Questing;
+using DaggerfallWorkshop.Utility;
 using UnityEngine;
 
 namespace DaggerfallWorkshop.Game.Doomerfall
@@ -21,6 +27,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     internal sealed class DoomerfallQuestStandIns : MonoBehaviour
     {
         const float SettleFrames = 2, HoldSeconds = 180f; // as a New Game's longest dungeon conversion
+        // Owner's words (2026-12-01) and the product owner's teleport line (gamedesign/decisions, quest stand-ins).
+        internal const string CalmedText = "The foe surrenders and leaves.", TeleportText = "You are transported.";
 
         public static Action<Quest> Moving, Moved;
         public static Func<Quest, Symbol, bool> CastCounts;
@@ -33,21 +41,49 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         float holdUntil;
 
         /// <summary>
-        /// Item given to an ambush foe ('give item X to _foe_') that died outdoors, where Doom's ambush is one Imp and
-        /// there are no drop piles: the quest items go straight to the player's inventory with a HUD line each, so
-        /// quests that need the item back do not get stuck. Returns true (the death's drop is settled).
+        /// Item given to an ambush foe ('give item X to _foe_') whose leader died outdoors: the leader drops the quest
+        /// items where it fell, in a dropped pile like any other (listed to Doom by DoomerfallItemsOutdoor, kept by
+        /// DoomerfallPiles). Daggerfall gives every wave of a foe a copy; here only the first leader to die drops them,
+        /// so a later wave brings none (owner, 2026-12-01). worldX/Z: Doom's spot in world units, 0 if it sent none.
+        /// Returns true (the death's drop is settled; outdoor leaders roll no table loot yet).
         /// </summary>
-        internal static bool TakeOutdoorFoeItems(DoomerfallBridge bridge, Foe foe)
+        internal static bool DropOutdoorFoeItems(DoomerfallBridge bridge, Foe foe, Dictionary<string, int> dropped, double worldX, double worldZ)
         {
-            DaggerfallWorkshop.Game.Items.DaggerfallUnityItem[] items = foe.GetClonedItemQueue();
+            DaggerfallUnityItem[] items = foe.GetClonedItemQueue();
             if (items == null)
                 return true;
-            foreach (DaggerfallWorkshop.Game.Items.DaggerfallUnityItem item in items)
+            string key = foe.ParentQuest.UID + ":" + foe.Symbol.Name;
+            int already;
+            dropped.TryGetValue(key, out already);
+            GameManager game = GameManager.Instance;
+            if (already >= items.Length || !game.StreamingTarget || game.IsPlayerInside)
             {
-                GameManager.Instance.PlayerEntity.Items.AddItem(item);
-                DaggerfallUI.AddHUDText(string.Format("You take {0}.", item.LongName));
-                bridge.LogLine(string.Format("quest stand-in: {0}'s {1} taken from the outdoor ambush foe {2}", foe.ParentQuest.QuestName, item.LongName, foe.Symbol.Name));
+                bridge.LogLine(string.Format("quest stand-in: {0}'s foe {1} leader died outdoors carrying no copy ({2} of {3} quest items already dropped)", foe.ParentQuest.QuestName, foe.Symbol.Name, already, items.Length));
+                return true;
             }
+            if (worldX == 0 && worldZ == 0)
+            {
+                worldX = game.PlayerGPS.WorldX;
+                worldZ = game.PlayerGPS.WorldZ;
+            }
+            // Daggerfall's ground is hidden and unused; Doom puts the pile on its own floor. The height is the player's feet.
+            Transform player = game.PlayerObject.transform;
+            CharacterController controller = player.GetComponent<CharacterController>();
+            float feet = player.position.y - (controller ? controller.height / 2 : 0);
+            Vector3 at = DoomerfallPiles.SceneOf(game, worldX, worldZ, (feet - game.StreamingWorld.WorldCompensation.y) / MeshReader.GlobalScale);
+            int[] icons = DaggerfallLootDataTables.randomTreasureIconIndices;
+            ulong loadId = DaggerfallUnity.NextUID;
+            DaggerfallLoot loot = GameObjectHelper.CreateLootContainer(LootContainerTypes.DroppedLoot, InventoryContainerImages.Chest, at, game.StreamingTarget.transform,
+                DaggerfallLootDataTables.randomTreasureArchive, icons[(int)(loadId % (ulong)icons.Length)], loadId);
+            loot.LoadID = loadId;
+            loot.customDrop = true;     // as GameObjectHelper.CreateDroppedLootContainer: the outdoor record keeps it
+            loot.WorldContext = WorldContext.Exterior;
+            for (int i = already; i < items.Length; i++)
+                loot.Items.AddItem(items[i]);
+            game.StreamingWorld.TrackLooseObject(loot.gameObject, true);
+            dropped[key] = items.Length;
+            bridge.LogLine(string.Format("quest stand-in: {0}'s foe {1} leader dropped {2} quest item(s) ({3}) at world {4:F0},{5:F0}, pile {6:x}",
+                foe.ParentQuest.QuestName, foe.Symbol.Name, items.Length - already, items[already].LongName, worldX, worldZ, loadId));
             return true;
         }
 
@@ -134,8 +170,28 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return true;
         }
 
+        // Foes Doom has been sent while not calmed. When one turns calm ('restrain foe'), its pack leaves Doom and the
+        // player is told once. A foe already calm when listed (after a load) says nothing.
+        static readonly HashSet<Foe> uncalmed = new HashSet<Foe>();
+
+        internal static void WatchCalm(DoomerfallBridge bridge, IEnumerable<Foe> listed)
+        {
+            foreach (Foe foe in listed)
+            {
+                if (!foe.IsRestrained)
+                    uncalmed.Add(foe);
+                else if (uncalmed.Remove(foe))
+                {
+                    DaggerfallUI.AddHUDText(CalmedText);
+                    bridge.LogLine(string.Format("quest stand-in: {0}'s foe {1} calmed, its pack leaves Doom", foe.ParentQuest.QuestName, foe.Symbol.Name));
+                }
+            }
+        }
+
         void Release(string why)
         {
+            if (movingQuest != null && why.StartsWith("Doom arrived"))
+                DaggerfallUI.AddHUDText(TeleportText);
             sync.QuestMoveHold = false;
             place = default(DfbPlainLoad);
             movingQuest = null;

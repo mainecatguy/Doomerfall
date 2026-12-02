@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x75edb8fb58cb26c4UL;
+        public const ulong SchemaHash = 0xa2777045886aaa86UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -415,7 +415,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         // Native size of every generated struct, for the attach check.
         public static readonly Type[] StructTypes = { typeof(DfbHudArt), typeof(DfbHudPicture), typeof(DfbFaces), typeof(DfbFace), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbFistStamina), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbDoorWarning), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };
-        public static readonly int[] StructSizes = { 8, 12, 8, 16, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 8, 24, 16, 32, 32, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 16, 24, 40, 24, 16, 40, 32, 8, 16, 256, 256, 56 };
+        public static readonly int[] StructSizes = { 8, 12, 8, 16, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 8, 24, 16, 48, 32, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 16, 24, 40, 24, 16, 40, 32, 8, 16, 256, 256, 56 };
     }
 
     static class DfbBytes
@@ -724,7 +724,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(32)] public float z;
         [FieldOffset(36)] public float width;
         [FieldOffset(40)] public float height;
-        [FieldOffset(44)] public uint pad;
+        [FieldOffset(44)] public uint mapPixel;  // map pixel y * 1000 + x
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 40)]
@@ -1135,7 +1135,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(12)] public uint status;  // DFB_NPC_USE_*
     }
 
-    [StructLayout(LayoutKind.Explicit, Size = 32)]
+    [StructLayout(LayoutKind.Explicit, Size = 48)]
     struct DfbMonsterDeath
     {
         [FieldOffset(0)] public ulong id;
@@ -1145,6 +1145,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(20)] public float y;
         [FieldOffset(24)] public float z;
         [FieldOffset(28)] public uint flags;  // DFB_MONSTER_DEATH_*
+        [FieldOffset(32)] public double worldX;  // outdoors (context DFB_WORLD_NONE on an exterior map): the spot in Daggerfall world units; else 0
+        [FieldOffset(40)] public double worldZ;
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 32)]

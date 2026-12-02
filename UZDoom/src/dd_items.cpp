@@ -28,6 +28,7 @@
 #include "p_linetracedata.h"
 #include "p_local.h"
 #include "printf.h"
+#include "playsim/dd_treadmill.h"
 #include "playsim/dd_log.h"
 #include "c_dispatch.h"
 #include "vm.h"
@@ -56,6 +57,8 @@ std::deque<FString> outgoing;
 uint32_t acceptedGeneration, nextRequest = 1, currentContext;
 int32_t currentTarget = -1;
 bool spaceValid, wantList, useRules;
+FString listedMap;  // Outdoors: the map the list was asked for. A stitched map change asks again.
+int retryListAt = -1;         // Outdoors: a pile that could not be placed (map change) asks for the list again at this tic.
 dfb_session *itemSession;
 uint64_t refusedPile; // A pile Daggerfall just refused must not keep a door behind it from opening.
 
@@ -824,6 +827,23 @@ CCMD(dd_hotkey)
 	SendHotkey(atoi(argv[1]) % 10, argv.argc() > 2 ? uint32_t(atoi(argv[2])) : DFB_HOTKEY_PLAIN);
 }
 
+// An outdoor pile's world spot (map pixel plus offset) to this map's Doom position, standing on Doom's own floor.
+static bool PlaceOutdoors(dfb_world_item &i)
+{
+	const double worldX = double(i.map_pixel % 1000) * 32768.0 + i.x, worldZ = double(499 - int(i.map_pixel / 1000)) * 32768.0 + i.y;
+	double x, y;
+	if (!primaryLevel || !DDTreadmill_WorldToLocal(worldX, worldZ, x, y))
+	{
+		retryListAt = gametic + TICRATE;
+		return false;
+	}
+	const DVector2 at(x, y);
+	i.x = float(x);
+	i.y = float(y);
+	i.z = float(primaryLevel->PointInSector(at)->floorplane.ZatPoint(at) + i.height / 2);
+	return true;
+}
+
 // True when the event belonged to world items.
 bool DD_ItemsEvent(const dfb_event &e)
 {
@@ -841,7 +861,7 @@ bool DD_ItemsEvent(const dfb_event &e)
 	{
 		dfb_world_item i;
 		memcpy(&i, e.payload, sizeof(i));
-		if (acceptedGeneration && i.generation == acceptedGeneration)
+		if (acceptedGeneration && i.generation == acceptedGeneration && (currentContext != DFB_WORLD_EXTERIOR || PlaceOutdoors(i)))
 			outgoing.push_back(FStringf("dfi_item:%u:%016" PRIx64 ":%d:%d:%d:%.3f:%.3f:%.3f:%.3f:%.3f", i.generation, i.id, i.archive, i.record, i.item_count, i.x, i.y, i.z, i.width, i.height));
 		return true;
 	}
@@ -934,17 +954,32 @@ void DD_ItemsFrame(dfb_session *session, uint32_t context, bool inSpace, int32_t
 {
 	itemSession = session;
 	useRules = context != DFB_WORLD_NONE; // Only a generated Daggerfall map changes how pickups work.
-	if (context != currentContext || inSpace != spaceValid || (inSpace && target != currentTarget))
+	// Outdoors Daggerfall lists the piles dropped near the player (a Daggerfall map only: stock Doom reports no context).
+	const bool outdoors = context == DFB_WORLD_EXTERIOR && !inSpace;
+	const bool listable = inSpace || outdoors;
+	if (outdoors && gamestate == GS_LEVEL && primaryLevel && primaryLevel->MapName.Compare(listedMap) != 0)
+	{
+		listedMap = primaryLevel->MapName;
+		wantList = true;
+	}
+	if (outdoors && retryListAt >= 0 && gametic >= retryListAt)
+	{
+		retryListAt = -1;
+		wantList = true;
+	}
+	if (context != currentContext || listable != spaceValid || (inSpace && target != currentTarget))
 	{
 		currentContext = context;
-		spaceValid = inSpace;
+		spaceValid = listable;
+		listedMap = outdoors && primaryLevel ? primaryLevel->MapName : FString();
+		retryListAt = -1;
 		currentTarget = inSpace ? target : -1;
 		acceptedGeneration = 0;
 		outgoing.clear();
 		outgoing.push_back("dfi_clear");
 		// Tells the Doomerfall mod whether Daggerfall's rules apply here, so it shows Sneaking only on a Daggerfall map.
 		outgoing.push_back(useRules ? "dfi_rules:1" : "dfi_rules:0");
-		wantList = inSpace;
+		wantList = listable;
 		sentLevel = -2;
 		areaLevels.erase(2000000u);
 	}

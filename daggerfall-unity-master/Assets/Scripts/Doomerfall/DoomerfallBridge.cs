@@ -481,7 +481,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         items.OnTake(ev.itemTake.request, ev.itemTake.id, ev.itemTake.mode);
                         break;
                     case Dfb.KIND_MONSTER_DEATH:
-                        monsters.OnDeath(ev.monsterDeath.id, ev.monsterDeath.context, ev.monsterDeath.target, ev.monsterDeath.x, ev.monsterDeath.y, ev.monsterDeath.z);
+                        monsters.OnDeath(ev.monsterDeath.id, ev.monsterDeath.context, ev.monsterDeath.target, ev.monsterDeath.x, ev.monsterDeath.y, ev.monsterDeath.z, ev.monsterDeath.worldX, ev.monsterDeath.worldZ);
                         DoomerfallEncounters.OnMonsterDeath(ev.monsterDeath.flags);
                         break;
                     case Dfb.KIND_ENEMY_ALERT:

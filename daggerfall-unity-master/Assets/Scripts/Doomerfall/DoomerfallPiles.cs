@@ -135,7 +135,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         // Exterior positions: Daggerfall world units from the scene position, through the player's known world position.
-        static void WorldOf(GameManager game, Vector3 position, out double wx, out double wz, out float height)
+        internal static void WorldOf(GameManager game, Vector3 position, out double wx, out double wz, out float height)
         {
             Vector3 player = game.PlayerObject.transform.position;
             wx = game.PlayerGPS.WorldX + (position.x - player.x) * StreamingWorld.SceneMapRatio;
@@ -143,7 +143,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             height = (position.y - game.StreamingWorld.WorldCompensation.y) / MeshReader.GlobalScale;
         }
 
-        static Vector3 SceneOf(GameManager game, double wx, double wz, float height)
+        internal static Vector3 SceneOf(GameManager game, double wx, double wz, float height)
         {
             Vector3 player = game.PlayerObject.transform.position;
             return new Vector3(player.x + (float)((wx - game.PlayerGPS.WorldX) / StreamingWorld.SceneMapRatio),

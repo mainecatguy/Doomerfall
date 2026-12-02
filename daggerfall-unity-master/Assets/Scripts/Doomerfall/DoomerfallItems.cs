@@ -128,7 +128,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             bridge.ReadPeerState(out peer);
             Transform space = sync.ItemSpace(ref peer);
             if (!space)
+            {
+                UpdateOutdoor(ref peer);   // DoomerfallItemsOutdoor.cs
                 return;
+            }
             if (space.GetInstanceID() != lastSpace)
             {
                 lastSpace = space.GetInstanceID();
@@ -309,7 +312,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             e.tic = (uint)Time.frameCount;
             e.worldItems.generation = generation;
             e.worldItems.context = peer.worldContext;
-            e.worldItems.target = peer.spaceTarget;
+            e.worldItems.target = lastSpace == OutdoorSpace ? -1 : peer.spaceTarget;   // Doom's outdoor list has no space
             e.worldItems.count = (uint)rows.Count;
             bridge.Send(ref e);
             foreach (DfbWorldItem row in rows)
@@ -398,7 +401,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             bridge.ReadPeerState(out peer);
             Transform space = sync.ItemSpace(ref peer);
             if (!space)
-                return false;
+                return FindOutdoor(id, ref peer, out pile, out status, out distance);
             Collect(space);
             if (!live.TryGetValue(id, out pile) || (!pile.loot && !pile.quest))
             {

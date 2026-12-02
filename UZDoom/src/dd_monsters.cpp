@@ -30,6 +30,8 @@
 #include "p_local.h"
 #include "printf.h"
 #include "playsim/dd_log.h" // [Doomerfall]
+#include "playsim/dd_treadmill.h"
+#include "d_player.h"
 #include "filesystem.h"
 #include "actorinlines.h"
 #include "m_bbox.h"
@@ -957,7 +959,14 @@ void DD_MonsterDied(dfb_session *session, AActor *mo)
 	const bool inSpace = DDTreadmill_PlayerSpace(x, y, z, yaw, target);
 	const uint32_t flags = mo->target && mo->target->player ? DFB_MONSTER_DEATH_HUNTING : 0u;
 	const uint32_t context = !inSpace ? uint32_t(DFB_WORLD_NONE) : currentContext == DFB_WORLD_INTERIOR ? uint32_t(DFB_WORLD_INTERIOR) : uint32_t(DFB_WORLD_DUNGEON);
-	const dfb_monster_death death{ mo->ddRecordId, context, target, float(mo->X()), float(mo->Y()), float(mo->floorz), flags };
+	dfb_monster_death death{ mo->ddRecordId, context, target, float(mo->X()), float(mo->Y()), float(mo->floorz), flags };
+	// Outdoors Daggerfall also gets the spot in world units (its outdoor drops lie there): one scale from the player's.
+	AActor *pmo = !inSpace && consoleplayer >= 0 ? players[consoleplayer].mo : nullptr;
+	if (pmo && DDTreadmill_PlayerWorld(x, y, z, yaw) == DD_AREA_EXTERIOR)
+	{
+		death.world_x = x + (mo->X() - pmo->X()) / 0.75;
+		death.world_z = y + (mo->Y() - pmo->Y()) / 0.75;
+	}
 	dfb_event e{};
 	e.kind = DFB_KIND_MONSTER_DEATH;
 	e.tic = gametic;
