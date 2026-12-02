@@ -11,10 +11,10 @@
 // full of shells, rockets or health, and the others have less of it. The lean kind is drawn with the base odds and
 // blended into the base mix, so the average over many dungeons stays the base mix. Powerups keep their 2% everywhere.
 //
-// DRLA X gizmos (owner, 2026-11-27: about 2% of pickup spots): each spot also makes a separate roll that can turn it into
-// a gizmo kit, so every other spot keeps exactly the item it had and no kind is ever crowded out. The chance comes from
-// the dungeon's gizmo identity (LootSeed kind 9, map id), shared with Daggerfall's treasure piles (DoomerfallGizmos.cs):
-// most dungeons have almost none, a few are full of them (U-shaped), and each dungeon favors one kind of gizmo.
+// DRLA X gizmos: maploot 02 (owner, 2026-12-01) replaced the 2% spot share with 66% of DRLA X's rate per room, rolled by
+// LootExport.cs on each room unit, on top of the pickups. The dungeon's gizmo identity (LootSeed kind 9, map id) still
+// scales it, shared with Daggerfall's treasure piles (DoomerfallGizmos.cs): most dungeons have almost none, a few are
+// full of them (U-shaped), and each dungeon favors one kind of gizmo. The rest of DRLA X's loot is in LootExport.cs too.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -52,7 +52,7 @@ static partial class Program
     const double PickupLeanMax = 0.8;
     const long LootSeedDoomPickupLean = 8; // LootSeed.DoomPickupLean in Daggerfall Unity (Assets/Scripts/Game/Items/LootSeed.cs).
     const long LootSeedGizmoIdentity = 9;  // LootSeed.GizmoIdentity; the same rule as DoomerfallGizmos.Identity there.
-    const double GizmoShare = 0.02;        // Average share of pickup spots (owner, 2026-11-27).
+    const double GizmoShare = 0.02;        // Scale of the identity's chance (its average); LootExport.cs divides it out.
     const double GizmoFavored = 0.7;       // Share of a dungeon's gizmos that are its favored kind; the rest are any kind.
 
     const int PickupCoreDepth = 3;        // Graph steps (2 cells each) from the nearest edge of walkable floor.
@@ -77,6 +77,7 @@ static partial class Program
         pickupPlace = PickupMix(PickupMix(PickupSalt, kind), id);
         pickupWeights = PickupLean(id, out pickupLeanKind, out pickupLeanStrength);
         GizmoIdentity(id, out pickupGizmoChance, out pickupGizmoFavored);
+        SetLootIdentity(id);
     }
 
     // A dungeon's gizmo identity: its chance per spot, 4 * GizmoShare * v^3 for a fixed v in [0, 1) (average GizmoShare;
@@ -216,6 +217,8 @@ static partial class Program
     static void AppendPickups(StringBuilder map, List<Node> nodes, List<(int a, int b, bool door)> edges, int start)
     {
         pickupRoomCounts.Clear();
+        lootExpected.Clear(); lootPlaced.Clear(); lootRoomUnits = lootHallUnits = lootHallPatches = 0;
+        int armorySwaps = 0;
         if (nodes.Count == 0 || start < 0) return;
         var both = new HashSet<int>[nodes.Count]; // Level neighbors without a door between them.
         for (int k = 0; k < nodes.Count; k++) both[k] = new HashSet<int>();
@@ -312,19 +315,36 @@ static partial class Program
                 var span = spans.FirstOrDefault(s => s.F == n.F && s.C - s.F >= ActorHeight);
                 if (span == null || span.Door >= 0 || (span.Water != NoWater && (span.Water == WaterToCeiling || span.Water > span.F))) { skipped++; continue; }
                 ulong roll = PickupMix(seed, 2000 + spots.Count);
-                int type = PickupGizmo(roll);
-                if (type == 0) type = PickupType(roll);
-                map.Append(FormattableString.Invariant($"thing {{ x = {x:F1}; y = {y:F1}; height = {span.F - spans[0].F}.0; angle = 0; type = {type}; skill1 = true; skill2 = true; skill3 = true; skill4 = true; skill5 = true; single = true; coop = true; dm = true; }}\n"));
+                int type = PickupType(roll);
+                var swap = ArmorySwapItem(roll, type); // maploot 02: an armory's gun or mod pack in place of health or ammo
+                if (swap.type != 0) { map.Append(LootThing(x, y, span.F - spans[0].F, swap.type, swap.arg)); CountLoot(swap.type, swap.arg); armorySwaps++; }
+                else map.Append(LootThing(x, y, span.F - spans[0].F, type, 0));
                 spots.Add((x, y, n.F));
-                types[type] = types.GetValueOrDefault(type) + 1;
+                if (swap.type == 0) types[type] = types.GetValueOrDefault(type) + 1;
                 placed++;
             }
             pickupRoomCounts.Add(spots.Count);
+            // maploot 02: each room unit rolls its loot, placed on free spots after the pickups.
+            for (int r = 0; r < worth; r++)
+                PlaceLoot(map, order, spots, LootRollUnit(PickupMix(seed, 5000 + r), false, true));
+            lootRoomUnits += worth;
+        }
+        foreach (var (hallNodes, units) in FindHallways(nodes, both, reach, room))
+        {
+            var first = hallNodes.OrderBy(n => n.J).ThenBy(n => n.I).ThenBy(n => n.F).First();
+            ulong seed = PickupMix(PickupMix(PickupMix(PickupMix(pickupPlace, 0x48414C4C), first.I), first.J), first.F);
+            var order = hallNodes.Select(n => (n, key: PickupMix(PickupMix(PickupMix(seed, n.I), n.J), n.F))).OrderBy(p => p.key).Select(p => p.n);
+            var spots = new List<(double x, double y, double z)>();
+            for (int r = 0; r < units; r++)
+                PlaceLoot(map, order, spots, LootRollUnit(PickupMix(seed, 5000 + r), true, false));
+            lootHallUnits += units;
+            lootHallPatches++;
         }
         var histogram = pickupRoomCounts.GroupBy(c => c).OrderBy(g => g.Key).Select(g => $"{g.Key}:{g.Count()}");
         Console.WriteLine($"pickups: {placed} placed in {pickupRoomCounts.Count} rooms ({rooms.Count - pickupRoomCounts.Count} wide spots too small), "
             + $"per room {string.Join(" ", histogram)}, types {string.Join(" ", types.Select(t => PickupName(t.Key) + "x" + t.Value))}, lean {PickupKinds[pickupLeanKind].name} {pickupLeanStrength.ToString("F2", CultureInfo.InvariantCulture)}, "
             + $"gizmo chance {pickupGizmoChance.ToString("P2", CultureInfo.InvariantCulture)} favoring {PickupGizmos[pickupGizmoFavored].name}, {skipped} spots refused, "
-            + $"reachable nodes {reach.Count(r => r)} of {nodes.Count}");
+            + $"reachable nodes {reach.Count(r => r)} of {nodes.Count}, armory swaps {armorySwaps}");
+        ReportLoot();
     }
 }

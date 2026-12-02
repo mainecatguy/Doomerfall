@@ -22,6 +22,7 @@ DoomEdNums
 	31653 = DoomerfallPickupExtractor
 	31654 = DoomerfallPickupTome
 	31655 = DoomerfallPickupShrine
+	31656 = DoomerfallLoot
 }
 
 // The world does not adapt to the player (owner, 2026-11-25): DRLA's Adaptive skill is removed whenever this mod is

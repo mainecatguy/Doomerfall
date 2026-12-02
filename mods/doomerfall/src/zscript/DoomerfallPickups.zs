@@ -52,3 +52,33 @@ class DoomerfallPickupReviser : DoomerfallPickupMarker { Default { DoomerfallPic
 class DoomerfallPickupExtractor : DoomerfallPickupMarker { Default { DoomerfallPickupMarker.Items "DoomerfallGizmoExtractor", "Stimpack"; } }
 class DoomerfallPickupTome : DoomerfallPickupMarker { Default { DoomerfallPickupMarker.Items "DoomerfallGizmoTome", "Stimpack"; } }
 class DoomerfallPickupShrine : DoomerfallPickupMarker { Default { DoomerfallPickupMarker.Items "DoomerfallGizmoShrine", "Stimpack"; } }
+
+// Dungeon loot (maploot 02, tools/dungeon_converter/LootExport.cs): guns, weapon mod packs, backpacks, skulls and DRLA X
+// items. arg0 names the item in DoomerfallLootTable (generated in the converter's order). The DRLA class when DRLA is
+// loaded, else the stock one; an item with neither (a DRLA X item without DRLA X) places nothing.
+class DoomerfallLoot : Actor
+{
+	Default
+	{
+		+NOBLOCKMAP
+		+NOGRAVITY
+		+NOINTERACTION
+		+NOTONAUTOMAP
+		RenderStyle "None";
+	}
+
+	override void BeginPlay()
+	{
+		Super.BeginPlay();
+		class<Actor> cls = DoomerfallLootTable.Drla(args[0]);
+		if (cls == null) cls = DoomerfallLootTable.Stock(args[0]);
+		if (cls != null) Spawn(cls, Pos, NO_REPLACE);
+	}
+
+	States
+	{
+	Spawn:
+		TNT1 A 0;
+		Stop;
+	}
+}

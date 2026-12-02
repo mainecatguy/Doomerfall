@@ -75,6 +75,10 @@ townsfolk items=Jewellery:Ring,Jewellery:Amulet,Jewellery:Bracelet,Armor:Helm,Ar
 setting gun_rolls 3
 # Tier weights common,uncommon,rare,veryrare,legendary: the tier is rolled first (falling by tier), then a gun in it.
 setting gun_tier_weights 60,30,20,10,6
+# Percent of each tier's rolled guns kept (maploot 02, owner 2026-12-01): tiers far more common in shops than in dungeons
+# are cut, to at most half ("twice as rare"); legendary to two thirds, so a quality 20 weaponsmith's lot (0.0034) still
+# matches a whole typical dungeon (0.0033) and shops stay the likeliest source. tools/maploot/shop_compare.py.
+setting gun_tier_keep 100,100,50,50,67
 gunrarity common=4 uncommon=8 rare=12 veryrare=16 legendary=20
 
 # Rare exceptions: a small fixed share of deliveries breaks the shop's pattern. Each building's days are cut into

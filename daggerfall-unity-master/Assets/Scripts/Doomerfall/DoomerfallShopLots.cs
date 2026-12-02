@@ -507,6 +507,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             while (weight[tier] <= 0)
                 tier--;
             string chosen = Tiers[tier];
+            // maploot 02 (owner, 2026-12-01): a tier far more common in shops than in dungeons is kept only this percent
+            // of the time (gun_tier_keep), so the other tiers' stock does not change. A draw only when a cut applies.
+            string[] keep = Setting("gun_tier_keep", "100,100,100,100,100").Split(',');
+            int keepPercent;
+            if (tier < keep.Length && int.TryParse(keep[tier], out keepPercent) && keepPercent < 100 && UnityEngine.Random.value * 100 >= keepPercent)
+                return null;
             List<DoomerfallWeaponValues.Entry> inTier = guns.FindAll(g => g.tier == chosen);
             DoomerfallWeaponValues.Entry pick = inTier[UnityEngine.Random.Range(0, inTier.Count)];
             if (!Dice100.SuccessRoll(weaponChance * 5 * (21 - RarityOf(chosen)) / 100))
