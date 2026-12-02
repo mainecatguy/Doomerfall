@@ -39,8 +39,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             System.Text.StringBuilder magic = new System.Text.StringBuilder();
             foreach (DaggerfallEnchantment e in gun.LegacyEnchantments ?? new DaggerfallEnchantment[0])
                 magic.AppendFormat("{0}{1}:{2}", magic.Length > 0 ? "," : "", (int)e.type, e.param);
-            return string.Format("name \"{0}\" pattern \"{1}\" magic [{2}] condition {3}/{4} material {5} info \"{6}\"", gun.ItemName, gun.NamePattern, magic, gun.currentCondition, gun.maxCondition, gun.Material,
-                string.Join(" / ", Array.FindAll(Array.ConvertAll(gun.GetInfoTokens(), t => t.text), t => !string.IsNullOrEmpty(t))));
+            return string.Format("name \"{0}\" pattern \"{1}\" magic [{2}] condition {3}/{4} material {5} identified {7} info \"{6}\"", gun.ItemName, gun.NamePattern, magic, gun.currentCondition, gun.maxCondition, gun.Material,
+                string.Join(" / ", Array.FindAll(Array.ConvertAll(gun.GetInfoTokens(), t => t.text), t => !string.IsNullOrEmpty(t))), gun.IsIdentified);
         }
 
         static EnchantmentSettings Strikes(short spell)

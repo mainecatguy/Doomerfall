@@ -477,7 +477,9 @@ chainsaw. Only your fists have no material.
 
 A Mages Guild item maker can enchant a gun like a Daggerfall weapon of the same material. A gun takes the name you type
 there, as any enchanted item does; leave the name as shown and it keeps its plain "<material> <gun>" name. A gun dropped
-on the floor keeps its enchantments, condition and name, and aiming at it shows that name.
+on the floor keeps its enchantments, condition and name, and aiming at it shows that name. An enchanted gun on the
+floor glows with a soft violet light, so you can spot it without aiming at it. Enchanted guns are always identified:
+their name and powers show at once, with no need for the identify service.
 
 - **Cast When Strikes with a damage spell** (Wizard's Fire, Ice Bolt, Fire Storm and the like) adds that spell's damage
   to every direct hit: a bullet, pellet, projectile, BFG tracer or melee strike. Explosions, burn and other follow-up

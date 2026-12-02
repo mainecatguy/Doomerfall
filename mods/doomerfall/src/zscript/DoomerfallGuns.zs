@@ -352,16 +352,31 @@ class DoomerfallGunCarry : Inventory
 // The gun's Daggerfall material as material + 1. The look label shows it (dd_look.cpp).
 class DoomerfallGunMaterial : DoomerfallGunCarry { Default { Inventory.MaxAmount 16; } }
 // One Daggerfall enchantment each, (type + 1) << 16 | param.
-class DoomerfallGunEnchant0 : DoomerfallGunCarry {}
-class DoomerfallGunEnchant1 : DoomerfallGunCarry {}
-class DoomerfallGunEnchant2 : DoomerfallGunCarry {}
-class DoomerfallGunEnchant3 : DoomerfallGunCarry {}
-class DoomerfallGunEnchant4 : DoomerfallGunCarry {}
-class DoomerfallGunEnchant5 : DoomerfallGunCarry {}
-class DoomerfallGunEnchant6 : DoomerfallGunCarry {}
-class DoomerfallGunEnchant7 : DoomerfallGunCarry {}
-class DoomerfallGunEnchant8 : DoomerfallGunCarry {}
-class DoomerfallGunEnchant9 : DoomerfallGunCarry {}
+// A floor gun that carries one glows softly, so an enchanted gun can be spotted without aiming (goal enchantedguns 03,
+// owner 2026-12-01). One look for every enchanted gun: a slow pale-violet pulse that also lights the sprite. It is a
+// light attached to the pickup (saved with it, and attached again when the area record rebuilds it), so it costs
+// nothing per tic. Only a floor item glows, never the player.
+class DoomerfallGunEnchant : DoomerfallGunCarry
+{
+	override void AttachToOwner(Actor other)
+	{
+		Super.AttachToOwner(other);
+		let floor = Inventory(other);
+		if (!floor || floor.Owner) return;
+		floor.A_AttachLight('DoomerfallEnchanted', DynamicLight.PulseLight, 0x9070FF, 32, 56, DynamicLight.LF_ATTENUATE, (0, 0, 12), 2.0);
+		if (GetClassName() == 'DoomerfallGunEnchant0') DDLog.Debug(String.Format("dfg enchanted glow: %s at %.0f %.0f %.0f", floor.GetClassName(), floor.pos.x, floor.pos.y, floor.pos.z));
+	}
+}
+class DoomerfallGunEnchant0 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant1 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant2 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant3 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant4 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant5 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant6 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant7 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant8 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant9 : DoomerfallGunEnchant {}
 // The gun's condition, current | max << 16.
 class DoomerfallGunCondition : DoomerfallGunCarry {}
 // The gun's Daggerfall name, three UTF-8 bytes per token, first byte lowest. The look label shows it (dd_look.cpp).

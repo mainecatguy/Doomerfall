@@ -52,7 +52,7 @@ def assemble(play):
     print("assembled", play)
 
 
-IDENT = re.compile(r'enchantedguntest: (EGSET|EGTAKEN) name "(.*?)" pattern "(.*?)" magic \[(.*?)\] condition (\d+)/(\d+) material (\w+) info "(.*)"')
+IDENT = re.compile(r'enchantedguntest: (EGSET|EGTAKEN) name "(.*?)" pattern "(.*?)" magic \[(.*?)\] condition (\d+)/(\d+) material (\w+) identified (\w+) info "(.*)"')
 
 
 def check(out, mode):
@@ -93,6 +93,16 @@ def check(out, mode):
             same = t[1:7] == expected[1:7]
             print(f"{name} take:", t[1:7], "same as set" if same else "DIFFERENT")
             ok &= same
+        # Enchanted guns are never unidentified (owner, 2026-12-01): when made and when taken back.
+        for r in ([expected] if name == "save" else []) + takes:
+            print(f"{name} {r[0]} identified: {r[7]}", "ok" if r[7] == "True" else "NO")
+            ok &= r[7] == "True"
+        # The floor gun glows (DoomerfallGunEnchant): attached at the drop and again when the area record rebuilds it
+        # (coming back in the save run, the load in the load run).
+        glows = (out / f"log-{name}.txt").read_text(errors="replace").count("dfg enchanted glow:")
+        want = 2 if name == "save" else 1
+        print(f"{name} enchanted glow attached {glows} times (want at least {want})", "ok" if glows >= want else "NO")
+        ok &= glows >= want
         looks = droplabel.labels(out, name)[0]
         for tag in ("D1", "D2"):
             if tag in looks or name == "save":
