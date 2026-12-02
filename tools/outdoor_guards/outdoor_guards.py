@@ -94,7 +94,7 @@ def run(name, mode):
     uz = ["-ddqa", str(inbox.parent), "-noactivate", "-nosound", "-noautoload", "-file", str(harness), "+logfile", "console", "+wipetype", "0",
           "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+dd_debugmessages", "0"] + tc.size_args(1280, 800)
     df = ["-dfmute", "-dftownhour", "12", "-dfoutdoorguards", mode]
-    timeout = 180
+    timeout = 300 if mode == "watchman" else 180
     command = [sys.executable, tc.QUIET, "--timeout", str(timeout), "--"] + tc.launch_args(runs, uz, df, False)
     proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     reason, end, handled, sent, results = "timeout", time.time() + timeout + 3, set(), 0, []

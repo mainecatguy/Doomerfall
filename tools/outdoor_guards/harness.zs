@@ -69,6 +69,24 @@ class OGHarness : StaticEventHandler
 			}
 	}
 
+	// Civilians are not harmed by guard bots (owner, 2026-12-01): a guard bot's hit on the nearest townsperson must do nothing.
+	void Civilian(Actor p)
+	{
+		Actor g;
+		for (int i = 1; i < MAXPLAYERS && !g; i++)
+			if (playeringame[i] && players[i].mo && players[i].mo.health > 0) g = players[i].mo;
+		Actor t;
+		double range = 1e9;
+		let it = ThinkerIterator.Create((class<Actor>)("DFTownsperson"));
+		Actor mo;
+		while (mo = Actor(it.Next()))
+			if (mo.health > 0 && mo.bSHOOTABLE && p.Distance2D(mo) < range) { range = p.Distance2D(mo); t = mo; }
+		if (!g || !t) { Console.Printf("OGCIVILIAN skipped (guard %d townsperson %d)", g != null, t != null); return; }
+		int h = t.health;
+		t.DamageMobj(g, g, 1000, 'None');
+		Console.Printf("OGCIVILIAN guard bot hit a townsperson: health %d -> %d %s", h, t.health, t.health == h ? "pass" : "FAIL");
+	}
+
 	override void NetworkProcess(ConsoleEvent e)
 	{
 		if (e.Name == "og_next") next = true;
@@ -104,20 +122,23 @@ class OGHarness : StaticEventHandler
 				Actor mo;
 				while (mo = Actor(it.Next()))
 					if (TexMan.GetName(mo.picnum).IndexOf("399") >= 0 && p.Distance2D(mo) < range) { range = p.Distance2D(mo); best = mo; }
-				if (!best && timer % (35 * 10) == 0)
+				if (!best && timer % (35 * 5) == 0)
 				{
-					String names = "";
-					it = ThinkerIterator.Create((class<Actor>)("DFTownsperson"));
-					while (mo = Actor(it.Next())) names = names .. " " .. TexMan.GetName(mo.picnum);
-					Console.Printf("OGPEOPLE%s", names);
-					// No watchman near the tavern: walk to the next townsperson to see more of the town.
+					// About one townsperson in 32 is a watchman. None near: jump to the townsperson farthest away, which
+					// sweeps the town as the treadmill brings in the people around each spot.
 					it = ThinkerIterator.Create((class<Actor>)("DFTownsperson"));
 					Actor pick = null;
-					for (int k = 0; k < timer / 350; k++) { Actor n = Actor(it.Next()); if (n) pick = n; }
+					double far = -1;
+					int seen = 0;
+					while (mo = Actor(it.Next())) { seen++; if (p.Distance2D(mo) > far) { far = p.Distance2D(mo); pick = mo; } }
+					Console.Printf("OGPEOPLE %d near, none a watchman; jumping %.0f", seen, far);
 					if (pick) p.SetOrigin((pick.pos.x, pick.pos.y, pick.floorz), false);
 				}
-				if (!best) { if (timer > 35 * 100) { Console.Printf("OGDONE no watchman"); phase = 99; } break; }
+				if (!best) { if (timer > 35 * 140) { Console.Printf("OGDONE no watchman"); phase = 99; } break; }
 				Console.Printf("OGWATCHMAN %08x%08x at %.0f %.0f dist %.0f %s", best.args[1], best.args[0], best.pos.x, best.pos.y, range, TexMan.GetName(best.picnum));
+				// Shoot him from 256 units, so the guard that takes his place is near enough to block rest.
+				p.SetOrigin((best.pos.x - 256 * cos(best.angle), best.pos.y - 256 * sin(best.angle), best.floorz), false);
+				p.angle = p.AngleTo(best);
 				best.Die(p, p);
 			}
 			phase = 1;
@@ -144,6 +165,7 @@ class OGHarness : StaticEventHandler
 			if (timer < 35 * 10) break;
 			Console.Printf("OGHUNT guards %d nearest at start %d, closest %d, tics a guard fired %d", Guards(), startDist, closest, hurt);
 			ListGuards("hunting", p);
+			Civilian(p);
 			Rest("near", 3);
 			break;
 		case 3:

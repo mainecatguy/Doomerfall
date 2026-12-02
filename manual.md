@@ -694,6 +694,8 @@ A door you have picked open reads **Door**.
   2 to 5 guards arrive a short way off, out of your view.
 - The guards look like Daggerfall's city watch and fight like Doom players, each with a Doom weapon. They know where you
   are and come for you.
+- Guard fire never hurts townspeople, so a guard's stray shot is never a murder charged to you. Only your own hits do.
+- A watchman you shoot becomes a hostile guard on the spot. He leaves no body, as in Daggerfall.
 - You cannot rest while a guard sees you or is within 12 m.
 - The watch stays in town while you are in a building: step back out and they are still there, where you left them. They
   are gone once you travel away.
