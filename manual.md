@@ -124,7 +124,7 @@ count while they last.
 - **Intelligence** and **Personality:** each makes your gun enchantments stronger: the extra damage an enchanted gun
   deals (see Enchanted guns) is 25% less at 0, normal at 50 and 50% more at 100. The two multiply with each other and
   with everything else, so both at 100 deal 2.25 times the damage, and both at 0 a little over half. They are applied
-  last, after every other bonus. They cost nothing: the enchantment's pool drains and refills at the same rate and the
+  last, after every other bonus. Item info and the item maker show the damage at its base value, before these two. They cost nothing: the enchantment's pool drains and refills at the same rate and the
   gun wears just as fast, whatever your Intelligence and Personality. Values above 100 count as 100. Both also work as
   in Daggerfall (Intelligence sets your spell points; Personality helps when talking, trading and dealing with people).
 
