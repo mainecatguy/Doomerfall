@@ -27,8 +27,65 @@ class DoomerfallEntryHarness : StaticEventHandler
 			int level = (k * 11) % 31;
 			int count = 3 + (k * 37) % 120;
 			Run(idx, type, level, count, k % 9 != 0, share);
+			Quest(idx, type, level, max(4, count), k % 9 != 0);
+			if (k % 4 == 0) Tiny(idx, type, level, 1 + k % 5, k % 9 != 0, share);
 		}
 		Console.Printf("ENTRY done");
+	}
+
+	// Plan fingerprint: every placement's role, spent points and mook classes, the bosses and the titan.
+	static String Print(DoomerfallEncounterPlan p, int only = -1)
+	{
+		String s = "";
+		for (int i = 0; i < p.placements.Size(); i++)
+		{
+			if (only >= 0 && i != only) continue;
+			let pl = p.placements[i];
+			s = s .. String.Format("%d:%s:%d:", i, pl.role, pl.spent);
+			for (int m = 0; m < pl.mooks.Size(); m++) s = s .. pl.mooks[m].m.cls.GetClassName() .. ",";
+			s = s .. ";";
+		}
+		if (only >= 0) return s;
+		for (int k = 0; k < p.bosses.Size(); k++) s = s .. String.Format("b%d", p.bosses[k]);
+		return s .. String.Format("t%d", p.titanPlacement);
+	}
+
+	// A quest foe in the entry zone (owner, 2026-12-02): placement 3 (the fake's quest placement) planned with its entry
+	// flag set must plan exactly as with it clear, so the zone never cuts or reshapes a quest pack.
+	//   ENTRY quest idx= role= mooks= spent= same= whole=
+	private void Quest(int index, String type, int level, int count, bool walk)
+	{
+		let a = Fake(index, type, level, count, walk, true);
+		let b = Fake(index, type, level, count, walk, true);
+		a.placements[3].entry = true;
+		b.placements[3].entry = false;
+		let pa = DoomerfallEncounterPlanner.Plan(a), pb = DoomerfallEncounterPlanner.Plan(b);
+		if (!pa || !pb || !a.placements[3].quest) { Console.Printf("ENTRY error quest-setup idx=%d", index); return; }
+		let q = pa.placements[3];
+		Console.Printf("ENTRY quest idx=%d role=%s mooks=%d spent=%d same=%d whole=%d", index, q.role, q.mooks.Size(), q.spent,
+			Print(pa) == Print(pb), Print(pa, 3) == Print(pb, 3));
+	}
+
+	// A tiny dungeon: every placement in the entry zone (no quest). Each keeps the cap and the rest stays unbought.
+	//   ENTRY tiny idx= n= before= after= carry= normal= kept= capbad= dropped= basedropped=
+	private void Tiny(int index, String type, int level, int count, bool walk, int share)
+	{
+		let req = Fake(index, type, level, count, walk, false);
+		let base = DoomerfallEncounterPlanner.Plan(Fake(index, type, level, count, walk, false));
+		for (int i = 0; i < req.placements.Size(); i++) { req.placements[i].entry = true; req.placements[i].quest = false; }
+		let p = DoomerfallEncounterPlanner.Plan(req);
+		if (!p || !base) { Console.Printf("ENTRY error tiny-plan idx=%d", index); return; }
+		int after = 0, normal = 0, kept = 0, capBad = 0;
+		for (int i = 0; i < p.placements.Size(); i++)
+		{
+			let pl = p.placements[i];
+			after += pl.spent;
+			normal += pl.normal;
+			kept += pl.spent;
+			if (pl.role != "entry" || pl.spent * 1000 > pl.normal * share) capBad++;
+		}
+		Console.Printf("ENTRY tiny idx=%d n=%d before=%d after=%d carry=%d normal=%d kept=%d capbad=%d dropped=%d basedropped=%d",
+			index, count, p.entrySpentBefore, after, p.entryCarry, normal, kept, capBad, p.movedDropped, base.movedDropped);
 	}
 
 	static DoomerfallEncounterRequest Fake(int index, String type, int level, int count, bool walk, bool zone)

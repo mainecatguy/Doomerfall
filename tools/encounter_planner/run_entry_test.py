@@ -63,6 +63,24 @@ def main():
           f'largest army difference from the same dungeon without a zone: {worst} centipoints')
     if len(rows) != 400:
         fails.append(f'{len(rows)} dungeons reported, expected 400')
+    # A quest placement in the zone plans exactly as outside it (owner, 2026-12-02: quest foes are never cut).
+    quests = [dict(kv.split('=', 1) for kv in l.split()[2:]) for l in text.splitlines() if l.startswith('ENTRY quest')]
+    for d in quests:
+        if d['role'] == 'entry' or d['same'] != '1' or d['whole'] != '1' or int(d['mooks']) < 1:
+            fails.append(f"quest idx {d['idx']}: role {d['role']} mooks {d['mooks']} same plan {d['same']} same pack {d['whole']}")
+    print(f'{name}: {len(quests)} dungeons with a quest placement in the entry zone, '
+          f'{sum(int(d["mooks"]) for d in quests)} quest mooks, roles {sorted(set(d["role"] for d in quests))}')
+    if len(quests) != 400:
+        fails.append(f'{len(quests)} quest dungeons reported, expected 400')
+    # Tiny dungeons (every placement in the zone): the cap holds and the rest stays unbought, so the army is smaller.
+    tiny = [{k: int(v) for k, v in (kv.split('=', 1) for kv in l.split()[2:])} for l in text.splitlines() if l.startswith('ENTRY tiny')]
+    for n in tiny:
+        if n['capbad'] or n['after'] + n['carry'] != n['before'] or n['dropped'] != n['basedropped'] or n['after'] >= n['before'] > 0:
+            fails.append(f"tiny idx {n['idx']}: {n}")
+    print(f'{name}: {len(tiny)} tiny dungeons (1-5 placements, all in the zone): army {sum(n["after"] for n in tiny)} of '
+          f'{sum(n["before"] for n in tiny)} centipoints kept')
+    if len(tiny) != 100:
+        fails.append(f'{len(tiny)} tiny dungeons reported, expected 100')
     for f in fails[:20]:
         print('FAIL', f)
     print('PASS' if not fails else f'FAIL ({len(fails)})')
