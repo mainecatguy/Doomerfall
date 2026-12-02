@@ -6,7 +6,7 @@
 //     night          WorldTime.Now.IsNight
 //     ambient        PlayerAmbientLight's exterior ambient (CalcDaytimeAmbientLight), 0-255
 //     weather        PlayerWeather.WeatherType
-//     loop           the clip AmbientEffectsPlayer loops: rain, crickets, or 0
+//     loop           the clip AmbientEffectsPlayer loops: rain, crickets, or 0 (always 0 indoors)
 //     sun            SunlightManager's sun light intensity x 100 (0 at night); exterior daylight is ambient plus sun
 //     elevation      the sun light's height above the horizon in whole degrees (negative below); flat ground gets
 //                    the sun's light times the sine of it
@@ -64,7 +64,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             int sunPercent = sunLight && sunLight.enabled ? Mathf.Clamp(Mathf.RoundToInt(sunLight.intensity * 100), 0, 999) : 0;
             int elevation = sunLight ? Mathf.RoundToInt(Mathf.Asin(Mathf.Clamp(-sunLight.transform.forward.y, -1f, 1f)) * Mathf.Rad2Deg) : 0;
             int loop = 0;
-            if (weather.WeatherEffects)
+            // Indoors WeatherManager stops updating the presets, so they keep the outdoor weather the player came in
+            // from; Daggerfall's outdoor ambience is off inside, and so is the loop (the rain went on in dungeons).
+            bool inside = game.PlayerEnterExit && game.PlayerEnterExit.IsPlayerInside;
+            if (weather.WeatherEffects && !inside)
             {
                 var presets = weather.WeatherEffects.Presets;
                 if (presets == AmbientEffectsPlayer.AmbientSoundPresets.Rain || presets == AmbientEffectsPlayer.AmbientSoundPresets.Storm)

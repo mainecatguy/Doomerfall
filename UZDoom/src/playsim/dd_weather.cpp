@@ -343,15 +343,19 @@ void PlayUiSound(int clip)
 	if (id != INVALID_SOUND) S_Sound(CHAN_AUTO, CHANF_UI | CHANF_NOPAUSE, id, 1.f, ATTN_NONE);
 }
 
+// The rain or cricket loop follows Daggerfall's state, checked against what the channel really plays: a loop a
+// savegame restored onto the player once played on forever when the remembered clip already matched (none indoors).
+// CHANF_TRANSIENT keeps the loop out of savegames; this tick restarts it from Daggerfall's state after a load.
 void TickLoop(AActor *pmo)
 {
 	const int clip = *dd_weather && haveWorld ? world.loop : 0;
-	static int playing;
 	const FSoundID id = clip ? ClipSound(clip) : INVALID_SOUND;
-	if (clip == playing && (!clip || S_IsActorPlayingSomething(pmo, LOOP_CHANNEL, id))) return;
+	if (id != INVALID_SOUND ? S_IsActorPlayingSomething(pmo, LOOP_CHANNEL, id) : !S_IsActorPlayingSomething(pmo, LOOP_CHANNEL)) return;
 	S_StopSound(pmo, LOOP_CHANNEL);
-	playing = clip;
-	if (id != INVALID_SOUND) S_Sound(pmo, LOOP_CHANNEL, CHANF_LOOP | CHANF_NOPAUSE, id, *dd_ambient_volume, ATTN_NONE);
+	if (id != INVALID_SOUND) S_Sound(pmo, LOOP_CHANNEL, CHANF_LOOP | CHANF_NOPAUSE | CHANF_TRANSIENT, id, *dd_ambient_volume, ATTN_NONE);
+	static int logged = -1;
+	if (clip != logged) DD_DebugPrintf("DDWEATHER loop %d %s\n", clip, S_IsActorPlayingSomething(pmo, LOOP_CHANNEL) ? "playing" : "stopped");
+	logged = clip;
 }
 
 FTextureID RainTexture()
