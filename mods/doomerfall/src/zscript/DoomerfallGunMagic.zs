@@ -15,7 +15,9 @@
 // not burn or any perk's follow-up damage, which have no shot as inflictor) rolls the spell as Daggerfall does for the
 // player, times 3, and deals that much of what is left in the pool as extra damage of the spell's element. That is
 // 1/30 of a full pool on average. The bonus skips Daggerfall's damage bonus, armor and other multipliers
-// (DMG_DD_DEALT, DMG_NO_ENHANCE, DMG_NO_ARMOR); a monster's damage factor for the element applies.
+// (DMG_DD_DEALT, DMG_NO_ENHANCE, DMG_NO_ARMOR); a monster's damage factor for the element applies. Intelligence and
+// Personality (DoomerfallRules.GunEnchantFactor) multiply the damage dealt, last; the pool still spends the unscaled
+// bonus, so they never change what an enchantment costs or how fast its pool drains or wears the gun.
 // Spent points go to Daggerfall about once a second as gun state lines with request 0, DoomerfallGunSpent<k>, and
 // Daggerfall wears the gun by them. Nothing here runs unless Daggerfall gave the player these lines.
 class DoomerfallGunMagic : Inventory
@@ -170,6 +172,7 @@ class DoomerfallGunMagicPools : StaticEventHandler
 		DoomerfallShotTag tag;
 		if (!DoomerfallShots.Find(src, e.Inflictor, gun, skill, tag) || gun != w.GetClass()) return;
 		if (tag && tag.generation != 0) return; // a shot's explosion actor, shrapnel or other child is not a direct hit
+		double attr = DoomerfallRules.GunEnchantFactor(); // Intelligence x Personality: what the bonus deals, not what it spends
 		for (int k = 0; k < Slots; k++)
 		{
 			let pool = Find(src, "Pool", k);
@@ -183,8 +186,9 @@ class DoomerfallGunMagicPools : StaticEventHandler
 			if (bonus <= 0) continue;
 			pool.Amount -= bonus * 100;
 			spent[k] += bonus;
-			int dealt = victim.health > 0 ? victim.DamageMobj(null, src, bonus, ElementType((info.Amount >> 8) & 0xff), DMG_THRUSTLESS | DMG_NO_ENHANCE | DMG_DD_DEALT | DMG_NO_ARMOR) : 0;
-			Log(String.Format("hit %s slot %d roll %d bonus %d dealt %d pool %d/%d", victim.GetClassName(), k, roll, bonus, dealt, (pool.Amount - 1) / 100, MaxPool(src, k) / 100));
+			int scaled = int(bonus * attr + 0.5);
+			int dealt = victim.health > 0 && scaled > 0 ? victim.DamageMobj(null, src, scaled, ElementType((info.Amount >> 8) & 0xff), DMG_THRUSTLESS | DMG_NO_ENHANCE | DMG_DD_DEALT | DMG_NO_ARMOR) : 0;
+			Log(String.Format("hit %s slot %d roll %d bonus %d x%.4f = %d dealt %d pool %d/%d", victim.GetClassName(), k, roll, bonus, attr, scaled, dealt, (pool.Amount - 1) / 100, MaxPool(src, k) / 100));
 		}
 	}
 }

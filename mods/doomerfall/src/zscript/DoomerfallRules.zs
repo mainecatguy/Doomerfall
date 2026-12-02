@@ -18,7 +18,9 @@ class DoomerfallRules : StaticEventHandler
 	// Character sheet: DFB_SHEET_VALID, DFCareer.Stats, DFCareer.Skills (bridge/doomerfall_bridge.h).
 	const SheetValid = 2;
 	const StatStrength = 0;
+	const StatIntelligence = 1;
 	const StatAgility = 3;
+	const StatPersonality = 5;
 	const StatSpeed = 6;
 	const StatLuck = 7;
 	const SkillJumping = 3;
@@ -67,6 +69,20 @@ class DoomerfallRules : StaticEventHandler
 	// Luck (owner, 2026-11-27): each monster death drops ammo with a Luck / 2 percent chance (0% to 50%; above 100
 	// counts as 100). roll is 0..1 (DoomerfallAmmoTiers hashes it from the monster's loot seed).
 	clearscope static bool LuckAmmoDrop(int luck, double roll) { return luck > 0 && roll * 200 < min(luck, 100); }
+	// Intelligence and Personality (owner, 2026-11-27: gamedesign/decisions/20261127-gun-enchantment-attributes-owner.md):
+	// each scales the damage a gun enchantment deals, -25% at 0, normal at 50, +50% at 100 (two lines meeting at 50).
+	// Each is a "more" modifier: they multiply with each other (x2.25 with both at 100) and with every other source, and
+	// apply after all other calculations. They change only the damage dealt, never what the pool spends (no extra cost).
+	clearscope static double EnchantAttrFactor(int v)
+	{
+		if (v < 0) return 1.0;
+		v = clamp(v, 0, 100);
+		return v <= 50 ? 0.75 + v * 0.005 : 1.0 + (v - 50) * 0.01;
+	}
+	clearscope static double GunEnchantFactor()
+	{
+		return EnchantAttrFactor(Stat(StatIntelligence)) * EnchantAttrFactor(Stat(StatPersonality));
+	}
 	// The Luck drop's ammo type (owner, 2026-11-27): the dungeon pickup mix without health, clips 30, shells 25,
 	// rockets 10, cells 3, normalised over those four. Never tuned to the player's guns. roll is 0..1; returns 0 bullets,
 	// 1 shells, 2 rockets, 3 cells.
