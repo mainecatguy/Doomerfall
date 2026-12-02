@@ -28,7 +28,7 @@
 
 AActor *DD_LookItem(player_t *player, bool &world, uint64_t &id, FString &name);
 AActor *DD_InfoLookPick(player_t *player, double &distance, int &kind, uint64_t &id);
-bool DD_LookGun(AActor *item, uint64_t &id, int &carried);
+bool DD_LookGun(AActor *item, uint64_t &id, int &carried, std::string &named);
 
 namespace
 {
@@ -105,6 +105,16 @@ std::string AskGun(dfb_session *session, AActor *item, uint64_t id, int carried,
 	return entry.known ? entry.text : std::string(doomName.GetChars());
 }
 
+// A floor gun's label with the Daggerfall name it carries (DD_LookGun), as DoomerfallDoomItem.NamedGun names it in the
+// inventory: a typed name as it is, a MAGIC.DEF pattern with %it as Daggerfall's plain name ("Elven Battle Rifle of Sparks").
+std::string NamedGun(const std::string &named, const std::string &plain)
+{
+	std::string text = named;
+	for (size_t at = text.find("%it"); at != std::string::npos; at = text.find("%it", at + plain.size()))
+		text.replace(at, 3, plain);
+	return text;
+}
+
 // A converted Daggerfall action door (door_objects.zs DFDoorBlocker) on Doom's use line, within the player's Use range.
 // lockValue is its door's live lock value (door_objects.zs DFDoor.lockValue): 0 when not locked.
 bool ActionDoorInReach(player_t *player, int &lockValue)
@@ -140,7 +150,10 @@ std::string Label(dfb_session *session)
 	{
 		if (world) return Ask(session, DFB_INFO_PILE, id);
 		int carried;
-		return DD_LookGun(item, id, carried) ? AskGun(session, item, id, carried, name) : std::string(name.GetChars());
+		std::string named;
+		if (!DD_LookGun(item, id, carried, named)) return std::string(name.GetChars());
+		const std::string plain = AskGun(session, item, id, carried, name);
+		return named.empty() ? plain : NamedGun(named, plain);
 	}
 
 	double distance;

@@ -23,6 +23,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallGunDropTest test = owner.gameObject.AddComponent<DoomerfallGunDropTest>();
             test.bridge = owner;
             test.sync = positionSync;
+            DoomerfallEnchantedDropTest.Attach(owner, Environment.GetCommandLineArgs()); // -dfenchanteddrop: enchants the gun first
         }
 
         void Update()

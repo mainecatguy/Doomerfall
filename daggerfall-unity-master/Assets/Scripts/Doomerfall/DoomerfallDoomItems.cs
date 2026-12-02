@@ -65,7 +65,49 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public string GunState
         {
             get { int at = shortName.IndexOf("|gun|"); return at < 0 ? "" : shortName.Substring(at + 5); }
-            set { shortName = DoomClass + "|gun|" + (value ?? ""); }
+            set { shortName = DoomClass + NamePart(NamePattern) + "|gun|" + (value ?? ""); }
+        }
+
+        // A gun's Daggerfall name (goal enchantedguns, owner 2026-12-01: "daggerfall's names"): empty for the plain
+        // "<material> <gun>" name, a MAGIC.DEF pattern ("%it of Sparks", a converted magic weapon), or the name typed in the
+        // item maker. Kept in shortName as "<class>|n:<name>|gun|<state>" and saved with the item; carried on Doom's floor
+        // by DoomerfallGunCarry. At most MaxNameBytes of UTF-8 (Daggerfall's name box takes 31 characters), without '|'.
+        const string NameTag = "|n:";
+        internal const int MaxNameBytes = 48;
+        public string NamePattern
+        {
+            get
+            {
+                int at = shortName.IndexOf(NameTag), gun = shortName.IndexOf("|gun|");
+                return at < 0 || gun < at ? "" : shortName.Substring(at + NameTag.Length, gun - at - NameTag.Length);
+            }
+            set { if (IsGun) shortName = DoomClass + NamePart(CleanName(value)) + "|gun|" + GunState; }
+        }
+        static string NamePart(string pattern) { return string.IsNullOrEmpty(pattern) ? "" : NameTag + pattern; }
+
+        internal static string CleanName(string name)
+        {
+            string clean = (name ?? "").Replace("|", "").Trim();
+            while (Encoding.UTF8.GetByteCount(clean) > MaxNameBytes)
+                clean = clean.Substring(0, clean.Length - 1);
+            return clean;
+        }
+
+        // The item maker's name box (DaggerfallItemMakerWindow), as Daggerfall's RenameItem: the typed name, unless it was
+        // left as shown. Typing the plain "<material> <gun>" name goes back to it.
+        internal void RenameGun(string typed)
+        {
+            if (!IsGun || string.IsNullOrEmpty(typed) || typed == ItemName)
+                return;
+            NamePattern = typed == GunName(Material, DoomClass) ? "" : typed;
+        }
+
+        // Enchantments put back on a gun taken from Doom's floor (DoomerfallGunCarry), identified as the item maker leaves them.
+        internal void SetCarriedMagic(DaggerfallEnchantment[] magic)
+        {
+            legacyMagic = magic;
+            if (magic != null && magic.Length > 0)
+                IdentifyItem();
         }
         // The ammo tier this gun loads (card ammotiers/05: each gun remembers its own), with the reserve ammo type it was
         // recorded for, or false when the gun has none yet. Kept in typeDependentData (saved; Daggerfall uses it only for
@@ -125,10 +167,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return DaggerfallUnity.Instance.TextProvider.GetWeaponMaterialName(material) + " " + DoomerfallDoomItems.NameFor(doomClass);
         }
 
+        // A gun's name with its Daggerfall name: a pattern's %it is the plain name ("Elven Battle Rifle of Sparks"), a typed
+        // name stands as typed, and no name is the plain name.
+        internal static string NamedGun(string pattern, WeaponMaterialTypes material, string doomClass)
+        {
+            string plain = GunName(material, doomClass);
+            return string.IsNullOrEmpty(pattern) ? plain : pattern.Replace("%it", plain);
+        }
+
         string MaterialName { get { return DaggerfallUnity.Instance.TextProvider.GetWeaponMaterialName(Material); } }
         public override string ItemName
         {
-            get { return IsGun ? GunName(Material, DoomClass) : DoomerfallDoomItems.NameFor(DoomClass); }
+            get { return IsGun ? NamedGun(NamePattern, Material, DoomClass) : DoomerfallDoomItems.NameFor(DoomClass); }
         }
 
         // Daggerfall's misc item text for most Doom items. A gun's info starts with its Doom name and the weapon skills it
@@ -142,12 +192,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return DaggerfallUnity.Instance.TextProvider.GetRSCTokens(1003); // ItemHelper.GetItemInfo's miscTextId
             List<string> lines = new List<string>();
             string types, brief;
+            if (!string.IsNullOrEmpty(NamePattern))
+                lines.Add(ItemName); // its Daggerfall name, above the Doom name and types
             if (DoomerfallDoomItems.TryGetWeaponText(DoomClass, out types, out brief))
             {
                 lines.Add(TypesLine(DoomerfallDoomItems.NameFor(DoomClass), types));
                 lines.AddRange(Wrap(brief, InfoLineChars));
             }
-            else
+            else if (string.IsNullOrEmpty(NamePattern))
                 lines.Add(ItemName);
             lines.Add(string.Format("Material: {0}", MaterialName));
             lines.AddRange(DoomerfallGunEnchants.InfoLines(this)); // condition and enchantments
@@ -337,9 +389,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 takeState.Clear();
                 takeStateRequest = request;
                 takeMaterial = -1;
+                takeCarry.Clear();
             }
             if (cls == GunMaterialClass)
                 takeMaterial = CarriedMaterial((int)amount);
+            else if (DoomerfallGunCarry.IsCarry(cls))
+                takeCarry[cls] = amount; // its enchantments, condition and name
             else
                 takeState.Add(cls + "=" + amount);
         }
@@ -347,6 +402,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // The token that carries a dropped gun's material on Doom's floor (DoomerfallGuns.zs), as material + 1.
         internal const string GunMaterialClass = "DoomerfallGunMaterial";
         int takeMaterial = -1;
+        readonly Dictionary<string, uint> takeCarry = new Dictionary<string, uint>();
 
         static int CarriedMaterial(int amount)
         {
@@ -409,13 +465,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (status == Dfb.ITEM_TAKEN)
             {
                 if (taken.IsGun && takeStateRequest == request)
+                {
                     taken.GunState = string.Join(";", takeState.ToArray()); // A DRLA modded pickup's mods.
+                    DoomerfallGunCarry.Apply(taken, takeCarry); // a gun dropped from the inventory is the same gun again
+                }
                 player.Items.AddItem(taken);
                 RequestArt(cls);
                 if (testFolder != null && (cls == "RLBlurSphere" || cls.StartsWith("DoomerfallGizmo")))
                     testUse = taken;
             }
             takeState.Clear();
+            takeCarry.Clear();
             takeStateRequest = 0;
             Send(Dfb.KIND_DOOM_ITEM_RESULT, request, status, cls);
             if (taken != null && taken.IsGun && DoomerfallHotkeys.Instance != null)
@@ -511,6 +571,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     // Its material goes with it, so the floor shows it and taking it back gives the same gun.
                     instance.Send(Dfb.KIND_GUN_STATE, request, (uint)item.Material + 1, GunMaterialClass);
                     lines++;
+                    foreach (KeyValuePair<string, uint> carry in DoomerfallGunCarry.Lines(item)) // enchantments, condition, name
+                    {
+                        instance.Send(Dfb.KIND_GUN_STATE, request, carry.Value, carry.Key);
+                        lines++;
+                    }
                 }
                 if (item.IsGun)
                     foreach (string line in item.GunState.Split(';'))

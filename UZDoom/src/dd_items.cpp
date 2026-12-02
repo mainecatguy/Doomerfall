@@ -9,6 +9,7 @@
 #include <cstring>
 #include <deque>
 #include <map>
+#include <string>
 
 #include "../../bridge/doomerfall_bridge.h"
 #include "actor.h"
@@ -74,6 +75,7 @@ uint32_t nextDoomRequest = 1;
 TMap<FName, FTextureID> seenArt; // The sprite each class showed when the player took it.
 // The token a gun dropped from Daggerfall's inventory carries (DoomerfallGuns.zs): its Daggerfall material plus 1.
 constexpr const char *GunMaterialClass = "DoomerfallGunMaterial";
+constexpr const char *GunCarryClass = "DoomerfallGunCarry";	// DoomerfallGuns.zs: the base of the material and the other carried lines
 
 // Only health and ammo pick up by touch. DRLA's versions are CustomInventory, and DRLA also uses Ammo
 // classes as hidden tokens, so its pickups are named here. Each name covers its subclasses.
@@ -579,11 +581,13 @@ void AskDaggerfall(player_t *player, AActor *item)
 				DD_DebugPrintf("doomitems: %s carries %s %d\n", cls.GetChars(), name.GetChars(), amount);
 			}
 		}
-	// A gun dropped from Daggerfall's inventory carries the material Daggerfall gave it (DoomerfallGunMaterial, amount
-	// material + 1), so Daggerfall gives it back unchanged.
+	// A gun dropped from Daggerfall's inventory carries what Daggerfall gave it (DoomerfallGunCarry tokens: its material,
+	// enchantments, condition and name; DoomerfallGunCarry.cs), so Daggerfall gives it back unchanged.
 	if (flags & DFB_DOOM_ITEM_GUN)
-		if (AActor *m = item->FindInventory(FName(GunMaterialClass)); m && m->IntVar(NAME_Amount) > 0)
-			SendDoomItem(DFB_KIND_DOOM_ITEM_GUN_STATE, request, uint32_t(m->IntVar(NAME_Amount)), GunMaterialClass);
+		if (PClassActor *carry = PClass::FindActor(FName(GunCarryClass)))
+			for (AActor *inv = item->Inventory; inv; inv = inv->Inventory)
+				if (inv->IsKindOf(carry) && inv->IntVar(NAME_Amount) > 0)
+					SendDoomItem(DFB_KIND_DOOM_ITEM_GUN_STATE, request, uint32_t(inv->IntVar(NAME_Amount)), inv->GetClass()->TypeName.GetChars());
 	if (const uint64_t id = (flags & DFB_DOOM_ITEM_GUN) ? DD_LootFixItemId(item) : DD_LootItemId(item); id && itemSession)	// Daggerfall seeds the item's rolls with it.
 	{
 		const dfb_item_take body{ id, request, 0 };
@@ -1052,13 +1056,22 @@ AActor *DD_LookItem(player_t *player, bool &world, uint64_t &id, FString &name)
 
 // A Doom gun in view, with what fixes its Daggerfall material: its lasting floor id (Daggerfall's seeded roll; a gun
 // without one gets one now) and the material it carries (a gun dropped from the inventory, 0 when none). dd_look.cpp asks
-// Daggerfall for its name.
-bool DD_LookGun(AActor *item, uint64_t &id, int &carried)
+// Daggerfall for its name. named is the Daggerfall name it carries (DoomerfallGunName<k>, three UTF-8 bytes each), or
+// empty: a MAGIC.DEF pattern whose %it stands for Daggerfall's plain name, or a name typed in the item maker.
+bool DD_LookGun(AActor *item, uint64_t &id, int &carried, std::string &named)
 {
 	if (!item || !IsGun(item->GetClass()) || strlen(item->GetClass()->TypeName.GetChars()) >= sizeof(dfb_doom_item::cls)) return false;
 	AActor *m = item->FindInventory(FName(GunMaterialClass));
 	carried = m ? std::max(0, m->IntVar(NAME_Amount)) : 0;
 	id = DD_LootFixItemId(item);
+	named.clear();
+	for (int k = 0; k < 16; k++)
+	{
+		AActor *t = item->FindInventory(FName(FStringf("DoomerfallGunName%d", k)));
+		if (!t) break;
+		for (int b = 0; b < 3; b++)
+			if (const char c = char((t->IntVar(NAME_Amount) >> (8 * b)) & 0xFF)) named += c;
+	}
 	return true;
 }
 
