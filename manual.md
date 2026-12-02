@@ -281,10 +281,11 @@ Energy Weapons covers plasma, laser and BFG guns, such as the stock Plasma Rifle
 
 - **Damage:** every hit does more damage as the skill rises, up to 50% more at 100.
 - **25, plasma burn:** an enemy you hit directly burns for half the hit's damage over 3 seconds. Burn stacks without
-  limit. Hits that do not explode also splash 20% of their damage onto enemies right beside the one you hit. Guns that
-  spray their shots wider than 5 degrees from your aim, such as the BFG's tracer rays, the Tristar Blaster, the Plasma
-  Shotgun Mk II, the Suss Gun and the Storm Blaster, splash 10% of each hit instead. A railgun beam splashes 20% around
-  every enemy it passes through.
+  limit. Hits that do not explode also splash 20% of their damage onto enemies right beside the one you hit. Guns whose
+  whole cone of fire is wider than 5 degrees, such as the BFGs and their tracer rays, the Blasters, the Tristar Blaster,
+  the Laser Shotgun and the plasma shotguns, splash 10% of each hit instead. Every hit of a multi-hit shot splashes:
+  pellets or rays that strike the same enemy together make one splash of their combined share, and the BFG's ball and
+  its later rays each splash. A railgun beam splashes 20% around every enemy it passes through.
 - **50:** burn rises to the hit's full damage, and each direct hit first turns 20% of the enemy's burn into instant
   damage.
 - **75:** burn rises to 125%, and each direct hit turns 40% of the burn into instant damage.

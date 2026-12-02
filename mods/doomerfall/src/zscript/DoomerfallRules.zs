@@ -144,9 +144,9 @@ class DoomerfallRules : StaticEventHandler
 		RuleCount
 	};
 
-	// Energy Weapons 25 splash share for one gun (owner, 2026-11-27, Q&A item 85): a gun whose cone of fire is wider than
-	// 5 degrees either side of the aim (DoomerfallEnergyCone.Wide, measured by tools/energy/derive_cone.py: BFG rays, a
-	// few shotguns) splashes EnergySplashWideBp of each hit instead of EnergySplashBp. 0 while splash is off.
+	// Energy Weapons 25 splash share for one gun (owner, 2026-11-27, Q&A item 85): a gun whose whole cone of fire is wider
+	// than 5 degrees (DoomerfallEnergyCone.Wide, measured by tools/energy/derive_cone.py: BFG rays, Blasters, energy
+	// shotguns; owner 2026-12-01) splashes EnergySplashWideBp of each hit instead of EnergySplashBp. 0 while splash is off.
 	const EnergySplashWideBp = 1000;
 	clearscope static int EnergySplashShareBp(bool wideCone)
 	{

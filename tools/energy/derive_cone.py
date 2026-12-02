@@ -17,7 +17,8 @@ this script reads it from the gun's own data:
                  and for each projectile the gun fires, an A_BFGSpray in its states: the rays fan over its angle
                  argument (90 by default), so they leave the ball's line by up to half of that (45).
                This is the "spread" DECORATE gives (the half-angle); the full cone is twice it.
-  wide         the cone is wider than WIDE_DEG either side of the aim.
+  wide         the full cone (twice the spread) is wider than WIDE_DEG (owner, 2026-12-01: "a gun spreading 5
+               degrees to each side (10 in total) gets 10%").
 
 The stock Doom guns are not in DRLA's files: STOCK below gives them by hand (the BFG9000's rays fan over 90 degrees,
 UZDoom wadsrc/static/zscript/actors/doom/weaponbfg.zs A_BFGSpray; the Plasma Rifle fires straight).
@@ -38,6 +39,11 @@ import derive_rifles as dr  # noqa: E402
 REPO = dr.REPO
 CONE_FILE = os.path.join(REPO, 'mods', 'doomerfall', 'src', 'zscript', 'DoomerfallEnergyCone.zs')
 WIDE_DEG = 5.0  # owner: "If the cone of fire on the weapon is greater than 5 degrees ... then it gets 10%"
+
+
+def is_wide(spread):
+    """Whether a gun spreading `spread` degrees either side of the aim has a full cone wider than WIDE_DEG."""
+    return spread is not None and 2 * spread > WIDE_DEG
 STOCK = [('PlasmaRifle', 0.0, 'A_FirePlasma: one bolt straight ahead'),
          ('BFG9000', 45.0, 'ball explodes (no splash); A_BFGSpray rays fan over 90 degrees')]
 ATTACK = re.compile(r'\b(A_FireCustomMissile|A_FireProjectile|A_FireBullets|A_RailAttack|A_FireBFG|A_FirePlasma|A_SpawnItemEx)\s*\(', re.I)
@@ -194,8 +200,8 @@ def derive(drla):
 
 
 def wide(rows):
-    names = [n for n, c, _ in STOCK if c > WIDE_DEG]
-    names += [r[0] for r in rows if r[3] is not None and r[3] > WIDE_DEG]
+    names = [n for n, c, _ in STOCK if is_wide(c)]
+    names += [r[0] for r in rows if is_wide(r[3])]
     return sorted(names, key=str.lower)
 
 
@@ -210,7 +216,7 @@ def write_table(rows, path):
     lines = [f'| Gun | File | Attacks on the held-fire path | Spread either side (deg) | Full cone (deg) | Splash per hit |',
              '|---|---|---|---:|---:|---|']
     for n, c, _ in STOCK:
-        lines.append(f'| {n} (stock Doom) | UZDoom | by hand | {c:g} | {2 * c:g} | {"10%" if c > WIDE_DEG else "20%"} |')
+        lines.append(f'| {n} (stock Doom) | UZDoom | by hand | {c:g} | {2 * c:g} | {"10%" if is_wide(c) else "20%"} |')
     for name, src, att, cone, unknown in rows:
         parts = []
         for c, p, x, note in att:
@@ -218,7 +224,7 @@ def write_table(rows, path):
             if s not in parts:
                 parts.append(s)
         desc = '; '.join(parts) or 'no attack found'
-        share = '?' if cone is None else ('10%' if cone > WIDE_DEG else '20%')
+        share = '?' if cone is None else ('10%' if is_wide(cone) else '20%')
         cs = '?' if cone is None else f'{cone:g}'
         full = '?' if cone is None else f'{2 * cone:g}'
         if unknown and cone is not None:
@@ -238,7 +244,7 @@ def main():
     args = ap.parse_args()
     rows = derive(args.drla)
     for name, _, att, cone, unknown in rows:
-        flag = 'WIDE' if cone is not None and cone > WIDE_DEG else ('????' if cone is None else 'narrow')
+        flag = 'WIDE' if is_wide(cone) else ('????' if cone is None else 'narrow')
         print(f'{flag:6} {name} {cone}{" (some attacks unreadable)" if unknown else ""}')
     if args.table:
         write_table(rows, args.table)

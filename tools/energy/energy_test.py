@@ -38,8 +38,11 @@ BAD = re.compile(r'Script error, "(doomerfall|entest)\.pk3|(doomerfall|entest)\.
 HIT = re.compile(r"energy: hit (\S+) (direct|explosion): (\d+) -> (\d+) \(x([\d.]+)\) tic (\d+) by (\S+)")
 SPLASH = re.compile(r"energy: splash from (\S+) hit (\d+) by (\S+): (\d+) enemies within (\d+) took (\d+) \((\d+) bp each\)"
                     r"(?: hits (\d+) gun (\S+) shot (\d+) tid (\d+) tic (\d+))?")
-# energysplash 01: guns whose cone of fire is wider than 5 degrees splash 10% (DoomerfallEnergyCone); the rest 20%.
-WIDE = {"BFG9000", "RLPlasmaShotgunMkII"}
+# energysplash 01: guns whose full cone of fire is wider than 5 degrees splash 10% (DoomerfallEnergyCone); the rest 20%.
+# The list is read from the generated block, so the test follows tools/energy/derive_cone.py.
+_CONE = Path(__file__).resolve().parents[2] / "mods" / "doomerfall" / "src" / "zscript" / "DoomerfallEnergyCone.zs"
+WIDE = set(re.findall(r'"(\w+)"', re.search(r"GENERATED.*?END GENERATED", _CONE.read_text(encoding="utf-8"), re.S).group(0)))
+assert {"BFG9000", "RLLaserShotgun", "RLPlasmaShotgunMkII"} <= WIDE and not {"PlasmaRifle", "RLRailgun", "RLLaserRifle"} & WIDE, WIDE
 MULTI = {"BFG9000", "RLLaserShotgun", "RLPlasmaShotgunMkII"}  # several hits on the target per shot: merged
 HITSCAN = {"RLLaserRifle", "RLLaserShotgun", "RLRailgun"}
 SPEEDL = re.compile(r"energy: speed (\S+) x([\d.]+) ([\d.]+) -> ([\d.]+)")
@@ -233,9 +236,8 @@ def analyse(name, lines, checks, report):
                       from_target and all(int(s.group(4)) == 2 for s in from_target), [s.group(0) for s in from_target][:3])
             share = 1000 if c["gun"] in WIDE else 2000
             check(f"{tag}: every splash names its enemy and shot", c["splash"] and all(s.group(11) for s in c["splash"]), [s.group(0) for s in c["splash"]][:2])
-            # One splash per enemy, shot and tic of hits, splashed in the tic the hits landed (no held-back splash: the
-            # owner has not approved delaying splash). A BFG ball's impact and its rays 12 tics later are two hits apart in
-            # time, so the target gets two splashes per BFG shot (owner question).
+            # One splash per enemy, shot and tic of hits, splashed in the tic the hits landed. Owner (2026-12-01): "multi
+            # hits can all splash", so a BFG ball's impact and its rays 12 tics later each splash the target.
             keys = [(s.group(9), s.group(11), s.group(10), s.group(12)) for s in c["splash"]]
             check(f"{tag}: one splash per enemy per shot per tic of hits", len(keys) == len(set(keys)), sorted(keys))
             if c["gun"] == "BFG9000":
