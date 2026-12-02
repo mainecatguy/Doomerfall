@@ -1,4 +1,4 @@
-"""Builds the climbing test map (climbtest.wad) and harness (climbharness.pk3) into an output folder.
+"""Builds the climbing test map (climbtest.wad) and harnesses (climbharness.pk3, climbspeed.pk3) into an output folder.
 
 usage: python tools/climb/build_test.py <outdir>
 
@@ -141,6 +141,12 @@ def main():
         z.writestr('ZSCRIPT.txt', 'version "4.14"\n#include "zscript/harness.zs"\n')
         z.writestr('MAPINFO.txt', 'gameinfo { PlayerClasses = "ClimbTestPlayer" AddEventHandlers = "ClimbHarness" }\n')
         z.writestr('CVARINFO.txt', 'server int climbtest_part = 1;\n')
+    # Part 4 (speed.zs) keeps the game's own player class, so it can run with DRLA's player too.
+    with zipfile.ZipFile(os.path.join(outdir, 'climbspeed.pk3'), 'w') as z:
+        z.write(os.path.join(HERE, 'speed.zs'), 'zscript/speed.zs')
+        z.writestr('ZSCRIPT.txt', 'version "4.14"\n#include "zscript/speed.zs"\n')
+        z.writestr('MAPINFO.txt', 'gameinfo { AddEventHandlers = "ClimbSpeedHarness" }\n')
+        z.writestr('CVARINFO.txt', 'server int climbtest_part = 4;\n')
     print('wrote', outdir)
 
 

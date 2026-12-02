@@ -103,8 +103,9 @@ count while they last.
   that much again, so they range from 20% less to 20% more. Fists and melee weapons don't get it. You also reload and
   switch weapons faster: up to 40% faster at 100 (20% at 50). Agility does not let you dodge. Agility above 100
   counts as 100.
-- **Speed:** how fast you walk and run in Doom. 50 is normal speed; 0 is 25% slower and 100 is 25% faster. It does
-  not change how fast you climb or how high you jump. Speed above 100 counts as 100.
+- **Speed:** how fast you walk, run and climb in Doom. 50 is normal speed; 0 is 25% slower and 100 is 25% faster.
+  Climbing is a third of your walking or running speed (doubled by a Climbing effect). Speed does not change how high
+  you jump. Speed above 100 counts as 100.
 - **Endurance:** raises your maximum HP (see Health).
 - **Willpower:** changes the damage you take in combat and from the environment (monsters, your own explosions,
   harmful floors, crushers, falls): 20% less at 100, normal at 50, 20% more at 0. It is applied last, after armor and

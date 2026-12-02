@@ -142,12 +142,12 @@ class DoomerfallClimb : StaticEventHandler
 	}
 
 	// Doom's top ground speed for this run state, in units per tic: thrust / (1 - friction) on normal ground.
+	// TweakSpeeds applies every speed factor walking gets, the Speed attribute's among them (owner, 2026-11-27:
+	// gamedesign/decisions/20261127-speed-scales-climbing-owner.md), so climbing follows Speed as walking does.
 	double GroundSpeed(PlayerPawn mo, bool running)
 	{
 		double fm, sm;
 		[fm, sm] = mo.TweakSpeeds(gameinfo.normforwardmove[running ? 1 : 0] * 256, 0);
-		let attributes = mo.FindInventory("DoomerfallAttributeEffects"); // Speed does not change climbing (yet): owner to decide
-		if (attributes) fm /= attributes.GetSpeedFactor();
 		return fm * mo.Speed / 256 * Actor.ORIG_FRICTION_FACTOR / (1 - Actor.ORIG_FRICTION);
 	}
 
