@@ -8,6 +8,7 @@
 // look label shows the name (dd_look.cpp). Daggerfall's custom (mod) enchantments are not carried; the item maker's are
 // classic ones.
 
+using System;
 using System.Collections.Generic;
 using System.Text;
 using DaggerfallConnect.FallExe;
@@ -88,7 +89,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             if (gun == null || !gun.IsGun || weapon == null || !weapon.HasLegacyEnchantments)
                 return;
-            gun.SetCarriedMagic((DaggerfallEnchantment[])weapon.LegacyEnchantments.Clone());
+            // MAGIC.DEF items fill all ten slots, the unused ones with None; the gun keeps only the real ones.
+            gun.SetCarriedMagic(Array.FindAll(weapon.LegacyEnchantments, e => e.type != EnchantmentTypes.None));
             string pattern = weapon.shortName ?? "";
             if (pattern.Contains("%it") || (pattern.Length > 0 && pattern != weapon.ItemTemplate.name))
                 gun.NamePattern = pattern;
