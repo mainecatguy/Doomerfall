@@ -223,49 +223,52 @@ own Black*EX*        EX     lerp 8600 140 18000 250
 own White*EX*        EX     lerp 8600 140 18000 250
 # Black and White monsters that are not EX titans: section 8.3 points from measured damage per second
 # (monsterdps 01, work/notes/20261201-175000.md; tools/monsterdps/run_dps.py, 4 runs of up to 120 s against a
-# strafing player at 10 m, scale fitted to the approved stock points). WhitePE2 and WhiteVile keep the placeholder:
+# strafing player at 10 m, scale fitted to the approved stock points). A monster's projectile damage counts as at
+# least 10% of the sheet damage of the projectiles it fired (owner, 2026-12-01; monsterdps 02,
+# work/notes/20261202-010431.md). These values are written and checked by
+# `run_dps.py <uzdoom.exe> <workdir> --prices <this file> [--write]`. WhitePE2 and WhiteVile keep the placeholder:
 # their summoning and reviving cannot show in an empty arena. The scale lines below catch anything unmeasured.
-own BlackImp1         BlackWhite fixed 54.0
-own WhiteImp2         BlackWhite fixed 59.0
-own BlackZombie1      BlackWhite fixed 51.6
-own WhiteZombie1      BlackWhite fixed 49.3
-own BlackSG3          BlackWhite fixed 60.1
-own WhiteSG2          BlackWhite fixed 61.2
-own BlackCguy2        BlackWhite fixed 75.5
-own WhiteCguy2        BlackWhite fixed 80.8
-own BlackDemon3       BlackWhite fixed 35.3
-own WhiteDemon2       BlackWhite fixed 107.4
-own BlackSpectre2     BlackWhite fixed 20.2
+own BlackImp1         BlackWhite fixed 83.0
+own WhiteImp2         BlackWhite fixed 58.3
+own BlackZombie1      BlackWhite fixed 51.0
+own WhiteZombie1      BlackWhite fixed 51.1
+own BlackSG3          BlackWhite fixed 59.4
+own WhiteSG2          BlackWhite fixed 60.5
+own BlackCguy2        BlackWhite fixed 74.6
+own WhiteCguy2        BlackWhite fixed 104.9
+own BlackDemon3       BlackWhite fixed 34.9
+own WhiteDemon2       BlackWhite fixed 106.1
+own BlackSpectre2     BlackWhite fixed 60.2
 own Whitespectre2     BlackWhite fixed 46.5   # measured standing still (melee only)
-own BlackLSoul3       BlackWhite fixed 20.1
-own WhiteLSoul2       BlackWhite fixed 73.4
-own BlackCaco2        BlackWhite fixed 66.2
-own WhiteCaco2        BlackWhite fixed 76.8
-own BlackPE2          BlackWhite fixed 87.1
-own BlackHK2          BlackWhite fixed 71.2
-own WhiteHK3          BlackWhite fixed 61.2
-own BlackBaron2       BlackWhite fixed 83.5
-own WhiteBaron2       BlackWhite fixed 103.4
-own BlackRevenant3    BlackWhite fixed 67.5
-own Whiterevenant2    BlackWhite fixed 120.0
-own BlackSP2          BlackWhite fixed 128.5
-own WhiteSP11         BlackWhite fixed 75.8
-own BlackFatso2       BlackWhite fixed 71.6
-own WhiteFatso2       BlackWhite fixed 136.2
-own BlackVile         BlackWhite fixed 84.5
-own BlackCybie2       BlackWhite fixed 182.8
-own WhiteCybie2       BlackWhite fixed 254.7
-own Blackmind2        BlackWhite fixed 151.7
-own Whitemind2        BlackWhite fixed 157.4
+own BlackLSoul3       BlackWhite fixed 19.8
+own WhiteLSoul2       BlackWhite fixed 73.6
+own BlackCaco2        BlackWhite fixed 94.4
+own WhiteCaco2        BlackWhite fixed 75.8
+own BlackPE2          BlackWhite fixed 86.0
+own BlackHK2          BlackWhite fixed 70.4
+own WhiteHK3          BlackWhite fixed 60.4
+own BlackBaron2       BlackWhite fixed 82.5
+own WhiteBaron2       BlackWhite fixed 102.1
+own BlackRevenant3    BlackWhite fixed 66.7
+own Whiterevenant2    BlackWhite fixed 118.6
+own BlackSP2          BlackWhite fixed 126.9
+own WhiteSP11         BlackWhite fixed 74.9
+own BlackFatso2       BlackWhite fixed 70.8
+own WhiteFatso2       BlackWhite fixed 188.4
+own BlackVile         BlackWhite fixed 83.4
+own BlackCybie2       BlackWhite fixed 180.7
+own WhiteCybie2       BlackWhite fixed 251.7
+own Blackmind2        BlackWhite fixed 149.9
+own Whitemind2        BlackWhite fixed 200.6
 own Black*         BlackWhite scale 2
 own White*           BlackWhite scale 2
-# DRLA bosses: measured the same way (monsterdps 01).
-own RLBruiserBrother  DRLABoss fixed 39.8
-own RLAgonyElemental  DRLABoss fixed 62.4
-own RLSuperTechvile   DRLABoss fixed 67.0
-own RLFinalTechvile   DRLABoss fixed 201.9
-own RLTerminator      DRLABoss fixed 72.9
-own RLAbominant       DRLABoss fixed 119.0
+# DRLA bosses: measured and floored the same way (monsterdps 01 and 02).
+own RLBruiserBrother  DRLABoss fixed 39.3
+own RLAgonyElemental  DRLABoss fixed 62.9
+own RLSuperTechvile   DRLABoss fixed 66.2
+own RLFinalTechvile   DRLABoss fixed 199.5
+own RLTerminator      DRLABoss fixed 72.0
+own RLAbominant       DRLABoss fixed 117.6
 
 # ---------------------------------------------------------------------------------------------
 # Traits beyond each kind's defaults (added, not replaced). 'flies' and 'stealthy' are also

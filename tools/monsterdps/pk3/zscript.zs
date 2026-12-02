@@ -30,9 +30,13 @@ class DPSTestHandler : EventHandler
 	int dmg, hits, endTic;
 	// Projectiles (monsterdps 02): every missile spawned during a run (the test player never shoots). psheet sums
 	// their sheet damage (what each would deal on a direct hit); pdmg is what the player took from any of them,
-	// direct or splash. run_dps.py floors pdmg at 10% of psheet per monster (owner, 2026-12-01).
+	// direct or splash. run_dps.py floors pdmg at 10% of the sheet per monster (owner, 2026-12-01).
+	// A damage function would draw random numbers if evaluated during a run, shifting every later roll of the
+	// seeded game, so those shots are only counted per class (fcls/fn) and their mean is found after all runs.
 	int pdmg;
 	double psheet;
+	Array<String> fcls, allFunc;
+	Array<int> fn;
 	Array<String> shotCls;      // per monster, summed over its runs: projectile class, count, sheet, landed
 	Array<int> shotN, shotLanded;
 	Array<double> shotSheet;
@@ -101,7 +105,7 @@ class DPSTestHandler : EventHandler
 		mon.LastHeard = pmo;
 		if (mon.SeeState) mon.SetState(mon.SeeState);
 		dmg = 0; hits = 0; tic = 0; endTic = -1;
-		pdmg = 0; psheet = 0;
+		pdmg = 0; psheet = 0; fcls.Clear(); fn.Clear();
 		strafeDir = 1; strafeLeft = 0;
 		if (run == 0)
 		{
@@ -115,9 +119,11 @@ class DPSTestHandler : EventHandler
 	{
 		int t = endTic >= 0 ? endTic : tic;
 		double secs = t / 35.0;
-		Console.Printf("DPSTEST result cls=%s run=%d dmg=%d hits=%d tics=%d dps=%.2f capped=%d dist=%d monhp=%d pdmg=%d psheet=%.1f",
+		String fs = "-";
+		for (int i = 0; i < fcls.Size(); i++) fs = (i ? fs .. "," : "") .. String.Format("%s:%d", fcls[i], fn[i]);
+		Console.Printf("DPSTEST result cls=%s run=%d dmg=%d hits=%d tics=%d dps=%.2f capped=%d dist=%d monhp=%d pdmg=%d psheet=%.1f fshots=%s",
 			classes[idx], run, dmg, hits, t, secs > 0 ? dmg / secs : 0, endTic < 0 ? 1 : 0, mon ? int(mon.Distance2D(Pawn())) : -1,
-			mon ? mon.health : -1, pdmg, psheet);
+			mon ? mon.health : -1, pdmg, psheet, fs);
 		run++;
 		if (run >= runs)
 		{
@@ -152,23 +158,41 @@ class DPSTestHandler : EventHandler
 	}
 
 	// Sheet damage of one projectile: its listed damage on a direct hit. Plain `Damage N` rolls N x 1d8 (N x 1d4
-	// with STRIFEDAMAGE), so the mean is used and no random number is drawn. A damage function is evaluated once.
-	// Splash (A_Explode) is not on the sheet; it still counts as landed.
-	static double SheetDamage(Actor a)
-	{
-		if (a.Damage >= 0) return a.Damage * (a.bSTRIFEDAMAGE ? 2.5 : 4.5);
-		return a.GetMissileDamage(0, 1);
-	}
-
+	// with STRIFEDAMAGE), so the mean is used and no random number is drawn. Splash (A_Explode) is not on the sheet;
+	// it still counts as landed. A damage function (Damage < 0 here) is averaged later, in FuncSheets.
 	override void WorldThingSpawned(WorldEvent e)
 	{
 		let a = e.Thing;
 		if (phase != 1 || !a || !a.bMISSILE || a.player) return;
-		double s = SheetDamage(a);
-		psheet += s;
-		int i = ShotIndex(a.GetClassName());
+		String cn = a.GetClassName();
+		int i = ShotIndex(cn);
 		shotN[i]++;
-		shotSheet[i] += s;
+		if (a.Damage >= 0)
+		{
+			double s = a.Damage * (a.bSTRIFEDAMAGE ? 2.5 : 4.5);
+			psheet += s;
+			shotSheet[i] += s;
+			return;
+		}
+		int f = fcls.Find(cn);
+		if (f == fcls.Size()) { fcls.Push(cn); fn.Push(0); }
+		fn[f]++;
+		if (allFunc.Find(cn) == allFunc.Size()) allFunc.Push(cn);
+	}
+
+	// After all runs: the mean of each damage function seen, over 200 evaluations of one spawned copy.
+	void FuncSheets()
+	{
+		for (int i = 0; i < allFunc.Size(); i++)
+		{
+			Class<Actor> cls = allFunc[i];
+			let a = cls ? Actor.Spawn(cls, (-4000, -4000, 512)) : null;
+			if (!a) { Console.Printf("DPSTEST sheet proj=%s mean=0 n=0", allFunc[i]); continue; }
+			double sum = 0;
+			for (int k = 0; k < 200; k++) sum += a.GetMissileDamage(0, 1);
+			Console.Printf("DPSTEST sheet proj=%s mean=%.3f n=200", allFunc[i], sum / 200);
+			a.Destroy();
+		}
 	}
 
 	override void WorldTick()
@@ -179,6 +203,7 @@ class DPSTestHandler : EventHandler
 			if (idx >= classes.Size())
 			{
 				Cleanup();
+				FuncSheets();
 				Console.Printf("DPSTEST done realms=%d", MSTime() - startMs);
 				phase = 2;
 				return;

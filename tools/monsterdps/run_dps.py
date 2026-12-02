@@ -146,15 +146,35 @@ KEEP = {'WhitePE2': 'summons', 'WhiteVile': 'revives'}
 # Melee-only monsters land nothing on a strafer, so they are priced from a stand-still pass, scaled on stock melee.
 STAND_FIT = ['Demon', 'Spectre', 'LostSoul']
 STAND_TARGETS = ['Whitespectre2']
+# The stand-still pass runs the whole melee list, in this order, as monsterdps 01 did: the seeded game's rolls
+# depend on what ran before, so the same list keeps the same measurement.
+MELEE = ['Demon', 'Spectre', 'LostSoul', 'BlackDemon3', 'WhiteDemon2', 'BlackSpectre2', 'Whitespectre2', 'BlackLSoul3',
+         'WhiteLSoul2']
 PRICE = re.compile(r'^(own\s+(\S+)\s+\S+\s+fixed\s+)([0-9.]+)', re.M)
 
 
 def parse(lines):
+    """Result rows, with psheet completed by the damage-function shots (fshots, counted per class during the run)
+    at the class means the test found after all runs (`DPSTEST sheet`)."""
+    means = {}
+    for l in lines:
+        m = re.match(r'DPSTEST sheet proj=(\S+) mean=(\S+)', l)
+        if m:
+            means[m.group(1)] = float(m.group(2))
     rows = []
     for l in lines:
         m = re.match(r'DPSTEST result (.*)', l)
         if m:
-            rows.append(dict(kv.split('=', 1) for kv in m.group(1).split(' ')))
+            d = dict(kv.split('=', 1) for kv in m.group(1).split(' '))
+            fsheet = 0.0
+            for part in d.pop('fshots').split(','):
+                if part != '-':
+                    cls, n = part.rsplit(':', 1)
+                    if cls not in means:
+                        raise SystemExit(f'no DPSTEST sheet line for damage-function projectile {cls}')
+                    fsheet += int(n) * means[cls]
+            d['psheet'] = f'{float(d["psheet"]) + fsheet:.1f}'
+            rows.append(d)
     return rows
 
 
@@ -201,7 +221,8 @@ def measure(a, files, names, stand, tag):
         w.writeheader()
         w.writerows(rows)
     with open(os.path.join(work, 'shots.txt'), 'w', encoding='utf-8') as f:
-        f.write('\n'.join(l for l in lines if l.startswith('DPSTEST shots')))
+        # Per-class sheet is 0 for damage-function classes; their means are the `DPSTEST sheet` lines at the end.
+        f.write('\n'.join(l for l in lines if l.startswith('DPSTEST shots') or l.startswith('DPSTEST sheet')))
     done = any(l.startswith('DPSTEST done') for l in lines)
     measured = len(set(r['cls'] for r in rows))
     print(f'{tag}: wall {wall:.1f} s, timescale {a.timescale}, {measured}/{len(names)} monsters measured, done {done}')
@@ -266,15 +287,14 @@ def main():
     stock = {n for n, _, _ in STOCK}
     stand_pass = []
     if a.set == 'melee':
-        names = ['Demon', 'Spectre', 'LostSoul', 'BlackDemon3', 'WhiteDemon2', 'BlackSpectre2', 'Whitespectre2',
-                 'BlackLSoul3', 'WhiteLSoul2']
+        names = MELEE
     elif a.set == 'calib':
         names = [n for n, _, _ in STOCK]
     elif a.set == 'targets':
         names = [n for n, _, _ in TARGETS]
     elif a.set == 'all':
         names = [n for n, _, _ in STOCK + TARGETS]
-        stand_pass = STAND_FIT + STAND_TARGETS
+        stand_pass = MELEE
     else:
         names = a.set.split(',')
     pk3 = os.path.join(a.work, 'monsterdps.pk3')
