@@ -323,6 +323,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // The item a square uses now, or null. A consumable that ran out takes the next item of the same kind.
         internal DaggerfallUnityItem Resolve(Square sq)
         {
+            DaggerfallUnityItem item = Peek(sq);
+            if (item != null) sq.uid = item.UID;
+            return item;
+        }
+
+        // The same item Resolve would use, without moving the square onto it (the HUD's hotkey row only looks).
+        internal DaggerfallUnityItem Peek(Square sq)
+        {
             if (sq == null || sq.kind == 'f') return null;
             ItemCollection items = GameManager.Instance.PlayerEntity.Items;
             DaggerfallUnityItem item = items.GetItem(sq.uid);
@@ -331,10 +339,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 DaggerfallUnityItem other = items.GetItem(i);
                 if (IdentityOf(other) == sq.identity)
-                {
-                    sq.uid = other.UID;
                     return other;
-                }
             }
             return null;
         }

@@ -8,6 +8,7 @@
 //   use     5 twice: the potions are used up and slot 5 goes blank
 //   remove  key 6's cuirass is removed
 //   fist    1 (the fist in hand)
+//   keep uid a new potion of key 5's kind: the row shows it, but key 5's square keeps its old UID (PASS/FAIL)
 //   done    3, 3 again: the combat shotgun in hand, so a save made after this (hotkeys.py saveload) holds it
 
 using System;
@@ -107,6 +108,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             hotkeys.Press(1, Dfb.HOTKEY_PLAIN);
             Log("press 1");
             yield return new WaitForSecondsRealtime(4f);
+
+            // The row only looks: key 5's emptied square keeps its item's UID after the row has published with a
+            // replacement potion in the inventory (only a press or the hotkey menu moves the square onto it).
+            ulong before = hotkeys.table[5, 0] != null ? hotkeys.table[5, 0].uid : 0;
+            DaggerfallUnityItem replacement = ItemBuilder.CreatePotion(potions.PotionRecipeKey, 1);
+            player.Items.AddItem(replacement);
+            yield return new WaitForSecondsRealtime(1f);
+            ulong after = hotkeys.table[5, 0] != null ? hotkeys.table[5, 0].uid : 0;
+            Log(string.Format("keep uid {0}: key 5 square uid {1} before, {2} after the row saw replacement {3}",
+                before != 0 && after == before && replacement.UID != before ? "PASS" : "FAIL", before, after, replacement.UID));
             hotkeys.Press(3, Dfb.HOTKEY_PLAIN);
             yield return new WaitForSecondsRealtime(1.2f);
             hotkeys.Press(3, Dfb.HOTKEY_PLAIN);

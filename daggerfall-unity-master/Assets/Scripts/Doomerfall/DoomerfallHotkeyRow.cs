@@ -47,7 +47,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 {
                     DoomerfallHotkeys.Square sq = hotkeys.table[k, q];
                     if (sq == null) continue;
-                    DaggerfallUnityItem item = sq.kind == 'f' ? null : hotkeys.Resolve(sq);
+                    DaggerfallUnityItem item = sq.kind == 'f' ? null : hotkeys.Peek(sq); // Only looks: never rebinds a square
                     if (sq.kind != 'f' && item == null) continue; // None left: skipped, as a press skips it.
                     key.Append(k).Append('.').Append(q).Append(Hand(hotkeys, k, q) ? "*" : "").Append(':').Append(item != null ? item.UID : 0).Append(' ');
                 }
@@ -63,7 +63,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 {
                     DoomerfallHotkeys.Square sq = hotkeys.table[k, q];
                     if (sq == null) continue;
-                    DaggerfallUnityItem item = sq.kind == 'f' ? null : hotkeys.Resolve(sq);
+                    DaggerfallUnityItem item = sq.kind == 'f' ? null : hotkeys.Peek(sq);
                     if (sq.kind != 'f' && item == null) continue;
                     if (item != null) used.Add(item.UID);
                     if (Add(ref at, k, q, sq.kind == 'f', Hand(hotkeys, k, q), item))
