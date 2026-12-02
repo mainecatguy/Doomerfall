@@ -94,7 +94,22 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             hotkeys.Press(4, Dfb.HOTKEY_PLAIN);
             Log("press 4");
 
-            yield return new WaitForSecondsRealtime(5f);
+            // Another item assigned over the held rifle's square (key 4, first): the rifle stays in hand, so that square
+            // must lose the in-hand mark; putting the rifle back brings it back.
+            yield return new WaitForSecondsRealtime(3f);
+            DaggerfallUnityItem other = ItemBuilder.CreateArmor(Genders.Male, Races.Breton, Armor.Gauntlets, ArmorMaterialTypes.Iron); // Does not stack
+            player.Items.AddItem(other);
+            hotkeys.Assign(4, 0, other);
+            yield return new WaitForSecondsRealtime(1f);
+            string over = DoomerfallHotkeyRow.LastPublished ?? "";
+            bool unmarked = over.Contains(" 4.0:" + other.UID + " ") && !over.Contains("4.0*");
+            hotkeys.Assign(4, 0, rifle);
+            yield return new WaitForSecondsRealtime(1f);
+            bool marked = (DoomerfallHotkeyRow.LastPublished ?? "").Contains(" 4.0*:" + rifle.UID + " ");
+            Log(string.Format("assign over hand {0}: over \"{1}\", back \"{2}\"", unmarked && marked ? "PASS" : "FAIL", over, DoomerfallHotkeyRow.LastPublished));
+            player.Items.RemoveItem(other);
+
+            yield return new WaitForSecondsRealtime(2f);
             hotkeys.Press(5, Dfb.HOTKEY_PLAIN);
             yield return new WaitForSecondsRealtime(0.5f);
             hotkeys.Press(5, Dfb.HOTKEY_PLAIN);

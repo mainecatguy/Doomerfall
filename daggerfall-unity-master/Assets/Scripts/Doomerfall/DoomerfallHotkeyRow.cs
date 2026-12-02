@@ -22,6 +22,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         readonly Dictionary<ulong, Color32[]> pictures = new Dictionary<ulong, Color32[]>(); // By item UID, at its sent size
         readonly Dictionary<ulong, Vector2Int> sizes = new Dictionary<ulong, Vector2Int>();
         string published;
+        internal static string LastPublished { get; private set; } // The newest signature written, for the logs and DoomerfallHotkeyRowTest
         uint publishedPress;
         float nextCheck;
 
@@ -49,7 +50,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     if (sq == null) continue;
                     DaggerfallUnityItem item = sq.kind == 'f' ? null : hotkeys.Peek(sq); // Only looks: never rebinds a square
                     if (sq.kind != 'f' && item == null) continue; // None left: skipped, as a press skips it.
-                    key.Append(k).Append('.').Append(q).Append(Hand(hotkeys, k, q) ? "*" : "").Append(':').Append(item != null ? item.UID : 0).Append(' ');
+                    key.Append(k).Append('.').Append(q).Append(Hand(hotkeys, k, q, item) ? "*" : "").Append(':').Append(item != null ? item.UID : 0).Append(' ');
                 }
             string now = key.ToString();
             if (now == published)
@@ -66,7 +67,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     DaggerfallUnityItem item = sq.kind == 'f' ? null : hotkeys.Peek(sq);
                     if (sq.kind != 'f' && item == null) continue;
                     if (item != null) used.Add(item.UID);
-                    if (Add(ref at, k, q, sq.kind == 'f', Hand(hotkeys, k, q), item))
+                    if (Add(ref at, k, q, sq.kind == 'f', Hand(hotkeys, k, q, item), item))
                         count++;
                 }
             Put(0, Dfb.HOTKEY_ROW_FORMAT_VERSION);
@@ -78,12 +79,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (DfbNative.dfb_bulk_write(bridge.Session, Dfb.HOTKEY_ROW_SLOT, buffer, (uint)at, out version) != Dfb.OK)
                 return; // Retried next frame.
             published = now;
+            LastPublished = now;
             publishedPress = hotkeys.PressSerial;
             Forget(used);
             bridge.LogLine(string.Format("hotkey row: published v{0}, {1} entr(ies), {2} bytes: {3}", version, count, at, now));
         }
 
-        static bool Hand(DoomerfallHotkeys hotkeys, int k, int q) { return hotkeys.ActiveKey == k && hotkeys.ActiveSquare == q; }
+        // The square the item in hand came from, and it still holds that item: the fist, or the gun Doom holds.
+        static bool Hand(DoomerfallHotkeys hotkeys, int k, int q, DaggerfallUnityItem item)
+        {
+            if (hotkeys.ActiveKey != k || hotkeys.ActiveSquare != q) return false;
+            return hotkeys.table[k, q].kind == 'f' || (item != null && item == hotkeys.ActiveGun);
+        }
 
         bool Add(ref int at, int k, int q, bool fist, bool hand, DaggerfallUnityItem item)
         {
