@@ -27,6 +27,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         internal static void Attach(GameObject host, DoomerfallHotkeys keys, string[] args)
         {
+            DoomerfallGunEnchantAttrTest.Attach(host, keys, args); // -dfgunenchattrtest
             int at = Array.IndexOf(args, "-dfgunenchanttest");
             if (at < 0 || at + 1 >= args.Length)
                 return;
