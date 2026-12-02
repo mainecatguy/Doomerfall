@@ -17,8 +17,9 @@
 // and can see them it sends DFB_KIND_ENEMY_ALERT, and the death of a monster that was hunting the player lowers the
 // alert, as EnemyDeath does. Daggerfall's own rules (raised, lowered, eight hours to fade) are unchanged.
 //
-// Outside a dungeon there is no mook system yet, so DoomerfallHiddenWorld keeps Daggerfall's spawns suppressed there
-// (RelaysHere). A roll that still arrives from outside is logged and dropped.
+// Outdoors (a town street or the wilderness) DoomerfallHiddenWorld keeps Daggerfall's own spawn loop suppressed
+// (RelaysHere); DoomerfallOutdoorPacks runs Daggerfall's rolls itself and each outdoor roll is handed to it here. A roll
+// that arrives from anywhere else (a building) is logged and dropped.
 
 using System;
 using DaggerfallWorkshop.Utility;
@@ -39,6 +40,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         DoomerfallBridge bridge;
         DoomerfallPositionSync sync;
         DoomerfallMonsters monsters;
+        DoomerfallOutdoorPacks outdoor;
         static DoomerfallBridge log;
 
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync, DoomerfallMonsters monsterList)
@@ -46,6 +48,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             bridge = owner;
             sync = positionSync;
             monsters = monsterList;
+            outdoor = GetComponent<DoomerfallOutdoorPacks>();
             log = owner;
             Rolled = OnRolled;
         }
@@ -87,12 +90,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         void OnRolled(bool lineOfSightCheck, float minDistance, uint minute)
         {
             GameManager game = GameManager.Instance;
+            if (outdoor && !game.PlayerEnterExit.IsPlayerInside)
+            {
+                outdoor.OnRolled(lineOfSightCheck, minDistance, minute);
+                return;
+            }
             DfbUzState peer;
             bridge.ReadPeerState(out peer);
             Transform space = peer.worldContext == Dfb.WORLD_DUNGEON ? sync.ItemSpace(ref peer) : null;
             if (!space || !game.PlayerEnterExit.IsPlayerInsideDungeon || game.PlayerGPS.CurrentLocation.MapTableData.MapId != peer.spaceTarget)
             {
-                bridge.LogLine(string.Format("encounters: rolled at minute {0} in context {1}, not relayed (only dungeons are)", minute, peer.worldContext));
+                bridge.LogLine(string.Format("encounters: rolled at minute {0} in context {1}, not relayed (only dungeons and outdoors are)", minute, peer.worldContext));
                 return;
             }
             int map = peer.spaceTarget;

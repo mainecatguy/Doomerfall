@@ -12,7 +12,10 @@
 // (CreateFoe calls AmbushPlaced) becomes a quest placement too: its Daggerfall copy is made inert, and an ambush record
 // in this ledger keeps where it stands, so the pack is there again on re-entry and after a load until its leader dies.
 // Every quest pack is added on top of the place's seeded army with its own ids (gamedesign.md, Handling multiple
-// enemies). There is no outdoor pack system yet, so an outdoor ambush is one Imp near the player, the counted leader.
+// enemies). Outdoors (a town street or the wilderness) there is no seeded army: a 'create foe' ambush and a random
+// encounter (DoomerfallOutdoorPacks) are each one outdoor ambush record with the place's facts, and Doom is asked once
+// to plan and spawn its pack near the player. A random outdoor pack is forgotten once the player goes inside or more
+// than a map pixel away, and Doom is then told it is gone (product owner's temporary rule).
 // Doom also reports a quest leader's first damage, and is told when the quest removes a foe.
 
 using System;
@@ -64,6 +67,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             public bool interior;
             public float x, y, z;        // Doom units within the space, z up
             public bool outdoor;         // in a town street or the wilderness: Doom keeps it near the player
+            // Outdoors only: the facts Doom plans the pack with (DoomerfallOutdoorPacks.Place).
+            public int genome, locationId, region, areaLevel, pixelX, pixelY;
+            public string place, placeName, regionName;
+            // A random encounter (no quest): the enemy Daggerfall chose, whether its leader died, and whether the
+            // player has left it (Doom is told it is gone, then the record goes).
+            public bool random, leaderDead, left;
+            public int enemy = -1;
         }
 
         /// <summary>A random encounter's pack in a dungeon: its leader's id, where it stands (Doom units in the dungeon's
@@ -237,6 +247,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             RecordAmbushes();
             DfbUzState peer;
             bridge.ReadPeerState(out peer);
+            MarkLeftPacks();
             if (peer.worldContext == Dfb.WORLD_EXTERIOR)
                 SendOutdoor();
             if (peer.worldContext != Dfb.WORLD_DUNGEON && peer.worldContext != Dfb.WORLD_INTERIOR)
@@ -503,13 +514,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 ulong hash = AmbushHash(FoeHash(p.quest.UID, p.foe.Name), (int)(ledger.nextAmbush++ & 0x7FFFFFFF), 0);
                 string key = Key(MakeId(hash, 0));
                 Vector3 local = outdoor ? Vector3.zero : space.InverseTransformPoint(p.copy.transform.position);
-                QuestAmbush a = new QuestAmbush
-                {
-                    questUid = p.quest.UID, foe = p.foe.Name, wave = p.wave, member = p.member,
-                    mapId = GameManager.Instance.PlayerGPS.CurrentLocation.MapTableData.MapId,
-                    building = interior ? enter.BuildingDiscoveryData.buildingKey : 0, interior = interior,
-                    x = local.x * units, y = local.z * units, z = local.y * units, outdoor = outdoor,
-                };
+                QuestAmbush a = outdoor ? DoomerfallOutdoorPacks.Place() : new QuestAmbush();
+                a.questUid = p.quest.UID;
+                a.foe = p.foe.Name;
+                a.wave = p.wave;
+                a.member = p.member;
+                a.mapId = GameManager.Instance.PlayerGPS.CurrentLocation.MapTableData.MapId;
+                a.building = interior ? enter.BuildingDiscoveryData.buildingKey : 0;
+                a.interior = interior;
+                a.x = local.x * units;
+                a.y = local.z * units;
+                a.z = local.y * units;
+                a.outdoor = outdoor;
                 ledger.questAmbushes[key] = a;
                 ambushCopies[key] = p.copy;
                 if (outdoor)
@@ -522,30 +538,114 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             pendingAmbushes.Clear();
         }
 
-        // Doom is asked once for each outdoor ambush's Imp. It is told to remove one whose foe the quest removed, or whose
-        // quest has ended.
-        void SendOutdoor()
+        // A random outdoor encounter's id: the place's genome and the game minute, so the same roll is the same pack.
+        internal static ulong OutdoorSeed(int genome, uint minute)
         {
+            return FoeMemberHash(Mix(Mix(14695981039346656037UL, 0x52000000L + genome), minute), 0);
+        }
+
+        /// <summary>Adds a random outdoor encounter Daggerfall rolled. False when the same roll is already recorded.</summary>
+        internal bool AddOutdoorEncounter(QuestAmbush place, MobileTypes enemy, ulong seed, uint minute)
+        {
+            string key = Key(MakeId(seed, 0));
+            if (ledger.questAmbushes.ContainsKey(key))
+                return false;
+            place.random = true;
+            place.outdoor = true;
+            place.enemy = (int)enemy;
+            place.foe = enemy.ToString();
+            ledger.questAmbushes[key] = place;
+            outdoorNew.Add(Convert.ToUInt64(key, 16));
+            bridge.LogLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "encounters: outdoor {0} {1} minute {2} in {3} '{4}' region {5} '{6}' pixel {7},{8} area level {9} genome {10}",
+                key, enemy, minute, place.place, place.placeName, place.region, place.regionName, place.pixelX, place.pixelY, place.areaLevel, place.genome));
+            return true;
+        }
+
+        // A random outdoor pack is left behind when the player goes inside or more than one map pixel away from where it
+        // was rolled (the product owner's temporary rule: they are not kept once the player leaves that area).
+        void MarkLeftPacks()
+        {
+            bool inside = GameManager.Instance.PlayerEnterExit.IsPlayerInside;
+            DFPosition pixel = GameManager.Instance.PlayerGPS.CurrentMapPixel;
             foreach (KeyValuePair<string, QuestAmbush> entry in ledger.questAmbushes)
             {
-                if (!entry.Value.outdoor || ledger.deaths.ContainsKey(entry.Key))
+                QuestAmbush a = entry.Value;
+                if (!a.random || a.left || (!inside && Math.Abs(pixel.X - a.pixelX) <= 1 && Math.Abs(pixel.Y - a.pixelY) <= 1))
+                    continue;
+                a.left = true;
+                bridge.LogLine(string.Format("encounters: outdoor {0} left behind ({1})", entry.Key, inside ? "went inside" : "moved away"));
+            }
+        }
+
+        // Doom is asked once for each outdoor ambush's pack, after the place's facts. It is told to remove a quest pack
+        // whose foe the quest removed or whose quest has ended, and a random pack the player has left behind.
+        void SendOutdoor()
+        {
+            List<string> forget = null;
+            foreach (KeyValuePair<string, QuestAmbush> entry in ledger.questAmbushes)
+            {
+                QuestAmbush a = entry.Value;
+                if (!a.outdoor || ledger.deaths.ContainsKey(entry.Key))
                     continue;
                 ulong id = Convert.ToUInt64(entry.Key, 16);
-                Quest quest = QuestMachine.Instance.GetQuest(entry.Value.questUid);
-                Foe foe = AmbushFoe(entry.Value);
-                bool over = foe == null || Gone(foe) || quest.QuestComplete;
+                Foe foe = a.random ? null : AmbushFoe(a);
+                bool over = a.random ? a.left : foe == null || Gone(foe) || QuestMachine.Instance.GetQuest(a.questUid).QuestComplete;
                 if (over ? !outdoorGone.Add(id) : !outdoorNew.Contains(id))
                     continue;
-                if (!over)
+                if (!over && foe != null)
                     listed[id] = foe;
+                if (!over)
+                    SendOutdoorFacts(a);
                 DfbEvent e = default(DfbEvent);
                 e.kind = Dfb.KIND_OUTDOOR_FOE;
                 e.tic = (uint)Time.frameCount;
-                e.monster = new DfbMonster { id = id, state = over ? Dfb.MONSTER_GONE : Dfb.MONSTER_PLACE };
+                e.monster = new DfbMonster
+                {
+                    id = id,
+                    state = over ? Dfb.MONSTER_GONE : a.random ? Dfb.MONSTER_AMBUSH : Dfb.MONSTER_PLACE,
+                    enemyType = a.random ? a.enemy : foe != null ? (int)foe.FoeType : -1,
+                };
                 bridge.Send(ref e);
-                bridge.LogLine(string.Format("monsters: outdoor ambush {0} {1}", entry.Key, over ? "gone" : "asked for"));
+                bridge.LogLine(string.Format("monsters: outdoor {0} {1} {2} ({3})", a.random ? "encounter" : "ambush", entry.Key, over ? "gone" : "asked for", a.foe));
+                if (over && a.random)
+                    (forget = forget ?? new List<string>()).Add(entry.Key);
             }
             outdoorNew.Clear();
+            if (forget != null)
+                foreach (string key in forget)
+                {
+                    ledger.questAmbushes.Remove(key);
+                    outdoorGone.Remove(Convert.ToUInt64(key, 16));
+                }
+        }
+
+        // The outdoor facts go as an encounter area with generation 0, which no monster list uses.
+        void SendOutdoorFacts(QuestAmbush a)
+        {
+            DfbEvent facts = default(DfbEvent);
+            facts.kind = Dfb.KIND_ENCOUNTER_AREA;
+            facts.tic = (uint)Time.frameCount;
+            facts.encounterArea = new DfbEncounterArea
+            {
+                generation = 0,
+                mapId = a.mapId,
+                dungeonIndex = a.genome,
+                locationId = a.locationId,
+                regionIndex = a.region,
+                worldX = a.pixelX + 0.5f,
+                worldY = a.pixelY + 0.5f,
+                dungeonType = -1,
+                areaLevel = Math.Max(1, a.areaLevel),
+                seedOffset = 0,
+            };
+            bridge.Send(ref facts);
+            uint saved = generation;
+            generation = 0;
+            SendText(Dfb.ENCOUNTER_LOCATION_NAME, a.placeName ?? string.Empty);
+            SendText(Dfb.ENCOUNTER_REGION_NAME, a.regionName ?? string.Empty);
+            SendText(Dfb.ENCOUNTER_DUNGEON_TYPE, a.place ?? "Wilderness");
+            generation = saved;
         }
 
         // Removed by the quest ('remove foe'), or calmed ('restrain foe', a stand-in: the pack vanishes with no kill and
@@ -708,6 +808,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 bridge.LogLine("monsters: repeat death ignored " + key);
                 return;
             }
+            // A random outdoor pack's dead are not kept: the pack is forgotten once the player leaves it. Its leader
+            // drops nothing from Daggerfall's tables yet, as outdoor piles cannot be shown in Doom.
+            QuestAmbush pack;
+            if (ledger.questAmbushes.TryGetValue(Key(MakeId(id >> (int)Dfb.MONSTER_MEMBER_BITS, 0)), out pack) && pack.random)
+            {
+                pack.leaderDead |= IsLeader(id);
+                bridge.LogLine(string.Format("monsters: death {0}, outdoor encounter {1} {2}", key, pack.foe, IsLeader(id) ? "leader" : "follower " + (id & MemberMask)));
+                return;
+            }
             bool interior = context == Dfb.WORLD_INTERIOR;
             if (interior && !placeInterior)
                 bridge.LogLine("monsters: death " + key + " in a building Daggerfall has not listed yet; kept under map " + placeMap);
@@ -843,9 +952,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (!ledger.deaths.TryGetValue(ambush.id, out leader) || !leader.rolled)
                     saved.ambushes.Add(ambush);
             }
-            // A quest ambush whose quest is over can never be listed again.
+            // A quest ambush whose quest is over can never be listed again. A random outdoor pack stays until it is left.
             foreach (KeyValuePair<string, QuestAmbush> entry in ledger.questAmbushes)
-                if (QuestMachine.Instance.GetQuest(entry.Value.questUid) != null)
+                if (entry.Value.random || QuestMachine.Instance.GetQuest(entry.Value.questUid) != null)
                     saved.questAmbushes[entry.Key] = entry.Value;
             File.WriteAllText(Path.Combine(folder, LedgerFile), SaveLoadManager.Serialize(typeof(LedgerData), saved, false), new UTF8Encoding(false));
             bridge.LogLine(string.Format("monsters: ledger written with {0} deaths, {1} ambushes, {2} quest ambushes, {3} followers left to the location record", saved.deaths.Count, saved.ambushes.Count, saved.questAmbushes.Count, left));
@@ -872,7 +981,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (ledger.questAmbushes == null)
                 ledger.questAmbushes = new Dictionary<string, QuestAmbush>();
             listed.Clear();
-            outdoorNew.Clear();     // a loaded Imp is in Doom's own save
+            outdoorNew.Clear();     // a loaded outdoor pack is in Doom's own save
             outdoorGone.Clear();
             ambushCopies.Clear();   // Daggerfall's own load rebuilt its copies; they stay frozen by the bridge's DisableAI
             pendingAmbushes.Clear();

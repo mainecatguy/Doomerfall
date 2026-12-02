@@ -240,7 +240,7 @@ extern "C" {
 #define DFB_KIND_MONSTER           52  /* DF to UZ; one quest foe to place, or one dead id; payload: dfb_monster */
 #define DFB_KIND_MONSTERS_END      53  /* DF to UZ; the list is complete; payload: dfb_world_items */
 #define DFB_KIND_MONSTER_HURT      59  /* UZ to DF; a quest leader was first damaged; payload: dfb_monster_death */
-#define DFB_KIND_OUTDOOR_FOE       58  /* DF to UZ; one outdoor quest ambush: Doom spawns it once near the player, or removes it (DFB_MONSTER_GONE); payload: dfb_monster, generation and position unused */
+#define DFB_KIND_OUTDOOR_FOE       58  /* DF to UZ; one outdoor pack (a quest ambush, DFB_MONSTER_PLACE, or a random encounter, DFB_MONSTER_AMBUSH): Doom plans and spawns it once near the player from the outdoor facts sent just before it (DFB_KIND_ENCOUNTER_AREA and _TEXT with generation 0), or removes it (DFB_MONSTER_GONE); payload: dfb_monster, generation and position unused */
 #define DFB_KIND_MONSTERS_REQUEST  54  /* UZ to DF; send the current list again; payload: dfb_world_items */
 /* Encounters: the area facts the encounter planner needs, sent inside each monster list (between BEGIN and END).
    Each Daggerfall enemy is one encounter whose leader is member 0; only the leader's death counts for drops and quests. */
@@ -295,7 +295,7 @@ extern "C" {
 #define DFB_MONSTER_MEMBER_BITS 12u
 #define DFB_MONSTER_PLACE  1u  /* a living quest foe's encounter; the id is its leader (member 0), standing at this position */
 #define DFB_MONSTER_DEAD   2u  /* Daggerfall has this id as dead */
-#define DFB_MONSTER_AMBUSH 3u  /* a living random encounter's pack (a rest ambush); the id is its leader (member 0), standing at this position */
+#define DFB_MONSTER_AMBUSH 3u  /* a living random encounter's pack (a rest ambush in a dungeon, or outdoors through DFB_KIND_OUTDOOR_FOE); the id is its leader (member 0) */
 #define DFB_MONSTER_GONE   4u  /* the quest removed this foe: its whole pack leaves, with no deaths */
 
 #define DFB_ITEM_TAKEN     0u  /* everything in the pile moved to the player */
