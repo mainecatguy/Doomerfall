@@ -11,7 +11,9 @@
      Plasma Shotgun Mk II.
    - (b) The BFG ball's direct impact gives no splash, only its rays do. This fixes only the BFG.
    - (c) Keep per-tic merging as built and reword the rule.
-2. **Where is the 5-degree line?** Built as spread to either side of the aim (DRLA's own number), wider than 5 degrees.
+2. **Answered (owner, 2026-12-01): the full cone.** "If the cone of fire on the weapon is greater than 5 degrees ... then
+   it gets 10%" means the whole cone's width: a gun 5 degrees to each side (10 in total) gets 10%, so do the Blasters,
+   the Laser Shotgun and the BFG10K. The build reads it as each side; change it. Was: **Where is the 5-degree line?** Built as spread to either side of the aim (DRLA's own number), wider than 5 degrees.
    Guns at exactly 5 degrees (Plasma Shotgun and its Heavy, Nuclear and shrapnel versions, Hell's Reign, Plasma Uzi)
    keep 20%. Should exactly 5 degrees also get 10%? Reading it as the full cone would also give 10% to every Blaster
    pistol, the Laser Shotgun and the BFG10K.

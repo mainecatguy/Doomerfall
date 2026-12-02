@@ -1,3 +1,4 @@
+> **2026-11-28:** owner kept the simple 10/20 ft version (7ec7b926); slam damage is untested and unbalanced, revisit after play-testing.
 > **Question 1 answered and the card is back in todo (2026-11-28); 2 and 3 still open.** Sent back (2026-11-28): waiting on owner choices. The work is built and tested (branch
 > agent/shotgunpush-20261128-023109, commit cc237730; tools/shotguns/shotguns_test.py DRLA run 329/329 pass; the stock
 > and no-bridge runs were not repeated after the last fixes). Card: work/queue/shotgunpush/done/01.opus.shotgun-knockback-by-true-fire-rate.md.

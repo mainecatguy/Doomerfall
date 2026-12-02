@@ -323,7 +323,7 @@ The note taker appends new questions from agent reports here (append only; one i
 - [20261128-084603-r2-questfoes, 20261128-084603-r3-questfoes] When a quest pack leader (a marker foe or a `create foe` ambush) is killed, should its living followers persist when the player leaves and returns, and if so should that go into this work or to the backlog as a follow-up?
   - Options: keep as is (followers vanish on return); make them persist, as a backlog follow-up; make them persist within this work
   - Context: Card 01.opus.quest-foe-packs. Daggerfall stops sending the pack once its leader is dead and Doom plans only packs whose leader is alive, so followers vanish on return (seen with B0C00Y13 ambushes; run b3: 4 followers alive on leaving, 0 on return). Dungeon quest foes already worked this way. Keeping them needs a Doom-side change to how such a pack is planned. Related to the 20261128-075856-r1-questfoes item on ambush packs staying until the leader dies.
-- [20261128-113244-r1-shoplevels] Indoor danger now uses the building's own quality level for every building type that has a quality, so quality-20 palaces land at levels 25-30 and guards and quest foes in a capital's palace will be very strong even in a low region. Is that intended, or should palaces (or temples and taverns) keep the place's level?
+- [20261128-113244-r1-shoplevels, 20261128-161359-r2-shoplevels] Indoor danger now uses the building's own quality level for every building type that has a quality, so quality-20 palaces land at levels 25-30 and guards and quest foes in a capital's palace will be very strong even in a low region. Is that intended, or should palaces (or temples and taverns) keep the place's level?
   - Options: keep as built (own quality level everywhere); palaces keep the place level; palaces, temples or taverns keep the place level
   - Context: Card 08.opus.interior-quality-danger-and-armor-split. Covers houses, guild halls, temples, taverns, banks, libraries and palaces, in towns and outside them.
   - Possibly answered by gamedesign/decisions/20261127-interior-danger-from-quality-owner.md (decisions.md line 161); see also 20261127-town-buildings-own-quality-owner.md
@@ -379,3 +379,64 @@ The note taker appends new questions from agent reports here (append only; one i
 - [20261128-154910-r2-skillperks, 20261128-154910-r3-skillperks] Rifles skill 50 bonus damage ('+100 and up to +100% damage over 2s, but not more than 500 over 2s'): one shot can hit several enemies (overpenetration, the Gauss rail, splash). Is the 500 limit per enemy, as built, or should all enemies hit by one shot share one 500?
   - Options: per enemy (as built); all enemies hit by one shot share one 500
   - Context: Card 10.opus.rifles-perks. As built, each enemy hit gets the full bonus for that shot, up to +500 each, so a shot through four enemies can add up to 2000 in total.
+- [20261128-161359-r3-shoplevels] CrashReport.zip (a 3 MB crash dump from a run with game data loaded) is committed in bb3497b9 on the shoplevels branch, and agents may not rewrite history. Will you, or should the manager, drop that commit before merging?
+  - Options: the owner drops it; the manager drops it (git rebase --onto 236860a7 bb3497b9 agent/shoplevels-20261128-161359)
+  - Context: Card 08.opus.interior-quality-danger-and-armor-split. bb3497b9 adds only that file and no later commit touches it. Older agent/shoplevels-* branches containing bb3497b9 still hold the file.
+- [20261128-163721-r2-wrongdungeon, 20261128-192600-r1-wrongdungeon] If Doom and Daggerfall ever disagree about where the player is, should saving also be blocked so a desynced state can never be written, or should something else happen?
+  - Options: keep saving allowed (as built); block saving while they disagree; reload the last autosave automatically; something else
+  - Context: Card 01.opus.doom-and-daggerfall-enter-same-dungeon.md. The new guard logs the mismatch and shows 'Error: the game lost track of where you are. Load an earlier save.'
+- [20261128-172921-r1-questsbasic, 20261128-172921-r2-questsbasic, 20261128-172921-r3-questsbasic] A quest item given to an ambush enemy (`give item ... to _foe_`) is lost when that enemy is the outdoor Imp, because no drop is rolled outdoors, and that quest would stick. Should Imp kills put the item straight into your inventory, or leave a pickup pile on the ground?
+  - Options: straight into inventory (simplest); pickup pile on the ground
+  - Context: Card 01.opus.quest-foes-work.md. Up to 14 scripts give an item to a created foe; only those whose ambush happens outdoors are affected.
+- [20261128-184418-r1-modpackuse] The Onyx Modpack only makes worn Doom armor indestructible, and Doom armor cannot be worn in Doomerfall yet, but shops and dungeon drops still hand it out. Should it be removed from shop and dungeon mod packs until armor can be worn, or left as it is?
+  - Options: remove until armor can be worn; leave as is
+  - Context: Card 01.opus.hotkey-mod-pack-applies-at-once.md. It appears as a rare 'weapon mod pack' worth 1,800 gold, so it can only be kept or sold; using it now says why and keeps it.
+- [20261128-172921-r2-questsbasic, 20261128-172921-r3-questsbasic] Outdoor quest Imps are spawned only once, so if one is lost (for example by fast travel) that quest enemy can never be killed and the quest may stick. Should a living outdoor quest Imp reappear near you, and if so when?
+  - Options: reappear after travel; after loading; after running far away; or no re-spawn (as built)
+  - Context: Card 01.opus.quest-foes-work.md. Re-spawning was removed, so each outdoor quest Imp is spawned once.
+- [20261128-172921-r3-questsbasic] Basic quests A: may this branch be accepted with two checks left to your play-testing (taking an offer from the real guild window, and the N0C00Y12 dungeon kill followed by walking back and using the quest giver)?
+  - Options: accept with those two as play-test items; none other given
+  - Context: Card 01.opus.quest-foes-work.md. Automated runs covered the parts separately but never as one real-game route. Tests start every quest directly and move its site to the player.
+- [20261128-203334-r1-maploot, 20261128-203334-r2-maploot] Dungeon loot parity: should "80% of DRLAX" be counted per room and per major hallway, as you described, or by floor area?
+  - Options: per room and major hallway; by floor area
+  - Context: Card 01.opus.drla-map-loot-rates-report.md. By room and hallway a typical dungeon gets about 12 guns, about 60% of DRLAX's density per floor area; by area it gets about 15 to 16. See point 4 of work/notes/20261128-maploot-report.md.
+- [20261128-203334-r1-maploot, 20261128-203334-r3-maploot] Dungeon loot parity: which kinds of loot should the implementation card include, and should supply crates be built as breakable containers or should their share of guns and packs just lie on the floor?
+  - Options: guns and weapon mod packs at the table's rates, plus either today's health and ammo counts, optionally with some medikits and ammo boxes (round 1), or today's room pickups with added medikits and hallway ammo (round 3); crates as breakable containers, or their share on the floor
+  - Context: Card 01.opus.drla-map-loot-rates-report.md. Crates hold about a third of the guns. Round 3 figures: a typical dungeon today has 16 health items, 160 healing points and 43 ammo equivalents, against targets of 26, 405 and 75.
+- [20261128-203334-r1-maploot, 20261128-203334-r2-maploot] Dungeon loot parity: today's powerup and gizmo kit rates differ from DRLAX. Do you want to change either of these earlier choices, or keep them?
+  - Options: change either; keep them
+  - Context: Card 01.opus.drla-map-loot-rates-report.md. Powerups are 2% of pickup spots (0.021 per room) against a parity target of 0.077 (round 1) or 0.078 (round 2). Gizmo kits are 0.036 per room against DRLAX's roughly 0.010 (round 2 says over a campaign).
+- [20261201-165051-r1-skillsnow] Levels now wait for rest, but buying a skill point in the Skills menu (DoomerfallSkillXp.Buy, from before this goal) still checks for a level-up and opens the character sheet at once, so a fight-earned level is also granted on the next purchase before any rest. Keep that (it is a menu, not mid-fight), or make bought points wait for rest too (a one-line change)?
+  - Options: keep as built; make bought points wait for rest
+  - Context: Card 01.opus.skills-and-levels-rise-immediately.md. DoomerfallSkillXp.Buy predates the goal.
+  - Possibly answered in part by gamedesign/decisions/20261126-rest-and-level-hud.md (rest menu and level-up HUD; may not cover the Skills menu)
+- [20261201-172057-r1-hud] HUD 02 hotkey row: do you approve the mockup at work/notes/20261201-hud-hotkeys-mockup.png (close-up: -zoom.png)? Three points: (a) row position, (b) highlight of the item in hand, (c) whether an unbound number shows its tile.
+  - Options: (a) row in the free gap x 464-1158 (about 150 px left of centre) or move the weapon and ammo pictures right of x 1294 and centre the row; (b) Daggerfall gold slot INVE01I0 with gold number for the item in hand; (c) unbound number shows tile and number with no item, or hide the tile too.
+  - Context: Card 02.opus.hud-hotkey-row.md. Weapon picture and ammo icon from hud 01 fill x 1165-1273. Mockup made with tools/hud_hotkeys/mockup.py on a real 1920x1080 screenshot. Plan and play-test list in work/notes/20261201-172057.md. Commit 88e3ba0f.
+- [20261201-161357-r3-outdoorguards] Guard bots are Doom player pawns, so when a guard bot's stray shot kills a townsperson, Daggerfall counts it as the player's murder and calls more guards (seen in a test run). In Daggerfall Unity, enemies never hurt townspeople. Which do you want: (a) leave it, guard-bot kills are the player's crime; (b) guard bots cannot hurt townspeople, as in Daggerfall; or (c) the death is recorded with no crime?
+  - Options: (a) leave it; (b) guard bots cannot hurt townspeople; (c) death recorded with no crime
+  - Context: Card 01.opus.outdoor-guard-bots.md. Seen in a test run. Daggerfall Unity enemies never hurt townspeople.
+  - Possibly answered by gamedesign/decisions/20261128-guards-daggerfall-rules-owner.md
+- [20261201-172057] Basic quests C stand-ins: when a quest calms an enemy (restrain foe) its pack just vanishes, and when a quest teleports the player Doom loads the new place with no message. Should the player see a short message, or is a silent stand-in fine until the full quest version?
+  - Options: show a message (for example "The Spriggan is calmed and leaves" or "You are transported"); stay silent until the full quest version
+  - Context: Card 03.opus.stand-ins (questsbasic), run 20261201-172057 round 1.
+- [20261201-175000-r1-monsterdps] Monster DPS test: with the test player strafing erratically at 10 m, plain projectiles almost never hit and melee never does (stock Imp, Baron, Revenant landed 0.3-1.4 DPS; Demon and Spectre 0), while hitscan, spread and splash monsters land nearly all damage. Measured prices therefore favour hitscan and splash monsters (BlackZombie1 22 to 52, BlackSG3 31 to 60) and undercount single projectiles versus the stock 15% projectile-hit assumption. Keep the measured prices, or blend them?
+  - Options: keep measured prices; floor projectile hits at 15%; test player pauses to shoot
+  - Context: Card 01.opus.monster-dps. 38 fixed prices are in mods/doomerfall/src/doomerfall_encounters.txt. Single runs vary up to 3x, only 4 runs used.
+  - Possibly answered by gamedesign/decisions/20261126-monster-prices-and-covens-owner.md (covers the square-law rule with measured DPS, not the blend question)
+- [20261201-175000-r1-monsterdps] Two summoner/reviver monsters measured far below their placeholders because an empty arena has nothing to revive and summons barely reached the player: WhitePE2 8.8 against 33.9, WhiteVile 49.7 against 172.4. They keep placeholders for now. Keep them, or should the test give them corpses and allies?
+  - Options: keep placeholders; give the test corpses and allies
+  - Context: Card 01.opus.monster-dps, mods/doomerfall/src/doomerfall_encounters.txt.
+- [20261201-172523-r1-gunenchantments] Smiths refuse to repair enchanted items unless DFU AllowMagicRepairs is on (off by default), so an enchanted gun wears down in about 9-14 dungeons and then its enchantments stop (the gun still fires). Should Doomerfall turn on AllowMagicRepairs, let smiths repair enchanted guns only, or keep Daggerfall's rule?
+  - Options: turn on AllowMagicRepairs; smiths repair enchanted guns only; keep Daggerfall's rule
+  - Context: Card 01.opus.gun-enchantments.md. No matching decision found in decisions.md.
+- [20261201-172523-r1-gunenchantments] Some weapon enchantments do nothing on guns yet (Potent Vs, Low Damage Vs, Vampiric Effect's strike part, non-damage Cast When Strikes spells) but can still be put on guns, marked '(no gun effect)'. Low Damage Vs is a drawback that gives free enchantment points while doing nothing. Should the item maker hide these for guns until they work?
+  - Options: hide for guns until they work; none other given
+  - Context: Card 01.opus.gun-enchantments.md.
+  - Possibly answered by gamedesign/decisions/20261127-triage-q02-language-enchantments.md (inert enchantments, Not determined)
+- [20261201-172523-r1-gunenchantments] A put-away gun's pool does not refill until the gun is drawn again, but a gun dropped on Doom's floor and picked up again comes back with full pools. Is that intended?
+  - Options: none given
+  - Context: Card 01.opus.gun-enchantments.md. Related oversight: drop and pickup loses enchantments and resets condition.
+- [20261201-172523-r1-gunenchantments] Enchantment bonus damage counts toward Skill XP and the held gun's skill uses. Should it?
+  - Options: none given
+  - Context: Card 01.opus.gun-enchantments.md.

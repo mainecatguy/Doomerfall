@@ -181,3 +181,9 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 - [Horseback riding](backlog/horseback-riding.md): riding a horse or cart changes Doom movement; effects, speeds and mounted combat open.
 - [Non-DRLA gun tiers](backlog/non-drla-gun-tiers.md): shops tier other mods' guns by WeaponValues.txt's inferred tiers for now; re-review whether a real DPS tier is wanted.
 - [HUD powerup timers](backlog/hud-powerup-timers.md): revisit showing powerup timers after the HUD rework
+- [Quests: what is still owed](backlog/quests-full-version.md): everything the bare-bones quest pass stubs or skips.
+- [Outdoor mook packs](backlog/outdoor-mook-packs.md): exterior encounters and quest ambushes use real packs; not built (one-Imp stand-in for quests). (owner, 2026-11-28)
+- [Remove the Agitating Revenant from spawns](backlog/remove-agitating-revenant.md): medium priority, Sonnet (owner, 2026-11-28).
+- [Bug: sleeping enemies](backlog/sleeping-enemies-bug.md): medium priority; save backed up (owner, 2026-11-28).
+- [Every door leaves the dungeon or building](backlog/every-door-exits.md): medium priority; Sonnet investigates and fixes, Opus reviews the code (owner, 2026-11-28).
+- [Shotguns 25 reload bonus](backlog/shotgun-25-reload-bonus.md): replace the 25 perk's reload bonus with another bonus; owner picks it.
