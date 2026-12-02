@@ -85,12 +85,21 @@ def main():
 
     check("no script errors", not any(BAD.search(l) for l in lines), [l for l in lines if BAD.search(l)][:3])
     check("finished", any("STACK done" in l for l in lines))
-    ms = sorted({float(x) for x in PISTOL.findall("\n".join(lines))})
-    print(f"pistol multipliers logged: {ms}")
+    # The Pistols multiplier each pistol case logged (its own lines, up to its STACK case line).
+    mult_of, seen = {}, []
+    for l in lines:
+        if (pm := PISTOL.search(l)):
+            seen.append(float(pm.group(1)))
+        elif (cm := CASE.search(l)):
+            if cm.group(2) == "pistol":
+                mult_of[cm.group(1)] = sorted(set(seen))
+            seen = []
+    print(f"pistol multipliers logged per sheet: {mult_of}")
     table = []
     for mt in CASE.finditer("\n".join(lines)):
         cfg, case, n, med, mx, first = mt.group(1), mt.group(2), int(mt.group(3)), int(mt.group(4)), int(mt.group(5)), int(mt.group(6))
-        m = ms[0] if ms else 1.0
+        ms = mult_of.get(cfg, [])
+        m = ms[0] if len(ms) == 1 else float("nan")  # one multiplier per sheet, or the pistol check fails
         flat, inc, more = parts(cfg, case, m)
         mult = 1.0
         for x in more:

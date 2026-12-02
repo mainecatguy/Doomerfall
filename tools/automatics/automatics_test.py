@@ -235,7 +235,7 @@ def sources(name, lines, check):
     check("source own: a Chaingun projectile landing after a switch to the fist keeps its perks", ok, c)
     c = seen.get("close", {})
     ok = (c.get("end", (0, 0))[0] > 0 and c["hits"] and all(h.group(2) == "Chaingun" for h in c["hits"])
-          and all(h.group(4) and float(h.group(7)) >= 1.6 * 1.3 - 1e-3 for h in c["hits"]))
+          and all(h.group(4) and float(h.group(7)) >= 1.6 + 0.3 - 1e-3 for h in c["hits"]))  # burst adds (damagestacking 01)
     check("source close: a Chaingun projectile hitting at point blank gets the burst bonus", ok, c)
 
 
