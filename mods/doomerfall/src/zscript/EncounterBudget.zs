@@ -196,6 +196,8 @@ extend class DoomerfallEncounterPlanner
 		int carry = 0;
 		bool nowhere = false;
 		result.entrySpentBefore = SpentNow();
+		// Every zone placement is marked first, so no Move lands in one still waiting for its cap: each keeps
+		// entry_points_share of its own points only.
 		for (int i = 0; i < result.placements.Size(); i++)
 		{
 			if (!Capped(i)) continue;
@@ -205,9 +207,14 @@ extend class DoomerfallEncounterPlanner
 			if (b != result.bosses.Size()) result.bosses.Delete(b);
 			p.role = "entry";
 			p.surprise = "";
-			int normal = 0;
-			for (int k = 0; k < p.mooks.Size(); k++) normal += p.mooks[k].cost;
-			p.normal = normal;
+			p.normal = 0;
+			for (int k = 0; k < p.mooks.Size(); k++) p.normal += p.mooks[k].cost;
+		}
+		for (int i = 0; i < result.placements.Size(); i++)
+		{
+			if (!Capped(i)) continue;
+			let p = result.placements[i];
+			int normal = p.normal;
 			int cap = normal * share / 1000, kept = 0;
 			Array<DoomerfallPlannedMook> keep;
 			for (int k = 0; k < p.mooks.Size(); k++)

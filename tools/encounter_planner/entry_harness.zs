@@ -84,8 +84,8 @@ class DoomerfallEntryHarness : StaticEventHandler
 			kept += pl.spent;
 			if (pl.role != "entry" || pl.spent * 1000 > pl.normal * share) capBad++;
 		}
-		Console.Printf("ENTRY tiny idx=%d n=%d before=%d after=%d carry=%d normal=%d kept=%d capbad=%d dropped=%d basedropped=%d",
-			index, count, p.entrySpentBefore, after, p.entryCarry, normal, kept, capBad, p.movedDropped, base.movedDropped);
+		Console.Printf("ENTRY tiny idx=%d n=%d before=%d after=%d carry=%d normal=%d kept=%d capbad=%d dropped=%d basedropped=%d share=%d",
+			index, count, p.entrySpentBefore, after, p.entryCarry, normal, kept, capBad, p.movedDropped, base.movedDropped, share);
 	}
 
 	static DoomerfallEncounterRequest Fake(int index, String type, int level, int count, bool walk, bool zone)

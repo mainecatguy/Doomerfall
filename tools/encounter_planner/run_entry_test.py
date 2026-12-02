@@ -77,7 +77,8 @@ def main():
     # Tiny dungeons (every placement in the zone): the cap holds and the rest stays unbought, so the army is smaller.
     tiny = [{k: int(v) for k, v in (kv.split('=', 1) for kv in l.split()[2:])} for l in text.splitlines() if l.startswith('ENTRY tiny')]
     for n in tiny:
-        if n['capbad'] or n['after'] + n['carry'] != n['before'] or n['dropped'] != n['basedropped'] or n['after'] >= n['before'] > 0:
+        # Independent of the planner's per-placement figures: everything is in the zone, so at most share of it stays.
+        if n['capbad'] or n['after'] + n['carry'] != n['before'] or n['after'] * 1000 > n['before'] * n['share'] or n['dropped'] != n['basedropped'] or n['after'] >= n['before'] > 0:
             fails.append(f"tiny idx {n['idx']}: {n}")
     print(f'{name}: {len(tiny)} tiny dungeons (1-5 placements, all in the zone): army {sum(n["after"] for n in tiny)} of '
           f'{sum(n["before"] for n in tiny)} centipoints kept')
