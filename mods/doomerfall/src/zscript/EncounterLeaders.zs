@@ -8,7 +8,7 @@
 //   area      dungeonIndex locationId regionIndex worldX worldY dungeonType areaLevel seedOffset
 //   location  name
 //   region    name
-//   p         idHi idLo x y z dfEnemyType quest walk treasure fitRadius fitHeight   (one per placement, in order)
+//   p         idHi idLo x y z dfEnemyType quest walk treasure fitRadius fitHeight entry   (one per placement, in order)
 // Mooks answer: the placement's role, then one line per mook in member order, separated by spaces:
 //   member className idHi idLo cost
 
@@ -51,6 +51,7 @@ class DoomerfallEncounterLeaders play
 				p.treasure = f.Size() > 9 ? f[9].ToDouble() : -1;
 				p.fitRadius = f.Size() > 10 ? f[10].ToDouble() : 0;
 				p.fitHeight = f.Size() > 11 ? f[11].ToDouble() : 0;
+				p.entry = f.Size() > 12 && f[12].ToInt() != 0;
 				req.placements.Push(p);
 			}
 		}
@@ -64,6 +65,7 @@ class DoomerfallEncounterLeaders play
 		String s = String.Format("plan genes %d theme %s civilwar %d pool %d spent %d mooks %d moved-dropped %d bosses %s titan %d leftover %d titanclass %s",
 			plan.order, plan.theme, plan.civilWar ? 1 : 0, plan.poolPoints, plan.spentPoints, plan.MookCount(), plan.movedDropped,
 			bosses == "" ? "-" : bosses, plan.titanPlacement, plan.leftoverPoints, plan.titan ? plan.titan.cls.GetClassName() : 'none');
+		if (plan.entryPlacements) s = s .. String.Format("\nentry placements %d normal %d kept %d unbought %d", plan.entryPlacements, plan.entryNormal, plan.entryPoints, plan.entryCarry);
 		for (int i = 0; i < plan.warnings.Size(); i++) s = s .. "\nwarning " .. plan.warnings[i];
 		return s;
 	}

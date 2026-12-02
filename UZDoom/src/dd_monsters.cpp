@@ -346,7 +346,7 @@ bool PlaceMooks(FLevelLocals *Level, const std::vector<Placement> &list, std::ve
 	header.AppendFormat("location\t%s\nregion\t%s\n", facts.location.GetChars(), facts.region.GetChars());
 	std::vector<DDEncPlacementIn> in;
 	for (const Placement &p : list) in.push_back({ p.placement, p.pos, p.enemyType, p.quest });
-	if (!DD_PlaceEncounters(Level, header, in, mooks, occupied)) return false;
+	if (!DD_PlaceEncounters(Level, header, in, mooks, occupied, !occupied)) return false;	// the entry zone shapes the army's request only
 	int mismatched = 0;
 	for (const DDEncMookOut &m : mooks)
 		mismatched += m.member == 0 && m.id != LeaderId(list[m.placement].placement);

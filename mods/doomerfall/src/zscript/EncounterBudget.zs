@@ -15,6 +15,7 @@ class DoomerfallEncounterPlacement
 	double treasure;         // distance to the nearest treasure pile, < 0 when there is none or it is unknown
 	double fitRadius;        // largest monster radius that fits at the origin, 0 when not measured
 	double fitHeight;        // largest monster height that fits at the origin, 0 when not measured
+	bool entry;              // in an entry zone: within the placer's entry reach of an area transition
 }
 
 class DoomerfallPlannedMook
@@ -47,6 +48,7 @@ class DoomerfallPlannedPlacement
 	DoomerfallMonster reserveMonster;
 	int budget;              // centipoints given to the placement
 	int spent;               // centipoints actually bought
+	int normal;              // in an entry zone: the centipoints it had before the cap (EntryRoom)
 	int nextMember;
 	Array<DoomerfallPlannedMook> mooks;
 }
@@ -107,6 +109,7 @@ extend class DoomerfallEncounterPlanner
 		Split();
 		Fill();
 		StartRoom();
+		EntryRoom();
 		Finish();
 	}
 
@@ -177,6 +180,57 @@ extend class DoomerfallEncounterPlanner
 				p.spent += mk.cost;
 			}
 		}
+	}
+
+	// The entry zone (owner, 2026-11-28): the player never arrives into immediate danger. A placement whose origin the
+	// placer found within its entry reach of an area transition keeps, in its own order, only the mooks that fit within
+	// entry_points_share of its points, so it is a smaller group of the same monsters, or empty when even the cheapest
+	// does not fit. The rest goes to the nearest placements outside the zone by Move, so the army keeps its size (a Move
+	// buys down to less than the target's cheapest monster; that remainder carries into the next Move). Quest placements
+	// are left alone: a quest's foe is Daggerfall's. Bosses and the titan are not chosen in the zone.
+	private void EntryRoom()
+	{
+		int share = int(data.Value("entry_points_share", 0.30) * 1000 + 0.5);
+		Array<bool> none;
+		int carry = 0;
+		result.entrySpentBefore = SpentNow();
+		for (int i = 0; i < result.placements.Size(); i++)
+		{
+			let at = req.placements[i];
+			if (!at.entry || at.quest) continue;
+			let p = result.placements[i];
+			if (i == result.titanPlacement) { result.titanPlacement = -1; result.titan = null; result.titanWhy = "entry zone"; }
+			int b = result.bosses.Find(i);
+			if (b != result.bosses.Size()) result.bosses.Delete(b);
+			p.role = "entry";
+			p.surprise = "";
+			int normal = 0;
+			for (int k = 0; k < p.mooks.Size(); k++) normal += p.mooks[k].cost;
+			p.normal = normal;
+			int cap = normal * share / 1000, kept = 0;
+			Array<DoomerfallPlannedMook> keep;
+			for (int k = 0; k < p.mooks.Size(); k++)
+				if (kept + p.mooks[k].cost <= cap) { keep.Push(p.mooks[k]); kept += p.mooks[k].cost; }
+			p.mooks.Move(keep);
+			p.spent = kept;
+			Renumber(result, i);
+			result.entryPlacements++;
+			result.entryPoints += kept;
+			result.entryNormal += normal;
+			carry += normal - kept;
+			if (carry <= 0) continue;
+			int before = SpentNow();
+			Move(result, i, carry, none);
+			carry -= SpentNow() - before;
+		}
+		result.entryCarry = carry;   // less than the last target's cheapest monster: it stays unspent (leftover)
+	}
+
+	private int SpentNow()
+	{
+		int n = 0;
+		for (int i = 0; i < result.placements.Size(); i++) n += result.placements[i].spent;
+		return n;
 	}
 
 	// Section 9.2: whether a placement starts awake, from the awareness gene's meaning.
@@ -299,7 +353,7 @@ extend class DoomerfallEncounterPlanner
 				int best = -1, bestScore = -1;
 				for (int i = 0; i < n; i++)
 				{
-					if (chosen.Find(i) != chosen.Size()) continue;
+					if (chosen.Find(i) != chosen.Size() || req.placements[i].entry) continue;   // no boss by the way in
 					let at = req.placements[i];
 					int score = int(max(0., at.walk) / maxWalk * 1000);
 					if (at.treasure >= 0) score += int(500 * (1 - min(at.treasure, 1024.) / 1024));
@@ -313,14 +367,16 @@ extend class DoomerfallEncounterPlanner
 		else
 		{
 			// No walking distance: random, spread-out placements.
-			chosen.Push(r.Next(n));
+			int first = r.Next(n);
+			for (int k = 0; k < n && req.placements[first].entry; k++) first = (first + 1) % n;
+			chosen.Push(first);
 			while (chosen.Size() < count)
 			{
 				int best = -1;
 				double bestD = -1;
 				for (int i = 0; i < n; i++)
 				{
-					if (chosen.Find(i) != chosen.Size()) continue;
+					if (chosen.Find(i) != chosen.Size() || req.placements[i].entry) continue;
 					double d = NearestChosen(chosen, i);
 					if (d > bestD) { bestD = d; best = i; }
 				}
@@ -401,7 +457,7 @@ extend class DoomerfallEncounterPlanner
 		{
 			Array<int> spots;
 			for (int i = 0; i < result.placements.Size(); i++)
-				if (result.placements[i].role == "normal") spots.Push(i);
+				if (result.placements[i].role == "normal" && !req.placements[i].entry) spots.Push(i);   // no titan by the way in
 			if (!spots.Size()) { result.titanWhy = "no non-boss placement"; return; }
 			// Start at a random spot and take the first one some titan fits at.
 			int start = r.Next(spots.Size());
@@ -871,7 +927,7 @@ extend class DoomerfallEncounterPlanner
 		{
 			let p = result.placements[i];
 			result.spentPoints += p.spent;
-			if (!p.mooks.Size()) result.warnings.Push(String.Format("placement %d has no monster", i));
+			if (!p.mooks.Size() && p.role != "entry") result.warnings.Push(String.Format("placement %d has no monster", i));
 		}
 		result.leftoverPoints = result.poolPoints - result.spentPoints;
 	}
@@ -1009,7 +1065,8 @@ extend class DoomerfallEncounterPlanner
 		double bestD = 0;
 		for (int i = 0; i < plan.placements.Size(); i++)
 		{
-			if (i == from || (i < full.Size() && full[i]) || plan.placements[i].role == "start") continue;   // the start room stays easy
+			String role = plan.placements[i].role;
+			if (i == from || (i < full.Size() && full[i]) || role == "start" || role == "entry") continue;   // the start room and the way in stay easy
 			let a = plan.request.placements[i];
 			double d = (a.x - src.x) * (a.x - src.x) + (a.y - src.y) * (a.y - src.y);
 			if (best < 0 || d < bestD) { best = i; bestD = d; }

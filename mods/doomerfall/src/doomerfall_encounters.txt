@@ -391,6 +391,10 @@ set boss_share_min 4
 set boss_share_max 8
 set boss_tier_up 1
 
+# The entry zone (owner, 2026-11-28): placements the placer finds within its entry reach (500 walking units) of an
+# area transition, stopping at doors, keep at most entry_points_share of their points, or stay empty; the rest moves out.
+set entry_points_share 0.30
+
 # Army shares (section 5.2) and Civil War (section 5.5).
 set army_core_share     0.75
 set army_support_share  0.20
