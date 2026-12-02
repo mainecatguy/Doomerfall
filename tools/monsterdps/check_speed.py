@@ -28,7 +28,7 @@ def main():
         work = os.path.join(a.work, 'ts' + ts)
         subprocess.run([sys.executable, os.path.join(HERE, 'run_dps.py'), a.exe, work, '--set', a.set, '--runs', '1',
                         '--maxsecs', a.maxsecs, '--timescale', ts, '--timeout', '120'])
-        with open(os.path.join(work, 'dps.csv'), encoding='utf-8') as f:
+        with open(os.path.join(work, 'strafe', 'dps.csv'), encoding='utf-8') as f:
             rows[ts] = [(r['cls'], r['dmg'], r['hits'], r['tics']) for r in csv.DictReader(f)]
         print(f'timescale {ts}: {rows[ts]}')
     same = rows['1'] == rows[a.fast] and rows['1']

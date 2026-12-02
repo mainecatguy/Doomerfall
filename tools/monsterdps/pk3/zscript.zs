@@ -28,6 +28,14 @@ class DPSTestHandler : EventHandler
 	int runs, maxTics, target;
 	int idx, run, tic, phase;   // phase 0 = start next run, 1 = running, 2 = done
 	int dmg, hits, endTic;
+	// Projectiles (monsterdps 02): every missile spawned during a run (the test player never shoots). psheet sums
+	// their sheet damage (what each would deal on a direct hit); pdmg is what the player took from any of them,
+	// direct or splash. run_dps.py floors pdmg at 10% of psheet per monster (owner, 2026-12-01).
+	int pdmg;
+	double psheet;
+	Array<String> shotCls;      // per monster, summed over its runs: projectile class, count, sheet, landed
+	Array<int> shotN, shotLanded;
+	Array<double> shotSheet;
 	int strafeDir, strafeLeft;
 	Actor mon;
 	int startMs, monStartMs;
@@ -93,8 +101,13 @@ class DPSTestHandler : EventHandler
 		mon.LastHeard = pmo;
 		if (mon.SeeState) mon.SetState(mon.SeeState);
 		dmg = 0; hits = 0; tic = 0; endTic = -1;
+		pdmg = 0; psheet = 0;
 		strafeDir = 1; strafeLeft = 0;
-		if (run == 0) monStartMs = MSTime();
+		if (run == 0)
+		{
+			monStartMs = MSTime();
+			shotCls.Clear(); shotN.Clear(); shotLanded.Clear(); shotSheet.Clear();
+		}
 		phase = 1;
 	}
 
@@ -102,11 +115,14 @@ class DPSTestHandler : EventHandler
 	{
 		int t = endTic >= 0 ? endTic : tic;
 		double secs = t / 35.0;
-		Console.Printf("DPSTEST result cls=%s run=%d dmg=%d hits=%d tics=%d dps=%.2f capped=%d dist=%d monhp=%d", classes[idx], run, dmg,
-			hits, t, secs > 0 ? dmg / secs : 0, endTic < 0 ? 1 : 0, mon ? int(mon.Distance2D(Pawn())) : -1, mon ? mon.health : -1);
+		Console.Printf("DPSTEST result cls=%s run=%d dmg=%d hits=%d tics=%d dps=%.2f capped=%d dist=%d monhp=%d pdmg=%d psheet=%.1f",
+			classes[idx], run, dmg, hits, t, secs > 0 ? dmg / secs : 0, endTic < 0 ? 1 : 0, mon ? int(mon.Distance2D(Pawn())) : -1,
+			mon ? mon.health : -1, pdmg, psheet);
 		run++;
 		if (run >= runs)
 		{
+			for (int i = 0; i < shotCls.Size(); i++)
+				Console.Printf("DPSTEST shots cls=%s proj=%s n=%d sheet=%.1f landed=%d", classes[idx], shotCls[i], shotN[i], shotSheet[i], shotLanded[i]);
 			Console.Printf("DPSTEST monster cls=%s realms=%d", classes[idx], MSTime() - monStartMs);
 			idx++; run = 0;
 		}
@@ -119,6 +135,40 @@ class DPSTestHandler : EventHandler
 		dmg += e.Damage;
 		hits++;
 		if (dmg >= target && endTic < 0) endTic = tic;
+		if (!e.Inflictor) return;
+		// The inflictor is a projectile when its class was spawned as a missile in this monster's runs. A class match
+		// still holds after the missile exploded (which clears MISSILE), so its splash counts too.
+		int c = shotCls.Find(e.Inflictor.GetClassName());
+		if (c == shotCls.Size()) return;
+		shotLanded[c] += e.Damage;
+		pdmg += e.Damage;
+	}
+
+	int ShotIndex(String cn)
+	{
+		int i = shotCls.Find(cn);
+		if (i == shotCls.Size()) { shotCls.Push(cn); shotN.Push(0); shotLanded.Push(0); shotSheet.Push(0); }
+		return i;
+	}
+
+	// Sheet damage of one projectile: its listed damage on a direct hit. Plain `Damage N` rolls N x 1d8 (N x 1d4
+	// with STRIFEDAMAGE), so the mean is used and no random number is drawn. A damage function is evaluated once.
+	// Splash (A_Explode) is not on the sheet; it still counts as landed.
+	static double SheetDamage(Actor a)
+	{
+		if (a.Damage >= 0) return a.Damage * (a.bSTRIFEDAMAGE ? 2.5 : 4.5);
+		return a.GetMissileDamage(0, 1);
+	}
+
+	override void WorldThingSpawned(WorldEvent e)
+	{
+		let a = e.Thing;
+		if (phase != 1 || !a || !a.bMISSILE || a.player) return;
+		double s = SheetDamage(a);
+		psheet += s;
+		int i = ShotIndex(a.GetClassName());
+		shotN[i]++;
+		shotSheet[i] += s;
 	}
 
 	override void WorldTick()

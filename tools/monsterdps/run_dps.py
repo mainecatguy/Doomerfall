@@ -1,14 +1,20 @@
 """Measures monster damage per second in UZDoom and prices monsters with the section 8.3 square law.
 
-usage: python tools/monsterdps/run_dps.py <uzdoom.exe> <workdir> [--set calib|targets|all|melee|NAMES] [--stand] [--fit NAMES] [--runs 3]
-                                         [--timescale 20] [--maxsecs 90] [--timeout 1800] [--seed N]
+usage: python tools/monsterdps/run_dps.py <uzdoom.exe> <workdir> [--set calib|targets|all|melee|NAMES] [--stand] [--fit NAMES] [--runs 4]
+                                         [--timescale 100] [--maxsecs 120] [--timeout 1800] [--seed N] [--floor 0.10]
+                                         [--prices mods/doomerfall/src/doomerfall_encounters.txt [--write]]
 
-Builds monsterdps.pk3 (an 8192-unit square UDMF arena, a test player and a run handler from pk3/), then launches
-DOOM2.WAD with Colourful Hell + DRLA Arsenal, Monsters, DRLAX + ch-compat (the project load order) and the test pk3.
+Builds monsterdps.pk3 (an 8192-unit square UDMF arena, a test player and a run handler from pk3/), then launches,
+through scripts/overnight/quiet_run.py (a private desktop the owner never sees), DOOM2.WAD with Colourful Hell + DRLA Arsenal, Monsters, DRLAX + ch-compat (the project load order) and the test pk3.
 Each monster is spawned 300 units (10 m) from the player, who faces it and strafes left and right with erratic
 lengths of at most 1 s each way. A run ends when the player has taken 500 damage or after --maxsecs game seconds.
 `+i_timescale` runs game time faster than real time; it is a stock UZDoom cvar, so no engine change.
-Writes workdir/dps.log (whole console), workdir/dps.csv (one row per run) and prints a points table.
+A monster's projectile damage (direct and splash) is floored at --floor (owner: 10%) of the sheet damage (listed
+direct-hit damage) of every projectile it fired, so
+plain projectiles a strafer dodges still count. --set all adds a stand-still pass for melee-only monsters.
+Writes workdir/<pass>/<pass>.log (whole console), dps.csv (one row per run), shots.txt (projectiles per monster),
+workdir/points.csv, and prints a points table. --prices checks the encounter file's `fixed` lines against this run
+(exit 1 on a difference); with --write it sets them instead. WhitePE2 and WhiteVile keep their placeholders.
 """
 import argparse
 import csv
@@ -83,13 +89,15 @@ def build_pk3(path):
         z.writestr('maps/DPSARENA.wad', arena_wad())
 
 
-def run(exe, work, files, names, a):
-    cmd = [exe, '-iwad', os.path.join(a.wads, 'DOOM2.WAD'), '-file', *files, '-config', os.path.join(work, 'dps.ini'),
+def run(exe, work, files, names, a, stand, tag):
+    # Through quiet_run (AGENTS.md): a private desktop the owner never sees. quiet_run's stdout is UZDoom's, since
+    # the game inherits its handles, and killing quiet_run ends its job object, which holds exactly this game.
+    cmd = [sys.executable, a.quietrun, '--timeout', str(int(a.timeout) + 30), '--cwd', work, '--', exe, '-iwad', os.path.join(a.wads, 'DOOM2.WAD'), '-file', *files, '-config', os.path.join(work, 'dps.ini'),
            '-nosound', '-stdout', '-noactivate', '-skill', '3', '-rngseed', str(a.seed), '-width', '320', '-height', '240',
            '+vid_fullscreen', '0', '+i_pauseinbackground', '0', '+vid_activeinbackground', '1',
            '+vid_lowerinbackground', '0', '+vid_maxfps', '0', '+vid_vsync', '0', '+cl_capfps', '0',
            '+set', 'dpstest_list', ','.join(names), '+set', 'dpstest_runs', str(a.runs),
-           '+set', 'dpstest_maxtics', str(int(a.maxsecs * 35)), '+set', 'dpstest_timescale', str(a.timescale), '+set', 'dpstest_stand', '1' if a.stand else '0', '+map', 'DPSARENA']
+           '+set', 'dpstest_maxtics', str(int(a.maxsecs * 35)), '+set', 'dpstest_timescale', str(a.timescale), '+set', 'dpstest_stand', '1' if stand else '0', '+map', 'DPSARENA']
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=work, text=True,
                             encoding='utf-8', errors='replace')
     lines, stamps = [], {}
@@ -116,33 +124,147 @@ def run(exe, work, files, names, a):
     wall = time.monotonic() - start
     if proc.poll() is None:
         subprocess.run(['taskkill', '/PID', str(proc.pid), '/T', '/F'], capture_output=True)
+    try:
+        proc.wait(15)
+    except subprocess.TimeoutExpired:
+        pass
     th.join(2)
     test = stamps['done'] - stamps['begin'] if 'done' in stamps and 'begin' in stamps else None
     lines.append(f'(run took {wall:.1f} s wall, measuring {test} s wall, exit {proc.poll()})')
     print(f'measuring took {test} s of wall time')
-    with open(os.path.join(work, 'dps.log'), 'w', encoding='utf-8') as f:
+    with open(os.path.join(work, tag + '.log'), 'w', encoding='utf-8') as f:
         f.write('\n'.join(lines))
     return lines, wall
+
+
+# Owner (2026-12-01): "Monster prices keep but floor projectile damage at 10% of its sheet damage". A strafing test
+# player dodges nearly every plain projectile, so a monster's measured projectile damage counts as at least this
+# share of the sheet damage of all the projectiles it fired, pooled over its runs (see SheetDamage in pk3/zscript.zs).
+FLOOR = 0.10
+# Summoners and revivers keep their placeholders: an empty arena has no corpses or allies (monsterdps 01).
+KEEP = {'WhitePE2': 'summons', 'WhiteVile': 'revives'}
+# Melee-only monsters land nothing on a strafer, so they are priced from a stand-still pass, scaled on stock melee.
+STAND_FIT = ['Demon', 'Spectre', 'LostSoul']
+STAND_TARGETS = ['Whitespectre2']
+PRICE = re.compile(r'^(own\s+(\S+)\s+\S+\s+fixed\s+)([0-9.]+)', re.M)
+
+
+def parse(lines):
+    rows = []
+    for l in lines:
+        m = re.match(r'DPSTEST result (.*)', l)
+        if m:
+            rows.append(dict(kv.split('=', 1) for kv in m.group(1).split(' ')))
+    return rows
+
+
+def pool(rows, floor):
+    """Per monster, pooled over its runs: raw DPS, and DPS with its projectile damage (direct and splash) counted as
+    at least floor x the sheet damage of every projectile it fired."""
+    out = {}
+    for r in rows:
+        d = out.setdefault(r['cls'], {'dmg': 0, 'pdmg': 0, 'psheet': 0.0, 'tics': 0, 'runs': []})
+        d['dmg'] += int(r['dmg'])
+        d['pdmg'] += int(r['pdmg'])
+        d['psheet'] += float(r['psheet'])
+        d['tics'] += int(r['tics'])
+        d['runs'].append(float(r['dps']))
+    for d in out.values():
+        secs = d['tics'] / 35
+        d['raw'] = d['dmg'] / secs if secs else 0
+        d['pfloored'] = max(d['pdmg'], floor * d['psheet'])
+        d['dps'] = (d['dmg'] - d['pdmg'] + d['pfloored']) / secs if secs else 0
+    return out
+
+
+def fit_scale(stats, names, info):
+    """Geometric mean of approved points / sqrt(health x DPS) over the named stock monsters that landed damage."""
+    ratios = [math.log(info[n][1] / math.sqrt(info[n][0] * stats[n]['dps'])) for n in names
+              if n in stats and stats[n]['dps'] > 0]
+    return (math.exp(statistics.mean(ratios)) if ratios else None), len(ratios)
+
+
+def measure(a, files, names, stand, tag):
+    work = os.path.join(a.work, tag)
+    os.makedirs(work, exist_ok=True)
+    lines, wall = run(a.exe, work, files, names, a, stand, tag)
+    bad = [l for l in lines if BAD.search(l)]
+    for l in bad[:10]:
+        print('ERROR', l)
+    for l in lines:
+        if l.startswith('DPSTEST missing') or l.startswith('DPSTEST nospawn'):
+            print(l)
+    rows = parse(lines)
+    with open(os.path.join(work, 'dps.csv'), 'w', newline='', encoding='utf-8') as f:
+        w = csv.DictWriter(f, fieldnames=['cls', 'run', 'dmg', 'hits', 'tics', 'dps', 'capped', 'dist', 'monhp', 'pdmg',
+                                          'psheet'])
+        w.writeheader()
+        w.writerows(rows)
+    with open(os.path.join(work, 'shots.txt'), 'w', encoding='utf-8') as f:
+        f.write('\n'.join(l for l in lines if l.startswith('DPSTEST shots')))
+    done = any(l.startswith('DPSTEST done') for l in lines)
+    measured = len(set(r['cls'] for r in rows))
+    print(f'{tag}: wall {wall:.1f} s, timescale {a.timescale}, {measured}/{len(names)} monsters measured, done {done}')
+    return rows, done and not bad
+
+
+def check_prices(path, prices, write):
+    """Compares (or with write, sets) each `own <cls> <group> fixed <points>` line against the measured prices."""
+    with open(path, encoding='utf-8', newline='') as f:
+        text = f.read()
+    seen, wrong = set(), []
+
+    def sub(m):
+        n = m.group(2)
+        if n not in prices:
+            return m.group(0)
+        seen.add(n)
+        new = f'{prices[n]:.1f}'
+        if float(m.group(3)) != float(new):
+            wrong.append((n, m.group(3), new))
+        return m.group(1) + new
+    text = PRICE.sub(sub, text)
+    for n, old, new in wrong:
+        print(f'{"SET" if write else "MISMATCH"} {n}: file {old}, measured {new}')
+    missing = sorted(set(prices) - seen)
+    for n in missing:
+        print(f'NO LINE {n}: measured {prices[n]:.1f} but the file has no fixed line for it')
+    if write and wrong:
+        with open(path, 'w', encoding='utf-8', newline='') as f:
+            f.write(text)
+    ok = not missing and (write or not wrong)
+    verb = 'set' if write else 'differ'
+    print(f'prices: {len(seen)} fixed lines checked, {len(wrong)} {verb}, {len(missing)} missing: '
+          f'{"PASS" if ok else "FAIL"}')
+    return ok
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('exe')
     ap.add_argument('work')
-    ap.add_argument('--set', default='all')
-    ap.add_argument('--runs', type=int, default=3)
-    ap.add_argument('--timescale', type=float, default=20)
-    ap.add_argument('--maxsecs', type=float, default=90)
+    ap.add_argument('--set', default='all', help='all (strafing pass plus the stand-still pass for melee-only '
+                    'monsters), calib, targets, melee, or a comma list')
+    ap.add_argument('--runs', type=int, default=4)
+    ap.add_argument('--timescale', type=float, default=100)
+    ap.add_argument('--maxsecs', type=float, default=120)
     ap.add_argument('--timeout', type=float, default=1800)
-    ap.add_argument('--stand', action='store_true', help='the player stands still instead of strafing')
+    ap.add_argument('--stand', action='store_true', help='the player stands still instead of strafing (not with all)')
     ap.add_argument('--fit', default='', help='stock monsters to fit the scale on (default: all but Archvile)')
+    ap.add_argument('--floor', type=float, default=FLOOR, help='projectile damage floor as a share of sheet damage')
+    ap.add_argument('--prices', default='', help='encounter file whose fixed prices are checked against this run')
+    ap.add_argument('--write', action='store_true', help='with --prices, write the measured prices into the file')
     ap.add_argument('--seed', type=int, default=20261201, help='fixed -rngseed, so a run repeats exactly')
     ap.add_argument('--wads', default=r'D:\dev\DoomDaggerfall\GameResources\wads')
     ap.add_argument('--mods', default=r'D:\dev\DoomDaggerfall\GameMods')
     ap.add_argument('--chcompat', default=r'D:\dev\DoomDaggerfall-build\ch-compat.pk3')
+    ap.add_argument('--quietrun', default=os.path.normpath(os.path.join(HERE, '..', '..', 'scripts', 'overnight',
+                                                                         'quiet_run.py')))
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
     info = {n: (h, p) for n, h, p in STOCK + TARGETS}
+    stock = {n for n, _, _ in STOCK}
+    stand_pass = []
     if a.set == 'melee':
         names = ['Demon', 'Spectre', 'LostSoul', 'BlackDemon3', 'WhiteDemon2', 'BlackSpectre2', 'Whitespectre2',
                  'BlackLSoul3', 'WhiteLSoul2']
@@ -152,59 +274,65 @@ def main():
         names = [n for n, _, _ in TARGETS]
     elif a.set == 'all':
         names = [n for n, _, _ in STOCK + TARGETS]
+        stand_pass = STAND_FIT + STAND_TARGETS
     else:
         names = a.set.split(',')
     pk3 = os.path.join(a.work, 'monsterdps.pk3')
     build_pk3(pk3)
     files = [os.path.join(a.mods, CH)] + [os.path.join(a.mods, n) for n in DRLA] + [a.chcompat, pk3]
-    lines, wall = run(a.exe, a.work, files, names, a)
-    bad = [l for l in lines if BAD.search(l)]
-    for l in bad[:10]:
-        print('ERROR', l)
-    res = {}
-    rows = []
-    for l in lines:
-        m = re.match(r'DPSTEST result (.*)', l)
-        if m:
-            d = dict(kv.split('=', 1) for kv in m.group(1).split(' '))
-            rows.append(d)
-            res.setdefault(d['cls'], []).append(float(d['dps']))
-    with open(os.path.join(a.work, 'dps.csv'), 'w', newline='', encoding='utf-8') as f:
-        w = csv.DictWriter(f, fieldnames=['cls', 'run', 'dmg', 'hits', 'tics', 'dps', 'capped', 'dist', 'monhp'])
-        w.writeheader()
-        w.writerows(rows)
-    done = next((l for l in lines if l.startswith('DPSTEST done')), None)
-    print(f'wall {wall:.1f} s, timescale {a.timescale}, {len(res)}/{len(names)} monsters measured, done line: {done}')
-    for l in lines:
-        if l.startswith('DPSTEST missing') or l.startswith('DPSTEST nospawn'):
-            print(l)
-    # Mean DPS pools the runs: total damage over total time.
-    dps = {n: sum(float(r['dmg']) for r in rows if r['cls'] == n) / (sum(int(r['tics']) for r in rows if r['cls'] == n) / 35)
-           for n in res}
-    # Scale: section 8.3 normalizes on the Former Human, but a Former Human lands so few hits on a strafing player that
-    # its DPS is noisy. So the scale is also fitted to the owner-approved stock points (geometric mean of the ratios,
-    # the owner-set Arch-vile and monsters with no damage left out), and both are shown.
-    fh = dps.get('Zombieman')
+    stand_only = a.stand and not stand_pass
+    rows, ok = measure(a, files, names, stand_only, 'stand' if stand_only else 'strafe')
+    stats = pool(rows, a.floor)
+    fh = stats.get('Zombieman', {}).get('dps')
     k_fh = 1 / math.sqrt(20 * fh) if fh else None
     fit = a.fit.split(',') if a.fit else [n for n, _, _ in STOCK if n != 'Archvile']
-    ratios = [math.log(p / math.sqrt(h * dps[n])) for n, h, p in STOCK if n in fit and dps.get(n)]
-    k_fit = math.exp(statistics.mean(ratios)) if ratios else None
-    print(f'Former Human DPS {fh}, scale (FH = 1) {k_fh}, scale (fitted on {len(ratios)} stock) {k_fit}')
+    k, nfit = fit_scale(stats, fit, info)
+    print(f'floor {a.floor:.0%} of projectile sheet damage; Former Human DPS {fh}, scale (FH = 1) {k_fh}, '
+          f'scale (fitted on {nfit} stock) {k}')
+    stand_stats, k_stand = {}, None
+    if stand_pass:
+        srows, sok = measure(a, files, stand_pass, True, 'stand')
+        ok = ok and sok
+        stand_stats = pool(srows, a.floor)
+        k_stand, nsfit = fit_scale(stand_stats, STAND_FIT, info)
+        print(f'stand-still scale (fitted on {nsfit} stock melee) {k_stand}')
+
+    # One row per strafing result, then the stand-still rows. Melee-only targets are priced from their stand row.
+    table = [(n, 'strafe', stats, k) for n in names if n in stats]
+    table += [(n, 'stand', stand_stats, k_stand) for n in stand_pass if n in stand_stats]
+    prices = {}
     with open(os.path.join(a.work, 'points.csv'), 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f)
-        w.writerow(['cls', 'health', 'runs_dps', 'dps', 'points_fit', 'points_fh', 'points_today'])
-        print('| Monster | Health | Runs (DPS) | Mean DPS | Points (fitted scale) | Points (FH = 1) | Points today |')
-        for n in names:
-            if n not in res:
-                continue
+        w.writerow(['cls', 'health', 'pass', 'runs_dps', 'raw_dps', 'proj_dmg', 'proj_floored', 'proj_sheet',
+                    'floored_dps',
+                    'points_raw', 'points', 'points_fh', 'points_today', 'price'])
+        print('| Monster | Health | Pass | Runs (raw DPS) | Raw DPS | Projectile landed / floored / sheet | Floored DPS | '
+              'Points raw | Points (floored) | Placeholder | Price |')
+        for n, tag, st, kk in table:
+            d = st[n]
             h, p = info.get(n, (None, None))
-            pf = math.sqrt(h * dps[n]) * k_fit if (h and k_fit) else float('nan')
-            ph = math.sqrt(h * dps[n]) * k_fh if (h and k_fh) else float('nan')
-            runs = ', '.join(f'{x:.1f}' for x in res[n])
-            print(f'| {n} | {h} | {runs} | {dps[n]:.2f} | {pf:.1f} | {ph:.1f} | {p} |')
-            w.writerow([n, h, runs, f'{dps[n]:.2f}', f'{pf:.1f}', f'{ph:.1f}', p])
-    return 0 if done and not bad else 1
+            nan = float('nan')
+            praw = math.sqrt(h * d['raw']) * kk if (h and kk) else nan
+            pts = math.sqrt(h * d['dps']) * kk if (h and kk) else nan
+            pfh = math.sqrt(h * d['dps']) * k_fh if (h and k_fh and tag == 'strafe') else nan
+            price = ''
+            priced_here = tag == 'stand' if (n in STAND_TARGETS and stand_pass) else tag == 'strafe'
+            if n in KEEP:
+                price = f'{p} (kept: {KEEP[n]})'
+            elif h and kk and n not in stock and priced_here:
+                prices[n] = round(pts, 1)
+                price = f'{prices[n]:.1f}'
+            runs = ', '.join(f'{x:.1f}' for x in d['runs'])
+            print(f'| {n} | {h} | {tag} | {runs} | {d["raw"]:.2f} | {d["pdmg"]} / {d["pfloored"]:.0f} / {d["psheet"]:.0f} | '
+                  f'{d["dps"]:.2f} | {praw:.1f} | {pts:.1f} | {p} | {price} |')
+            w.writerow([n, h, tag, runs, f'{d["raw"]:.2f}', d['pdmg'], f'{d["pfloored"]:.0f}', f'{d["psheet"]:.0f}', f'{d["dps"]:.2f}',
+                        f'{praw:.1f}', f'{pts:.1f}', f'{pfh:.1f}', p, price])
+    if a.prices:
+        ok = check_prices(a.prices, prices, a.write) and ok
+    return 0 if ok else 1
 
 
 if __name__ == '__main__':
     sys.exit(main())
+
+
