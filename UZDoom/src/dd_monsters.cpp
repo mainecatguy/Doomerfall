@@ -787,12 +787,16 @@ void DD_MonstersSetPlan(int mapId, int mooks, const std::vector<DDPlanQuest> &qu
 	for (const DDPlanQuest &q : quests) plan.quests.push_back({ q.placement, DVector3(q.x, q.y, q.z), q.enemyType, true });
 }
 
-// Test only (dd_encounter_test.cpp, -ddenctest): plans and spawns this map's encounters from given facts.
-void DD_MonstersTestEncounters(FLevelLocals *Level, const dfb_encounter_area &a, const char *location, const char *region, const char *type)
+// Test only (dd_encounter_test.cpp, -ddenctest): plans and spawns this map's encounters from given facts, and with
+// quest a quest foe's row (id, position, enemy type) as Daggerfall would list it (-ddenctestquest).
+void DD_MonstersTestEncounters(FLevelLocals *Level, const dfb_encounter_area &a, const char *location, const char *region, const char *type,
+	const dfb_monster *quest)
 {
 	facts = Facts{ true, a, location, region, type };
 	claims.clear();	// the no-bridge roster's spawner claims, which only a bridge tick resolves
 	armySpotsValid = false;
+	incoming.clear();
+	if (quest) incoming.push_back({ quest->id, DFB_MONSTER_PLACE, DVector3(quest->x, quest->y, quest->z), quest->enemy_type });
 	CollectMarkers(Level);
 	SpawnEncounters(Level, true);
 }

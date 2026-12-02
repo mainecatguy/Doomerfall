@@ -787,6 +787,8 @@ comes by letter) pays the top amount, as before.
   your height) or the first door, monsters start out much weaker than the rest of the dungeon: at most a small group
   worth under a third of a normal one, and often nobody. The monsters that would have stood there are waiting further
   in instead, so the dungeon is no easier overall. Monsters that are already awake can still walk there to find you.
+  A quest's foe is the exception: if a quest puts its target near the entrance, it is there with its whole pack. A
+  very small dungeon with nowhere further in keeps the weaker monsters by the way in, so its army is smaller.
 
 ## Quest foes and ambushes
 
