@@ -175,16 +175,26 @@ def main():
         created = {m.group(1) for l in lines for m in [re.match(r"^(?:create|send) (?:foe )?(\S+) every ", l)] if m}
         # A give right after 'take X from pc' is the foe robbing the player (the item is meant to be lost); only an
         # item the foe carries for the player to win back counts.
-        given, taken = set(), set()
+        # A give in a task that also restrains that foe is the same (the foe takes it and leaves).
+        given, taken, task_gives, restrained = set(), set(), [], set()
+
+        def close_task():
+            given.update(foe for item, foe in task_gives if item not in taken and foe not in restrained)
+
         for l in lines:
             if l.endswith(" task:") or l.startswith("until ") or l.startswith("variable "):
-                taken = set()
+                close_task()
+                taken, task_gives, restrained = set(), [], set()
             m = re.match(r"^take (\S+) from pc", l)
             if m:
                 taken.add(m.group(1))
+            m = re.match(r"^restrain foe (\S+)", l)
+            if m:
+                restrained.add(m.group(1))
             m = re.match(r"^give item (\S+) to (\S+)", l)
-            if m and m.group(1) not in taken:
-                given.add(m.group(2))
+            if m:
+                task_gives.append((m.group(1), m.group(2)))
+        close_task()
         killed = {m.group(1) for l in lines for m in [re.match(r"^killed (?:\d+ )?(\S+)", l)] if m}
         placed = {m.group(1) for l in lines for m in [re.match(r"^place foe (\S+)", l)] if m}
         if given & (created - placed):

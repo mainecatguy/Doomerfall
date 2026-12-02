@@ -157,7 +157,7 @@ def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=Non
         elif quest:
             ddtown = ddt_lumps(REVIEW / "data" / "cache" / f"T{SPACE}.ddt")["DDTOWN"].decode()
             exit_row = next(l.split()[1:6] for l in ddtown.splitlines() if l.startswith("exit "))
-            text = (HERE / "route.zs").read_text().replace("@EXIT@", ", ".join(exit_row)).replace("@KILLS@", str(kills)).replace("@MODE@", "dungeon" if town else "stay" if stay else "load" if load else "fresh")
+            text = (HERE / "route.zs").read_text().replace("@EXIT@", ", ".join(exit_row)).replace("@KILLS@", str(kills)).replace("@STAY@", "40" if use else "8").replace("@MODE@", "dungeon" if town else "stay" if stay else "load" if load else "fresh")
             door = next(l.split() for l in ddt_lumps(REVIEW / "data" / "cache" / "T07154.ddt")["DDDOORS"].decode().splitlines() if l.startswith("1 187853213"))
             text = text.replace("@DOOR@", ", ".join(door[3:8]))
             z.writestr("zscript.txt", text)

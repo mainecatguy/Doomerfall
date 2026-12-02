@@ -741,7 +741,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 foe.SetInjured();
                 foe.IncrementKills();
-                if (context == Dfb.WORLD_EXTERIOR)
+                QuestAmbush ambushed;
+                if (ledger.questAmbushes.TryGetValue(key, out ambushed) && ambushed.outdoor)
                     ledger.deaths[key].rolled = DoomerfallQuestStandIns.TakeOutdoorFoeItems(bridge, foe);   // no piles outdoors
             }
             bridge.LogLine(string.Format("monsters: death {0} target {1}, leader, quest foe {2}, kills {3}", key, target, foe != null ? foe.Symbol.Name : "none", foe != null ? foe.KillCount : 0));

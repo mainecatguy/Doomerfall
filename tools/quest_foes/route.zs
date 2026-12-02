@@ -101,7 +101,7 @@ class QFRoute : StaticEventHandler
 			timer = 0;
 			break;
 		case 5:
-			if (timer == 35 * 8) { Console.Printf("QFSTAY living %d", Living()); Finish("route"); }
+			if (timer == 35 * @STAY@) { Console.Printf("QFSTAY living %d", Living()); Finish("route"); }
 			break;
 		case 2: // Leave through the exit door.
 			if (town) { arrival = p.pos; arrivalAngle = p.angle; Console.Printf("QFOUTSIDE map %s", level.MapName); phase = 3; timer = 0; break; }

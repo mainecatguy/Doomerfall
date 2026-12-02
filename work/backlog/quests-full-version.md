@@ -17,8 +17,9 @@ lists what they left out. Table of every quest command and its status: `work/not
 - Outdoor ambushes (`create foe` outdoors): one Imp near the player, whatever the foe; ignores Daggerfall's chosen
   spot; can be lost on fast travel and is not asked for again (22 quests need such a kill).
 - Item given to an outdoor ambush foe: it goes straight to the player's inventory with "You take X." when the Imp dies
-  (no drop piles outdoors). 15 quests, among them K0C00Y07, K0C30Y03, L0A01L00, O0B00Y11, Q0C4XY04, R0C10Y00-02,
-  R0C10Y18, R0C11Y19, R0C30Y25, R0C4XY23, R0C60Y24, S0000007, S0000009, S0000012.
+  (no drop piles outdoors). 10 quests: K0C00Y07, K0C30Y03, Q0C4XY04, R0C11Y19, R0C30Y25, R0C4XY23, R0C60Y24,
+  S0000007, S0000009, S0000012. Each ambush wave carries a clone, so several copies can arrive.
+- `_BRISIEN` past the letter (travel to Daggerfall, Lady Brisienna) and the cure quests were not played.
 - Calmed foe (`restrain foe`, 24 quests): the pack vanishes; it cannot be talked to or attacked later.
 - Foe teams, infighting, spells cast on foes: ignored in Doom.
 - Named spell casts (`cast X spell do`, 3 quests): count when their task is reached, not on a real cast at a target.
