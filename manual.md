@@ -801,7 +801,6 @@ comes by letter) pays the top amount, as before.
   If that enemy was carrying a quest item (for example, thieves who took what you were delivering), the first leader
   of it to die drops the item in a loot pile where it fell; press Use on the pile to take it. Later waves of the same
   enemy carry no copy.
-- Items you drop outdoors show in the world and can be picked up again with Use.
 - Hurting a quest leader for the first time counts too, for quests that react to it. When a quest takes an enemy away,
   its whole pack leaves. When a quest calms an enemy instead, "The foe surrenders and leaves." appears and its pack goes.
 - When a quest teleports you, "You are transported." appears once you arrive.

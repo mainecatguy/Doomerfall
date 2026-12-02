@@ -1,7 +1,7 @@
-// Doomerfall: outdoor piles in Doom (backlog "Reach outdoor loot piles from Doom", needed by the quest ambush drop).
+// Doomerfall: an outdoor quest ambush leader's drop pile in Doom (card "Basic quests E").
 //
-// Outdoors, the piles Daggerfall's dropped-loot code puts under the streaming target (the player's drops, and an
-// outdoor quest ambush leader's drop, DoomerfallQuestStandIns) are listed to Doom like indoor piles, within one exterior
+// Outdoors, the dropped piles under the streaming target that hold a quest item (an outdoor quest ambush leader's drop,
+// DoomerfallQuestStandIns) are listed to Doom like indoor piles, within one exterior
 // chunk of the player. Each row carries its world spot as a map pixel plus offset (dfb_world_item.map_pixel), since the
 // scene moves with Daggerfall's floating origin and Doom's window moves with its treadmill; Doom converts it and puts
 // the pile on its own floor. Use takes from it through Daggerfall's own loot window, as indoors. DoomerfallPiles keeps
@@ -52,7 +52,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             foreach (Transform child in game.StreamingTarget.transform)
             {
                 DaggerfallLoot loot = child.GetComponent<DaggerfallLoot>();
-                if (!loot || !loot.customDrop || loot.ContainerType != LootContainerTypes.DroppedLoot || !loot.gameObject.activeSelf || loot.Items.Count == 0)
+                if (!loot || !loot.customDrop || loot.ContainerType != LootContainerTypes.DroppedLoot || !loot.gameObject.activeSelf || !HoldsQuestItem(loot))
                     continue;
                 double wx, wz;
                 float height;
@@ -95,6 +95,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 hash = (hash ^ row.mapPixel ^ ((ulong)(uint)Mathf.RoundToInt(row.x) << 20) ^ ((ulong)(uint)Mathf.RoundToInt(row.y) << 40)) * 1099511628211UL;
             }
             return hash;
+        }
+
+        // Only quest drops (an ambush leader's, DoomerfallQuestStandIns) are listed. The player cannot drop a quest item,
+        // so this leaves out the player's own outdoor drops: showing those is backlog "Reach outdoor loot piles from Doom".
+        static bool HoldsQuestItem(DaggerfallLoot loot)
+        {
+            for (int i = 0; i < loot.Items.Count; i++)
+                if (loot.Items.GetItem(i).IsQuestItem)
+                    return true;
+            return false;
         }
 
         // Find for an outdoor pile: in the list, and within reach of the hidden player, who follows Doom's.
