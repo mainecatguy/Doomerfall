@@ -132,6 +132,7 @@ static partial class Program
         currentMapId = location.MapTableData.MapId;
         V3 entrance = entranceMarker = LoadGeometry(arena2, location);
         Prof.Mark("load-geometry");
+        overlapFloors = true; // dungeons only: building interiors and exteriors share BuildGrid and keep their collision
         BuildGrid();
         Prof.Mark("build-grid");
         DumpLine("grid");
@@ -482,7 +483,7 @@ static partial class Program
                 // the room keeps its floor instead of turning solid up to its ceiling (badmesh, work/notes/20261201-232214.md).
                 // Daggerfall collides with both sides of a face, so its body stands on that face when the next face above
                 // leaves room for the whole body (as Fidelity.cs's legal positions). Only a tight overlap counts, once.
-                else if (floor != null && !raised && hit.z - floor.Value >= OverlapMin && hit.z - floor.Value <= OverlapGap && k + 1 < column.Count && !column[k + 1].up
+                else if (overlapFloors && floor != null && !raised && hit.z - floor.Value >= OverlapMin && hit.z - floor.Value <= OverlapGap && k + 1 < column.Count && !column[k + 1].up
                     && column[k + 1].z - hit.z >= PlayerScale.Height && column[k + 1].z - hit.z <= OverlapRoomMax) { floor = hit.z; raised = true; reversedFloors++; }
                 else if (floor != null)
                 {
@@ -497,6 +498,7 @@ static partial class Program
     }
 
     static int reversedFloors;
+    static bool overlapFloors; // set only by dungeon conversion; measured on dungeons only (badmesh notes)
     // badmesh's overlap is 5.5 units. Wider gaps, and faces at (or within a few units of) the floor's own height (two-sided
     // panels), made more phantom collision than they removed in the fidelity battery (work/notes/20261201-232214.md).
     // Spaces taller than OverlapRoomMax over such a face were voids in the rock (about 1,000 units), not rooms.
