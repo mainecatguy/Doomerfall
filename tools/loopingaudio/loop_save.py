@@ -10,6 +10,9 @@ channels with -nosound) and the master volume at 0, so nothing is heard. The har
 The verdict reads the "sounds" list of each save: a loop-channel entry in after.zds means the restored loop is still held
 although Daggerfall asked for none (the bug of the "infinitelyloopingaudio" save). A ddsnd389 entry in rain.zds means
 the loop is still written into savegames.
+--soundslots instead checks compat_soundslots 1 (the Compatibility menu's sound slots): with no loop wanted, a looping
+saw sound started on the player (CHAN_BODY, remapped to CHAN_WEAPON by that option) must survive about 1 s, then
+"save body". A missing entry in body.zds means the loop code stopped the player's other sounds.
 Game-derived output: keep OUT outside the repository.
 """
 import argparse
@@ -26,6 +29,15 @@ IWAD = r"D:\dev\DoomDaggerfall\GameResources\wads\DOOM2.WAD"
 ARENA2 = r"D:\dev\DoomDaggerfall\GameResources\DAGGER\ARENA2"
 FATAL = ("FATAL", "VM execution aborted", "Script error", "Execution could not continue")
 RAIN = "sky 18 16 0 0 120 4 389 50 40 0"	# index frame stars night ambient weather(4 rain) loop(389) sun elevation winter
+HARNESS = """version "4.10"
+class LSHarness : EventHandler
+{
+	override void NetworkProcess(ConsoleEvent e)
+	{
+		if (e.Name == "ls_saw" && players[0].mo) players[0].mo.A_StartSound("weapons/sawidle", CHAN_BODY, CHANF_LOOPING);
+	}
+}
+"""
 DRY = "sky 18 16 0 0 120 0 0 50 40 0"		# the same, no weather and no loop
 
 
@@ -47,6 +59,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--oldsave", help="load this save instead of rain.zds in step 2")
     ap.add_argument("--timeout", type=int, default=40)
+    ap.add_argument("--soundslots", action="store_true", help="the compat_soundslots check instead of the save/load one")
     args = ap.parse_args()
     out = os.path.abspath(args.out)
     if os.path.isdir(out):
@@ -56,16 +69,25 @@ def main():
     if args.oldsave:
         shutil.copy(args.oldsave, os.path.join(out, "old.zds"))
         load = "old"
+    extra = []
     with open(os.path.join(out, "ls.cfg"), "w") as f:
-        f.write(f'wait 140; save rain; wait 35; dd_sky "{DRY}"; wait 35; load {load}; wait 105; save after; wait 35; quit\n')
+        if args.soundslots:
+            f.write(f'wait 105; dd_sky "{DRY}"; wait 35; netevent ls_saw; wait 35; save body; wait 35; quit\n')
+            harness = os.path.join(out, "ls_harness.pk3")
+            with zipfile.ZipFile(harness, "w") as zf:
+                zf.writestr("zscript.txt", HARNESS)
+                zf.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "LSHarness" }\n')
+            extra = [harness]
+        else:
+            f.write(f'wait 140; save rain; wait 35; dd_sky "{DRY}"; wait 35; load {load}; wait 105; save after; wait 35; quit\n')
     log = os.path.join(out, "log-log-ls-txt.txt")  # the engine renames +logfile log-ls.txt
     command = [sys.executable, QUIET, "--timeout", str(args.timeout), "--cwd", out, "--sound", "--", args.exe, "-iwad", IWAD, "-noautoload",
                "-config", os.path.join(out, "ls.ini"), "-savedir", out, "-nomonsters", "-skill", "3", "-stdout",
-               "-file", os.path.join(args.data, "ddruntime.pk3"), os.path.join(args.data, "overworld.pk3"),
+               "-file", os.path.join(args.data, "ddruntime.pk3"), os.path.join(args.data, "overworld.pk3"), *extra,
                "-ddtowncache", os.path.join(out, "cache"), "-ddconverter", os.path.join(args.data, "converter", "DungeonConverter.exe"),
                "-ddarena2", ARENA2, "+vid_fullscreen", "0", "+show_messages", "0", "+snd_mastervolume", "0", "+snd_musicvolume", "0",
                "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+wipetype", "0",
-               "+logfile", "log-ls.txt", "+dd_sky", RAIN, "+map", "DDOVER01", "+exec", "ls.cfg"]
+               *(["+compat_soundslots", "1"] if args.soundslots else []), "+logfile", "log-ls.txt", "+dd_sky", RAIN, "+map", "DDOVER01", "+exec", "ls.cfg"]
     proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=open(os.path.join(out, "ls.stdout"), "w"), stderr=subprocess.STDOUT)
     end, reason, text = time.time() + args.timeout + 5, "timeout", ""
     while time.time() < end:
@@ -84,6 +106,18 @@ def main():
     for line in text.splitlines():
         if line.startswith("DDWEATHER") or any(k in line for k in FATAL):
             print("  " + line[:200])
+    if args.soundslots:
+        path = os.path.join(out, "body.zds")
+        if not os.path.exists(path):
+            print("VERDICT: incomplete (body.zds missing)")
+            return 2
+        with zipfile.ZipFile(path) as z:
+            level = json.loads(z.read(next(n for n in z.namelist() if n.endswith(".map.json"))).decode("utf-8", "replace"))
+        saw = [(s.get("soundid"), s.get("entchannel")) for s in level.get("sounds", []) if s.get("soundid") == "weapons/sawidle"]
+        print(f"body.zds saw entries: {saw}")
+        print("VERDICT: " + ("PASS, the player's own looping sound survived with no loop wanted" if saw else
+                             "FAIL, the player's own looping sound was stopped"))
+        return 0 if saw else 1
     saved = loop_sounds(os.path.join(out, "rain.zds"))
     loaded = loop_sounds(os.path.join(out, load + ".zds"))
     after = loop_sounds(os.path.join(out, "after.zds"))
