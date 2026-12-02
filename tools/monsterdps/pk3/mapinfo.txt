@@ -1,0 +1,12 @@
+GameInfo
+{
+	PlayerClasses = "DPSTestPlayer"
+	AddEventHandlers = "DPSTestHandler", "DPSFastStarter"
+}
+
+map DPSARENA "Monster DPS arena"
+{
+	next = "DPSARENA"
+	sky1 = "SKY1"
+	nointermission
+}

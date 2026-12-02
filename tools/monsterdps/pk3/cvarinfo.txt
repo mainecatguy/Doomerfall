@@ -1,0 +1,6 @@
+server noarchive string dpstest_list = "";
+server noarchive int dpstest_runs = 3;
+server noarchive int dpstest_maxtics = 3150;
+server noarchive int dpstest_target = 500;
+server noarchive float dpstest_timescale = 1;
+server noarchive bool dpstest_stand = false;
