@@ -473,6 +473,22 @@ chainsaw. Only your fists have no material.
   Info still shows "Material: Iron".
 - The guns a new character starts with are always Iron, like Daggerfall's starting gear.
 
+### Enchanted guns
+
+A Mages Guild item maker can enchant a gun like a Daggerfall weapon of the same material. A gun keeps its own name.
+
+- **Cast When Strikes with a damage spell** (Wizard's Fire, Ice Bolt, Fire Storm and the like) adds that spell's damage
+  to every direct hit: a bullet, pellet, projectile, BFG tracer or melee strike. Explosions, burn and other follow-up
+  damage add nothing. The item maker and the gun's info show the damage each hit adds, which is three times the spell's
+  damage on a sword. Fire is Thermal damage.
+- Each such enchantment has a pool. A full pool lasts about 30 hits and refills from empty to full in 15 seconds. A
+  fast-firing gun empties it in a second or two and then adds less; a slow gun never runs dry. A gun may carry several
+  damage enchantments, each with its own pool. A put-away gun's pool waits where it was.
+- Guns have a condition, shown in their info. Enchantment damage wears the gun very slowly. At 0 the gun still fires,
+  but its enchantments do nothing until it is repaired.
+- Other weapon enchantments (spells that do not deal damage, Potent Vs, Vampiric) can be put on a gun but do nothing
+  on it yet. The item maker marks such spells "(no gun effect)".
+
 ## No shields (for now)
 
 Shields are out of the game until they work in Doom's combat. Shops don't sell them, enemies and treasure don't

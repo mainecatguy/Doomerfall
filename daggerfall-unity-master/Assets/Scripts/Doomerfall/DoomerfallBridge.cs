@@ -215,6 +215,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             doomItems = gameObject.AddComponent<DoomerfallDoomItems>();
             doomItems.Init(this, sync);
             hotkeys = gameObject.AddComponent<DoomerfallHotkeys>();
+            gameObject.AddComponent<DoomerfallGunEnchants>().Init(this, hotkeys); // enchantments on guns
+            DoomerfallGunEnchantsTest.Attach(gameObject, hotkeys, Environment.GetCommandLineArgs()); // test only: -dfgunenchanttest
             hotkeys.Init(this, sync);
             DoomerfallAmmo.Register();
             DoomerfallLockpick.Register();
