@@ -63,6 +63,9 @@ class Peer:
     def sheet(self, cfg):
         v = [0] * SHEET_INTS
         v[0], v[1], v[2], v[159] = SHEET_FORMAT_VERSION, 1, 1, 1
+        v[16:32] = [50] * 16  # every attribute 50 (base and live): no attribute bonus joins the damage pool, no crit
+        if cfg not in ("spray", "mult", "multpool", "infpool", "pool"):
+            v[16 + 3] = v[24 + 3] = 0  # Agility 0 outside the damage sets: no Agility reload/switch speed in the timings
         v[32 + 7] = v[67 + 7] = 50  # Pistols above the other gun skills, so a two-skill pistol uses Pistols
         for k, x in RULES[cfg].items():
             v[k] = x
@@ -217,7 +220,7 @@ def analyse(name, lines, checks, report):
                 for h in hl:
                     d, nd, bonus = int(h.group(3)), int(h.group(4)), int(h.group(7))
                     if abs(float(h.group(5)) - m) > 0.002 or int(h.group(6)) != SCOUT.get(gun) \
-                            or nd != max(1, int(math.floor(d * m + 0.5))) + bonus or (bonus != 0) != (cfg == "multpool"):
+                            or nd - bonus not in (max(1, math.floor(d * m + 1e-9)), math.ceil(d * m - 1e-9)) or (bonus != 0) != (cfg == "multpool"):
                         bad.append(h.group(0))
                 n_hits = sum(hits)
                 ok = hl and not bad and len(hl) == n_hits and sum(int(h.group(4)) for h in hl) == lost

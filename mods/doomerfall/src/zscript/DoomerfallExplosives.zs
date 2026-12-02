@@ -5,7 +5,8 @@
 //
 //   damage bonus   every hit from the gun's shots, direct or splash, does +x% to others (0 to 60%).
 //   self cut       the player's own splash from the gun's shots is cut by x% (95% at 25, 99% at 75).
-//   direct bonus   the enemy a shot hits directly takes +x% more from that impact (50: +50%, owner 2026-11-27); the
+//   direct bonus   the enemy a shot hits directly takes +x% from that impact (50: +50%, owner 2026-11-27; increased: adds to
+//                  the damage bonus); the
 //                  splash gets only the damage bonus.
 //   chain          Inpulsa's Broken Heart (100): a monster the gun's shots kill explodes for x% of its maximum health
 //                  in a radius; monsters those blasts kill explode at half that, and so on. The blasts never hurt a
@@ -137,7 +138,7 @@ class DoomerfallExplosives : StaticEventHandler
 }
 
 // On the player while Daggerfall's character is loaded: the damage bonuses and the cut to their own splash.
-class DoomerfallExplosivesPerks : Inventory
+class DoomerfallExplosivesPerks : DoomerfallHitPart
 {
 	Default
 	{
@@ -149,24 +150,37 @@ class DoomerfallExplosivesPerks : Inventory
 
 	override void ModifyDamage(int damage, Name damageType, out int newdamage, bool passive, Actor inflictor, Actor source, int flags)
 	{
-		if (damage <= 0 || !owner || !owner.player) return;
-		if (passive) // The player is hit: their own splash from the gun's shots.
-		{
-			int cut = DoomerfallExplosives.Rule(DoomerfallExplosives.ExplSelfCutBp);
-			if (cut <= 0 || source != owner || !(flags & DMG_EXPLOSION) || !DoomerfallExplosives.FromGun(owner, inflictor)) return;
-			newdamage = DoomerfallExplosives.Scale(damage, 1 - min(cut, 10000) / 10000., 0);
-			DoomerfallExplosives.Log(String.Format("self %d -> %d (cut %d bp) by %s tic %d", damage, newdamage, cut, inflictor.GetClassName(), level.maptime));
-			return;
-		}
-		// Active: source is the actor being hit. The player's hits on others only.
-		if (source == owner || !DoomerfallExplosives.FromGun(owner, inflictor)) return;
-		bool direct = !(flags & DMG_EXPLOSION);
-		double factor = 1 + DoomerfallExplosives.Rule(DoomerfallExplosives.ExplDamageBp) / 10000.;
-		if (direct) factor *= 1 + DoomerfallExplosives.Rule(DoomerfallExplosives.ExplDirectBp) / 10000.;
-		if (factor == 1) return;
-		newdamage = DoomerfallExplosives.Scale(damage, factor);
-		DoomerfallExplosives.Log(String.Format("hit %s %s: %d -> %d (x%.4f) tic %d by %s", source ? source.GetClassName() : 'None',
-			direct ? "direct" : "splash", damage, newdamage, factor, level.maptime, inflictor.GetClassName()));
+		// The player is hit: their own splash from the gun's shots. Their hits on others are AddHit's.
+		if (!passive || damage <= 0 || !owner || !owner.player) return;
+		int cut = DoomerfallExplosives.Rule(DoomerfallExplosives.ExplSelfCutBp);
+		if (cut <= 0 || source != owner || !(flags & DMG_EXPLOSION) || !DoomerfallExplosives.FromGun(owner, inflictor)) return;
+		newdamage = DoomerfallExplosives.Scale(damage, 1 - min(cut, 10000) / 10000., 0);
+		DoomerfallExplosives.Log(String.Format("self %d -> %d (cut %d bp) by %s tic %d", damage, newdamage, cut, inflictor.GetClassName(), level.maptime));
+	}
+
+	int hitBp;
+	bool hitDirect;
+	Actor hitBy;
+
+	// A hit on another from the gun's shots (DoomerfallDamagePool): the skill's damage, and the direct-hit bonus on an
+	// impact, into the increased pool.
+	override void AddHit(DoomerfallDamagePool pool, int damage, Actor inflictor, Actor victim, int flags)
+	{
+		hitBp = 0;
+		if (!owner || !owner.player || !DoomerfallExplosives.FromGun(owner, inflictor)) return;
+		hitDirect = !(flags & DMG_EXPLOSION);
+		hitBy = inflictor;
+		hitBp = DoomerfallExplosives.Rule(DoomerfallExplosives.ExplDamageBp) + (hitDirect ? DoomerfallExplosives.Rule(DoomerfallExplosives.ExplDirectBp) : 0);
+		pool.AddIncreased(hitBp);
+	}
+
+	// The log line; the x is this skill's own increased part.
+	override void Dealt(int damage, int dealt, Actor victim)
+	{
+		if (hitBp == 0) return;
+		DoomerfallExplosives.Log(String.Format("hit %s %s: %d -> %d (x%.4f) tic %d by %s", victim ? victim.GetClassName() : 'None',
+			hitDirect ? "direct" : "splash", damage, dealt, 1 + hitBp / 10000., level.maptime, hitBy ? hitBy.GetClassName() : 'None'));
+		hitBp = 0;
 	}
 }
 

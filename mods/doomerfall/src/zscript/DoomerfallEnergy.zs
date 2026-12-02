@@ -143,7 +143,7 @@ class DoomerfallEnergy : StaticEventHandler
 }
 
 // On the player while Daggerfall's character is loaded: the damage bonus.
-class DoomerfallEnergyPerks : Inventory
+class DoomerfallEnergyPerks : DoomerfallHitPart
 {
 	Default
 	{
@@ -153,16 +153,29 @@ class DoomerfallEnergyPerks : Inventory
 		+INVENTORY.UNCLEARABLE
 	}
 
-	override void ModifyDamage(int damage, Name damageType, out int newdamage, bool passive, Actor inflictor, Actor source, int flags)
+	int hitBp;
+	bool hitBlast;
+	Actor hitBy;
+
+	// A hit of the gun's on another (DoomerfallDamagePool): the skill's damage into the increased pool.
+	override void AddHit(DoomerfallDamagePool pool, int damage, Actor inflictor, Actor victim, int flags)
 	{
-		// Active: source is the actor being hit. The player's hits on others only.
-		if (passive || damage <= 0 || !owner || !owner.player || source == owner) return;
+		hitBp = 0;
+		if (!owner || !owner.player) return;
 		int bp = DoomerfallEnergy.Rule(DoomerfallEnergy.EnergyDamageBp);
 		if (bp <= 0 || !DoomerfallEnergy.FromGun(owner, inflictor)) return;
-		double factor = 1 + bp / 10000.;
-		newdamage = DoomerfallEnergy.Scale(damage, factor);
-		DoomerfallEnergy.Log(String.Format("hit %s %s: %d -> %d (x%.4f) tic %d by %s", source ? source.GetClassName() : 'None',
-			(flags & DMG_EXPLOSION) ? "explosion" : "direct", damage, newdamage, factor, level.maptime, inflictor.GetClassName()));
+		hitBp = bp;
+		hitBlast = flags & DMG_EXPLOSION;
+		hitBy = inflictor;
+		pool.AddIncreased(bp);
+	}
+
+	override void Dealt(int damage, int dealt, Actor victim)
+	{
+		if (hitBp <= 0) return;
+		DoomerfallEnergy.Log(String.Format("hit %s %s: %d -> %d (x%.4f) tic %d by %s", victim ? victim.GetClassName() : 'None',
+			hitBlast ? "explosion" : "direct", damage, dealt, 1 + hitBp / 10000., level.maptime, hitBy ? hitBy.GetClassName() : 'None'));
+		hitBp = 0;
 	}
 }
 

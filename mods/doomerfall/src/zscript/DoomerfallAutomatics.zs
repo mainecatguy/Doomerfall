@@ -4,7 +4,7 @@
 // rapid-fire gun. Without a Daggerfall character every rule reads off, so a Doom-only game is unchanged.
 //
 //   damage bonus   every hit from the gun does +x% (0 to 60%).
-//   burst fire     the first n shots of a burst do +x% more (multiplies with the damage bonus). The burst restarts once
+//   burst fire     the first n shots of a burst do +x% (increased: adds to the damage bonus). The burst restarts once
 //                  the gun has not fired for the reset time (0.3 s).
 //   ammo saving    one ammo per n shots, or every n-th shot free: the gun spends its ammo as usual and Doom gives back
 //                  the rounds it saved, to the ammo the gun fired from (stock: the reserve, which Doom then reports to
@@ -349,7 +349,7 @@ class DoomerfallAutomatics : StaticEventHandler
 
 // On the player while Daggerfall's character is loaded: counts shots, saves ammo, adds the damage bonuses, and fires
 // the fast band's extra bullets.
-class DoomerfallAutomaticsPerks : Inventory
+class DoomerfallAutomaticsPerks : DoomerfallHitPart
 {
 	Weapon trackedGun;
 	class<Inventory> trackedAmmo;
@@ -504,33 +504,49 @@ class DoomerfallAutomaticsPerks : Inventory
 	}
 
 	// The player's damage multipliers that come before ModifyDamage (P_DamageMobj: DamageMultiply, then Daggerfall's
-	// damage bonus), so a flat bonus added here scales as if it were base damage.
+	// damage bonus), so a flat bonus added to the pool scales as if it were base damage.
 	double EarlyFactor()
 	{
 		return owner.DamageMultiply * (1 + Actor.DD_DamageBonusBp() / 10000.);
 	}
 
-	override void ModifyDamage(int damage, Name damageType, out int newdamage, bool passive, Actor inflictor, Actor source, int flags)
+	// The hit being dealt (DoomerfallDamagePool): its gun, whether a burst shot, the band's flat damage and the
+	// increased damage, for the log line in Dealt.
+	bool hitting, hitBurst;
+	class<Weapon> hitGun;
+	int hitFlat, hitBp;
+	Actor hitBy;
+
+	// A hit from an Automatics gun of the owner's: the skill's damage and the burst bonus into the increased pool, the
+	// band's flat damage as the bullet's own.
+	override void AddHit(DoomerfallDamagePool pool, int damage, Actor inflictor, Actor victim, int flags)
 	{
-		// Active: source is the actor being hit. The player's own hits on others only.
-		if (passive || damage <= 0 || !owner || !owner.player || source == owner) return;
+		hitting = false;
 		bool burst;
 		class<Weapon> gun;
 		int band;
-		if (!DoomerfallAutomatics.FromGun(owner, inflictor, burst, gun, band)) return; // Hits from an Automatics gun only.
-		double early = EarlyFactor();
+		if (!owner || !owner.player || !DoomerfallAutomatics.FromGun(owner, inflictor, burst, gun, band)) return; // Hits from an Automatics gun only.
 		int pen;
-		int flat = DoomerfallAutomatics.BandDamage(band, pen);
-		double factor = 1 + DoomerfallAutomatics.Rule(DoomerfallAutomatics.AutoDamageBp) / 10000.;
-		if (burst) factor *= 1 + DoomerfallAutomatics.Rule(DoomerfallAutomatics.AutoBurstBp) / 10000.;
-		if (factor != 1 || flat > 0)
-		{
-			newdamage = DoomerfallAutomatics.Scale(damage + flat * early, factor);
-			DoomerfallAutomatics.Log(String.Format("hit %s with %s shot %d%s: %d -> %d (x%.4f) tic %d by %s flat %d%s", source ? source.GetClassName() : 'None',
-				gun.GetClassName(), burstShots, burst ? " burst" : "", damage, newdamage, factor, level.maptime, inflictor.GetClassName(), flat, extra ? " extra" : ""));
-		}
-		hitVictim = source;
-		hitDamage = newdamage;
+		hitting = true;
+		hitBurst = burst;
+		hitGun = gun;
+		hitBy = inflictor;
+		hitFlat = DoomerfallAutomatics.BandDamage(band, pen);
+		hitBp = DoomerfallAutomatics.Rule(DoomerfallAutomatics.AutoDamageBp) + (burst ? DoomerfallAutomatics.Rule(DoomerfallAutomatics.AutoBurstBp) : 0);
+		pool.AddFlat(hitFlat * EarlyFactor());
+		pool.AddIncreased(hitBp);
+	}
+
+	// Logs the hit and keeps what it dealt for penetration (CarriedDamage). The x is this skill's own increased part.
+	override void Dealt(int damage, int dealt, Actor victim)
+	{
+		if (!hitting) return;
+		hitting = false;
+		if (hitBp != 0 || hitFlat > 0)
+			DoomerfallAutomatics.Log(String.Format("hit %s with %s shot %d%s: %d -> %d (x%.4f) tic %d by %s flat %d%s", victim ? victim.GetClassName() : 'None',
+				hitGun.GetClassName(), burstShots, hitBurst ? " burst" : "", damage, dealt, 1 + hitBp / 10000., level.maptime, hitBy ? hitBy.GetClassName() : 'None', hitFlat, extra ? " extra" : ""));
+		hitVictim = victim;
+		hitDamage = dealt;
 		hitTic = level.maptime;
 	}
 

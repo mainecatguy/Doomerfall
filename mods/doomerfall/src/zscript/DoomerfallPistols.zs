@@ -440,7 +440,7 @@ class DoomerfallPistolTracer : LineTracer
 }
 
 // On the player while Daggerfall's character is loaded: the fire-rate multipliers, the bonus pool and faster reloads.
-class DoomerfallPistolsPerks : Inventory
+class DoomerfallPistolsPerks : DoomerfallHitPart
 {
 	double pool;
 	Array<class<Weapon> > scoutGun;
@@ -485,10 +485,16 @@ class DoomerfallPistolsPerks : Inventory
 		return DoomerfallPistols.ScoutHeld(owner, gun, scoutMult[i]); // the Beretta's fire mode is read at every hit
 	}
 
-	override void ModifyDamage(int damage, Name damageType, out int newdamage, bool passive, Actor inflictor, Actor source, int flags)
+	int hitBonus, hitScout;
+	double hitMult;
+	Actor hitBy;
+
+	// The player's own pistol hit on another, not carry or fragments (DoomerfallDamagePool): the fire-rate multipliers
+	// as "more" (they multiply with each other and with the increased pool), the bonus pool added after everything.
+	override void AddHit(DoomerfallDamagePool dp, int damage, Actor inflictor, Actor source, int flags)
 	{
-		// Active: source is the actor being hit. The player's own pistol hits on others only, not carry or fragments.
-		if (passive || damage <= 0 || !owner || source == owner) return;
+		hitBy = null;
+		if (!owner) return;
 		let h = DoomerfallPistols(StaticEventHandler.Find("DoomerfallPistols"));
 		if (!h || h.dealing != DoomerfallPistols.DealNone) return;
 		let gun = DoomerfallPistols.FromGun(owner, inflictor);
@@ -503,11 +509,23 @@ class DoomerfallPistolsPerks : Inventory
 		if (live) bonus = int(pool);
 		else if (k < flying.Size()) { bonus = flyingBonus[k]; flyingBonus[k] = 0; }
 		if (m == 1 && bonus <= 0) return;
-		// The pool is flat, added after the multipliers (Deadeye does not multiply it, owner 2026-11-27).
-		newdamage = max(1, int(round(damage * m))) + bonus;
+		// The pool is flat, added after the multipliers (Deadeye does not multiply it, owner 2026-11-27; "always just
+		// 100", manual.md), so after every other bonus too.
+		dp.AddMore(m);
+		dp.AddAfter(bonus);
 		if (live) pool -= bonus;
-		DoomerfallPistols.Log(String.Format("hit %s with %s: %d -> %d (x%.3f scout %d, pool +%d)", source ? source.GetClassName() : 'None',
-			inflictor.GetClassName(), damage, newdamage, m, scout, bonus));
+		hitBy = inflictor;
+		hitMult = m;
+		hitScout = scout;
+		hitBonus = bonus;
+	}
+
+	override void Dealt(int damage, int dealt, Actor victim)
+	{
+		if (!hitBy) return;
+		DoomerfallPistols.Log(String.Format("hit %s with %s: %d -> %d (x%.3f scout %d, pool +%d)", victim ? victim.GetClassName() : 'None',
+			hitBy.GetClassName(), damage, dealt, hitMult, hitScout, hitBonus));
+		hitBy = null;
 	}
 
 	// Runs after the player's weapon frames moved this tic, so a frame entered this tic still has all its tics.
