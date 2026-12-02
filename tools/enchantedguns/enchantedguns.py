@@ -69,7 +69,11 @@ def check(out, mode):
         for m in re.findall(r"enchantedguntest: magic weapon .*", text):
             print(" ", m)
         sets = [r for r in rows if r[0] == "EGSET"]
-        takes = [r for r in rows if r[0] == "EGTAKEN"]
+        # A take from Doom's floor: the EGTAKEN line right after a "doomitems: take" line. (The load run's start can log
+        # an EGTAKEN for a starting gun that sits in the inventory before the save is restored; no floor take.)
+        lines = text.splitlines()
+        floor = "\n".join(l for i, l in enumerate(lines) if "EGTAKEN" in l and i > 0 and "doomitems: take" in lines[i - 1])
+        takes = [r for r in IDENT.findall(floor) if r[0] == "EGTAKEN"]
         if name == "save":
             if len(sets) != 1:
                 print("save: expected one EGSET, got", len(sets))
@@ -97,12 +101,22 @@ def check(out, mode):
         for r in ([expected] if name == "save" else []) + takes:
             print(f"{name} {r[0]} identified: {r[7]}", "ok" if r[7] == "True" else "NO")
             ok &= r[7] == "True"
-        # The floor gun glows (DoomerfallGunEnchant): attached at the drop and again when the area record rebuilds it
-        # (coming back in the save run, the load in the load run).
-        glows = (out / f"log-{name}.txt").read_text(errors="replace").count("dfg enchanted glow:")
-        want = 2 if name == "save" else 1
-        print(f"{name} enchanted glow attached {glows} times (want at least {want})", "ok" if glows >= want else "NO")
-        ok &= glows >= want
+        # The floor gun glows (DoomerfallGunEnchant): attached at the drop and again when the area record rebuilds it on
+        # coming back (save run). A load restores the pickup from Doom's save with its light (userlights), so the load
+        # run checks the autosave it loaded: the gun's light is in it.
+        if name == "save":
+            glows = (out / "log-save.txt").read_text(errors="replace").count("dfg enchanted glow:")
+            print(f"save enchanted glow attached {glows} times (want at least 2)", "ok" if glows >= 2 else "NO")
+            ok &= glows >= 2
+        else:
+            import zipfile
+            auto = sorted((out / "saves").glob("*auto*.zds"), key=lambda p: p.stat().st_mtime)
+            saved = 0
+            if auto:
+                with zipfile.ZipFile(auto[-1]) as z:
+                    saved = sum(z.read(n).decode("latin1").count('"name":"DoomerfallEnchanted"') for n in z.namelist() if n.endswith(".map.json"))
+            print(f"load: the loaded autosave keeps {saved} enchanted glow light(s)", "ok" if saved >= 1 else "NO")
+            ok &= saved >= 1
         looks = droplabel.labels(out, name)[0]
         for tag in ("D1", "D2"):
             if tag in looks or name == "save":
