@@ -14,6 +14,11 @@
 //   stronger ones (up to three times), then the rest move to the nearest placement with room. Points are dropped
 //   only when every placement is full, and the summary reports them.
 //
+// - The entry zone (owner, 2026-11-28): for the army's request, the walk grid within EntryReach walking units of the
+//   player start and every exit of the area, stopping at door leaves, is measured first. Placements whose origin is in
+//   it are flagged for the planner (it caps their points, EncounterBudget.zs EntryRoom), and no other placement's mooks
+//   take a spot in it, so the player never arrives into a fight.
+//
 // Everything runs in one call with a fixed order, so the same map and request give the same spots. The caller makes
 // players and monsters non-solid first (dd_monsters.cpp SpawnPass), so only the map, its decorations and the door and
 // action objects (always at their start pose when a plan runs) shape the plan, never who is standing where. Mooks of an
@@ -42,6 +47,8 @@
 #include "m_bbox.h"
 #include "printf.h"
 #include "playsim/dd_log.h" // [Doomerfall]
+#include "playsim/dd_treadmill.h"
+#include <queue>
 
 CVAR(Float, dd_enc_spacing, 3.f, CVAR_NOSAVE | CVAR_MOD)	// centre distance between mooks, in sums of their radii (3: a gap of two body widths)
 CVAR(Float, dd_enc_min_spacing, 1.f, CVAR_NOSAVE | CVAR_MOD)	// used when an area is full at dd_enc_spacing, before promoting (1: bodies may not overlap)
@@ -59,6 +66,7 @@ constexpr double Step = 24;
 constexpr double Bucket = 128;
 constexpr int TreasureMagic = 7366;	// EnemyRoster.TreasureMagic in the converter
 constexpr int PromoteTries = 3;
+constexpr double EntryReach = 500;	// the entry zone's walking distance from an area transition (owner, 2026-11-28)
 const int Di[4] = { 1, 0, -1, 0 }, Dj[4] = { 0, 1, 0, -1 };
 
 struct Node { int i, j; double z; };
@@ -76,7 +84,7 @@ struct State
 {
 	DVector3 origin;
 	Node start{};
-	bool hasStart = false, processed = false, full = false;
+	bool hasStart = false, processed = false, full = false, entry = false;
 	FString role;
 	std::vector<Mook> mooks;
 	std::vector<int> spot;	// per member: index into the spots, -1 when not placed
@@ -98,6 +106,8 @@ public:
 	std::unordered_map<int64_t, double> walkCache;	// NaN when the step is blocked
 	std::unordered_map<std::string, PClassActor *> classes;
 	double maxR = 0;
+	std::unordered_set<int64_t> zone;	// walk nodes of the entry zone
+	std::unordered_map<int64_t, std::vector<std::pair<double, double>>> doorCells;	// grid column (z 0) -> door leaf height ranges
 	int occupiedSpots = 0;	// spots 0 .. occupiedSpots-1 belong to an earlier request
 	// Per body size, the nodes of searches that found no spot: everything walkable from such a start. A start among
 	// them reaches only part of that area, so it is full for that size too, until spots are freed (Unplace).
@@ -185,6 +195,67 @@ public:
 				double z;
 				if (!Walk(n.i + Di[k], n.j + Dj[k], n.z, z)) continue;
 				if (dist.emplace(Key(n.i + Di[k], n.j + Dj[k], z), d + 1).second) queue.push_back({ n.i + Di[k], n.j + Dj[k], z });
+			}
+		}
+	}
+
+	// Door leaves cut the entry zone: every grid column a leaf's box (grown by the walk probe) covers.
+	void MarkDoors()
+	{
+		auto it = Level->GetThinkerIterator<AActor>();
+		while (AActor *mo = it.Next())
+		{
+			if (!DD_IsDoorLeaf(mo)) continue;
+			const double reach = mo->radius + WalkRadius;
+			for (int i = int(ceil((mo->X() - reach) / Grid)); i * Grid <= mo->X() + reach; i++)
+				for (int j = int(ceil((mo->Y() - reach) / Grid)); j * Grid <= mo->Y() + reach; j++)
+					doorCells[Key(i, j, 0)].push_back({ mo->Z(), mo->Z() + mo->Height });
+		}
+	}
+
+	bool DoorAt(int i, int j, double z) const
+	{
+		auto it = doorCells.find(Key(i, j, 0));
+		if (it == doorCells.end()) return false;
+		for (auto &r : it->second)
+			if (z + WalkHeight > r.first && z < r.second) return true;
+		return false;
+	}
+
+	// The entry zone: shortest walks over the grid (8 neighbours; a diagonal needs both sides walkable) up to EntryReach,
+	// never into a door leaf. Ties break by key, so the zone is the same every time.
+	void EntryZone(const std::vector<Node> &seeds)
+	{
+		using Item = std::pair<double, int64_t>;
+		std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
+		std::unordered_map<int64_t, double> best;
+		std::unordered_map<int64_t, Node> nodes;
+		for (const Node &n : seeds)
+		{
+			const int64_t k = Key(n.i, n.j, n.z);
+			if (best.emplace(k, 0.).second) { nodes[k] = n; open.push({ 0., k }); }
+		}
+		static const int Ei[8] = { 1, 0, -1, 0, 1, 1, -1, -1 }, Ej[8] = { 0, 1, 0, -1, 1, -1, 1, -1 };
+		while (!open.empty())
+		{
+			const Item top = open.top();
+			open.pop();
+			if (top.first > best[top.second]) continue;
+			const Node n = nodes[top.second];
+			zone.insert(top.second);
+			for (int d = 0; d < 8; d++)
+			{
+				double z, za, zb;
+				if (d >= 4 && (!Walk(n.i + Ei[d], n.j, n.z, za) || !Walk(n.i, n.j + Ej[d], n.z, zb))) continue;
+				if (!Walk(n.i + Ei[d], n.j + Ej[d], n.z, z) || DoorAt(n.i + Ei[d], n.j + Ej[d], z)) continue;
+				const double dist = top.first + (d >= 4 ? Grid * 1.4142135623730951 : Grid);
+				if (dist > EntryReach) continue;
+				const int64_t k = Key(n.i + Ei[d], n.j + Ej[d], z);
+				auto b = best.find(k);
+				if (b != best.end() && b->second <= dist) continue;
+				best[k] = dist;
+				nodes[k] = { n.i + Ei[d], n.j + Ej[d], z };
+				open.push({ dist, k });
 			}
 		}
 	}
@@ -373,7 +444,7 @@ public:
 		if (!s.hasStart) return false;
 		double r, h;
 		Body(s.mooks[m].cls, r, h);
-		const std::pair<int, int> size{ int(r * 4) + tier * 1000000, int(h) };
+		const std::pair<int, int> size{ int(r * 4) + tier * 1000000 + (s.entry ? 2000000 : 0), int(h) };
 		auto full = fullNodes.find(size);
 		if (full != fullNodes.end() && full->second.count(Key(s.start.i, s.start.j, s.start.z))) { skippedFull++; return false; }
 		size_t &c = s.search.cursor[size];
@@ -382,6 +453,7 @@ public:
 			const Node n = s.search.order[c];
 			const double x = n.i * Grid, y = n.j * Grid;
 			double f;
+			if (!s.entry && zone.count(Key(n.i, n.j, n.z))) continue;	// only the zone's own placements stand in the entry zone
 			if (!Spaced(x, y, n.z, r, h) || !Check(x, y, n.z, r, h, true, f, false) || fabs(f - n.z) > Step || !Spaced(x, y, f, r, h) || NearMover(x, y, r)) continue;
 			s.spot[m] = AddSpot(x, y, f, r, h);
 			s.pos[m] = DVector3(x, y, f);
@@ -533,7 +605,7 @@ public:
 }
 
 bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::vector<DDEncPlacementIn> &list, std::vector<DDEncMookOut> &out,
-	const std::vector<DDEncMookOut> *occupied)
+	const std::vector<DDEncMookOut> *occupied, bool entryZone)
 {
 	out.clear();
 	VMFunction *fPlan = nullptr;
@@ -571,6 +643,8 @@ bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::v
 	// Walking distances from the entrance (the player start) and from every treasure marker.
 	std::unordered_map<int64_t, int> entrance, treasure;
 	bool hasEntrance = false;
+	std::vector<Node> entrySeeds;
+	int exitCount = 0, exitSeeds = 0;
 	{
 		const FPlayerStart *ps = Level->playerstarts[0].type != 0 ? &Level->playerstarts[0] : (Level->AllPlayerStarts.Size() ? &Level->AllPlayerStarts[0] : nullptr);
 		Node n;
@@ -578,8 +652,23 @@ bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::v
 		{
 			const DVector2 xy = ps->pos.XY();
 			const double z = Level->PointInSector(xy)->floorplane.ZatPoint(xy) + ps->pos.Z;
-			if (pl.StartNode(DVector3(xy, z), n)) { pl.Flood({ n }, entrance); hasEntrance = true; }
+			if (pl.StartNode(DVector3(xy, z), n)) { pl.Flood({ n }, entrance); hasEntrance = true; entrySeeds.push_back(n); }
 		}
+	}
+	if (entryZone)
+	{
+		// Every area transition, not only the one used: a point just inside each exit (its normal points into the room).
+		std::vector<DDAreaExit> exits;
+		DDTreadmill_AreaExits(exits);
+		exitCount = int(exits.size());
+		for (const DDAreaExit &e : exits)
+			for (double inside : { 16., 24., 32. })
+			{
+				Node n;
+				if (pl.StartNode(DVector3(e.x + e.nx * inside, e.y + e.ny * inside, e.z), n)) { entrySeeds.push_back(n); exitSeeds++; break; }
+			}
+		pl.MarkDoors();
+		pl.EntryZone(entrySeeds);
 	}
 	std::vector<Node> chests;
 	int piles = 0;
@@ -599,7 +688,7 @@ bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::v
 	// The request, with each placement's measurements.
 	pl.st.resize(list.size());
 	FString text = header;
-	int walkKnown = 0;
+	int walkKnown = 0, entryPlacements = 0;
 	for (size_t i = 0; i < list.size(); i++)
 	{
 		State &s = pl.st[i];
@@ -609,9 +698,11 @@ bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::v
 		double walk, near, fitRadius, fitHeight;
 		pl.Measure(int(i), entrance, treasure, walk, near, fitRadius, fitHeight);
 		walkKnown += walk >= 0;
+		s.entry = s.hasStart && pl.zone.count(Key(s.start.i, s.start.j, s.start.z));
+		entryPlacements += s.entry;
 		const DDEncPlacementIn &p = list[i];
-		text.AppendFormat("p\t%d\t%d\t%.3f\t%.3f\t%.3f\t%d\t%d\t%.1f\t%.1f\t%.1f\t%.1f\n", int32_t(uint32_t(p.placement >> 32)), int32_t(uint32_t(p.placement)),
-			p.pos.X, p.pos.Y, p.pos.Z, p.enemyType, p.quest ? 1 : 0, walk, near, fitRadius, fitHeight);
+		text.AppendFormat("p\t%d\t%d\t%.3f\t%.3f\t%.3f\t%d\t%d\t%.1f\t%.1f\t%.1f\t%.1f\t%d\n", int32_t(uint32_t(p.placement >> 32)), int32_t(uint32_t(p.placement)),
+			p.pos.X, p.pos.Y, p.pos.Z, p.enemyType, p.quest ? 1 : 0, walk, near, fitRadius, fitHeight, s.entry ? 1 : 0);
 	}
 	const auto t1 = std::chrono::steady_clock::now();
 
@@ -633,7 +724,7 @@ bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::v
 	// Re-read every placement (moves may have added to any of them) and hand back the spots.
 	uint64_t digest = 14695981039346656037ULL;
 	auto mix = [&](int64_t v) { for (int k = 0; k < 8; k++) { digest ^= uint8_t(v >> (8 * k)); digest *= 1099511628211ULL; } };
-	int unplaced = 0, emptyPlacements = 0;
+	int unplaced = 0, emptyPlacements = 0, inZoneOwn = 0, inZoneOther = 0;
 	int64_t placedCost = 0;
 	size_t cells = 0;
 	for (size_t i = 0; i < list.size(); i++)
@@ -647,6 +738,11 @@ bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::v
 			const int faction = fFaction ? pl.CallInt(fFaction, int(i), s.mooks[m].member) : -1;
 			out.push_back({ s.mooks[m].id, s.mooks[m].cls, s.pos[m], int(i), int(m), faction < 0 ? -1 : (faction & 15), faction < 0 ? 0 : (faction >> 4) });
 			placedCost += s.mooks[m].cost;
+			if (!pl.zone.empty())
+			{
+				Node at;
+				if (pl.StartNode(s.pos[m], at) && pl.zone.count(Key(at.i, at.j, at.z))) (s.entry ? inZoneOwn : inZoneOther)++;
+			}
 			mix(int64_t(s.mooks[m].id));
 			mix(lround(s.pos[m].X * 8)); mix(lround(s.pos[m].Y * 8)); mix(lround(s.pos[m].Z * 8));
 			if (dd_enc_log)
@@ -669,6 +765,9 @@ bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::v
 	// Card 7 contract check: the plan's spent points must equal the summed cost of the mooks actually handed out.
 	DD_DebugPrintf("DDENC contract placed-cost %lld empty-placements %d\n", (long long)placedCost, emptyPlacements);
 	if (!hasEntrance) DD_DebugPrintf("DDENC warning: no entrance marker (player start); bosses use the planner's fallback\n");
+	if (entryZone)
+		DD_DebugPrintf("DDENC entry zone exits %d (%d on the walk grid) seeds %d nodes %d door-columns %d placements %d mooks-in-zone %d of-zone-placements %d of-others %d\n", exitCount, exitSeeds, int(entrySeeds.size()),
+			int(pl.zone.size()), int(pl.doorCells.size()), entryPlacements, inZoneOwn + inZoneOther, inZoneOwn, inZoneOther);
 	DD_DebugPrintf("DDENC timing measure %.1f ms plan %.1f ms place %.1f ms finish %.1f ms total %.1f ms digest %016" PRIx64 "\n",
 		ms(t1 - t0), ms(t2 - t1), ms(t3 - t2), ms(t4 - t3), ms(t4 - t0), digest);
 	return true;

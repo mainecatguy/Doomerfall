@@ -3396,6 +3396,14 @@ void DDTreadmill_PressDoor()
 // [Doomerfall] The label under the crosshair (dd_look.cpp): the location door or exit a Use press would take now, by
 // TickTownDoors' own rule. kind 0 is a building door, with a point just inside it in Daggerfall world units; 1 a dungeon
 // entrance; 2 the exit of the building or dungeon the player is in. index tells doors apart within this map.
+// [Doomerfall] The entry zone (dd_encounter_placer.cpp) starts at every exit of the dungeon being played.
+void DDTreadmill_AreaExits(std::vector<DDAreaExit> &out)
+{
+	out.clear();
+	if (!townActive || currentTown < 0 || currentTown >= int(towns.size()) || !towns[currentTown].space) return;
+	for (const SpaceExit &e : towns[currentTown].exits) out.push_back({ e.x, e.y, e.z, e.nx, e.ny });
+}
+
 bool DDTreadmill_DoorInReach(AActor *pmo, int &kind, int &index, double &worldX, double &worldY)
 {
 	if (!pmo || !townActive || handoff.pending || pendingDoor >= 0) return false;

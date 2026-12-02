@@ -181,6 +181,11 @@ class DoomerfallEncounterPlan
 	int spentPoints;         // sum of every mook's cost
 	int leftoverPoints;      // pool - spent: less than the pool's cheapest monster
 	int movedDropped;        // points a Move could not place anywhere (the dungeon is full)
+	int entryPlacements;     // placements in an entry zone (EntryRoom)
+	int entryNormal;         // centipoints they had before the cap
+	int entryPoints;         // centipoints they kept
+	int entrySpentBefore;    // every placement's centipoints before EntryRoom
+	int entryCarry;          // of the points moved out, the remainder no Move could buy (less than one cheapest monster)
 	int normalPack;          // centipoints of this dungeon's normal pack (6.2)
 	int loneRate, giantRate, jitter;   // per mille, from the swing gene
 	String bossStyle;        // strong, minis, both

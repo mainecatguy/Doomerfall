@@ -39,6 +39,8 @@ bool DDTreadmill_WorldToLocal(double x, double y, double &doomX, double &doomY);
 bool DDTreadmill_PlayerSpace(double &x, double &y, double &z, double &yawDegrees, int &target);	// Inside a building or dungeon: position in its own Daggerfall units. False between maps.
 bool DDTreadmill_RequestTravel(double x, double y, double yawDegrees);	// Daggerfall world units. Moves the player on the next tic.
 bool DDTreadmill_DoorInReach(AActor *pmo, int &kind, int &index, double &worldX, double &worldY);	// The look label: the location door or exit Use would take now.
+struct DDAreaExit { double x, y, z, nx, ny; };	// Doom units: the exit's bottom centre, and its normal (pointing into the room).
+void DDTreadmill_AreaExits(std::vector<DDAreaExit> &out);	// The exits of the building or dungeon being played. Empty elsewhere.
 void DDTreadmill_PressDoor();	// Daggerfall's Info on a door also enters: one press of Use on a location door, on the next tic.
 void DDTreadmill_RequestDungeon(int mapId, const double *start = nullptr);	// Doomerfall New Game: enters this dungeon through the current town's door on the next tic. start (x, y, z, yaw in Daggerfall space units and Doom degrees) replaces the map start.
 void DDTreadmill_RequestBuilding(double doorX, double doorY, double tolerance, const double *start);	// Doomerfall plain load: enters the building whose town door is nearest this world point (within tolerance), landing at start (as RequestDungeon).
