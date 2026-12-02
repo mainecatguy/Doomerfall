@@ -3,7 +3,8 @@ whose Energy Weapons perks give 20% splash (10% for wide-cone guns), and a pack 
 
 usage: python tools/energy/splash_demo.py <uzdoom.exe> <doomerfall_bridge.dll> <work folder>
 
-Opens a normal UZDoom window. Console: `give RLBFG9000`, `give RLPlasmaShotgunMkII`, `give RLRailgun`,
+Opens a normal UZDoom window. Console: `give RLBFG9000`, `give RLPlasmaShotgunMkII`, `give RLLaserShotgun` (10%),
+`give RLRailgun`,
 `give RLPlasmaRifle`, `give cell 300`. Every splash is logged to <work>/demo.out ("energy: splash ...": its share in bp,
 how many hits it merged, the gun). Close the window to end.
 """
