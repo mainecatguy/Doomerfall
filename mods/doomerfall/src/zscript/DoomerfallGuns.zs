@@ -18,7 +18,7 @@ class DoomerfallGuns : EventHandler
 	const FlagClear = 2;
 	const FlagSelect = 3;
 	const FlagFist = 4;
-	const FlagRefresh = 5; // DFB_GUN_REFRESH: only the enchantment lines change
+	const FlagRefresh = 5; // only the enchantment lines change (DoomerfallGunEnchants.cs; not yet in the bridge header)
 	const Taken = 0;   // DFB_ITEM_TAKEN
 	const Refused = 4; // DFB_ITEM_REFUSED
 
