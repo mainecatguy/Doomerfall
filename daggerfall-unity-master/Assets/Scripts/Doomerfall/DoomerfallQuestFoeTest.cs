@@ -5,7 +5,7 @@
 // M0C00Y11 or B0C00Y13) it is that shipped quest, unchanged, except that its Place _place_ (default _house_) is this building (or, with a
 // QUEST name, the dungeon the player is in), with two markers in front of the player, so its own 'place foe', 'create npc', 'pc at' and 'create foe' run here. If a quest of
 // that name is already running (a loaded save), nothing is started and that quest is watched.
-// A quest with no Place (C0B10Y07) starts outdoors, its 'create foe' odds raised to 100% a minute so the run sees one.
+// A quest with no Place (C0B10Y07), or QUEST:outdoors (a letter that needs the town street), starts outdoors, its 'create foe' odds raised to 100% a minute so the run sees one.
 // If the quest has a Questor, an NPC of this building is clicked first, so that NPC is the quest giver.
 // -dfquestturnin TASK: once TASK is set, the quest giver is used as Doom's Use does it (or clicked directly when no
 // such NPC is loaded). -dfquestremove _foe_: once Doom has had that foe for a while, it is hidden as 'remove foe' does.
@@ -160,7 +160,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             PlayerEnterExit enter = GameManager.Instance.PlayerEnterExit;
             bool dungeon = questName != null && enter.IsPlayerInsideDungeon && enter.Dungeon;
-            outdoors = questName != null && placeName == "_house_" && !QuestMachine.Instance.GetQuestSourceText(questName).Any(l => l.StartsWith("Place "));
+            outdoors = questName != null && (placeName == "outdoors" || placeName == "_house_" && !QuestMachine.Instance.GetQuestSourceText(questName).Any(l => l.StartsWith("Place ")));
             if (!(outdoors ? !enter.IsPlayerInside : dungeon || enter.IsPlayerInsideBuilding && enter.Interior) || !(DaggerfallUI.UIManager.TopWindow is DaggerfallHUD) || !GetComponent<DoomerfallPositionSync>().InGame)
             {
                 hudSince = -1;
@@ -269,8 +269,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 sync.LoadRunning, sync.InGame, peer.worldContext, peer.spaceTarget, sync.ItemSpace(ref peer) != null, enter.IsPlayerInsideBuilding, enter.IsPlayerInsideDungeon,
                 DaggerfallUI.UIManager.TopWindow == null ? "none" : DaggerfallUI.UIManager.TopWindow.GetType().Name + BoxText(),
                 GameManager.Instance.PlayerGPS.CurrentMapID, GameManager.Instance.PlayerGPS.HasCurrentLocation ? GameManager.Instance.PlayerGPS.CurrentLocation.Name : "-", sync.QuestMoveHold);
-            string now = string.Format("questfoetest: {0} {1}: {2} (time scale {3}; {4})", quest.QuestName,
-                quest.QuestComplete ? "complete" : "running", string.Join(", ", parts.ToArray()), Time.timeScale, gates);
+            string now = string.Format("questfoetest: {0} {1}: {2} (time scale {3}; hour {5}, letter gate {6}; {4})", quest.QuestName,
+                quest.QuestComplete ? "complete" : "running", string.Join(", ", parts.ToArray()), Time.timeScale, gates, DaggerfallUnity.Instance.WorldTime.Now.Hour,
+                GameManager.Instance.PlayerGPS.IsPlayerInTown(true, true));   // GivePc's 'notify' letters wait for this (and 7:00 to 18:00)
             if (now != last)
             {
                 last = now;
