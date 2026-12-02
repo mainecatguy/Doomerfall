@@ -8,8 +8,9 @@
 // uses for its Doom pickup spots (tools/dungeon_converter/PickupExport.cs GizmoIdentity): a chance of 4 * Share * v^3 for
 // a fixed v, so most places have almost none and a few are full of them, and one favored kind. Each treasure pile then
 // makes its own extra roll, added on top of its loot, so nothing else in the pile changes or is crowded out.
-// On average a pile holds a kit Share of the time (2%, the same share as Doom pickup spots; an engineering call for the
-// owner's "about as common as weapon mods", which are not in any loot yet).
+// On average a pile holds a kit Share of the time. maploot 02 (owner, 2026-12-01) replaced the old 2% with 66% of DRLA X's
+// campaign rate, about 0.0066 gizmos per room: dungeon rooms give five sixths of it (LootExport.cs) and piles, at about
+// 0.34 a room, the last sixth: 0.0011 / 0.34 = 0.32% a pile.
 
 using DaggerfallWorkshop.Game.Items;
 using UnityEngine;
@@ -23,7 +24,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             "DoomerfallGizmoFabricator", "DoomerfallGizmoReviser", "DoomerfallGizmoExtractor", "DoomerfallGizmoTome", "DoomerfallGizmoShrine",
         };
-        internal const double Share = 0.02;
+        internal const double Share = 0.0032;
         const double Favored = 0.7;
 
         /// <summary>Kits exist only with guns and DRLA (DRLA X ships with it here); an unknown gun set counts as DRLA.</summary>
