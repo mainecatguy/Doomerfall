@@ -1,6 +1,8 @@
 """Entry zone planner test: plans 400 fake dungeons with and without an entry zone (entry_harness.zs) and checks that
 zone placements keep at most entry_points_share of their points (or stay empty), bosses and titans stay out, Move never
-lands in the zone, and the army's total is unchanged (less than one cheapest monster stays unbought).
+lands in the zone, and the army's total is unchanged (less than one cheapest monster stays unbought). Also: a quest
+placement in the zone plans exactly as outside it (400 dungeons), and tiny dungeons with every placement in the zone
+keep the cap with the rest unbought (100 dungeons).
 
 usage: python tools/encounter_planner/run_entry_test.py <uzdoom.exe> <workdir> [--drla]
 Runs through quiet_run.py with a private config; logs go to workdir/entry[-drla].log.
