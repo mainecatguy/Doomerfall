@@ -96,6 +96,9 @@ def main():
     R = sum(d["rooms"] for d in result.values())
     H = sum(d["halls"] for d in result.values())
     print(f"\n{len(result)} dungeons, {R} room units, {H} hallway units")
+    unplaced = sum(int(m[1]) for d in result.values() for m in [re.search(r"unplaced groups (\d+)", d["lean"])] if m)
+    print(f"unplaced loot groups: {unplaced}; armories: {sum('armory yes' in d['lean'] for d in result.values())}, "
+          f"their swaps: {sum(d.get('armory_swaps', 0) for d in result.values())}")
 
     def total(d, key, name):
         src = d[key]

@@ -219,7 +219,7 @@ static partial class Program
             double p = LootGizmoRoom * pickupGizmoChance / GizmoShare; // The dungeon's U-shaped gizmo identity, average 1.
             Expect("Gizmo", p);
             ulong r = R();
-            if (PickupUnit(r) < p) groups.Add((false, new List<(int, int)> { (PickupGizmo(PickupMix(r, 7)), 0) }));
+            if (PickupUnit(r) < p) groups.Add((false, new List<(int, int)> { (GizmoKind(PickupMix(r, 7)), 0) }));
         }
         return groups;
     }
@@ -319,15 +319,18 @@ static partial class Program
         return halls;
     }
 
-    // Places a unit's groups on free spots from `order`. Spots already used (pickups) are in `spots`.
+    // Places a unit's groups on free spots from `order`. Spots already used (pickups) are in `spots`. A crowded room or
+    // narrow hallway first loses the usual spacing, then any spacing, so a rolled item is never dropped for lack of room.
+    static int lootUnplaced;
     static void PlaceLoot(StringBuilder map, IEnumerable<Node> order, List<(double x, double y, double z)> spots, List<(bool cache, List<(int type, int arg)> things)> groups)
     {
         int g = 0;
+        foreach (double spacing in new[] { PickupSpacing, 2.0 * cell, 0 })
         foreach (var n in order)
         {
             if (g >= groups.Count) break;
             double x = minX + (n.I + 0.5) * cell, y = minY + (n.J + 0.5) * cell;
-            if (spots.Any(s => (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y) < PickupSpacing * PickupSpacing && Math.Abs(s.z - n.F) < ActorHeight)) continue;
+            if (spacing > 0 && spots.Any(s => (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y) < spacing * spacing && Math.Abs(s.z - n.F) < ActorHeight)) continue;
             var spans = grid[Index(n.I, n.J)];
             var span = spans.FirstOrDefault(s => s.F == n.F && s.C - s.F >= ActorHeight);
             if (span == null || span.Door >= 0 || (span.Water != NoWater && (span.Water == WaterToCeiling || span.Water > span.F))) continue;
@@ -343,13 +346,14 @@ static partial class Program
             }
             spots.Add((x, y, n.F));
         }
+        lootUnplaced += groups.Count - g;
     }
 
     static void ReportLoot()
     {
         Console.WriteLine($"loot: {lootRoomUnits} room units, {lootHallUnits} hallway units in {lootHallPatches} hallways; lean {LootFamilies[lootFamily]} "
             + $"{lootFamilyStrength.ToString("F2", CultureInfo.InvariantCulture)}, packs {LootItems[lootFavoredItem[LootKind.ModBasic]].drla}/{LootItems[lootFavoredItem[LootKind.ModExotic]].drla} "
-            + $"{lootPackStrength.ToString("F2", CultureInfo.InvariantCulture)}, powerup {PickupPowerups[lootPowerup].name} {lootPowerupStrength.ToString("F2", CultureInfo.InvariantCulture)}, armory {(lootArmory ? "yes" : "no")}");
+            + $"{lootPackStrength.ToString("F2", CultureInfo.InvariantCulture)}, powerup {PickupPowerups[lootPowerup].name} {lootPowerupStrength.ToString("F2", CultureInfo.InvariantCulture)}, armory {(lootArmory ? "yes" : "no")}, unplaced groups {lootUnplaced}");
         Console.WriteLine("loot placed: " + string.Join(" ", lootPlaced.Select(p => $"{p.Key.Replace(" ", "_")}={p.Value}")));
         Console.WriteLine("loot expected: " + string.Join(" ", lootExpected.Select(p => $"{p.Key.Replace(" ", "_")}={p.Value.ToString("F4", CultureInfo.InvariantCulture)}")));
     }

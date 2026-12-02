@@ -94,6 +94,12 @@ static partial class Program
     static int PickupGizmo(ulong roll)
     {
         if (PickupUnit(PickupMix(roll, 0x47495A4D4F)) >= pickupGizmoChance) return 0;
+        return GizmoKind(roll);
+    }
+
+    // Which gizmo: the dungeon's favored kind GizmoFavored of the time, else any kind.
+    static int GizmoKind(ulong roll)
+    {
         int kind = pickupGizmoFavored;
         if (PickupUnit(PickupMix(roll, 0x4B494E44)) >= GizmoFavored)
             kind = (int)Math.Min(PickupGizmos.Length - 1, PickupUnit(PickupMix(roll, 0x414E59)) * PickupGizmos.Length);
@@ -217,7 +223,7 @@ static partial class Program
     static void AppendPickups(StringBuilder map, List<Node> nodes, List<(int a, int b, bool door)> edges, int start)
     {
         pickupRoomCounts.Clear();
-        lootExpected.Clear(); lootPlaced.Clear(); lootRoomUnits = lootHallUnits = lootHallPatches = 0;
+        lootExpected.Clear(); lootPlaced.Clear(); lootRoomUnits = lootHallUnits = lootHallPatches = lootUnplaced = 0;
         int armorySwaps = 0;
         if (nodes.Count == 0 || start < 0) return;
         var both = new HashSet<int>[nodes.Count]; // Level neighbors without a door between them.

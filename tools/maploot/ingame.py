@@ -54,7 +54,7 @@ def run(work, exe, name, files, mapname):
         subprocess.call(["taskkill", "/T", "/F", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     body = log.read_text(errors="replace") if log.exists() else ""
     # DRLA and DRLA X log their own known errors (DRPGDRLAActive, a DRLA X translation); only ours or fatal ones count.
-    errors = [l for l in body.splitlines() if re.search(r"fatal|execution could not continue", l, re.I)
+    errors = [l for l in body.splitlines() if re.search(r"\bfatal\b|execution could not continue", l, re.I)
               or ("doomerfall" in l.lower() and re.search(r"error|unknown", l, re.I))]
     return body, errors
 
