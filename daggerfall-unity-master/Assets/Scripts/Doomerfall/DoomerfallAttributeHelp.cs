@@ -91,6 +91,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         static string N(double v) { return v.ToString("0.##", Inv); }
         static string Signed(double v) { return v.ToString("+0.##;-0.##;0", Inv); }
+        // For display only; Doom applies the rule (DoomerfallRules.zs EnchantAttrFactor).
+        static double EnchantFactor(int v) { return v <= 50 ? 0.75 + v * 0.005 : 1.0 + (v - 50) * 0.01; }
 
         /// <summary>The Doomerfall lines for one attribute, each short enough for the popup's width.</summary>
         internal static string[] Lines(DFCareer.Stats stat, PlayerEntity player)
@@ -111,8 +113,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     };
                 case DFCareer.Stats.Intelligence:
                     return new[] {
-                        "In Doomerfall, Intelligence works as in Daggerfall.",
-                        "It has no extra effect in Doom's combat.",
+                        "In Doomerfall, Intelligence scales the damage of",
+                        "gun enchantments: x0.75 at 0, x1 at 50, x1.5 at 100,",
+                        "times Personality's. No extra cost. " + Over100,
+                        "Its Daggerfall effects stay.",
+                        yours + "x" + N(EnchantFactor(v)) + " enchantment damage.",
                     };
                 case DFCareer.Stats.Willpower:
                     return new[] {
@@ -141,8 +146,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     };
                 case DFCareer.Stats.Personality:
                     return new[] {
-                        "In Doomerfall, Personality works as in Daggerfall.",
-                        "It has no extra effect in Doom's combat.",
+                        "In Doomerfall, Personality scales the damage of",
+                        "gun enchantments: x0.75 at 0, x1 at 50, x1.5 at 100,",
+                        "times Intelligence's. No extra cost. " + Over100,
+                        "Its Daggerfall effects stay.",
+                        yours + "x" + N(EnchantFactor(v)) + " enchantment damage.",
                     };
                 case DFCareer.Stats.Speed:
                     return new[] {

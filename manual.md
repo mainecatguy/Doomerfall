@@ -121,8 +121,12 @@ count while they last.
   above 50, so 5% at 100 and none at 50 or below. Each bullet, pellet, punch or projectile hit rolls once. An
   explosion rolls once, and a lucky explosion is critical on everything it hits. Burning and other damage over time
   is never critical. Luck above 100 counts as 100. Luck keeps all its usual Daggerfall effects too.
-- **Intelligence** and **Personality:** work as in Daggerfall (Intelligence sets your spell points; Personality helps
-  when talking, trading and dealing with people).
+- **Intelligence** and **Personality:** each makes your gun enchantments stronger: the extra damage an enchanted gun
+  deals (see Enchanted guns) is 25% less at 0, normal at 50 and 50% more at 100. The two multiply with each other and
+  with everything else, so both at 100 deal 2.25 times the damage, and both at 0 a little over half. They are applied
+  last, after every other bonus. They cost nothing: the enchantment's pool drains and refills at the same rate and the
+  gun wears just as fast, whatever your Intelligence and Personality. Values above 100 count as 100. Both also work as
+  in Daggerfall (Intelligence sets your spell points; Personality helps when talking, trading and dealing with people).
 
 On the character sheet (P), left-click an attribute to read Daggerfall's description followed by what it does in
 Doomerfall: the rule, its formula, and what your current value gives you.
@@ -473,6 +477,23 @@ chainsaw. Only your fists have no material.
 - An Iron weapon goes by its plain name, such as "Pistol". Every other material comes first, such as "Steel Pistol".
   Info still shows "Material: Iron".
 - The guns a new character starts with are always Iron, like Daggerfall's starting gear.
+
+### Enchanted guns
+
+A Mages Guild item maker can enchant a gun like a Daggerfall weapon of the same material. A gun keeps its own name.
+
+- **Cast When Strikes with a damage spell** (Wizard's Fire, Ice Bolt, Fire Storm and the like) adds that spell's damage
+  to every direct hit: a bullet, pellet, projectile, BFG tracer or melee strike. Explosions, burn and other follow-up
+  damage add nothing. The item maker and the gun's info show the damage each hit adds, which is three times the spell's
+  damage on a sword, before Intelligence and Personality (see Attributes), which then scale what each hit deals but
+  not what it takes from the pool. Fire is Thermal damage.
+- Each such enchantment has a pool. A full pool lasts about 30 hits and refills from empty to full in 15 seconds. A
+  fast-firing gun empties it in a second or two and then adds less; a slow gun never runs dry. A gun may carry several
+  damage enchantments, each with its own pool. A put-away gun's pool waits where it was.
+- Guns have a condition, shown in their info. Enchantment damage wears the gun very slowly. At 0 the gun still fires,
+  but its enchantments do nothing until it is repaired.
+- Other weapon enchantments (spells that do not deal damage, Potent Vs, Vampiric) can be put on a gun but do nothing
+  on it yet. The item maker marks such spells "(no gun effect)".
 
 ## No shields (for now)
 

@@ -498,6 +498,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 case Dfb.KIND_HOTKEY: Press((int)req, status); break;
                 case Dfb.KIND_GUN_STATE:
+                    if (DoomerfallGunEnchants.OnSpent(req, status, cls)) break; // an enchantment's spent points
                     if (req == request) stashLines.Add(cls + "=" + status);
                     break;
                 case Dfb.KIND_GUN_STASHED: OnStashed(req, cls); break;
@@ -594,7 +595,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return;
             }
             uint req = Begin(Dfb.GUN_GIVE, gun, key, square);
-            string state = gun.GunState;
+            string state = DoomerfallGunEnchants.EquipState(gun); // its stored state and its damage enchantments
             foreach (string line in state.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 int eq = line.LastIndexOf('=');
