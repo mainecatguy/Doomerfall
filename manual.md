@@ -184,6 +184,18 @@ every class, replaced by other skills, for example Running for the Assassin and 
 - An older save loads at the same level, with the same progress towards the next level. The class lists change to the
   new ones, but your skill values are kept as they were.
 
+### Doomguy
+
+When guns are in the game, the class list offers a 19th preset class, **Doomguy**, after the Knight and before Custom.
+
+- Primary skills: Energy Weapons, Automatics, Explosives.
+- Major skills: Shotguns, Pistols, Hauling.
+- Minor skills: Rifles, Running, Jumping, Climbing, Swimming, Hand-to-Hand.
+- Hit points per level, starting attributes and level-up rate are the Warrior's. Doomguy has no special advantages or
+  disadvantages.
+- Doomguy's biography questions, starting sword and (lack of) starting spells are the Warrior's. The starting gun
+  follows the usual rule below, so a Doomguy usually starts with a chaingun or a rocket launcher.
+
 ### No Doom class
 
 Your Daggerfall class is your only class. New Game goes straight from Doom's menu to Daggerfall's character creation,

@@ -86,6 +86,59 @@ namespace DaggerfallConnect
 
         public static int PresetCount { get { return GunsCards.Length; } }
 
+        // Doomguy (owner, 2026-12-02): a preset class beside the 18, offered only in guns mode. Skills by the owner and
+        // product owner; Warrior's hit points per level; no advantages or disadvantages. It has no CLASS*.CFG of its own:
+        // it takes the Warrior's attributes and advancement data and the Warrior's index for the new-game steps that read
+        // classic per-class data (biography questions, starting items, starting spells).
+        public const string DoomguyName = "Doomguy";
+        public const int DoomguyBaseIndex = 16; // Warrior
+        static readonly S[] DoomguyCard =
+        {
+            S.EnergyWeapons, S.Automatics, S.Explosives,                          // primary
+            S.Shotguns, S.Pistols, S.Hauling,                                     // major
+            S.Rifles, S.Running, S.Jumping, S.Climbing, S.Swimming, S.HandToHand, // minor
+        };
+        public static readonly string[] DoomguyDescription =
+        {
+            "Doomguys are soldiers who have walked through Hell",
+            "and come back carrying all of it. They know every gun",
+            "by heart, haul a whole arsenal without complaint, and",
+            "settle what the guns cannot with their bare fists.",
+            "They answer the old evils of Tamriel the only way they",
+            "know: faster, louder, and with more ammunition.",
+        };
+
+        /// <summary>True when the class list offers Doomguy: guns mode only.</summary>
+        public static bool DoomguyOffered { get { return GunsMode; } }
+
+        /// <summary>Doomguy's card. A copy.</summary>
+        public static S[] DoomguyCardOf() { return (S[])DoomguyCard.Clone(); }
+
+        /// <summary>The Doomguy class, made from the Warrior's class data (CLASS16.CFG): its name, attributes, hit points
+        /// per level and advancement multiplier, Doomguy's card, and no advantages or disadvantages.</summary>
+        public static DFCareer MakeDoomguy(DFCareer warrior)
+        {
+            var c = new DFCareer();
+            c.Name = DoomguyName;
+            c.HitPointsPerLevel = warrior.HitPointsPerLevel;
+            c.AdvancementMultiplier = warrior.AdvancementMultiplier;
+            c.Strength = warrior.Strength; c.Intelligence = warrior.Intelligence; c.Willpower = warrior.Willpower;
+            c.Agility = warrior.Agility; c.Endurance = warrior.Endurance; c.Personality = warrior.Personality;
+            c.Speed = warrior.Speed; c.Luck = warrior.Luck;
+            c.SpellPointMultiplier = DFCareer.SpellPointMultipliers.Times_0_50; // the class maker's "no advantage" value
+            c.SpellPointMultiplierValue = 0.5f;
+            c.SetSkillLists(DoomguyCardOf());
+            return c;
+        }
+
+        static bool IsDoomguyCard(S[] list)
+        {
+            for (int p = 0; p < 12; p++)
+                if (list[p] != DoomguyCard[p])
+                    return false;
+            return true;
+        }
+
         /// <summary>The card a preset class (0-17) uses in the current mode. A copy.</summary>
         public static S[] CardOf(int presetIndex)
         {
@@ -160,6 +213,8 @@ namespace DaggerfallConnect
             int preset = PresetIndexOf(list, firstLanguageSlot, placeholderFiller);
             if (preset >= 0)
                 return CardOf(preset);
+            if (IsDoomguyCard(list)) // Doomguy keeps its card, whatever slots the data still reads as languages
+                return DoomguyCardOf();
 
             S[] result = (S[])list.Clone();
             for (int p = 0; p < result.Length; p++)
