@@ -102,6 +102,38 @@ static partial class Program
             if (edgeCount[k] == 1) xEdges.Add((x0, y0, x1, y1));
     }
 
+    // Trapdoor shafts with no Daggerfall surface under the tile get a flat floor at the hidden pillar's base, or
+    // BottomlessPitDepth down (the grid's FloorBottomlessPits): Doom needs a floor, and without one the closed tile's
+    // column reads as solid. Map writing only; the parity test's model side does not call this.
+    static int XFloorShafts()
+    {
+        int added = 0;
+        foreach (var (x0, x1, y0, y1, top, block, next) in trapdoorFootprints)
+        {
+            double cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+            bool any = xBuckets.TryGetValue(((int)Math.Floor(cx / XBucket), (int)Math.Floor(cy / XBucket)), out var list)
+                && list.Any(f => cx >= f.MinX && cx <= f.MaxX && cy >= f.MinY && cy <= f.MaxY && XInside(f, cx, cy) && xPlanes[f.Plane].Z(cx, cy) <= top + 1);
+            if (any) continue;
+            double z = HiddenMoverBase(x0, x1, y0, y1, top, block, next) ?? top - BottomlessPitDepth;
+            int pid = xPlanes.Count;
+            xPlanes.Add(new XPlane { Flat = true, H = z });
+            foreach (var (ax, ay, bx, by, qx, qy) in new[] { (x0, y0, x1, y0, x1, y1), (x0, y0, x1, y1, x0, y1) })
+            {
+                var f = new XFace { Plane = pid, Up = true, Ax = ax, Ay = ay, Bx = bx, By = by, Cx = qx, Cy = qy, MinX = x0, MaxX = x1, MinY = y0, MaxY = y1, MinZ = z, MaxZ = z };
+                xFaces.Add(f);
+                for (int i = (int)Math.Floor(x0 / XBucket); i <= (int)Math.Floor(x1 / XBucket); i++)
+                    for (int j = (int)Math.Floor(y0 / XBucket); j <= (int)Math.Floor(y1 / XBucket); j++)
+                    {
+                        if (!xBuckets.TryGetValue((i, j), out var l)) xBuckets[(i, j)] = l = new();
+                        l.Add(f);
+                    }
+            }
+            xEdges.Add((x0, y0, x1, y0)); xEdges.Add((x1, y0, x1, y1)); xEdges.Add((x1, y1, x0, y1)); xEdges.Add((x0, y1, x0, y0));
+            added++;
+        }
+        return added;
+    }
+
     static bool XInside(XFace f, double x, double y)
     {
         double d1 = (f.Bx - f.Ax) * (y - f.Ay) - (f.By - f.Ay) * (x - f.Ax);
@@ -240,12 +272,14 @@ static partial class Program
         return Math.Max(0, (int)Math.Round(best - floor0));
     }
 
-    static int RunExactShape(string outDir, string slug, V3 start, List<Node> gridNodes, List<(int a, int b, bool door)> gridEdges, int gridStart, string points)
+    static (int sectors, int lines, int controls, int doorsUsed) RunExactShape(string outDir, string slug, V3 start, List<Node> gridNodes, List<(int a, int b, bool door)> gridEdges, int gridStart, string points)
     {
         var sw = Stopwatch.StartNew();
         var times = new List<(string, double)>();
         void Mark(string stage) { times.Add((stage, sw.Elapsed.TotalMilliseconds)); sw.Restart(); }
         XLoadFaces();
+        int shafts = XFloorShafts();
+        if (shafts > 0) Console.WriteLine($"trapdoor shafts: {shafts} floored");
         Mark("faces");
 
         // 2. Candidate lines.
@@ -572,7 +606,7 @@ static partial class Program
         int beforeMerge = outLines.Count;
         outLines = XMergeCollinear(outLines, px, py);
         string wadPath = Path.Combine(outDir, slug + ".wad");
-        var (ctrlCount, lineCount, vertexCount) = XWriteMap(wadPath, outLines, sectorSigs, sectorZones, px, py, start, gridNodes, gridEdges, gridStart, points);
+        var (ctrlCount, lineCount, vertexCount, doorsUsed) = XWriteMap(wadPath, outLines, sectorSigs, sectorZones, px, py, start, gridNodes, gridEdges, gridStart, points);
         Mark("write-map");
 
         double total = times.Sum(t => t.Item2);
@@ -582,7 +616,7 @@ static partial class Program
         Console.WriteLine($"faces: {faceCount}, of which mixed samples {mixedFaces}, slivers merged {slivers}, hollow layers removed {hollow}; signatures {xSigLayers.Count - 1}");
         Console.WriteLine($"map: sectors {sectorSigs.Count} + {ctrlCount} 3D-floor control sectors, linedefs {lineCount} (boundary {outLines.Count}, merged from {beforeMerge}), vertices {vertexCount}");
         Console.WriteLine("exact time ms: " + string.Join(", ", times.Select(t => $"{t.Item1} {t.Item2:F0}")) + $"; total {total:F0}");
-        return 0;
+        return (sectorSigs.Count, lineCount, ctrlCount, doorsUsed);
     }
 
     // Clips the line A x + B y + C = 0 to the ground footprint of both triangles.
@@ -727,7 +761,7 @@ static partial class Program
         return $" {name}_a = {F(sign * p.Gx / length)}; {name}_b = {F(sign * p.Gy / length)}; {name}_c = {F(-sign / length)}; {name}_d = {F(sign * p.H / length)};";
     }
 
-    static (int controls, int lines, int vertices) XWriteMap(string path, List<(int a, int b, int front, int back, bool block)> lines,
+    static (int controls, int lines, int vertices, int doors) XWriteMap(string path, List<(int a, int b, int front, int back, bool block)> lines,
         List<int> sectorSigs, List<(int door, int water)> sectorZones, List<double> px, List<double> py, V3 start,
         List<Node> gridNodes, List<(int a, int b, bool door)> gridEdges, int gridStart, string points)
     {
@@ -854,6 +888,6 @@ static partial class Program
         foreach (var id in usedDoors) doorList.Append($"D {doors[id].Control} {doors[id].Height} {doors[id].Block}\n");
         foreach (var d in doors) doorList.Append($"DC {d.Id} {d.Control}\n"); // door order matches DFDOORS
         WriteWad(path, map.ToString(), XStartLine(points, start, standZ) + doorList, OutputMapName);
-        return (controls, lineCount, vid.Count + extraV.Count);
+        return (controls, lineCount, vid.Count + extraV.Count, usedDoors.Count);
     }
 }

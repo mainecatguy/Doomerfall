@@ -16,7 +16,9 @@ parser = argparse.ArgumentParser()
 parser.add_argument("folder")
 parser.add_argument("slug")
 parser.add_argument("--seconds", type=int, default=20)
+parser.add_argument("--exe", default=UZDOOM)
 args = parser.parse_args()
+UZDOOM = args.exe
 folder = os.path.abspath(args.folder)
 log = os.path.join(folder, "smoke.log")
 if os.path.exists(log):

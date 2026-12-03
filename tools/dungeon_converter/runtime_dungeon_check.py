@@ -42,6 +42,7 @@ def main():
     ap.add_argument("--per-type", type=int, default=1)
     ap.add_argument("--arena2", default=r"D:\dev\DoomDaggerfall\GameResources\DAGGER\ARENA2")
     ap.add_argument("--only", nargs="*")
+    ap.add_argument("--exact-shape", action="store_true", help="exact-shape collision (ExactShape.cs), as play-exact.bat")
     args = ap.parse_args()
     os.makedirs(args.work, exist_ok=True)
     listing = subprocess.run([args.exe, "--list-dungeon-types", "--arena2", args.arena2], capture_output=True, text=True, errors="replace").stdout
@@ -64,7 +65,7 @@ def main():
         if os.path.exists(ddt):
             os.remove(ddt)
         start = time.time()
-        p = subprocess.run([args.exe, "--group", str(group), "--ddt", ddt, "--out", os.path.join(args.work, f"work{group}"), "--arena2", args.arena2],
+        p = subprocess.run([args.exe, "--group", str(group), "--ddt", ddt, "--out", os.path.join(args.work, f"work{group}"), "--arena2", args.arena2] + (["--exact-shape"] if args.exact_shape else []),
                            capture_output=True, text=True, errors="replace")
         ms = (time.time() - start) * 1000
         ok = p.returncode == 0 and os.path.exists(ddt)

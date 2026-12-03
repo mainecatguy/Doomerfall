@@ -119,6 +119,7 @@ static partial class Program
             else if (args[a] == "--open-actions") openActions = true;            else if (args[a] == "--route-step") routeStep = int.Parse(args[++a]); // diagnostic: models jumping or climbing
             else name = args[a];
         }
+        if (Environment.GetEnvironmentVariable("DD_EXACT_SHAPE") == "1" && exactParity == null) exactShape = true; // play-exact.bat, and tests of exact maps
         if (name == null || outDir == null)
         {
             Console.Error.WriteLine("usage: DungeonConverter \"<dungeon name>\" --out <dir> [--arena2 <dir>] [--cell 16]");
@@ -204,8 +205,8 @@ static partial class Program
         Prof.Mark("find-start-points");
         SetPickupPlace(PickupDungeon, currentMapId);
         // Exact shape: the grid above still answers the gameplay passes (route nodes, doors, water, markers, pickups).
-        if (exactShape) return RunExactShape(outDir, slug, entrance, nodes, edges, start, points);
-        var mapStats = WriteMap(Path.Combine(outDir, slug + ".wad"), nodes[start], points, nodes, edges);
+        var mapStats = exactShape ? RunExactShape(outDir, slug, entrance, nodes, edges, start, points)
+            : WriteMap(Path.Combine(outDir, slug + ".wad"), nodes[start], points, nodes, edges);
         Prof.Mark("write-map");
         File.WriteAllText(Path.Combine(outDir, slug + ".points.txt"), points);
         // The game's map step (RuntimeDungeon.cs) reads neither the water probes nor the stats report.
