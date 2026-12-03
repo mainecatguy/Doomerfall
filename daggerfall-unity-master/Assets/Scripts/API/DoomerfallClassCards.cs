@@ -22,17 +22,17 @@ namespace DaggerfallConnect
             new[] { S.Restoration, S.Medical, S.Dodging, S.Thaumaturgy, S.Mysticism, S.Alteration, S.Illusion, S.Streetwise, S.Etiquette, S.ShortBlade, S.HandToHand, S.BluntWeapon }, // 04 Healer
             new[] { S.Illusion, S.Stealth, S.Dodging, S.Thaumaturgy, S.ShortBlade, S.Lockpicking, S.Alteration, S.Archery, S.Mercantile, S.Destruction, S.Restoration, S.Backstabbing }, // 05 Nightblade
             new[] { S.Streetwise, S.Etiquette, S.Pickpocket, S.Stealth, S.ShortBlade, S.HandToHand, S.Lockpicking, S.Alteration, S.Illusion, S.Destruction, S.Archery, S.Restoration }, // 06 Bard
-            new[] { S.Lockpicking, S.Stealth, S.Climbing, S.Mercantile, S.Dodging, S.ShortBlade, S.Jumping, S.Running, S.HandToHand, S.Pickpocket, S.Streetwise, S.Backstabbing }, // 07 Burglar
+            new[] { S.Lockpicking, S.Stealth, S.Climbing, S.Mercantile, S.Dodging, S.ShortBlade, S.Hauling, S.Running, S.HandToHand, S.Pickpocket, S.Streetwise, S.Backstabbing }, // 07 Burglar
             new[] { S.LongBlade, S.Stealth, S.Dodging, S.Pickpocket, S.Backstabbing, S.Streetwise, S.ShortBlade, S.BluntWeapon, S.Lockpicking, S.HandToHand, S.Running, S.Swimming }, // 08 Rogue
             new[] { S.Jumping, S.Dodging, S.Running, S.Climbing, S.HandToHand, S.Stealth, S.Pickpocket, S.LongBlade, S.Backstabbing, S.ShortBlade, S.Archery, S.Swimming }, // 09 Acrobat
-            new[] { S.Pickpocket, S.Stealth, S.ShortBlade, S.Backstabbing, S.Climbing, S.Lockpicking, S.BluntWeapon, S.Jumping, S.Running, S.Dodging, S.Streetwise, S.Mercantile }, // 10 Thief
+            new[] { S.Pickpocket, S.Stealth, S.ShortBlade, S.Backstabbing, S.Climbing, S.Lockpicking, S.BluntWeapon, S.Hauling, S.Running, S.Dodging, S.Streetwise, S.Mercantile }, // 10 Thief
             new[] { S.Running, S.Backstabbing, S.Stealth, S.ShortBlade, S.LongBlade, S.BluntWeapon, S.Axe, S.Archery, S.Lockpicking, S.Pickpocket, S.Climbing, S.Dodging }, // 11 Assassin
             new[] { S.HandToHand, S.Running, S.Dodging, S.Swimming, S.Medical, S.BluntWeapon, S.Axe, S.LongBlade, S.Archery, S.ShortBlade, S.Jumping, S.Climbing }, // 12 Monk
             new[] { S.Archery, S.HandToHand, S.Dodging, S.Axe, S.BluntWeapon, S.Backstabbing, S.LongBlade, S.ShortBlade, S.Climbing, S.Jumping, S.Running, S.Swimming }, // 13 Archer
             new[] { S.LongBlade, S.Axe, S.Climbing, S.Swimming, S.Archery, S.Stealth, S.BluntWeapon, S.HandToHand, S.ShortBlade, S.Running, S.Dodging, S.Medical }, // 14 Ranger
-            new[] { S.BluntWeapon, S.LongBlade, S.Axe, S.Jumping, S.Running, S.Swimming, S.Medical, S.Climbing, S.Dodging, S.HandToHand, S.Archery, S.Streetwise }, // 15 Barbarian
-            new[] { S.Axe, S.LongBlade, S.BluntWeapon, S.HandToHand, S.Archery, S.ShortBlade, S.Climbing, S.Jumping, S.Dodging, S.Running, S.Swimming, S.Medical }, // 16 Warrior
-            new[] { S.LongBlade, S.Etiquette, S.BluntWeapon, S.Axe, S.Archery, S.ShortBlade, S.Medical, S.Dodging, S.HandToHand, S.Jumping, S.Swimming, S.Climbing }, // 17 Knight
+            new[] { S.BluntWeapon, S.LongBlade, S.Axe, S.Jumping, S.Running, S.Hauling, S.Medical, S.Climbing, S.Dodging, S.HandToHand, S.Archery, S.Streetwise }, // 15 Barbarian
+            new[] { S.Axe, S.LongBlade, S.BluntWeapon, S.HandToHand, S.Archery, S.ShortBlade, S.Climbing, S.Jumping, S.Dodging, S.Running, S.Hauling, S.Medical }, // 16 Warrior
+            new[] { S.LongBlade, S.Etiquette, S.BluntWeapon, S.Axe, S.Archery, S.ShortBlade, S.Medical, S.Dodging, S.HandToHand, S.Jumping, S.Hauling, S.Climbing }, // 17 Knight
         };
 
         // Guns cards: the no-guns card with every Daggerfall weapon slot given a Doom skill by hand.
@@ -46,18 +46,34 @@ namespace DaggerfallConnect
             new[] { S.Restoration, S.Medical, S.Dodging, S.Thaumaturgy, S.Mysticism, S.Alteration, S.Illusion, S.Streetwise, S.Etiquette, S.Pistols, S.HandToHand, S.EnergyWeapons }, // 04 Healer
             new[] { S.Illusion, S.Stealth, S.Dodging, S.Thaumaturgy, S.Pistols, S.Lockpicking, S.Alteration, S.Rifles, S.Mercantile, S.Destruction, S.Restoration, S.Backstabbing }, // 05 Nightblade
             new[] { S.Streetwise, S.Etiquette, S.Pickpocket, S.Stealth, S.Pistols, S.HandToHand, S.Lockpicking, S.Alteration, S.Illusion, S.Destruction, S.Automatics, S.Restoration }, // 06 Bard
-            new[] { S.Lockpicking, S.Stealth, S.Climbing, S.Mercantile, S.Dodging, S.Pistols, S.Jumping, S.Running, S.HandToHand, S.Pickpocket, S.Streetwise, S.Backstabbing }, // 07 Burglar
+            new[] { S.Lockpicking, S.Stealth, S.Climbing, S.Mercantile, S.Dodging, S.Pistols, S.Hauling, S.Running, S.HandToHand, S.Pickpocket, S.Streetwise, S.Backstabbing }, // 07 Burglar
             new[] { S.Shotguns, S.Stealth, S.Dodging, S.Pickpocket, S.Backstabbing, S.Streetwise, S.Pistols, S.EnergyWeapons, S.Lockpicking, S.HandToHand, S.Running, S.Swimming }, // 08 Rogue
             new[] { S.Jumping, S.Dodging, S.Running, S.Climbing, S.HandToHand, S.Stealth, S.Pickpocket, S.Automatics, S.Backstabbing, S.Pistols, S.Melee, S.Swimming }, // 09 Acrobat
-            new[] { S.Pickpocket, S.Stealth, S.Pistols, S.Backstabbing, S.Climbing, S.Lockpicking, S.Explosives, S.Jumping, S.Running, S.Dodging, S.Streetwise, S.Mercantile }, // 10 Thief
+            new[] { S.Pickpocket, S.Stealth, S.Pistols, S.Backstabbing, S.Climbing, S.Lockpicking, S.Explosives, S.Hauling, S.Running, S.Dodging, S.Streetwise, S.Mercantile }, // 10 Thief
             new[] { S.Running, S.Backstabbing, S.Stealth, S.Pistols, S.Rifles, S.Melee, S.Explosives, S.EnergyWeapons, S.Lockpicking, S.Pickpocket, S.Climbing, S.Dodging }, // 11 Assassin
             new[] { S.HandToHand, S.Running, S.Dodging, S.Swimming, S.Medical, S.Melee, S.Shotguns, S.EnergyWeapons, S.Rifles, S.Pistols, S.Jumping, S.Climbing }, // 12 Monk
             new[] { S.Rifles, S.HandToHand, S.Dodging, S.Explosives, S.Melee, S.Backstabbing, S.Automatics, S.EnergyWeapons, S.Climbing, S.Jumping, S.Running, S.Swimming }, // 13 Archer
             new[] { S.Rifles, S.Shotguns, S.Climbing, S.Swimming, S.Melee, S.Stealth, S.Explosives, S.HandToHand, S.Automatics, S.Running, S.Dodging, S.Medical }, // 14 Ranger
-            new[] { S.Melee, S.Automatics, S.Shotguns, S.Jumping, S.Running, S.Swimming, S.Medical, S.Climbing, S.Dodging, S.HandToHand, S.Explosives, S.Streetwise }, // 15 Barbarian
-            new[] { S.Shotguns, S.Automatics, S.Melee, S.HandToHand, S.Rifles, S.Explosives, S.Climbing, S.Jumping, S.Dodging, S.Running, S.Swimming, S.Medical }, // 16 Warrior
-            new[] { S.Melee, S.Etiquette, S.EnergyWeapons, S.Shotguns, S.Rifles, S.Automatics, S.Medical, S.Dodging, S.HandToHand, S.Jumping, S.Swimming, S.Climbing }, // 17 Knight
+            new[] { S.Melee, S.Automatics, S.Shotguns, S.Jumping, S.Running, S.Hauling, S.Medical, S.Climbing, S.Dodging, S.HandToHand, S.Explosives, S.Streetwise }, // 15 Barbarian
+            new[] { S.Shotguns, S.Automatics, S.Melee, S.HandToHand, S.Rifles, S.Explosives, S.Climbing, S.Jumping, S.Dodging, S.Running, S.Hauling, S.Medical }, // 16 Warrior
+            new[] { S.Melee, S.Etiquette, S.EnergyWeapons, S.Shotguns, S.Rifles, S.Automatics, S.Medical, S.Dodging, S.HandToHand, S.Jumping, S.Hauling, S.Climbing }, // 17 Knight
         };
+
+        // Hauling (owner, 2026-12-02): five preset classes swap one skill for it, in both modes. Class index, slot, and
+        // the skill the slot held before, which older data (classic CLASS*.CFG, older saves) still has there.
+        static readonly int[,] HaulingSwaps =
+        {
+            { 15, 5, (int)S.Swimming }, { 16, 10, (int)S.Swimming }, { 17, 10, (int)S.Swimming },
+            { 7, 6, (int)S.Jumping }, { 10, 7, (int)S.Jumping },
+        };
+
+        static S BeforeHauling(int c, int p)
+        {
+            for (int i = 0; i < HaulingSwaps.GetLength(0); i++)
+                if (HaulingSwaps[i, 0] == c && HaulingSwaps[i, 1] == p)
+                    return (S)HaulingSwaps[i, 2];
+            return S.None;
+        }
 
         // Custom classes (proposal's suggestion). A removed language becomes the first free of these...
         static readonly S[] LanguageFallback = { S.Etiquette, S.Streetwise, S.Mercantile, S.Medical };
@@ -93,7 +109,7 @@ namespace DaggerfallConnect
         /// saves from before the cards (placeholder filler) and saves with the cards; any other list is a custom class.
         /// </summary>
         // Slots the no-guns table replaced: class index, slot, and the classic skill there (Critical Strike, or a
-        // monster language, written as Centaurian for "any language").
+        // monster language, written as Impish for "any language").
         static readonly int[,] Replaced =
         {
             { 0, 9, -1 }, { 0, 10, -1 }, { 3, 9, -1 }, { 3, 10, -1 }, { 5, 7, 0 }, { 7, 8, 0 }, { 8, 6, 0 }, { 9, 7, 0 },
@@ -104,7 +120,7 @@ namespace DaggerfallConnect
         {
             for (int i = 0; i < Replaced.GetLength(0); i++)
                 if (Replaced[i, 0] == c && Replaced[i, 1] == p)
-                    return Replaced[i, 2] == 0 ? S.CriticalStrike : S.Centaurian;
+                    return Replaced[i, 2] == 0 ? S.CriticalStrike : S.Impish;
             return S.None;
         }
 
@@ -115,8 +131,8 @@ namespace DaggerfallConnect
                 bool match = true;
                 for (int p = 0; p < 12 && match; p++)
                 {
-                    if (list[p] == NoGunsCards[c][p] || list[p] == GunsCards[c][p])
-                        continue; // the card's skill in either mode
+                    if (list[p] == NoGunsCards[c][p] || list[p] == GunsCards[c][p] || list[p] == BeforeHauling(c, p))
+                        continue; // the card's skill in either mode, or the skill Hauling replaced
                     // Otherwise only a slot the no-guns table replaced may hold what older data had there:
                     // Critical Strike, or a monster language (also read as the placeholder's gun filler, 4-12).
                     S classic = ClassicReplaced(c, p);
@@ -136,7 +152,7 @@ namespace DaggerfallConnect
 
         /// <summary>
         /// The class's skill lists for the current mode. A preset class takes its card. A custom class keeps its
-        /// choices: each removed language (slots from firstLanguageSlot up, and 11-12) and Critical Strike take a
+        /// choices: each removed language (slots from firstLanguageSlot up, and 12) and Critical Strike take a
         /// Daggerfall skill, then in guns mode each Daggerfall weapon skill takes a Doom skill. Safe to repeat.
         /// </summary>
         public static S[] Apply(S[] list, S firstLanguageSlot, bool placeholderFiller = false)

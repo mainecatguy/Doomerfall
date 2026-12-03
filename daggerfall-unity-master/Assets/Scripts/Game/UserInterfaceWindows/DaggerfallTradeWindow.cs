@@ -1036,7 +1036,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
                 {
                     case WindowModes.Sell:
                     case WindowModes.SellMagic:
-                        float goldWeight = tradePrice * DaggerfallBankManager.goldPieceWeightInKg;
+                        float goldWeight = tradePrice * Doomerfall.DoomerfallHauling.GoldPieceWeight(PlayerEntity); // Doomerfall: Hauling 75
                         if (PlayerEntity.CarriedWeight + goldWeight <= PlayerEntity.MaxEncumbrance)
                         {
                             PlayerEntity.GoldPieces += tradePrice;

@@ -502,6 +502,8 @@ namespace DaggerfallWorkshop.Game.Entity
         // Get standard encumbrance and add any increased weight allowance multiplier from effects
         int GetMaxEncumbrance()
         {
+            if (this is PlayerEntity) // Doomerfall: the player's carry weight follows Hauling, Willpower and a baseline
+                return Doomerfall.DoomerfallHauling.MaxEncumbrance((PlayerEntity)this, IncreasedWeightAllowanceMultiplier);
             int amount = FormulaHelper.MaxEncumbrance(stats.LiveStrength);
             if (IncreasedWeightAllowanceMultiplier > 0)
                 amount += (int)(amount * IncreasedWeightAllowanceMultiplier);

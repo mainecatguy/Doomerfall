@@ -42,7 +42,7 @@ namespace DaggerfallWorkshop.Game.Entity
         [SerializeField] short Rifles; // Doomerfall: was Nymph; a save without this field starts it untrained
         [SerializeField] short EnergyWeapons; // Doomerfall: was Daedric; a save without this field starts it untrained
         [SerializeField] short Melee; // Doomerfall: was Spriggan; a save without this field starts it untrained
-        [SerializeField] short Centaurian;
+        [SerializeField] short Centaurian; // Doomerfall: slot 11, Hauling (field name kept so saves read it)
         [SerializeField] short Impish;
         [SerializeField] short Lockpicking;
         [SerializeField] short Mercantile;
@@ -73,7 +73,9 @@ namespace DaggerfallWorkshop.Game.Entity
         // 3: also written since slot 8 became Rifles (in older data slot 8 is Nymph).
         // 4: also written since slots 9 and 10 became Energy Weapons and Melee (in older data Daedric and Spriggan).
         // 5: also written since the class cards (older class lists may hold the placeholder's gun filler, slots 4-6).
-        public bool IsGunSkillsFormat { get { return GunSkillsFormat >= 1; } set { GunSkillsFormat = (short)(value ? 5 : 0); } }
+        // 6: also written since slot 11 became Hauling (in older data Centaurian).
+        public bool IsGunSkillsFormat { get { return GunSkillsFormat >= 1; } set { GunSkillsFormat = (short)(value ? 6 : 0); } }
+        public bool HasHaulingSlot { get { return GunSkillsFormat >= 6; } }
         public bool HasClassCards { get { return GunSkillsFormat >= 5; } }
         public bool HasPistolsSlot { get { return GunSkillsFormat >= 2; } }
         public bool HasRiflesSlot { get { return GunSkillsFormat >= 3; } }
@@ -89,7 +91,9 @@ namespace DaggerfallWorkshop.Game.Entity
                 return DFCareer.Skills.Pistols;
             if (!saved.HasRiflesSlot)
                 return DFCareer.Skills.Rifles;
-            return saved.HasEnergyAndMeleeSlots ? DFCareer.Skills.Centaurian : DFCareer.Skills.EnergyWeapons;
+            if (!saved.HasEnergyAndMeleeSlots)
+                return DFCareer.Skills.EnergyWeapons;
+            return saved.HasHaulingSlot ? DFCareer.Skills.Impish : DFCareer.Skills.Hauling;
         }
 
         // Mods are temporary changes to skill values from effects
@@ -123,12 +127,12 @@ namespace DaggerfallWorkshop.Game.Entity
         }
 
         /// <summary>
-        /// Doomerfall: gives slots 4-10 (classic Orcish, Harpy, Giantish, Dragonish, Nymph, Daedric, Spriggan) untrained values, so a character imported from
+        /// Doomerfall: gives slots 4-11 (classic Orcish, Harpy, Giantish, Dragonish, Nymph, Daedric, Spriggan, Centaurian) untrained values, so a character imported from
         /// a classic save starts the weapon skills like any other untrained skill instead of inheriting a language value.
         /// </summary>
         public void ResetGunSkillsToDefaults()
         {
-            for (int i = (int)DFCareer.Skills.Shotguns; i <= (int)DFCareer.Skills.Melee; i++)
+            for (int i = (int)DFCareer.Skills.Shotguns; i <= (int)DFCareer.Skills.Hauling; i++)
                 SetPermanentSkillValue(i, (short)UnityEngine.Random.Range(minDefaultValue, maxDefaultValue + 1));
         }
 
@@ -235,7 +239,7 @@ namespace DaggerfallWorkshop.Game.Entity
                     return EnergyWeapons;
                 case DFCareer.Skills.Melee:
                     return Melee;
-                case DFCareer.Skills.Centaurian:
+                case DFCareer.Skills.Hauling:
                     return Centaurian;
                 case DFCareer.Skills.Impish:
                     return Impish;
@@ -334,7 +338,7 @@ namespace DaggerfallWorkshop.Game.Entity
                 case DFCareer.Skills.Melee:
                     Melee = value;
                     break;
-                case DFCareer.Skills.Centaurian:
+                case DFCareer.Skills.Hauling:
                     Centaurian = value;
                     break;
                 case DFCareer.Skills.Impish:
@@ -461,8 +465,8 @@ namespace DaggerfallWorkshop.Game.Entity
                     return DFCareer.Stats.Agility;
                 case DFCareer.Skills.Melee:
                     return DFCareer.Stats.Strength;
-                case DFCareer.Skills.Centaurian:
-                    return DFCareer.Stats.Intelligence;
+                case DFCareer.Skills.Hauling:
+                    return DFCareer.Stats.Strength; // owner, 2026-12-02
                 case DFCareer.Skills.Impish:
                     return DFCareer.Stats.Intelligence;
                 case DFCareer.Skills.Lockpicking:
@@ -538,7 +542,8 @@ namespace DaggerfallWorkshop.Game.Entity
                 case DFCareer.Skills.EnergyWeapons:
                 case DFCareer.Skills.Melee:
                     return 2;
-                case DFCareer.Skills.Centaurian:
+                case DFCareer.Skills.Hauling:
+                    return 50; // as Running: it trains from running (DoomerfallRunning), up to twice Running's uses
                 case DFCareer.Skills.Impish:
                     return 15;
                 case DFCareer.Skills.Lockpicking:

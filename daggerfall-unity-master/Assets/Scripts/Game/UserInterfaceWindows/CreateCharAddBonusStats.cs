@@ -158,7 +158,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
         {
             DaggerfallStats workingStats = statsRollout.WorkingStats;
             damageModifierLabel.Text = FormulaHelper.DamageModifier(workingStats.LiveStrength).ToString("+0;-0;0");
-            maxEncumbranceLabel.Text = FormulaHelper.MaxEncumbrance(workingStats.LiveStrength).ToString();
+            maxEncumbranceLabel.Text = Doomerfall.DoomerfallHauling.MaxEncumbrance(workingStats.LiveStrength, workingStats.LiveWillpower, 0).ToString(); // Doomerfall: before skills, Hauling 0
             spellPointsLabel.Text = FormulaHelper.SpellPoints(workingStats.LiveIntelligence, dfClass.SpellPointMultiplierValue).ToString();
             magicResistLabel.Text = FormulaHelper.MagicResist(workingStats.LiveWillpower).ToString();
             toHitModifierLabel.Text = FormulaHelper.ToHitModifier(workingStats.LiveAgility).ToString("+0;-0;0");

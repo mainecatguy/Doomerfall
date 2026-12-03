@@ -367,7 +367,7 @@ namespace DaggerfallWorkshop.Game.Banking
 
             // Check weight limit
             PlayerEntity playerEntity = GameManager.Instance.PlayerEntity;
-            if (playerEntity.CarriedWeight + (amount * goldPieceWeightInKg) > playerEntity.MaxEncumbrance)
+            if (playerEntity.CarriedWeight + (amount * Doomerfall.DoomerfallHauling.GoldPieceWeight(playerEntity)) > playerEntity.MaxEncumbrance) // Doomerfall: Hauling 75
                 return TransactionResult.TOO_HEAVY;
 
             BankAccounts[regionIndex].accountGold -= amount;

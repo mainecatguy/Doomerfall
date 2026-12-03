@@ -1419,7 +1419,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
         protected int CanCarryAmount(DaggerfallUnityItem item)
         {
             // Check weight limit
-            int canCarry = ComputeCanHoldAmount(item.stackCount, item.EffectiveUnitWeightInKg(), playerEntity.MaxEncumbrance, GetCarriedWeight());
+            int canCarry = ComputeCanHoldAmount(item.stackCount, Doomerfall.DoomerfallHauling.CarriedUnitWeight(playerEntity, item), playerEntity.MaxEncumbrance, GetCarriedWeight()); // Doomerfall: Hauling perks
             if (canCarry <= 0)
             {
                 DaggerfallUI.MessageBox(TextManager.Instance.GetLocalizedText("cannotCarryAnymore"));
@@ -2254,7 +2254,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
         private void UpdateItemInfoPanelGold()
         {
             int gold = GameManager.Instance.PlayerEntity.GoldPieces;
-            float weight = gold * DaggerfallBankManager.goldPieceWeightInKg;
+            float weight = gold * Doomerfall.DoomerfallHauling.GoldPieceWeight(GameManager.Instance.PlayerEntity); // Doomerfall: Hauling 75
             TextFile.Token[] tokens = {
                 TextFile.CreateTextToken(string.Format(goldAmount, gold)),
                 TextFile.NewLineToken,

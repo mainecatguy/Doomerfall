@@ -72,6 +72,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             new Perk("EnergyWeapons", 50, "Plasma burn rises to 100% of the hit's damage, and each direct hit turns 20% of the enemy's remaining burn into instant damage. Energy projectiles fly 30% faster.", true),
             new Perk("EnergyWeapons", 75, "Plasma burn rises to 125%, and each direct hit turns 40% of the enemy's remaining burn into instant damage. Energy projectiles fly 45% faster.", true),
             new Perk("EnergyWeapons", 100, "Plasma burn rises to 150%. The burn a direct hit turns into instant damage also bursts out, never hurting you, and sets nearby enemies burning for 40% of it. Energy projectiles fly 60% faster.", true),
+
+            new Perk("Hauling", 25, "Ammo weighs 25% less.", true),
+            new Perk("Hauling", 50, "Ammo weighs 50% less.", true),
+            new Perk("Hauling", 75, "Gold weighs nothing.", true),
+            new Perk("Hauling", 100, "You carry another 30% more.", true),
         };
 
         DoomerfallBridge bridge;

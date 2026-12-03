@@ -453,7 +453,7 @@ namespace DaggerfallConnect
             Streetwise = 2,
             Jumping = 3,
             // Doomerfall: the nine monster languages are removed. Slots 4-10 hold the new weapon skills
-            // (gun skills, Energy Weapons, Melee); slots 11-12 are unused (hidden everywhere) and kept so old saves and data still read.
+            // (gun skills, Energy Weapons, Melee); slot 11 holds Hauling; slot 12 is unused (hidden everywhere) and kept so old saves and data still read.
             // See DaggerfallSkills.IsRemovedSkill, DFCareer.ApplyClassCard and DoomerfallClassCards.
             Shotguns = 4,
             Automatics = 5,
@@ -462,7 +462,7 @@ namespace DaggerfallConnect
             Rifles = 8,
             EnergyWeapons = 9,
             Melee = 10,
-            Centaurian = 11,
+            Hauling = 11, // Doomerfall: carry weight (DoomerfallHauling); was Centaurian
             Impish = 12,
             Lockpicking = 13,
             Mercantile = 14,
@@ -496,6 +496,7 @@ namespace DaggerfallConnect
             [Obsolete("Doomerfall: slot 8 is Rifles")] Nymph = 8,
             [Obsolete("Doomerfall: slot 9 is Energy Weapons")] Daedric = 9,
             [Obsolete("Doomerfall: slot 10 is Melee")] Spriggan = 10,
+            [Obsolete("Doomerfall: slot 11 is Hauling")] Centaurian = 11,
         }
 
         /// <summary>
@@ -564,12 +565,12 @@ namespace DaggerfallConnect
         #region Public Methods
 
         /// <summary>
-        /// Doomerfall: true for the unused slots 11-12 left by the removed monster languages.
-        /// They keep their values in saves but are never shown, trained, raised or given to a class.
+        /// Doomerfall: true for the unused slot 12 left by the removed monster languages.
+        /// It keeps its value in saves but is never shown, trained, raised or given to a class.
         /// </summary>
         public static bool IsRemovedSkill(Skills skill)
         {
-            return skill >= Skills.Centaurian && skill <= Skills.Impish;
+            return skill == Skills.Impish;
         }
 
         /// <summary>
@@ -589,7 +590,7 @@ namespace DaggerfallConnect
         /// </summary>
         /// placeholderFiller: true for a save written with the placeholder filler (gun-skills format 1-4), whose
         /// former language slots may hold Shotguns, Automatics or Explosives.
-        public void ApplyClassCard(Skills firstLanguageSlot = Skills.Centaurian, bool placeholderFiller = false)
+        public void ApplyClassCard(Skills firstLanguageSlot = Skills.Impish, bool placeholderFiller = false)
         {
             SetSkillLists(DoomerfallClassCards.Apply(SkillLists(), firstLanguageSlot, placeholderFiller));
         }
