@@ -1,0 +1,33 @@
+# Test procedures
+
+Which tests run when, and who runs them. The orchestrator (Manager) owns this file and every test in it: it runs them
+through merge agents and files a bug card when one fails. Tests that only a person can judge go on play-test lists in
+the task notes instead.
+
+## Every merge batch (merge agent, before the Manager lands it)
+
+The common checks every batch has used since batch 21:
+
+- Bindings up to date: `python bridge/generate_bindings.py --check`.
+- UZDoom starts: `uzdoom.exe -iwad <wad> -norun -nosound -stdout` exits with 1337.
+- Stock Doom is unchanged: `e1m1_check.py` (for example `tools/enchantedguns/e1m1_check.py`), plain and with DRLA.
+- Rules test PASS.
+- Paired New Game, dungeon arrival, save and load on the staged build (`quiet_console.py newgame`).
+- Each merged card's own tests, as named in its notes.
+
+Saves from older versions do not need to load (owner, 2026-12-02: pre-release).
+
+## When a batch touches weapons, damage, perks or enchantments
+
+- **Gun sweep** (built by `qabot` 02, not yet available): the bot in god mode fires every gun (stock, DRLA, enchanted)
+  at a test monster and reports crashes, script errors, and guns that deal no damage or the wrong damage. Run it on the
+  staged build of any batch that changes weapon, damage, perk, skill or enchantment code. Run it overnight (2AM to
+  7AM) if it is long.
+- Also run a full sweep about once a week if any batch merged that week, to catch regressions the file check missed.
+  Skip it in weeks with no merges. (Owner, 2026-12-02: "not every night"; how often is still open.)
+
+## On a failure
+
+The merge agent reports it. The Manager decides whether it came from the batch (fix before landing) or was already
+there (a bug card goes to `work/refinement/` for the product owner). Do not land a batch that breaks a check that
+passed before it.
