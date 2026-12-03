@@ -498,6 +498,7 @@ static partial class Program
         // turned towards it) is the inside of a solid, such as the pillars of Privateer's Hold (open tubes of wall faces
         // over a sloped base, so their inside spans several faces). Its layers are removed.
         int hollow = 0;
+        var sigVoted = faceSig.ToArray();
         var nodeId = new Dictionary<(int face, int layer), int>();
         var nodeKey = new List<(int face, int layer)>();
         var faceArea = new double[faceLoops.Count];
@@ -588,6 +589,7 @@ static partial class Program
             }
         }
         Mark("faces-walk");
+        XDebugFaces(faceLoops, faceArea, faceSig, sigBefore, sigVoted, faceZone, hFrom, hTo, px, py, layoutEdges);
 
         // 7. Sectors and lines. One sector per connected piece of one signature, as today's map has one per connected
         // region: Doom wakes monsters by sector, so disjoint rooms must not share one.
@@ -632,6 +634,40 @@ static partial class Program
         return (sectorSigs.Count, lineCount, ctrlCount, doorsUsed);
     }
 
+    // Diagnostic (DD_EXACT_DEBUG_AT="x,y;x,y"): the faces whose loop contains each point, with area, layout and zone.
+    static void XDebugFaces(List<List<int>> loops, double[] area, List<int> sig, int[] sigBeforeSliver, int[] sigVoted, List<(int door, int water)> zone,
+        List<int> hFrom, List<int> hTo, List<double> px, List<double> py, HashSet<(int, int)> layoutEdges)
+    {
+        string at = Environment.GetEnvironmentVariable("DD_EXACT_DEBUG_AT");
+        if (string.IsNullOrEmpty(at)) return;
+        foreach (var p in at.Split(';'))
+        {
+            var xy = p.Split(','); double x = double.Parse(xy[0], System.Globalization.CultureInfo.InvariantCulture), y = double.Parse(xy[1], System.Globalization.CultureInfo.InvariantCulture);
+            for (int f = 0; f < loops.Count; f++)
+            {
+                bool inside = false;
+                foreach (int h in loops[f])
+                {
+                    double x0 = px[hFrom[h]], y0 = py[hFrom[h]], x1 = px[hTo[h]], y1 = py[hTo[h]];
+                    if ((y0 > y) != (y1 > y) && x < x0 + (y - y0) * (x1 - x0) / (y1 - y0)) inside = !inside;
+                }
+                if (!inside) continue;
+                string Layers(int s) { lock (xSigLock) return s == 0 ? "none" : string.Join(" ", xSigLayers[s].Select(v => $"[{xPlanes[v.FP].Z(x, y):F0}..{xPlanes[v.CP].Z(x, y):F0}]")); }
+                int zoneOnly = loops[f].Count(h => !layoutEdges.Contains(hFrom[h] < hTo[h] ? (hFrom[h], hTo[h]) : (hTo[h], hFrom[h])));
+                double minX = loops[f].Min(h => px[hFrom[h]]), maxX = loops[f].Max(h => px[hFrom[h]]), minY = loops[f].Min(h => py[hFrom[h]]), maxY = loops[f].Max(h => py[hFrom[h]]);
+                Console.WriteLine($"debug at {x},{y}: face {f} area {area[f] / 2:F0} edges {loops[f].Count} (zone-only {zoneOnly}) box {minX:F0},{minY:F0}..{maxX:F0},{maxY:F0} " +
+                    $"sig {sig[f]} {Layers(sig[f])} (before slivers {Layers(sigBeforeSliver[f])}, voted {Layers(sigVoted[f])}) zone {zone[f]} model {Layers(XSig(x, y))}");
+                if (loops[f].Count < 40)
+                    foreach (int h in loops[f])
+                    {
+                        double x0 = px[hFrom[h]], y0 = py[hFrom[h]], dx = px[hTo[h]] - x0, dy = py[hTo[h]] - y0, l = Math.Sqrt(dx * dx + dy * dy);
+                        double sx = x0 + dx * 0.5 - dy / l * 1.5, sy = y0 + dy * 0.5 + dx / l * 1.5;
+                        Console.WriteLine($"debug   {x0:F2},{y0:F2} -> {px[hTo[h]]:F2},{py[hTo[h]]:F2} len {l:F1}; mid sample {sx:F1},{sy:F1}: {Layers(XSig(sx, sy))}");
+                    }
+            }
+        }
+    }
+
     // Clips the line A x + B y + C = 0 to the ground footprint of both triangles.
     static bool XClip(XFace f, XFace g, double A, double B, double C, out (double x0, double y0, double x1, double y1) seg)
     {
@@ -668,8 +704,10 @@ static partial class Program
         for (int s = 0; s < segs.Count; s++)
         {
             var g = segs[s];
-            for (int i = (int)Math.Floor(Math.Min(g.x0, g.x1) / B); i <= (int)Math.Floor(Math.Max(g.x0, g.x1) / B); i++)
-                for (int j = (int)Math.Floor(Math.Min(g.y0, g.y1) / B); j <= (int)Math.Floor(Math.Max(g.y0, g.y1) / B); j++)
+            // Pad by Snap: a line at x = -1e-9 and a segment ending at x = 0 must share a bucket, or their T-junction is
+            // never split (bucket edges fall on multiples of 64, where block and door outlines lie).
+            for (int i = (int)Math.Floor((Math.Min(g.x0, g.x1) - Snap) / B); i <= (int)Math.Floor((Math.Max(g.x0, g.x1) + Snap) / B); i++)
+                for (int j = (int)Math.Floor((Math.Min(g.y0, g.y1) - Snap) / B); j <= (int)Math.Floor((Math.Max(g.y0, g.y1) + Snap) / B); j++)
                 {
                     if (!buckets.TryGetValue((i, j), out var l)) buckets[(i, j)] = l = new();
                     l.Add(s);

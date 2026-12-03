@@ -36,6 +36,11 @@ REVIEW = Path(_option("--review") or r"D:\dev\DoomDaggerfall-loop\review\new-gam
 DATA = REVIEW / "data" if (REVIEW / "data").exists() else REVIEW.parent / "combined-bridge" / "data"
 INSIDE_QUIET = _option("--inside-quiet") == "1"
 DRLA = _option("--drla") == "1"  # --drla: load the DRLA set, as the play folder does.
+# --exact-shape: exact-shape dungeons, as the install's play-exact.bat (data\exact\privateershold.wad, data\cache-exact).
+EXACT = _option("--exact-shape") == "1"
+if EXACT:
+    import os
+    os.environ["DD_EXACT_SHAPE"] = "1"  # inherited by the launcher, UZDoom and its converter
 DFU_FLAGS = []
 while "--dfu-flag" in sys.argv:
     DFU_FLAGS.append(_option("--dfu-flag"))
@@ -165,7 +170,7 @@ def main():
         path.unlink(missing_ok=True)
 
     uz_args = ["-noactivate", "-config", str(run / "test.ini"), "-savedir", str(run / "saves"), "-dfbridgelog", str(uz_log), "-dfflow",
-               "-dfnewgametest", "once", "-dfuitest", "0", "-nosound", "-ddtowncache", str(DATA / "cache"),
+               "-dfnewgametest", "once", "-dfuitest", "0", "-nosound", "-ddtowncache", str(DATA / ("cache-exact" if EXACT else "cache")),
                "-ddconverter", str(DATA / "converter" / "DungeonConverter.exe"), "-ddarena2", DAGGER + r"\ARENA2",
                "+logfile", f"log-{name}.txt", "+vid_fullscreen", "0", "+wipetype", "0", "+screenshot_dir", str(run / f"shots-{name}"),
                "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0"]
@@ -181,7 +186,7 @@ def main():
         for mod in ("DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3"):
             command += ["--mod", str(Path(r"D:\dev\DoomDaggerfall\GameMods") / mod)]
     for mod in ("ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_mesh.pk3", "privateershold_doors.pk3"):
-        command += ["--mod", str(DATA / mod)]
+        command += ["--mod", str(DATA / "exact" / mod if EXACT and mod == "privateershold.wad" else DATA / mod)]
     for mod in ("dfitems.pk3", "doomerfall.pk3", "doomerfall-drla.pk3"):  # Present in folders staged from current integration.
         if (REVIEW / mod).exists():
             command += ["--mod", str(REVIEW / mod)]

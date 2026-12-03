@@ -143,7 +143,10 @@ def main():
         command = [sys.executable, QUIET, "--timeout", str(args.timeout), "--", str(args.kit / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                    "--uzdoom", args.uzdoom, "--dfu", str(args.kit / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
                    "--uzdoom-cwd", str(run), "--log", str(run / "launcher.log")]
-        for mod in (args.data / "ddruntime.pk3", args.kit / "data" / "overworld.pk3", args.data / "privateershold.wad", args.data / "privateershold_mesh.pk3",
+        ph_wad = args.data / "privateershold.wad"
+        if args.exact_shape and (args.data / "exact" / "privateershold.wad").exists():
+            ph_wad = args.data / "exact" / "privateershold.wad"  # as play-exact.bat
+        for mod in (args.data / "ddruntime.pk3", args.kit / "data" / "overworld.pk3", ph_wad, args.data / "privateershold_mesh.pk3",
                     args.data / "privateershold_doors.pk3", run / "harness.pk3", *args.mod):
             command += ["--mod", str(mod)]
         for a in uz:
