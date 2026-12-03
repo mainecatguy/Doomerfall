@@ -379,7 +379,9 @@ static partial class Program
                 double mx = (px[a] + px[b]) / 2, my = (py[a] + py[b]) / 2, e = Math.Min(0.25, l / 4), nx = -dy / l * e, ny = dx / l * e;
                 int s1 = XSig(mx + nx, my + ny), s2 = XSig(mx - nx, my - ny);
                 if (s1 != s2) local.Add((a, b, false));
-                else if (s1 != 0 && XZone(mx + nx, my + ny) != XZone(mx - nx, my - ny)) { zoneOnlyKeep.Add(local.Count); local.Add((a, b, false)); }
+                // Also in void: a doorway's floor seam inside a door box must be a face of its own, or it joins the solid
+                // behind the walls and the sliver pass never bridges it.
+                else if (XZone(mx + nx, my + ny) != XZone(mx - nx, my - ny)) { zoneOnlyKeep.Add(local.Count); local.Add((a, b, false)); }
                 else if (XBlockingWall(mx, my, s1, allLayers: true)) local.Add((a, b, true));
             }
         }
@@ -577,7 +579,10 @@ static partial class Program
             double area = 0, perim = 0;
             foreach (int h in loop) { area += px[hFrom[h]] * py[hTo[h]] - px[hTo[h]] * py[hFrom[h]]; perim += Len(hFrom[h], hTo[h]); }
             area /= 2;
-            if (area <= 0 || area / perim >= 1) continue; // not a sliver (a strip w wide has area / perimeter about w / 2)
+            // Not a sliver (a strip w wide has area / perimeter about w / 2). A strip with no layout at all (no floor, no
+            // faces: the seam under a doorway's frame, 2.25 wide in #630439035) is bridged up to 4 units; the blocking-wall
+            // test below still keeps real thin walls.
+            if (area <= 0 || area / perim >= (sigBefore[face] == 0 ? 2 : 1)) continue;
             foreach (int h in loop.OrderByDescending(h => Len(hFrom[h], hTo[h])))
             {
                 int other = faceOf[h ^ 1], os = sigBefore[other];
@@ -802,6 +807,90 @@ static partial class Program
         return FormattableString.Invariant($"S {f[1]} {(int)Math.Round(start.X)} {(int)Math.Round(start.Y)} {(int)Math.Round(standZ)}") + points.Substring(eol);
     }
 
+    // Route nodes on the exact map. The grid's nodes sit at cell centres, 12 units from the grid's walls; exact walls
+    // fall off the grid, so a node can stand closer to a real wall than the player's half-width, which refuses its
+    // edges and spawns things into the wall. Each node is pushed clear of the exact lines that block at its floor
+    // (one-sided, blocking, or a far side with no standable layer there), by at most one clearance; a node that cannot
+    // be cleared that way keeps its place. Node ids, floors and edges are unchanged.
+    static string XNudgeNodes(string points, List<(int a, int b, int front, int back, bool block)> lines, List<double> px, List<double> py,
+        List<int> sectorSigs, out int moved, out int stuck)
+    {
+        moved = stuck = 0;
+        if (string.IsNullOrEmpty(points)) return points ?? "";
+        const double B = 64;
+        double clear = PlayerScale.Radius + 1, accept = PlayerScale.Radius + 0.5, height = PlayerScale.Height;
+        var buckets = new Dictionary<(int, int), List<int>>();
+        for (int n = 0; n < lines.Count; n++)
+        {
+            var l = lines[n];
+            double x0 = Math.Min(px[l.a], px[l.b]) - clear, x1 = Math.Max(px[l.a], px[l.b]) + clear, y0 = Math.Min(py[l.a], py[l.b]) - clear, y1 = Math.Max(py[l.a], py[l.b]) + clear;
+            for (int i = (int)Math.Floor(x0 / B); i <= (int)Math.Floor(x1 / B); i++)
+                for (int j = (int)Math.Floor(y0 / B); j <= (int)Math.Floor(y1 / B); j++)
+                {
+                    if (!buckets.TryGetValue((i, j), out var list)) buckets[(i, j)] = list = new();
+                    list.Add(n);
+                }
+        }
+        bool Standable(int sector, double f, double x, double y)
+        {
+            List<XInterval> layers;
+            lock (xSigLock) layers = xSigLayers[sectorSigs[sector]];
+            foreach (var v in layers)
+            {
+                double lo = xPlanes[v.FP].Z(x, y), hi = xPlanes[v.CP].Z(x, y);
+                if (lo <= f + XStep && hi > f + XStep && hi - Math.Max(lo, f) >= height) return true;
+            }
+            return false;
+        }
+        // The nearest blocking line closer than limit: its closest point, or null.
+        (double qx, double qy, double d, double nx, double ny)? Nearest(double x, double y, double f, double limit)
+        {
+            if (!buckets.TryGetValue(((int)Math.Floor(x / B), (int)Math.Floor(y / B)), out var list)) return null;
+            (double, double, double, double, double)? best = null;
+            foreach (int n in list)
+            {
+                var l = lines[n];
+                double ax = px[l.a], ay = py[l.a], dx = px[l.b] - ax, dy = py[l.b] - ay, l2 = dx * dx + dy * dy;
+                if (l2 < 1e-9) continue;
+                double t = Math.Clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1), qx = ax + t * dx, qy = ay + t * dy;
+                double d = Math.Sqrt((x - qx) * (x - qx) + (y - qy) * (y - qy));
+                if (d >= limit || (best.HasValue && d >= best.Value.Item3)) continue;
+                double cross = dx * (y - ay) - dy * (x - ax); // < 0: right of v1 -> v2, the UDMF front side
+                int other = cross < 0 ? l.back : l.front;
+                if (!l.block && other >= 0 && Standable(other, f, qx, qy)) continue;
+                double len = Math.Sqrt(l2), nx = -dy / len, ny = dx / len; // left normal
+                if (cross < 0) { nx = -nx; ny = -ny; }
+                best = (qx, qy, d, nx, ny);
+            }
+            return best;
+        }
+        var rows = points.Split('\n');
+        for (int r = 0; r < rows.Length; r++)
+        {
+            string raw = rows[r];
+            if (!raw.StartsWith("N ")) continue;
+            var p = raw.Split(' ');
+            double x0 = double.Parse(p[2], CultureInfo.InvariantCulture), y0 = double.Parse(p[3], CultureInfo.InvariantCulture), f = double.Parse(p[4], CultureInfo.InvariantCulture);
+            double x = x0, y = y0;
+            for (int it = 0; it < 4; it++)
+            {
+                var hit = Nearest(x, y, f, clear);
+                if (hit == null) break;
+                var h = hit.Value;
+                double ux = h.d > 1e-6 ? (x - h.qx) / h.d : h.nx, uy = h.d > 1e-6 ? (y - h.qy) / h.d : h.ny;
+                x = h.qx + ux * clear; y = h.qy + uy * clear;
+            }
+            int rx = (int)Math.Round(x), ry = (int)Math.Round(y);
+            if (rx == (int)x0 && ry == (int)y0) continue;
+            double move = Math.Sqrt((rx - x0) * (rx - x0) + (ry - y0) * (ry - y0));
+            if (move > clear || Nearest(rx, ry, f, accept) != null) { stuck++; continue; }
+            p[2] = rx.ToString(CultureInfo.InvariantCulture); p[3] = ry.ToString(CultureInfo.InvariantCulture);
+            rows[r] = string.Join(' ', p);
+            moved++;
+        }
+        return string.Join('\n', rows);
+    }
+
     static string XPlaneText(int plane, bool ceiling)
     {
         var p = xPlanes[plane];
@@ -938,7 +1027,9 @@ static partial class Program
         var doorList = new StringBuilder();
         foreach (var id in usedDoors) doorList.Append($"D {doors[id].Control} {doors[id].Height} {doors[id].Block}\n");
         foreach (var d in doors) doorList.Append($"DC {d.Id} {d.Control}\n"); // door order matches DFDOORS
-        WriteWad(path, map.ToString(), XStartLine(points, start, standZ) + doorList, OutputMapName);
+        string nudged = XNudgeNodes(points, lines, px, py, sectorSigs, out int nodesMoved, out int nodesStuck);
+        if (!string.IsNullOrEmpty(points)) Console.WriteLine($"route nodes: {nodesMoved} pushed clear of exact walls, {nodesStuck} could not be cleared");
+        WriteWad(path, map.ToString(), XStartLine(nudged, start, standZ) + doorList, OutputMapName);
         return (controls, lineCount, vid.Count + extraV.Count, usedDoors.Count);
     }
 }
