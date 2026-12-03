@@ -404,6 +404,33 @@ Arsenal's Marksman, Sniper and Anti-Materiel rifles.
   damage each. Rifles that already shoot through enemies, like the Gauss Rifle, keep doing so in their own way.
 - These only work in the Daggerfall world, and your current skill counts.
 
+## Magic
+
+Spells are Daggerfall's: its spellbook (Backspace), its spellmaker at the Mages Guild, its spell point costs and its
+school skills.
+
+- **Casting:** pick a spell in the spellbook. A spell cast on yourself is cast at once, as in Daggerfall. Press
+  **X** (Cast Spell, in Options, Customize Controls, Doomerfall Controls) to cast your last spell again. Each cast
+  spends magicka and counts as a use of the spell's school, as in Daggerfall, and plays a flash and a sound.
+- **Only spells cast on yourself work for now.** Touch, target and area spells, and Teleport, are refused with a
+  message and cost nothing.
+- **What works:** Heal and Fortify attributes, Heal Health, Fatigue and Spell Points, Regenerate, the Cures,
+  resistances, Spell Absorption, Dispel Magic, Identify and Create Item work as in Daggerfall. So do:
+  - **Levitate:** you fly. Jump goes up, Crouch goes down. You fly at Daggerfall's levitation speed, a little slower
+    than walking (running still speeds it up).
+  - **Slowfall:** you fall slowly, and falls do not hurt.
+  - **Jumping:** your jumps are higher.
+  - **Invisibility, Chameleon and Shadow:** monsters aim badly at you. The True kinds make monsters unable to
+    target you at all. The Normal kinds end when you hurt a monster.
+  - **Light and Mage Light:** a light follows you (it needs dynamic lights on in the video options).
+  - **Free Action, Water Breathing and Water Walking.**
+  - **Shield:** absorbs damage from every hit until its pool runs out. While it lasts, a gold **Shield left/max** line
+    shows above your health, fatigue and magicka numbers.
+- **Enchanted items** work as in Daggerfall: Cast When Used (use it from the inventory), Cast When Held, and the stat
+  and utility enchantments. So do artifacts such as the Masque of Clavicus and the Oghma Infinium.
+- Monster fireballs and other monster attacks are not magic for now: Spell Resistance and Spell Absorption do not
+  stop them, but your resistance to their element does.
+
 ## Falling and jumping
 
 In Daggerfall's world, falls hurt:
@@ -416,7 +443,7 @@ In Daggerfall's world, falls hurt:
 - Grabbing a wall while climbing starts the fall over from there.
 - Landing outdoors on a sea or lake tile never hurts, as in Daggerfall.
 - While a **Slowfall** spell is active, falls do not hurt. If it runs out in mid-air, only the part of the fall after
-  it ran out counts. Slowfall does not make you fall more slowly yet; you fall at the normal speed.
+  it ran out counts. Slowfall also makes you fall slowly.
 
 Your **Jumping** skill (the permanent value on your character sheet) changes how you jump:
 

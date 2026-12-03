@@ -4,6 +4,7 @@
 // the next one, so the key's Recast readies it and Daggerfall casts it. After each release it logs magicka, the school
 // skill's uses, health, Strength and which effects are on. Once all six are cast, it uses a ring with Cast When Used
 // (a classic caster-only Heal Health spell) as Daggerfall's inventory Use does, and logs health before and after.
+// With "demo" after the file (the review play.bat), it only gives the spells, skills and magicka: no arming, no ring.
 // Starts itself from the flag; no game class calls it.
 
 using System;
@@ -13,6 +14,7 @@ using DaggerfallConnect;
 using DaggerfallConnect.FallExe;
 using DaggerfallConnect.Save;
 using DaggerfallWorkshop.Game.Entity;
+using DaggerfallWorkshop.Game.Formulas;
 using DaggerfallWorkshop.Game.Items;
 using DaggerfallWorkshop.Game.MagicAndEffects;
 using DaggerfallWorkshop.Game.MagicAndEffects.MagicEffects;
@@ -31,7 +33,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         DoomerfallPositionSync sync;
         EntityEffectManager manager;
         float readyAt, ringAt, ringCheckAt;
-        bool prepared, ringDone;
+        bool prepared, ringDone, armPending, demo;
         int next;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -43,7 +45,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return;
             GameObject host = new GameObject("DoomerfallMagicTest");
             DontDestroyOnLoad(host);
-            host.AddComponent<DoomerfallMagicTest>().path = args[at + 1];
+            DoomerfallMagicTest test = host.AddComponent<DoomerfallMagicTest>();
+            test.path = args[at + 1];
+            test.demo = at + 2 < args.Length && args[at + 2] == "demo";
             File.WriteAllText(args[at + 1], "magic test: started\n");
         }
 
@@ -60,7 +64,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         static EffectBundleSettings Spell(string key, int magnitude)
         {
-            EffectSettings fx = new EffectSettings { DurationBase = 120, DurationPerLevel = 1, ChanceBase = 100, ChancePerLevel = 1, MagnitudeBaseMin = magnitude, MagnitudeBaseMax = magnitude, MagnitudePerLevel = 1 }; // per-level 0 divides by zero in Daggerfall's cost formula
+            EffectSettings fx = new EffectSettings { DurationBase = 10, DurationPerLevel = 1, ChanceBase = 100, ChancePerLevel = 1, MagnitudeBaseMin = magnitude, MagnitudeBaseMax = magnitude, MagnitudePerLevel = 1 }; // per-level 0 divides by zero in Daggerfall's cost formula
             return new EffectBundleSettings
             {
                 Version = EntityEffectBroker.CurrentSpellVersion,
@@ -92,14 +96,27 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (player.Items.GetItem(ItemGroups.MiscItems, (int)MiscItems.Spellbook) == null)
                     player.Items.AddItem(ItemBuilder.CreateItem(ItemGroups.MiscItems, (int)MiscItems.Spellbook));
                 for (int i = 0; i < Keys.Length; i++)
-                    player.AddSpell(Spell(Keys[i], i == 5 ? 50 : i == 0 ? 15 : 10));
+                    player.AddSpell(Spell(Keys[i], i == 5 ? 30 : i == 0 ? 15 : 10));
+                foreach (DFCareer.MagicSkills school in Schools) // a level-1 character cannot afford most test spells
+                    player.Skills.SetPermanentSkillValue((DFCareer.Skills)((int)school + (int)DFCareer.Skills.Destruction - (int)DFCareer.MagicSkills.Destruction), 100);
                 player.CurrentMagicka = player.MaxMagicka;
                 player.SetHealth(player.MaxHealth / 2);
+                if (demo)
+                {
+                    enabled = false;
+                    Write("demo: spells given");
+                    return;
+                }
                 manager.OnCastReadySpell += Released;
                 Arm();
                 Write(string.Format("prepared: spells {0} magicka {1}/{2} hp {3}/{4} str {5}", player.SpellbookCount(), player.CurrentMagicka, player.MaxMagicka,
                     player.CurrentHealth, player.MaxHealth, player.Stats.LiveStrength));
                 return;
+            }
+            if (armPending)
+            {
+                armPending = false; // Daggerfall sets its last spell after OnCastReadySpell, so arm a frame later
+                Arm();
             }
             if (next >= Keys.Length && !ringDone && ringAt > 0 && Time.realtimeSinceStartup > ringAt)
                 UseRing(player);
@@ -118,7 +135,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             PlayerEntity player = GameManager.Instance.PlayerEntity;
             for (int i = 0; i < player.SpellbookCount(); i++)
                 if (player.GetSpell(i, out settings) && settings.Name == "Test " + Keys[next])
+                {
                     LastSpell.SetValue(manager, new EntityEffectBundle(settings, GameManager.Instance.PlayerEntityBehaviour));
+                    Write("cost " + FormulaHelper.CalculateTotalEffectCosts(settings.Effects, settings.TargetType, player, settings.MinimumCastingCost).spellPointCost);
+                }
             player.CurrentMagicka = player.MaxMagicka; // each test spell costs most of a level-1 pool
             Write(string.Format("armed {0} {1}, magicka {2}", next, Keys[next], player.CurrentMagicka));
         }
@@ -132,7 +152,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 player.CurrentHealth, player.MaxHealth, player.Stats.LiveStrength, manager.FindIncumbentEffect<Levitate>() != null, player.IsInvisible,
                 manager.FindIncumbentEffect<LightNormal>() != null, manager.FindIncumbentEffect<Shield>() != null));
             next++;
-            Arm();
+            armPending = true;
             if (next >= Keys.Length)
                 ringAt = Time.realtimeSinceStartup + 8f;
         }

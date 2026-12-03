@@ -79,7 +79,7 @@ def write_demo():
     (REVIEW / "play.bat").write_text(
         "@echo off\r\n"
         "rem Magic 1. Starts outside Privateer's Hold with DRLA. A second after the game starts, a test hook gives you a spellbook\r\n"
-        "rem with six test spells cast on yourself, full magicka and half health. Press Backspace for the spellbook and double click\r\n"
+        "rem with six test spells cast on yourself (Heal, Fortify Strength, Levitate, True Invisibility, Light, Shield), full magicka and half health. Press Backspace for the spellbook and double click\r\n"
         "rem a spell: Daggerfall casts it. Press X to cast your last spell again. Try Levitate (fly; jump and crouch go up and down),\r\n"
         "rem Invisibility (monsters lose you), Light (needs dynamic lights on), Shield (its pool shows above the health numbers).\r\n"
         "rem Rebind the keys in Options, Customize Controls, Doomerfall Controls.\r\n"
@@ -92,7 +92,7 @@ def write_demo():
         "--uzdoom-arg -config --uzdoom-arg \"%HERE%play\\uzdoom.ini\" --uzdoom-arg -savedir --uzdoom-arg \"%HERE%play\\saves\" --uzdoom-arg -dfbridgelog --uzdoom-arg \"%HERE%play\\uz.log\" "
         "--uzdoom-arg -ddtowncache --uzdoom-arg \"%HERE%data\\cache\" --uzdoom-arg -ddconverter --uzdoom-arg \"%HERE%data\\converter\\DungeonConverter.exe\" "
         f"--uzdoom-arg -ddarena2 --uzdoom-arg \"{dagger}\\ARENA2\" --uzdoom-arg -skill --uzdoom-arg 3 --uzdoom-arg +map --uzdoom-arg DDT{GROUP:05d} --uzdoom-arg +vid_fullscreen --uzdoom-arg 0 --uzdoom-arg +i_pauseinbackground --uzdoom-arg 0 "
-        f"--dfu-arg -dfbridgelog --dfu-arg \"%HERE%play\\df.log\" --dfu-arg -dfsynctest --dfu-arg \"{dagger}\" --dfu-arg -dfspellbooktest --dfu-arg \"%HERE%play\\spellbook.log\" "
+        f"--dfu-arg -dfbridgelog --dfu-arg \"%HERE%play\\df.log\" --dfu-arg -dfsynctest --dfu-arg \"{dagger}\" --dfu-arg -dfmagictest --dfu-arg \"%HERE%play\\magic.log\" --dfu-arg demo "
         "--dfu-arg -screen-fullscreen --dfu-arg 0 --dfu-arg -screen-width --dfu-arg 1280 --dfu-arg -screen-height --dfu-arg 800 %BINDS%\r\n",
         newline="")
 
@@ -152,6 +152,10 @@ def report(views, df_log, console):
         i = int(i)
         spent = armed.get(i, 0) - int(mag)
         ok = spent > 0 and int(uses) > uses_before.get(school, 0)
+        if i == 1:  # Fortify shows on the next magic round, so read Strength at the next release
+            later = [int(r[7]) for r in rel if int(r[0]) > 1]
+            st = later[0] if later else st
+            ok = ok and prep and int(st) > int(prep.group(6))
         uses_before[school] = int(uses)
         detail = {0: f"hp {hp}/{hpmax}", 1: f"str {st} (was {prep and prep.group(6)})", 2: f"levitate {lev}", 3: f"invisible {inv}", 4: f"light {light}", 5: f"shield {shield}"}[i]
         case(ok, f"{name}: magicka spent {spent}, {school} uses {uses}, {detail}")
