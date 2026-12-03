@@ -107,6 +107,8 @@ static partial class Program
             else if (args[a] == "--no-walls" || args[a] == "--export-mesh" || args[a] == "--no-ceiling-relief" || args[a] == "--door-dump" || args[a] == "--action-dump" || args[a] == "--runtime-dungeon") { }
             else if (args[a] == "--texture-table") a++; // used by --export-mesh: six archives, comma separated
             else if (args[a] == "--grid-collision") gridCollision = true; // old axis-aligned boundaries and flat planes
+            else if (args[a] == "--exact-shape") exactShape = true; // ExactShape.cs: collision from the models' faces, no grid
+            else if (args[a] == "--exact-measure") exactMeasure = args[++a]; // ExactMeasure.cs: score a map against the models
             else if (args[a] == "--map-name") OutputMapName = args[++a];
             else if (args[a] == "--location") locationAt = args[++a]; // <region>,<index> of the "#<map id>" dungeon, found by the parent
             else if (args[a] == "--catalog-names") catalogNames = true; // door and action visuals named by model, as in ddruntime.pk3
@@ -132,6 +134,8 @@ static partial class Program
         currentMapId = location.MapTableData.MapId;
         V3 entrance = entranceMarker = LoadGeometry(arena2, location);
         Prof.Mark("load-geometry");
+        if (exactShape) return RunExactShape(outDir, new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant(), entrance);
+        if (exactMeasure != null) return RunExactMeasure(exactMeasure, entrance);
         overlapFloors = true; // dungeons only: building interiors and exteriors share BuildGrid and keep their collision
         BuildGrid();
         Prof.Mark("build-grid");

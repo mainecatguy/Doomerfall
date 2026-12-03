@@ -1,0 +1,56 @@
+== privateershold grid at 482 773 384
+exit 0; map started: True; errors: none
+DFXFRAME frames 300 mean_ms 14.944 p95_ms 31.082
+screenshot D:\dev\DoomDaggerfall-build\exact_out\view\privateershold_grid\view.png 320x200, 32 grey levels (not blank)
+== privateershold exact at 482 773 384
+exit 0; map started: True; errors: none
+DFXFRAME frames 300 mean_ms 14.079 p95_ms 22.033
+screenshot D:\dev\DoomDaggerfall-build\exact_out\view\privateershold_exact\view.png 320x200, 32 grey levels (not blank)
+== scourgbarrow grid at 482 -3867 384
+exit 0; map started: True; errors: none
+DFXFRAME frames 300 mean_ms 12.521 p95_ms 21.294
+screenshot D:\dev\DoomDaggerfall-build\exact_out\view\scourgbarrow_grid\view.png 320x200, 32 grey levels (not blank)
+== scourgbarrow exact at 482 -3867 384
+exit 0; map started: True; errors: none
+DFXFRAME frames 300 mean_ms 12.006 p95_ms 23.070
+screenshot D:\dev\DoomDaggerfall-build\exact_out\view\scourgbarrow_exact\view.png 320x200, 32 grey levels (not blank)
+== 1001 grid at -5118 549 -1056
+exit 0; map started: True; errors: none
+DFXFRAME frames 300 mean_ms 3.895 p95_ms 10.617
+screenshot D:\dev\DoomDaggerfall-build\exact_out\view\1001_grid\view.png 320x200, 32 grey levels (not blank)
+== 1001 exact at -5118 549 -1056
+exit 0; map started: True; errors: none
+DFXFRAME frames 300 mean_ms 5.060 p95_ms 7.941
+screenshot D:\dev\DoomDaggerfall-build\exact_out\view\1001_exact\view.png 320x200, 32 grey levels (not blank)
+== 630439035 grid at -1118 -795 768
+exit 0; map started: True; errors: none
+DFXFRAME frames 300 mean_ms 6.224 p95_ms 16.992
+screenshot D:\dev\DoomDaggerfall-build\exact_out\view\630439035_grid\view.png 320x200, 32 grey levels (not blank)
+== 630439035 exact at -1118 -795 768
+exit 0; map started: True; errors: none
+DFXFRAME frames 300 mean_ms 4.355 p95_ms 8.086
+screenshot D:\dev\DoomDaggerfall-build\exact_out\view\630439035_exact\view.png 320x200, 32 grey levels (not blank)
+== 6634853 grid at -830 709 384
+exit 0; map started: True; errors: none
+DFXFRAME frames 300 mean_ms 4.578 p95_ms 8.732
+screenshot D:\dev\DoomDaggerfall-build\exact_out\view\6634853_grid\view.png 320x200, 32 grey levels (not blank)
+== 6634853 exact at -830 709 384
+exit 0; map started: True; errors: none
+DFXFRAME frames 300 mean_ms 3.881 p95_ms 9.441
+screenshot D:\dev\DoomDaggerfall-build\exact_out\view\6634853_exact\view.png 320x200, 32 grey levels (not blank)
+== 19021260 grid at -3646 773 -112
+exit 0; map started: True; errors: none
+DFXFRAME frames 300 mean_ms 4.323 p95_ms 11.257
+screenshot D:\dev\DoomDaggerfall-build\exact_out\view\19021260_grid\view.png 320x200, 32 grey levels (not blank)
+== 19021260 exact at -3646 773 -112
+exit 0; map started: True; errors: none
+DFXFRAME frames 300 mean_ms 4.845 p95_ms 10.176
+screenshot D:\dev\DoomDaggerfall-build\exact_out\view\19021260_exact\view.png 320x200, 32 grey levels (not blank)
+== 83032363 grid at 1922 5589 0
+exit 0; map started: True; errors: none
+DFXFRAME frames 300 mean_ms 4.518 p95_ms 8.162
+screenshot D:\dev\DoomDaggerfall-build\exact_out\view\83032363_grid\view.png 320x200, 32 grey levels (not blank)
+== 83032363 exact at 1922 5589 0
+exit 0; map started: True; errors: none
+DFXFRAME frames 300 mean_ms 3.365 p95_ms 8.698
+screenshot D:\dev\DoomDaggerfall-build\exact_out\view\83032363_exact\view.png 320x200, 32 grey levels (not blank)

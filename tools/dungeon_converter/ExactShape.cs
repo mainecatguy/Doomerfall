@@ -1,0 +1,571 @@
+// Exact-shape converter (--exact-shape): Doom collision built from the models' own faces, with no grid.
+// See work/notes/20261202-225844.md. Collision only: no doors, actions, water, loot, pickups or route nodes.
+//
+// 1. Faces: every static triangle from LoadGeometry, with its exact plane. Vertical faces are kept as footprints.
+// 2. Candidate lines (the plan view of everything that can change what a vertical line meets): the outline edges of
+//    every non-vertical face, the footprint of every vertical face, the line where two non-vertical faces cross in
+//    3D, and the line where the air between a floor face and a ceiling face reaches the walkable height.
+// 3. Split all candidates where they meet, weld points closer than 0.1 unit.
+// 4. Keep a piece only if the walkable air differs on its two sides, or it is a wall standing inside open air.
+// 5. Weld: collapse kept pieces shorter than 1 unit (each point moves at most 1 unit).
+// 6. Walk the faces of what is left. Each face takes the walkable layout ("signature") sampled inside it.
+// 7. One Doom sector per signature (sectors may be in many pieces); 3D floors for the solid between stacked layers.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+static partial class Program
+{
+    static bool exactShape;
+
+    sealed class XFace { public int Plane; public bool Up; public double Ax, Ay, Bx, By, Cx, Cy, MinX, MinY, MaxX, MaxY, MinZ, MaxZ; }
+    sealed class XPlane { public double Gx, Gy, H; public bool Flat; public double Z(double x, double y) => Gx * x + Gy * y + H; }
+    sealed class XWall { public double X0, Y0, X1, Y1, ZLo, ZHi; }
+    record struct XInterval(double Lo, double Hi, int FP, int CP);
+
+    static readonly List<XFace> xFaces = new();
+    static readonly List<XPlane> xPlanes = new();
+    static readonly List<XWall> xWalls = new();
+    static readonly List<(double x0, double y0, double x1, double y1)> xEdges = new(); // outline edges of non-vertical faces
+    static readonly Dictionary<(int, int), List<XFace>> xBuckets = new();
+    static readonly Dictionary<(int, int), List<XWall>> xWallBuckets = new();
+    const double XBucket = 64;
+    static double XCrouch => 36 * PlayerScale.DoomUnitsPerDaggerfallUnit; // smallest air a Daggerfall body enters
+    static double XStep => 24 * PlayerScale.DoomUnitsPerDaggerfallUnit;   // Daggerfall step height
+
+    // Faces, planes, vertical footprints and outline edges from the loaded triangles.
+    static void XLoadFaces()
+    {
+        xFaces.Clear(); xPlanes.Clear(); xWalls.Clear(); xEdges.Clear(); xBuckets.Clear(); xWallBuckets.Clear();
+        var planeIds = new Dictionary<(long, long, long, long), int>();
+        var edgeCount = new Dictionary<(int, int, long, long, long, long), int>();
+        var edgeKeys = new List<((int, int, long, long, long, long) key, double x0, double y0, double x1, double y1)>();
+        foreach (var t in tris)
+        {
+            double ux = t.B.X - t.A.X, uy = t.B.Y - t.A.Y, uz = t.B.Z - t.A.Z, vx = t.C.X - t.A.X, vy = t.C.Y - t.A.Y, vz = t.C.Z - t.A.Z;
+            double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, len = Math.Sqrt(nx * nx + ny * ny + nz * nz);
+            if (len < 1e-9) continue;
+            nx /= len; ny /= len; nz /= len;
+            if (nx * t.N.X + ny * t.N.Y + nz * t.N.Z < 0) { nx = -nx; ny = -ny; nz = -nz; }
+            var pts = new[] { t.A, t.B, t.C };
+            if (Math.Abs(nz) < 1e-3)
+            {
+                double hx = -ny, hy = nx, hl = Math.Sqrt(hx * hx + hy * hy); hx /= hl; hy /= hl;
+                var a = pts.MinBy(q => q.X * hx + q.Y * hy); var b = pts.MaxBy(q => q.X * hx + q.Y * hy);
+                if ((b.X - a.X) * hx + (b.Y - a.Y) * hy < 0.25) continue;
+                var w = new XWall { X0 = a.X, Y0 = a.Y, X1 = b.X, Y1 = b.Y, ZLo = pts.Min(q => q.Z), ZHi = pts.Max(q => q.Z) };
+                xWalls.Add(w);
+                for (int i = (int)Math.Floor(Math.Min(w.X0, w.X1) / XBucket); i <= (int)Math.Floor(Math.Max(w.X0, w.X1) / XBucket); i++)
+                    for (int j = (int)Math.Floor(Math.Min(w.Y0, w.Y1) / XBucket); j <= (int)Math.Floor(Math.Max(w.Y0, w.Y1) / XBucket); j++)
+                    {
+                        if (!xWallBuckets.TryGetValue((i, j), out var l)) xWallBuckets[(i, j)] = l = new();
+                        l.Add(w);
+                    }
+                continue;
+            }
+            double d = nx * t.A.X + ny * t.A.Y + nz * t.A.Z;
+            var key = ((long)Math.Round(nx * 2000), (long)Math.Round(ny * 2000), (long)Math.Round(nz * 2000), (long)Math.Round(d * 8));
+            if (!planeIds.TryGetValue(key, out int pid))
+            {
+                pid = xPlanes.Count; planeIds[key] = pid;
+                bool flat = Math.Abs(nz) > 0.99995;
+                xPlanes.Add(flat ? new XPlane { Flat = true, H = (t.A.Z + t.B.Z + t.C.Z) / 3 } : new XPlane { Gx = -nx / nz, Gy = -ny / nz, H = d / nz });
+            }
+            var f = new XFace
+            {
+                Plane = pid, Up = nz > 0, Ax = t.A.X, Ay = t.A.Y, Bx = t.B.X, By = t.B.Y, Cx = t.C.X, Cy = t.C.Y,
+                MinX = pts.Min(q => q.X), MaxX = pts.Max(q => q.X), MinY = pts.Min(q => q.Y), MaxY = pts.Max(q => q.Y), MinZ = pts.Min(q => q.Z), MaxZ = pts.Max(q => q.Z),
+            };
+            xFaces.Add(f);
+            for (int i = (int)Math.Floor(f.MinX / XBucket); i <= (int)Math.Floor(f.MaxX / XBucket); i++)
+                for (int j = (int)Math.Floor(f.MinY / XBucket); j <= (int)Math.Floor(f.MaxY / XBucket); j++)
+                {
+                    if (!xBuckets.TryGetValue((i, j), out var l)) xBuckets[(i, j)] = l = new();
+                    l.Add(f);
+                }
+            // Outline edges: an edge used twice by triangles of one model polygon is a fan diagonal, not an outline.
+            for (int e = 0; e < 3; e++)
+            {
+                var p = pts[e]; var q = pts[(e + 1) % 3];
+                long px = (long)Math.Round(p.X * 64), py = (long)Math.Round(p.Y * 64), qx = (long)Math.Round(q.X * 64), qy = (long)Math.Round(q.Y * 64);
+                var k = (px, py).CompareTo((qx, qy)) < 0 ? (t.Instance, pid, px, py, qx, qy) : (t.Instance, pid, qx, qy, px, py);
+                edgeCount[k] = edgeCount.TryGetValue(k, out int c) ? c + 1 : 1;
+                edgeKeys.Add((k, p.X, p.Y, q.X, q.Y));
+            }
+        }
+        foreach (var (k, x0, y0, x1, y1) in edgeKeys)
+            if (edgeCount[k] == 1) xEdges.Add((x0, y0, x1, y1));
+    }
+
+    static bool XInside(XFace f, double x, double y)
+    {
+        double d1 = (f.Bx - f.Ax) * (y - f.Ay) - (f.By - f.Ay) * (x - f.Ax);
+        double d2 = (f.Cx - f.Bx) * (y - f.By) - (f.Cy - f.By) * (x - f.Bx);
+        double d3 = (f.Ax - f.Cx) * (y - f.Cy) - (f.Ay - f.Cy) * (x - f.Cx);
+        return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+    }
+
+    [ThreadStatic] static List<(double z, bool up, int plane)> xHits;
+
+    // The air on the vertical line at (x, y): each interval runs from an up-facing face to the next down-facing face.
+    // Two floors in a row (overlapping models): the upper one starts the air. Two ceilings in a row: the lower one ends it.
+    static List<XInterval> XColumn(double x, double y)
+    {
+        var hits = xHits ??= new();
+        hits.Clear();
+        if (xBuckets.TryGetValue(((int)Math.Floor(x / XBucket), (int)Math.Floor(y / XBucket)), out var list))
+            foreach (var f in list)
+                if (x >= f.MinX && x <= f.MaxX && y >= f.MinY && y <= f.MaxY && XInside(f, x, y))
+                    hits.Add((xPlanes[f.Plane].Z(x, y), f.Up, f.Plane));
+        hits.Sort((a, b) => a.z != b.z ? a.z.CompareTo(b.z) : a.up.CompareTo(b.up)); // at one height, a ceiling ends before a floor starts
+        var result = new List<XInterval>();
+        int open = -1; double openZ = 0;
+        foreach (var h in hits)
+        {
+            if (h.up) { open = h.plane; openZ = h.z; }
+            else if (open >= 0) { if (h.plane != open) result.Add(new XInterval(openZ, h.z, open, h.plane)); open = -1; }
+        }
+        return result;
+    }
+
+    static List<XInterval> XWalkable(List<XInterval> all) { all.RemoveAll(i => i.Hi - i.Lo < XCrouch); return all; }
+
+    static readonly Dictionary<string, int> xSigIds = new();
+    static readonly List<List<XInterval>> xSigLayers = new();
+    static readonly object xSigLock = new();
+
+    // Signature id of the walkable layout at (x, y); 0 is solid or outside.
+    static int XSig(double x, double y)
+    {
+        var w = XWalkable(XColumn(x, y));
+        if (w.Count == 0) return 0;
+        string s = string.Join(";", w.Select(i => i.FP + "/" + i.CP));
+        lock (xSigLock)
+        {
+            if (xSigIds.TryGetValue(s, out int id)) return id;
+            if (xSigLayers.Count == 0) xSigLayers.Add(null);
+            id = xSigLayers.Count; xSigIds[s] = id; xSigLayers.Add(w);
+            return id;
+        }
+    }
+
+    // A wall face standing inside open air at (x, y): blocks the body unless it is low enough to step over.
+    static bool XBlockingWall(double x, double y, int sig)
+    {
+        if (sig == 0 || !xWallBuckets.TryGetValue(((int)Math.Floor(x / XBucket), (int)Math.Floor(y / XBucket)), out var list)) return false;
+        foreach (var w in list)
+        {
+            double dx = w.X1 - w.X0, dy = w.Y1 - w.Y0, l2 = dx * dx + dy * dy;
+            double t = ((x - w.X0) * dx + (y - w.Y0) * dy) / l2;
+            if (t < 0 || t > 1) continue;
+            double ex = w.X0 + t * dx - x, ey = w.Y0 + t * dy - y;
+            if (ex * ex + ey * ey > 0.3 * 0.3) continue;
+            List<XInterval> layers;
+            lock (xSigLock) layers = xSigLayers[sig];
+            foreach (var v in layers)
+            {
+                double lo = xPlanes[v.FP].Z(x, y), hi = xPlanes[v.CP].Z(x, y);
+                if (Math.Min(hi, w.ZHi) - Math.Max(lo + XStep, w.ZLo) > 0) return true;
+            }
+        }
+        return false;
+    }
+
+    // Line set: collinear pieces within 0.15 unit share one exact line.
+    sealed class XLine { public double Ux, Uy, Off; public List<(double a, double b)> Spans = new(); }
+
+    static int RunExactShape(string outDir, string slug, V3 start)
+    {
+        var sw = Stopwatch.StartNew();
+        var times = new List<(string, double)>();
+        void Mark(string stage) { times.Add((stage, sw.Elapsed.TotalMilliseconds)); sw.Restart(); }
+        XLoadFaces();
+        Mark("faces");
+
+        // 2. Candidate lines.
+        var lines = new List<XLine>();
+        var lineKeys = new Dictionary<(long, long), List<int>>();
+        int candEdges = 0, candWalls = 0, candCross = 0, candReach = 0;
+        void Add(double x0, double y0, double x1, double y1)
+        {
+            double dx = x1 - x0, dy = y1 - y0, l = Math.Sqrt(dx * dx + dy * dy);
+            if (l < 0.25) return;
+            double ang = Math.Atan2(dy, dx); if (ang < 0) ang += Math.PI; if (ang >= Math.PI) ang -= Math.PI;
+            double ux = Math.Cos(ang), uy = Math.Sin(ang), off = -uy * x0 + ux * y0;
+            long ak = (long)Math.Round(ang * 1800 / Math.PI) % 1800, ok = (long)Math.Round(off * 4);
+            int found = -1;
+            for (long da = -1; da <= 1 && found < 0; da++)
+            {
+                long ka = (ak + da + 1800) % 1800;
+                for (long dof = -1; dof <= 1 && found < 0; dof++)
+                {
+                    // Lines near 0 and 180 degrees have opposite directions, so their offsets have opposite signs.
+                    foreach (long ko in new[] { ok + dof, -ok + dof })
+                        if (lineKeys.TryGetValue((ka, ko), out var ids))
+                            foreach (int id in ids)
+                            {
+                                var L = lines[id];
+                                if (Math.Abs(-L.Uy * x0 + L.Ux * y0 - L.Off) < 0.15 && Math.Abs(-L.Uy * x1 + L.Ux * y1 - L.Off) < 0.15) { found = id; break; }
+                            }
+                }
+            }
+            if (found < 0)
+            {
+                found = lines.Count; lines.Add(new XLine { Ux = ux, Uy = uy, Off = off });
+                if (!lineKeys.TryGetValue((ak, ok), out var ids)) lineKeys[(ak, ok)] = ids = new();
+                ids.Add(found);
+            }
+            var line = lines[found];
+            double t0 = line.Ux * x0 + line.Uy * y0, t1 = line.Ux * x1 + line.Uy * y1;
+            line.Spans.Add((Math.Min(t0, t1), Math.Max(t0, t1)));
+        }
+        foreach (var e in xEdges) { Add(e.x0, e.y0, e.x1, e.y1); candEdges++; }
+        foreach (var w in xWalls) { Add(w.X0, w.Y0, w.X1, w.Y1); candWalls++; }
+        // Crossings and walkable-height lines, for each pair of non-vertical faces over the same ground.
+        double crouch = XCrouch;
+        foreach (var ((bi, bj), list) in xBuckets)
+            for (int a = 0; a < list.Count; a++)
+                for (int b = a + 1; b < list.Count; b++)
+                {
+                    var f = list[a]; var g = list[b];
+                    if (f.Plane == g.Plane) continue;
+                    double ox0 = Math.Max(f.MinX, g.MinX), oy0 = Math.Max(f.MinY, g.MinY), ox1 = Math.Min(f.MaxX, g.MaxX), oy1 = Math.Min(f.MaxY, g.MaxY);
+                    if (ox0 > ox1 || oy0 > oy1) continue;
+                    if ((int)Math.Floor(ox0 / XBucket) != bi || (int)Math.Floor(oy0 / XBucket) != bj) continue; // each pair once
+                    var pf = xPlanes[f.Plane]; var pg = xPlanes[g.Plane];
+                    double A = pf.Gx - pg.Gx, B = pf.Gy - pg.Gy;
+                    if (A * A + B * B < 1e-12) continue; // parallel planes never cross
+                    if (Math.Min(f.MaxZ, g.MaxZ) >= Math.Max(f.MinZ, g.MinZ) - 0.01 && XClip(f, g, A, B, pf.H - pg.H, out var s)) { Add(s.x0, s.y0, s.x1, s.y1); candCross++; }
+                    if (f.Up != g.Up)
+                    {
+                        var up = f.Up ? f : g; var down = f.Up ? g : f; var pu = xPlanes[up.Plane]; var pd = xPlanes[down.Plane];
+                        if (down.MinZ - up.MaxZ <= crouch && down.MaxZ - up.MinZ >= crouch
+                            && XClip(f, g, pd.Gx - pu.Gx, pd.Gy - pu.Gy, pd.H - pu.H - crouch, out var r)) { Add(r.x0, r.y0, r.x1, r.y1); candReach++; }
+                    }
+                }
+        var segs = new List<(double x0, double y0, double x1, double y1)>();
+        foreach (var L in lines)
+        {
+            L.Spans.Sort();
+            double s = L.Spans[0].a, e = L.Spans[0].b;
+            void Emit() => segs.Add((L.Ux * s - L.Uy * L.Off, L.Uy * s + L.Ux * L.Off, L.Ux * e - L.Uy * L.Off, L.Uy * e + L.Ux * L.Off));
+            foreach (var (a, b) in L.Spans.Skip(1)) { if (a <= e + 0.05) e = Math.Max(e, b); else { Emit(); s = a; e = b; } }
+            Emit();
+        }
+        Mark("candidates");
+
+        // 3. Split where pieces meet, weld points within 0.1.
+        var pieces = XSplit(segs, out var px, out var py);
+        Mark("split");
+
+        // 4. Keep real boundaries.
+        var keep = new List<(int a, int b, bool block)>();
+        var keepLock = new object();
+        System.Threading.Tasks.Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(0, pieces.Count), range =>
+        {
+            var local = new List<(int, int, bool)>();
+            for (int n = range.Item1; n < range.Item2; n++)
+            {
+                var (a, b) = pieces[n];
+                double dx = px[b] - px[a], dy = py[b] - py[a], l = Math.Sqrt(dx * dx + dy * dy);
+                double mx = (px[a] + px[b]) / 2, my = (py[a] + py[b]) / 2, e = Math.Min(0.25, l / 4), nx = -dy / l * e, ny = dx / l * e;
+                int s1 = XSig(mx + nx, my + ny), s2 = XSig(mx - nx, my - ny);
+                if (s1 != s2) local.Add((a, b, false));
+                else if (XBlockingWall(mx, my, s1)) local.Add((a, b, true));
+            }
+            lock (keepLock) keep.AddRange(local);
+        });
+        Mark("classify");
+
+        // 5. Weld: collapse kept pieces under 1 unit, shortest first, never moving a point more than 1 unit.
+        int under2Before = keep.Count(k => Math.Sqrt((px[k.b] - px[k.a]) * (px[k.b] - px[k.a]) + (py[k.b] - py[k.a]) * (py[k.b] - py[k.a])) < 2);
+        var degree = new Dictionary<int, int>();
+        foreach (var (a, b, _) in keep) { degree[a] = degree.GetValueOrDefault(a) + 1; degree[b] = degree.GetValueOrDefault(b) + 1; }
+        var parent = new Dictionary<int, int>();
+        int Find(int v) { while (parent.TryGetValue(v, out int p) && p != v) v = p; return v; }
+        double Len(int a, int b) => Math.Sqrt((px[b] - px[a]) * (px[b] - px[a]) + (py[b] - py[a]) * (py[b] - py[a]));
+        foreach (var (a, b, _) in keep.OrderBy(k => Len(k.a, k.b)))
+        {
+            int ra = Find(a), rb = Find(b);
+            if (ra == rb || Len(ra, rb) >= 1) continue;
+            if (degree[rb] > degree[ra] || (degree[rb] == degree[ra] && rb < ra)) (ra, rb) = (rb, ra);
+            parent[rb] = ra; degree[ra] += degree[rb];
+        }
+        var edges = new Dictionary<(int, int), bool>();
+        foreach (var (a0, b0, block) in keep)
+        {
+            int a = Find(a0), b = Find(b0);
+            if (a == b) continue;
+            var k = a < b ? (a, b) : (b, a);
+            edges[k] = edges.GetValueOrDefault(k) || block;
+        }
+        int under2After = edges.Keys.Count(k => Len(k.Item1, k.Item2) < 2);
+        Mark("weld");
+
+        // 6. Faces.
+        var verts = edges.Keys.SelectMany(k => new[] { k.Item1, k.Item2 }).Distinct().ToList();
+        var outgoing = verts.ToDictionary(v => v, v => new List<int>());
+        var hFrom = new List<int>(); var hTo = new List<int>();
+        foreach (var (a, b) in edges.Keys) { outgoing[a].Add(hFrom.Count); hFrom.Add(a); hTo.Add(b); outgoing[b].Add(hFrom.Count); hFrom.Add(b); hTo.Add(a); }
+        var posInFan = new int[hFrom.Count];
+        foreach (var (v, fan) in outgoing)
+        {
+            fan.Sort((h1, h2) => Math.Atan2(py[hTo[h1]] - py[v], px[hTo[h1]] - px[v]).CompareTo(Math.Atan2(py[hTo[h2]] - py[v], px[hTo[h2]] - px[v])));
+            for (int k = 0; k < fan.Count; k++) posInFan[fan[k]] = k;
+        }
+        int Next(int h) { int twin = h ^ 1; var fan = outgoing[hTo[h]]; return fan[(posInFan[twin] - 1 + fan.Count) % fan.Count]; }
+        var faceOf = new int[hFrom.Count]; Array.Fill(faceOf, -1);
+        var faceSig = new List<int>();
+        int mixedFaces = 0, faceCount = 0;
+        for (int h0 = 0; h0 < hFrom.Count; h0++)
+        {
+            if (faceOf[h0] >= 0) continue;
+            int face = faceSig.Count; var loop = new List<int>();
+            for (int h = h0; faceOf[h] < 0; h = Next(h)) { faceOf[h] = face; loop.Add(h); }
+            // Majority of samples just inside the face, left of its longest edges.
+            var votes = new Dictionary<int, int>();
+            foreach (int h in loop.OrderByDescending(h => Len(hFrom[h], hTo[h])).Take(9))
+            {
+                int a = hFrom[h], b = hTo[h]; double dx = px[b] - px[a], dy = py[b] - py[a], l = Math.Sqrt(dx * dx + dy * dy);
+                double e = Math.Min(0.3, l / 4), x = (px[a] + px[b]) / 2 - dy / l * e, y = (py[a] + py[b]) / 2 + dx / l * e;
+                int s = XSig(x, y); votes[s] = votes.GetValueOrDefault(s) + 1;
+            }
+            var best = votes.OrderByDescending(v => v.Value).ThenBy(v => v.Key).First();
+            if (votes.Count > 1) mixedFaces++;
+            faceSig.Add(best.Key); faceCount++;
+        }
+        Mark("faces-walk");
+
+        // 7. Sectors and lines.
+        var sigSector = new Dictionary<int, int>();
+        int SectorOf(int sig) { if (sig == 0) return -1; if (!sigSector.TryGetValue(sig, out int s)) sigSector[sig] = s = sigSector.Count; return s; }
+        var outLines = new List<(int a, int b, int front, int back, bool block)>();
+        for (int h = 0; h < hFrom.Count; h += 2)
+        {
+            int sl = SectorOf(faceSig[faceOf[h]]), sr = SectorOf(faceSig[faceOf[h + 1]]);
+            bool block = edges[hFrom[h] < hTo[h] ? (hFrom[h], hTo[h]) : (hTo[h], hFrom[h])];
+            if (sl == sr && (!block || sl < 0)) continue;
+            // UDMF front is on the right of v1 -> v2; the face of half-edge a->b is on its left, so v1 = b, v2 = a.
+            int v1 = hTo[h], v2 = hFrom[h], front = sl, back = sr;
+            if (front < 0) { (v1, v2, front, back) = (v2, v1, back, front); }
+            outLines.Add((v1, v2, front, back, block || back < 0));
+        }
+        int beforeMerge = outLines.Count;
+        outLines = XMergeCollinear(outLines, px, py);
+        var sectorSigs = sigSector.OrderBy(p => p.Value).Select(p => p.Key).ToList();
+        string wadPath = Path.Combine(outDir, slug + ".wad");
+        var (ctrlCount, lineCount, vertexCount) = XWriteMap(wadPath, outLines, sectorSigs, px, py, start);
+        Mark("write-map");
+
+        double total = times.Sum(t => t.Item2);
+        Console.WriteLine($"exact shape: faces {xFaces.Count} non-vertical in {xPlanes.Count} planes, {xWalls.Count} vertical");
+        Console.WriteLine($"candidates: {candEdges} outline edges, {candWalls} wall footprints, {candCross} 3D crossings, {candReach} walkable-height lines -> {lines.Count} lines, {segs.Count} segments");
+        Console.WriteLine($"split: {pieces.Count} pieces; kept {keep.Count} ({keep.Count(k => k.block)} walls inside open air); under 2 units {under2Before} -> {under2After} after weld");
+        Console.WriteLine($"faces: {faceCount}, of which mixed samples {mixedFaces}; signatures {xSigLayers.Count - 1}");
+        Console.WriteLine($"map: sectors {sectorSigs.Count} + {ctrlCount} 3D-floor control sectors, linedefs {lineCount} (boundary {outLines.Count}, merged from {beforeMerge}), vertices {vertexCount}");
+        Console.WriteLine("exact time ms: " + string.Join(", ", times.Select(t => $"{t.Item1} {t.Item2:F0}")) + $"; total {total:F0}");
+        return 0;
+    }
+
+    // Clips the line A x + B y + C = 0 to the ground footprint of both triangles.
+    static bool XClip(XFace f, XFace g, double A, double B, double C, out (double x0, double y0, double x1, double y1) seg)
+    {
+        seg = default;
+        double n2 = A * A + B * B, ox = -A * C / n2, oy = -B * C / n2, n = Math.Sqrt(n2), dx = -B / n, dy = A / n;
+        double t0 = double.NegativeInfinity, t1 = double.PositiveInfinity;
+        foreach (var t in new[] { f, g })
+        {
+            double area = (t.Bx - t.Ax) * (t.Cy - t.Ay) - (t.By - t.Ay) * (t.Cx - t.Ax);
+            if (Math.Abs(area) < 1e-9) return false;
+            double sgn = Math.Sign(area);
+            var p = new[] { (t.Ax, t.Ay), (t.Bx, t.By), (t.Cx, t.Cy) };
+            for (int e = 0; e < 3; e++)
+            {
+                var (x0, y0) = p[e]; var (x1, y1) = p[(e + 1) % 3];
+                // Inside where sgn * cross(edge, point - start) >= 0.
+                double ex = x1 - x0, ey = y1 - y0;
+                double c0 = sgn * (ex * (oy - y0) - ey * (ox - x0)), cd = sgn * (ex * dy - ey * dx);
+                if (Math.Abs(cd) < 1e-12) { if (c0 < 0) return false; continue; }
+                double tt = -c0 / cd;
+                if (cd > 0) t0 = Math.Max(t0, tt); else t1 = Math.Min(t1, tt);
+            }
+        }
+        if (t1 - t0 < 0.25) return false;
+        seg = (ox + dx * t0, oy + dy * t0, ox + dx * t1, oy + dy * t1);
+        return true;
+    }
+
+    // Splits segments at every crossing and T-junction; returns pieces as vertex pairs with points welded within 0.1.
+    static List<(int a, int b)> XSplit(List<(double x0, double y0, double x1, double y1)> segs, out List<double> px, out List<double> py)
+    {
+        const double B = 64, Snap = 0.1;
+        var buckets = new Dictionary<(int, int), List<int>>();
+        for (int s = 0; s < segs.Count; s++)
+        {
+            var g = segs[s];
+            for (int i = (int)Math.Floor(Math.Min(g.x0, g.x1) / B); i <= (int)Math.Floor(Math.Max(g.x0, g.x1) / B); i++)
+                for (int j = (int)Math.Floor(Math.Min(g.y0, g.y1) / B); j <= (int)Math.Floor(Math.Max(g.y0, g.y1) / B); j++)
+                {
+                    if (!buckets.TryGetValue((i, j), out var l)) buckets[(i, j)] = l = new();
+                    l.Add(s);
+                }
+        }
+        var cuts = segs.Select(_ => new List<double> { 0, 1 }).ToArray();
+        var seen = new HashSet<long>();
+        foreach (var l in buckets.Values)
+            for (int a = 0; a < l.Count; a++)
+                for (int b = a + 1; b < l.Count; b++)
+                {
+                    int sa = Math.Min(l[a], l[b]), sb = Math.Max(l[a], l[b]);
+                    if (!seen.Add((long)sa * segs.Count + sb)) continue; // each pair once
+                    var p = segs[sa]; var q = segs[sb];
+                    double rx = p.x1 - p.x0, ry = p.y1 - p.y0, sx = q.x1 - q.x0, sy = q.y1 - q.y0;
+                    double den = rx * sy - ry * sx, lp = Math.Sqrt(rx * rx + ry * ry), lq = Math.Sqrt(sx * sx + sy * sy);
+                    if (Math.Abs(den) < 1e-9 * lp * lq) continue;
+                    double u = ((q.x0 - p.x0) * sy - (q.y0 - p.y0) * sx) / den, v = ((q.x0 - p.x0) * ry - (q.y0 - p.y0) * rx) / den;
+                    double eu = Snap / lp, ev = Snap / lq;
+                    if (u < -eu || u > 1 + eu || v < -ev || v > 1 + ev) continue;
+                    if (u > eu && u < 1 - eu) cuts[sa].Add(u);
+                    if (v > ev && v < 1 - ev) cuts[sb].Add(v);
+                }
+        // Weld: points within Snap become one vertex.
+        var ptsX = new List<double>(); var ptsY = new List<double>();
+        var cell = new Dictionary<(long, long), List<int>>();
+        var rep = new List<int>();
+        int Point(double x, double y)
+        {
+            long ci = (long)Math.Floor(x / (2 * Snap)), cj = (long)Math.Floor(y / (2 * Snap));
+            for (long di = -1; di <= 1; di++)
+                for (long dj = -1; dj <= 1; dj++)
+                    if (cell.TryGetValue((ci + di, cj + dj), out var near))
+                        foreach (int id in near)
+                            if ((ptsX[id] - x) * (ptsX[id] - x) + (ptsY[id] - y) * (ptsY[id] - y) <= Snap * Snap) return id;
+            int n = ptsX.Count; ptsX.Add(x); ptsY.Add(y);
+            if (!cell.TryGetValue((ci, cj), out var c)) cell[(ci, cj)] = c = new();
+            c.Add(n);
+            return n;
+        }
+        var pieces = new HashSet<(int, int)>();
+        for (int s = 0; s < segs.Count; s++)
+        {
+            var g = segs[s]; var c = cuts[s]; c.Sort();
+            int prev = Point(g.x0, g.y0);
+            for (int k = 1; k < c.Count; k++)
+            {
+                if (c[k] - c[k - 1] < 1e-9) continue;
+                int cur = Point(g.x0 + (g.x1 - g.x0) * c[k], g.y0 + (g.y1 - g.y0) * c[k]);
+                if (cur != prev) pieces.Add(prev < cur ? (prev, cur) : (cur, prev));
+                prev = cur;
+            }
+        }
+        px = ptsX; py = ptsY;
+        return pieces.ToList();
+    }
+
+    // Joins boundary lines that meet end to end in a straight line with the same sectors on each side.
+    static List<(int a, int b, int front, int back, bool block)> XMergeCollinear(List<(int a, int b, int front, int back, bool block)> lines, List<double> px, List<double> py)
+    {
+        var alive = lines.Select(_ => true).ToArray();
+        var list = lines.ToArray();
+        var at = new Dictionary<int, List<int>>();
+        for (int n = 0; n < list.Length; n++) { foreach (int v in new[] { list[n].a, list[n].b }) { if (!at.TryGetValue(v, out var l)) at[v] = l = new(); l.Add(n); } }
+        foreach (var (v, ids) in at)
+        {
+            var live = ids.Where(i => alive[i]).ToList();
+            if (live.Count != 2) continue;
+            int i1 = live[0], i2 = live[1];
+            var L1 = list[i1]; var L2 = list[i2];
+            if (L1.b != v) L1 = (L1.b, L1.a, L1.back, L1.front, L1.block);
+            if (L2.a != v) L2 = (L2.b, L2.a, L2.back, L2.front, L2.block);
+            if (L1.b != v || L2.a != v || L1.front != L2.front || L1.back != L2.back || L1.block != L2.block || L1.a == L2.b) continue;
+            double ax = px[v] - px[L1.a], ay = py[v] - py[L1.a], bx = px[L2.b] - px[v], by = py[L2.b] - py[v];
+            double la = Math.Sqrt(ax * ax + ay * ay), lb = Math.Sqrt(bx * bx + by * by);
+            if (Math.Abs(ax * by - ay * bx) / (la * lb) > 0.002 || ax * bx + ay * by <= 0) continue;
+            var merged = (L1.a, L2.b, L1.front, L1.back, L1.block);
+            if (merged.front < 0) merged = (L2.b, L1.a, L1.back, L1.front, L1.block);
+            list[i1] = merged; alive[i2] = false;
+            at[L2.b].Remove(i2); at[L2.b].Add(i1);
+        }
+        return list.Where((_, i) => alive[i]).ToList();
+    }
+
+    static string XPlaneText(int plane, bool ceiling)
+    {
+        var p = xPlanes[plane];
+        if (p.Flat) return "";
+        double length = Math.Sqrt(p.Gx * p.Gx + p.Gy * p.Gy + 1), sign = ceiling ? 1 : -1;
+        string name = ceiling ? "ceilingplane" : "floorplane";
+        string F(double v) => v.ToString("R", CultureInfo.InvariantCulture);
+        return $" {name}_a = {F(sign * p.Gx / length)}; {name}_b = {F(sign * p.Gy / length)}; {name}_c = {F(-sign / length)}; {name}_d = {F(sign * p.H / length)};";
+    }
+
+    static (int controls, int lines, int vertices) XWriteMap(string path, List<(int a, int b, int front, int back, bool block)> lines,
+        List<int> sectorSigs, List<double> px, List<double> py, V3 start)
+    {
+        string F(double v) => v.ToString("0.0###", CultureInfo.InvariantCulture);
+        var vid = new Dictionary<int, int>();
+        var vtext = new StringBuilder();
+        int V(int p) { if (!vid.TryGetValue(p, out int id)) { vid[p] = id = vid.Count; vtext.Append($"vertex {{ x = {F(px[p])}; y = {F(py[p])}; }}\n"); } return id; }
+        var extraV = new List<(double x, double y)>();
+        int VX(double x, double y) { int id = vid.Count + extraV.Count; extraV.Add((x, y)); return id; }
+        var lineText = new StringBuilder(); var sideText = new StringBuilder(); var sectorText = new StringBuilder();
+        int sides = 0, lineCount = 0;
+        int Side(int sector, bool twoSided) { sideText.Append(twoSided ? $"sidedef {{ sector = {sector}; texturetop = \"STONE2\"; texturebottom = \"STONE2\"; }}\n" : $"sidedef {{ sector = {sector}; texturemiddle = \"STONE2\"; }}\n"); return sides++; }
+        foreach (var l in lines)
+        {
+            int v1 = V(l.a), v2 = V(l.b), sf = Side(l.front, l.back >= 0);
+            string extra = l.back >= 0 ? $" sideback = {Side(l.back, true)}; twosided = true;{(l.block ? " blocking = true;" : "")}" : " blocking = true;";
+            lineText.Append($"linedef {{ v1 = {v1}; v2 = {v2}; sidefront = {sf};{extra} }}\n");
+            lineCount++;
+        }
+        double minX = px.Min(), minY = py.Min(), maxX = px.Max();
+        // Sloped planes come from floorplane_* / ceilingplane_*; their height field is only a reference, kept in range.
+        string Height(int plane) => xPlanes[plane].Flat ? F(xPlanes[plane].H) : F(Math.Clamp(xPlanes[plane].Z((minX + maxX) / 2, minY), -32000, 32000));
+        // 3D floors: one solid slab per distinct pair (lower layer's ceiling plane, upper layer's floor plane), shared by
+        // every sector that has it through its tag list (UDMF id plus moreids).
+        var slabTag = new Dictionary<(int, int), int>();
+        int sectors = 0;
+        foreach (int sig in sectorSigs)
+        {
+            var layers = xSigLayers[sig];
+            var tags = new List<int>();
+            for (int k = 0; k + 1 < layers.Count; k++)
+            {
+                var key = (layers[k].CP, layers[k + 1].FP);
+                if (!slabTag.TryGetValue(key, out int tag)) slabTag[key] = tag = slabTag.Count + 1;
+                tags.Add(tag);
+            }
+            string ids = tags.Count == 0 ? "" : $" id = {tags[0]};" + (tags.Count > 1 ? $" moreids = \"{string.Join(" ", tags.Skip(1))}\";" : "");
+            sectorText.Append($"sector {{ heightfloor = {Height(layers[0].FP)}; heightceiling = {Height(layers[^1].CP)}; texturefloor = \"FLOOR0_1\"; textureceiling = \"CEIL3_5\"; lightlevel = 176;{ids}{XPlaneText(layers[0].FP, false)}{XPlaneText(layers[^1].CP, true)} }}\n");
+            sectors++;
+        }
+        int controls = 0; double cx = minX, cy = minY - 64;
+        foreach (var ((lowerCeiling, upperFloor), tag) in slabTag)
+        {
+            int cs = sectors++;
+            sectorText.Append($"sector {{ heightfloor = {Height(lowerCeiling)}; heightceiling = {Height(upperFloor)}; texturefloor = \"FLOOR0_1\"; textureceiling = \"CEIL3_5\"; lightlevel = 176;{XPlaneText(lowerCeiling, false)}{XPlaneText(upperFloor, true)} }}\n");
+            int[] v = { VX(cx, cy), VX(cx, cy + 8), VX(cx + 8, cy + 8), VX(cx + 8, cy) };
+            for (int e = 0; e < 4; e++)
+            {
+                string special = e == 0 ? $" special = 160; arg0 = {tag}; arg1 = 1; arg2 = 0; arg3 = 255;" : "";
+                lineText.Append($"linedef {{ v1 = {v[e]}; v2 = {v[(e + 1) % 4]}; sidefront = {Side(cs, false)}; blocking = true;{special} }}\n");
+                lineCount++;
+            }
+            controls++;
+            cx += 16; if (cx > maxX) { cx = minX; cy -= 16; }
+        }
+        foreach (var (x, y) in extraV) vtext.Append($"vertex {{ x = {F(x)}; y = {F(y)}; }}\n");
+        // Player start: on the layer under the entrance marker.
+        var col = XWalkable(XColumn(start.X, start.Y));
+        double baseZ = col.Count > 0 ? col[0].Lo : start.Z, standZ = baseZ;
+        foreach (var c in col) if (c.Lo <= start.Z + XStep) standZ = c.Lo;
+        var map = new StringBuilder("namespace = \"zdoom\";\n").Append(vtext).Append(lineText).Append(sideText).Append(sectorText);
+        map.Append($"thing {{ x = {F(start.X)}; y = {F(start.Y)}; height = {F(standZ - baseZ)}; angle = 0; type = 1; skill1 = true; skill2 = true; skill3 = true; skill4 = true; skill5 = true; single = true; }}\n");
+        WriteWad(path, map.ToString(), "", OutputMapName);
+        return (controls, lineCount, vid.Count + extraV.Count);
+    }
+}
