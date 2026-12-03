@@ -266,7 +266,9 @@ def analyse(name, lines, checks, report):
                     measured, before = sum(b.get("cycle", [])) - sum(cycles), sum(b.get("cycle", []))
                     where = "shot-to-ready cycles (pump/reload frames after the shot)"
                 share = cut / elig if elig else 0
-                lo, hi = (0.25, 0.40) if cfg == "reload" else (0.60, 0.75)  # 35% at 25; another 35% (70%) at 100
+                # Hand-picked rule values for the reload mechanism: 35% and 70%. The skill now gives 35% at 100 only
+                # (owner, 2026-12-02); spread_test.py checks the skill's own numbers.
+                lo, hi = (0.25, 0.40) if cfg == "reload" else (0.60, 0.75)
                 ok = elig > 0 and lo <= share <= hi and measured is not None and abs(measured - cut) <= (1 if b.get("reload") is not None else 5)
                 check(f"{tag}: {where} cut {cut} of {elig} tics ({share:.0%}); measured {measured} fewer tics", ok,
                       f"frames {[(x.group(2), x.group(3)) for x in frames][:12]}")
