@@ -348,6 +348,7 @@ extern "C" {
 
 #define DFB_HP_HIT    1u
 #define DFB_HP_HEAL   2u
+#define DFB_HP_LOSS   3u  /* health lost that is not a hit (a script assigning health, a telefrag, a kill call): Daggerfall sets it directly, so Shield does not absorb it */
 #define DFB_HPF_VALID 1u  /* dfb_df_state.hp_current and hp_max describe a live Daggerfall player */
 #define DFB_HPF_DEAD  2u  /* Daggerfall reports the player dead */
 #define DFB_PLF_SLOWFALL      1u  /* dfb_df_state.player_flags: a Slowfall effect is active, so a fall starts over each frame (AcrobatMotor.ApplyGravity) */
@@ -1179,7 +1180,7 @@ typedef struct dfb_surface_frame
 typedef struct dfb_hp_event
 {
 	uint32_t event_no;
-	uint32_t type;        /* DFB_HP_HIT or DFB_HP_HEAL */
+	uint32_t type;        /* DFB_HP_HIT, DFB_HP_HEAL or DFB_HP_LOSS */
 	int32_t amount;       /* always positive */
 	uint32_t pad;
 	int64_t sent_ns;

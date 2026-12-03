@@ -1,13 +1,9 @@
-// Test only (tools/magic): "netevent dfmt_hurt <amount>" hurts the player as a monster's hit would (P_DamageMobj, so
-// the bridge sends it to Daggerfall), and every 35 tics while "+set dd_magictest 1" it logs the mirrored state. Nothing
-// sends these events or sets the CVar outside the test.
+// Test only (tools/magic): does nothing unless "+set dd_magictest 1". Then every 4 s it sends the cast key's command
+// and hurts the player with 2 points as a monster's hit would (P_DamageMobj, so the bridge sends it to Daggerfall), and
+// every 35 tics it logs the mirrored state. Once while Shield is up it lowers health by direct assignment.
 class DoomerfallMagicTest : StaticEventHandler
 {
-	override void NetworkProcess(ConsoleEvent e)
-	{
-		if (e.Name == "dfmt_hurt" && playeringame[e.Player] && players[e.Player].mo)
-			players[e.Player].mo.DamageMobj(null, null, e.Args[0], 'None');
-	}
+	bool assigned;
 
 	override void WorldTick()
 	{
@@ -19,6 +15,14 @@ class DoomerfallMagicTest : StaticEventHandler
 		{
 			EventHandler.SendNetworkEvent("df_cast");
 			mo.DamageMobj(null, null, 2, 'None');
+		}
+		// Once, between hits while Shield is up: a script assigns health 5 lower (not a hit, so Shield must not absorb it).
+		if (!assigned && level.maptime % 140 == 70 && Actor.DD_SheetValue(208) > 0)
+		{
+			assigned = true;
+			DDLog.Debug(String.Format("DFMAGICTEST assign health %d -> %d", mo.health, mo.health - 5));
+			mo.player.health -= 5;
+			mo.health = mo.player.health;
 		}
 		let fx = Inventory(mo.FindInventory("DoomerfallMagicEffects"));
 		double speed = fx ? fx.GetSpeedFactor() : 1.0;

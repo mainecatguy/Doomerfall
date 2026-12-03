@@ -94,8 +94,16 @@ class DoomerfallMagicEffects : Inventory
 
 	void SetLight(PlayerPawn mo, bool on, Name id, bool was, Color c, int radius)
 	{
-		if (on && !was) mo.A_AttachLight(id, DynamicLight.PointLight, c, radius, 0, 0, (0, 0, mo.Height * 0.75));
-		else if (!on && was) mo.A_RemoveLight(id);
+		if (on && !was)
+		{
+			mo.A_AttachLight(id, DynamicLight.PointLight, c, radius, 0, 0, (0, 0, mo.Height * 0.75));
+			DDLog.Debug(String.Format("DFMAGIC light attached %s", id));
+		}
+		else if (!on && was)
+		{
+			mo.A_RemoveLight(id);
+			DDLog.Debug(String.Format("DFMAGIC light removed %s", id));
+		}
 	}
 
 	void PlayCasts(PlayerPawn mo)

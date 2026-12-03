@@ -4,7 +4,7 @@ usage: magic.py assemble | run | check
 run: starts outside Privateer's Hold with DRLA. Daggerfall's -dfmagictest gives the player six caster-only test spells
   (Heal Health, Fortify Strength, Levitate, True Invisibility, Light, Shield), full magicka and half health, and before
   each cast sets Daggerfall's last spell to the next one. Doom sends the cast key ("netevent df_cast", the command the key
-  is bound to) and a 2-point hit ("netevent dfmt_hurt 2", DoomerfallMagicTest.zs) every 4 s from startup, and logs its
+  is bound to) and a 2-point hit (DoomerfallMagicTest.zs, on with +set dd_magictest 1) every 4 s from startup, and logs its
   mirrored state each second (+set dd_magictest 1). Then a Cast When Used ring is used. Checks: each spell released from
   the cast key with magicka spent and its school's uses tallied, its effect on in Daggerfall and mirrored in Doom, and
   Shield absorbing Doom's hits with the pool on the sheet.
@@ -107,7 +107,7 @@ def run():
           "-ddtowncache", str(REVIEW / "data" / "cache"), "-ddconverter", str(REVIEW / "data" / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
           "+logfile", "magic", "+vid_fullscreen", "0", "+wipetype", "0",
           "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+map", f"DDT{GROUP:05d}", "+exec", str(d / "magic.cfg")]
-    (d / "magic.cfg").write_text('set dd_magictest 1\n' + "netevent df_cast; netevent dfmt_hurt 2; wait 140\n" * 45)
+    (d / "magic.cfg").write_text('set dd_magictest 1\n')  # DoomerfallMagicTest.zs then casts and hurts every 4 s
     df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfmagictest", str(views), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "400"]
     command = [sys.executable, QUIET, "--timeout", "200", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
@@ -163,11 +163,15 @@ def report(views, df_log, console):
     lines = re.findall(r"DFMAGICTEST hp (\d+) fly (\d) nograv (\d) shadow (\d) nevertarget (\d) speed ([\d.]+) jumpz ([\d.]+) shield (-?\d+)/(-?\d+) flags (-?\d+)", c)
     case(any(f == "1" and float(s) != 1.0 for _, f, _, _, _, s, *_ in lines), f"Doom flies while levitating, at Daggerfall's speed share ({sorted({(l[1], l[5]) for l in lines})[:4]})")
     case(any(nt == "1" and sh == "1" for _, _, _, sh, nt, *_ in lines), "True Invisibility: Doom's shadow and never-target flags on")
-    case(any(int(fl) >= 0 and int(fl) & 0x10 for *_, fl in lines) and "DFMAGIC" in c, "Light flag on the sheet (Doom attaches its light)")
+    case(any(int(fl) >= 0 and int(fl) & 0x10 for *_, fl in lines) and "DFMAGIC light attached DoomerfallSpellLight" in c, "Light flag on the sheet and Doom attaches its light")
     shielded = [(int(hp), int(left)) for hp, *_, left, mx, fl in lines if int(left) > 0]
     falls = len(shielded) > 1 and shielded[-1][1] < shielded[0][1]
     hp_steady = len({hp for hp, _ in shielded[2:-1]}) <= 2 if len(shielded) > 4 else False
     case(falls and hp_steady, f"Shield absorbs Doom's hits: pool {shielded[:1]} -> {shielded[-1:]} while hp holds ({len(shielded)} samples)")
+    # A direct health assignment while Shield is up is a loss, not a hit: Daggerfall sets it past Shield.
+    loss = re.search(r"hp: applied event \d+: loss 5, hp (\d+) -> (\d+)", read(df_log))
+    case("DFMAGICTEST assign health" in c and loss and int(loss.group(1)) - int(loss.group(2)) == 5,
+         f"a script's health assignment under Shield is not absorbed ({loss and loss.group(0)})")
     ring = re.search(r"ring: classic spell (-?\d+), hp (\d+) -> (\d+).*\n.*ring later: hp (\d+)", v)
     case(ring and int(ring.group(1)) >= 0 and int(ring.group(4)) > int(ring.group(2)), f"Cast When Used ring heals ({ring and ring.group(0)})")
     for line in c.splitlines():

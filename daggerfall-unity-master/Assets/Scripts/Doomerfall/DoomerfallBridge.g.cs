@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0xcfad9a824e5f4798UL;
+        public const ulong SchemaHash = 0x6b45e58242856cbbUL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -224,6 +224,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint SAVE_PATH_SLOT = 4;  // bulk slot: UTF-8 staging folder for Daggerfall's files, written before the request
         public const uint HP_HIT = 1;
         public const uint HP_HEAL = 2;
+        public const uint HP_LOSS = 3;  // health lost that is not a hit (a script assigning health, a telefrag, a kill call): Daggerfall sets it directly, so Shield does not absorb it
         public const uint HPF_VALID = 1;  // dfb_df_state.hp_current and hp_max describe a live Daggerfall player
         public const uint HPF_DEAD = 2;  // Daggerfall reports the player dead
         public const uint PLF_SLOWFALL = 1;  // dfb_df_state.player_flags: a Slowfall effect is active, so a fall starts over each frame (AcrobatMotor.ApplyGravity)
@@ -1490,7 +1491,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     struct DfbHpEvent
     {
         [FieldOffset(0)] public uint eventNo;
-        [FieldOffset(4)] public uint type;  // DFB_HP_HIT or DFB_HP_HEAL
+        [FieldOffset(4)] public uint type;  // DFB_HP_HIT, DFB_HP_HEAL or DFB_HP_LOSS
         [FieldOffset(8)] public int amount;  // always positive
         [FieldOffset(12)] public uint pad;
         [FieldOffset(16)] public long sentNs;

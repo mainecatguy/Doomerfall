@@ -1235,6 +1235,8 @@ bool HpIsBridgedPlayer(player_t *player)
 	return player && player == &players[consoleplayer] && !(player->cheats & CF_PREDICTING);
 }
 
+const char *HpTypeName(uint32_t type) { return type == DFB_HP_HEAL ? "heal" : type == DFB_HP_LOSS ? "loss" : "hit"; }
+
 void HpSend(uint32_t type, int amount, const char *source)
 {
 	dfb_event e{};
@@ -1249,15 +1251,15 @@ void HpSend(uint32_t type, int amount, const char *source)
 	if (dfb_send(session, &e) != DFB_OK)
 	{
 		hpSendFailed++;
-		Log("hp: event %u (%s %d) was refused by the bridge", hpNextEvent, type == DFB_HP_HIT ? "hit" : "heal", amount);
+		Log("hp: event %u (%s %d) was refused by the bridge", hpNextEvent, HpTypeName(type), amount);
 		return;
 	}
 	hpSentNs[hpNextEvent % HpPendingRing] = body.sent_ns;
-	hpSentDelta[hpNextEvent % HpPendingRing] = type == DFB_HP_HIT ? -amount : amount;
-	(type == DFB_HP_HIT ? hpHits : hpHeals)++;
+	hpSentDelta[hpNextEvent % HpPendingRing] = type == DFB_HP_HEAL ? amount : -amount;
+	(type == DFB_HP_HEAL ? hpHeals : hpHits)++;
 	if (hpLogged++ < HpLogLimit)
 		Log("hp: sent event %u: %s %d (%s), shown hp %d, confirmed hp %d, applied through %u", hpNextEvent,
-			type == DFB_HP_HIT ? "hit" : "heal", amount, source, players[consoleplayer].health, peerState.hp_current,
+			HpTypeName(type), amount, source, players[consoleplayer].health, peerState.hp_current,
 			peerState.hp_applied_event);
 	hpNextEvent++;
 }
@@ -1326,11 +1328,12 @@ int DD_BridgeHpCheckLimit(AActor *actor, int health)
 
 // P_DamageMobj and P_PoisonDamage (Hexen-style player poison), where the player's health would drop. True means
 // the hit was reported and Doom must not change the player's health or run its own death. `source` only labels
-// the log line ("damage" or "poison").
-bool DD_BridgeHpHit(player_t *player, int damage, const char *source)
+// the log line ("damage" or "poison"). `direct` (telefrags and kill calls) sends a loss, which Daggerfall applies
+// past Shield, so they still kill.
+bool DD_BridgeHpHit(player_t *player, int damage, const char *source, bool direct)
 {
 	if (!HpActive() || !HpIsBridgedPlayer(player) || damage <= 0) return false;
-	HpSend(DFB_HP_HIT, damage, source);
+	HpSend(direct ? DFB_HP_LOSS : DFB_HP_HIT, damage, source);
 	return true;
 }
 
@@ -1429,7 +1432,7 @@ void DD_BridgeHpThink(player_t *player)
 	{
 		const int delta = player->health - hpMirrored;
 		hpDirect++;
-		HpSend(delta < 0 ? DFB_HP_HIT : DFB_HP_HEAL, std::abs(delta), "direct assignment");
+		HpSend(delta < 0 ? DFB_HP_LOSS : DFB_HP_HEAL, std::abs(delta), "direct assignment"); // not a hit: past Shield
 	}
 	const int confirmed = std::max(1, peerState.hp_current); // 0 without the dead flag cannot be shown as alive
 	player->health = player->mo->health = confirmed;

@@ -39,13 +39,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return;
 
             int before = player.CurrentHealth;
-            // DecreaseHealth, Daggerfall's own damage path, so a Shield spell absorbs Doom's hits too (goal magic 1).
-            // Doom has already applied armor and the other rules to the amount.
+            // Hits take DecreaseHealth, Daggerfall's own damage path, so a Shield spell absorbs Doom's hits too (goal
+            // magic 1). Doom has already applied armor and the other rules to the amount. Losses that are not hits
+            // (scripts setting health, telefrags, kill calls) are set directly, past Shield.
             if (type == Dfb.HP_HIT) player.DecreaseHealth(amount);
+            else if (type == Dfb.HP_LOSS) player.SetHealth(before - amount);
             else if (type == Dfb.HP_HEAL) player.SetHealth(before + amount);
             if (logged++ < 600)
                 bridge.LogLine(string.Format("hp: applied event {0}: {1} {2}, hp {3} -> {4} (max {5})", number,
-                    type == Dfb.HP_HIT ? "hit" : "heal", amount, before, player.CurrentHealth, player.MaxHealth));
+                    type == Dfb.HP_HIT ? "hit" : type == Dfb.HP_LOSS ? "loss" : "heal", amount, before, player.CurrentHealth, player.MaxHealth));
         }
 
         public uint Applied { get { return applied; } }

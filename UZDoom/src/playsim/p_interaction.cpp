@@ -1089,7 +1089,7 @@ static int hasBuddha(player_t *player)
 
 // Returns the amount of damage actually inflicted upon the target, or -1 if
 // the damage was cancelled.
-bool DD_BridgeHpHit(player_t *player, int damage, const char *source = "damage"); // [Doomerfall] false outside a bridge session
+bool DD_BridgeHpHit(player_t *player, int damage, const char *source = "damage", bool direct = false); // [Doomerfall] false outside a bridge session
 int DD_BridgeDamageBonus(AActor *source, AActor *target, AActor *inflictor, int damage); // [Doomerfall] damage unchanged outside a bridge session
 int DD_BridgeWillpowerDamage(player_t *player, int damage, bool keep); // [Doomerfall] damage unchanged outside a bridge session
 bool DD_KillCall; // [Doomerfall] true only during Thing_Destroy's kill (p_lnspec.cpp), so Willpower leaves it lethal
@@ -1415,7 +1415,7 @@ static int DamageMobj (AActor *target, AActor *inflictor, AActor *source, int da
 		bool compat_voodoo_zombie = target->Level->i_compatflags2 & COMPATF2_VOODOO_ZOMBIES;
 
 		// [Doomerfall] In a bridge session Daggerfall owns HP: the hit is reported and health is left alone.
-		if (!DD_BridgeHpHit(player, damage)) {
+		if (!DD_BridgeHpHit(player, damage, "damage", telefragDamage || ddKillCall)) {
 		player->health -= damage;		// mirror mobj health here for Dave
 		if(compat_voodoo_zombie)
 		{ // [RL0] To allow voodoo zombies, don't set the voodoo doll to the player mobj's health and don't change the player mobj's health on damage
