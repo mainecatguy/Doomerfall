@@ -1217,6 +1217,13 @@ bool DD_ItemsNetEvent(dfb_session *session, const char *name)
 		}
 		return true;
 	}
+	// Magic (goal magic 1): the cast key (Doomerfall Controls), and DoomerfallMagic.zs's report that the player hurt a
+	// monster while a Normal concealment spell is on. Daggerfall casts and runs the effects.
+	if (!strcmp(name, "df_cast") || !strcmp(name, "dfm_hit"))
+	{
+		if (useRules && session) SendDoomItem(DFB_KIND_MAGIC, name[2] == 'c' ? DFB_MAGIC_CAST : DFB_MAGIC_HIT, 0, "");
+		return true;
+	}
 	// DoomerfallAmmo.zs: the player touched a tiered pickup, dfa_take:<tier>:<rounds>:<reserve class>.
 	if (!strncmp(name, "dfa_take:", 9))
 	{

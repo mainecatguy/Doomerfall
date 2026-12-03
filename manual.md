@@ -689,8 +689,31 @@ you only on a fresh install. Doom stays frozen while either is open.
 - The spellbook works as in Daggerfall: browse your spells and their effects, sort, rename and delete them. Backspace,
   Escape or **Exit** closes it.
 - You need a spellbook in your inventory. Without one, you are told "You have no spellbook!"
-- **You cannot cast spells yet.** Choosing a spell in the spellbook, however you opened it (Backspace, the character
-  sheet, the spellbook in your inventory, or the level-up sheet), says so and does nothing else.
+- Choosing a spell cast on yourself casts it, as in Daggerfall. Spells cast on others (touch, target or area) and
+  Teleport do not work yet: choosing one says so and costs nothing.
+
+## Magic
+
+Spells are Daggerfall's: make them at the spellmaker, keep them in your spellbook, and pay their magicka and skill
+rules as in Daggerfall. Casting a spell trains its school (Restoration, Alteration and so on).
+
+- **X** casts your last spell again (rebind it in Options, Customize Controls, Doomerfall Controls as **Cast Spell**).
+  If a spell is waiting to be cast, such as one from a magic item, X casts that one. You need your spellbook to recast.
+- For now only spells you cast on yourself work: healing, fortify and heal attributes, cures, resistances, spell
+  absorption, regeneration, Shield, Dispel Magic, Identify, Create Item, Levitate, Slowfall, Jumping, Invisibility,
+  Chameleon, Shadow, Light, Mage Light, Free Action, Water Breathing and Water Walking.
+- **Levitate**: you fly. Look where you want to go; Jump and Crouch move you straight up and down. You fly at the same
+  share of your speed as in Daggerfall, slower than you run.
+- **Invisibility, Chameleon, Shadow**: monsters aim badly at you. The first time you hurt a monster, the normal kind
+  ends. The **True** kind does not end that way, and monsters cannot target you at all; ones chasing you lose you.
+- **Shield** absorbs damage from every hit until its pool runs out. The pool shows in gold above your health numbers.
+- **Light** and **Mage Light** light up the area around you (needs dynamic lights on in the video options).
+- **Jumping** makes you jump higher. **Slowfall** makes you fall slowly, and you take no falling damage.
+- **Free Action** stops anything from freezing you. **Water Breathing** keeps you from drowning.
+- Magic items work as in Daggerfall: equipped items that cast when held keep their spell on you, and using an item that
+  casts when used casts its spell (one on yourself at once, others wait for X).
+- Monster fireballs and other monster attacks are not magic for now: Spell Resistance and Spell Absorption do not stop
+  them, though resistance to their element (fire, frost, shock, poison) still does.
 
 ## Status: where you are, the time and your health
 

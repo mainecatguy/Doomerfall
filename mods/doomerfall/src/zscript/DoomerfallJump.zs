@@ -93,6 +93,9 @@ class DoomerfallJump : StaticEventHandler
 			return;
 		}
 		double scale = sqrt(DoomerfallRules.JumpHeightFactor(JumpSkill()));
+		// The Jumping spell adds Daggerfall's jump force multiplier on top (AcrobatMotor.jumpSpellMultiplier, +60%;
+		// DFB_SHEET_JUMP_BONUS_BP, 0 without the spell; goal magic 1).
+		scale *= 1 + max(0, Actor.DD_SheetValue(207)) / 10000.0;
 		if (!jumpZScaled[i])
 		{
 			// Owner, 2026-11-27 (Q&A item 71): a loaded save's JumpZ is not trusted. It holds the value written at the

@@ -578,16 +578,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return true;
         }
 
-        /// <summary>Choosing a spell in Daggerfall's spellbook. Casting from Doom is not built yet (backlog
-        /// magic-casting-and-self-spells), so in a bridge session every route to the spellbook (its key, the character
-        /// sheet, the inventory's spellbook item, the level-up sheet) readies and casts nothing, and says so (owner,
-        /// 2026-11-27: the menu first, casting with the casting card).</summary>
-        public static bool HoldsSpellChoice()
+        /// <summary>Choosing a spell in Daggerfall's spellbook. In a bridge session every route to the spellbook (its key,
+        /// the character sheet, the inventory's spellbook item, the level-up sheet) works as in Daggerfall for spells cast
+        /// on the caster (Daggerfall casts them at once, and Doom's cast key casts them again). Spells Doom cannot run
+        /// yet (DoomerfallMagic.CanCast) ready and cast nothing, and say why.</summary>
+        public static bool HoldsSpellChoice(int index)
         {
-            if (!instance)
+            DaggerfallWorkshop.Game.MagicAndEffects.EffectBundleSettings spell;
+            string reason;
+            if (!instance || !GameManager.Instance.PlayerEntity.GetSpell(index, out spell) || DoomerfallMagic.CanCast(spell, out reason))
                 return false;
-            DaggerfallUI.MessageBox("You cannot cast spells yet.");
-            instance.bridge.LogLine("ui: spell choice held, casting from Doom is not built yet");
+            DaggerfallUI.MessageBox(reason);
+            instance.bridge.LogLine("ui: spell choice held: " + reason);
             return true;
         }
 

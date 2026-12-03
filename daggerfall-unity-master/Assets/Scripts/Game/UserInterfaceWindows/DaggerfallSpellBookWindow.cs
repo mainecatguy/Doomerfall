@@ -769,7 +769,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
 
         protected virtual void SpellsListBox_OnUseSelectedItem()
         {
-            if (Doomerfall.DoomerfallUi.HoldsSpellChoice()) // Doomerfall: no casting from Doom yet
+            if (Doomerfall.DoomerfallUi.HoldsSpellChoice(spellsListBox.SelectedIndex)) // Doomerfall: spells Doom cannot run yet
                 return;
 
             // Get spell settings and exit if spell index not found

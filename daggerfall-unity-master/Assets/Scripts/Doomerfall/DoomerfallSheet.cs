@@ -206,6 +206,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             values[Dfb.SHEET_CLIMB_CHANCE + Dfb.CLIMB_CONTINUE] = FormulaHelper.CalculateClimbingChance(player, 50);
             values[Dfb.SHEET_CLIMB_CHANCE + Dfb.CLIMB_REGAIN] = FormulaHelper.CalculateClimbingChance(player, 20);
             values[Dfb.SHEET_CLIMB_ENHANCED] = player.IsEnhancedClimbing ? 1 : 0;
+            DoomerfallMagic.Fill(bridge, player, values); // spell casts and the effects Doom mirrors (DFB_SHEET_SPELL_*, _MAGIC_*)
             // Gun skill perk rules are Doom's (DoomerfallRules.zs): it applies them to the skills above, so their slots
             // (DFB_SHEET_AUTO_* to DFB_SHEET_PIST_*, then skillperks 09's DFB_SHEET_AUTO_*) stay 0.
         }
