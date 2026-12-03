@@ -9,6 +9,10 @@
 //                  ray) also deals x% of the damage it did to every other live, unfriendly monster within the radius
 //                  that the hit enemy can see. Never the player or the hit enemy. Splash damage gets no damage bonus and
 //                  never splashes again (its inflictor is a DoomerfallEnergySplash, which is not the gun's shot).
+//                  x is 20%, or 10% for a gun whose cone of fire is wider than 5 degrees (DoomerfallEnergyCone: BFG
+//                  rays, a few shotguns; DoomerfallRules.EnergySplashShareBp). A piercing beam's hits are on different
+//                  enemies, so each splashes at its gun's share. One shot's hits on the same enemy in the same tic
+//                  (pellets, BFG rays) add up and splash once at the end of that tic (DoomerfallEnergySplasher).
 //   speed          25/50/75/100: the gun's projectiles (generation 0 of the shared shot tag, still flying when their spawn
 //                  event runs) fly x% faster. Hitscan guns have no projectiles, so it does nothing for them.
 //   burn           a direct hit (any hit of the gun's shots that is not an explosion, so a BFG ray too, but not the
@@ -64,10 +68,16 @@ class DoomerfallEnergy : StaticEventHandler
 	// held gun for a bullet's puff (DoomerfallShots.Find). Splash is not the gun's shot.
 	static bool FromGun(Actor player, Actor inflictor)
 	{
-		if (!inflictor || inflictor is "DoomerfallEnergySplash" || inflictor is "DoomerfallEnergyBurst") return false;
 		class<Weapon> gun;
-		int skill;
 		DoomerfallShotTag tag;
+		return GunOf(player, inflictor, gun, tag);
+	}
+
+	// FromGun, also naming the gun and the shot's tag (null for a bullet's puff).
+	static bool GunOf(Actor player, Actor inflictor, out class<Weapon> gun, out DoomerfallShotTag tag)
+	{
+		if (!inflictor || inflictor is "DoomerfallEnergySplash" || inflictor is "DoomerfallEnergyBurst") return false;
+		int skill;
 		return DoomerfallShots.Find(player, inflictor, gun, skill, tag) && skill == SkillEnergy;
 	}
 
@@ -104,41 +114,101 @@ class DoomerfallEnergy : StaticEventHandler
 		let src = e.DamageSource;
 		if (e.Damage <= 0 || !victim || victim.player || !src || !src.player || src.player.mo != src) return;
 		if (e.DamageFlags & DMG_EXPLOSION) return;
-		if (!FromGun(src, e.Inflictor)) return;
-		Splash(e, victim, src);
+		class<Weapon> gun;
+		DoomerfallShotTag tag;
+		if (!GunOf(src, e.Inflictor, gun, tag)) return;
+		int bp = DoomerfallRules.EnergySplashShareBp(DoomerfallEnergyCone.Wide(gun)), radius = Rule(EnergySplashRadius);
+		if (bp > 0 && radius > 0) DoomerfallEnergySplasher.Get().Add(e, victim, src, gun, tag ? tag.fireTic : level.maptime, bp, radius);
 		DoomerfallEnergyBurn.Hit(victim, src, e.Damage);
 	}
+}
 
-	void Splash(WorldEvent e, Actor victim, Actor src)
+// The end of each tic for Energy Weapons splash (DoomerfallEnergy): hits are added as they land, and this thinker, on
+// the last statnum, ticks after every actor already in the level, so it splashes them in the tic they landed. One
+// shot's hits on the same enemy that tic (pellets, BFG rays) add up and splash once, from where the enemy was first hit
+// that tic: the same damage in fewer events. A projectile spawned this tic ticks after this thinker; if it hits at once,
+// that hit splashes at the end of the next tic. Pending hits are this thinker's fields, so a save keeps them.
+class DoomerfallEnergySplasher : Thinker
+{
+	// One entry per enemy and shot (gun and fire tic). The damage type is the first hit's.
+	Array<Actor> victim, src;
+	Array<Name> gun, type, inflictor;
+	Array<int> fireTic, damage, hits, bp, radius;
+	Array<double> cx, cy, cz, height;
+
+	static DoomerfallEnergySplasher Get()
 	{
-		int bp = Rule(EnergySplashBp), radius = Rule(EnergySplashRadius);
-		if (bp <= 0 || radius <= 0) return;
+		let it = ThinkerIterator.Create("DoomerfallEnergySplasher", MAX_STATNUM);
+		let t = DoomerfallEnergySplasher(it.Next());
+		if (!t)
+		{
+			t = new("DoomerfallEnergySplasher");
+			t.ChangeStatNum(MAX_STATNUM);
+		}
+		return t;
+	}
 
-		Vector3 centre = victim.pos + (0, 0, victim.height / 2);
+	void Add(WorldEvent e, Actor v, Actor s, class<Weapon> g, int tic, int share, int r)
+	{
+		Name gn = g ? g.GetClassName() : 'None';
+		for (int i = 0; i < victim.Size(); i++)
+		{
+			if (victim[i] == v && src[i] == s && gun[i] == gn && fireTic[i] == tic)
+			{
+				damage[i] += e.Damage;
+				hits[i]++;
+				return;
+			}
+		}
+		victim.Push(v); src.Push(s); gun.Push(gn); type.Push(e.DamageType);
+		inflictor.Push(e.Inflictor ? e.Inflictor.GetClassName() : 'None');
+		fireTic.Push(tic); damage.Push(e.Damage); hits.Push(1); bp.Push(share); radius.Push(r);
+		cx.Push(v.pos.x); cy.Push(v.pos.y); cz.Push(v.pos.z + v.height / 2); height.Push(v.height);
+	}
+
+	override void Tick()
+	{
+		int n = victim.Size();
+		if (n == 0) return;
+		// Splash damage never adds entries (its inflictor is not the gun's shot); entries added meanwhile stay for later.
+		for (int i = 0; i < n; i++) Splash(i);
+		victim.Delete(0, n); src.Delete(0, n); gun.Delete(0, n); type.Delete(0, n); inflictor.Delete(0, n);
+		fireTic.Delete(0, n); damage.Delete(0, n); hits.Delete(0, n); bp.Delete(0, n); radius.Delete(0, n);
+		cx.Delete(0, n); cy.Delete(0, n); cz.Delete(0, n); height.Delete(0, n);
+	}
+
+	void Splash(int k)
+	{
+		let v = victim[k], s = src[k];
+		if (!s) return;
+		Vector3 centre = (cx[k], cy[k], cz[k]);
+		int r = radius[k];
+		let splash = Actor.Spawn("DoomerfallEnergySplash", centre); // no target: not a shot of the player's (untagged)
+		Actor eye = v ? v : splash; // sight from the hit enemy, or from where it was if it is gone
 		Array<Actor> near;
-		let it = BlockThingsIterator.CreateFromPos(centre.x, centre.y, centre.z - radius, victim.height + 2 * radius, radius, false);
+		let it = BlockThingsIterator.CreateFromPos(centre.x, centre.y, centre.z - r, height[k] + 2 * r, r, false);
 		while (it.Next())
 		{
 			let mo = it.thing;
-			if (!mo || mo == victim || mo.player || !mo.bIsMonster || !mo.bShootable || mo.health <= 0 || mo.bFriendly) continue;
+			if (!mo || mo == v || mo.player || !mo.bIsMonster || !mo.bShootable || mo.health <= 0 || mo.bFriendly) continue;
 			Vector3 d = mo.pos + (0, 0, mo.height / 2) - centre;
-			if (d.xy.Length() - mo.radius > radius || abs(d.z) - mo.height / 2 > radius) continue;
-			if (!victim.CheckSight(mo, SF_IGNOREVISIBILITY)) continue;
+			if (d.xy.Length() - mo.radius > r || abs(d.z) - mo.height / 2 > r) continue;
+			if (!eye.CheckSight(mo, SF_IGNOREVISIBILITY)) continue;
 			near.Push(mo);
 		}
-		if (near.Size() == 0) return;
+		if (near.Size() == 0) { splash.Destroy(); return; }
 
-		let splash = Actor.Spawn("DoomerfallEnergySplash", centre); // no target: not a shot of the player's (untagged)
 		int total = 0;
 		for (int i = 0; i < near.Size(); i++)
 		{
 			if (!near[i] || near[i].health <= 0) continue;
-			int amount = Scale(e.Damage, bp / 10000., 0);
+			int amount = DoomerfallEnergy.Scale(damage[k], bp[k] / 10000., 0);
 			if (amount <= 0) continue;
-			total += near[i].DamageMobj(splash, src, amount, e.DamageType, DMG_THRUSTLESS);
+			total += near[i].DamageMobj(splash, s, amount, type[k], DMG_THRUSTLESS);
 		}
-		Log(String.Format("splash from %s hit %d by %s: %d enemies within %d took %d (%d bp each) tic %d", victim.GetClassName(), e.Damage,
-			e.Inflictor ? e.Inflictor.GetClassName() : 'None', near.Size(), radius, total, bp, level.maptime));
+		DoomerfallEnergy.Log(String.Format("splash from %s hit %d by %s: %d enemies within %d took %d (%d bp each) hits %d gun %s shot %d tid %d tic %d",
+			v ? v.GetClassName() : 'None', damage[k], inflictor[k], near.Size(), r, total, bp[k], hits[k], gun[k], fireTic[k],
+			v ? v.tid : 0, level.maptime));
 	}
 }
 

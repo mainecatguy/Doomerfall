@@ -190,7 +190,7 @@ def frame_offset(owner, i, n):
     return i
 
 
-def trace_fire(actors, a, ammo, debug=False, held=True, start='Fire', inv0=None, ready_fires=False):
+def trace_fire(actors, a, ammo, debug=False, held=True, start='Fire', inv0=None, ready_fires=False, visit=None):
     """Fires the gun with the trigger held forever and finds the loop it settles into.
 
     The walk follows each state's next state. It keeps the gun's own counters (A_GiveInventory, A_TakeInventory and
@@ -209,6 +209,8 @@ def trace_fire(actors, a, ammo, debug=False, held=True, start='Fire', inv0=None,
     gun's own counters (a firing-mode item, or DRLA's synth-fire button items); ready_fires=True makes every
     A_WeaponReady that allows this fire go back to the fire state, as the engine does with the button held (the
     psprite ticks, then CheckWeaponFire runs in the same tic, so it costs no tics).
+    visit, if given, is called with (owner, line) for every state the walk enters (tools/energy/derive_cone.py reads
+    the gun's attacks that way).
 
     Returns (shortest tics between shots in the loop, shots per loop, loop tics, note)."""
     alt = start.lower() == 'altfire'
@@ -261,6 +263,8 @@ def trace_fire(actors, a, ammo, debug=False, held=True, start='Fire', inv0=None,
         _, t, rest = st
         if debug:
             print(f'  {owner.name}[{i}] tic {tics} {t} {rest[:90]}  inv={inv}')
+        if visit:
+            visit(owner, rest)
         if t < 0:
             return None, 0, 0, 'stops (-1 tics)'
         if SHOT.search(rest) and (not shot_tics or shot_tics[-1] != tics):

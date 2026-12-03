@@ -173,7 +173,7 @@ class DoomerfallRules : StaticEventHandler
 		ShotCollideDamage,   // most damage a knocked enemy and what it hits each take (open, so 0)
 		// Energy Weapons
 		EnergyDamageBp,      // damage bonus, +0% to +50% by skill
-		EnergySplashBp,      // 25: a hit that is not an explosion also deals this much of its damage ...
+		EnergySplashBp,      // 25: a hit that is not an explosion also deals this much of its damage (a wide gun's: EnergySplashShareBp) ...
 		EnergySplashRadius,  // ... to every other enemy within this many map units
 		EnergySpeedBp,       // the guns' projectiles fly this much faster: 15% at each of 25, 50, 75 and 100
 		EnergyBurnBp,        // a direct hit sets the enemy burning for this much of its damage over 3 s
@@ -223,6 +223,16 @@ class DoomerfallRules : StaticEventHandler
 		RifleOverpenBp,      // 100: no penetration limit; each enemy after the first beyond the hit takes this share (75%)
 		RuleCount
 	};
+
+	// Energy Weapons 25 splash share for one gun (owner, 2026-11-27, Q&A item 85): a gun whose whole cone of fire is wider
+	// than 5 degrees (DoomerfallEnergyCone.Wide, measured by tools/energy/derive_cone.py: BFG rays, Blasters, energy
+	// shotguns; owner 2026-12-01) splashes EnergySplashWideBp of each hit instead of EnergySplashBp. 0 while splash is off.
+	const EnergySplashWideBp = 1000;
+	clearscope static int EnergySplashShareBp(bool wideCone)
+	{
+		int bp = Get(EnergySplashBp);
+		return wideCone ? min(bp, EnergySplashWideBp) : bp;
+	}
 
 	// Set only by test harnesses under tools/ (a hand-picked rule set in place of the character's), and used only when
 	// the game was started with +set dd_ruletest 1.
