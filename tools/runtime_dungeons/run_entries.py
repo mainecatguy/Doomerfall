@@ -73,8 +73,11 @@ def main():
     ap.add_argument("--clear", action="store_true", help="kill every monster on the first arrival, so the second entry is a cleared dungeon's re-entry")
     ap.add_argument("--repeat", type=int, default=1, help="enter each target this many times, each run in its own run-<group>-NN folder")
     ap.add_argument("--hold", type=int, default=0, help="end each run this many tics after the arrival instead of walking back out")
+    ap.add_argument("--exact-shape", action="store_true", help="exact-shape dungeon collision, as play-exact.bat (sets DD_EXACT_SHAPE for the games and the converter)")
     ap.add_argument("targets", nargs="+")
     args = ap.parse_args()
+    if args.exact_shape:
+        os.environ["DD_EXACT_SHAPE"] = "1"  # inherited by the converter steps, the launcher, UZDoom and its converter
     cache = args.out / "cache"
     cache.mkdir(parents=True, exist_ok=True)
     results = []

@@ -367,6 +367,7 @@ static partial class Program
 
         // 4. Keep real boundaries.
         var keep = new List<(int a, int b, bool block)>();
+        var zoneOnlyKeep = new HashSet<int>(); // kept only because a door or water zone starts there; same layout both sides
         // Single-threaded on purpose: signature ids and the order of kept pieces decide ties later, so the output must
         // not depend on thread timing (same input, byte-identical WAD).
         {
@@ -377,7 +378,8 @@ static partial class Program
                 double dx = px[b] - px[a], dy = py[b] - py[a], l = Math.Sqrt(dx * dx + dy * dy);
                 double mx = (px[a] + px[b]) / 2, my = (py[a] + py[b]) / 2, e = Math.Min(0.25, l / 4), nx = -dy / l * e, ny = dx / l * e;
                 int s1 = XSig(mx + nx, my + ny), s2 = XSig(mx - nx, my - ny);
-                if (s1 != s2 || (s1 != 0 && XZone(mx + nx, my + ny) != XZone(mx - nx, my - ny))) local.Add((a, b, false));
+                if (s1 != s2) local.Add((a, b, false));
+                else if (s1 != 0 && XZone(mx + nx, my + ny) != XZone(mx - nx, my - ny)) { zoneOnlyKeep.Add(local.Count); local.Add((a, b, false)); }
                 else if (XBlockingWall(mx, my, s1, allLayers: true)) local.Add((a, b, true));
             }
         }
@@ -405,12 +407,15 @@ static partial class Program
             ma.AddRange(mb); members[ra] = ma; members.Remove(rb);
         }
         var edges = new Dictionary<(int, int), bool>();
-        foreach (var (a0, b0, block) in keep)
+        var layoutEdges = new HashSet<(int, int)>(); // edges with at least one piece that is a real layout or wall boundary
+        for (int n = 0; n < keep.Count; n++)
         {
+            var (a0, b0, block) = keep[n];
             int a = Find(a0), b = Find(b0);
             if (a == b) continue;
             var k = a < b ? (a, b) : (b, a);
             edges[k] = edges.GetValueOrDefault(k) || block;
+            if (!zoneOnlyKeep.Contains(n)) layoutEdges.Add(k);
         }
         int under2After = edges.Keys.Count(k => Len(k.Item1, k.Item2) < 2);
         double maxMove = members.Count == 0 ? 0 : members.Max(kv => kv.Value.Max(m => Len(m, kv.Key)));
@@ -444,37 +449,45 @@ static partial class Program
             var zoneVotes = new Dictionary<(int, int), int>();
             // The weld can move a line up to 1 unit, so samples 0.3 inside an edge can fall across the true boundary.
             // Prefer samples at least 1.2 units from every edge of the loop; use the shallow ones only for slim faces.
-            double EdgeDist(double x, double y)
+            // The layout vote ignores zone-only edges (the layout is the same on both sides), so a door box or flooded
+            // block edge does not change which samples decide a room's layout; the zone vote uses every edge.
+            var layoutLoop = loop.Where(g => layoutEdges.Contains(hFrom[g] < hTo[g] ? (hFrom[g], hTo[g]) : (hTo[g], hFrom[g]))).ToList();
+            if (layoutLoop.Count == 0) layoutLoop = loop;
+            void Vote(List<int> edgeLoop, Action<double, double> add)
             {
-                double best = double.MaxValue;
-                foreach (int g in loop)
+                double EdgeDist(double x, double y)
                 {
-                    double x0 = px[hFrom[g]], y0 = py[hFrom[g]], ddx = px[hTo[g]] - x0, ddy = py[hTo[g]] - y0, l2 = ddx * ddx + ddy * ddy;
-                    double t = l2 < 1e-12 ? 0 : Math.Clamp(((x - x0) * ddx + (y - y0) * ddy) / l2, 0, 1);
-                    double ex = x0 + t * ddx - x, ey = y0 + t * ddy - y; best = Math.Min(best, ex * ex + ey * ey);
+                    double best = double.MaxValue;
+                    foreach (int g in edgeLoop)
+                    {
+                        double x0 = px[hFrom[g]], y0 = py[hFrom[g]], ddx = px[hTo[g]] - x0, ddy = py[hTo[g]] - y0, l2 = ddx * ddx + ddy * ddy;
+                        double t = l2 < 1e-12 ? 0 : Math.Clamp(((x - x0) * ddx + (y - y0) * ddy) / l2, 0, 1);
+                        double ex = x0 + t * ddx - x, ey = y0 + t * ddy - y; best = Math.Min(best, ex * ex + ey * ey);
+                    }
+                    return Math.Sqrt(best);
                 }
-                return Math.Sqrt(best);
-            }
-            foreach (int h in loop.OrderByDescending(h => Len(hFrom[h], hTo[h])).Take(9))
-            {
-                int a = hFrom[h], b = hTo[h]; double dx = px[b] - px[a], dy = py[b] - py[a], l = Math.Sqrt(dx * dx + dy * dy);
-                if (l < 3) continue;
-                foreach (double f in new[] { 0.25, 0.5, 0.75 })
+                int added = 0;
+                foreach (int h in edgeLoop.OrderByDescending(h => Len(hFrom[h], hTo[h])).Take(9))
                 {
-                    double x = px[a] + dx * f - dy / l * 1.5, y = py[a] + dy * f + dx / l * 1.5;
-                    if (EdgeDist(x, y) < 1.2) continue;
-                    int s = XSig(x, y); votes[s] = votes.GetValueOrDefault(s) + 1;
-                    var z = XZone(x, y); zoneVotes[z] = zoneVotes.GetValueOrDefault(z) + 1;
+                    int a = hFrom[h], b = hTo[h]; double dx = px[b] - px[a], dy = py[b] - py[a], l = Math.Sqrt(dx * dx + dy * dy);
+                    if (l < 3) continue;
+                    foreach (double f in new[] { 0.25, 0.5, 0.75 })
+                    {
+                        double x = px[a] + dx * f - dy / l * 1.5, y = py[a] + dy * f + dx / l * 1.5;
+                        if (EdgeDist(x, y) < 1.2) continue;
+                        add(x, y); added++;
+                    }
                 }
+                if (added == 0)
+                    foreach (int h in edgeLoop.OrderByDescending(h => Len(hFrom[h], hTo[h])).Take(9))
+                    {
+                        int a = hFrom[h], b = hTo[h]; double dx = px[b] - px[a], dy = py[b] - py[a], l = Math.Sqrt(dx * dx + dy * dy);
+                        double e = Math.Min(0.3, l / 4), x = (px[a] + px[b]) / 2 - dy / l * e, y = (py[a] + py[b]) / 2 + dx / l * e;
+                        add(x, y);
+                    }
             }
-            if (votes.Count == 0)
-            foreach (int h in loop.OrderByDescending(h => Len(hFrom[h], hTo[h])).Take(9))
-            {
-                int a = hFrom[h], b = hTo[h]; double dx = px[b] - px[a], dy = py[b] - py[a], l = Math.Sqrt(dx * dx + dy * dy);
-                double e = Math.Min(0.3, l / 4), x = (px[a] + px[b]) / 2 - dy / l * e, y = (py[a] + py[b]) / 2 + dx / l * e;
-                int s = XSig(x, y); votes[s] = votes.GetValueOrDefault(s) + 1;
-                var z = XZone(x, y); zoneVotes[z] = zoneVotes.GetValueOrDefault(z) + 1;
-            }
+            Vote(layoutLoop, (x, y) => { int s = XSig(x, y); votes[s] = votes.GetValueOrDefault(s) + 1; });
+            Vote(loop, (x, y) => { var z = XZone(x, y); zoneVotes[z] = zoneVotes.GetValueOrDefault(z) + 1; });
             var best = votes.OrderByDescending(v => v.Value).ThenBy(v => v.Key).First();
             if (votes.Count > 1) mixedFaces++;
             faceSig.Add(best.Key); faceCount++;
