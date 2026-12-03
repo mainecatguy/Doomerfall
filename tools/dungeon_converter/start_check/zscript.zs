@@ -23,6 +23,7 @@ class DFStartCheck : EventHandler
 	{
 		if (level.maptime != 2) return;
 		let mo = players[0].mo;
+		mo.bPickup = false;	// the probes below must not collect items
 		Vector3 at = mo.pos;
 		bool door = DoorPath(mo, spawned);
 		mo.SetOrigin(at, false);

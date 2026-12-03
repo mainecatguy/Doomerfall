@@ -2,8 +2,9 @@
 
 Usage: python start_check.py --out <dir outside the repo> --uzdoom <exe> [--timeout 40] [--jobs 4] [--baseline] [--reuse]
                               (--entrances | --all | "#<map id>" | "<name>" ...)
---entrances  one dungeon per distinct entrance block, plus the 14 main story dungeons (the start depends on the
-             entrance block and the geometry next to it). --all checks every location with a dungeon (slow).
+--entrances  a quick sample: one dungeon per distinct entrance block, plus the 14 main story dungeons (about 3 minutes).
+             The start also depends on the grid origin and on actors near it, so this is not a full check.
+--all        every location with a dungeon (the full check, about an hour with --jobs 8).
 --baseline   leaves out DFStartPlace (door_objects.zs), to see what the map thing alone gives.
 Each dungeon is converted as the game converts it (--runtime-dungeon, grid path) and loaded in UZDoom with
 door_objects.zs, which places the player (DFStartPlace) and logs any correction or safety-net move, and

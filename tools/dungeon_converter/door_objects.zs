@@ -480,11 +480,12 @@ class DFDoorHandler : EventHandler
 }
 
 // [Doomerfall] The player's start on a converted dungeon. The map thing's height is relative to the floor of the sector
-// Doom finds under the start point, and that can be another layer than the converter meant: the start sits on a grid
-// node, where fitted boundaries, slopes and stacked rooms meet (Scourg Barrow started the player inside a slab).
-// DFPOINTS "S <node> <x> <y> <floor>" holds the intended absolute floor, so the player is put on that. If the body does
-// not fit there either (or a map has no S line), the nearest spot where it stands is used, on the start's own layer
-// first, and the move is logged. Only a player still on the start spot is moved, so saves and teleports are untouched.
+// Doom finds at spawn, and that can be another layer than the converter meant (a neighbouring sector, or a 3D floor near
+// the base; Scourg Barrow started the player inside a slab). DFPOINTS "S <node> <x> <y> <floor>" holds the start spot
+// and its intended absolute floor: a player on that spot is put on that floor. If the body does not fit there, or the S
+// line is for another spot (or missing), the player's own height is used and, when it has no room, the nearest spot
+// where the body stands, on the same layer first; the move is logged. Runs once from DFDoorHandler.WorldLoaded on a new
+// map visit only (not for saves or reopened maps), wherever the player is at that moment.
 class DFStartPlace play
 {
 	const NoFloor = -1e9;
@@ -494,7 +495,14 @@ class DFStartPlace play
 	static void Place()
 	{
 		for (int i = 0; i < MAXPLAYERS; i++)
-			if (playeringame[i] && players[i].mo) PlaceOne(players[i].mo);
+		{
+			let mo = players[i].mo;
+			if (!playeringame[i] || !mo) continue;
+			bool pickup = mo.bPickup;
+			mo.bPickup = false;	// the probes call CheckPosition, which would collect any item they overlap
+			PlaceOne(mo);
+			mo.bPickup = pickup;
+		}
 	}
 
 	static void PlaceOne(Actor mo)
