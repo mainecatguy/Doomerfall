@@ -37,21 +37,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         /// <summary>
-        /// WorldLevel's provider in a bridge session: the area level where the player is now (the dungeon's level
-        /// inside a dungeon, otherwise the terrain level of the map pixel). Never the player's level.
+        /// WorldLevel's provider in a bridge session: the level where the player is now, for what is rolled there and for
+        /// enemies alike (DoomerfallAreaLevels.ForCurrentPlace: a building's own level inside it, the dungeon's level
+        /// inside a dungeon, otherwise the town or terrain level outdoors). Never the player's level.
         /// </summary>
         internal static int CurrentWorldLevel()
         {
             return TestAreaLevel() >= 0 ? Clamped(0) : Clamped(DoomerfallAreaLevels.ForCurrentPlace());
-        }
-
-        /// <summary>
-        /// WorldLevel's danger provider in a bridge session: as CurrentWorldLevel, but a shop, house or guild hall's own
-        /// level never applies, so enemies indoors stay at the place's danger level.
-        /// </summary>
-        internal static int CurrentDangerLevel()
-        {
-            return TestAreaLevel() >= 0 ? Clamped(0) : Clamped(DoomerfallAreaLevels.ForCurrentDanger());
         }
 
         /// <summary>
@@ -254,6 +246,34 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 roll -= weight;
             }
             return WeaponMaterialTypes.Orcish;
+        }
+
+        /// <summary>Share of Iron armor rolls that become leather, and the same again chain (owner, 2026-11-27: together about 20% of Iron's share).</summary>
+        internal const float LeatherShareOfIron = 0.10f, ChainShareOfIron = 0.10f;
+
+        /// <summary>
+        /// Armor material from a material rolled on the approved table: Iron's slot is split with leather and chain
+        /// (Iron keeps 80%), so Steel and better keep exactly the table's odds. Draws once more from Unity's generator
+        /// only when the roll is Iron.
+        /// </summary>
+        internal static ArmorMaterialTypes ArmorMaterial(WeaponMaterialTypes material)
+        {
+            if (material == WeaponMaterialTypes.Iron)
+            {
+                float split = UnityEngine.Random.value;
+                if (split < LeatherShareOfIron)
+                    return ArmorMaterialTypes.Leather;
+                if (split < LeatherShareOfIron + ChainShareOfIron)
+                    return ArmorMaterialTypes.Chain;
+            }
+            return (ArmorMaterialTypes)((int)ArmorMaterialTypes.Iron + (int)material);
+        }
+
+        /// <summary>Leather or chain armor: flavor that sits outside a shop's stock limit, like Doom ammo.</summary>
+        internal static bool IsLeatherOrChain(DaggerfallUnityItem item)
+        {
+            return item != null && item.ItemGroup == ItemGroups.Armor && (item.nativeMaterialValue == (int)ArmorMaterialTypes.Leather
+                || item.nativeMaterialValue == (int)ArmorMaterialTypes.Chain || item.nativeMaterialValue == (int)ArmorMaterialTypes.Chain2);
         }
 
         internal static double DaedricChance(int level)

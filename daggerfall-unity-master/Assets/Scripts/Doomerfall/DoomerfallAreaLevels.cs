@@ -288,9 +288,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         /// <summary>
-        /// The level of what is rolled where the player is now: inside a shop, house or guild hall the building's level
-        /// (DoomerfallShopLevels.ForBuilding, which reads only the building's classic data), otherwise ForCurrentDanger
-        /// (the dungeon's level, the town level outdoors on a town's Doom map, else the terrain level). 0 if unknown.
+        /// The level where the player is now, for what is rolled there and for enemies alike: inside a building with its
+        /// own level (shop, house, guild hall, temple, tavern, bank, library or palace, in a town or not) the building's
+        /// level (DoomerfallShopLevels.ForBuilding, which reads only the building's classic data; owner, 2026-11-27: an
+        /// interior can be more dangerous than its town), otherwise ForCurrentDanger (the dungeon's level, the town level
+        /// outdoors on a town's Doom map, else the terrain level). 0 if unknown.
         /// </summary>
         internal static int ForCurrentPlace()
         {
@@ -320,7 +322,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return cachedBuildingLevel;
         }
 
-        /// <summary>The danger where the player is now: the dungeon's level inside a dungeon, otherwise the terrain level of the map pixel. 0 if unknown.</summary>
+        /// <summary>The place's level where the player is now, leaving out any building's own level: the dungeon's level inside a dungeon, the town level outdoors on a town's Doom map, otherwise the terrain level of the map pixel. 0 if unknown.</summary>
         internal static int ForCurrentDanger()
         {
             GameManager game = GameManager.Instance;

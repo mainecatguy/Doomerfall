@@ -4,7 +4,7 @@
 // Inputs:  each classic location's building list, map table and names from MAPS.BSA, read once by
 //          DoomerfallAreaLevels on its worker thread and handed to Build().
 // Outputs: ForShop(location, building) -> level, 0 if the building is not a shop. ForBuilding(location, building)
-//          -> the same for shops, and a level from their own quality for houses and guild halls (see ByQuality).
+//          -> the same for shops, and a level from their own quality for other enterable buildings (see ByQuality).
 //          Test-only accessors are in DoomerfallShopLevelsTestAccess.cs.
 //
 // The rule is proposal C, band-locked rank, which the owner chose on 2026-11-26
@@ -101,19 +101,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         /// <summary>
-        /// Level of the building the player can be inside: a shop's level (ForShop), or for a house, a house for sale
-        /// or a guild hall in a town the level its own quality gets through the shop bands (the owner's H2, 2026-11-26),
-        /// never from town size. 0 for any other building or place (the area level applies there) or if the table
-        /// could not be built.
+        /// Level of the building the player can be inside: a shop's level (ForShop), or for a house, a house for sale,
+        /// a guild hall, a temple, a tavern, a bank, a library or a palace the level its own quality gets through the shop
+        /// bands (the owner's H2, 2026-11-26), never from town size. It is both the building's wealth and its danger
+        /// (owner, 2026-11-27), in towns and in places outside them (farms, manors, castles, temples, taverns). 0 for any
+        /// other building (the area level applies there) or if the table could not be built.
         /// </summary>
         internal static int ForBuilding(in DFLocation location, in BuildingSummary building)
         {
             if (RMBLayout.IsShop(building.BuildingType))
                 return ForShop(location, building);
-            DFRegion.LocationTypes ltype = location.MapTableData.LocationType;
-            if (!HasQualityLevel(building.BuildingType) || (ltype != DFRegion.LocationTypes.TownCity
-                && ltype != DFRegion.LocationTypes.TownHamlet && ltype != DFRegion.LocationTypes.TownVillage))
-                return 0;   // farms, manors and other places outside towns keep the area level (owner not asked yet)
+            if (!HasQualityLevel(building.BuildingType))
+                return 0;
             Table t = Ready();
             if (t == null)
                 return 0;
@@ -123,6 +122,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         static bool HasQualityLevel(DFLocation.BuildingTypes type)
         {
             return type == DFLocation.BuildingTypes.HouseForSale || type == DFLocation.BuildingTypes.GuildHall
+                || type == DFLocation.BuildingTypes.Temple || type == DFLocation.BuildingTypes.Tavern || type == DFLocation.BuildingTypes.Bank
+                || type == DFLocation.BuildingTypes.Library || type == DFLocation.BuildingTypes.Palace
                 || (type >= DFLocation.BuildingTypes.House1 && type <= DFLocation.BuildingTypes.House6);
         }
 

@@ -551,7 +551,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         // DFB_KIND_AREA_LEVEL_REQUEST: Doom rolls ammo drop tiers with the area level of this map pixel. A pixel past one
-        // million is inside a dungeon there; 2000000 is where Daggerfall's player is; from 3000000 up it is an 8-tile cell
+        // million is inside a dungeon there; 2000000 is where Daggerfall's player is (always asked inside a building, whose
+        // own level applies, ForCurrentPlace); from 3000000 up it is an 8-tile cell
         // outdoors on a town's own Doom map (DoomerfallAreaLevels.TownCellUnits).
         internal void OnAreaLevelRequest(uint key)
         {
@@ -566,8 +567,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             int test = DoomerfallDrops.TestAreaLevel();
             if (test < 0 && !DoomerfallAreaLevels.IsFinished)
                 return;
+            PlayerEnterExit enter = GameManager.HasInstance ? GameManager.Instance.PlayerEnterExit : null;
+            bool enteringBuilding = enter && !enter.IsPlayerInside && enter.Interior && enter.Interior.gameObject.activeInHierarchy;
+            bool waiting = false;
             foreach (uint key in levelRequests)
             {
+                if (key == 2000000 && test < 0 && enteringBuilding)
+                {
+                    waiting = true;   // the building's own level applies once Daggerfall's player is inside it
+                    continue;
+                }
                 bool dungeon = key >= 1000000 && key < 2000000, townCell = key >= 3000000;
                 int pixel = (int)(key % 1000000), x = pixel % 1000, y = pixel / 1000;
                 int level = test;
@@ -589,7 +598,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     }
                 }
                 else if (level < 0 && key == 2000000)
-                    level = DoomerfallAreaLevels.ForCurrentDanger(); // Doom does not know the pixel yet: where Daggerfall's player is.
+                    level = DoomerfallAreaLevels.ForCurrentPlace(); // where Daggerfall's player is: Doom asks this inside a building (its own level) or before it knows the pixel
                 else if (level < 0)
                 {
                     level = 0;
@@ -613,6 +622,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 bridge.LogLine(string.Format("ammo: area level at map pixel ({0}, {1}){2} is {3}", x, y, dungeon ? " in the dungeon" : townCell ? " on the town map, cell " + (key - 3000000) : "", level));
             }
             levelRequests.Clear();
+            if (waiting)
+                levelRequests.Add(2000000);
         }
 
         void ApplyTakes(ItemCollection items)

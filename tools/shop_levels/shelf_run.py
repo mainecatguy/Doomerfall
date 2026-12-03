@@ -1,6 +1,6 @@
 """Shop levels 2: paired runs proving shelves restock at the shop's level, and a demo folder.
 
-usage: shelf_run.py assemble | run NAME [--building TYPE] [--rates] [--stock-mods]
+usage: shelf_run.py assemble | demo | run NAME [--building TYPE] [--rates] [--stock-mods]
 assemble copies this checkout's builds (UZDoom, launcher and bridge DLL from BUILD, Daggerfall Unity, doomerfall.pk3)
 and data made by this checkout's converter (scripts/play/install.py make_data) into REVIEW, and writes play.bat. run walks into the first building of TYPE
 (default GeneralStore; the test town has no other shop) in the test town and presses Use on its shelves (tools/shop_menu/harness.zs, with Daggerfall's
@@ -87,6 +87,16 @@ def assemble():
     print("assembled", REVIEW)
 
 
+def ensure_town(group):
+    """Converts a location outside the packaged data into the run's town cache (--group)."""
+    data = REVIEW / "data"
+    ddt = data / "cache" / f"T{group:05d}.ddt"
+    if not ddt.exists():
+        work = REVIEW / "run" / f"convert{group}"
+        subprocess.check_call([str(data / "converter" / "DungeonConverter.exe"), "--group", str(group), "--ddt", str(ddt), "--out", str(work),
+                               "--arena2", str(GAME / "DAGGER" / "ARENA2")], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+
+
 def building_doors(kind):
     """Doors of buildings of this Daggerfall type in the test town, as (building index, door row)."""
     data = REVIEW / "data"
@@ -151,10 +161,9 @@ class SLDemoStart : StaticEventHandler
                  "rem breadth, trickle or big-delivery rhythm, regular suppliers); goods arrive on its delivery days, Doom ammo daily.\r\n"
                  "rem Sell something to the shopkeeper: it goes on a shelf. Rest a few days and look again (play\\df.log has \"shop ledger:\" lines).\r\n")
     else:
-        about = (f"rem Houses and guild halls roll loot at a level from their own quality. Town start with DRLA, facing a {kind}.\r\n"
-                 "rem Go into any building: play\\buildings.log gets one line per building with the level things roll at\r\n"
-                 "rem (current) and the level enemies are made at (danger). Gothway Garden's Mages Guild is quality 17: level 24.\r\n"
-                 "rem In the Mages Guild, Buy Magic Items to see level 24 stock; house containers roll at the house's level.\r\n")
+        about = ("rem Inside a building, enemies, gear, gold and loot take their level from the building's own quality.\r\n"
+                 f"rem Starts facing a {kind} door, with DRLA. Go in. play\\buildings.log gets a line for the street and for each\r\n"
+                 "rem building: the level things roll at (current) and the level enemies are made at (danger).\r\n")
     (REVIEW / "play.bat").write_text(
         "@echo off\r\n" + about +
         "set \"HERE=%~dp0\"\r\n"
@@ -168,6 +177,9 @@ def run(name, building, rates, stock_mods, building_levels=False, nth=0, ledger=
     if runs.exists():
         shutil.rmtree(runs)
     (runs / "saves").mkdir(parents=True)
+    if "--opengl" in sys.argv:   # Vulkan sometimes cannot make a device on quiet_run's private desktop
+        # vid_preferbackend: 0 = OpenGL, 1 = Vulkan, 2 = OpenGL ES (UZDoom v_video.h EBackend)
+        (runs / "uzdoom.ini").write_text("[GlobalSettings]\nvid_preferbackend=0\n")
     uz_log, df_log, console = runs / "uz.log", runs / "df.log", runs / f"log-{name}.txt"
     door = building_doors(building)[nth]
     text = (REPO / "tools" / "shop_menu" / "harness.zs").read_text().replace("@DOOR@", ", ".join(door[3:8]))
@@ -214,7 +226,7 @@ def run(name, building, rates, stock_mods, building_levels=False, nth=0, ledger=
 
 
 ap = argparse.ArgumentParser()
-ap.add_argument("command", choices=("assemble", "run"))
+ap.add_argument("command", choices=("assemble", "demo", "run"))
 ap.add_argument("name", nargs="?", default="t")
 ap.add_argument("--building", default="GeneralStore", help="Daggerfall building type to go into, as the converter lists it")
 ap.add_argument("--rates", action="store_true")
@@ -227,13 +239,20 @@ ap.add_argument("--lockpicks", action="store_true", help="also pass -dflockpicks
 ap.add_argument("--nth", type=int, default=0, help="which door of that building type (0 = first), for run and the demo")
 ap.add_argument("--demo-building", default="GeneralStore", help="assemble: building type the demo starts facing")
 ap.add_argument("--review", help="demo folder to assemble into or run from (default: the shop shelves demo)")
+ap.add_argument("--opengl", action="store_true", help="run: start UZDoom on OpenGL (a private desktop may refuse Vulkan)")
 ap.add_argument("--fresh-data", action="store_true", help="assemble: remake the data even if present")
 ap.add_argument("--build-tag", default="shoplvl", help="assemble: use the builds in BUILD/{uzdoom,bridge,launcher}-TAG")
+ap.add_argument("--group", type=int, default=GROUP, help="location group to start in (DungeonConverter --find-group); default the test town")
 args = ap.parse_args()
 UZ_BUILD, BRIDGE_BUILD, LAUNCHER_BUILD = build_dirs(args.build_tag)
 if args.review:
     REVIEW = Path(args.review)
+if args.group != GROUP:
+    GROUP = args.group
+    ensure_town(GROUP)
 if args.command == "assemble":
     assemble()
+elif args.command == "demo":   # only demo_start.pk3 and play.bat, for an assembled folder
+    write_demo(args.demo_building, args.nth)
 else:
     run(args.name, args.building, args.rates, args.stock_mods, args.buildinglevels, args.nth, args.ledger, args.lots, args.identity, args.lockpicks)

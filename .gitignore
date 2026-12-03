@@ -22,3 +22,6 @@ __pycache__/
 *.pyc
 play_brutalhexen.bat
 play_walpurgis.bat
+
+# Crash dumps from the game (game-derived, never commit)
+CrashReport.zip
