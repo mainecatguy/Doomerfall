@@ -436,6 +436,8 @@ static class Program
         double tSampled = sw.Elapsed.TotalMilliseconds;
         // 4. Exact lines: projected source edges where the walkable signature differs on the two sides, merged when collinear.
         var segs = new Dictionary<(long, long), List<(double, double)>>();
+        // Each merged line keeps the true direction and offset of its first segment; others are projected onto it.
+        var refs = new Dictionary<(long, long), (double ux, double uy, double off)>();
         int tested = 0;
         var seen = new HashSet<(long, long, long, long)>();
         foreach (var p in polys)
@@ -455,7 +457,8 @@ static class Program
                 double ang = Math.Atan2(dy, dx); if (ang < 0) ang += Math.PI; if (ang >= Math.PI - 1e-9) ang -= Math.PI;
                 double ux = Math.Cos(ang), uy = Math.Sin(ang), off = -uy * a.X + ux * a.Y;
                 var lk = ((long)Math.Round(ang * 180 / Math.PI * 10), (long)Math.Round(off * 2));
-                double t0 = ux * a.X + uy * a.Y, t1 = ux * b.X + uy * b.Y;
+                if (!refs.TryGetValue(lk, out var rf)) refs[lk] = rf = (ux, uy, off);
+                double t0 = rf.ux * a.X + rf.uy * a.Y, t1 = rf.ux * b.X + rf.uy * b.Y;
                 if (!segs.TryGetValue(lk, out var lst)) segs[lk] = lst = new();
                 lst.Add((Math.Min(t0, t1), Math.Max(t0, t1)));
             }
@@ -481,7 +484,8 @@ static class Program
             double ang = Math.Atan2(hy, hx); if (ang < 0) ang += Math.PI; if (ang >= Math.PI - 1e-9) ang -= Math.PI;
             double ux = Math.Cos(ang), uy = Math.Sin(ang), off = -uy * a.X + ux * a.Y;
             var lk = ((long)Math.Round(ang * 180 / Math.PI * 10), (long)Math.Round(off * 2));
-            double t0 = ux * a.X + uy * a.Y, t1 = ux * b.X + uy * b.Y;
+            if (!refs.TryGetValue(lk, out var rf)) refs[lk] = rf = (ux, uy, off);
+                double t0 = rf.ux * a.X + rf.uy * a.Y, t1 = rf.ux * b.X + rf.uy * b.Y;
             if (!segs.TryGetValue(lk, out var lst)) segs[lk] = lst = new();
             lst.Add((Math.Min(t0, t1), Math.Max(t0, t1)));
         }
@@ -492,7 +496,7 @@ static class Program
         {
             lst.Sort();
             double s = lst[0].Item1, e = lst[0].Item2;
-            double angK = k.Item1 / 10.0 * Math.PI / 180, offK = k.Item2 / 2.0, uxK = Math.Cos(angK), uyK = Math.Sin(angK);
+            var rk = refs[k]; double offK = rk.off, uxK = rk.ux, uyK = rk.uy;
             void Emit()
             {
                 lines++; lineLen += e - s; long ang = k.Item1 % 900; if (ang == 0) { axisLines++; axisLen += e - s; }

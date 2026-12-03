@@ -8,9 +8,9 @@ open area %: one interval flat 41.2, one interval sloped 18.7, stacked (3D floor
 regions (exact sectors, sampled): 2757, of them under 64 sq u: 530 (0.28% of area), 64-256 sq u: 615
 vertical faces inside open space that block the body: 65, length 0.6k, of which partial height (air above) 49, length 0.2k (all added to the lines below)
 exact boundary lines (merged collinear, before intersection splits): 2352, axis-aligned 61.4% of lines and 80.9% of length, total length 234.0k; edges tested 5073
-arrangement: 2324 crossings, 1636 T-junctions -> 5868 vertices, 8199 linedefs (1603 under 2 units), 2609 faces incl. solid and outside (Euler); 17 ms
-real wall to nearest exact line (cap 24): samples 36308, mean 0.07, median 0.00, p95 0.30, within 1 unit 98.0%, within 3 units 100.0%
-time: load 50 ms, analysis 584 ms = face stats and buckets 22, 4-unit sampling and regions (measuring only) 513, candidate lines with side tests 28, splitting 21
+arrangement: 2026 crossings, 1493 T-junctions -> 4617 vertices, 7369 linedefs (880 under 2 units), 2866 faces incl. solid and outside (Euler); 17 ms
+real wall to nearest exact line (cap 24): samples 36308, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 58 ms, analysis 535 ms = face stats and buckets 30, 4-unit sampling and regions (measuring only) 471, candidate lines with side tests 17, splitting 18
 
 ## Scourg Barrow
 faces 16474, planes 7365, doors skipped 212, action models skipped 28, non-planar (>0.5u) 6
@@ -22,9 +22,9 @@ open area %: one interval flat 39.5, one interval sloped 30.4, stacked (3D floor
 regions (exact sectors, sampled): 13008, of them under 64 sq u: 3173 (0.32% of area), 64-256 sq u: 2413
 vertical faces inside open space that block the body: 139, length 5.1k, of which partial height (air above) 100, length 3.1k (all added to the lines below)
 exact boundary lines (merged collinear, before intersection splits): 8837, axis-aligned 54.2% of lines and 69.7% of length, total length 1057.3k; edges tested 20065
-arrangement: 9737 crossings, 6028 T-junctions -> 23873 vertices, 32946 linedefs (5776 under 2 units), 9957 faces incl. solid and outside (Euler); 39 ms
-real wall to nearest exact line (cap 24): samples 130666, mean 0.12, median 0.00, p95 0.80, within 1 unit 95.8%, within 3 units 99.4%
-time: load 123 ms, analysis 994 ms = face stats and buckets 11, 4-unit sampling and regions (measuring only) 814, candidate lines with side tests 130, splitting 39
+arrangement: 7946 crossings, 5916 T-junctions -> 17093 vertices, 28471 linedefs (2214 under 2 units), 11588 faces incl. solid and outside (Euler); 33 ms
+real wall to nearest exact line (cap 24): samples 130666, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 93 ms, analysis 828 ms = face stats and buckets 8, 4-unit sampling and regions (measuring only) 712, candidate lines with side tests 74, splitting 33
 
 ## #1001
 faces 9386, planes 5133, doors skipped 43, action models skipped 153, non-planar (>0.5u) 0
@@ -36,9 +36,9 @@ open area %: one interval flat 52.1, one interval sloped 3.6, stacked (3D floor)
 regions (exact sectors, sampled): 8657, of them under 64 sq u: 4041 (0.78% of area), 64-256 sq u: 2093
 vertical faces inside open space that block the body: 501, length 6.5k, of which partial height (air above) 501, length 6.5k (all added to the lines below)
 exact boundary lines (merged collinear, before intersection splits): 6393, axis-aligned 34.7% of lines and 57.6% of length, total length 474.8k; edges tested 11394
-arrangement: 12078 crossings, 4800 T-junctions -> 22352 vertices, 32646 linedefs (11042 under 2 units), 10720 faces incl. solid and outside (Euler); 29 ms
-real wall to nearest exact line (cap 24): samples 91580, mean 0.25, median 0.00, p95 2.81, within 1 unit 92.6%, within 3 units 95.6%
-time: load 188 ms, analysis 416 ms = face stats and buckets 4, 4-unit sampling and regions (measuring only) 299, candidate lines with side tests 84, splitting 29
+arrangement: 9268 crossings, 5636 T-junctions -> 13954 vertices, 25498 linedefs (5745 under 2 units), 11706 faces incl. solid and outside (Euler); 15 ms
+real wall to nearest exact line (cap 24): samples 91580, mean 0.00, median 0.00, p95 0.00, within 1 unit 99.9%, within 3 units 100.0%
+time: load 103 ms, analysis 796 ms = face stats and buckets 7, 4-unit sampling and regions (measuring only) 750, candidate lines with side tests 24, splitting 15
 
 ## #630439035
 faces 18722, planes 8082, doors skipped 224, action models skipped 69, non-planar (>0.5u) 0
@@ -50,9 +50,9 @@ open area %: one interval flat 46.4, one interval sloped 21.9, stacked (3D floor
 regions (exact sectors, sampled): 7919, of them under 64 sq u: 1252 (0.14% of area), 64-256 sq u: 1255
 vertical faces inside open space that block the body: 186, length 2.9k, of which partial height (air above) 91, length 0.6k (all added to the lines below)
 exact boundary lines (merged collinear, before intersection splits): 8465, axis-aligned 59.8% of lines and 83.6% of length, total length 881.2k; edges tested 22276
-arrangement: 6592 crossings, 5771 T-junctions -> 19821 vertices, 26123 linedefs (5481 under 2 units), 7287 faces incl. solid and outside (Euler); 8 ms
-real wall to nearest exact line (cap 24): samples 150329, mean 0.10, median 0.00, p95 0.55, within 1 unit 96.5%, within 3 units 99.6%
-time: load 95 ms, analysis 821 ms = face stats and buckets 4, 4-unit sampling and regions (measuring only) 777, candidate lines with side tests 31, splitting 8
+arrangement: 5490 crossings, 5917 T-junctions -> 14857 vertices, 23377 linedefs (3036 under 2 units), 8814 faces incl. solid and outside (Euler); 9 ms
+real wall to nearest exact line (cap 24): samples 150329, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 46 ms, analysis 528 ms = face stats and buckets 6, 4-unit sampling and regions (measuring only) 489, candidate lines with side tests 25, splitting 9
 
 ## #6634853
 faces 12866, planes 5033, doors skipped 158, action models skipped 52, non-planar (>0.5u) 0
@@ -64,9 +64,9 @@ open area %: one interval flat 51.2, one interval sloped 21.5, stacked (3D floor
 regions (exact sectors, sampled): 4551, of them under 64 sq u: 630 (0.08% of area), 64-256 sq u: 565
 vertical faces inside open space that block the body: 83, length 2.3k, of which partial height (air above) 56, length 0.2k (all added to the lines below)
 exact boundary lines (merged collinear, before intersection splits): 6082, axis-aligned 59.2% of lines and 85.7% of length, total length 634.3k; edges tested 14026
-arrangement: 3713 crossings, 3784 T-junctions -> 13142 vertices, 16702 linedefs (3299 under 2 units), 4384 faces incl. solid and outside (Euler); 6 ms
-real wall to nearest exact line (cap 24): samples 133358, mean 0.10, median 0.00, p95 0.43, within 1 unit 96.4%, within 3 units 99.5%
-time: load 17 ms, analysis 485 ms = face stats and buckets 4, 4-unit sampling and regions (measuring only) 453, candidate lines with side tests 22, splitting 6
+arrangement: 2925 crossings, 3827 T-junctions -> 9819 vertices, 14986 linedefs (1751 under 2 units), 5440 faces incl. solid and outside (Euler); 10 ms
+real wall to nearest exact line (cap 24): samples 133358, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 23 ms, analysis 510 ms = face stats and buckets 3, 4-unit sampling and regions (measuring only) 472, candidate lines with side tests 24, splitting 10
 
 ## #19021260
 faces 14076, planes 5692, doors skipped 178, action models skipped 54, non-planar (>0.5u) 0
@@ -78,9 +78,9 @@ open area %: one interval flat 36.5, one interval sloped 27.8, stacked (3D floor
 regions (exact sectors, sampled): 6655, of them under 64 sq u: 956 (0.13% of area), 64-256 sq u: 927
 vertical faces inside open space that block the body: 160, length 1.8k, of which partial height (air above) 128, length 0.6k (all added to the lines below)
 exact boundary lines (merged collinear, before intersection splits): 6298, axis-aligned 62.9% of lines and 84.3% of length, total length 749.7k; edges tested 16509
-arrangement: 4332 crossings, 4201 T-junctions -> 13860 vertices, 18378 linedefs (2782 under 2 units), 5217 faces incl. solid and outside (Euler); 9 ms
-real wall to nearest exact line (cap 24): samples 114257, mean 0.08, median 0.00, p95 0.41, within 1 unit 97.3%, within 3 units 99.8%
-time: load 37 ms, analysis 499 ms = face stats and buckets 3, 4-unit sampling and regions (measuring only) 459, candidate lines with side tests 28, splitting 9
+arrangement: 3581 crossings, 4208 T-junctions -> 10628 vertices, 16543 linedefs (1183 under 2 units), 6144 faces incl. solid and outside (Euler); 17 ms
+real wall to nearest exact line (cap 24): samples 114257, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 55 ms, analysis 585 ms = face stats and buckets 5, 4-unit sampling and regions (measuring only) 518, candidate lines with side tests 45, splitting 17
 
 ## #83032363
 faces 10117, planes 4092, doors skipped 167, action models skipped 43, non-planar (>0.5u) 0
@@ -92,9 +92,9 @@ open area %: one interval flat 37.7, one interval sloped 17.1, stacked (3D floor
 regions (exact sectors, sampled): 5025, of them under 64 sq u: 975 (0.19% of area), 64-256 sq u: 888
 vertical faces inside open space that block the body: 93, length 1.4k, of which partial height (air above) 77, length 0.3k (all added to the lines below)
 exact boundary lines (merged collinear, before intersection splits): 5115, axis-aligned 50.6% of lines and 76.1% of length, total length 516.6k; edges tested 11009
-arrangement: 4904 crossings, 3375 T-junctions -> 13345 vertices, 17429 linedefs (3954 under 2 units), 4606 faces incl. solid and outside (Euler); 6 ms
-real wall to nearest exact line (cap 24): samples 100956, mean 0.11, median 0.00, p95 0.62, within 1 unit 96.1%, within 3 units 99.3%
-time: load 45 ms, analysis 307 ms = face stats and buckets 3, 4-unit sampling and regions (measuring only) 283, candidate lines with side tests 15, splitting 6
+arrangement: 3794 crossings, 3456 T-junctions -> 8849 vertices, 14671 linedefs (1907 under 2 units), 5981 faces incl. solid and outside (Euler); 5 ms
+real wall to nearest exact line (cap 24): samples 100956, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 107 ms, analysis 356 ms = face stats and buckets 4, 4-unit sampling and regions (measuring only) 331, candidate lines with side tests 16, splitting 5
 
 ## rmb:TVRNAL01.RMB
 faces 1012, planes 372, doors skipped 0, action models skipped 0, non-planar (>0.5u) 0
@@ -106,9 +106,9 @@ open area %: one interval flat 8.6, one interval sloped 2.4, stacked (3D floor) 
 regions (exact sectors, sampled): 215, of them under 64 sq u: 50 (0.33% of area), 64-256 sq u: 55
 vertical faces inside open space that block the body: 28, length 1.5k, of which partial height (air above) 0, length 0.0k (all added to the lines below)
 exact boundary lines (merged collinear, before intersection splits): 475, axis-aligned 79.8% of lines and 94.3% of length, total length 20.9k; edges tested 983
-arrangement: 69 crossings, 175 T-junctions -> 672 vertices, 775 linedefs (61 under 2 units), 193 faces incl. solid and outside (Euler); 1 ms
-real wall to nearest exact line (cap 24): samples 4945, mean 0.01, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
-time: load 10 ms, analysis 19 ms = face stats and buckets 0, 4-unit sampling and regions (measuring only) 16, candidate lines with side tests 2, splitting 1
+arrangement: 57 crossings, 177 T-junctions -> 617 vertices, 755 linedefs (44 under 2 units), 218 faces incl. solid and outside (Euler); 0 ms
+real wall to nearest exact line (cap 24): samples 4945, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 10 ms, analysis 14 ms = face stats and buckets 0, 4-unit sampling and regions (measuring only) 12, candidate lines with side tests 1, splitting 0
 
 ## rmb:TVRNGM00.RMB
 faces 1312, planes 577, doors skipped 0, action models skipped 0, non-planar (>0.5u) 0
@@ -120,9 +120,9 @@ open area %: one interval flat 13.2, one interval sloped 0.1, stacked (3D floor)
 regions (exact sectors, sampled): 315, of them under 64 sq u: 134 (0.74% of area), 64-256 sq u: 70
 vertical faces inside open space that block the body: 2, length 0.0k, of which partial height (air above) 2, length 0.0k (all added to the lines below)
 exact boundary lines (merged collinear, before intersection splits): 735, axis-aligned 24.4% of lines and 57.0% of length, total length 24.6k; edges tested 1500
-arrangement: 256 crossings, 396 T-junctions -> 1338 vertices, 1521 linedefs (455 under 2 units), 323 faces incl. solid and outside (Euler); 5 ms
-real wall to nearest exact line (cap 24): samples 5306, mean 0.02, median 0.00, p95 0.12, within 1 unit 100.0%, within 3 units 100.0%
-time: load 2 ms, analysis 15 ms = face stats and buckets 0, 4-unit sampling and regions (measuring only) 7, candidate lines with side tests 2, splitting 5
+arrangement: 232 crossings, 386 T-junctions -> 1026 vertices, 1429 linedefs (344 under 2 units), 486 faces incl. solid and outside (Euler); 1 ms
+real wall to nearest exact line (cap 24): samples 5306, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 2 ms, analysis 10 ms = face stats and buckets 0, 4-unit sampling and regions (measuring only) 7, candidate lines with side tests 2, splitting 1
 
 ## rmb:MAGEAA10.RMB
 faces 1125, planes 416, doors skipped 0, action models skipped 0, non-planar (>0.5u) 0
@@ -134,7 +134,7 @@ open area %: one interval flat 57.2, one interval sloped 0.0, stacked (3D floor)
 regions (exact sectors, sampled): 182, of them under 64 sq u: 34 (0.08% of area), 64-256 sq u: 27
 vertical faces inside open space that block the body: 23, length 0.9k, of which partial height (air above) 2, length 0.1k (all added to the lines below)
 exact boundary lines (merged collinear, before intersection splits): 585, axis-aligned 29.4% of lines and 74.3% of length, total length 34.6k; edges tested 1257
-arrangement: 147 crossings, 284 T-junctions -> 1017 vertices, 1118 linedefs (369 under 2 units), 211 faces incl. solid and outside (Euler); 1 ms
-real wall to nearest exact line (cap 24): samples 8111, mean 0.04, median 0.00, p95 0.29, within 1 unit 100.0%, within 3 units 100.0%
-time: load 2 ms, analysis 13 ms = face stats and buckets 0, 4-unit sampling and regions (measuring only) 11, candidate lines with side tests 1, splitting 1
+arrangement: 131 crossings, 284 T-junctions -> 805 vertices, 1067 linedefs (314 under 2 units), 312 faces incl. solid and outside (Euler); 1 ms
+real wall to nearest exact line (cap 24): samples 8111, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 2 ms, analysis 16 ms = face stats and buckets 0, 4-unit sampling and regions (measuring only) 13, candidate lines with side tests 2, splitting 1
 
