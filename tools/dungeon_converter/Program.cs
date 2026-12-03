@@ -136,7 +136,6 @@ static partial class Program
         currentMapId = location.MapTableData.MapId;
         V3 entrance = entranceMarker = LoadGeometry(arena2, location);
         Prof.Mark("load-geometry");
-        if (exactShape) return RunExactShape(outDir, new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant(), entrance);
         if (exactMeasure != null) return RunExactMeasure(exactMeasure, entrance);
         if (exactParity != null) return RunExactParity(exactParity);
         overlapFloors = true; // dungeons only: building interiors and exteriors share BuildGrid and keep their collision
@@ -204,6 +203,8 @@ static partial class Program
         var points = WritePoints(nodes, edges, start);
         Prof.Mark("find-start-points");
         SetPickupPlace(PickupDungeon, currentMapId);
+        // Exact shape: the grid above still answers the gameplay passes (route nodes, doors, water, markers, pickups).
+        if (exactShape) return RunExactShape(outDir, slug, entrance, nodes, edges, start, points);
         var mapStats = WriteMap(Path.Combine(outDir, slug + ".wad"), nodes[start], points, nodes, edges);
         Prof.Mark("write-map");
         File.WriteAllText(Path.Combine(outDir, slug + ".points.txt"), points);
@@ -1194,7 +1195,7 @@ static partial class Program
             // The span whose floor is the highest one still at or below the marker (plus a step), with room to stand.
             Span span = spans.Where(s => s.F <= e.Z + StepHeight && s.C - s.F >= ActorHeight).OrderByDescending(s => s.F).FirstOrDefault();
             if (span == null) { enemiesSkipped++; continue; }
-            map.Append(EnemyRoster.MarkerThing(e, span.F - spans[0].F));
+            map.Append(EnemyRoster.MarkerThing(e, ThingFloor(e.X, e.Y, span.F, spans[0].F)));
             placed++;
         }
         Console.WriteLine($"enemies: {placed} encounter markers, {enemiesSkipped} skipped (no floor under the marker), of {enemyPlacements.Count} placements");
@@ -1205,7 +1206,7 @@ static partial class Program
             var spans = i >= 0 && j >= 0 && i < width && j < height ? grid[Index(i, j)] : null;
             Span span = spans?.Where(s => s.F <= t.Z + StepHeight && s.C - s.F >= ActorHeight).OrderByDescending(s => s.F).FirstOrDefault();
             if (span == null) continue;
-            map.Append(EnemyRoster.TreasureThing(t, span.F - spans[0].F));
+            map.Append(EnemyRoster.TreasureThing(t, ThingFloor(t.X, t.Y, span.F, spans[0].F)));
             treasure++;
         }
         Console.WriteLine($"treasure: {treasure} treasure markers of {treasurePlacements.Count}");

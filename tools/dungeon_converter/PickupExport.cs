@@ -323,8 +323,8 @@ static partial class Program
                 ulong roll = PickupMix(seed, 2000 + spots.Count);
                 int type = PickupType(roll);
                 var swap = ArmorySwapItem(roll, type); // maploot 02: an armory's gun or mod pack in place of health or ammo
-                if (swap.type != 0) { map.Append(LootThing(x, y, span.F - spans[0].F, swap.type, swap.arg)); CountLoot(swap.type, swap.arg); armorySwaps++; }
-                else map.Append(LootThing(x, y, span.F - spans[0].F, type, 0));
+                if (swap.type != 0) { map.Append(LootThing(x, y, ThingFloor(x, y, span.F, spans[0].F), swap.type, swap.arg)); CountLoot(swap.type, swap.arg); armorySwaps++; }
+                else map.Append(LootThing(x, y, ThingFloor(x, y, span.F, spans[0].F), type, 0));
                 spots.Add((x, y, n.F));
                 if (swap.type == 0) types[type] = types.GetValueOrDefault(type) + 1;
                 placed++;

@@ -215,7 +215,32 @@ static partial class Program
     // Line set: collinear pieces within 0.15 unit share one exact line.
     sealed class XLine { public double Ux, Uy, Off; public List<(double a, double b)> Spans = new(); }
 
-    static int RunExactShape(string outDir, string slug, V3 start)
+    // Gameplay zones that split sectors on an exact map: the door whose box holds a point (its sight blocker), and the
+    // water line of the block it is in (the grid's AssignWater and ApplyDoors, asked of a point instead of a cell).
+    static (int door, int water) XZone(double x, double y)
+    {
+        int door = -1;
+        foreach (var d in doors) if (x > d.MinX && x < d.MaxX && y > d.MinY && y < d.MaxY) { door = d.Id; break; }
+        int block = xAnyWater ? BlockAt((int)Math.Floor(x), (int)Math.Floor(y)) : -1;
+        return (door, block >= 0 && blockWater[block] is int line ? line : NoWater);
+    }
+    static bool xAnyWater;
+
+    // A thing's height above its sector floor (UDMF "height"). The grid's answer, or on an exact map the walkable layer
+    // nearest the grid floor, measured from the exact layout's lowest floor there.
+    static int ThingFloor(double x, double y, int spanF, int baseF)
+    {
+        if (!exactShape || xPlanes.Count == 0) return spanF - baseF;
+        int sig = XSig(x, y);
+        if (sig == 0) return spanF - baseF;
+        List<XInterval> layers;
+        lock (xSigLock) layers = xSigLayers[sig];
+        double floor0 = xPlanes[layers[0].FP].Z(x, y);
+        double best = layers.Select(v => xPlanes[v.FP].Z(x, y)).OrderBy(z => Math.Abs(z - spanF)).First();
+        return Math.Max(0, (int)Math.Round(best - floor0));
+    }
+
+    static int RunExactShape(string outDir, string slug, V3 start, List<Node> gridNodes, List<(int a, int b, bool door)> gridEdges, int gridStart, string points)
     {
         var sw = Stopwatch.StartNew();
         var times = new List<(string, double)>();
@@ -262,6 +287,13 @@ static partial class Program
         }
         foreach (var e in xEdges) { Add(e.x0, e.y0, e.x1, e.y1); candEdges++; }
         foreach (var w in xWalls) { Add(w.X0, w.Y0, w.X1, w.Y1); candWalls++; }
+        // Zone outlines: door boxes and the edges of flooded blocks, so faces split where a door or water starts.
+        void Box(double x0, double y0, double x1, double y1) { Add(x0, y0, x1, y0); Add(x1, y0, x1, y1); Add(x1, y1, x0, y1); Add(x0, y1, x0, y0); }
+        foreach (var d in doors) Box(d.MinX, d.MinY, d.MaxX, d.MaxY);
+        xAnyWater = blockWater.Any(w => w.HasValue);
+        double blockSide = BlockSide * PlayerScale.DoomUnitsPerDaggerfallUnit;
+        for (int b = 0; b < blockRects.Count && b < blockWater.Count; b++)
+            if (blockWater[b].HasValue) Box(blockRects[b].x, blockRects[b].y, blockRects[b].x + blockSide, blockRects[b].y + blockSide);
         // Crossings and walkable-height lines, for each pair of non-vertical faces over the same ground.
         double crouch = XCrouch;
         foreach (var ((bi, bj), list) in xBuckets)
@@ -311,7 +343,7 @@ static partial class Program
                 double dx = px[b] - px[a], dy = py[b] - py[a], l = Math.Sqrt(dx * dx + dy * dy);
                 double mx = (px[a] + px[b]) / 2, my = (py[a] + py[b]) / 2, e = Math.Min(0.25, l / 4), nx = -dy / l * e, ny = dx / l * e;
                 int s1 = XSig(mx + nx, my + ny), s2 = XSig(mx - nx, my - ny);
-                if (s1 != s2) local.Add((a, b, false));
+                if (s1 != s2 || (s1 != 0 && XZone(mx + nx, my + ny) != XZone(mx - nx, my - ny))) local.Add((a, b, false));
                 else if (XBlockingWall(mx, my, s1, allLayers: true)) local.Add((a, b, true));
             }
         }
@@ -364,6 +396,7 @@ static partial class Program
         int Next(int h) { int twin = h ^ 1; var fan = outgoing[hTo[h]]; return fan[(posInFan[twin] - 1 + fan.Count) % fan.Count]; }
         var faceOf = new int[hFrom.Count]; Array.Fill(faceOf, -1);
         var faceSig = new List<int>();
+        var faceZone = new List<(int door, int water)>();
         var faceLoops = new List<List<int>>();
         int mixedFaces = 0, faceCount = 0;
         for (int h0 = 0; h0 < hFrom.Count; h0++)
@@ -374,6 +407,7 @@ static partial class Program
             faceLoops.Add(loop);
             // Majority of samples just inside the face, left of its longest edges.
             var votes = new Dictionary<int, int>();
+            var zoneVotes = new Dictionary<(int, int), int>();
             // The weld can move a line up to 1 unit, so samples 0.3 inside an edge can fall across the true boundary.
             // Prefer samples at least 1.2 units from every edge of the loop; use the shallow ones only for slim faces.
             double EdgeDist(double x, double y)
@@ -396,6 +430,7 @@ static partial class Program
                     double x = px[a] + dx * f - dy / l * 1.5, y = py[a] + dy * f + dx / l * 1.5;
                     if (EdgeDist(x, y) < 1.2) continue;
                     int s = XSig(x, y); votes[s] = votes.GetValueOrDefault(s) + 1;
+                    var z = XZone(x, y); zoneVotes[z] = zoneVotes.GetValueOrDefault(z) + 1;
                 }
             }
             if (votes.Count == 0)
@@ -404,10 +439,12 @@ static partial class Program
                 int a = hFrom[h], b = hTo[h]; double dx = px[b] - px[a], dy = py[b] - py[a], l = Math.Sqrt(dx * dx + dy * dy);
                 double e = Math.Min(0.3, l / 4), x = (px[a] + px[b]) / 2 - dy / l * e, y = (py[a] + py[b]) / 2 + dx / l * e;
                 int s = XSig(x, y); votes[s] = votes.GetValueOrDefault(s) + 1;
+                var z = XZone(x, y); zoneVotes[z] = zoneVotes.GetValueOrDefault(z) + 1;
             }
             var best = votes.OrderByDescending(v => v.Value).ThenBy(v => v.Key).First();
             if (votes.Count > 1) mixedFaces++;
             faceSig.Add(best.Key); faceCount++;
+            faceZone.Add(zoneVotes.OrderByDescending(v => v.Value).ThenBy(v => v.Key).First().Key);
         }
         // Hollow solids: air inside a closed solid piece. Layers of neighbouring faces that overlap and are not split by a
         // wall face are joined into regions; a region whose outline is almost all wall faces turned away from it (and none
@@ -510,14 +547,15 @@ static partial class Program
         var faceParent = Enumerable.Range(0, faceSig.Count).ToArray();
         int FindFace(int f) { while (faceParent[f] != f) f = faceParent[f] = faceParent[faceParent[f]]; return f; }
         for (int h = 0; h < hFrom.Count; h += 2)
-            if (faceSig[faceOf[h]] != 0 && faceSig[faceOf[h]] == faceSig[faceOf[h + 1]]) faceParent[FindFace(faceOf[h])] = FindFace(faceOf[h + 1]);
+            if (faceSig[faceOf[h]] != 0 && faceSig[faceOf[h]] == faceSig[faceOf[h + 1]] && faceZone[faceOf[h]] == faceZone[faceOf[h + 1]]) faceParent[FindFace(faceOf[h])] = FindFace(faceOf[h + 1]);
         var rootSector = new Dictionary<int, int>();
         var sectorSigs = new List<int>();
+        var sectorZones = new List<(int door, int water)>();
         int SectorOf(int face)
         {
             if (faceSig[face] == 0) return -1;
             int r = FindFace(face);
-            if (!rootSector.TryGetValue(r, out int s)) { rootSector[r] = s = sectorSigs.Count; sectorSigs.Add(faceSig[face]); }
+            if (!rootSector.TryGetValue(r, out int s)) { rootSector[r] = s = sectorSigs.Count; sectorSigs.Add(faceSig[face]); sectorZones.Add(faceZone[face]); }
             return s;
         }
         var outLines = new List<(int a, int b, int front, int back, bool block)>();
@@ -534,7 +572,7 @@ static partial class Program
         int beforeMerge = outLines.Count;
         outLines = XMergeCollinear(outLines, px, py);
         string wadPath = Path.Combine(outDir, slug + ".wad");
-        var (ctrlCount, lineCount, vertexCount) = XWriteMap(wadPath, outLines, sectorSigs, px, py, start);
+        var (ctrlCount, lineCount, vertexCount) = XWriteMap(wadPath, outLines, sectorSigs, sectorZones, px, py, start, gridNodes, gridEdges, gridStart, points);
         Mark("write-map");
 
         double total = times.Sum(t => t.Item2);
@@ -669,6 +707,16 @@ static partial class Program
         return list.Where((_, i) => alive[i]).ToList();
     }
 
+    // DFPOINTS with its start line ("S node x y floor") moved to where the exact map puts the player. Kept apart from
+    // the grid's start search so the start-stuck fix can replace it in one place.
+    static string XStartLine(string points, V3 start, double standZ)
+    {
+        if (string.IsNullOrEmpty(points) || !points.StartsWith("S ")) return points ?? "";
+        int eol = points.IndexOf('\n');
+        var f = points.Substring(0, eol).Split(' ');
+        return FormattableString.Invariant($"S {f[1]} {(int)Math.Round(start.X)} {(int)Math.Round(start.Y)} {(int)Math.Round(standZ)}") + points.Substring(eol);
+    }
+
     static string XPlaneText(int plane, bool ceiling)
     {
         var p = xPlanes[plane];
@@ -680,7 +728,8 @@ static partial class Program
     }
 
     static (int controls, int lines, int vertices) XWriteMap(string path, List<(int a, int b, int front, int back, bool block)> lines,
-        List<int> sectorSigs, List<double> px, List<double> py, V3 start)
+        List<int> sectorSigs, List<(int door, int water)> sectorZones, List<double> px, List<double> py, V3 start,
+        List<Node> gridNodes, List<(int a, int b, bool door)> gridEdges, int gridStart, string points)
     {
         string F(double v) => v.ToString("0.0###", CultureInfo.InvariantCulture);
         var vid = new Dictionary<int, int>();
@@ -690,7 +739,7 @@ static partial class Program
         int VX(double x, double y) { int id = vid.Count + extraV.Count; extraV.Add((x, y)); return id; }
         var lineText = new StringBuilder(); var sideText = new StringBuilder(); var sectorText = new StringBuilder();
         int sides = 0, lineCount = 0;
-        int Side(int sector, bool twoSided) { sideText.Append(twoSided ? $"sidedef {{ sector = {sector}; texturetop = \"STONE2\"; texturebottom = \"STONE2\"; }}\n" : $"sidedef {{ sector = {sector}; texturemiddle = \"STONE2\"; }}\n"); return sides++; }
+        int Side(int sector, bool twoSided, string middle = "STONE2") { sideText.Append(twoSided ? $"sidedef {{ sector = {sector}; texturetop = \"STONE2\"; texturebottom = \"STONE2\"; }}\n" : $"sidedef {{ sector = {sector}; texturemiddle = \"{middle}\"; }}\n"); return sides++; }
         foreach (var l in lines)
         {
             int v1 = V(l.a), v2 = V(l.b), sf = Side(l.front, l.back >= 0);
@@ -704,15 +753,23 @@ static partial class Program
         // 3D floors: one solid slab per distinct pair (lower layer's ceiling plane, upper layer's floor plane), shared by
         // every sector that has it through its tag list (UDMF id plus moreids).
         var slabTag = new Dictionary<(int, int), int>();
-        int sectors = 0;
-        foreach (int sig in sectorSigs)
+        var zoneTag = new Dictionary<(int sig, (int door, int water) zone), int>(); // door sight blockers and water volumes
+        int sectors = 0, nextTag = 1;
+        for (int si = 0; si < sectorSigs.Count; si++)
         {
+            int sig = sectorSigs[si];
             var layers = xSigLayers[sig];
             var tags = new List<int>();
             for (int k = 0; k + 1 < layers.Count; k++)
             {
                 var key = (layers[k].CP, layers[k + 1].FP);
-                if (!slabTag.TryGetValue(key, out int tag)) slabTag[key] = tag = slabTag.Count + 1;
+                if (!slabTag.TryGetValue(key, out int tag)) slabTag[key] = tag = nextTag++;
+                tags.Add(tag);
+            }
+            var zone = sectorZones[si];
+            if (zone.door >= 0 || zone.water != NoWater)
+            {
+                if (!zoneTag.TryGetValue((sig, zone), out int tag)) zoneTag[(sig, zone)] = tag = nextTag++;
                 tags.Add(tag);
             }
             string ids = tags.Count == 0 ? "" : $" id = {tags[0]};" + (tags.Count > 1 ? $" moreids = \"{string.Join(" ", tags.Skip(1))}\";" : "");
@@ -734,6 +791,53 @@ static partial class Program
             controls++;
             cx += 16; if (cx > maxX) { cx = minX; cy -= 16; }
         }
+        // Closed doors block sight only (type 3 non-solid + 16 not see-through, as WriteMap); collision is the door object.
+        // Water is one swimmable volume per flooded layer.
+        void Control(string floor, string ceiling, string planes, int targetTag, int id, int type, int alpha, int flags, string middle, string floorTex, string ceilTex)
+        {
+            int cs = sectors++;
+            sectorText.Append($"sector {{ heightfloor = {floor}; heightceiling = {ceiling}; texturefloor = \"{floorTex}\"; textureceiling = \"{ceilTex}\"; lightlevel = 176;{(id > 0 ? $" id = {id};" : "")}{planes} }}\n");
+            int[] v = { VX(cx, cy), VX(cx, cy + 8), VX(cx + 8, cy + 8), VX(cx + 8, cy) };
+            for (int e = 0; e < 4; e++)
+            {
+                string special = e == 0 ? $" special = 160; arg0 = {targetTag}; arg1 = {type}; arg2 = {flags}; arg3 = {alpha};" : "";
+                lineText.Append($"linedef {{ v1 = {v[e]}; v2 = {v[(e + 1) % 4]}; sidefront = {Side(cs, false, middle)}; blocking = true;{special} }}\n");
+                lineCount++;
+            }
+            controls++;
+            cx += 16; if (cx > maxX) { cx = minX; cy -= 16; }
+        }
+        int doorControlBase = nextTag + 1000;
+        foreach (var d in doors) d.Control = doorControlBase + d.Id;
+        var usedDoors = new SortedSet<int>();
+        foreach (var ((sig, zone), tag) in zoneTag)
+        {
+            var layers = xSigLayers[sig];
+            if (zone.door >= 0)
+            {
+                var d = doors[zone.door];
+                double dcx = (d.MinX + d.MaxX) / 2, dcy = (d.MinY + d.MaxY) / 2;
+                foreach (var v in layers)
+                {
+                    double lo = xPlanes[v.FP].Z(dcx, dcy), hi = xPlanes[v.CP].Z(dcx, dcy);
+                    if (Math.Min(hi, d.MaxZ) - Math.Max(lo, d.MinZ) <= 16) continue;
+                    double top = Math.Min(hi, d.MaxZ);
+                    d.Height = (int)Math.Round(top - lo);
+                    Control(F(lo), F(top), "", tag, d.Control, 19, 0, 0, "STONE2", "FLOOR0_1", "CEIL3_5");
+                    usedDoors.Add(d.Id);
+                }
+            }
+            if (zone.water != NoWater)
+                foreach (var v in layers)
+                {
+                    var fp = xPlanes[v.FP]; var cp = xPlanes[v.CP];
+                    if (fp.Flat && fp.H >= zone.water) continue;
+                    bool toCeiling = cp.Flat && cp.H <= zone.water;
+                    Control(Height(v.FP), toCeiling ? Height(v.CP) : zone.water.ToString(CultureInfo.InvariantCulture),
+                        XPlaneText(v.FP, false) + (toCeiling ? XPlaneText(v.CP, true) : ""), tag, 0, WaterFloorType, WaterAlpha, WaterFloorFlags,
+                        "-", "-", toCeiling ? "-" : WaterTexture);
+                }
+        }
         foreach (var (x, y) in extraV) vtext.Append($"vertex {{ x = {F(x)}; y = {F(y)}; }}\n");
         // Player start: on the layer under the entrance marker.
         var col = XWalkable(XColumn(start.X, start.Y));
@@ -741,7 +845,15 @@ static partial class Program
         foreach (var c in col) if (c.Lo <= start.Z + XStep) standZ = c.Lo;
         var map = new StringBuilder("namespace = \"zdoom\";\n").Append(vtext).Append(lineText).Append(sideText).Append(sectorText);
         map.Append($"thing {{ x = {F(start.X)}; y = {F(start.Y)}; height = {F(standZ - baseZ)}; angle = 0; type = 1; skill1 = true; skill2 = true; skill3 = true; skill4 = true; skill5 = true; single = true; }}\n");
-        WriteWad(path, map.ToString(), "", OutputMapName);
+        if (gridNodes != null)
+        {
+            AppendEnemies(map);
+            AppendPickups(map, gridNodes, gridEdges, gridStart);
+        }
+        var doorList = new StringBuilder();
+        foreach (var id in usedDoors) doorList.Append($"D {doors[id].Control} {doors[id].Height} {doors[id].Block}\n");
+        foreach (var d in doors) doorList.Append($"DC {d.Id} {d.Control}\n"); // door order matches DFDOORS
+        WriteWad(path, map.ToString(), XStartLine(points, start, standZ) + doorList, OutputMapName);
         return (controls, lineCount, vid.Count + extraV.Count);
     }
 }
