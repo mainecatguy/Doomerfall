@@ -81,11 +81,21 @@ static partial class Program
             else if (dFree && blockedSmall) { missing++; found.Add(("missing geometry", x, y, f, FormattableString.Invariant($"Doom floor {d.floor:F1} ceiling {d.ceil:F1}"))); }
             else if (dFree == blockedSmall) unclear++;
         }
+        // Missing geometry where only sloped faces touch the capsule: UZDoom reads a sloped floor's height where its box
+        // crosses the sector line, not at the box's edge, so a box may overlap a steep slope that Daggerfall's capsule
+        // touches. That is Doom's slope rule (work/backlog/exact-collision-gameplay-effects.md), not a missing face.
+        IndexTris(tris.Where(t => { var nn = Cross(Sub(t.B, t.A), Sub(t.C, t.A)); double l = Math.Sqrt(Dot(nn, nn)); return l > 1e-9 && Math.Abs(nn.Z / l) < 1e-3; }).ToList());
+        int slope = 0;
+        for (int k = 0; k < found.Count; k++)
+            if (found[k].kind == "missing geometry" && !DfBlocked(found[k].x, found[k].y, found[k].f, small))
+            { found[k] = ("slope overlap", found[k].x, found[k].y, found[k].f, found[k].why); slope++; }
+        missing -= slope;
         var report = new StringBuilder();
         report.AppendLine($"exact parity: {samples.Count} sample points (pitch {exactParityPitch}), {unanswered} without a Doom answer");
         report.AppendLine($"  Daggerfall free {dfFree}, Doom free {doomFree}, shape-ambiguous (near a wall, round vs square body) {unclear}");
         report.AppendLine($"  invisible walls (blocked in Doom, free in Daggerfall): {wall}");
         report.AppendLine($"  missing geometry (free in Doom, blocked in Daggerfall): {missing}");
+        report.AppendLine($"  slope overlap (free in Doom, only a sloped face touches Daggerfall's body; Doom's slope rule): {slope}");
         report.AppendLine($"  missing floor (Doom floor more than a step below Daggerfall's): {noFloor}");
         foreach (var g in found.GroupBy(m => m.kind))
         {

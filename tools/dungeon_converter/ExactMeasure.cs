@@ -26,6 +26,19 @@ static partial class Program
             foreach (var v in XColumn(at[0], at[1])) Console.WriteLine(FormattableString.Invariant($"air {v.Lo:F1} .. {v.Hi:F1} (height {v.Hi - v.Lo:F1}){(v.Hi - v.Lo < XCrouch ? " too low" : "")}"));
             return 0;
         }
+        if (wad.StartsWith("tris:")) // diagnostic: model triangles near x,y with any part between z0 and z1, within r in plan
+        {
+            var q = wad.Substring(5).Split(',').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+            foreach (var t in tris)
+            {
+                var ps = new[] { t.A, t.B, t.C };
+                if (ps.Max(p => p.Z) < q[2] || ps.Min(p => p.Z) > q[3]) continue;
+                if (ps.Min(p => p.X) > q[0] + q[4] || ps.Max(p => p.X) < q[0] - q[4] || ps.Min(p => p.Y) > q[1] + q[4] || ps.Max(p => p.Y) < q[1] - q[4]) continue;
+                var n = Cross(Sub(t.B, t.A), Sub(t.C, t.A)); double l = Math.Sqrt(Dot(n, n));
+                Console.WriteLine(FormattableString.Invariant($"model {t.Model} inst {t.Instance} n {n.X / l:F3},{n.Y / l:F3},{n.Z / l:F3} pts {string.Join(" ", ps.Select(p => $"({p.X:F1},{p.Y:F1},{p.Z:F1})"))}"));
+            }
+            return 0;
+        }
         if (wad == "models") // diagnostic: every model instance, its id, centre, size and how many faces are near-vertical
         {
             foreach (var g in tris.GroupBy(t => t.Instance))

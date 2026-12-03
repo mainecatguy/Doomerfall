@@ -187,9 +187,14 @@ static partial class Program
     }
 
     // A wall face standing inside open air at (x, y): blocks the body unless it is low enough to step over.
-    static bool XBlockingWall(double x, double y, int sig)
+    // allLayers: true only if every stacked layer at (x, y) is blocked. A Doom blocking flag blocks at every height, so a
+    // wall inside open air on one level would otherwise be an invisible wall on the levels above and below it.
+    static bool XBlockingWall(double x, double y, int sig, bool allLayers = false)
     {
         if (sig == 0 || !xWallBuckets.TryGetValue(((int)Math.Floor(x / XBucket), (int)Math.Floor(y / XBucket)), out var list)) return false;
+        List<XInterval> layers;
+        lock (xSigLock) layers = xSigLayers[sig];
+        var hit = new bool[layers.Count];
         foreach (var w in list)
         {
             double dx = w.X1 - w.X0, dy = w.Y1 - w.Y0, l2 = dx * dx + dy * dy;
@@ -197,15 +202,14 @@ static partial class Program
             if (t < 0 || t > 1) continue;
             double ex = w.X0 + t * dx - x, ey = w.Y0 + t * dy - y;
             if (ex * ex + ey * ey > 0.3 * 0.3) continue;
-            List<XInterval> layers;
-            lock (xSigLock) layers = xSigLayers[sig];
-            foreach (var v in layers)
+            for (int k = 0; k < layers.Count; k++)
             {
+                var v = layers[k];
                 double lo = xPlanes[v.FP].Z(x, y), hi = xPlanes[v.CP].Z(x, y);
-                if (Math.Min(hi, w.ZHi) - Math.Max(lo + XStep, w.ZLo) > 0) return true;
+                if (Math.Min(hi, w.ZHi) - Math.Max(lo + XStep, w.ZLo) > 0) { if (!allLayers) return true; hit[k] = true; }
             }
         }
-        return false;
+        return allLayers && hit.All(b => b);
     }
 
     // Line set: collinear pieces within 0.15 unit share one exact line.
@@ -308,7 +312,7 @@ static partial class Program
                 double mx = (px[a] + px[b]) / 2, my = (py[a] + py[b]) / 2, e = Math.Min(0.25, l / 4), nx = -dy / l * e, ny = dx / l * e;
                 int s1 = XSig(mx + nx, my + ny), s2 = XSig(mx - nx, my - ny);
                 if (s1 != s2) local.Add((a, b, false));
-                else if (XBlockingWall(mx, my, s1)) local.Add((a, b, true));
+                else if (XBlockingWall(mx, my, s1, allLayers: true)) local.Add((a, b, true));
             }
         }
         Mark("classify");
