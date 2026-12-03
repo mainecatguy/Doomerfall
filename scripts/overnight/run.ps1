@@ -25,7 +25,7 @@ param(
     # Soft limit: once the agent has spent this much, the agent gets one wrap-up round with the rest of MaxUsd.
     # If MaxUsd is below SoftUsd + 0.5, the soft limit falls back to two thirds of MaxUsd so it stays below the cap.
     [double]$SoftUsd = 10,
-    [double]$VerifierMaxUsd = 2,
+    [double]$VerifierMaxUsd = 1,
     [int]$RetryMinutes = 15,
     [int]$MaxFailures = 12,
     [string]$RunDir,
