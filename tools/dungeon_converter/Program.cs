@@ -145,8 +145,11 @@ static partial class Program
         DumpLine("walls");
         Prof.Mark("walls-posts");
         relaxedStairs = RelaxStairs();
+        Prof.Mark("stairs");
         gapCells = CloseGaps();
+        Prof.Mark("gaps");
         if (!args.Contains("--no-ceiling-relief")) RelieveCeilings();
+        Prof.Mark("ceilings");
         int lidCells = OpenLidRims();
         Prof.Mark("stairs-gaps-ceilings-lids");
         if (lidFootprints.Count > 0) Console.WriteLine($"coffin rims: {lidCells} cells regained the air above the rim, {lidFootprints.Count} lids");
@@ -155,6 +158,7 @@ static partial class Program
         if (!gridCollision) AssignPlanes();
         Prof.Mark("assign-planes");
         AssignWater();
+        Prof.Mark("water");
         if (!gridCollision && smoothDungeon) AbsorbSlivers();
         Prof.Mark("water-slivers");
         if (args.Contains("--door-dump"))
@@ -1032,6 +1036,7 @@ static partial class Program
             sectorText.Append($"sector {{ heightfloor = {spans[0].F}; heightceiling = {spans[^1].C}; texturefloor = \"FLOOR0_1\"; textureceiling = \"{(SkyCeiling == spans[^1].C ? "F_SKY1" : "CEIL3_5")}\"; lightlevel = 176;{(sectorTag[s] > 0 ? $" id = {sectorTag[s]};" : "")}{PlaneText(spans[0].FP, false)}{PlaneText(spans[^1].CP, true)} }}\n");
         }
 
+        Prof.Mark("write-map-sectors");
         int doorControlBase = nextTag + 1000;
         foreach (var d in doors) d.Control = doorControlBase + d.Id;
         int Side(int sector, bool twoSided, string middle = "STONE2")
@@ -1107,7 +1112,9 @@ static partial class Program
                     emitted.Add((ax, ay, bx, by, chain.Heights));
                 }
         }
+        Prof.Mark("write-map-boundaries");
         MeasureFit(emitted);
+        Prof.Mark("write-map-measure-fit");
 
         // Control sectors for solid slabs between stacked rooms, and for closed doors.
         int controls = 0, controlX = minX, controlY = minY - 64;
@@ -1159,8 +1166,10 @@ static partial class Program
         map.Append(lineText).Append(sideText).Append(sectorText);
         map.Append($"thing {{ x = {minX + start.I * cell}.0; y = {minX * 0 + minY + start.J * cell}.0; height = {start.F - BaseFloor(start)}.0; angle = 0; type = 1; skill1 = true; skill2 = true; skill3 = true; skill4 = true; skill5 = true; single = true; }}\n");
 
+        Prof.Mark("write-map-controls-text");
         AppendEnemies(map);
         if (pickupNodes != null) AppendPickups(map, pickupNodes, pickupEdges, start.Id);
+        Prof.Mark("write-map-markers-pickups");
         var doorList = new StringBuilder();
         foreach (var id in usedDoors) doorList.Append($"D {doors[id].Control} {doors[id].Height} {doors[id].Block}\n");
         foreach (var d in doors) doorList.Append($"DC {d.Id} {d.Control}\n"); // door order matches DFDOORS

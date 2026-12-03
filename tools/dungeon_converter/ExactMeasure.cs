@@ -20,6 +20,12 @@ static partial class Program
     static int RunExactMeasure(string wad, V3 start)
     {
         XLoadFaces();
+        if (wad.StartsWith("column:")) // diagnostic: the model's air layers at x,y
+        {
+            var at = wad.Substring(7).Split(',').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+            foreach (var v in XColumn(at[0], at[1])) Console.WriteLine(FormattableString.Invariant($"air {v.Lo:F1} .. {v.Hi:F1} (height {v.Hi - v.Lo:F1}){(v.Hi - v.Lo < XCrouch ? " too low" : "")}"));
+            return 0;
+        }
         string text = ReadTextmap(wad);
         var vx = new List<(double x, double y)>(); var sides = new List<int>(); var secs = new List<MSector>(); var rawLines = new List<Dictionary<string, string>>();
         foreach (Match m in Regex.Matches(text, @"(vertex|linedef|sidedef|sector)\s*\{([^}]*)\}"))

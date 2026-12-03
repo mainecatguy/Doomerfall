@@ -37,11 +37,20 @@ def main():
             if KEEP.match(line):
                 print("    " + line)
         if os.path.exists(prof):
-            stages = [ln.split() for ln in open(prof)]
-            geo = sum(float(s[2]) for s in stages if s[1] in ("build-grid", "walls-posts", "stairs-gaps-ceilings-lids", "doors",
-                                                              "assign-planes", "water-slivers", "write-map"))
-            load = sum(float(s[2]) for s in stages if s[1] == "load-geometry")
-            print(f"    grid stages ms: load {load:.0f}, collision geometry (build-grid..write-map, no route/start) {geo:.0f}")
+            stages = [(ln.split()[1], float(ln.split()[2])) for ln in open(prof)]
+            st = dict(stages)
+            print("    grid stages ms: " + ", ".join(f"{n} {v:.0f}" for n, v in stages))
+            # Work the exact path also does (or has a counterpart for): read the faces, walls, gap mending, planes,
+            # slivers, sectors, boundary lines, slab and other control text, the WAD write. With the finer marks,
+            # "stairs-gaps-ceilings-lids" times only the lid rims and "water-slivers" only the slivers.
+            like = ["build-grid", "walls-posts", "gaps", "assign-planes", "water-slivers", "write-map-sectors",
+                    "write-map-boundaries", "write-map-controls-text", "write-map"]
+            omitted = ["stairs", "ceilings", "stairs-gaps-ceilings-lids", "doors", "water", "write-map-measure-fit",
+                       "write-map-markers-pickups", "route-nodes", "find-start-points"]
+            print("    grid like-for-like collision ms: %.0f (%s); omitted by exact ms: %.0f (%s); load %.0f" % (
+                sum(st.get(n, 0) for n in like), " + ".join("%s %.0f" % (n, st.get(n, 0)) for n in like),
+                sum(st.get(n, 0) for n in omitted), ", ".join("%s %.0f" % (n, st.get(n, 0)) for n in omitted),
+                st.get("load-geometry", 0)))
         took, res = run(["dotnet", dll, name, "--out", os.path.join(out, "exact"), "--exact-shape"])
         print(f"  exact: exit {res.returncode}, wall {took:.2f} s")
         for line in res.stdout.splitlines():
