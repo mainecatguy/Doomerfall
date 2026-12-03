@@ -132,6 +132,7 @@ static partial class Program
         currentMapId = location.MapTableData.MapId;
         V3 entrance = entranceMarker = LoadGeometry(arena2, location);
         Prof.Mark("load-geometry");
+        overlapFloors = true; // dungeons only: building interiors and exteriors share BuildGrid and keep their collision
         BuildGrid();
         Prof.Mark("build-grid");
         DumpLine("grid");
@@ -471,18 +472,37 @@ static partial class Program
             grid[c] = new List<Span>();
             if (hits[c] == null) continue;
             double? floor = null;
-            foreach (var hit in hits[c].OrderBy(h => h.z))
+            bool raised = false; // the current floor already came from such a face: never chain up a stack of them
+            var column = hits[c].OrderBy(h => h.z).ToList();
+            for (int k = 0; k < column.Count; k++)
             {
-                if (hit.up) floor = hit.z;
+                var hit = column[k];
+                if (hit.up) { floor = hit.z; raised = false; }
+                // A down face just above the open floor is no ceiling: no one fits under it. Where two models overlap (one
+                // room's ceiling a few units above the next room's floor), it is the room above standing on that face, so
+                // the room keeps its floor instead of turning solid up to its ceiling (badmesh, work/notes/20261201-232214.md).
+                // Daggerfall collides with both sides of a face, so its body stands on that face when the next face above
+                // leaves room for the whole body (as Fidelity.cs's legal positions). Only a tight overlap counts, once.
+                else if (overlapFloors && floor != null && !raised && hit.z - floor.Value >= OverlapMin && hit.z - floor.Value <= OverlapGap && k + 1 < column.Count && !column[k + 1].up
+                    && column[k + 1].z - hit.z >= PlayerScale.Height && column[k + 1].z - hit.z <= OverlapRoomMax) { floor = hit.z; raised = true; reversedFloors++; }
                 else if (floor != null)
                 {
                     int f = Quant(floor.Value), top = Quant(hit.z);
                     if (top - f >= MinSpan) grid[c].Add(new Span { F = f, C = top });
                     floor = null;
+                    raised = false;
                 }
             }
         }
+        if (reversedFloors > 0) Console.WriteLine($"down faces just above a floor kept as floors: {reversedFloors}");
     }
+
+    static int reversedFloors;
+    static bool overlapFloors; // set only by dungeon conversion; measured on dungeons only (badmesh notes)
+    // badmesh's overlap is 5.5 units. Wider gaps, and faces at (or within a few units of) the floor's own height (two-sided
+    // panels), made more phantom collision than they removed in the fidelity battery (work/notes/20261201-232214.md).
+    // Spaces taller than OverlapRoomMax over such a face were voids in the rock (about 1,000 units), not rooms.
+    const double OverlapMin = 3, OverlapGap = 8, OverlapRoomMax = 400;
 
     // A wall crossing the line between two cell centers makes the cell behind it solid over the wall's
     // own height range. Lintels and sills therefore shape an opening instead of closing it.
