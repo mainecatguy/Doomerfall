@@ -26,13 +26,33 @@
 #include "stats.h"
 #include "d_player.h"
 
-void DD_MonstersTestEncounters(FLevelLocals *Level, const dfb_encounter_area &a, const char *location, const char *region, const char *type);
+void DD_MonstersTestEncounters(FLevelLocals *Level, const dfb_encounter_area &a, const char *location, const char *region, const char *type,
+	const dfb_monster *quest);
 
 static int FindArg(const char *name)
 {
 	for (int i = 1; i < Args->NumArgs(); i++)
 		if (!stricmp(Args->GetArg(i), name)) return i;
 	return 0;
+}
+
+// Entry zone quest test (tools/encounter_placer/entry_quest_test.py): -ddenctestquest <enemyType> [<x> <y>] adds one
+// living quest foe, as Daggerfall lists it, at the player start (the entry zone's own seed) or at x,y on the floor.
+static bool QuestRow(FLevelLocals *Level, dfb_monster &q)
+{
+	const int at = FindArg("-ddenctestquest");
+	if (!at || at + 1 >= Args->NumArgs()) return false;
+	q = dfb_monster{};
+	q.id = (uint64_t(DFB_MONSTER_TAG) << DFB_MONSTER_TAG_SHIFT) | (uint64_t(0x51E57) << DFB_MONSTER_MEMBER_BITS);
+	q.state = DFB_MONSTER_PLACE;
+	q.enemy_type = atoi(Args->GetArg(at + 1));
+	DVector2 xy = Level->playerstarts[0].pos.XY();
+	if (at + 3 < Args->NumArgs() && Args->GetArg(at + 2)[0] != '-' && Args->GetArg(at + 2)[0] != '+') xy = DVector2(atof(Args->GetArg(at + 2)), atof(Args->GetArg(at + 3)));
+	q.x = float(xy.X);
+	q.y = float(xy.Y);
+	q.z = float(Level->PointInSector(xy)->floorplane.ZatPoint(xy));
+	Printf("DDENCTEST quest foe %016" PRIx64 " enemy type %d at %.1f,%.1f,%.1f\n", q.id, q.enemy_type, q.x, q.y, q.z);
+	return true;
 }
 
 // Card 6 (tools/encounter_placer/civilwar_test.py): -ddtestsave <tic> <name> saves the game at that map time, and
@@ -142,7 +162,9 @@ void DD_EncounterTestTick(FLevelLocals *Level)
 		while (AActor *mo = it.Next())
 			if (mo->ddRecordId || ((mo->flags3 & MF3_ISMONSTER) && !mo->player)) { mo->Destroy(); cleared++; }
 		Printf("DDENCTEST level %d dungeonIndex %d type %s (cleared %d stock leaders)\n", a.area_level, a.dungeon_index, type.GetChars(), cleared);
-		DD_MonstersTestEncounters(Level, a, "Privateer's Hold", "Daggerfall", type.GetChars());
+		dfb_monster quest;
+		const bool hasQuest = QuestRow(Level, quest);
+		DD_MonstersTestEncounters(Level, a, "Privateer's Hold", "Daggerfall", type.GetChars(), hasQuest ? &quest : nullptr);
 		state = 1;
 	}
 	else if (state == 1 && Level->maptime >= 80)

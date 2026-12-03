@@ -188,25 +188,33 @@ extend class DoomerfallEncounterPlanner
 	// does not fit. The rest goes to the nearest placements outside the zone by Move, so the army keeps its size (a Move
 	// buys down to less than the target's cheapest monster; that remainder carries into the next Move). Quest placements
 	// are left alone: a quest's foe is Daggerfall's. Bosses and the titan are not chosen in the zone.
+	// A tiny dungeon with no placement outside the zone keeps the cap: the points stay unbought (a smaller army).
 	private void EntryRoom()
 	{
 		int share = int(data.Value("entry_points_share", 0.30) * 1000 + 0.5);
 		Array<bool> none;
 		int carry = 0;
+		bool nowhere = false;
 		result.entrySpentBefore = SpentNow();
+		// Every zone placement is marked first, so no Move lands in one still waiting for its cap: each keeps
+		// entry_points_share of its own points only.
 		for (int i = 0; i < result.placements.Size(); i++)
 		{
-			let at = req.placements[i];
-			if (!at.entry || at.quest) continue;
+			if (!Capped(i)) continue;
 			let p = result.placements[i];
 			if (i == result.titanPlacement) { result.titanPlacement = -1; result.titan = null; result.titanWhy = "entry zone"; }
 			int b = result.bosses.Find(i);
 			if (b != result.bosses.Size()) result.bosses.Delete(b);
 			p.role = "entry";
 			p.surprise = "";
-			int normal = 0;
-			for (int k = 0; k < p.mooks.Size(); k++) normal += p.mooks[k].cost;
-			p.normal = normal;
+			p.normal = 0;
+			for (int k = 0; k < p.mooks.Size(); k++) p.normal += p.mooks[k].cost;
+		}
+		for (int i = 0; i < result.placements.Size(); i++)
+		{
+			if (!Capped(i)) continue;
+			let p = result.placements[i];
+			int normal = p.normal;
 			int cap = normal * share / 1000, kept = 0;
 			Array<DoomerfallPlannedMook> keep;
 			for (int k = 0; k < p.mooks.Size(); k++)
@@ -218,13 +226,18 @@ extend class DoomerfallEncounterPlanner
 			result.entryPoints += kept;
 			result.entryNormal += normal;
 			carry += normal - kept;
-			if (carry <= 0) continue;
+			if (carry <= 0 || nowhere) continue;
 			int before = SpentNow();
-			Move(result, i, carry, none);
+			// No target: every other placement is the start room or the way in. Not a full map, so not movedDropped.
+			if (Move(result, i, carry, none) < 0) { result.movedDropped -= carry; nowhere = true; continue; }
 			carry -= SpentNow() - before;
 		}
-		result.entryCarry = carry;   // less than the last target's cheapest monster: it stays unspent (leftover)
+		result.entryCarry = carry;   // less than the last target's cheapest monster (or all of it with no target): unspent
 	}
+
+	// In the entry zone and capped by it. Quest placements are left alone (owner, 2026-12-02): never cut, never kept from
+	// being a boss or titan for being by the way in, so a quest foe plans the same wherever it stands.
+	private bool Capped(int i) { return req.placements[i].entry && !req.placements[i].quest; }
 
 	private int SpentNow()
 	{
@@ -353,7 +366,7 @@ extend class DoomerfallEncounterPlanner
 				int best = -1, bestScore = -1;
 				for (int i = 0; i < n; i++)
 				{
-					if (chosen.Find(i) != chosen.Size() || req.placements[i].entry) continue;   // no boss by the way in
+					if (chosen.Find(i) != chosen.Size() || Capped(i)) continue;   // no boss by the way in
 					let at = req.placements[i];
 					int score = int(max(0., at.walk) / maxWalk * 1000);
 					if (at.treasure >= 0) score += int(500 * (1 - min(at.treasure, 1024.) / 1024));
@@ -368,7 +381,7 @@ extend class DoomerfallEncounterPlanner
 		{
 			// No walking distance: random, spread-out placements.
 			int first = r.Next(n);
-			for (int k = 0; k < n && req.placements[first].entry; k++) first = (first + 1) % n;
+			for (int k = 0; k < n && Capped(first); k++) first = (first + 1) % n;
 			chosen.Push(first);
 			while (chosen.Size() < count)
 			{
@@ -376,7 +389,7 @@ extend class DoomerfallEncounterPlanner
 				double bestD = -1;
 				for (int i = 0; i < n; i++)
 				{
-					if (chosen.Find(i) != chosen.Size() || req.placements[i].entry) continue;
+					if (chosen.Find(i) != chosen.Size() || Capped(i)) continue;
 					double d = NearestChosen(chosen, i);
 					if (d > bestD) { bestD = d; best = i; }
 				}
@@ -457,7 +470,7 @@ extend class DoomerfallEncounterPlanner
 		{
 			Array<int> spots;
 			for (int i = 0; i < result.placements.Size(); i++)
-				if (result.placements[i].role == "normal" && !req.placements[i].entry) spots.Push(i);   // no titan by the way in
+				if (result.placements[i].role == "normal" && !Capped(i)) spots.Push(i);   // no titan by the way in
 			if (!spots.Size()) { result.titanWhy = "no non-boss placement"; return; }
 			// Start at a random spot and take the first one some titan fits at.
 			int start = r.Next(spots.Size());
