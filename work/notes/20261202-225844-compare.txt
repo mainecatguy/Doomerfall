@@ -1,18 +1,18 @@
 == Privateer's Hold (privateershold)
-  grid: exit 0, wall 1.28 s
+  grid: exit 0, wall 1.44 s
     sectors: 2644, control sectors: 3239, lines: 20387
     boundary lines: 7431, not axis-aligned: 2168
     boundary to nearest real wall: samples 57182, mean 7.74, median 0.93, p95 24.00, within 1 unit 50.2%, within 3 units 57.3%
     real wall to nearest boundary: samples 46844, mean 1.61, median 0.00, p95 6.23, within 1 unit 63.0%, within 3 units 73.9%
-    grid stages ms: startup 46, find-dungeon 29, load-geometry 49, build-grid 47, walls-posts 40, stairs 31, gaps 20, ceilings 281, stairs-gaps-ceilings-lids 1, doors 0, assign-planes 44, water 1, water-slivers 96, route-nodes 33, find-start-points 11, write-map-sectors 38, write-map-boundaries 141, write-map-measure-fit 88, write-map-controls-text 18, write-map-markers-pickups 66, write-map 8, probes-stats 177
-    grid like-for-like collision ms: 452 (build-grid 47 + walls-posts 40 + gaps 20 + assign-planes 44 + water-slivers 96 + write-map-sectors 38 + write-map-boundaries 141 + write-map-controls-text 18 + write-map 8); omitted by exact ms: 512 (stairs 31, ceilings 281, stairs-gaps-ceilings-lids 1, doors 0, water 1, write-map-measure-fit 88, write-map-markers-pickups 66, route-nodes 33, find-start-points 11); load 49
-  exact: exit 0, wall 0.34 s
+    grid stages ms: startup 62, find-dungeon 39, load-geometry 64, build-grid 61, walls-posts 45, stairs 34, gaps 21, ceilings 298, stairs-gaps-ceilings-lids 1, doors 1, assign-planes 49, water 1, water-slivers 138, route-nodes 48, find-start-points 14, write-map-sectors 39, write-map-boundaries 140, write-map-measure-fit 85, write-map-controls-text 18, write-map-markers-pickups 67, write-map 6, probes-stats 190
+    grid like-for-like collision ms: 519 (build-grid 61 + walls-posts 45 + gaps 21 + assign-planes 49 + water-slivers 138 + write-map-sectors 39 + write-map-boundaries 140 + write-map-controls-text 18 + write-map 6); omitted by exact ms: 549 (stairs 34, ceilings 298, stairs-gaps-ceilings-lids 1, doors 1, water 1, write-map-measure-fit 85, write-map-markers-pickups 67, route-nodes 48, find-start-points 14); load 64
+  exact: exit 0, wall 0.41 s
     exact shape: faces 4139 non-vertical in 1174 planes, 4109 vertical
     candidates: 8243 outline edges, 4109 wall footprints, 674 3D crossings, 738 walkable-height lines -> 2170 lines, 2946 segments
-    split: 12308 pieces; kept 9805 (135 walls inside open air); under 2 units 1363 -> 483 after weld
-    faces: 3258, of which mixed samples 240; signatures 2904
-    map: sectors 3153 + 920 3D-floor control sectors, linedefs 11313 (boundary 7633, merged from 8729), vertices 8216
-    exact time ms: faces 24, candidates 28, split 19, classify 44, weld 9, faces-walk 36, write-map 38; total 197
+    split: 12308 pieces; kept 9805 (135 walls inside open air); under 2 units 1363 -> 492 after weld; largest weld move 0.99 units
+    faces: 3261, of which mixed samples 240; signatures 2904
+    map: sectors 3157 + 922 3D-floor control sectors, linedefs 11333 (boundary 7645, merged from 8740), vertices 8231
+    exact time ms: faces 30, candidates 37, split 20, classify 47, weld 11, faces-walk 33, write-map 55; total 232
   measure grid:
     map: sectors 2644 + 3239 control, linedefs 20387 (7431 outside control sectors), vertices 17718
     heights: 78469 sample points, 132906 model air layers; missing in map 1117 (0.8%), extra map layers 2749
@@ -23,29 +23,29 @@
     wall-like map line to nearest model edge (cap 24): samples 25205, mean 1.69, within 1 unit 70.6%, p95 10.00, max 24.0
     biggest room spot: 482 773 384 (nearest wall 270)
   measure exact:
-    map: sectors 3153 + 920 control, linedefs 11313 (7633 outside control sectors), vertices 8216
+    map: sectors 3157 + 922 control, linedefs 11333 (7645 outside control sectors), vertices 8231
     heights: 77591 sample points, 132906 model air layers; missing in map 50 (0.0%), extra map layers 0
     floor height error: mean 0.00, within 1 unit 100.0%, p95 0.00, max 115.0
     ceiling height error: mean 0.01, within 1 unit 100.0%, p95 0.00, max 559.1
     real wall to nearest map line (cap 24): samples 68602, mean 0.06, within 1 unit 98.4%, p95 0.75, max 6.0
-    map line to nearest model edge (cap 24): samples 60199, mean 0.32, within 1 unit 92.1%, p95 3.64, max 14.1
-    wall-like map line to nearest model edge (cap 24): samples 23454, mean 0.34, within 1 unit 92.3%, p95 4.47, max 14.1
+    map line to nearest model edge (cap 24): samples 60211, mean 0.32, within 1 unit 92.1%, p95 3.64, max 14.1
+    wall-like map line to nearest model edge (cap 24): samples 23455, mean 0.34, within 1 unit 92.3%, p95 4.47, max 14.1
     biggest room spot: 482 773 384 (nearest wall 270)
 == Scourg Barrow (scourgbarrow)
-  grid: exit 0, wall 4.60 s
+  grid: exit 0, wall 5.00 s
     sectors: 20255, control sectors: 12990, lines: 104596
     boundary lines: 52636, not axis-aligned: 15770
     boundary to nearest real wall: samples 305400, mean 12.76, median 14.58, p95 24.00, within 1 unit 33.5%, within 3 units 38.4%
     real wall to nearest boundary: samples 169540, mean 1.38, median 0.00, p95 5.02, within 1 unit 68.3%, within 3 units 77.9%
-    grid stages ms: startup 43, find-dungeon 27, load-geometry 96, build-grid 185, walls-posts 129, stairs 197, gaps 62, ceilings 759, stairs-gaps-ceilings-lids 1, doors 0, assign-planes 159, water 23, water-slivers 426, route-nodes 111, find-start-points 86, write-map-sectors 158, write-map-boundaries 576, write-map-measure-fit 281, write-map-controls-text 103, write-map-markers-pickups 215, write-map 44, probes-stats 897
-    grid like-for-like collision ms: 1840 (build-grid 185 + walls-posts 129 + gaps 62 + assign-planes 159 + water-slivers 426 + write-map-sectors 158 + write-map-boundaries 576 + write-map-controls-text 103 + write-map 44); omitted by exact ms: 1673 (stairs 197, ceilings 759, stairs-gaps-ceilings-lids 1, doors 0, water 23, write-map-measure-fit 281, write-map-markers-pickups 215, route-nodes 111, find-start-points 86); load 96
-  exact: exit 0, wall 0.80 s
+    grid stages ms: startup 45, find-dungeon 34, load-geometry 103, build-grid 206, walls-posts 124, stairs 169, gaps 63, ceilings 926, stairs-gaps-ceilings-lids 1, doors 1, assign-planes 146, water 24, water-slivers 453, route-nodes 143, find-start-points 66, write-map-sectors 128, write-map-boundaries 699, write-map-measure-fit 325, write-map-controls-text 92, write-map-markers-pickups 243, write-map 34, probes-stats 948
+    grid like-for-like collision ms: 1947 (build-grid 206 + walls-posts 124 + gaps 63 + assign-planes 146 + water-slivers 453 + write-map-sectors 128 + write-map-boundaries 699 + write-map-controls-text 92 + write-map 34); omitted by exact ms: 1898 (stairs 169, ceilings 926, stairs-gaps-ceilings-lids 1, doors 1, water 24, write-map-measure-fit 325, write-map-markers-pickups 243, route-nodes 143, find-start-points 66); load 103
+  exact: exit 0, wall 0.86 s
     exact shape: faces 17728 non-vertical in 4889 planes, 12728 vertical
     candidates: 35872 outline edges, 12728 wall footprints, 3997 3D crossings, 3837 walkable-height lines -> 8508 lines, 12140 segments
-    split: 47022 pieces; kept 37867 (241 walls inside open air); under 2 units 3885 -> 1671 after weld
-    faces: 13531, of which mixed samples 692; signatures 11878
-    map: sectors 13158 + 3834 3D-floor control sectors, linedefs 46576 (boundary 31240, merged from 35098), vertices 33426
-    exact time ms: faces 69, candidates 116, split 49, classify 116, weld 22, faces-walk 114, write-map 121; total 607
+    split: 47022 pieces; kept 37867 (241 walls inside open air); under 2 units 3885 -> 1683 after weld; largest weld move 1.00 units
+    faces: 13534, of which mixed samples 700; signatures 11878
+    map: sectors 13161 + 3836 3D-floor control sectors, linedefs 46595 (boundary 31251, merged from 35108), vertices 33442
+    exact time ms: faces 89, candidates 116, split 52, classify 114, weld 23, faces-walk 113, write-map 151; total 659
   measure grid:
     map: sectors 20255 + 12990 control, linedefs 104596 (52636 outside control sectors), vertices 84172
     heights: 377776 sample points, 540680 model air layers; missing in map 3094 (0.6%), extra map layers 11318
@@ -56,29 +56,29 @@
     wall-like map line to nearest model edge (cap 24): samples 130310, mean 2.49, within 1 unit 62.5%, p95 12.13, max 24.0
     biggest room spot: 482 -3867 384 (nearest wall 290)
   measure exact:
-    map: sectors 13158 + 3834 control, linedefs 46576 (31240 outside control sectors), vertices 33426
+    map: sectors 13161 + 3836 control, linedefs 46595 (31251 outside control sectors), vertices 33442
     heights: 372374 sample points, 540680 model air layers; missing in map 390 (0.1%), extra map layers 11
     floor height error: mean 0.00, within 1 unit 100.0%, p95 0.00, max 158.6
     ceiling height error: mean 0.01, within 1 unit 100.0%, p95 0.00, max 469.5
     real wall to nearest map line (cap 24): samples 251333, mean 0.09, within 1 unit 96.0%, p95 0.75, max 24.0
-    map line to nearest model edge (cap 24): samples 278281, mean 0.44, within 1 unit 90.3%, p95 5.14, max 23.9
-    wall-like map line to nearest model edge (cap 24): samples 103386, mean 0.88, within 1 unit 81.3%, p95 5.14, max 23.9
+    map line to nearest model edge (cap 24): samples 278293, mean 0.44, within 1 unit 90.3%, p95 5.14, max 23.9
+    wall-like map line to nearest model edge (cap 24): samples 103387, mean 0.88, within 1 unit 81.3%, p95 5.14, max 23.9
     biggest room spot: 482 -3867 384 (nearest wall 290)
 == #1001 (1001)
-  grid: exit 0, wall 2.92 s
+  grid: exit 0, wall 3.22 s
     sectors: 7586, control sectors: 11842, lines: 67408
     boundary lines: 20040, not axis-aligned: 6631
     boundary to nearest real wall: samples 112355, mean 12.88, median 14.00, p95 24.00, within 1 unit 30.9%, within 3 units 36.3%
     real wall to nearest boundary: samples 113476, mean 1.53, median 0.00, p95 4.50, within 1 unit 63.6%, within 3 units 72.4%
-    grid stages ms: startup 49, find-dungeon 35, load-geometry 67, build-grid 89, walls-posts 90, stairs 46, gaps 31, ceilings 589, stairs-gaps-ceilings-lids 1, doors 1, assign-planes 100, water 1, water-slivers 319, route-nodes 71, find-start-points 22, write-map-sectors 106, write-map-boundaries 324, write-map-measure-fit 204, write-map-controls-text 90, write-map-markers-pickups 190, write-map 22, probes-stats 446
-    grid like-for-like collision ms: 1171 (build-grid 89 + walls-posts 90 + gaps 31 + assign-planes 100 + water-slivers 319 + write-map-sectors 106 + write-map-boundaries 324 + write-map-controls-text 90 + write-map 22); omitted by exact ms: 1125 (stairs 46, ceilings 589, stairs-gaps-ceilings-lids 1, doors 1, water 1, write-map-measure-fit 204, write-map-markers-pickups 190, route-nodes 71, find-start-points 22); load 67
-  exact: exit 0, wall 0.71 s
+    grid stages ms: startup 46, find-dungeon 35, load-geometry 75, build-grid 100, walls-posts 101, stairs 64, gaps 30, ceilings 586, stairs-gaps-ceilings-lids 1, doors 0, assign-planes 107, water 2, water-slivers 308, route-nodes 87, find-start-points 34, write-map-sectors 96, write-map-boundaries 347, write-map-measure-fit 295, write-map-controls-text 68, write-map-markers-pickups 233, write-map 18, probes-stats 566
+    grid like-for-like collision ms: 1175 (build-grid 100 + walls-posts 101 + gaps 30 + assign-planes 107 + water-slivers 308 + write-map-sectors 96 + write-map-boundaries 347 + write-map-controls-text 68 + write-map 18); omitted by exact ms: 1303 (stairs 64, ceilings 586, stairs-gaps-ceilings-lids 1, doors 0, water 2, write-map-measure-fit 295, write-map-markers-pickups 233, route-nodes 87, find-start-points 34); load 75
+  exact: exit 0, wall 0.73 s
     exact shape: faces 10513 non-vertical in 4745 planes, 7691 vertical
     candidates: 22766 outline edges, 7691 wall footprints, 2795 3D crossings, 833 walkable-height lines -> 6976 lines, 8442 segments
-    split: 37328 pieces; kept 31587 (316 walls inside open air); under 2 units 8925 -> 2578 after weld
-    faces: 11104, of which mixed samples 1322; signatures 11614
-    map: sectors 10765 + 4503 3D-floor control sectors, linedefs 40923 (boundary 22911, merged from 24447), vertices 30374
-    exact time ms: faces 46, candidates 56, split 40, classify 145, weld 21, faces-walk 106, write-map 115; total 528
+    split: 37328 pieces; kept 31587 (316 walls inside open air); under 2 units 8925 -> 2690 after weld; largest weld move 1.00 units
+    faces: 11135, of which mixed samples 1343; signatures 11613
+    map: sectors 10785 + 4518 3D-floor control sectors, linedefs 41048 (boundary 22976, merged from 24514), vertices 30478
+    exact time ms: faces 55, candidates 59, split 45, classify 146, weld 25, faces-walk 108, write-map 102; total 540
   measure grid:
     map: sectors 7586 + 11842 control, linedefs 67408 (20040 outside control sectors), vertices 59702
     heights: 186981 sample points, 340447 model air layers; missing in map 4674 (1.4%), extra map layers 1713
@@ -89,29 +89,29 @@
     wall-like map line to nearest model edge (cap 24): samples 24693, mean 2.98, within 1 unit 60.3%, p95 19.50, max 24.0
     biggest room spot: -5118 549 -1056 (nearest wall 309)
   measure exact:
-    map: sectors 10765 + 4503 control, linedefs 40923 (22911 outside control sectors), vertices 30374
-    heights: 185886 sample points, 340447 model air layers; missing in map 48 (0.0%), extra map layers 28
-    floor height error: mean 0.06, within 1 unit 100.0%, p95 0.00, max 2322.0
-    ceiling height error: mean 0.16, within 1 unit 99.9%, p95 0.00, max 2279.4
+    map: sectors 10785 + 4518 control, linedefs 41048 (22976 outside control sectors), vertices 30478
+    heights: 185886 sample points, 340447 model air layers; missing in map 49 (0.0%), extra map layers 28
+    floor height error: mean 0.07, within 1 unit 100.0%, p95 0.00, max 2322.0
+    ceiling height error: mean 0.18, within 1 unit 99.9%, p95 0.00, max 3227.0
     real wall to nearest map line (cap 24): samples 180391, mean 0.02, within 1 unit 99.9%, p95 0.00, max 22.0
-    map line to nearest model edge (cap 24): samples 115272, mean 0.03, within 1 unit 99.4%, p95 0.05, max 10.0
-    wall-like map line to nearest model edge (cap 24): samples 21487, mean 0.05, within 1 unit 98.9%, p95 0.00, max 6.4
+    map line to nearest model edge (cap 24): samples 115357, mean 0.03, within 1 unit 99.4%, p95 0.06, max 10.0
+    wall-like map line to nearest model edge (cap 24): samples 21497, mean 0.05, within 1 unit 98.9%, p95 0.00, max 6.4
     biggest room spot: -5118 549 -1056 (nearest wall 309)
 == #630439035 (630439035)
-  grid: exit 0, wall 3.94 s
+  grid: exit 0, wall 4.14 s
     sectors: 9235, control sectors: 6767, lines: 54527
     boundary lines: 27459, not axis-aligned: 6508
     boundary to nearest real wall: samples 233152, mean 8.17, median 1.14, p95 24.00, within 1 unit 49.6%, within 3 units 56.0%
     real wall to nearest boundary: samples 195785, mean 1.20, median 0.00, p95 4.50, within 1 unit 72.0%, within 3 units 80.2%
-    grid stages ms: startup 46, find-dungeon 34, load-geometry 102, build-grid 172, walls-posts 159, stairs 85, gaps 60, ceilings 721, stairs-gaps-ceilings-lids 1, doors 1, assign-planes 128, water 21, water-slivers 358, route-nodes 106, find-start-points 33, write-map-sectors 103, write-map-boundaries 414, write-map-measure-fit 224, write-map-controls-text 50, write-map-markers-pickups 238, write-map 15, probes-stats 843
-    grid like-for-like collision ms: 1460 (build-grid 172 + walls-posts 159 + gaps 60 + assign-planes 128 + water-slivers 358 + write-map-sectors 103 + write-map-boundaries 414 + write-map-controls-text 50 + write-map 15); omitted by exact ms: 1429 (stairs 85, ceilings 721, stairs-gaps-ceilings-lids 1, doors 1, water 21, write-map-measure-fit 224, write-map-markers-pickups 238, route-nodes 106, find-start-points 33); load 102
+    grid stages ms: startup 44, find-dungeon 35, load-geometry 108, build-grid 196, walls-posts 154, stairs 90, gaps 60, ceilings 751, stairs-gaps-ceilings-lids 1, doors 1, assign-planes 112, water 19, water-slivers 387, route-nodes 129, find-start-points 73, write-map-sectors 122, write-map-boundaries 395, write-map-measure-fit 238, write-map-controls-text 62, write-map-markers-pickups 250, write-map 21, probes-stats 875
+    grid like-for-like collision ms: 1510 (build-grid 196 + walls-posts 154 + gaps 60 + assign-planes 112 + water-slivers 387 + write-map-sectors 122 + write-map-boundaries 395 + write-map-controls-text 62 + write-map 21); omitted by exact ms: 1550 (stairs 90, ceilings 751, stairs-gaps-ceilings-lids 1, doors 1, water 19, write-map-measure-fit 238, write-map-markers-pickups 250, route-nodes 129, find-start-points 73); load 108
   exact: exit 0, wall 0.75 s
     exact shape: faces 19948 non-vertical in 5002 planes, 16667 vertical
     candidates: 39452 outline edges, 16667 wall footprints, 3860 3D crossings, 2638 walkable-height lines -> 8877 lines, 13470 segments
-    split: 43377 pieces; kept 33083 (344 walls inside open air); under 2 units 6652 -> 2503 after weld
-    faces: 10417, of which mixed samples 827; signatures 8211
-    map: sectors 9972 + 3024 3D-floor control sectors, linedefs 37234 (boundary 25138, merged from 28389), vertices 27578
-    exact time ms: faces 82, candidates 109, split 45, classify 100, weld 20, faces-walk 89, write-map 102; total 547
+    split: 43377 pieces; kept 33083 (344 walls inside open air); under 2 units 6652 -> 2558 after weld; largest weld move 1.00 units
+    faces: 10437, of which mixed samples 847; signatures 8210
+    map: sectors 9999 + 3042 3D-floor control sectors, linedefs 37367 (boundary 25199, merged from 28451), vertices 27683
+    exact time ms: faces 65, candidates 105, split 47, classify 102, weld 22, faces-walk 102, write-map 95; total 538
   measure grid:
     map: sectors 9235 + 6767 control, linedefs 54527 (27459 outside control sectors), vertices 45129
     heights: 367960 sample points, 515189 model air layers; missing in map 2788 (0.5%), extra map layers 9778
@@ -122,29 +122,29 @@
     wall-like map line to nearest model edge (cap 24): samples 115886, mean 1.37, within 1 unit 74.7%, p95 6.00, max 24.0
     biggest room spot: -1118 -795 768 (nearest wall 201)
   measure exact:
-    map: sectors 9972 + 3024 control, linedefs 37234 (25138 outside control sectors), vertices 27578
+    map: sectors 9999 + 3042 control, linedefs 37367 (25199 outside control sectors), vertices 27683
     heights: 362700 sample points, 515189 model air layers; missing in map 1182 (0.2%), extra map layers 5
     floor height error: mean 0.00, within 1 unit 100.0%, p95 0.00, max 112.1
     ceiling height error: mean 0.00, within 1 unit 100.0%, p95 0.00, max 144.0
     real wall to nearest map line (cap 24): samples 310030, mean 0.11, within 1 unit 96.3%, p95 0.75, max 24.0
-    map line to nearest model edge (cap 24): samples 238648, mean 0.25, within 1 unit 93.8%, p95 2.19, max 7.6
-    wall-like map line to nearest model edge (cap 24): samples 112750, mean 0.39, within 1 unit 90.6%, p95 5.14, max 7.6
+    map line to nearest model edge (cap 24): samples 238715, mean 0.25, within 1 unit 93.8%, p95 2.19, max 7.6
+    wall-like map line to nearest model edge (cap 24): samples 112767, mean 0.39, within 1 unit 90.6%, p95 5.14, max 7.6
     biggest room spot: -1118 -795 768 (nearest wall 201)
 == #6634853 (6634853)
-  grid: exit 0, wall 2.69 s
+  grid: exit 0, wall 2.83 s
     sectors: 4625, control sectors: 2544, lines: 24529
     boundary lines: 14353, not axis-aligned: 3328
     boundary to nearest real wall: samples 153540, mean 5.56, median 0.00, p95 24.00, within 1 unit 61.2%, within 3 units 67.4%
     real wall to nearest boundary: samples 161315, mean 1.06, median 0.00, p95 4.50, within 1 unit 74.8%, within 3 units 82.3%
-    grid stages ms: startup 44, find-dungeon 31, load-geometry 87, build-grid 114, walls-posts 156, stairs 80, gaps 49, ceilings 558, stairs-gaps-ceilings-lids 1, doors 0, assign-planes 98, water 1, water-slivers 211, route-nodes 78, find-start-points 65, write-map-sectors 68, write-map-boundaries 173, write-map-measure-fit 175, write-map-controls-text 21, write-map-markers-pickups 183, write-map 9, probes-stats 463
-    grid like-for-like collision ms: 898 (build-grid 114 + walls-posts 156 + gaps 49 + assign-planes 98 + water-slivers 211 + write-map-sectors 68 + write-map-boundaries 173 + write-map-controls-text 21 + write-map 9); omitted by exact ms: 1142 (stairs 80, ceilings 558, stairs-gaps-ceilings-lids 1, doors 0, water 1, write-map-measure-fit 175, write-map-markers-pickups 183, route-nodes 78, find-start-points 65); load 87
+    grid stages ms: startup 43, find-dungeon 36, load-geometry 89, build-grid 130, walls-posts 176, stairs 95, gaps 72, ceilings 598, stairs-gaps-ceilings-lids 1, doors 0, assign-planes 88, water 1, water-slivers 212, route-nodes 81, find-start-points 79, write-map-sectors 65, write-map-boundaries 178, write-map-measure-fit 217, write-map-controls-text 16, write-map-markers-pickups 168, write-map 12, probes-stats 443
+    grid like-for-like collision ms: 950 (build-grid 130 + walls-posts 176 + gaps 72 + assign-planes 88 + water-slivers 212 + write-map-sectors 65 + write-map-boundaries 178 + write-map-controls-text 16 + write-map 12); omitted by exact ms: 1241 (stairs 95, ceilings 598, stairs-gaps-ceilings-lids 1, doors 0, water 1, write-map-measure-fit 217, write-map-markers-pickups 168, route-nodes 81, find-start-points 79); load 89
   exact: exit 0, wall 0.51 s
     exact shape: faces 12143 non-vertical in 2715 planes, 12750 vertical
     candidates: 23509 outline edges, 12750 wall footprints, 1451 3D crossings, 901 walkable-height lines -> 5534 lines, 8072 segments
-    split: 22194 pieces; kept 17673 (107 walls inside open air); under 2 units 2537 -> 1061 after weld
-    faces: 5613, of which mixed samples 446; signatures 4206
-    map: sectors 5296 + 1382 3D-floor control sectors, linedefs 19762 (boundary 14234, merged from 15815), vertices 14666
-    exact time ms: faces 52, candidates 51, split 26, classify 63, weld 15, faces-walk 55, write-map 64; total 326
+    split: 22194 pieces; kept 17673 (107 walls inside open air); under 2 units 2537 -> 1072 after weld; largest weld move 1.00 units
+    faces: 5620, of which mixed samples 452; signatures 4207
+    map: sectors 5303 + 1386 3D-floor control sectors, linedefs 19789 (boundary 14245, merged from 15827), vertices 14686
+    exact time ms: faces 75, candidates 53, split 24, classify 63, weld 22, faces-walk 40, write-map 60; total 336
   measure grid:
     map: sectors 4625 + 2544 control, linedefs 24529 (14353 outside control sectors), vertices 19810
     heights: 271204 sample points, 383594 model air layers; missing in map 1723 (0.4%), extra map layers 5370
@@ -155,13 +155,13 @@
     wall-like map line to nearest model edge (cap 24): samples 87872, mean 1.32, within 1 unit 76.8%, p95 6.00, max 24.0
     biggest room spot: -830 709 384 (nearest wall 310)
   measure exact:
-    map: sectors 5296 + 1382 control, linedefs 19762 (14234 outside control sectors), vertices 14666
-    heights: 268261 sample points, 383594 model air layers; missing in map 685 (0.2%), extra map layers 289
+    map: sectors 5303 + 1386 control, linedefs 19789 (14245 outside control sectors), vertices 14686
+    heights: 268261 sample points, 383594 model air layers; missing in map 680 (0.2%), extra map layers 289
     floor height error: mean 0.00, within 1 unit 100.0%, p95 0.00, max 68.3
     ceiling height error: mean 0.00, within 1 unit 100.0%, p95 0.00, max 116.5
     real wall to nearest map line (cap 24): samples 260353, mean 0.07, within 1 unit 97.3%, p95 0.68, max 22.0
-    map line to nearest model edge (cap 24): samples 158432, mean 0.13, within 1 unit 97.1%, p95 0.02, max 6.8
-    wall-like map line to nearest model edge (cap 24): samples 85074, mean 0.12, within 1 unit 97.3%, p95 0.00, max 5.3
+    map line to nearest model edge (cap 24): samples 158448, mean 0.13, within 1 unit 97.1%, p95 0.02, max 6.8
+    wall-like map line to nearest model edge (cap 24): samples 85076, mean 0.12, within 1 unit 97.3%, p95 0.00, max 5.3
     biggest room spot: -830 709 384 (nearest wall 310)
 == #19021260 (19021260)
   grid: exit 0, wall 3.54 s
@@ -169,15 +169,15 @@
     boundary lines: 23177, not axis-aligned: 4926
     boundary to nearest real wall: samples 200866, mean 10.15, median 3.26, p95 24.00, within 1 unit 44.0%, within 3 units 49.6%
     real wall to nearest boundary: samples 144989, mean 1.24, median 0.00, p95 4.50, within 1 unit 72.3%, within 3 units 80.4%
-    grid stages ms: startup 50, find-dungeon 37, load-geometry 89, build-grid 147, walls-posts 168, stairs 78, gaps 48, ceilings 622, stairs-gaps-ceilings-lids 1, doors 1, assign-planes 112, water 14, water-slivers 356, route-nodes 127, find-start-points 45, write-map-sectors 118, write-map-boundaries 291, write-map-measure-fit 208, write-map-controls-text 36, write-map-markers-pickups 208, write-map 15, probes-stats 723
-    grid like-for-like collision ms: 1291 (build-grid 147 + walls-posts 168 + gaps 48 + assign-planes 112 + water-slivers 356 + write-map-sectors 118 + write-map-boundaries 291 + write-map-controls-text 36 + write-map 15); omitted by exact ms: 1304 (stairs 78, ceilings 622, stairs-gaps-ceilings-lids 1, doors 1, water 14, write-map-measure-fit 208, write-map-markers-pickups 208, route-nodes 127, find-start-points 45); load 89
-  exact: exit 0, wall 0.60 s
+    grid stages ms: startup 45, find-dungeon 40, load-geometry 93, build-grid 150, walls-posts 157, stairs 92, gaps 48, ceilings 680, stairs-gaps-ceilings-lids 1, doors 0, assign-planes 157, water 15, water-slivers 312, route-nodes 103, find-start-points 30, write-map-sectors 114, write-map-boundaries 326, write-map-measure-fit 202, write-map-controls-text 37, write-map-markers-pickups 180, write-map 19, probes-stats 712
+    grid like-for-like collision ms: 1320 (build-grid 150 + walls-posts 157 + gaps 48 + assign-planes 157 + water-slivers 312 + write-map-sectors 114 + write-map-boundaries 326 + write-map-controls-text 37 + write-map 19); omitted by exact ms: 1303 (stairs 92, ceilings 680, stairs-gaps-ceilings-lids 1, doors 0, water 15, write-map-measure-fit 202, write-map-markers-pickups 180, route-nodes 103, find-start-points 30); load 93
+  exact: exit 0, wall 0.70 s
     exact shape: faces 15341 non-vertical in 3504 planes, 12294 vertical
     candidates: 30083 outline edges, 12294 wall footprints, 3197 3D crossings, 2576 walkable-height lines -> 6235 lines, 9487 segments
-    split: 30728 pieces; kept 24003 (242 walls inside open air); under 2 units 2678 -> 1202 after weld
-    faces: 8195, of which mixed samples 363; signatures 6523
-    map: sectors 7898 + 2166 3D-floor control sectors, linedefs 28376 (boundary 19712, merged from 22184), vertices 20601
-    exact time ms: faces 58, candidates 82, split 34, classify 78, weld 19, faces-walk 60, write-map 78; total 408
+    split: 30728 pieces; kept 24003 (242 walls inside open air); under 2 units 2678 -> 1206 after weld; largest weld move 1.00 units
+    faces: 8195, of which mixed samples 364; signatures 6523
+    map: sectors 7899 + 2166 3D-floor control sectors, linedefs 28378 (boundary 19714, merged from 22190), vertices 20602
+    exact time ms: faces 77, candidates 102, split 37, classify 85, weld 19, faces-walk 63, write-map 79; total 461
   measure grid:
     map: sectors 7767 + 4768 control, linedefs 42249 (23177 outside control sectors), vertices 34367
     heights: 313921 sample points, 468717 model air layers; missing in map 1637 (0.3%), extra map layers 9592
@@ -188,29 +188,29 @@
     wall-like map line to nearest model edge (cap 24): samples 85802, mean 1.16, within 1 unit 75.1%, p95 5.70, max 24.0
     biggest room spot: -3646 773 -112 (nearest wall 319)
   measure exact:
-    map: sectors 7898 + 2166 control, linedefs 28376 (19712 outside control sectors), vertices 20601
+    map: sectors 7899 + 2166 control, linedefs 28378 (19714 outside control sectors), vertices 20602
     heights: 308800 sample points, 468717 model air layers; missing in map 143 (0.0%), extra map layers 4
     floor height error: mean 0.00, within 1 unit 100.0%, p95 0.00, max 576.0
     ceiling height error: mean 0.00, within 1 unit 100.0%, p95 0.00, max 567.7
     real wall to nearest map line (cap 24): samples 228322, mean 0.07, within 1 unit 96.2%, p95 0.75, max 24.0
-    map line to nearest model edge (cap 24): samples 209700, mean 0.45, within 1 unit 90.6%, p95 5.14, max 19.2
-    wall-like map line to nearest model edge (cap 24): samples 83763, mean 0.84, within 1 unit 82.7%, p95 5.14, max 19.2
+    map line to nearest model edge (cap 24): samples 209703, mean 0.45, within 1 unit 90.6%, p95 5.14, max 19.2
+    wall-like map line to nearest model edge (cap 24): samples 83764, mean 0.84, within 1 unit 82.7%, p95 5.14, max 19.2
     biggest room spot: -3646 773 -112 (nearest wall 319)
 == #83032363 (83032363)
-  grid: exit 0, wall 2.25 s
+  grid: exit 0, wall 2.70 s
     sectors: 6550, control sectors: 5311, lines: 39091
     boundary lines: 17847, not axis-aligned: 4913
     boundary to nearest real wall: samples 133034, mean 9.35, median 2.44, p95 24.00, within 1 unit 45.3%, within 3 units 51.2%
     real wall to nearest boundary: samples 125305, mean 1.27, median 0.00, p95 5.25, within 1 unit 70.8%, within 3 units 78.2%
-    grid stages ms: startup 41, find-dungeon 37, load-geometry 74, build-grid 103, walls-posts 84, stairs 62, gaps 34, ceilings 401, stairs-gaps-ceilings-lids 1, doors 0, assign-planes 84, water 7, water-slivers 190, route-nodes 68, find-start-points 19, write-map-sectors 76, write-map-boundaries 218, write-map-measure-fit 184, write-map-controls-text 29, write-map-markers-pickups 104, write-map 10, probes-stats 403
-    grid like-for-like collision ms: 827 (build-grid 103 + walls-posts 84 + gaps 34 + assign-planes 84 + water-slivers 190 + write-map-sectors 76 + write-map-boundaries 218 + write-map-controls-text 29 + write-map 10); omitted by exact ms: 847 (stairs 62, ceilings 401, stairs-gaps-ceilings-lids 1, doors 0, water 7, write-map-measure-fit 184, write-map-markers-pickups 104, route-nodes 68, find-start-points 19); load 74
-  exact: exit 0, wall 0.45 s
+    grid stages ms: startup 48, find-dungeon 35, load-geometry 80, build-grid 148, walls-posts 91, stairs 98, gaps 38, ceilings 581, stairs-gaps-ceilings-lids 1, doors 1, assign-planes 92, water 10, water-slivers 227, route-nodes 77, find-start-points 18, write-map-sectors 73, write-map-boundaries 276, write-map-measure-fit 180, write-map-controls-text 31, write-map-markers-pickups 102, write-map 14, probes-stats 459
+    grid like-for-like collision ms: 990 (build-grid 148 + walls-posts 91 + gaps 38 + assign-planes 92 + water-slivers 227 + write-map-sectors 73 + write-map-boundaries 276 + write-map-controls-text 31 + write-map 14); omitted by exact ms: 1068 (stairs 98, ceilings 581, stairs-gaps-ceilings-lids 1, doors 1, water 10, write-map-measure-fit 180, write-map-markers-pickups 102, route-nodes 77, find-start-points 18); load 80
+  exact: exit 0, wall 0.56 s
     exact shape: faces 9666 non-vertical in 2493 planes, 9169 vertical
     candidates: 19350 outline edges, 9169 wall footprints, 1757 3D crossings, 1191 walkable-height lines -> 4824 lines, 6543 segments
-    split: 21645 pieces; kept 17093 (83 walls inside open air); under 2 units 2588 -> 880 after weld
-    faces: 5743, of which mixed samples 381; signatures 4665
-    map: sectors 5533 + 1268 3D-floor control sectors, linedefs 18688 (boundary 13616, merged from 15047), vertices 13269
-    exact time ms: faces 43, candidates 45, split 24, classify 54, weld 14, faces-walk 63, write-map 52; total 296
+    split: 21645 pieces; kept 17093 (83 walls inside open air); under 2 units 2588 -> 886 after weld; largest weld move 1.00 units
+    faces: 5743, of which mixed samples 376; signatures 4665
+    map: sectors 5534 + 1269 3D-floor control sectors, linedefs 18696 (boundary 13620, merged from 15053), vertices 13276
+    exact time ms: faces 61, candidates 51, split 29, classify 58, weld 15, faces-walk 70, write-map 60; total 345
   measure grid:
     map: sectors 6550 + 5311 control, linedefs 39091 (17847 outside control sectors), vertices 32465
     heights: 186903 sample points, 324847 model air layers; missing in map 2298 (0.7%), extra map layers 4900
@@ -221,11 +221,11 @@
     wall-like map line to nearest model edge (cap 24): samples 62925, mean 2.37, within 1 unit 64.9%, p95 12.00, max 24.0
     biggest room spot: 1922 5589 0 (nearest wall 185)
   measure exact:
-    map: sectors 5533 + 1268 control, linedefs 18688 (13616 outside control sectors), vertices 13269
+    map: sectors 5534 + 1269 control, linedefs 18696 (13620 outside control sectors), vertices 13276
     heights: 185033 sample points, 324847 model air layers; missing in map 129 (0.0%), extra map layers 16
     floor height error: mean 0.07, within 1 unit 99.9%, p95 0.00, max 190.8
     ceiling height error: mean 0.00, within 1 unit 100.0%, p95 0.00, max 55.4
     real wall to nearest map line (cap 24): samples 192049, mean 0.03, within 1 unit 99.0%, p95 0.00, max 12.1
-    map line to nearest model edge (cap 24): samples 128590, mean 0.25, within 1 unit 94.7%, p95 1.48, max 12.9
-    wall-like map line to nearest model edge (cap 24): samples 51512, mean 0.47, within 1 unit 90.5%, p95 5.14, max 12.9
+    map line to nearest model edge (cap 24): samples 128594, mean 0.25, within 1 unit 94.7%, p95 1.48, max 12.9
+    wall-like map line to nearest model edge (cap 24): samples 51515, mean 0.47, within 1 unit 90.5%, p95 5.14, max 12.9
     biggest room spot: 1922 5589 0 (nearest wall 185)

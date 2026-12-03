@@ -286,6 +286,7 @@ static partial class Program
         var degree = new Dictionary<int, int>();
         foreach (var (a, b, _) in keep) { degree[a] = degree.GetValueOrDefault(a) + 1; degree[b] = degree.GetValueOrDefault(b) + 1; }
         var parent = new Dictionary<int, int>();
+        var members = new Dictionary<int, List<int>>(); // cluster root -> every original point merged into it
         int Find(int v) { while (parent.TryGetValue(v, out int p) && p != v) v = p; return v; }
         double Len(int a, int b) => Math.Sqrt((px[b] - px[a]) * (px[b] - px[a]) + (py[b] - py[a]) * (py[b] - py[a]));
         foreach (var (a, b, _) in keep.OrderBy(k => Len(k.a, k.b)))
@@ -293,7 +294,13 @@ static partial class Program
             int ra = Find(a), rb = Find(b);
             if (ra == rb || Len(ra, rb) >= 1) continue;
             if (degree[rb] > degree[ra] || (degree[rb] == degree[ra] && rb < ra)) (ra, rb) = (rb, ra);
+            // Every original point of both clusters must stay under 1 unit from the surviving point.
+            var ma = members.TryGetValue(ra, out var la) ? la : new List<int> { ra };
+            var mb = members.TryGetValue(rb, out var lb) ? lb : new List<int> { rb };
+            bool Fits(int keepAt) => ma.All(m => Len(m, keepAt) < 1) && mb.All(m => Len(m, keepAt) < 1);
+            if (!Fits(ra)) { if (!Fits(rb)) continue; (ra, rb) = (rb, ra); (ma, mb) = (mb, ma); }
             parent[rb] = ra; degree[ra] += degree[rb];
+            ma.AddRange(mb); members[ra] = ma; members.Remove(rb);
         }
         var edges = new Dictionary<(int, int), bool>();
         foreach (var (a0, b0, block) in keep)
@@ -304,6 +311,7 @@ static partial class Program
             edges[k] = edges.GetValueOrDefault(k) || block;
         }
         int under2After = edges.Keys.Count(k => Len(k.Item1, k.Item2) < 2);
+        double maxMove = members.Count == 0 ? 0 : members.Max(kv => kv.Value.Max(m => Len(m, kv.Key)));
         Mark("weld");
 
         // 6. Faces.
@@ -375,7 +383,7 @@ static partial class Program
         double total = times.Sum(t => t.Item2);
         Console.WriteLine($"exact shape: faces {xFaces.Count} non-vertical in {xPlanes.Count} planes, {xWalls.Count} vertical");
         Console.WriteLine($"candidates: {candEdges} outline edges, {candWalls} wall footprints, {candCross} 3D crossings, {candReach} walkable-height lines -> {lines.Count} lines, {segs.Count} segments");
-        Console.WriteLine($"split: {pieces.Count} pieces; kept {keep.Count} ({keep.Count(k => k.block)} walls inside open air); under 2 units {under2Before} -> {under2After} after weld");
+        Console.WriteLine($"split: {pieces.Count} pieces; kept {keep.Count} ({keep.Count(k => k.block)} walls inside open air); under 2 units {under2Before} -> {under2After} after weld; largest weld move {maxMove:F2} units");
         Console.WriteLine($"faces: {faceCount}, of which mixed samples {mixedFaces}; signatures {xSigLayers.Count - 1}");
         Console.WriteLine($"map: sectors {sectorSigs.Count} + {ctrlCount} 3D-floor control sectors, linedefs {lineCount} (boundary {outLines.Count}, merged from {beforeMerge}), vertices {vertexCount}");
         Console.WriteLine("exact time ms: " + string.Join(", ", times.Select(t => $"{t.Item1} {t.Item2:F0}")) + $"; total {total:F0}");
