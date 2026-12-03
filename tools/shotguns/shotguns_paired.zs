@@ -68,6 +68,9 @@ class ShotPairHarness : EventHandler
 	{
 		PlayerInfo p = players[consoleplayer];
 		let mo = p.mo;
+		// God mode every tic, so the city's monsters cannot kill the player mid-test (the bridge's new-game freeze clears
+		// it when it ends). The test measures the target's damage and knockback, not the player's.
+		if (mo && mo.health > 0) p.cheats |= CF_GODMODE;
 		if (!mo || mo.health <= 0 || level.maptime < 140 || Actor.DD_SheetValue(2) != 1) return;
 		if (!found) // The town loads at run time: try once a second for a minute.
 		{

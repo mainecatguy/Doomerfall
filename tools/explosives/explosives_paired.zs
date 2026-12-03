@@ -140,8 +140,8 @@ class ExpPairHarness : EventHandler
 			pack.Size() > 1 ? pack[1].GetClassName() : 'None', level.maptime);
 	}
 
-	// The city's own encounters attack the player and Daggerfall's hit points are real here (no buddha): monsters
-	// that target the player and are not the test pack leave quietly, so the run lives to skill 100.
+	// The city's own encounters attack the player: monsters that target the player and are not the test pack leave
+	// quietly, so their attacks do not crowd the log or the frame times. (Buddha keeps the player alive.)
 	void RemoveHostiles(Actor mo)
 	{
 		Array<Actor> gone;
@@ -179,6 +179,11 @@ class ExpPairHarness : EventHandler
 		lastMs = now;
 		ticStart = now;
 		if (!ender) { ender = new("ExpPairTicEnd"); ender.ChangeStatNum(101); ender.h = self; }
+		// Buddha, not god mode: the test measures the player's own splash, and under god mode that splash never reaches
+		// the player's damage modifiers (run 2026-12-02: no "explosives: self" line at all). Buddha keeps the damage and
+		// the logs but the player never drops below 1 health, so the city's monsters cannot end the run. Every tic, in
+		// case anything clears the cheat flags.
+		if (mo && mo.health > 0) p.cheats |= CF_BUDDHA;
 		if (!mo || mo.health <= 0 || level.maptime < 140 || Actor.DD_SheetValue(2) != 1) return;
 		int skill = Actor.DD_SheetSkill(6);
 		// DRLA's random class can be the Demolitionist (RadiusDamageFactor 0: immune to its own splash), which would

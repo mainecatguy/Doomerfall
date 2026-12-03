@@ -18,6 +18,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+sys.path.insert(0, str(HERE.parent / "common"))
+import shot_check  # noqa: E402
 REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\hud-text")
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
@@ -136,7 +138,8 @@ def run(name, which, size):
     loaded = [l for l in read(runs / "df.log").splitlines() if "loaded" in l.lower()]
     for line in loaded[-3:]:
         print("df", line[:200])
-    print("RESULT", "PASS" if shot.exists() else "FAIL", shot)
+    bad = shot_check.problem(shot, size)  # a blank or 320x200 frame shows nothing to judge
+    print("RESULT", "PASS" if not bad else f"FAIL: {bad}", shot)
 
 
 def check():

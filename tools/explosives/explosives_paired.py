@@ -12,6 +12,8 @@ usage: explosives_paired.py <play folder> assemble <base play folder> <uzdoom bu
 Checks: the rules Doom read match Daggerfall's skill (DoomerfallRules.zs); every hit carries the damage
 bonus; the player's own splash is cut by 95% / 99% from 25 / 75; at 100 the pack dies with chained blasts that never
 hurt the player, and every playsim tic of the chain fits in one tic (28.6 ms). Wrap the whole script in quiet_run.py.
+The player runs with buddha (never below 1 health) so monsters cannot end the run. Not god mode: under god mode the
+rocket's own splash never reaches the player's damage modifiers, so the own-splash cut could not be measured.
 Output goes to <play folder>/../explosives-paired.
 """
 import re
@@ -39,7 +41,8 @@ WORST = re.compile(r"explosives: chain worst tic ([\d.]+) ms for (\d+) blasts, q
 
 def rules(skill):
     s = max(0, min(skill, 100))
-    return {"dmg": 6000 * s // 100, "cut": 9900 if skill >= 75 else 9500 if skill >= 25 else 0, "direct": 0,
+    # direct: +50% to the enemy a rocket hits directly from 50 (owner 2026-11-27, DoomerfallRules.zs ExplDirectBp).
+    return {"dmg": 6000 * s // 100, "cut": 9900 if skill >= 75 else 9500 if skill >= 25 else 0, "direct": 5000 if skill >= 50 else 0,
             "chain": 2500 if skill >= 100 else 0, "radius": 128 if skill >= 100 else 0}
 
 
@@ -152,7 +155,9 @@ def analyse(out, text, dft, fatal):
         check("Doom read Daggerfall's rules for the skill", c["read"] == want, f"skill {c['skill']}: read {c['read']} want {want}")
         f = 1 + want["dmg"] / 10000
         for h in c["hits"]:
-            check("every hit has the damage bonus", abs(float(h.group(5)) - f) < 1e-3, f"skill {c['skill']}: {h.group(0)}")
+            # The direct-hit bonus adds to the damage bonus on the impact only (DoomerfallExplosives.zs header).
+            fh = f + (want["direct"] / 10000 if h.group(2) == "direct" else 0)
+            check("every hit has the damage bonus (and the direct bonus on impacts)", abs(float(h.group(5)) - fh) < 1e-3, f"skill {c['skill']}: {h.group(0)}")
         if f != 1:
             check("the rocket's hits were boosted", c["hits"], f"skill {c['skill']}: no hit lines")
         if c["near"]:

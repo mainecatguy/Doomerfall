@@ -23,6 +23,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+sys.path.insert(0, str(HERE.parent / "common"))
+import shot_check  # noqa: E402
 RUNS = Path(r"D:\dev\DoomDaggerfall-build\damage-numbers")
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
@@ -139,6 +141,9 @@ def run(a):
         ok = False
     shots = sorted(p.name for p in runs.glob("shot-*.png"))
     print("screenshots:", shots, "in", runs)
+    for bad in filter(None, (shot_check.problem(runs / s, (1280, 800)) for s in shots)):  # blank or 320x200: nothing drawn
+        print("FAIL:", bad)
+        ok = False
     print("RESULT", "PASS" if ok and len(shots) == 2 else "FAIL",
           f"(stored {stored}, wanted {want_stored}; shown {shown}, wanted {want_shown}; menu {menus[-1] if menus else '?'})")
 
