@@ -57,6 +57,7 @@ def analyse(points, log, out_path, name, seconds):
                 if abs(dz) > STEP:
                     bad_edges.add((int(p[2]), int(p[3])))
     full, good, undirected = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(list)
+    opened = collections.defaultdict(list)  # as good, but door edges and door nodes always pass (the check does not open doors)
     door_edge = {}
     for a, b, d in edges:
         full[a].append(b)
@@ -66,8 +67,12 @@ def analyse(points, log, out_path, name, seconds):
             door_edge[(a, b)] = True
         if (a, b) not in bad_edges and a not in bad_nodes and b not in bad_nodes:
             good[a].append(b)
+            opened[a].append(b)
+        elif d or nodes[a][5] or nodes[b][5]:
+            opened[a].append(b)
     model = bfs(start, full)
     engine = bfs(start, good)
+    engine_open = bfs(start, opened)
     # Areas the player cannot reach, grouped by the converter's own undirected connectivity (so one-way drops stay together).
     left = set(nodes) - engine
     groups, seen = [], set()
@@ -78,7 +83,7 @@ def analyse(points, log, out_path, name, seconds):
         seen |= comp
         groups.append(comp)
     groups.sort(key=len, reverse=True)
-    lines = [f"dungeon: {name}", f"nodes {len(nodes)}  reachable-model {len(model)} ({100*len(model)/len(nodes):.1f}%)  reachable-engine {len(engine)} ({100*len(engine)/len(nodes):.1f}%)",
+    lines = [f"dungeon: {name}", f"nodes {len(nodes)}  reachable-model {len(model)} ({100*len(model)/len(nodes):.1f}%)  reachable-engine {len(engine)} ({100*len(engine)/len(nodes):.1f}%)  doors-open {len(engine_open)} ({100*len(engine_open)/len(nodes):.1f}%)",
              f"engine-bad nodes {len(bad_nodes)}  bad edges {len(bad_edges)}  doors on {sum(1 for n in nodes.values() if n[5])} nodes  check-seconds {seconds:.0f}",
              f"unreached groups: {len(groups)}"]
     reached_nodes = [nodes[n] for n in engine]
