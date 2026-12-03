@@ -74,6 +74,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         /// <summary>One unit of this item's weight when the player carries it (after the ammo perks).</summary>
         public static float CarriedUnitWeight(PlayerEntity player, DaggerfallUnityItem item)
         {
+            if (item.IsOfTemplate(ItemGroups.Currency, (int)Currency.Gold_pieces))
+                return GoldPieceWeight(player); // a gold pile becomes GoldPieces when taken
             float weight = item.EffectiveUnitWeightInKg();
             return IsAmmo(item) ? weight * AmmoWeightFactor(HaulingOf(player)) : weight;
         }

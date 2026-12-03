@@ -9,6 +9,9 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Reflection;
+using System.Runtime.Serialization;
+using DaggerfallWorkshop.Game.UserInterfaceWindows;
 using DaggerfallConnect;
 using DaggerfallConnect.Arena2;
 using DaggerfallWorkshop.Game.Entity;
@@ -67,6 +70,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Cards();
                 Formula(player);
                 Perks(player);
+                WindowPaths(player);
                 Training(player);
             }
             catch (Exception e) { error = e; }
@@ -173,6 +177,61 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     Check(player.MaxEncumbrance == Expected(60, 50, h), string.Format("carry perk at Hauling {0}: {1} kg", h, player.MaxEncumbrance));
             }
             player.GoldPieces = gold;
+        }
+
+        // The windows' own code: the inventory's can-carry check for a gold pile (loot pick-up) with the player over the
+        // limit, and the trade window's carried weight with ammo in the buy basket. Window objects are made without
+        // their constructors (no UI); the methods read only the fields set here.
+        void WindowPaths(PlayerEntity player)
+        {
+            const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            var inventory = (DaggerfallInventoryWindow)FormatterServices.GetUninitializedObject(typeof(DaggerfallInventoryWindow));
+            typeof(DaggerfallInventoryWindow).GetField("playerEntity", Any).SetValue(inventory, player);
+            MethodInfo canCarry = typeof(DaggerfallInventoryWindow).GetMethod("CanCarryAmount", Any);
+            MethodInfo canHold = typeof(DaggerfallInventoryWindow).GetMethod("ComputeCanHoldAmount", Any);
+            var held = new ItemCollection();
+            held.TransferAll(player.Items);
+            int gold = player.GoldPieces;
+            try
+            {
+                DaggerfallUnityItem weight = ItemBuilder.CreateWeapon(Weapons.Longsword, WeaponMaterialTypes.Iron);
+                player.Items.AddItem(weight);
+                DaggerfallUnityItem pile = ItemBuilder.CreateGoldPieces(500);
+                foreach (int h in new[] { 74, 75 })
+                {
+                    SetValues(player, 60, 50, h);
+                    player.GoldPieces = 0;
+                    weight.weightInKg = player.MaxEncumbrance + 5; // over the limit
+                    int units = h >= 75 ? (int)canCarry.Invoke(inventory, new object[] { pile }) // no message box: it succeeds
+                        : (int)canHold.Invoke(inventory, new object[] { pile.stackCount, DoomerfallHauling.CarriedUnitWeight(player, pile),
+                            (float)player.MaxEncumbrance, player.CarriedWeight });
+                    Check(units == (h >= 75 ? 500 : 0) || (h < 75 && units < 0), string.Format(
+                        "gold pick-up over the limit at Hauling {0}: can take {1} of 500 (want {2})", h, units, h >= 75 ? "500" : "none"));
+                }
+
+                var trade = (DaggerfallTradeWindow)FormatterServices.GetUninitializedObject(typeof(DaggerfallTradeWindow));
+                typeof(DaggerfallInventoryWindow).GetField("playerEntity", Any).SetValue(trade, player);
+                var basket = new ItemCollection();
+                basket.AddItem(new DoomerfallAmmoItem(0, 500));
+                typeof(DaggerfallTradeWindow).GetField("basketItems", Any).SetValue(trade, basket);
+                float ammo = basket.GetWeight();
+                MethodInfo carried = typeof(DaggerfallTradeWindow).GetMethod("GetCarriedWeight", Any);
+                weight.weightInKg = 10;
+                foreach (int h in new[] { 0, 25, 50 })
+                {
+                    SetValues(player, 60, 50, h);
+                    float want = player.CarriedWeight + ammo * (h >= 50 ? 0.5f : h >= 25 ? 0.75f : 1f);
+                    float got = (float)carried.Invoke(trade, null);
+                    Check(Math.Abs(got - want) < 0.001f, string.Format("trade window at Hauling {0}: carried with {1:F2} kg of ammo in the basket {2:F2} kg (want {3:F2})",
+                        h, ammo, got, want));
+                }
+            }
+            finally
+            {
+                player.GoldPieces = gold;
+                player.Items.Clear();
+                player.Items.TransferAll(held);
+            }
         }
 
         static float DaggerfallBankManagerWeight() { return Banking.DaggerfallBankManager.goldPieceWeightInKg; }
