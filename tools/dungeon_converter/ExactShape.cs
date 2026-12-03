@@ -657,9 +657,13 @@ static partial class Program
         int beforeMerge = outLines.Count;
         outLines = XMergeCollinear(outLines, px, py);
         string wadPath = Path.Combine(outDir, slug + ".wad");
-        string nudged = XNudgeNodes(points, outLines, px, py, sectorSigs, out int nodesMoved, out int nodesStuck);
-        nudged = XRefloorNodes(nudged, faceLoops, faceArea, faceSig, hFrom, hTo, px, py, out int nodesRefloored, out int nodesVoid);        if (!string.IsNullOrEmpty(points))
-            Console.WriteLine($"route nodes: {nodesMoved} pushed clear of exact walls, {nodesStuck} could not be cleared; {nodesRefloored} floors moved to the exact map's layer, {nodesVoid} over no standable layer");
+        // DD_EXACT_GRID_NODES=1 keeps the grid's node lattice (nudged and refloored), for comparison.
+        bool gridLattice = Environment.GetEnvironmentVariable("DD_EXACT_GRID_NODES") == "1";
+        string built = gridLattice ? points : XBuildNodes(points, start, faceLoops, faceArea, faceSig, faceZone, hFrom, hTo, px, py);
+        string nudged = XNudgeNodes(built, outLines, px, py, sectorSigs, out int nodesMoved, out int nodesStuck);
+        nudged = XRefloorNodes(nudged, faceLoops, faceArea, faceSig, hFrom, hTo, px, py, out int nodesRefloored, out int nodesVoid);
+        if (!string.IsNullOrEmpty(points))
+            Console.WriteLine($"route nodes ({(gridLattice ? "grid lattice" : "built from the exact map")}): {nodesMoved} pushed clear of exact walls, {nodesStuck} could not be cleared; {nodesRefloored} floors moved to the exact map's layer, {nodesVoid} over no standable layer");
         var (ctrlCount, lineCount, vertexCount, doorsUsed) = XWriteMap(wadPath, outLines, sectorSigs, sectorZones, px, py, start, gridNodes, gridEdges, gridStart, nudged);
         Mark("write-map");
 
@@ -967,6 +971,109 @@ static partial class Program
             moved++;
         }
         return string.Join('\n', rows);
+    }
+
+    // Route nodes built from the exact map instead of the grid's cells. A node stands at every lattice point (the grid's
+    // node spacing and origin) on each layer of the exact face there with at least the actor's height of air. An edge
+    // joins lattice neighbours when a walk in 3-unit samples along it keeps a layer with the actor's height of air in
+    // common with the last one and never climbs more than the route step (drops are free, as in BuildNodes), and ends
+    // on the target node's layer. A door zone on the node or along the walk marks it as a door. Replaces the N and E
+    // lines and the start node id; every other line is kept. XNudgeNodes then clears the nodes of walls.
+    static string XBuildNodes(string points, V3 start, List<List<int>> faceLoops, double[] faceArea, List<int> faceSig,
+        List<(int door, int water)> faceZone, List<int> hFrom, List<int> hTo, List<double> px, List<double> py)
+    {
+        if (string.IsNullOrEmpty(points)) return points ?? "";
+        var FaceAt = XFaceLocator(faceLoops, faceArea, faceSig, hFrom, hTo, px, py, smallest: true);
+        int sp = 2 * cell;
+        double air = ActorHeight;
+        List<(double lo, double hi)> Layers(double x, double y, out bool door)
+        {
+            door = false;
+            var list = new List<(double, double)>();
+            int face = FaceAt(x, y);
+            if (face < 0) return list;
+            door = faceZone[face].door >= 0;
+            List<XInterval> layers;
+            lock (xSigLock) layers = xSigLayers[faceSig[face]];
+            foreach (var v in layers) list.Add((xPlanes[v.FP].Z(x, y), xPlanes[v.CP].Z(x, y)));
+            return list;
+        }
+        double x0 = px.Min(), x1 = px.Max(), y0 = py.Min(), y1 = py.Max();
+        int i0 = (int)Math.Floor((x0 - minX) / sp), i1 = (int)Math.Ceiling((x1 - minX) / sp);
+        int j0 = (int)Math.Floor((y0 - minY) / sp), j1 = (int)Math.Ceiling((y1 - minY) / sp);
+        var nodes = new List<(int x, int y, int f, int c, bool door)>();
+        var at = new Dictionary<(int, int), List<int>>();
+        for (int j = j0; j <= j1; j++)
+            for (int i = i0; i <= i1; i++)
+            {
+                int x = minX + i * sp, y = minY + j * sp;
+                foreach (var (lo, hi) in Layers(x, y, out bool door))
+                {
+                    if (hi - lo < air) continue;
+                    int f = (int)Math.Round(lo), c = (int)Math.Round(hi);
+                    if (!at.TryGetValue((i, j), out var list)) at[(i, j)] = list = new();
+                    if (list.Any(n => nodes[n].f == f)) continue;
+                    list.Add(nodes.Count);
+                    nodes.Add((x, y, f, c, door));
+                }
+            }
+        // The walk from node a toward the lattice neighbour cell (di, dj): the node it lands on, or -1.
+        (int to, bool door) Walk(int a, int di, int dj, List<int> targets)
+        {
+            var n = nodes[a];
+            double f = n.f, c = n.c; bool door = n.door;
+            int steps = sp / 3;
+            for (int k = 1; k <= steps; k++)
+            {
+                double x = n.x + di * sp * k / (double)steps, y = n.y + dj * sp * k / (double)steps;
+                double bestOverlap = air, bf = 0, bc = 0; bool found = false;
+                foreach (var (lo, hi) in Layers(x, y, out bool d))
+                {
+                    double overlap = Math.Min(c, hi) - Math.Max(f, lo);
+                    if (lo - f > routeStep || hi - lo < air || overlap < bestOverlap) continue;
+                    bestOverlap = overlap; bf = lo; bc = hi; found = true; door |= d;
+                }
+                if (!found) return (-1, false);
+                f = bf; c = bc;
+            }
+            foreach (int m in targets) if (Math.Abs(nodes[m].f - f) <= 1) return (m, door);
+            return (-1, false);
+        }
+        var edges = new HashSet<(int, int, bool)>();
+        foreach (var ((i, j), list) in at)
+            foreach (var (di, dj) in new[] { (1, 0), (0, 1), (-1, 0), (0, -1) })
+            {
+                if (!at.TryGetValue((i + di, j + dj), out var targets)) continue;
+                foreach (int a in list)
+                {
+                    var (b, door) = Walk(a, di, dj, targets);
+                    if (b >= 0) edges.Add((a, b, door));
+                }
+            }
+        // Start node: nearest to the grid's start point (Program.FindStart's measure); XStartLine sets its coordinates.
+        var head = points.Substring(0, Math.Max(0, points.IndexOf('\n'))).Split(' ');
+        double sx = start.X, sy = start.Y, sz = head.Length >= 5 ? double.Parse(head[4], CultureInfo.InvariantCulture) : start.Z;
+        int best = 0; double bestD = double.MaxValue;
+        for (int n = 0; n < nodes.Count; n++)
+        {
+            double dx = nodes[n].x - sx, dy = nodes[n].y - sy, dz = nodes[n].f - sz, d = dx * dx + dy * dy + dz * dz * 4;
+            if (d < bestD) { bestD = d; best = n; }
+        }
+        var text = new StringBuilder();
+        foreach (var row in points.Split('\n'))
+        {
+            if (row.StartsWith("N ") || row.StartsWith("E ") || row.Length == 0) continue;
+            if (row.StartsWith("S ")) { var f = row.Split(' '); f[1] = best.ToString(CultureInfo.InvariantCulture); text.Append(string.Join(' ', f)).Append('\n'); continue; }
+            text.Append(row).Append('\n');
+        }
+        for (int n = 0; n < nodes.Count; n++)
+        {
+            var v = nodes[n];
+            text.Append(FormattableString.Invariant($"N {n} {v.x} {v.y} {v.f} {v.c} {BlockAt(v.x, v.y)} {(v.door ? 1 : 0)}\n"));
+        }
+        foreach (var (a, b, door) in edges) text.Append(FormattableString.Invariant($"E {a} {b} {(door ? 1 : 0)}\n"));
+        Console.WriteLine($"route nodes built from the exact map: {nodes.Count} nodes, {edges.Count} edges, start node {best}");
+        return text.ToString();
     }
 
     // Whether taking layout 'to' in place of 'from' at (x, y) would fill air a body enters (a layer of 'from' at least
