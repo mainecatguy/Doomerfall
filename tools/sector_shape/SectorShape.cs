@@ -138,8 +138,25 @@ static class Program
         var block = blocks.GetBlock(blockName);
         // One building, as one house is entered at a time: the sub-record with the most interior models.
         var recs = block.RmbBlock.SubRecords.Select(s => s.Interior.Block3dObjectRecords).Where(r => r != null).OrderByDescending(r => r.Length).First();
+        // As DaggerfallInterior.cs:405-445: props (ObjectType 3) sit at +YPos lifted by their lowest vertex; all models
+        // take X, Y and Z rotation and the record's scale. (IsBadInteriorModel only drops model 31000 in ARMRGL01
+        // record 1, not one of the blocks measured here.)
+        const double toRadI = Math.PI / 180;
         foreach (var o in recs)
-            AddModel(arch, o.ModelIdNum, new V3(o.XPos, -o.YPos, o.ZPos), 0, -o.YRotation / BlocksFile.RotationDivisor * Math.PI / 180, 0);
+        {
+            V3 pos;
+            if (o.ObjectType == 3)
+            {
+                int rec = arch.GetRecordIndex(o.ModelIdNum);
+                if (rec < 0) continue;
+                double bottom = arch.GetMesh(rec).SubMeshes.SelectMany(m => m.Planes).SelectMany(q => q.Points).Min(q => -q.Y);
+                pos = new V3(o.XPos, o.YPos - bottom, o.ZPos);
+            }
+            else pos = new V3(o.XPos, -o.YPos, o.ZPos);
+            var scale = new V3(o.XScale == 0 ? 1 : o.XScale, o.YScale == 0 ? 1 : o.YScale, o.ZScale == 0 ? 1 : o.ZScale);
+            AddModel(arch, o.ModelIdNum, pos, -o.XRotation / BlocksFile.RotationDivisor * toRadI,
+                -o.YRotation / BlocksFile.RotationDivisor * toRadI, -o.ZRotation / BlocksFile.RotationDivisor * toRadI, scale);
+        }
     }
 
     static V3 Rotate(V3 p, double rx, double ry, double rz)
@@ -153,7 +170,7 @@ static class Program
     }
     static V3 ToDoom(V3 u) => new(u.X * Scale, u.Z * Scale, u.Y * Scale);
 
-    static void AddModel(Arch3dFile arch, uint id, V3 position, double rx, double ry, double rz)
+    static void AddModel(Arch3dFile arch, uint id, V3 position, double rx, double ry, double rz, V3? scale = null)
     {
         int record = arch.GetRecordIndex(id);
         if (record < 0) return;
@@ -162,7 +179,8 @@ static class Program
             foreach (var plane in sub.Planes)
             {
                 if (plane.Points.Length < 3) continue;
-                var pts = plane.Points.Select(p => ToDoom(Rotate(new V3(p.X, -p.Y, p.Z), rx, ry, rz) + position)).ToArray();
+                var sc = scale ?? new V3(1, 1, 1);
+                var pts = plane.Points.Select(p => ToDoom(Rotate(new V3(p.X * sc.X, -p.Y * sc.Y, p.Z * sc.Z), rx, ry, rz) + position)).ToArray();
                 var f = plane.Points[0];
                 var stored = ToDoom(Rotate(new V3(f.NX, -f.NY, f.NZ), rx, ry, rz));
                 // Newell normal from the points, oriented like the stored normal.
@@ -444,7 +462,7 @@ static class Program
         }
         // Vertical faces standing in open space (capless pillars, railings, partitions): the floor and ceiling run on
         // under them, so they are not signature boundaries, but they still block the body and must become lines.
-        int innerWalls = 0; double innerLen = 0;
+        int innerWalls = 0, partialWalls = 0; double innerLen = 0, partialLen = 0;
         foreach (var p in polys.Where(p => p.Vertical))
         {
             double hx = -p.N.Y, hy = p.N.X, hl = Math.Sqrt(hx * hx + hy * hy); hx /= hl; hy /= hl;
@@ -457,6 +475,9 @@ static class Program
             if (w1.Count == 0 || Signature(w1) != Signature(w2)) continue;
             if (!w1.Any(v => Math.Min(v.Hi, zHi) - Math.Max(v.Lo + Step, zLo) > 0)) continue; // steppable or out of reach
             innerWalls++; innerLen += l;
+            // Full height: from step height or lower up to the ceiling of an interval it blocks. Otherwise air is left above
+            // (a railing or low partition), which a plain blocking line cannot hold.
+            if (!w1.Any(v => zLo <= v.Lo + Step && zHi >= v.Hi - 2)) { partialWalls++; partialLen += l; }
             double ang = Math.Atan2(hy, hx); if (ang < 0) ang += Math.PI; if (ang >= Math.PI - 1e-9) ang -= Math.PI;
             double ux = Math.Cos(ang), uy = Math.Sin(ang), off = -uy * a.X + ux * a.Y;
             var lk = ((long)Math.Round(ang * 180 / Math.PI * 10), (long)Math.Round(off * 2));
@@ -464,7 +485,7 @@ static class Program
             if (!segs.TryGetValue(lk, out var lst)) segs[lk] = lst = new();
             lst.Add((Math.Min(t0, t1), Math.Max(t0, t1)));
         }
-        Console.WriteLine($"vertical faces inside open space that block the body: {innerWalls}, length {innerLen / 1000:F1}k (added to the lines below)");
+        Console.WriteLine($"vertical faces inside open space that block the body: {innerWalls}, length {innerLen / 1000:F1}k, of which partial height (air above) {partialWalls}, length {partialLen / 1000:F1}k (all added to the lines below)");
         int lines = 0, axisLines = 0; double lineLen = 0, axisLen = 0;
         var merged = new List<(double x0, double y0, double x1, double y1)>();
         foreach (var (k, lst) in segs)
