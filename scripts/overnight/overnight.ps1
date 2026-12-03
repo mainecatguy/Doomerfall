@@ -9,7 +9,7 @@ Run from a normal PowerShell window and leave it open:
 param(
     [datetime]$Until,
     [double]$MaxUsdPerLane = 30,
-    [double]$MaxUsdPerGoal = 15,
+    [double]$MaxUsdPerGoal = 12,
     [string]$QueueRoot,
     [string]$EngineRunDir = 'D:\dev\DoomDaggerfall-loop',
     [string]$DungeonRunDir = 'D:\dev\DoomDaggerfall-loop\lane-dungeon',

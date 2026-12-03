@@ -4,9 +4,10 @@ When it reports DONE, real builds and a fresh read-only verifier check it. After
 resumed as a reviewer whose architecture and performance flags go to the owner without failing the work.
 Passing work advances local integration. Nothing ever touches main.
 Stops on: verified, blocked, budget, time, or round limit.
-The agent is not told its budget. No round may cross the soft limit (SoftUsd); once spend reaches it, the agent gets
+The agent is not told its budget. No round may cross the soft limit (SoftUsd); once agent spend reaches it, it gets
 one wrap-up round with the rest of MaxUsd to commit and write a handoff, and the run then ends as 'budget' unless the
-agent reports DONE and passes verification.
+agent reports DONE and passes verification. MaxUsd covers the agent only; each verifier and reviewer call has its own
+budget on top (VerifierMaxUsd, ReviewerMaxUsd).
 
 Run:        .\scripts\overnight\run.ps1
 Hard goal:  .\scripts\overnight\run.ps1 -Model opus
@@ -20,9 +21,9 @@ param(
     [double]$Hours = 8,
     [int]$MaxRounds = 12,
     [int]$MaxTurnsPerRound = 150,
-    [double]$MaxUsd = 15,
-    # Soft limit: once the run has spent this much, the agent gets one wrap-up round with the rest of MaxUsd.
-    # Capped at two thirds of MaxUsd so a smaller card budget still leaves room to wrap up.
+    [double]$MaxUsd = 12,
+    # Soft limit: once the agent has spent this much, the agent gets one wrap-up round with the rest of MaxUsd.
+    # If MaxUsd is below SoftUsd + 0.5, the soft limit falls back to two thirds of MaxUsd so it stays below the cap.
     [double]$SoftUsd = 10,
     [double]$VerifierMaxUsd = 2,
     [int]$RetryMinutes = 15,
@@ -93,6 +94,8 @@ function Read-Result([string]$Log) {
 function Get-SchemaArg([string]$Schema) { "--json-schema `"$($Schema.Replace('"', '\"'))`"" }
 
 function Get-Spent { $script:PriorSessionUsd + $script:SessionUsd + $script:VerifierUsd }
+# The agent's own spend. MaxUsd and the soft limit apply to this; the verifier and reviewer have their own budgets.
+function Get-AgentSpent { $script:PriorSessionUsd + $script:SessionUsd }
 
 function Save-Work {
     # Every Unity build rewrites these files, so they must never ride along in an automatic commit.
@@ -177,7 +180,7 @@ function Test-Work([string]$Tag) {
     if ($diff.Length -gt $MaxDiffChars) { $diff = $diff.Substring(0, $MaxDiffChars) + "`n[Diff truncated. Read the changed files for the rest.]" }
     $stat = (RepoGit $Worktree diff --stat $Base HEAD) -join "`n"
     $prompt = $VerifierPrompt.Replace('{{GOAL}}', $Goal).Replace('{{COMMITS}}', ((RepoGit $Worktree log --oneline "${Base}..HEAD") -join "`n")).Replace('{{STAT}}', $stat).Replace('{{DIFF}}', $diff).Replace('{{CHECK}}', $checkTail)
-    $budget = [Math]::Min($VerifierMaxUsd, $MaxUsd - (Get-Spent)).ToString('0.####', [Globalization.CultureInfo]::InvariantCulture)
+    $budget = $VerifierMaxUsd.ToString('0.####', [Globalization.CultureInfo]::InvariantCulture)
     $verifierArgs = "--setting-sources project --strict-mcp-config --model sonnet --tools Read,Grep,Glob --permission-mode dontAsk --allowedTools Read,Grep,Glob --output-format json $(Get-SchemaArg $VerifierSchema)"
     $line = ("$ClaudePrefix -p $verifierArgs --max-turns 40 --max-budget-usd $budget").Trim()
     $code = Invoke-Logged $ClaudeExe $line $prompt "$Tag-verifier.log"
@@ -199,8 +202,7 @@ function Invoke-Review([string]$Tag, $Verified, [string]$VerifierArgs, [string]$
     try {
         if (-not $Verified.session_id) { Write-Warning 'No verifier session to review from.'; return }
         $spent = [double]$Verified.total_cost_usd
-        $cap = [Math]::Min($ReviewerMaxUsd, $MaxUsd - (Get-Spent))
-        if ($cap -le 0) { return }
+        $cap = $ReviewerMaxUsd
         # Budgets may count the whole resumed session, so the cap includes what the verifier spent.
         $budget = ($spent + $cap).ToString('0.####', [Globalization.CultureInfo]::InvariantCulture)
         $line = ("$ClaudePrefix -p $VerifierArgs --resume $($Verified.session_id) --max-turns 15 --max-budget-usd $budget").Trim()
@@ -275,8 +277,8 @@ if ($ContinueSession) {
     $FirstPrompt = "You are continuing from the planning conversation above, now as an unattended run in a separate checkout on branch $Branch. Use the decisions from that conversation, and use paths relative to the current directory.`n`n$FirstPrompt"
 }
 $ContinuePrompt = 'Continue working toward the goal. Check your notes and git log if you need to reorient.'
-$SoftLimit = [Math]::Min($SoftUsd, $MaxUsd * 2 / 3)
-$WrapUpPrompt = "You are getting close to your budget limit for this goal. Finish your current step only; do not start new work. Commit your work. Then write a precise handoff in work/notes/$Stamp.md: what is done, what is next, the exact branch ($Branch), and the exact commands to build and test it. Then stop and report your status: DONE only if the goal is fully met, BLOCKED only if you need the owner, otherwise CONTINUE."
+$SoftLimit = if ($MaxUsd -ge $SoftUsd + 0.5) { $SoftUsd } else { $MaxUsd * 2 / 3 }
+$WrapUpPrompt = "You are near your budget limit. Finish or cleanly stop your current step, commit on branch $Branch with a descriptive message, and add a short progress update to work/notes/$Stamp.md: what is done and verified (with the command), what is not done, and what the next step is. Keep it brief. Then stop and report."
 
 # --- Main loop: run the same session until a stop condition ---
 $session = [guid]::NewGuid().ToString(); $started = $false
@@ -291,7 +293,7 @@ $wrapUpOutcome = "Stopped at the `$$([Math]::Round($SoftLimit, 2)) soft budget a
 
 try {
     while ($round -lt $MaxRounds -and (Get-Date) -lt $Deadline) {
-        $spentNow = Get-Spent
+        $spentNow = Get-AgentSpent
         $remaining = $MaxUsd - $spentNow
         if ($remaining -le 0) { $result = 'budget'; $outcome = "Stopped at the `$$MaxUsd budget."; break }
         # Normal rounds stop at the soft limit. Past it, one wrap-up round gets the rest of the hard budget.
