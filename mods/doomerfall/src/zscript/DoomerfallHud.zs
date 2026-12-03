@@ -3,7 +3,7 @@
 // screen and sends Doom's messages to the notification area, Doomerfall.zs). Elsewhere Doom keeps its own HUD.
 // Every number below is a pixel of a 1920x1080 screen and scales with the screen's height. The left group keeps its
 // distance from the left edge, the right group from the right edge, and the compass and notifications stay centred.
-// Bottom centre (x 458-1294) is left free for the hotkeys (card hud 02). It does not depend on the screen size key.
+// Bottom centre holds the hotkey row (card hud 02, DoomerfallHudHotkeys.zs). It does not depend on the screen size key.
 // Daggerfall owns every value shown except the weapon and its live ammo; the portrait, escort faces and compass strip are
 // its pictures (DoomerfallFaces.cs, DoomerfallHudArt.cs).
 class DoomerfallHud : StaticEventHandler
@@ -65,7 +65,15 @@ class DoomerfallHud : StaticEventHandler
 		if (!tex.IsValid()) return;
 		Vector2 size = TexMan.GetScaledSize(tex);
 		if (size.x <= 0 || size.y <= 0) return;
-		double bx = AtX(x, anchor), by = y * Unit(), bw = w * Unit(), bh = h * Unit();
+		PictureAt(what, tex, AtX(x, anchor), y * Unit(), w * Unit(), h * Unit());
+	}
+
+	// The same in a box of screen pixels.
+	ui void PictureAt(String what, TextureID tex, double bx, double by, double bw, double bh)
+	{
+		if (!tex.IsValid()) return;
+		Vector2 size = TexMan.GetScaledSize(tex);
+		if (size.x <= 0 || size.y <= 0) return;
 		double s = min(bw / size.x, bh / size.y);
 		double dw = size.x * s, dh = size.y * s;
 		double dx = bx + (bw - dw) / 2, dy = by + (bh - dh) / 2;
@@ -110,6 +118,7 @@ class DoomerfallHud : StaticEventHandler
 		Picture("portrait", Art("DDHUDPortrait"), 8, 912, 120, 160, LEFT);
 		DrawVitals(p, e.FracTic);
 		if (p.health > 0) DrawWeapon(p);
+		if (p.health > 0) DrawHotkeys(); // DoomerfallHudHotkeys.zs
 	}
 
 	// Escorted and rescued quest people, stacked down from the top left corner.

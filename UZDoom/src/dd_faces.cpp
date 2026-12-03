@@ -116,6 +116,66 @@ void RefreshArt(dfb_session *session)
 	DD_BridgeLog(line);
 }
 
+// The hotkey row (card hud 02): what each key shows, from DFB_HOTKEY_ROW_SLOT. A Daggerfall item's picture becomes the
+// texture DDHotkey<entry>; a Doom item is only its class name, whose picture the mod finds. A version that does not
+// parse empties the row, because Doom must never show a hotkey Daggerfall no longer has.
+struct HotkeyEntry
+{
+	int key, square, flags;
+	bool picture;
+	FString cls;
+};
+HotkeyEntry hotkeys[DFB_HOTKEY_ROW_MAX];
+Face hotkeyArt[DFB_HOTKEY_ROW_MAX];
+int hotkeyCount;
+int hotkeyPress[3] = { 0, -1, -1 }; // serial, key, square
+uint32_t hotkeyVersion;
+
+void RefreshHotkeys(dfb_session *session)
+{
+	if (dfb_bulk_version(session, DFB_HOTKEY_ROW_SLOT) == hotkeyVersion) return;
+	slot.Resize(DFB_BULK_BYTES);
+	uint32_t size = 0, version = 0;
+	if (dfb_bulk_read(session, DFB_HOTKEY_ROW_SLOT, slot.Data(), slot.Size(), &size, &version) != DFB_GOT) return; // Busy: next frame.
+	hotkeyVersion = version;
+	hotkeyCount = 0;
+	dfb_hotkey_row head;
+	if (size < sizeof(head)) return;
+	memcpy(&head, slot.Data(), sizeof(head));
+	if (head.format != DFB_HOTKEY_ROW_FORMAT_VERSION || head.count > DFB_HOTKEY_ROW_MAX) return;
+	hotkeyPress[0] = int(head.press_serial);
+	hotkeyPress[1] = head.press_key;
+	hotkeyPress[2] = head.press_square;
+	uint32_t at = sizeof(head);
+	for (uint32_t i = 0; i < head.count; i++)
+	{
+		dfb_hotkey_entry entry;
+		if (size - at < sizeof(entry)) break;
+		memcpy(&entry, slot.Data() + at, sizeof(entry));
+		at += sizeof(entry);
+		const uint32_t bytes = entry.width * entry.height * 4;
+		if (entry.key > 9 || entry.square > 2 || entry.width > DFB_HOTKEY_ART_MAX_SIDE || entry.height > DFB_HOTKEY_ART_MAX_SIDE || size - at < bytes) break;
+		HotkeyEntry &e = hotkeys[hotkeyCount];
+		e.key = int(entry.key);
+		e.square = int(entry.square);
+		e.flags = int(entry.flags);
+		entry.cls[sizeof(entry.cls) - 1] = 0;
+		e.cls = entry.cls;
+		e.picture = entry.width && entry.height;
+		if (e.picture)
+		{
+			FString name;
+			name.Format("DDHotkey%d", hotkeyCount);
+			SetPicture(hotkeyArt[hotkeyCount], name.GetChars(), slot.Data() + at, entry.width, entry.height);
+		}
+		at += bytes;
+		hotkeyCount++;
+	}
+	char line[96];
+	snprintf(line, sizeof(line), "hud: read hotkey row v%u, %d entr(ies), press %u", version, hotkeyCount, head.press_serial);
+	DD_BridgeLog(line);
+}
+
 // Only on a generated Daggerfall map in a bridge session with a valid character and the mod loaded: plain Doom keeps
 // its own HUD.
 void UpdateHudState()
@@ -166,6 +226,7 @@ void DD_FacesFrame(dfb_session *session)
 	if (!session) return;
 	Refresh(session);
 	RefreshArt(session);
+	RefreshHotkeys(session);
 	UpdateHudState();
 	DD_FaceTestFrame(session, faceCount, slotVersion);
 }
@@ -195,4 +256,26 @@ DEFINE_ACTION_FUNCTION(AActor, DD_HudFaces)
 {
 	PARAM_PROLOGUE;
 	ACTION_RETURN_INT(DD_BridgeHasSession() ? faceCount : 0);
+}
+
+// The hotkey row (card hud 02). Entry -1: field 0 the entry count, 1 the plain press serial, 2 its key, 3 its square.
+// Entry 0 up: field 0 its key, 1 its square, 2 its DFB_HOTKEY_* flags, 3 whether texture DDHotkey<entry> is its picture.
+DEFINE_ACTION_FUNCTION(AActor, DD_HotkeyValue)
+{
+	PARAM_PROLOGUE;
+	PARAM_INT(entry);
+	PARAM_INT(field);
+	if (!DD_BridgeHasSession()) ACTION_RETURN_INT(entry < 0 && field >= 2 ? -1 : 0);
+	if (entry < 0) ACTION_RETURN_INT(field == 0 ? hotkeyCount : field >= 1 && field <= 3 ? hotkeyPress[field - 1] : 0);
+	if (entry >= hotkeyCount) ACTION_RETURN_INT(0);
+	const HotkeyEntry &e = hotkeys[entry];
+	ACTION_RETURN_INT(field == 0 ? e.key : field == 1 ? e.square : field == 2 ? e.flags : field == 3 ? int(e.picture) : 0);
+}
+
+// A hotkey row entry's Doom pickup class, or "" for a Daggerfall item or the fist.
+DEFINE_ACTION_FUNCTION(AActor, DD_HotkeyClass)
+{
+	PARAM_PROLOGUE;
+	PARAM_INT(entry);
+	ACTION_RETURN_STRING(DD_BridgeHasSession() && entry >= 0 && entry < hotkeyCount ? hotkeys[entry].cls : FString());
 }

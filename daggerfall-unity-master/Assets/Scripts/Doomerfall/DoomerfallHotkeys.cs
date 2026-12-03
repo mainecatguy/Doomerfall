@@ -323,6 +323,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // The item a square uses now, or null. A consumable that ran out takes the next item of the same kind.
         internal DaggerfallUnityItem Resolve(Square sq)
         {
+            DaggerfallUnityItem item = Peek(sq);
+            if (item != null) sq.uid = item.UID;
+            return item;
+        }
+
+        // The same item Resolve would use, without moving the square onto it (the HUD's hotkey row only looks).
+        internal DaggerfallUnityItem Peek(Square sq)
+        {
             if (sq == null || sq.kind == 'f') return null;
             ItemCollection items = GameManager.Instance.PlayerEntity.Items;
             DaggerfallUnityItem item = items.GetItem(sq.uid);
@@ -331,10 +339,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 DaggerfallUnityItem other = items.GetItem(i);
                 if (IdentityOf(other) == sq.identity)
-                {
-                    sq.uid = other.UID;
                     return other;
-                }
             }
             return null;
         }
@@ -526,16 +531,34 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 int q = first + (start - first + n) % count;
                 Square sq = table[key, q];
                 if (sq == null) continue;
-                if (sq.kind == 'f') { RaiseFist(key, q); return; }
+                if (sq.kind == 'f') { NotePress(mod, key, q); RaiseFist(key, q); return; }
                 DaggerfallUnityItem item = Resolve(sq);
                 if (item == null) { grey = grey ?? sq; continue; }
+                NotePress(mod, key, q);
                 Use(key, q, item);
                 return;
             }
+            NotePress(mod, key, -1);
             string what = grey != null ? "You have none left for that hotkey." : "Nothing is assigned to that hotkey.";
             DaggerfallUI.AddHUDText(what);
             Log(string.Format("press key {0} modifier {1}: {2}", key, mod, what));
         }
+
+        // The newest plain press, for the HUD's hotkey stack (DoomerfallHotkeyRow). Ctrl and Alt presses are not shown.
+        internal uint PressSerial { get; private set; }
+        internal int PressKey { get; private set; }
+        internal int PressSquare { get; private set; }
+        void NotePress(uint mod, int key, int square)
+        {
+            if (mod != Dfb.HOTKEY_PLAIN) return;
+            PressSerial++;
+            PressKey = key;
+            PressSquare = square;
+        }
+
+        // The square the item in hand came from (the gun Doom holds, or the fist), or -1.
+        internal int ActiveKey { get { return activeKey; } }
+        internal int ActiveSquare { get { return activeSquare; } }
 
         internal void Use(int key, int square, DaggerfallUnityItem item)
         {

@@ -7,6 +7,11 @@ What players need to know to play Doomerfall. Started 2026-11-25 with one fact; 
 - **Top left:** the faces of people you are escorting or have rescued for a quest.
 - **Top centre:** the compass. Under it, every message: Daggerfall's and pickup messages share one place.
 - **Bottom left:** your portrait, Daggerfall's three bars (red health, green fatigue, blue magicka; a loss leaves a dark trail that drains away, a gain shows in a light colour while the bar rises into it) and beside them, in the same colours, current/maximum health, fatigue and magicka, top to bottom (such as 45/60).
+- **Bottom centre:** your hotkeys 1 to 0, each number with one item: the item you hold if it came from that number,
+  otherwise the number's first item, which is what pressing it draws. The number of the item in your hands is gold. A
+  number with nothing usable (or only Ctrl/Alt hotkeys) shows no item. Press a number and, for a moment, all its items
+  stand stacked above it, the first at the bottom and the one being drawn bigger. The row only shows your hotkeys; they
+  work as before.
 - **Bottom right:** your weapon's picture and name, the loaded ammo's name and icon, and the ammo counts. A gun with a
   magazine shows the rounds in the magazine above the rounds you carry; other guns show just what you carry. Fists and
   melee weapons show no ammo.

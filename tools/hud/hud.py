@@ -81,7 +81,7 @@ def assemble():
     print("assembled", REVIEW)
 
 
-def run(name, width="1920", height="1080", map_name=f"DDT{GROUP:05d}", seconds=75, steps=None, extra_uz=(), extra_mods=(), until=None, every=None, at=()):
+def run(name, width="1920", height="1080", map_name=f"DDT{GROUP:05d}", seconds=75, steps=None, extra_uz=(), extra_mods=(), until=None, every=None, at=(), df_test="-dfhudshots"):
     seconds = int(seconds)
     runs = REVIEW / "run" / name
     if runs.exists():
@@ -111,7 +111,7 @@ def run(name, width="1920", height="1080", map_name=f"DDT{GROUP:05d}", seconds=7
     # the QA channel instead (dd_qa.cpp): a screenshot every `every` seconds once the HUD is on, and `at` (seconds, command).
     inbox, pending, began, last, sent = runs / "inbox.txt", sorted(at), None, 0, 0
     uz += ["-ddqa", str(runs)] if every else ["+" + ";".join(steps)]
-    df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfhudshots", "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
+    df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), df_test, "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
     timeout = seconds + 45
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),

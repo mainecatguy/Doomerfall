@@ -395,6 +395,37 @@ typedef struct dfb_face
 	uint32_t display_height;
 } dfb_face;
 
+/* The hotkey row of Doom's HUD (card hud 02). Daggerfall owns the hotkey table and rewrites this bulk slot when what the
+   row shows changes: for each key 0-9, the plain squares (0-2) that hold something usable now, in square order (a
+   square with none left is skipped, as a press skips it). Ctrl and Alt squares are not shown. Layout: one
+   dfb_hotkey_row, then for each entry one dfb_hotkey_entry followed by width * height BGRA pixels, top row first
+   (none when width is 0: Doom draws cls's own picture). Doom ignores a format it does not know. */
+#define DFB_HOTKEY_ROW_SLOT 3u
+#define DFB_HOTKEY_ROW_FORMAT_VERSION 1u
+#define DFB_HOTKEY_ROW_MAX  30u  /* 10 keys, 3 plain squares each */
+#define DFB_HOTKEY_ART_MAX_SIDE 48u
+#define DFB_HOTKEY_FIST  1u  /* dfb_hotkey_entry.flags: the fist (cls empty, no pixels) */
+#define DFB_HOTKEY_HAND  2u  /* the item in hand: the gun Doom holds (or the fist) came from this square */
+
+typedef struct dfb_hotkey_row
+{
+	uint32_t format;        /* DFB_HOTKEY_ROW_FORMAT_VERSION */
+	uint32_t count;         /* entries that follow, at most DFB_HOTKEY_ROW_MAX, by key then square */
+	uint32_t press_serial;  /* counts the player's plain hotkey presses; Doom shows a key's whole stack after each */
+	int32_t press_key;      /* the key of the newest plain press, or -1 */
+	int32_t press_square;   /* the square that press picked, or -1 when it found nothing */
+} dfb_hotkey_row;
+
+typedef struct dfb_hotkey_entry
+{
+	uint32_t key;           /* 0-9 */
+	uint32_t square;        /* 0-2 */
+	uint32_t flags;         /* DFB_HOTKEY_FIST, DFB_HOTKEY_HAND */
+	uint32_t width;         /* pixels that follow (a Daggerfall item's inventory picture), each side at most DFB_HOTKEY_ART_MAX_SIDE; 0 for none */
+	uint32_t height;
+	char cls[40];           /* a Doom item's world pickup class, whose picture Doom draws; empty for a Daggerfall item */
+} dfb_hotkey_entry;
+
 #define DFB_SHEET_SLOT   0u
 #define DFB_SHEET_FORMAT_VERSION 13 /* 3: skill slots 4-6 are the gun skills, 7-12 unused; 4: slot 7 is Pistols; 5: slot 8 is Rifles; 6: slots 9-10 are Energy Weapons and Melee; 7: Automatics perk rules; 8: Explosives perk rules; 9: Shotguns perk rules; 10: Energy Weapons perk rules; 11: Energy Weapons burn rules; 12: Pistols perk rules; 13: Automatics bands, free shot, suppression */
 #define DFB_SHEET_INTS   203
