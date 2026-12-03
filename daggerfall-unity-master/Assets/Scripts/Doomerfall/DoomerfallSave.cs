@@ -142,6 +142,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             bridge.PublishNow();
             bridge.LogLine(string.Format("load {0}: Daggerfall ready, hp {1}/{2}, position {3},{4}", txn, GameManager.Instance.PlayerEntity.CurrentHealth,
                 GameManager.Instance.PlayerEntity.MaxHealth, GameManager.Instance.PlayerGPS.WorldX, GameManager.Instance.PlayerGPS.WorldZ));
+            if (bridge.WorldLook != null)
+                bridge.WorldLook.SendNow(); // the save's season reaches Doom before it restores its map
             Reply(txn, Dfb.SAVE_OK, 0, 0, Dfb.KIND_LOAD_READY);
         }
 
