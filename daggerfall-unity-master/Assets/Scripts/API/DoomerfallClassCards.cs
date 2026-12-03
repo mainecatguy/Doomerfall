@@ -100,12 +100,7 @@ namespace DaggerfallConnect
         };
         public static readonly string[] DoomguyDescription =
         {
-            "Doomguys are soldiers who have walked through Hell",
-            "and come back carrying all of it. They know every gun",
-            "by heart, haul a whole arsenal without complaint, and",
-            "settle what the guns cannot with their bare fists.",
-            "They answer the old evils of Tamriel the only way they",
-            "know: faster, louder, and with more ammunition.",
+            "Doomguys are soldiers who carry a whole arsenal.", // one line (owner card): fits the popup's width
         };
 
         /// <summary>True when the class list offers Doomguy: guns mode only.</summary>
