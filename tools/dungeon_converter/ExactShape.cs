@@ -25,7 +25,7 @@ static partial class Program
 
     sealed class XFace { public int Plane; public bool Up; public double Ax, Ay, Bx, By, Cx, Cy, MinX, MinY, MaxX, MaxY, MinZ, MaxZ; }
     sealed class XPlane { public double Gx, Gy, H; public bool Flat; public double Z(double x, double y) => Gx * x + Gy * y + H; }
-    sealed class XWall { public double X0, Y0, X1, Y1, ZLo, ZHi; }
+    sealed class XWall { public double X0, Y0, X1, Y1, ZLo, ZHi, Nx, Ny; public uint Model; }
     record struct XInterval(double Lo, double Hi, int FP, int CP);
 
     static readonly List<XFace> xFaces = new();
@@ -58,7 +58,7 @@ static partial class Program
                 double hx = -ny, hy = nx, hl = Math.Sqrt(hx * hx + hy * hy); hx /= hl; hy /= hl;
                 var a = pts.MinBy(q => q.X * hx + q.Y * hy); var b = pts.MaxBy(q => q.X * hx + q.Y * hy);
                 if ((b.X - a.X) * hx + (b.Y - a.Y) * hy < 0.25) continue;
-                var w = new XWall { X0 = a.X, Y0 = a.Y, X1 = b.X, Y1 = b.Y, ZLo = pts.Min(q => q.Z), ZHi = pts.Max(q => q.Z) };
+                var w = new XWall { X0 = a.X, Y0 = a.Y, X1 = b.X, Y1 = b.Y, ZLo = pts.Min(q => q.Z), ZHi = pts.Max(q => q.Z), Nx = nx, Ny = ny, Model = t.Model };
                 xWalls.Add(w);
                 for (int i = (int)Math.Floor(Math.Min(w.X0, w.X1) / XBucket); i <= (int)Math.Floor(Math.Max(w.X0, w.X1) / XBucket); i++)
                     for (int j = (int)Math.Floor(Math.Min(w.Y0, w.Y1) / XBucket); j <= (int)Math.Floor(Math.Max(w.Y0, w.Y1) / XBucket); j++)
@@ -143,6 +143,12 @@ static partial class Program
     static int XSig(double x, double y)
     {
         var w = XWalkable(XColumn(x, y));
+        w.RemoveAll(v => XBehindWall(x, y, v));
+        return XSigOf(w);
+    }
+
+    static int XSigOf(List<XInterval> w)
+    {
         if (w.Count == 0) return 0;
         string s = string.Join(";", w.Select(i => i.FP + "/" + i.CP));
         lock (xSigLock)
@@ -152,6 +158,32 @@ static partial class Program
             id = xSigLayers.Count; xSigIds[s] = id; xSigLayers.Add(w);
             return id;
         }
+    }
+
+    // Air just behind a wall face is inside a solid: model faces point at the air they bound, so a layer with a wall face
+    // turned away from (x, y) right beside it, and no wall face turned towards it there (a thin wall made of two faces back
+    // to back), is the hollow inside of a solid piece. The pillars of Privateer's Hold are open tubes of wall faces whose
+    // inside otherwise reads as air from the base to the capital. Covers the layer from the step height up, or most of it.
+    static bool XBehindWall(double x, double y, XInterval v) => XWallSide(x, y, v, 0.45) < 0;
+
+    // -1: a wall face beside (x, y) covering layer v is turned away from it, and none is turned towards it; +1: one is
+    // turned towards it; 0: no such wall.
+    static int XWallSide(double x, double y, XInterval v, double reach)
+    {
+        if (!xWallBuckets.TryGetValue(((int)Math.Floor(x / XBucket), (int)Math.Floor(y / XBucket)), out var list)) return 0;
+        double lo = v.Lo, hi = v.Hi, need = 0.5 * (hi - lo - XStep);
+        int side = 0;
+        foreach (var w in list)
+        {
+            double dx = w.X1 - w.X0, dy = w.Y1 - w.Y0, l2 = dx * dx + dy * dy;
+            double t = ((x - w.X0) * dx + (y - w.Y0) * dy) / l2;
+            if (t < 0 || t > 1) continue;
+            double ex = w.X0 + t * dx - x, ey = w.Y0 + t * dy - y;
+            if (ex * ex + ey * ey > reach * reach) continue;
+            if (Math.Min(hi, w.ZHi) - Math.Max(lo + XStep, w.ZLo) <= need) continue;
+            if ((x - w.X0) * w.Nx + (y - w.Y0) * w.Ny < 0) side = -1; else return 1;
+        }
+        return side;
     }
 
     // A wall face standing inside open air at (x, y): blocks the body unless it is low enough to step over.
@@ -328,14 +360,41 @@ static partial class Program
         int Next(int h) { int twin = h ^ 1; var fan = outgoing[hTo[h]]; return fan[(posInFan[twin] - 1 + fan.Count) % fan.Count]; }
         var faceOf = new int[hFrom.Count]; Array.Fill(faceOf, -1);
         var faceSig = new List<int>();
+        var faceLoops = new List<List<int>>();
         int mixedFaces = 0, faceCount = 0;
         for (int h0 = 0; h0 < hFrom.Count; h0++)
         {
             if (faceOf[h0] >= 0) continue;
             int face = faceSig.Count; var loop = new List<int>();
             for (int h = h0; faceOf[h] < 0; h = Next(h)) { faceOf[h] = face; loop.Add(h); }
+            faceLoops.Add(loop);
             // Majority of samples just inside the face, left of its longest edges.
             var votes = new Dictionary<int, int>();
+            // The weld can move a line up to 1 unit, so samples 0.3 inside an edge can fall across the true boundary.
+            // Prefer samples at least 1.2 units from every edge of the loop; use the shallow ones only for slim faces.
+            double EdgeDist(double x, double y)
+            {
+                double best = double.MaxValue;
+                foreach (int g in loop)
+                {
+                    double x0 = px[hFrom[g]], y0 = py[hFrom[g]], ddx = px[hTo[g]] - x0, ddy = py[hTo[g]] - y0, l2 = ddx * ddx + ddy * ddy;
+                    double t = l2 < 1e-12 ? 0 : Math.Clamp(((x - x0) * ddx + (y - y0) * ddy) / l2, 0, 1);
+                    double ex = x0 + t * ddx - x, ey = y0 + t * ddy - y; best = Math.Min(best, ex * ex + ey * ey);
+                }
+                return Math.Sqrt(best);
+            }
+            foreach (int h in loop.OrderByDescending(h => Len(hFrom[h], hTo[h])).Take(9))
+            {
+                int a = hFrom[h], b = hTo[h]; double dx = px[b] - px[a], dy = py[b] - py[a], l = Math.Sqrt(dx * dx + dy * dy);
+                if (l < 3) continue;
+                foreach (double f in new[] { 0.25, 0.5, 0.75 })
+                {
+                    double x = px[a] + dx * f - dy / l * 1.5, y = py[a] + dy * f + dx / l * 1.5;
+                    if (EdgeDist(x, y) < 1.2) continue;
+                    int s = XSig(x, y); votes[s] = votes.GetValueOrDefault(s) + 1;
+                }
+            }
+            if (votes.Count == 0)
             foreach (int h in loop.OrderByDescending(h => Len(hFrom[h], hTo[h])).Take(9))
             {
                 int a = hFrom[h], b = hTo[h]; double dx = px[b] - px[a], dy = py[b] - py[a], l = Math.Sqrt(dx * dx + dy * dy);
@@ -345,6 +404,100 @@ static partial class Program
             var best = votes.OrderByDescending(v => v.Value).ThenBy(v => v.Key).First();
             if (votes.Count > 1) mixedFaces++;
             faceSig.Add(best.Key); faceCount++;
+        }
+        // Hollow solids: air inside a closed solid piece. Layers of neighbouring faces that overlap and are not split by a
+        // wall face are joined into regions; a region whose outline is almost all wall faces turned away from it (and none
+        // turned towards it) is the inside of a solid, such as the pillars of Privateer's Hold (open tubes of wall faces
+        // over a sloped base, so their inside spans several faces). Its layers are removed.
+        int hollow = 0;
+        var nodeId = new Dictionary<(int face, int layer), int>();
+        var nodeKey = new List<(int face, int layer)>();
+        var faceArea = new double[faceLoops.Count];
+        for (int face = 0; face < faceLoops.Count; face++)
+        {
+            foreach (int h in faceLoops[face]) faceArea[face] += px[hFrom[h]] * py[hTo[h]] - px[hTo[h]] * py[hFrom[h]];
+            if (faceSig[face] == 0 || faceArea[face] <= 0) continue;
+            int n;
+            lock (xSigLock) n = xSigLayers[faceSig[face]].Count;
+            for (int k = 0; k < n; k++) { nodeId[(face, k)] = nodeKey.Count; nodeKey.Add((face, k)); }
+        }
+        var hup = Enumerable.Range(0, nodeKey.Count).ToArray();
+        int FindNode(int v) { while (hup[v] != v) v = hup[v] = hup[hup[v]]; return v; }
+        XInterval LayerAt(int face, int k, double x, double y)
+        {
+            XInterval v;
+            lock (xSigLock) v = xSigLayers[faceSig[face]][k];
+            return new XInterval(xPlanes[v.FP].Z(x, y), xPlanes[v.CP].Z(x, y), v.FP, v.CP);
+        }
+        var joined = new HashSet<(int, int)>(); // (half-edge, layer) pairs that joined across
+        for (int h = 0; h < hFrom.Count; h++)
+        {
+            int f = faceOf[h], g = faceOf[h ^ 1];
+            if (!nodeId.ContainsKey((f, 0)) || !nodeId.ContainsKey((g, 0))) continue;
+            int a = hFrom[h], b = hTo[h]; double dx = px[b] - px[a], dy = py[b] - py[a], l = Math.Sqrt(dx * dx + dy * dy);
+            if (l < 1e-6) continue;
+            double mx = (px[a] + px[b]) / 2, my = (py[a] + py[b]) / 2;
+            for (int k = 0; nodeId.ContainsKey((f, k)); k++)
+                for (int m = 0; nodeId.ContainsKey((g, m)); m++)
+                {
+                    var lf = LayerAt(f, k, mx, my); var lg = LayerAt(g, m, mx, my);
+                    if (Math.Min(lf.Hi, lg.Hi) - Math.Max(lf.Lo, lg.Lo) < XCrouch) continue;
+                    double ix = mx - dy / l * 0.2, iy = my + dx / l * 0.2;
+                    if (XWallSide(ix, iy, lf, 1.2) != 0) continue; // a wall stands on this edge
+                    hup[FindNode(nodeId[(f, k)])] = FindNode(nodeId[(g, m)]);
+                    joined.Add((h, k));
+                }
+        }
+        var backLen = new Dictionary<int, double>(); var openLen = new Dictionary<int, double>(); var faced = new HashSet<int>();
+        for (int h = 0; h < hFrom.Count; h++)
+        {
+            int f = faceOf[h];
+            if (!nodeId.ContainsKey((f, 0))) continue;
+            int a = hFrom[h], b = hTo[h]; double dx = px[b] - px[a], dy = py[b] - py[a], l = Math.Sqrt(dx * dx + dy * dy);
+            if (l < 1e-6) continue;
+            double ix = (px[a] + px[b]) / 2 - dy / l * 0.2, iy = (py[a] + py[b]) / 2 + dx / l * 0.2;
+            for (int k = 0; nodeId.ContainsKey((f, k)); k++)
+            {
+                if (joined.Contains((h, k))) continue;
+                int root = FindNode(nodeId[(f, k)]);
+                int side = XWallSide(ix, iy, LayerAt(f, k, ix, iy), 1.2);
+                if (side > 0) faced.Add(root);
+                else if (side < 0) backLen[root] = backLen.GetValueOrDefault(root) + l;
+                else openLen[root] = openLen.GetValueOrDefault(root) + l;
+            }
+        }
+        var hollowRoots = backLen.Keys.Where(r => !faced.Contains(r) && backLen[r] >= 0.8 * (backLen[r] + openLen.GetValueOrDefault(r))).ToHashSet();
+        foreach (var grp in nodeKey.Select((key, id) => (key, id)).Where(n => hollowRoots.Contains(FindNode(n.id))).GroupBy(n => n.key.face))
+        {
+            List<XInterval> layers;
+            lock (xSigLock) layers = xSigLayers[faceSig[grp.Key]];
+            var drop = grp.Select(n => n.key.layer).ToHashSet();
+            faceSig[grp.Key] = XSigOf(layers.Where((v, k) => !drop.Contains(k)).ToList());
+            hollow += drop.Count;
+        }
+
+        // Slivers: a face under about 2 units wide (the strip between a stair's open edge and the next wall, or between
+        // two models that almost meet) reads as solid at every height when its column has no floor. Daggerfall's body can
+        // overhang it, because no face stands there; Doom's box cannot overhang solid. Such a face takes the layout of
+        // the neighbour across its longest edge that has no blocking wall face on it.
+        int slivers = 0;
+        var sigBefore = faceSig.ToArray();
+        for (int face = 0; face < faceLoops.Count; face++)
+        {
+            var loop = faceLoops[face];
+            double area = 0, perim = 0;
+            foreach (int h in loop) { area += px[hFrom[h]] * py[hTo[h]] - px[hTo[h]] * py[hFrom[h]]; perim += Len(hFrom[h], hTo[h]); }
+            area /= 2;
+            if (area <= 0 || area / perim >= 1) continue; // not a sliver (a strip w wide has area / perimeter about w / 2)
+            foreach (int h in loop.OrderByDescending(h => Len(hFrom[h], hTo[h])))
+            {
+                int other = faceOf[h ^ 1], os = sigBefore[other];
+                if (os == 0 || os == sigBefore[face]) continue;
+                double mx = (px[hFrom[h]] + px[hTo[h]]) / 2, my = (py[hFrom[h]] + py[hTo[h]]) / 2;
+                if (XBlockingWall(mx, my, os) || (sigBefore[face] != 0 && XBlockingWall(mx, my, sigBefore[face]))) continue;
+                faceSig[face] = os; slivers++;
+                break;
+            }
         }
         Mark("faces-walk");
 
@@ -384,7 +537,7 @@ static partial class Program
         Console.WriteLine($"exact shape: faces {xFaces.Count} non-vertical in {xPlanes.Count} planes, {xWalls.Count} vertical");
         Console.WriteLine($"candidates: {candEdges} outline edges, {candWalls} wall footprints, {candCross} 3D crossings, {candReach} walkable-height lines -> {lines.Count} lines, {segs.Count} segments");
         Console.WriteLine($"split: {pieces.Count} pieces; kept {keep.Count} ({keep.Count(k => k.block)} walls inside open air); under 2 units {under2Before} -> {under2After} after weld; largest weld move {maxMove:F2} units");
-        Console.WriteLine($"faces: {faceCount}, of which mixed samples {mixedFaces}; signatures {xSigLayers.Count - 1}");
+        Console.WriteLine($"faces: {faceCount}, of which mixed samples {mixedFaces}, slivers merged {slivers}, hollow layers removed {hollow}; signatures {xSigLayers.Count - 1}");
         Console.WriteLine($"map: sectors {sectorSigs.Count} + {ctrlCount} 3D-floor control sectors, linedefs {lineCount} (boundary {outLines.Count}, merged from {beforeMerge}), vertices {vertexCount}");
         Console.WriteLine("exact time ms: " + string.Join(", ", times.Select(t => $"{t.Item1} {t.Item2:F0}")) + $"; total {total:F0}");
         return 0;

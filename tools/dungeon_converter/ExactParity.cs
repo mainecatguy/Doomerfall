@@ -1,0 +1,105 @@
+// Point collision parity (test only, --exact-parity <dir>): what blocks a standing body in Daggerfall against what
+// blocks it in UZDoom's real collision on a converted map. See exact_parity.py and work/notes/20261203-135151.md.
+//
+// Daggerfall side: the capsule test DungeonCaptureTest runs in Unity, repeated on the same model faces (Parity.cs;
+// matched the real Unity flood on Privateer's Hold, 3 of 34,601 positions). Doom side: P_CheckPosition on a box.
+// A capsule is round and Doom's box is square, so only clear cases count:
+//   invisible wall:   Doom blocks a box of half-width R, but Daggerfall is free for a capsule that contains that box.
+//   missing geometry: Doom is free for the box, but Daggerfall blocks a capsule that fits inside it.
+//   missing floor:    Doom's floor under the body is more than a step below Daggerfall's floor (the body would fall).
+// Both sides ignore anything lower than the step height above the floor, so a stair counts as free on both.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+static partial class Program
+{
+    static string exactParity;
+    static double exactParityPitch = 8;
+
+    static List<(double x, double y, double f)> ExactParitySamples(double height)
+    {
+        var list = new List<(double, double, double)>();
+        double minX = xFaces.Min(f => f.MinX), maxX = xFaces.Max(f => f.MaxX), minY = xFaces.Min(f => f.MinY), maxY = xFaces.Max(f => f.MaxY);
+        for (double y = minY + 3.13; y < maxY; y += exactParityPitch)
+            for (double x = minX + 1.71; x < maxX; x += exactParityPitch)
+                foreach (var v in XWalkable(XColumn(x, y)))
+                    if (v.Hi - v.Lo >= height) list.Add((x, y, v.Lo));
+        return list;
+    }
+
+    static int RunExactParity(string dir)
+    {
+        XLoadFaces();
+        IndexTris(tris);
+        double r = PlayerScale.Radius, h = PlayerScale.Height, step = PlayerScale.Step;
+        double big = r * Math.Sqrt(2) + 1, small = Math.Max(1, r - 2);
+        bool DfBlocked(double x, double y, double f, double radius)
+        {
+            var a = new V3(x, y, f + step + radius);
+            var b = new V3(x, y, f + Math.Max(step + radius, h - radius));
+            return CapsuleBlocked(a, b, radius);
+        }
+        var samples = ExactParitySamples(h);
+        Directory.CreateDirectory(dir);
+        string answers = Path.Combine(dir, "doom_answers.txt");
+        if (!File.Exists(answers))
+        {
+            var lump = new StringBuilder(FormattableString.Invariant($"B {r} {h} {step}\n"));
+            foreach (var (x, y, f) in samples) lump.Append(FormattableString.Invariant($"Q {x:F2} {y:F2} {f + 1:F2}\n"));
+            Directory.CreateDirectory(Path.Combine(dir, "lumps"));
+            File.WriteAllText(Path.Combine(dir, "lumps", "DFXPARITY"), lump.ToString());
+            Console.WriteLine($"exact parity: wrote {samples.Count} sample points (pitch {exactParityPitch}, body radius {r:F1}, height {h:F0}, step {step:F0})");
+            return 0;
+        }
+        var doom = new Dictionary<int, (bool fits, double floor, double ceil, int line)>();
+        foreach (var line in File.ReadLines(answers))
+        {
+            var p = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (p.Length == 6 && p[0] == "DFXQ")
+                doom[int.Parse(p[1])] = (p[2] == "1", double.Parse(p[3], CultureInfo.InvariantCulture), double.Parse(p[4], CultureInfo.InvariantCulture), int.Parse(p[5]));
+        }
+        int dfFree = 0, doomFree = 0, wall = 0, missing = 0, noFloor = 0, unclear = 0, unanswered = 0;
+        var found = new List<(string kind, double x, double y, double f, string why)>();
+        for (int n = 0; n < samples.Count; n++)
+        {
+            var (x, y, f) = samples[n];
+            if (!doom.TryGetValue(n, out var d)) { unanswered++; continue; }
+            bool dFree = d.fits && d.floor <= f + step + 0.5 && d.ceil >= f + h - 0.5;
+            if (d.fits && d.floor < f - step) { noFloor++; found.Add(("missing floor", x, y, f, FormattableString.Invariant($"Doom floor {d.floor:F1}"))); continue; }
+            if (dFree) doomFree++;
+            bool freeBig = !DfBlocked(x, y, f, big), blockedSmall = DfBlocked(x, y, f, small);
+            if (!blockedSmall) dfFree++;
+            if (!dFree && freeBig)
+            {
+                wall++;
+                found.Add(("invisible wall", x, y, f, !d.fits ? FormattableString.Invariant($"blocked by line {d.line}, floor {d.floor:F1} ceiling {d.ceil:F1}") : FormattableString.Invariant($"Doom floor {d.floor:F1} ceiling {d.ceil:F1}")));
+            }
+            else if (dFree && blockedSmall) { missing++; found.Add(("missing geometry", x, y, f, FormattableString.Invariant($"Doom floor {d.floor:F1} ceiling {d.ceil:F1}"))); }
+            else if (dFree == blockedSmall) unclear++;
+        }
+        var report = new StringBuilder();
+        report.AppendLine($"exact parity: {samples.Count} sample points (pitch {exactParityPitch}), {unanswered} without a Doom answer");
+        report.AppendLine($"  Daggerfall free {dfFree}, Doom free {doomFree}, shape-ambiguous (near a wall, round vs square body) {unclear}");
+        report.AppendLine($"  invisible walls (blocked in Doom, free in Daggerfall): {wall}");
+        report.AppendLine($"  missing geometry (free in Doom, blocked in Daggerfall): {missing}");
+        report.AppendLine($"  missing floor (Doom floor more than a step below Daggerfall's): {noFloor}");
+        foreach (var g in found.GroupBy(m => m.kind))
+        {
+            var squares = g.GroupBy(m => ((int)Math.Floor(m.x / 64), (int)Math.Floor(m.y / 64), (int)Math.Floor(m.f / 64))).OrderByDescending(s => s.Count()).ToList();
+            report.AppendLine($"  {g.Key}: {squares.Count} places (64-unit cubes), largest first:");
+            foreach (var s in squares.Take(25))
+            {
+                var m = s.First();
+                report.AppendLine(FormattableString.Invariant($"    {m.x:F0},{m.y:F0} floor {m.f:F0}: {s.Count()} samples ({m.why})"));
+            }
+        }
+        File.WriteAllText(Path.Combine(dir, "exact_parity.txt"), report.ToString());
+        File.WriteAllLines(Path.Combine(dir, "mismatches.txt"), found.Select(m => FormattableString.Invariant($"{m.kind}\t{m.x:F1}\t{m.y:F1}\t{m.f:F1}\t{m.why}")));
+        Console.Write(report);
+        return 0;
+    }
+}

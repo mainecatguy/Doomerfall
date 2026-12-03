@@ -26,6 +26,16 @@ static partial class Program
             foreach (var v in XColumn(at[0], at[1])) Console.WriteLine(FormattableString.Invariant($"air {v.Lo:F1} .. {v.Hi:F1} (height {v.Hi - v.Lo:F1}){(v.Hi - v.Lo < XCrouch ? " too low" : "")}"));
             return 0;
         }
+        if (wad == "models") // diagnostic: every model instance, its id, centre, size and how many faces are near-vertical
+        {
+            foreach (var g in tris.GroupBy(t => t.Instance))
+            {
+                var p = g.SelectMany(t => new[] { t.A, t.B, t.C }).ToList();
+                int steep = g.Count(t => { var n = Cross(Sub(t.B, t.A), Sub(t.C, t.A)); double l = Math.Sqrt(Dot(n, n)); return l > 1e-9 && Math.Abs(n.Z / l) is >= 1e-3 and < 0.3; });
+                Console.WriteLine(FormattableString.Invariant($"model {g.First().Model} inst {g.Key} centre {(p.Min(v => v.X) + p.Max(v => v.X)) / 2:F0},{(p.Min(v => v.Y) + p.Max(v => v.Y)) / 2:F0} size {p.Max(v => v.X) - p.Min(v => v.X):F0}x{p.Max(v => v.Y) - p.Min(v => v.Y):F0}x{p.Max(v => v.Z) - p.Min(v => v.Z):F0} z {p.Min(v => v.Z):F0} tris {g.Count()} near-vertical {steep}"));
+            }
+            return 0;
+        }
         string text = ReadTextmap(wad);
         var vx = new List<(double x, double y)>(); var sides = new List<int>(); var secs = new List<MSector>(); var rawLines = new List<Dictionary<string, string>>();
         foreach (Match m in Regex.Matches(text, @"(vertex|linedef|sidedef|sector)\s*\{([^}]*)\}"))
@@ -163,7 +173,7 @@ static partial class Program
             return best;
         }
         var mapIndex = Index(lines.Select(l => (l.X0, l.Y0, l.X1, l.Y1)));
-        var wallD = new List<double>();
+        var wallD = new List<double>(); var misses = new Dictionary<(int, int), (double x, double y, double z0, double z1, uint model, int n)>();
         foreach (var w in xWalls)
         {
             if (w.ZHi - w.ZLo < 16) continue;
@@ -173,10 +183,20 @@ static partial class Program
             {
                 double r = (k + 0.5) / n, x = w.X0 + r * dx, y = w.Y0 + r * dy;
                 bool beside = new[] { 1, -1 }.Any(sgn => XWalkable(XColumn(x + sgn * nx, y + sgn * ny)).Any(v => Math.Min(v.Hi, w.ZHi) - Math.Max(v.Lo, w.ZLo) > 0));
-                if (beside) wallD.Add(Nearest(mapIndex, x, y));
+                if (!beside) continue;
+                double near = Nearest(mapIndex, x, y);
+                wallD.Add(near);
+                if (near > 2) // missing wall: listed in 64-unit squares
+                {
+                    var key = ((int)Math.Floor(x / 64), (int)Math.Floor(y / 64));
+                    misses[key] = misses.TryGetValue(key, out var m) ? (m.x, m.y, m.z0, m.z1, m.model, m.n + 1) : (x, y, w.ZLo, w.ZHi, w.Model, 1);
+                }
             }
         }
         Console.WriteLine($"real wall to nearest map line (cap 24): samples {wallD.Count}, {Stats(wallD)}");
+        Console.WriteLine($"wall samples over 2 units from any map line, in {misses.Count} 64-unit squares:");
+        foreach (var m in misses.Values.OrderByDescending(m => m.n).Take(40))
+            Console.WriteLine(FormattableString.Invariant($"  miss at {m.x:F0},{m.y:F0} z {m.z0:F0}..{m.z1:F0} model {m.model} samples {m.n}"));
 
         // 3. Map line to nearest model edge (wall footprints and outline edges of other faces), every 4 units. "Wall-like"
         // lines are one-sided, blocking, or have a floor step over the step height or too little shared air.

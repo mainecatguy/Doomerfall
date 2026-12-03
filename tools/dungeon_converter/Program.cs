@@ -109,6 +109,8 @@ static partial class Program
             else if (args[a] == "--grid-collision") gridCollision = true; // old axis-aligned boundaries and flat planes
             else if (args[a] == "--exact-shape") exactShape = true; // ExactShape.cs: collision from the models' faces, no grid
             else if (args[a] == "--exact-measure") exactMeasure = args[++a]; // ExactMeasure.cs: score a map against the models
+            else if (args[a] == "--exact-parity") exactParity = args[++a]; // ExactParity.cs: point collision parity, test only
+            else if (args[a] == "--parity-pitch") exactParityPitch = double.Parse(args[++a], CultureInfo.InvariantCulture);
             else if (args[a] == "--map-name") OutputMapName = args[++a];
             else if (args[a] == "--location") locationAt = args[++a]; // <region>,<index> of the "#<map id>" dungeon, found by the parent
             else if (args[a] == "--catalog-names") catalogNames = true; // door and action visuals named by model, as in ddruntime.pk3
@@ -136,6 +138,7 @@ static partial class Program
         Prof.Mark("load-geometry");
         if (exactShape) return RunExactShape(outDir, new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant(), entrance);
         if (exactMeasure != null) return RunExactMeasure(exactMeasure, entrance);
+        if (exactParity != null) return RunExactParity(exactParity);
         overlapFloors = true; // dungeons only: building interiors and exteriors share BuildGrid and keep their collision
         BuildGrid();
         Prof.Mark("build-grid");
