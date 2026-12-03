@@ -228,7 +228,8 @@ def main():
                            + [" ".join(bad) if a and b else "missing probe"])
             left, right, side = (os.path.join(out, v["id"] + s) for s in (".df.png", ".doom.png", ".side.png"))
             status = ""
-            blank = shot_check.problem(left) or shot_check.problem(right)  # blank-frame check; the two sizes differ by design
+            # Both games are asked for WIDTH x HEIGHT (Daggerfall's capture job size; Doom's vid_setsize before each shot).
+            blank = shot_check.problem(left, (WIDTH, HEIGHT)) or shot_check.problem(right, (WIDTH, HEIGHT))
             try:
                 if blank:
                     raise ValueError(blank)
