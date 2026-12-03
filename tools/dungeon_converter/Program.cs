@@ -208,7 +208,7 @@ static partial class Program
         var mapStats = exactShape ? RunExactShape(outDir, slug, entrance, nodes, edges, start, points)
             : WriteMap(Path.Combine(outDir, slug + ".wad"), nodes[start], points, nodes, edges);
         Prof.Mark("write-map");
-        File.WriteAllText(Path.Combine(outDir, slug + ".points.txt"), points);
+        if (!exactShape) File.WriteAllText(Path.Combine(outDir, slug + ".points.txt"), points); // the exact path writes its own
         // The game's map step (RuntimeDungeon.cs) reads neither the water probes nor the stats report.
         bool runtime = args.Contains("--runtime-dungeon");
         if (!runtime) WriteWaterProbes(outDir, slug, nodes[start]);

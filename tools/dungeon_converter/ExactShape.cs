@@ -1007,8 +1007,17 @@ static partial class Program
             for (int i = i0; i <= i1; i++)
             {
                 int x = minX + i * sp, y = minY + j * sp;
-                foreach (var (lo, hi) in Layers(x, y, out bool door))
+                // A door box is thinner than the lattice: as BuildNodes, a node within a cell of a door zone is a door node.
+                bool nearDoor = false;
+                for (int dx = -1; dx <= 1 && !nearDoor; dx++)
+                    for (int dy = -1; dy <= 1 && !nearDoor; dy++)
+                    {
+                        int face = FaceAt(x + dx * cell, y + dy * cell);
+                        nearDoor = face >= 0 && faceZone[face].door >= 0;
+                    }
+                foreach (var (lo, hi) in Layers(x, y, out bool inDoor))
                 {
+                    bool door = inDoor || nearDoor;
                     if (hi - lo < air) continue;
                     int f = (int)Math.Round(lo), c = (int)Math.Round(hi);
                     if (!at.TryGetValue((i, j), out var list)) at[(i, j)] = list = new();
@@ -1271,7 +1280,9 @@ static partial class Program
         var doorList = new StringBuilder();
         foreach (var id in usedDoors) doorList.Append($"D {doors[id].Control} {doors[id].Height} {doors[id].Block}\n");
         foreach (var d in doors) doorList.Append($"DC {d.Id} {d.Control}\n"); // door order matches DFDOORS
-        WriteWad(path, map.ToString(), XStartLine(points, start, standZ) + doorList, OutputMapName);
+        string exactPoints = XStartLine(points, start, standZ);
+        WriteWad(path, map.ToString(), exactPoints + doorList, OutputMapName);
+        File.WriteAllText(Path.ChangeExtension(path, ".points.txt"), exactPoints); // the checks read node ids from here, as in the lump
         return (controls, lineCount, vid.Count + extraV.Count, usedDoors.Count);
     }
 }
