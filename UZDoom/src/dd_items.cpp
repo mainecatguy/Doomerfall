@@ -1221,7 +1221,7 @@ bool DD_ItemsNetEvent(dfb_session *session, const char *name)
 	// monster while a Normal concealment spell is on. Daggerfall casts and runs the effects.
 	if (!strcmp(name, "df_cast") || !strcmp(name, "dfm_hit"))
 	{
-		if (useRules && session) SendDoomItem(DFB_KIND_MAGIC, name[2] == 'c' ? DFB_MAGIC_CAST : DFB_MAGIC_HIT, 0, "");
+		if (useRules && session) SendDoomItem(DFB_KIND_MAGIC, !strcmp(name, "df_cast") ? DFB_MAGIC_CAST : DFB_MAGIC_HIT, 0, "");
 		DD_DebugPrintf("magic: %s (rules %d, session %d)\n", name, int(useRules), int(session != nullptr));
 		return true;
 	}

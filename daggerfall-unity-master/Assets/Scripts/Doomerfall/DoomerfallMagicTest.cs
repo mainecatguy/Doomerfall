@@ -60,7 +60,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         static EffectBundleSettings Spell(string key, int magnitude)
         {
-            EffectSettings fx = new EffectSettings { DurationBase = 120, ChanceBase = 100, MagnitudeBaseMin = magnitude, MagnitudeBaseMax = magnitude };
+            EffectSettings fx = new EffectSettings { DurationBase = 120, DurationPerLevel = 1, ChanceBase = 100, ChancePerLevel = 1, MagnitudeBaseMin = magnitude, MagnitudeBaseMax = magnitude, MagnitudePerLevel = 1 }; // per-level 0 divides by zero in Daggerfall's cost formula
             return new EffectBundleSettings
             {
                 Version = EntityEffectBroker.CurrentSpellVersion,
@@ -119,6 +119,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             for (int i = 0; i < player.SpellbookCount(); i++)
                 if (player.GetSpell(i, out settings) && settings.Name == "Test " + Keys[next])
                     LastSpell.SetValue(manager, new EntityEffectBundle(settings, GameManager.Instance.PlayerEntityBehaviour));
+            player.CurrentMagicka = player.MaxMagicka; // each test spell costs most of a level-1 pool
             Write(string.Format("armed {0} {1}, magicka {2}", next, Keys[next], player.CurrentMagicka));
         }
 

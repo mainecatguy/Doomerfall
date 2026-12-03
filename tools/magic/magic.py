@@ -159,7 +159,7 @@ def report(views, df_log, console):
     lines = re.findall(r"DFMAGICTEST hp (\d+) fly (\d) nograv (\d) shadow (\d) nevertarget (\d) speed ([\d.]+) jumpz ([\d.]+) shield (-?\d+)/(-?\d+) flags (-?\d+)", c)
     case(any(f == "1" and float(s) != 1.0 for _, f, _, _, _, s, *_ in lines), f"Doom flies while levitating, at Daggerfall's speed share ({sorted({(l[1], l[5]) for l in lines})[:4]})")
     case(any(nt == "1" and sh == "1" for _, _, _, sh, nt, *_ in lines), "True Invisibility: Doom's shadow and never-target flags on")
-    case(any(int(fl) & 0x10 for *_, fl in lines) and "DFMAGIC" in c, "Light flag on the sheet (Doom attaches its light)")
+    case(any(int(fl) >= 0 and int(fl) & 0x10 for *_, fl in lines) and "DFMAGIC" in c, "Light flag on the sheet (Doom attaches its light)")
     shielded = [(int(hp), int(left)) for hp, *_, left, mx, fl in lines if int(left) > 0]
     falls = len(shielded) > 1 and shielded[-1][1] < shielded[0][1]
     hp_steady = len({hp for hp, _ in shielded[2:-1]}) <= 2 if len(shielded) > 4 else False
