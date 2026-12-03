@@ -76,18 +76,18 @@ extend class StateProvider
 	// This is also used by the shotgun and chaingun
 	//===========================================================================
 
-	protected action void GunShot(bool accurate, Class<Actor> pufftype, double pitch)
+	protected action void GunShot(bool accurate, Class<Actor> pufftype, double pitch, double spread = 1) // Doomerfall: spread
 	{
 		int damage = 5 * random[GunShot](1, 3);
 		double ang = angle;
 
 		if (!accurate)
 		{
-			ang += Random2[GunShot]() * (5.625 / 256);
+			ang += Random2[GunShot]() * (5.625 / 256) * spread;
 
 			if (GetCVar ("vertspread") && !sv_novertspread)
 			{
-				pitch += Random2[GunShot]() * (3.549 / 256);
+				pitch += Random2[GunShot]() * (3.549 / 256) * spread;
 			}
 		}
 

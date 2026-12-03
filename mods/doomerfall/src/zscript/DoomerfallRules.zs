@@ -166,7 +166,7 @@ class DoomerfallRules : StaticEventHandler
 		ExplChainRadius,     // ... in this radius (128, a Doom rocket's, with Doom's falloff; owner, Q&A items 12-13)
 		// Shotguns
 		ShotDamageBp,        // damage bonus, +0% to +75% by skill
-		ShotReloadBp,        // reloads take this much less time: 35% at 25, another 35% (70% in all) at 100
+		ShotReloadBp,        // 100: reloads take this much less time (35%; owner, 2026-12-02: 25 gives spread instead)
 		ShotPelletBp,        // this many more pellets per shot: +50% at 50, +100% at 100
 		ShotKnockBp,         // 75: knockback strength, 10000 = the 75 perk's, 2x at 100
 		ShotSlamDamage,      // most extra damage an enemy knocked into a wall takes: 200 at 75, 400 at 100
@@ -221,6 +221,8 @@ class DoomerfallRules : StaticEventHandler
 		RiflePoolRefillMs,   // ... refilling from empty in this long (2 s)
 		RifleCrippleTakenBp, // 75: damage taken per cripple, 20000 = 2% more per 1% cripple
 		RifleOverpenBp,      // 100: no penetration limit; each enemy after the first beyond the hit takes this share (75%)
+		// More Shotguns, after the rest so the test harnesses' sheet slots keep their places.
+		ShotSpreadBp,        // 25: the guns' pellet spread is this much narrower (20%; owner, 2026-12-02)
 		RuleCount
 	};
 
@@ -256,7 +258,8 @@ class DoomerfallRules : StaticEventHandler
 		if (rule <= EnergyBurstRadius) return SkillEnergy;
 		if (rule <= PistFragmentTurnCdeg) return SkillPistols;
 		if (rule <= AutoSuppressFadeMs) return SkillAutomatics;
-		return SkillRifles;
+		if (rule <= RifleOverpenBp) return SkillRifles;
+		return SkillShotguns;
 	}
 
 	// The rules themselves, from the skill's value.
@@ -281,7 +284,7 @@ class DoomerfallRules : StaticEventHandler
 		case ExplChainRadius:    return skill >= 100 ? 128 : 0;
 
 		case ShotDamageBp:       return 7500 * s / 100;
-		case ShotReloadBp:       return skill >= 100 ? 7000 : skill >= 25 ? 3500 : 0;
+		case ShotReloadBp:       return skill >= 100 ? 3500 : 0;
 		case ShotPelletBp:       return skill >= 100 ? 10000 : skill >= 50 ? 5000 : 0;
 		case ShotKnockBp:        return skill >= 100 ? 20000 : skill >= 75 ? 10000 : 0;
 		case ShotSlamDamage:     return skill >= 100 ? 400 : skill >= 75 ? 200 : 0;
@@ -333,6 +336,8 @@ class DoomerfallRules : StaticEventHandler
 		case RiflePoolRefillMs:  return skill >= 50 ? 2000 : 0;
 		case RifleCrippleTakenBp: return skill >= 75 ? 20000 : 0;
 		case RifleOverpenBp:     return skill >= 100 ? 7500 : 0;
+
+		case ShotSpreadBp:       return skill >= 25 ? 2000 : 0;
 		}
 		return 0;
 	}

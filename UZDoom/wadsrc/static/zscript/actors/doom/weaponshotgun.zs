@@ -95,9 +95,10 @@ extend class StateProvider
 		double pitch = BulletSlope ();
 
 		int pellets = DD_Pellets(player, 7); // Doomerfall
+		double spread = DD_Spread(player); // Doomerfall
 		for (int i = 0; i < pellets; i++)
 		{
-			GunShot (false, "BulletPuff", pitch);
+			GunShot (false, "BulletPuff", pitch, spread);
 		}
 	}
 

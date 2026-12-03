@@ -320,8 +320,8 @@ Explosives covers rocket, missile and grenade launchers, such as the stock rocke
 Shotguns covers shotguns, such as the stock shotgun, the Double Shotgun, the Assault Shotgun and the Autoshotgun.
 
 - **Damage:** every pellet does more damage as the skill rises, up to 75% more at 100.
-- **25:** shotguns reload about 35% faster. For a shotgun that pumps or reloads after every shot, such as the stock
-  shotgun, that is the pump after each shot, so it fires about a quarter faster.
+- **25:** shotgun pellets spread 20% narrower, so more of each blast lands at range. This works for every shotgun,
+  including those that fire energy balls.
 - **50:** shotguns fire 50% more pellets.
 - **75, knockback:** a shotgun blast staggers the enemy and shoves it away from you, on top of the push the pellets
   already give. A full Double Shotgun blast throws a man-sized enemy about 10 feet farther than its pellets alone
@@ -330,8 +330,10 @@ Shotguns covers shotguns, such as the stock shotgun, the Double Shotgun, the Ass
   harder the shove, so it is strongest up close. Big, heavy enemies move less, and a light shove does not stagger. An
   enemy knocked into a wall takes up to 200 extra damage, more the faster it hits. This happens once per shot, not once
   per pellet.
-- **100:** shotguns fire twice as many pellets and reload another 35% faster (70% faster in all), and the knockback
-  (about 20 extra feet from a full Double Shotgun blast) and wall damage are twice as strong (up to 400).
+- **100:** shotguns fire twice as many pellets and reload about 35% faster, and the knockback (about 20 extra feet
+  from a full Double Shotgun blast) and wall damage are twice as strong (up to 400). For a shotgun that pumps or
+  reloads after every shot, such as the stock shotgun, the faster reload is the pump after each shot, so it fires
+  about a quarter faster.
 - Only pellets from the shotgun itself count. These only work in the Daggerfall world, and your current skill counts.
 - Shotguns that fire energy balls instead of pellets, such as the Plasma Shotgun, use Shotguns only when it is higher
   than your Energy Weapons skill. Then their balls get the damage bonus and the knockback, but you do not yet get more

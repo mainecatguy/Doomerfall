@@ -31,7 +31,8 @@ def old_perks(skill):
           2500 if chain else 0, 128 if chain else 0]
     # Shotguns
     most, knock = skill >= 100, skill >= 75
-    v += [7500 * c // 100, 7000 if most else 3500 if skill >= 25 else 0, 10000 if most else 5000 if skill >= 50 else 0,
+    # Shotguns 25 lost its reload cut for a narrower spread; 100 keeps only its own 35% (owner, 2026-12-02).
+    v += [7500 * c // 100, 3500 if most else 0, 10000 if most else 5000 if skill >= 50 else 0,
           20000 if most else 10000 if knock else 0, 400 if most else 200 if knock else 0, 0]
     # Energy Weapons
     lv = c // 25
@@ -53,6 +54,8 @@ def old_perks(skill):
     v += [6000 * c // 100, 30 if p25 else 0, 4000 if p50 else 2000 if p25 else 0, 7500 if p25 else 0, 1000 if p25 else 0,
           2000 if p25 else 0, 1 if p50 else 0, 100 if p50 else 0, 10000 if p50 else 0, 500 if p50 else 0,
           2000 if p50 else 0, 20000 if skill >= 75 else 0, 7500 if skill >= 100 else 0]
+    # Shotguns 25 spread (owner, 2026-12-02): pellet spread 20% narrower.
+    v += [2000 if skill >= 25 else 0]
     return v
 
 
@@ -171,7 +174,7 @@ def main():
                 fail(f"luck drop types {got} do not follow 30/25/10/3 (chi-square {chi:.2f})")
         elif kind == "stat" and t[2:4] != ["-1", "0"]:
             fail(f"without a Daggerfall character Agility reads {t[2]} and HasCharacter {t[3]}")
-    rules = len(old_perks(0))  # 61: 39, plus skillperks 09's nine and Rifles' thirteen
+    rules = len(old_perks(0))  # 62: 39, plus skillperks 09's nine, Rifles' thirteen and the Shotguns spread
     want_counts = {"perk": rules * 111, "get": rules, "attr": 102, "jump": 111, "fall": 401, "height": 5, "luck": 9, "luckmix": 1, "luckhash": 1, "stat": 1, "done": 1}
     if counts != want_counts:
         fail(f"line counts {counts}, want {want_counts}")
