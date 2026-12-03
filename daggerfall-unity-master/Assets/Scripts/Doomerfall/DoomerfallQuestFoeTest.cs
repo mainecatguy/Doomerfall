@@ -7,7 +7,7 @@
 // that name is already running (a loaded save), nothing is started and that quest is watched.
 // A quest with no Place (C0B10Y07), or QUEST:outdoors (a letter that needs the town street), starts outdoors, its 'create foe' odds raised to 100% a minute so the run sees one.
 // If the quest has a Questor, an NPC of this building is clicked first, so that NPC is the quest giver.
-// -dfquestturnin TASK: once TASK is set, the quest giver is used as Doom's Use does it (or clicked directly when no
+// -dfquestturnin TASK[+_item_]: once TASK is set (and the player carries that quest item), the quest giver is used as Doom's Use does it (or clicked directly when no
 // such NPC is loaded). -dfquestremove _foe_: once Doom has had that foe for a while, it is hidden as 'remove foe' does.
 // -dfquestprompt: a quest's Yes/No prompt gets Yes (the player's choice) before the stuck-box close.
 // -dfquestuse _person_[,_person_...]: each of these quest people is used as Doom's Use does it, once, after it has
@@ -116,7 +116,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return;
             }
             if (!keepBoxes)
+            {
+                // A town session (-dfsynctest) never opens Doom's menus, so Doom's DFB_UI_LOOT answer to a pile's Use is
+                // stood in for here: Daggerfall's own activation then opens the pile's window, as in play.
+                if (outdoors && DaggerfallUI.UIManager.TopWindow is DaggerfallHUD && FindObjectOfType<DoomerfallItems>() is DoomerfallItems items)
+                    items.OpenWindow();
                 CloseStuckBox();
+            }
             if (step == 0)
                 Arm();
             else
@@ -151,6 +157,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             boxSince = -1;
             if (DaggerfallUI.UIManager.TopWindow != box)
                 return;
+            DaggerfallInventoryWindow loot = box as DaggerfallInventoryWindow;
+            if (loot != null && loot.LootTarget != null && loot.LootTarget.Items.Count > 0)
+            {
+                // A pile's window opened by Doom's Use: the player takes everything, then Exit.
+                bridge.LogLine(string.Format("questfoetest: taking {0} item(s) from pile {1:x}: {2}", loot.LootTarget.Items.Count, loot.LootTarget.LoadID, loot.LootTarget.Items.GetItem(0).LongName));
+                GameManager.Instance.PlayerEntity.Items.TransferAll(loot.LootTarget.Items);
+            }
             bridge.LogLine("questfoetest: message box open for " + BoxStuckAfter + " s, closed by the test:" + BoxText());
             box.CloseWindow();
             boxSince = -1;
@@ -294,7 +307,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         void TurnIn()
         {
-            if (turnInTask == null || turnedIn || quest.QuestComplete || !Triggered(turnInTask) || !(DaggerfallUI.UIManager.TopWindow is DaggerfallHUD))
+            // TASK+_item_: also wait until the player carries that quest item (taken from a drop pile first).
+            string[] turnIn = turnInTask == null ? null : turnInTask.Split('+');
+            if (turnInTask == null || turnedIn || quest.QuestComplete || !Triggered(turnIn[0]) || !(DaggerfallUI.UIManager.TopWindow is DaggerfallHUD))
+                return;
+            if (turnIn.Length > 1 && !GameManager.Instance.PlayerEntity.Items.Contains(quest.GetItem(new Symbol(turnIn[1]))))
                 return;
             if (turnInAt < 0)
                 turnInAt = Time.unscaledTime + 3f;

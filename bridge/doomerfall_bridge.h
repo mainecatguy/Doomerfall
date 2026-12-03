@@ -762,7 +762,9 @@ typedef struct dfb_world_item
 	float z;
 	float width;
 	float height;
-	uint32_t pad;
+	/* Exterior lists only: x and y are Daggerfall world units east and north of this map pixel's world origin, and
+	   Doom puts the pile on its own floor (z unused). */
+	uint32_t map_pixel;   /* map pixel y * 1000 + x */
 } dfb_world_item;
 
 /* A container without a sprite, such as a shop shelf or a wardrobe. Doom units within the space: the box Doom's Use aims at. */
@@ -905,6 +907,8 @@ typedef struct dfb_monster_death
 	float y;
 	float z;
 	uint32_t flags;       /* DFB_MONSTER_DEATH_* */
+	double world_x;       /* outdoors (context DFB_WORLD_NONE on an exterior map): the spot in Daggerfall world units; else 0 */
+	double world_z;
 } dfb_monster_death;
 #define DFB_MONSTER_DEATH_HUNTING 1u  /* it was hunting the player (Daggerfall lowers its enemy alert) */
 

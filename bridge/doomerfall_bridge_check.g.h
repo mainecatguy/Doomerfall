@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0xcb84c2c95038f046ULL
+#define DFB_SCHEMA_HASH 0x20e76ba2e6d35240ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -662,8 +662,8 @@ static_assert(offsetof(dfb_world_item, width) == 36, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_world_item::width), float>::value, DFB_STALE);
 static_assert(offsetof(dfb_world_item, height) == 40, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_world_item::height), float>::value, DFB_STALE);
-static_assert(offsetof(dfb_world_item, pad) == 44, DFB_STALE);
-static_assert(std::is_same<decltype(dfb_world_item::pad), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_world_item, map_pixel) == 44, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_world_item::map_pixel), uint32_t>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_world_container) == 40, DFB_STALE);
 static_assert(offsetof(dfb_world_container, id) == 0, DFB_STALE);
@@ -821,7 +821,7 @@ static_assert(std::is_same<decltype(dfb_npc_use_result::request), uint32_t>::val
 static_assert(offsetof(dfb_npc_use_result, status) == 12, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_npc_use_result::status), uint32_t>::value, DFB_STALE);
 
-static_assert(sizeof(dfb_monster_death) == 32, DFB_STALE);
+static_assert(sizeof(dfb_monster_death) == 48, DFB_STALE);
 static_assert(offsetof(dfb_monster_death, id) == 0, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_monster_death::id), uint64_t>::value, DFB_STALE);
 static_assert(offsetof(dfb_monster_death, context) == 8, DFB_STALE);
@@ -836,6 +836,10 @@ static_assert(offsetof(dfb_monster_death, z) == 24, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_monster_death::z), float>::value, DFB_STALE);
 static_assert(offsetof(dfb_monster_death, flags) == 28, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_monster_death::flags), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_monster_death, world_x) == 32, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_monster_death::world_x), double>::value, DFB_STALE);
+static_assert(offsetof(dfb_monster_death, world_z) == 40, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_monster_death::world_z), double>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_monster) == 32, DFB_STALE);
 static_assert(offsetof(dfb_monster, id) == 0, DFB_STALE);

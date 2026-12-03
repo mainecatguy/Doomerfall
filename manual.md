@@ -809,11 +809,12 @@ comes by letter) pays the top amount, as before.
   alive is still there when you come back.
 - An ambush outdoors (in a street or the wilderness) is a pack too, for each enemy the quest sends. It appears on open
   ground near you, out of sight where it can. Its leader counts as that enemy. It leaves if its quest ends.
-  If that enemy was carrying a quest item (for example, thieves who took what you were delivering), you take the
-  item as soon as the leader dies: "You take ..." appears and it is in your inventory. Outdoors there is nothing to
-  loot.
+  If that enemy was carrying a quest item (for example, thieves who took what you were delivering), the first leader
+  of it to die drops the item in a loot pile where it fell; press Use on the pile to take it. Later waves of the same
+  enemy carry no copy.
 - Hurting a quest leader for the first time counts too, for quests that react to it. When a quest takes an enemy away,
-  its whole pack leaves.
+  its whole pack leaves. When a quest calms an enemy instead, "The foe surrenders and leaves." appears and its pack goes.
+- When a quest teleports you, "You are transported." appears once you arrive.
 - A quest's messages after a kill now open and wait for you to close them.
 - When a quest calms an enemy (for example, you agree to spare it), the enemy and its whole pack vanish at once. It does
   not count as a kill, drops nothing, and does not come back.

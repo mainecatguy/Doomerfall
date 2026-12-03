@@ -9,7 +9,8 @@
 // Indoors, the piles in the dungeon or building are the place's piles: the record follows the scene every poll, after
 // the piles the record had were put back on entry. Outdoors, piles hang under the streaming target and each belongs to
 // the exterior chunk its position is in ("O<chunk x>,<chunk y>"). A recorded pile near the player that is missing from
-// the scene is put back; one is forgotten only once it was seen empty (Daggerfall removes an emptied pile). Anything
+// the scene is put back; one is forgotten only once it was seen empty or was gone after the loot window had it open
+// (Daggerfall removes a pile emptied there). Anything
 // that is already in the scene with the pile's LoadID (Daggerfall's own save or scene cache put it back, or a town
 // stayed loaded) is the pile, so nothing is doubled. DoomerfallItems then lists it to Doom as before.
 
@@ -35,6 +36,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         readonly List<DaggerfallLoot> found = new List<DaggerfallLoot>();
         // Outdoors: piles seen this stint, with whether they were empty when last seen.
         readonly Dictionary<ulong, bool> seenEmpty = new Dictionary<ulong, bool>();
+        // Outdoors: piles Daggerfall's loot window has had open since a poll last saw them in the scene with the window
+        // closed. Daggerfall destroys a pile emptied there when the window closes, maybe before a poll saw it empty, so
+        // such a pile that is gone must not be put back. A pile gone for any other reason (it left the scene with
+        // distance, a world rebuild, a teleport) was not looted and is put back.
+        readonly HashSet<ulong> looted = new HashSet<ulong>();
 
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync, DoomerfallLocations ledger)
         {
@@ -44,8 +50,23 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             locations.BeforeWrite = () => Poll(true);
         }
 
+        // The dropped pile the loot window shows now, or null.
+        static DaggerfallLoot LootWindowPile()
+        {
+            if (!DaggerfallUI.HasInstance)
+                return null;
+            DaggerfallUI ui = DaggerfallUI.Instance;
+            if (ui.InventoryWindow == null || ui.UserInterfaceManager.TopWindow != ui.InventoryWindow)
+                return null;
+            DaggerfallLoot pile = ui.InventoryWindow.LootTarget;
+            return IsDropped(pile) ? pile : null;
+        }
+
         void Update()
         {
+            DaggerfallLoot open = LootWindowPile();   // every frame: the window can open and close between two polls
+            if (open)
+                looted.Add(open.LoadID);
             if (Time.unscaledTime < nextPoll)
                 return;
             nextPoll = Time.unscaledTime + PollSeconds;
@@ -64,11 +85,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             GameManager game = GameManager.Instance;
             PlayerEnterExit enter = game.PlayerEnterExit;
             if (SaveLoadManager.Instance != null && SaveLoadManager.Instance.LoadInProgress)
+            {
+                looted.Clear();   // a load rebuilds the scene; its piles come back from the record
                 return;
+            }
             int map = game.PlayerGPS.CurrentLocation.MapTableData.MapId;
             if (enter.IsPlayerInside)
             {
                 seenEmpty.Clear();
+                looted.Clear();
                 Transform space = enter.IsPlayerInsideDungeon ? (enter.Dungeon ? enter.Dungeon.transform : null) : (enter.Interior ? enter.Interior.transform : null);
                 if (!space)
                     return;
@@ -135,7 +160,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         // Exterior positions: Daggerfall world units from the scene position, through the player's known world position.
-        static void WorldOf(GameManager game, Vector3 position, out double wx, out double wz, out float height)
+        internal static void WorldOf(GameManager game, Vector3 position, out double wx, out double wz, out float height)
         {
             Vector3 player = game.PlayerObject.transform.position;
             wx = game.PlayerGPS.WorldX + (position.x - player.x) * StreamingWorld.SceneMapRatio;
@@ -143,7 +168,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             height = (position.y - game.StreamingWorld.WorldCompensation.y) / MeshReader.GlobalScale;
         }
 
-        static Vector3 SceneOf(GameManager game, double wx, double wz, float height)
+        internal static Vector3 SceneOf(GameManager game, double wx, double wz, float height)
         {
             Vector3 player = game.PlayerObject.transform.position;
             return new Vector3(player.x + (float)((wx - game.PlayerGPS.WorldX) / StreamingWorld.SceneMapRatio),
@@ -164,6 +189,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (IsDropped(loot))
                     live[loot.LoadID] = loot;
             }
+            // Daggerfall's object culling (CulledGameObjectManager) parks loot more than a block from the player under an
+            // inactive parent; such a pile still exists and comes back when the player is near, so it is kept as recorded.
+            HashSet<ulong> culled = new HashSet<ulong>();
+            if (CulledGameObjectManager.Instance)
+                foreach (GameObject go in ActiveGameObjectDatabase.GetActiveLootObjects(true))
+                {
+                    DaggerfallLoot loot = go ? go.GetComponent<DaggerfallLoot>() : null;
+                    if (IsDropped(loot) && CulledGameObjectManager.Instance.IsObjectCulled(go))
+                        culled.Add(loot.LoadID);
+                }
             int px = Mathf.FloorToInt(game.PlayerGPS.WorldX / (float)ChunkUnits), py = Mathf.FloorToInt(game.PlayerGPS.WorldZ / (float)ChunkUnits);
 
             // Every recorded exterior pile: kept, put back, or forgotten once it was seen empty.
@@ -177,8 +212,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 {
                     if (live.ContainsKey(pile.loadId))
                         continue;   // still in the scene: the scan below records it where it is now
+                    if (culled.Contains(pile.loadId))
+                    {
+                        Add(chunks, chunk.Key, chunk.Value, pile);
+                        continue;
+                    }
                     bool empty;
-                    if (seenEmpty.TryGetValue(pile.loadId, out empty) && empty)
+                    if ((seenEmpty.TryGetValue(pile.loadId, out empty) && empty) || looted.Remove(pile.loadId))
                     {
                         forgotten++;
                         continue;
@@ -192,10 +232,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     Add(chunks, chunk.Key, chunk.Value, pile);   // far away: kept as recorded
                 }
 
+            DaggerfallLoot inWindow = LootWindowPile();
             ulong hash = (ulong)(17 + recordedChunks.Count);
             foreach (DaggerfallLoot loot in live.Values)
             {
                 seenEmpty[loot.LoadID] = loot.Items.Count == 0;
+                if (loot != inWindow)
+                    looted.Remove(loot.LoadID);   // looted and kept (not emptied), or never looted
                 if (loot.Items.Count == 0)
                     continue;
                 double wx, wz;
