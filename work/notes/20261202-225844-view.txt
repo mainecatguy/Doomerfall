@@ -2,83 +2,83 @@
 DFXWALK tic 2 pos 852.0 372.0 -0.0 floorz -0.0 ceilingz 96.0
 DFXWALK tic 72 pos 931.9 372.0 -0.0 floorz -0.0 ceilingz 96.0
 exit 0; map started: True; errors: none
-DFXFRAME frames 300 mean_ms 10.597 p95_ms 30.564
+DFXFRAME frames 300 mean_ms 9.497 p95_ms 19.294
 screenshot D:\dev\DoomDaggerfall-build\exact_out\view\privateershold_grid\view.png 320x200, 32 grey levels (not blank)
 == privateershold exact at 482 773 384
 DFXWALK tic 2 pos 851.3 372.0 -0.0 floorz -0.0 ceilingz 94.5
 DFXWALK tic 72 pos 935.4 372.0 -0.0 floorz -0.0 ceilingz 94.5
 exit 0; map started: True; errors: none
-DFXFRAME frames 300 mean_ms 9.630 p95_ms 21.966
+DFXFRAME frames 300 mean_ms 10.240 p95_ms 21.408
 screenshot D:\dev\DoomDaggerfall-build\exact_out\view\privateershold_exact\view.png 320x200, 32 grey levels (not blank)
 == scourgbarrow grid at 482 -3867 384
 DFXWALK tic 2 pos 660.0 444.0 1000.0 floorz 1344.0 ceilingz 1056.0
 DFXWALK tic 72 pos 660.0 444.0 1000.0 floorz 1344.0 ceilingz 1056.0
 exit 0; map started: True; errors: none
-DFXFRAME frames 300 mean_ms 9.016 p95_ms 25.860
+DFXFRAME frames 300 mean_ms 13.664 p95_ms 24.540
 screenshot D:\dev\DoomDaggerfall-build\exact_out\view\scourgbarrow_grid\view.png 320x200, 32 grey levels (not blank)
 == scourgbarrow exact at 482 -3867 384
 DFXWALK tic 2 pos 672.0 438.8 1000.0 floorz 1344.0 ceilingz 1056.0
 DFXWALK tic 72 pos 672.0 438.8 1000.0 floorz 1344.0 ceilingz 1056.0
 exit 0; map started: True; errors: none
-DFXFRAME frames 300 mean_ms 9.811 p95_ms 16.365
+DFXFRAME frames 300 mean_ms 11.863 p95_ms 18.822
 screenshot D:\dev\DoomDaggerfall-build\exact_out\view\scourgbarrow_exact\view.png 320x200, 32 grey levels (not blank)
 == 1001 grid at -5118 549 -1056
 DFXWALK tic 2 pos 900.0 828.0 -384.0 floorz -384.0 ceilingz 220.1
 DFXWALK tic 72 pos 1515.4 828.0 -384.0 floorz -384.0 ceilingz 1912.0
 exit 0; map started: True; errors: none
-DFXFRAME frames 300 mean_ms 3.236 p95_ms 7.101
+DFXFRAME frames 300 mean_ms 5.102 p95_ms 9.497
 screenshot D:\dev\DoomDaggerfall-build\exact_out\view\1001_grid\view.png 320x200, 32 grey levels (not blank)
 == 1001 exact at -5118 549 -1056
 DFXWALK tic 2 pos 909.8 830.3 -384.0 floorz -384.0 ceilingz 249.0
 DFXWALK tic 72 pos 1515.4 830.3 -384.0 floorz -384.0 ceilingz 1911.0
 exit 0; map started: True; errors: none
-DFXFRAME frames 300 mean_ms 2.971 p95_ms 6.314
+DFXFRAME frames 300 mean_ms 4.388 p95_ms 11.576
 screenshot D:\dev\DoomDaggerfall-build\exact_out\view\1001_exact\view.png 320x200, 32 grey levels (not blank)
 == 630439035 grid at -1118 -795 768
 DFXWALK tic 2 pos 1476.0 756.0 768.0 floorz 768.0 ceilingz 956.0
 DFXWALK tic 72 pos 1519.9 756.0 768.0 floorz 768.0 ceilingz 956.0
 exit 0; map started: True; errors: none
-DFXFRAME frames 300 mean_ms 3.431 p95_ms 7.608
+DFXFRAME frames 300 mean_ms 5.055 p95_ms 9.222
 screenshot D:\dev\DoomDaggerfall-build\exact_out\view\630439035_grid\view.png 320x200, 32 grey levels (not blank)
 == 630439035 exact at -1118 -795 768
 DFXWALK tic 2 pos 1476.0 762.0 768.0 floorz 768.0 ceilingz 955.5
 DFXWALK tic 72 pos 1519.9 762.0 768.0 floorz 768.0 ceilingz 955.5
 exit 0; map started: True; errors: none
-DFXFRAME frames 300 mean_ms 3.239 p95_ms 7.095
+DFXFRAME frames 300 mean_ms 4.469 p95_ms 7.901
 screenshot D:\dev\DoomDaggerfall-build\exact_out\view\630439035_exact\view.png 320x200, 32 grey levels (not blank)
 == 6634853 grid at -830 709 384
 DFXWALK tic 2 pos 1116.0 852.0 -0.0 floorz -0.0 ceilingz 188.0
 DFXWALK tic 72 pos 1135.9 840.0 -0.0 floorz -0.0 ceilingz 188.0
 exit 0; map started: True; errors: none
-DFXFRAME frames 300 mean_ms 3.511 p95_ms 7.444
+DFXFRAME frames 300 mean_ms 3.757 p95_ms 8.271
 screenshot D:\dev\DoomDaggerfall-build\exact_out\view\6634853_grid\view.png 320x200, 32 grey levels (not blank)
 == 6634853 exact at -830 709 384
 DFXWALK tic 2 pos 1105.5 864.0 -0.0 floorz -0.0 ceilingz 187.5
 DFXWALK tic 72 pos 1135.9 864.0 -0.0 floorz -0.0 ceilingz 67.5
 exit 0; map started: True; errors: none
-DFXFRAME frames 300 mean_ms 3.261 p95_ms 6.899
+DFXFRAME frames 300 mean_ms 3.748 p95_ms 6.487
 screenshot D:\dev\DoomDaggerfall-build\exact_out\view\6634853_exact\view.png 320x200, 32 grey levels (not blank)
 == 19021260 grid at -3646 773 -112
 DFXWALK tic 2 pos 1428.0 636.0 -0.0 floorz -0.0 ceilingz 188.0
 DFXWALK tic 72 pos 1515.4 636.0 -0.0 floorz -0.0 ceilingz 188.0
 exit 0; map started: True; errors: none
-DFXFRAME frames 300 mean_ms 3.482 p95_ms 6.714
+DFXFRAME frames 300 mean_ms 8.646 p95_ms 85.064
 screenshot D:\dev\DoomDaggerfall-build\exact_out\view\19021260_grid\view.png 320x200, 32 grey levels (not blank)
 == 19021260 exact at -3646 773 -112
 DFXWALK tic 2 pos 1440.0 630.0 -0.0 floorz -0.0 ceilingz 187.5
 DFXWALK tic 72 pos 1515.4 630.0 -0.0 floorz -0.0 ceilingz 187.5
 exit 0; map started: True; errors: none
-DFXFRAME frames 300 mean_ms 2.980 p95_ms 7.407
+DFXFRAME frames 300 mean_ms 4.811 p95_ms 8.295
 screenshot D:\dev\DoomDaggerfall-build\exact_out\view\19021260_exact\view.png 320x200, 32 grey levels (not blank)
 == 83032363 grid at 1922 5589 0
 DFXWALK tic 2 pos 1284.0 768.0 384.0 floorz 384.0 ceilingz 576.0
 DFXWALK tic 72 pos 1423.9 768.0 384.0 floorz 384.0 ceilingz 576.0
 exit 0; map started: True; errors: none
-DFXFRAME frames 300 mean_ms 2.979 p95_ms 5.258
+DFXFRAME frames 300 mean_ms 3.475 p95_ms 6.916
 screenshot D:\dev\DoomDaggerfall-build\exact_out\view\83032363_grid\view.png 320x200, 32 grey levels (not blank)
 == 83032363 exact at 1922 5589 0
 DFXWALK tic 2 pos 1290.0 762.0 384.0 floorz 384.0 ceilingz 576.0
 DFXWALK tic 72 pos 1423.9 762.0 384.0 floorz 384.0 ceilingz 576.0
 exit 0; map started: True; errors: none
-DFXFRAME frames 300 mean_ms 3.893 p95_ms 6.943
+DFXFRAME frames 300 mean_ms 3.832 p95_ms 11.061
 screenshot D:\dev\DoomDaggerfall-build\exact_out\view\83032363_exact\view.png 320x200, 32 grey levels (not blank)

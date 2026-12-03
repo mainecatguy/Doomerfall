@@ -265,11 +265,11 @@ static partial class Program
 
         // 4. Keep real boundaries.
         var keep = new List<(int a, int b, bool block)>();
-        var keepLock = new object();
-        System.Threading.Tasks.Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(0, pieces.Count), range =>
+        // Single-threaded on purpose: signature ids and the order of kept pieces decide ties later, so the output must
+        // not depend on thread timing (same input, byte-identical WAD).
         {
-            var local = new List<(int, int, bool)>();
-            for (int n = range.Item1; n < range.Item2; n++)
+            var local = keep;
+            for (int n = 0; n < pieces.Count; n++)
             {
                 var (a, b) = pieces[n];
                 double dx = px[b] - px[a], dy = py[b] - py[a], l = Math.Sqrt(dx * dx + dy * dy);
@@ -278,8 +278,7 @@ static partial class Program
                 if (s1 != s2) local.Add((a, b, false));
                 else if (XBlockingWall(mx, my, s1)) local.Add((a, b, true));
             }
-            lock (keepLock) keep.AddRange(local);
-        });
+        }
         Mark("classify");
 
         // 5. Weld: collapse kept pieces under 1 unit, shortest first, never moving a point more than 1 unit.

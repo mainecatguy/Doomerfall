@@ -1,0 +1,7 @@
+Privateer's Hold: identical sha256 5e9095bcfc6919c0 5e9095bcfc6919c0
+Scourg Barrow: identical sha256 68e5feccf000742c 68e5feccf000742c
+#1001: identical sha256 7786e761d74dcff2 7786e761d74dcff2
+#630439035: identical sha256 6220f94df0c6db7c 6220f94df0c6db7c
+#6634853: identical sha256 99965e460258b230 99965e460258b230
+#19021260: identical sha256 9e5ee5f6bcedff4a 9e5ee5f6bcedff4a
+#83032363: identical sha256 798234ab24872fe8 798234ab24872fe8
