@@ -593,6 +593,34 @@ static partial class Program
                 break;
             }
         }
+        // Holes: a closed loop that touches no other line (a door box floating in a 9-unit doorway, a nested piece of
+        // the plane graph) gives its own outer boundary as a face of negative area. Its layout vote samples only a thin
+        // band around the loop and can tie, which goes to "no layout" and rings the loop with one-sided walls (the
+        // doorways of Privateer's Hold doors 26, 36, 46, 51 were sealed so). Such a face is part of the face around it:
+        // it takes that face's layout, zone and sector.
+        var holeOwner = new Dictionary<int, int>();
+        {
+            var locate = XFaceLocator(faceLoops, faceArea, faceSig.Select(_ => 1).ToList(), hFrom, hTo, px, py, smallest: true);
+            for (int face = 0; face < faceLoops.Count; face++)
+            {
+                if (faceArea[face] >= 0) continue;
+                int h = faceLoops[face].OrderByDescending(g => Len(hFrom[g], hTo[g])).First();
+                double dx = px[hTo[h]] - px[hFrom[h]], dy = py[hTo[h]] - py[hFrom[h]], l = Math.Sqrt(dx * dx + dy * dy);
+                if (l < 1e-6) continue;
+                double sx = (px[hFrom[h]] + px[hTo[h]]) / 2 - dy / l * 0.3, sy = (py[hFrom[h]] + py[hTo[h]]) / 2 + dx / l * 0.3; // left: the face's side
+                int owner = locate(sx, sy);
+                if (owner < 0 || owner == face) continue;
+                holeOwner[face] = owner;
+            }
+            foreach (var (hole, owner0) in holeOwner)
+            {
+                int owner = owner0;
+                for (int k = 0; k < 8 && holeOwner.TryGetValue(owner, out int up); k++) owner = up;
+                holeOwner[hole] = owner;
+                faceSig[hole] = faceSig[owner]; faceZone[hole] = faceZone[owner];
+            }
+        }
+        Console.WriteLine($"holes: {holeOwner.Count} hole faces joined to the face around them");
         Mark("faces-walk");
         XDebugFaces(faceLoops, faceArea, faceSig, sigBefore, sigVoted, faceZone, hFrom, hTo, px, py, layoutEdges);
 
@@ -602,6 +630,8 @@ static partial class Program
         int FindFace(int f) { while (faceParent[f] != f) f = faceParent[f] = faceParent[faceParent[f]]; return f; }
         for (int h = 0; h < hFrom.Count; h += 2)
             if (faceSig[faceOf[h]] != 0 && faceSig[faceOf[h]] == faceSig[faceOf[h + 1]] && faceZone[faceOf[h]] == faceZone[faceOf[h + 1]]) faceParent[FindFace(faceOf[h])] = FindFace(faceOf[h + 1]);
+        foreach (var (hole, owner) in holeOwner)
+            if (faceSig[hole] != 0) faceParent[FindFace(hole)] = FindFace(owner); // one sector with the face around it
         var rootSector = new Dictionary<int, int>();
         var sectorSigs = new List<int>();
         var sectorZones = new List<(int door, int water)>();
@@ -627,8 +657,7 @@ static partial class Program
         outLines = XMergeCollinear(outLines, px, py);
         string wadPath = Path.Combine(outDir, slug + ".wad");
         string nudged = XNudgeNodes(points, outLines, px, py, sectorSigs, out int nodesMoved, out int nodesStuck);
-        nudged = XRefloorNodes(nudged, faceLoops, faceArea, faceSig, hFrom, hTo, px, py, out int nodesRefloored, out int nodesVoid);
-        if (!string.IsNullOrEmpty(points))
+        nudged = XRefloorNodes(nudged, faceLoops, faceArea, faceSig, hFrom, hTo, px, py, out int nodesRefloored, out int nodesVoid);        if (!string.IsNullOrEmpty(points))
             Console.WriteLine($"route nodes: {nodesMoved} pushed clear of exact walls, {nodesStuck} could not be cleared; {nodesRefloored} floors moved to the exact map's layer, {nodesVoid} over no standable layer");
         var (ctrlCount, lineCount, vertexCount, doorsUsed) = XWriteMap(wadPath, outLines, sectorSigs, sectorZones, px, py, start, gridNodes, gridEdges, gridStart, nudged);
         Mark("write-map");
@@ -910,39 +939,8 @@ static partial class Program
     {
         moved = voids = 0;
         if (string.IsNullOrEmpty(points)) return points ?? "";
-        const double B = 64, MaxShift = 64;
-        var buckets = new Dictionary<(int, int), List<int>>();
-        var box = new (double x0, double y0, double x1, double y1)[faceLoops.Count];
-        for (int face = 0; face < faceLoops.Count; face++)
-        {
-            if (faceSig[face] == 0 || faceArea[face] <= 0) continue;
-            double x0 = double.MaxValue, y0 = double.MaxValue, x1 = double.MinValue, y1 = double.MinValue;
-            foreach (int h in faceLoops[face]) { double x = px[hFrom[h]], y = py[hFrom[h]]; x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y); }
-            box[face] = (x0, y0, x1, y1);
-            for (int i = (int)Math.Floor(x0 / B); i <= (int)Math.Floor(x1 / B); i++)
-                for (int j = (int)Math.Floor(y0 / B); j <= (int)Math.Floor(y1 / B); j++)
-                {
-                    if (!buckets.TryGetValue((i, j), out var list)) buckets[(i, j)] = list = new();
-                    list.Add(face);
-                }
-        }
-        int FaceAt(double x, double y)
-        {
-            if (!buckets.TryGetValue(((int)Math.Floor(x / B), (int)Math.Floor(y / B)), out var list)) return -1;
-            foreach (int face in list)
-            {
-                var b = box[face];
-                if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
-                bool inside = false;
-                foreach (int h in faceLoops[face])
-                {
-                    double ax = px[hFrom[h]], ay = py[hFrom[h]], bx = px[hTo[h]], by = py[hTo[h]];
-                    if ((ay > y) != (by > y) && x < ax + (y - ay) * (bx - ax) / (by - ay)) inside = !inside;
-                }
-                if (inside) return face;
-            }
-            return -1;
-        }
+        const double MaxShift = 64;
+        var FaceAt = XFaceLocator(faceLoops, faceArea, faceSig, hFrom, hTo, px, py, smallest: true);
         var rows = points.Split('\n');
         for (int r = 0; r < rows.Length; r++)
         {
@@ -968,6 +966,50 @@ static partial class Program
             moved++;
         }
         return string.Join('\n', rows);
+    }
+
+    // Point to face: the faces of positive area whose include value is not 0, by their outer loop (64-unit buckets).
+    // smallest: the smallest such face containing the point (a face inside another face's hole wins), else the first.
+    static Func<double, double, int> XFaceLocator(List<List<int>> faceLoops, double[] faceArea, List<int> include, List<int> hFrom, List<int> hTo,
+        List<double> px, List<double> py, bool smallest)
+    {
+        const double B = 64;
+        var buckets = new Dictionary<(int, int), List<int>>();
+        var box = new (double x0, double y0, double x1, double y1)[faceLoops.Count];
+        for (int face = 0; face < faceLoops.Count; face++)
+        {
+            if (include[face] == 0 || faceArea[face] <= 0) continue;
+            double x0 = double.MaxValue, y0 = double.MaxValue, x1 = double.MinValue, y1 = double.MinValue;
+            foreach (int h in faceLoops[face]) { double x = px[hFrom[h]], y = py[hFrom[h]]; x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y); }
+            box[face] = (x0, y0, x1, y1);
+            for (int i = (int)Math.Floor(x0 / B); i <= (int)Math.Floor(x1 / B); i++)
+                for (int j = (int)Math.Floor(y0 / B); j <= (int)Math.Floor(y1 / B); j++)
+                {
+                    if (!buckets.TryGetValue((i, j), out var list)) buckets[(i, j)] = list = new();
+                    list.Add(face);
+                }
+        }
+        return (x, y) =>
+        {
+            if (!buckets.TryGetValue(((int)Math.Floor(x / B), (int)Math.Floor(y / B)), out var list)) return -1;
+            int best = -1;
+            foreach (int face in list)
+            {
+                var b = box[face];
+                if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue;
+                if (best >= 0 && faceArea[face] >= faceArea[best]) continue;
+                bool inside = false;
+                foreach (int h in faceLoops[face])
+                {
+                    double ax = px[hFrom[h]], ay = py[hFrom[h]], bx = px[hTo[h]], by = py[hTo[h]];
+                    if ((ay > y) != (by > y) && x < ax + (y - ay) * (bx - ax) / (by - ay)) inside = !inside;
+                }
+                if (!inside) continue;
+                best = face;
+                if (!smallest) break;
+            }
+            return best;
+        };
     }
 
     static string XPlaneText(int plane, bool ceiling)
