@@ -304,6 +304,10 @@ static class Program
         Console.WriteLine($"## {name}");
         Console.WriteLine($"faces {polys.Count}, planes {planeIds.Count}, doors skipped {skippedDoors}, action models skipped {skippedActions}, non-planar (>0.5u) {nonPlanar}");
         Console.WriteLine($"face area %: flat floor {A(p => p.N.Z > 0.9995):F1}, walkable slope {A(p => p.N.Z > cos70 && p.N.Z <= 0.9995):F1}, steep up {A(p => p.N.Z > 1e-3 && p.N.Z <= cos70):F1}, vertical {A(p => p.Vertical):F1}, steep down {A(p => p.N.Z < -1e-3 && p.N.Z >= -cos70):F1}, sloped ceiling {A(p => p.N.Z < -cos70 && p.N.Z >= -0.9995):F1}, flat ceiling {A(p => p.N.Z < -0.9995):F1}");
+        // Floor slopes against UZDoom's limits: STEEPSLOPE (normal z 0.70712, about 45 degrees, the default
+        // MaxSlopeSteepness) and the Doomerfall player's 70 degrees (DoomerfallClimb.SteepNormalZ 0.34202).
+        const double steep45 = 46342 / 65536.0;
+        Console.WriteLine($"floor face area % by slope: up to 45deg {A(p => p.N.Z > steep45 && p.N.Z <= 0.9995):F2}, 45-70deg {A(p => p.N.Z > cos70 && p.N.Z <= steep45):F2}, over 70deg {A(p => p.N.Z > 1e-3 && p.N.Z <= cos70):F2}");
         // Wall directions: what a square grid can follow exactly.
         double wallLen = 0, axis = 0, diag = 0;
         foreach (var p in polys.Where(p => p.Vertical))
