@@ -10,7 +10,7 @@ import sys
 import time
 
 DUNGEONS = ["Privateer's Hold", "Scourg Barrow", "#1001", "#630439035", "#6634853", "#19021260"]
-KEEP = re.compile(r"^(sectors|boundary|vertically|open cells|sloped spans|chains|grid:)")
+KEEP = re.compile(r"^(sectors|boundary|real wall|vertically|open cells|sloped spans|chains|grid:)")
 
 
 def main():

@@ -220,6 +220,54 @@ static class Program
     static List<Interval> Walkable(List<Interval> all) => all.Where(i => i.Hi - i.Lo >= Crouch).ToList();
     static string Signature(List<Interval> w) => string.Join(";", w.Select(i => i.FloorPlane + "/" + i.CeilPlane));
 
+    // Like today's converter's "real wall to nearest boundary" (AngledCollision.MeasureFit): every 4 units along each
+    // vertical face at least 16 tall, the distance to the nearest exact line, capped at 24. Only faces with walkable
+    // space in front of them count (the converter instead requires a line whose spans overlap the wall's heights).
+    static void WallFit(List<(double x0, double y0, double x1, double y1)> lines)
+    {
+        const double B = 32, Cap = 24;
+        var index = new Dictionary<(int, int), List<int>>();
+        for (int n = 0; n < lines.Count; n++)
+        {
+            var l = lines[n];
+            for (int i = (int)Math.Floor((Math.Min(l.x0, l.x1) - Cap) / B); i <= (int)Math.Floor((Math.Max(l.x0, l.x1) + Cap) / B); i++)
+                for (int j = (int)Math.Floor((Math.Min(l.y0, l.y1) - Cap) / B); j <= (int)Math.Floor((Math.Max(l.y0, l.y1) + Cap) / B); j++)
+                {
+                    if (!index.TryGetValue((i, j), out var c)) index[(i, j)] = c = new();
+                    c.Add(n);
+                }
+        }
+        static double Seg(double x, double y, double x0, double y0, double x1, double y1)
+        {
+            double dx = x1 - x0, dy = y1 - y0, t = ((x - x0) * dx + (y - y0) * dy) / Math.Max(1e-9, dx * dx + dy * dy);
+            t = Math.Clamp(t, 0, 1); double ex = x0 + t * dx - x, ey = y0 + t * dy - y;
+            return Math.Sqrt(ex * ex + ey * ey);
+        }
+        var d = new List<double>();
+        foreach (var p in polys.Where(p => p.Vertical))
+        {
+            double zLo = p.P.Min(q => q.Z), zHi = p.P.Max(q => q.Z);
+            if (zHi - zLo < 16) continue;
+            double hx = -p.N.Y, hy = p.N.X, hl = Math.Sqrt(hx * hx + hy * hy); hx /= hl; hy /= hl;
+            var a = p.P.MinBy(q => q.X * hx + q.Y * hy); var b = p.P.MaxBy(q => q.X * hx + q.Y * hy);
+            double len = (b.X - a.X) * hx + (b.Y - a.Y) * hy;
+            int samples = Math.Max(1, (int)(len / 4));
+            for (int k = 0; k < samples; k++)
+            {
+                double r = (k + 0.5) / samples, x = a.X + r * (b.X - a.X), y = a.Y + r * (b.Y - a.Y);
+                var front = Walkable(Column(x + p.N.X * 2, y + p.N.Y * 2, out _));
+                if (!front.Any(v => Math.Min(v.Hi, zHi) - Math.Max(v.Lo, zLo) > 0)) continue;
+                double best = Cap;
+                if (index.TryGetValue(((int)Math.Floor(x / B), (int)Math.Floor(y / B)), out var list))
+                    foreach (int n in list) best = Math.Min(best, Seg(x, y, lines[n].x0, lines[n].y0, lines[n].x1, lines[n].y1));
+                d.Add(best);
+            }
+        }
+        if (d.Count == 0) return;
+        d.Sort();
+        Console.WriteLine(FormattableString.Invariant($"real wall to nearest exact line (cap 24): samples {d.Count}, mean {d.Average():F2}, median {d[d.Count / 2]:F2}, p95 {d[(int)(d.Count * 0.95)]:F2}, within 1 unit {100.0 * d.Count(v => v <= 1) / d.Count:F1}%, within 3 units {100.0 * d.Count(v => v <= 3) / d.Count:F1}%"));
+    }
+
     // Splits the exact boundary segments where they cross or touch, as a map builder must, and counts the planar graph.
     static void Arrangement(List<(double x0, double y0, double x1, double y1)> segs)
     {
@@ -436,6 +484,7 @@ static class Program
         double tLines = sw.Elapsed.TotalMilliseconds;
         Arrangement(merged);
         double tEnd = sw.Elapsed.TotalMilliseconds;
+        WallFit(merged); // measuring only, timed outside the stages below
         Console.WriteLine($"time: load {loadMs:F0} ms, analysis {tEnd:F0} ms = face stats and buckets {tSetup:F0}, 4-unit sampling and regions (measuring only) {tSampled - tSetup:F0}, candidate lines with side tests {tLines - tSampled:F0}, splitting {tEnd - tLines:F0}");
         Console.WriteLine();
     }
