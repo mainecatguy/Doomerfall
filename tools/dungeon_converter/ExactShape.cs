@@ -589,6 +589,7 @@ static partial class Program
                 if (os == 0 || os == sigBefore[face]) continue;
                 double mx = (px[hFrom[h]] + px[hTo[h]]) / 2, my = (py[hFrom[h]] + py[hTo[h]]) / 2;
                 if (XBlockingWall(mx, my, os) || (sigBefore[face] != 0 && XBlockingWall(mx, my, sigBefore[face]))) continue;
+                if (sigBefore[face] != 0 && XLosesAir(sigBefore[face], os, mx, my)) continue; // door 8 of Privateer's Hold: the strip across a doorway kept its opening
                 faceSig[face] = os; slivers++;
                 break;
             }
@@ -966,6 +967,21 @@ static partial class Program
             moved++;
         }
         return string.Join('\n', rows);
+    }
+
+    // Whether taking layout 'to' in place of 'from' at (x, y) would fill air a body enters (a layer of 'from' at least
+    // crouch height that no layer of 'to' overlaps by crouch height).
+    static bool XLosesAir(int from, int to, double x, double y)
+    {
+        List<XInterval> a, b;
+        lock (xSigLock) { a = xSigLayers[from]; b = xSigLayers[to]; }
+        foreach (var u in a)
+        {
+            double lo = xPlanes[u.FP].Z(x, y), hi = xPlanes[u.CP].Z(x, y);
+            if (hi - lo < XCrouch) continue;
+            if (!b.Any(v => Math.Min(hi, xPlanes[v.CP].Z(x, y)) - Math.Max(lo, xPlanes[v.FP].Z(x, y)) >= XCrouch)) return true;
+        }
+        return false;
     }
 
     // Point to face: the faces of positive area whose include value is not 0, by their outer loop (64-unit buckets).
