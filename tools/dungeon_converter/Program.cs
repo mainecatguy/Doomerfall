@@ -225,7 +225,7 @@ static partial class Program
             {
                 var loc = maps.GetLocation(r, l);
                 if (!MainStoryIds.Contains(loc.MapTableData.MapId) && !all) continue; // --list-all lists every location with a dungeon
-                Console.WriteLine($"MAIN {loc.MapTableData.MapId} {region.Name}/{region.MapNames[l]} hasDungeon={loc.HasDungeon} blocks={(loc.HasDungeon ? loc.Dungeon.Blocks.Length : 0)}");
+                Console.WriteLine($"MAIN {loc.MapTableData.MapId} {region.Name}/{region.MapNames[l]} hasDungeon={loc.HasDungeon} blocks={(loc.HasDungeon ? loc.Dungeon.Blocks.Length : 0)} entrance={(loc.HasDungeon ? loc.Dungeon.Blocks.FirstOrDefault(b => b.IsStartingBlock).BlockName : "-")}");
             }
         }
         return 0;
