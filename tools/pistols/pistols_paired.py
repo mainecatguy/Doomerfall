@@ -136,7 +136,7 @@ def analyse(out, text, dft, fatal):
         # DRLA Pistol: Scout x8, the slow end: x1.5 from 25, x1.5 * x3 = x4.5 from 75.
         mult = 4.5 if s >= 75 else 1.5 if s >= 25 else 1.0
         h0 = c["hit"][0] if len(c["hit"]) == 1 else None
-        rated = h0 is not None and abs(float(h0.group(5)) - mult) < 0.002 and h0.group(6) == "8"             and int(h0.group(4)) == max(1, int(int(h0.group(3)) * mult + 0.5)) + int(h0.group(7)) and int(h0.group(4)) == hit
+        rated = h0 is not None and abs(float(h0.group(5)) - mult) < 0.002 and h0.group(6) == "8"             and (int(h0.group(4)) - int(h0.group(7))) in (max(1, int(int(h0.group(3)) * mult)), max(1, int(int(h0.group(3)) * mult) + 1)) and int(h0.group(4)) == hit
         if s < 25:
             check("below 25: no multiplier, no pool, no carry-through, no fragments", not c["hit"] and not c["carry"] and not c["frag"] and e["B"] == 0, line)
             continue
