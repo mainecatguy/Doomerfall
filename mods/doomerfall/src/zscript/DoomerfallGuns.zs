@@ -85,12 +85,17 @@ class DoomerfallGuns : EventHandler
 		let held = (flags & 0x200) && wcls ? Weapon(mo.FindInventory(wcls)) : null;
 		if (held)
 		{
-			// Daggerfall's material line stays (DoomerfallGunMaterial); the gun's live state replaces the rest.
-			int material = names.Find("DoomerfallGunMaterial");
-			int materialAmount = material < names.Size() ? amounts[material] : 0;
-			names.Clear();
-			amounts.Clear();
-			if (materialAmount > 0) { names.Push("DoomerfallGunMaterial"); amounts.Push(materialAmount); }
+			// Daggerfall's lines stay (DoomerfallGunCarry: material, enchantments, condition, name); the gun's live state
+			// replaces the rest.
+			Array<String> keepNames;
+			Array<int> keepAmounts;
+			for (int j = 0; j < names.Size(); j++)
+			{
+				class<DoomerfallGunCarry> c = names[j];   // null for any other class
+				if (c && amounts[j] > 0) { keepNames.Push(names[j]); keepAmounts.Push(amounts[j]); }
+			}
+			names.Move(keepNames);
+			amounts.Move(keepAmounts);
 			String n = held.GetClassName();
 			Array<Inventory> extras;
 			for (Inventory i = mo.Inv; i; i = i.Inv)
@@ -331,14 +336,63 @@ class DoomerfallGuns : EventHandler
 	}
 }
 
-// The Daggerfall material of a gun dropped from Daggerfall's inventory, carried by its pickup as material + 1, so taking
-// it back gives the same material and the look label can show it (dd_items.cpp, dd_look.cpp). Only Daggerfall sets it.
-class DoomerfallGunMaterial : Inventory
+// What a gun dropped from Daggerfall's inventory carries on Doom's floor, so taking it back gives the same gun
+// (DoomerfallGunCarry.cs): Daggerfall's facts as token amounts. Only Daggerfall sets them; Doom keeps them on the pickup
+// (the area record keeps a floor item's inventory) and sends them back with the take (dd_items.cpp).
+class DoomerfallGunCarry : Inventory
 {
 	Default
 	{
-		Inventory.MaxAmount 16;
+		Inventory.MaxAmount 0x7fffffff;
 		+INVENTORY.UNDROPPABLE
 		+INVENTORY.UNTOSSABLE
 	}
 }
+
+// The gun's Daggerfall material as material + 1. The look label shows it (dd_look.cpp).
+class DoomerfallGunMaterial : DoomerfallGunCarry { Default { Inventory.MaxAmount 16; } }
+// One Daggerfall enchantment each, (type + 1) << 16 | param.
+// A floor gun that carries one glows softly, so an enchanted gun can be spotted without aiming (goal enchantedguns 03,
+// owner 2026-12-01). One look for every enchanted gun: a slow pale-violet pulse that also lights the sprite. It is a
+// light attached to the pickup (saved with it, and attached again when the area record rebuilds it), so it costs
+// nothing per tic. Only a floor item glows, never the player.
+class DoomerfallGunEnchant : DoomerfallGunCarry
+{
+	override void AttachToOwner(Actor other)
+	{
+		Super.AttachToOwner(other);
+		let floor = Inventory(other);
+		if (!floor || floor.Owner) return;
+		floor.A_AttachLight('DoomerfallEnchanted', DynamicLight.PulseLight, 0x9070FF, 32, 56, DynamicLight.LF_ATTENUATE, (0, 0, 12), 2.0);
+		if (GetClassName() == 'DoomerfallGunEnchant0') DDLog.Debug(String.Format("dfg enchanted glow: %s at %.0f %.0f %.0f", floor.GetClassName(), floor.pos.x, floor.pos.y, floor.pos.z));
+	}
+}
+class DoomerfallGunEnchant0 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant1 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant2 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant3 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant4 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant5 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant6 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant7 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant8 : DoomerfallGunEnchant {}
+class DoomerfallGunEnchant9 : DoomerfallGunEnchant {}
+// The gun's condition, current | max << 16.
+class DoomerfallGunCondition : DoomerfallGunCarry {}
+// The gun's Daggerfall name, three UTF-8 bytes per token, first byte lowest. The look label shows it (dd_look.cpp).
+class DoomerfallGunName0 : DoomerfallGunCarry {}
+class DoomerfallGunName1 : DoomerfallGunCarry {}
+class DoomerfallGunName2 : DoomerfallGunCarry {}
+class DoomerfallGunName3 : DoomerfallGunCarry {}
+class DoomerfallGunName4 : DoomerfallGunCarry {}
+class DoomerfallGunName5 : DoomerfallGunCarry {}
+class DoomerfallGunName6 : DoomerfallGunCarry {}
+class DoomerfallGunName7 : DoomerfallGunCarry {}
+class DoomerfallGunName8 : DoomerfallGunCarry {}
+class DoomerfallGunName9 : DoomerfallGunCarry {}
+class DoomerfallGunName10 : DoomerfallGunCarry {}
+class DoomerfallGunName11 : DoomerfallGunCarry {}
+class DoomerfallGunName12 : DoomerfallGunCarry {}
+class DoomerfallGunName13 : DoomerfallGunCarry {}
+class DoomerfallGunName14 : DoomerfallGunCarry {}
+class DoomerfallGunName15 : DoomerfallGunCarry {}

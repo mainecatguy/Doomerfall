@@ -758,7 +758,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             combinedEnchantments.AddRange(powersList.GetEnchantments());
             combinedEnchantments.AddRange(sideEffectsList.GetEnchantments());
             selectedItem.SetEnchantments(combinedEnchantments.ToArray(), GameManager.Instance.PlayerEntity);
-            if (!Doomerfall.DoomerfallGunEnchants.IsGun(selectedItem)) selectedItem.RenameItem(itemNameLabel.Text); // [Doomerfall] a gun keeps its name
+            if (!Doomerfall.DoomerfallGunEnchants.IsGun(selectedItem)) selectedItem.RenameItem(itemNameLabel.Text); else ((Doomerfall.DoomerfallDoomItem)selectedItem).RenameGun(itemNameLabel.Text); // [Doomerfall] a gun's name, not its Doom state
 
             // Play enchantment sound effect
             DaggerfallUI.Instance.PlayOneShot(SoundClips.MakeItem);
