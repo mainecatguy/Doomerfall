@@ -9,7 +9,8 @@
 // 4. Keep a piece only if the walkable air differs on its two sides, or it is a wall standing inside open air.
 // 5. Weld: collapse kept pieces shorter than 1 unit (each point moves at most 1 unit).
 // 6. Walk the faces of what is left. Each face takes the walkable layout ("signature") sampled inside it.
-// 7. One Doom sector per signature (sectors may be in many pieces); 3D floors for the solid between stacked layers.
+// 7. One Doom sector per connected piece of one signature; 3D floors for the solid between stacked layers, one
+//    control sector per distinct slab, shared through sector tag lists.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -340,13 +341,25 @@ static partial class Program
         }
         Mark("faces-walk");
 
-        // 7. Sectors and lines.
-        var sigSector = new Dictionary<int, int>();
-        int SectorOf(int sig) { if (sig == 0) return -1; if (!sigSector.TryGetValue(sig, out int s)) sigSector[sig] = s = sigSector.Count; return s; }
+        // 7. Sectors and lines. One sector per connected piece of one signature, as today's map has one per connected
+        // region: Doom wakes monsters by sector, so disjoint rooms must not share one.
+        var faceParent = Enumerable.Range(0, faceSig.Count).ToArray();
+        int FindFace(int f) { while (faceParent[f] != f) f = faceParent[f] = faceParent[faceParent[f]]; return f; }
+        for (int h = 0; h < hFrom.Count; h += 2)
+            if (faceSig[faceOf[h]] != 0 && faceSig[faceOf[h]] == faceSig[faceOf[h + 1]]) faceParent[FindFace(faceOf[h])] = FindFace(faceOf[h + 1]);
+        var rootSector = new Dictionary<int, int>();
+        var sectorSigs = new List<int>();
+        int SectorOf(int face)
+        {
+            if (faceSig[face] == 0) return -1;
+            int r = FindFace(face);
+            if (!rootSector.TryGetValue(r, out int s)) { rootSector[r] = s = sectorSigs.Count; sectorSigs.Add(faceSig[face]); }
+            return s;
+        }
         var outLines = new List<(int a, int b, int front, int back, bool block)>();
         for (int h = 0; h < hFrom.Count; h += 2)
         {
-            int sl = SectorOf(faceSig[faceOf[h]]), sr = SectorOf(faceSig[faceOf[h + 1]]);
+            int sl = SectorOf(faceOf[h]), sr = SectorOf(faceOf[h + 1]);
             bool block = edges[hFrom[h] < hTo[h] ? (hFrom[h], hTo[h]) : (hTo[h], hFrom[h])];
             if (sl == sr && (!block || sl < 0)) continue;
             // UDMF front is on the right of v1 -> v2; the face of half-edge a->b is on its left, so v1 = b, v2 = a.
@@ -356,7 +369,6 @@ static partial class Program
         }
         int beforeMerge = outLines.Count;
         outLines = XMergeCollinear(outLines, px, py);
-        var sectorSigs = sigSector.OrderBy(p => p.Value).Select(p => p.Key).ToList();
         string wadPath = Path.Combine(outDir, slug + ".wad");
         var (ctrlCount, lineCount, vertexCount) = XWriteMap(wadPath, outLines, sectorSigs, px, py, start);
         Mark("write-map");

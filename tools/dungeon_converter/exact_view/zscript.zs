@@ -14,14 +14,25 @@ class DFExactView : EventHandler
 
 	override void NetworkProcess(ConsoleEvent e)
 	{
+		if (e.Name == "dfxwalk") walk = 1;
 		if (e.Name == "dfxyaw") yaw = e.Args[0];
 		if (e.Name != "dfxat") return;
 		at = (e.Args[0], e.Args[1], e.Args[2]);
 		ready = true;
 	}
 
+	int walk;
+
 	override void WorldTick()
 	{
+		// netevent dfxwalk: from the player start, push forward 2 seconds and log where the body is (spawn test).
+		if (walk > 0)
+		{
+			let p = players[0].mo;
+			walk++;
+			if (walk == 2 || walk == 72) Console.Printf("DFXWALK tic %d pos %.1f %.1f %.1f floorz %.1f ceilingz %.1f", walk, p.pos.x, p.pos.y, p.pos.z, p.floorz, p.ceilingz);
+			if (walk > 2 && walk < 72) p.Thrust(4, p.angle);
+		}
 		if (!ready) return;
 		let mo = players[0].mo;
 		mo.SetOrigin(at, false);

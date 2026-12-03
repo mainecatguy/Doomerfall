@@ -66,7 +66,7 @@ def main():
         if os.path.exists(p):
             os.remove(p)
     with open(os.path.join(out, "view.cfg"), "w", newline="\n") as f:
-        f.write(f'wait 70; netevent dfxyaw {a.yaw:.0f}; netevent dfxat {a.x:.0f} {a.y:.0f} {a.z:.0f}; wait 70; screenshot "{shot.replace(chr(92), "/")}"; '
+        f.write(f'wait 35; netevent dfxwalk; wait 90; netevent dfxyaw {a.yaw:.0f}; netevent dfxat {a.x:.0f} {a.y:.0f} {a.z:.0f}; wait 70; screenshot "{shot.replace(chr(92), "/")}"; '
                 f'wait 525; quit\n')
     with open(os.path.join(out, "view.ini"), "w", newline="\n") as f:
         f.write("[GlobalSettings]\nqueryiwad=false\nvid_fullscreen=false\nwin_maximized=false\n")
@@ -80,6 +80,9 @@ def main():
     started = any(l.strip().startswith("MAP01") for l in lines)
     errors = [l for l in lines if ("rror" in l or "FatalError" in l) and "DOOM2" not in l][:6]
     frame = [l for l in lines if "DFXFRAME" in l]
+    for l in lines:
+        if "DFXWALK" in l:
+            print(l.strip())
     print(f"exit {res.returncode}; map started: {started}; errors: {errors or 'none'}")
     print(frame[-1] if frame else "no frame times")
     if os.path.exists(shot):
