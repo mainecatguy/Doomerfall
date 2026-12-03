@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0xd0d5e38ecef6ff4eULL
+#define DFB_SCHEMA_HASH 0xc6321f2ccdaa673eULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -134,6 +134,8 @@ static_assert((DFB_KIND_DOOR_USE) == (190), DFB_STALE);
 static_assert((DFB_KIND_DOOR_STATE) == (191), DFB_STALE);
 static_assert((DFB_KIND_LOCKPICK) == (192), DFB_STALE);
 static_assert((DFB_KIND_DOOR_WARNING) == (195), DFB_STALE);
+static_assert((DFB_KIND_DUNGEON_ACTION) == (196), DFB_STALE);
+static_assert((DFB_KIND_ACTION_ANSWER) == (197), DFB_STALE);
 static_assert((DFB_KIND_DOOR_TEXT) == (194), DFB_STALE);
 static_assert((DFB_DOOR_DUNGEON) == (1u), DFB_STALE);
 static_assert((DFB_PICK_MISS) == (0u), DFB_STALE);
@@ -1092,6 +1094,18 @@ static_assert(offsetof(dfb_door_warning, count) == 16, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_door_warning::count), uint32_t>::value, DFB_STALE);
 static_assert(offsetof(dfb_door_warning, pad) == 20, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_door_warning::pad), uint32_t>::value, DFB_STALE);
+
+static_assert(sizeof(dfb_dungeon_action) == 24, DFB_STALE);
+static_assert(offsetof(dfb_dungeon_action, id) == 0, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_dungeon_action::id), uint64_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_dungeon_action, flag) == 8, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_dungeon_action::flag), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_dungeon_action, index) == 12, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_dungeon_action::index), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_dungeon_action, axis) == 16, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_dungeon_action::axis), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_dungeon_action, count) == 20, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_dungeon_action::count), uint32_t>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_surface_frame) == 40, DFB_STALE);
 static_assert(offsetof(dfb_surface_frame, width) == 0, DFB_STALE);

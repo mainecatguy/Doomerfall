@@ -7,6 +7,8 @@
 //   DFB_KIND_DOOR_STATE                      -> "dflp_start:<chance>:<id>", "dfdoor_open:<id>"
 //   mod "dfdoortext:<id>:<index>:<axis>:<count>" -> DFB_KIND_DOOR_WARNING (a DoorText record ran)
 //   DFB_KIND_DOOR_TEXT                       -> Daggerfall's HUD message
+//   mod "dfaction:<id>:<flag>:<index>:<axis>:<count>" -> DFB_KIND_DUNGEON_ACTION (a text, riddle or quest global record ran)
+//   DFB_KIND_ACTION_ANSWER                   -> "dfaction_answer:<id>" (a riddle was answered right)
 // Locks hold only in a bridge session (dd_bridge_session, door_objects.zs DFDoorHandler.LocksHold).
 
 #include <cstdio>
@@ -55,6 +57,20 @@ bool DD_DoorsNetEvent(dfb_session *session, const char *name)
 		DD_BridgeLog(FStringf("doors: warning record %llu index %u axis %u count %u", id, w.index, w.axis, w.count).GetChars());
 		return true;
 	}
+	if (!strncmp(name, "dfaction:", 9))
+	{
+		dfb_dungeon_action a{};
+		unsigned long long id = 0;
+		if (sscanf(name + 9, "%llu:%u:%u:%u:%u", &id, &a.flag, &a.index, &a.axis, &a.count) != 5) return true;
+		a.id = id;
+		dfb_event e{};
+		e.kind = DFB_KIND_DUNGEON_ACTION;
+		e.tic = gametic;
+		memcpy(e.payload, &a, sizeof(a));
+		dfb_send(session, &e);
+		DD_BridgeLog(FStringf("actions: record %llu type %u index %u axis %u count %u", id, a.flag, a.index, a.axis, a.count).GetChars());
+		return true;
+	}
 	if (!ask && !pick) return false;
 	dfb_door d{};
 	d.kind = DFB_DOOR_DUNGEON;
@@ -83,6 +99,14 @@ bool DD_DoorsEvent(const dfb_event &e)
 		if (e.flags & DFB_INFO_MORE) return true;
 		DD_InfoShow(pendingText, t.style == DFB_INFO_MID);
 		pendingText.clear();
+		return true;
+	}
+	if (e.kind == DFB_KIND_ACTION_ANSWER)
+	{
+		dfb_dungeon_action a;
+		memcpy(&a, e.payload, sizeof(a));
+		if (a.id != 0) toMod.push_back(FStringf("dfaction_answer:%llu", (unsigned long long)a.id));
+		DD_BridgeLog(FStringf("actions: record %llu answered", (unsigned long long)a.id).GetChars());
 		return true;
 	}
 	if (e.kind != DFB_KIND_DOOR_STATE) return false;

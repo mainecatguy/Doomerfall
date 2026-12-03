@@ -239,6 +239,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallAmmoPileTest.Attach(this, ammo); // test only: -dfammopiletest
             DoomerfallStartingGunTest.Attach(this); // test only: -dfstartguntest <skills>
             DoomerfallModPackUseTest.Attach(this); // test only: -dfmodpacktest
+            DoomerfallDungeonActionsTest.Attach(this); // test only: -dfactiontest
             newGame = gameObject.AddComponent<DoomerfallNewGame>();
             newGame.Init(this, sync, Environment.GetCommandLineArgs());
             newGame.Items = items;
@@ -262,6 +263,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             info.Init(this, sync);
             DoomerfallHudMessages.Install(this); // Daggerfall's HUD messages go to Doom's HUD
             DoomerfallPassiveGuards.Install(this);
+            DoomerfallDungeonActions.Install(this);
             DoomerfallHostileTest.Attach(this); // test only: -dfhostiletest
             DoomerfallHudMessagesTest.Attach(this, sync); // test only: -dfhudtest
             doors = gameObject.AddComponent<DoomerfallDoors>();
@@ -525,6 +527,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         break;
                     case Dfb.KIND_DOOR_WARNING:
                         DoomerfallPassiveGuards.OnDoorWarning(ref ev.doorWarning);
+                        break;
+                    case Dfb.KIND_DUNGEON_ACTION:
+                        DoomerfallDungeonActions.OnAction(ref ev.dungeonAction);
                         break;
                     case Dfb.KIND_TOWNSFOLK_REQUEST:
                         townspeople.OnRequest();

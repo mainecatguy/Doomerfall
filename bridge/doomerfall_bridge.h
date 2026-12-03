@@ -212,6 +212,11 @@ extern "C" {
 #define DFB_KIND_DOOR_STATE    191  /* DF to UZ; an answer to DOOR_USE (flags DFB_DOOR_PICK or _OPEN); payload: dfb_door */
 #define DFB_KIND_LOCKPICK      192  /* UZ to DF; the minigame result for a DFB_DOOR_PICK answer; state is DFB_PICK_*; Doom opens the door itself on a hit; payload: dfb_door */
 #define DFB_KIND_DOOR_WARNING  195  /* UZ to DF; a DoorText record ran (DaggerfallAction.DoorText); payload: dfb_door_warning */
+/* Dungeon action records Daggerfall decides (types 11 show text, 12 riddle, 31 set quest global). Doom runs the record's
+   trigger and chain; Daggerfall runs its own DaggerfallAction for it and shows its windows through the UI surface. A
+   riddle's chain waits in Doom until Daggerfall reports the right answer. */
+#define DFB_KIND_DUNGEON_ACTION 196 /* UZ to DF; a record of type 11, 12 or 31 ran; payload: dfb_dungeon_action */
+#define DFB_KIND_ACTION_ANSWER  197 /* DF to UZ; the riddle record id was answered right, Doom continues its chain; payload: dfb_dungeon_action */
 #define DFB_KIND_DOOR_TEXT     194  /* DF to UZ; a HUD message about a door (Daggerfall's words); payload: dfb_info_text; DFB_INFO_MORE as on INFO_TEXT */
 #define DFB_DOOR_DUNGEON   1u
 #define DFB_PICK_MISS      0u  /* dfb_door.state on DFB_KIND_LOCKPICK */
@@ -1136,6 +1141,15 @@ typedef struct dfb_door_warning
 	uint32_t count;       /* its activationCount, this activation included */
 	uint32_t pad;
 } dfb_door_warning;
+
+typedef struct dfb_dungeon_action
+{
+	uint64_t id;          /* the record's Daggerfall Unity LoadID */
+	uint32_t flag;        /* its ActionFlag (11, 12 or 31) */
+	uint32_t index;       /* its Index (text 8600 + index for 11, 5400 + index for 12) */
+	uint32_t axis;        /* its ActionAxisRawValue (the quest global's number for 31) */
+	uint32_t count;       /* its activationCount, this activation included */
+} dfb_dungeon_action;
 
 /* Describes one frame in the UI surface. Pixels are BGRA, top row first, width * 4 bytes per row. */
 typedef struct dfb_surface_frame

@@ -12,12 +12,15 @@ class DFActionRules play
 		a.ruleRequests++;
 		// Daggerfall shows the door's warning or counts the trespass (DaggerfallAction.DoorText).
 		if (kind == "doortext") EventHandler.SendNetworkEvent(String.Format("dfdoortext:%d:%d:%d:%d", a.loadId, a.index, a.axis, a.activationCount));
+		// Daggerfall runs its own action for a text (11), riddle (12) or quest global (31) record (dd_doors.cpp).
+		if ((kind == "text" || kind == "riddle" || kind == "questvar") && a.loadId != 0)
+			EventHandler.SendNetworkEvent(String.Format("dfaction:%d:%d:%d:%d:%d", a.loadId, a.flag, a.index, a.axis, a.activationCount));
 		if (a.ruleRequests == 1)
 			{ let dbg = CVar.FindCVar("dd_debugmessages"); Console.PrintfEx((dbg && dbg.GetBool()) ? PRINT_HIGH : PRINT_HIGH | PRINT_NONOTIFY | PRINT_NOCONSOLE, "DFRULE %s record=%d flag=%d index=%d axis=%d magnitude=%d", kind, a.id, a.flag, a.index, a.axis, a.magnitude); } // diagnostics: on screen only with dd_debugmessages
 	}
 
-	// A type 12 riddle holds its chain until Daggerfall reports the right answer. The bridge calls this.
-	static void AnswerAccepted(DFAction a) { if (a) a.ActivateNext(a); }
+	// A type 12 riddle holds its chain until Daggerfall reports the right answer ("dfaction_answer:<id>", DFActionHandler).
+	static void AnswerAccepted(DFAction a) { if (a && a.flag == 12) a.ActivateNext(a); }
 }
 
 class DFActionVisual : Actor
@@ -373,6 +376,19 @@ class DFActionHandler : EventHandler
 {
 	Array<DFAction> actions;
 	int lastButtons[MAXPLAYERS];
+
+	// Daggerfall accepted a riddle's answer (dd_doors.cpp): "dfaction_answer:<id>", the record's LoadID.
+	override void NetworkProcess(ConsoleEvent e)
+	{
+		Array<String> f;
+		e.Name.Split(f, ":");
+		if (f.Size() != 2 || f[0] != "dfaction_answer") return;
+		int id = f[1].ToInt();
+		if (id == 0) return;
+		let it = ThinkerIterator.Create("DFAction");
+		DFAction a;
+		while (a = DFAction(it.Next())) if (a.loadId == id) { DFActionRules.AnswerAccepted(a); return; }
+	}
 
 	override void WorldLoaded(WorldEvent e)
 	{
