@@ -507,8 +507,8 @@ class DFStartPlace play
 		{
 			Array<String> f;
 			lines[0].Split(f, " ", TOK_SKIPEMPTY);
-			if (f.Size() < 5 || abs(f[2].ToDouble() - spawn.x) > 1 || abs(f[3].ToDouble() - spawn.y) > 1) return;
-			wantZ = f[4].ToDouble();
+			// An S line for another spot (an older map, or a converter that puts the start elsewhere) is not used.
+			if (f.Size() >= 5 && abs(f[2].ToDouble() - spawn.x) <= 1 && abs(f[3].ToDouble() - spawn.y) <= 1) wantZ = f[4].ToDouble();
 		}
 		double z = FloorFor(mo, spawn.xy, wantZ);
 		if (z > NoFloor)

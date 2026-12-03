@@ -962,7 +962,8 @@ static partial class Program
     static string WritePoints(List<Node> nodes, List<(int a, int b, bool door)> edges, int start)
     {
         var text = new StringBuilder();
-        text.Append($"S {start} {minX + nodes[start].I * cell} {minY + nodes[start].J * cell} {nodes[start].F}\n");
+        var (startX, startY) = StartSpot(nodes[start]);
+        text.Append(FormattableString.Invariant($"S {start} {startX:0.#} {startY:0.#} {nodes[start].F}\n")); // the player start thing's spot and absolute floor (door_objects.zs DFStartPlace)
         for (int b = 0; b < blockRects.Count; b++) text.Append("B ").Append(b).Append(' ').Append(blockRects[b].name).Append('\n');
         foreach (var n in nodes)
             text.Append($"N {n.Id} {minX + n.I * cell} {minY + n.J * cell} {n.F} {n.C} {n.Block} {(n.Door ? 1 : 0)}\n");
@@ -1153,7 +1154,10 @@ static partial class Program
         foreach (var pair in vertices.OrderBy(p => p.Value))
             map.Append($"vertex {{ x = {(pair.Key.Item1 / 8.0).ToString("0.0##", CultureInfo.InvariantCulture)}; y = {(pair.Key.Item2 / 8.0).ToString("0.0##", CultureInfo.InvariantCulture)}; }}\n");
         map.Append(lineText).Append(sideText).Append(sectorText);
-        map.Append($"thing {{ x = {minX + start.I * cell}.0; y = {minX * 0 + minY + start.J * cell}.0; height = {start.F - BaseFloor(start)}.0; angle = 0; type = 1; skill1 = true; skill2 = true; skill3 = true; skill4 = true; skill5 = true; single = true; }}\n");
+        // The start sits in the middle of its cell, not on the node's corner: four sectors meet at a corner, Doom may put
+        // the thing in any of them, and the height is relative to this cell's floor (Scourg Barrow started in a slab).
+        var (startX, startY) = StartSpot(start);
+        map.Append(FormattableString.Invariant($"thing {{ x = {startX:F1}; y = {startY:F1}; height = {start.F - BaseFloor(start)}.0; angle = 0; type = 1; skill1 = true; skill2 = true; skill3 = true; skill4 = true; skill5 = true; single = true; }}\n"));
 
         AppendEnemies(map);
         if (pickupNodes != null) AppendPickups(map, pickupNodes, pickupEdges, start.Id);
@@ -1194,6 +1198,8 @@ static partial class Program
         }
         Console.WriteLine($"treasure: {treasure} treasure markers of {treasurePlacements.Count}");
     }
+
+    static (double x, double y) StartSpot(Node n) => (minX + (n.I + 0.5) * cell, minY + (n.J + 0.5) * cell);
 
     static int BaseFloor(Node n)
     {
