@@ -92,6 +92,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Check(DoomerfallSkillXp.Buyable(S.Hauling), "Hauling can be bought with skill XP");
             Check(new FightersGuild().TrainingSkills.Contains(S.Hauling) && new DarkBrotherhood().TrainingSkills.Contains(S.Hauling),
                 "Fighters Guild and Dark Brotherhood train Hauling");
+            // Classic language powers keep their targets (work/notes/20261128-005209.md): Hauling does not move the table.
+            S[] targets = { S.Medical, S.Jumping, S.Pistols, S.Melee, S.Stealth, S.Backstabbing, S.Restoration, S.Thaumaturgy, S.HandToHand };
+            var got = new S[9];
+            for (int k = 0; k < 9; k++)
+                got[k] = DoomerfallSkillPowers.LanguageTarget((S)((int)S.Shotguns + k));
+            Check(string.Join(",", got) == string.Join(",", targets), "classic language powers keep their targets (Dragonish Melee, Nymph Stealth): " + string.Join(",", got));
             foreach (Temple.Divines d in Enum.GetValues(typeof(Temple.Divines)))
             {
                 var skills = Temple.GetTrainingSkills(d);

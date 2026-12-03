@@ -41,6 +41,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (languageTargets == null)
             {
                 List<DFCareer.Skills> playable = PlayableSkills();
+                playable.Remove(DFCareer.Skills.Hauling); // added after the table was set: keeps the nine targets as they were
                 var targets = new DFCareer.Skills[LanguageCount];
                 for (int k = 0; k < LanguageCount; k++)
                     targets[k] = playable[k * playable.Count / LanguageCount];
