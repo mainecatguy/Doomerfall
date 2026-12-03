@@ -181,7 +181,7 @@ void Place(AActor *mo, const DVector2 &at, bool snap, double z)
 
 // Daggerfall kills a wandering townsperson with any weapon hit (WeaponManager.WeaponDamage), so it has one point of
 // health. Its box follows the billboard, as the mobile's collider does. It still blocks no one, and autoaim and
-// monsters ignore it. DD_TownsfolkRefuseDamage keeps everyone but the player from hurting it.
+// monsters ignore it. DD_TownsfolkRefuseDamage keeps everyone but the player (not guard bots) from hurting it.
 void MakeKillable(AActor *mo)
 {
 	mo->UnlinkFromWorld(nullptr);
@@ -316,10 +316,11 @@ void DD_CorpseFell(dfb_session *session, AActor *mo, uint64_t id, bool interior,
 }
 
 // Called by P_DamageMobj for any actor with a ddRecordId. Daggerfall only lets the player hurt townspeople
-// (DaggerfallEntityBehaviour.HandleAttackFromSource); enemies never attack them.
+// (DaggerfallEntityBehaviour.HandleAttackFromSource); enemies never attack them. A guard bot (dd_guards.cpp) is a player
+// pawn, but civilians are not harmed by guard bots (owner, 2026-12-01), so its stray fire is never a murder.
 bool DD_TownsfolkRefuseDamage(AActor *target, AActor *source)
 {
-	return IsTownspersonId(target->ddRecordId) && !(source && source->player);
+	return IsTownspersonId(target->ddRecordId) && !(source && source->player && !source->player->Bot);
 }
 
 void DD_CreaturesTick(FLevelLocals *Level);	// dd_creatures.cpp

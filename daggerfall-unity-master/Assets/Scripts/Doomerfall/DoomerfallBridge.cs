@@ -307,6 +307,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallWorldCost.Attach(this, sync, Environment.GetCommandLineArgs()); // measurement only: -dfworldcost
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfguardtest") >= 0)
                 gameObject.AddComponent<DoomerfallGuardsTest>().Init(this, sync);
+            DoomerfallOutdoorGuardsTest.Attach(this, sync, Environment.GetCommandLineArgs()); // test only: -dfoutdoorguards <mode>
         }
 
         // The schema hash covers every constant, struct field, and function in the header.
@@ -516,6 +517,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         break;
                     case Dfb.KIND_GUARD_DEATH:
                         guards.OnDeath(ev.guardDeath.id, ev.guardDeath.byPlayer != 0);
+                        break;
+                    case Dfb.KIND_GUARDS_REQUEST:
+                        guards.OnRequest();
+                        break;
+                    case Dfb.KIND_GUARD_PLACE:
+                        guards.OnPlace(ev.guardSpawn.id, ev.guardSpawn.x, ev.guardSpawn.y);
                         break;
                     case Dfb.KIND_DOOR_WARNING:
                         DoomerfallPassiveGuards.OnDoorWarning(ref ev.doorWarning);

@@ -280,6 +280,11 @@ extern "C" {
 #define DFB_KIND_GUARD_SPAWN   160  /* DF to UZ; payload: dfb_guard_spawn */
 #define DFB_KIND_GUARD_DEATH   161  /* UZ to DF; that guard's Doom bot died; payload: dfb_guard_death */
 #define DFB_GUARD_TAG           4u
+/* Outdoors a guard spawn's x and y are Daggerfall world units (x east, y north). Daggerfall keeps its outdoor guards
+   while Doom is elsewhere, as Daggerfall Unity does, so Doom asks for them again each time it is back outdoors and
+   reports where each outdoor bot stood when it left its map. */
+#define DFB_KIND_GUARDS_REQUEST 164 /* UZ to DF; Doom is outdoors on a new map: send every guard Daggerfall has here; no payload */
+#define DFB_KIND_GUARD_PLACE    165 /* UZ to DF; where an outdoor guard's bot stood when Doom left its map; payload: dfb_guard_spawn (id, context, x, y) */
 /* Passive guard bots (dd_guards.cpp): each passive fixed enemy (Action 99) is a Doom bot that holds its post until one of
    Daggerfall's triggers turns them all hostile. Its id is the placement's monster id; its death is a DFB_KIND_MONSTER_DEATH.
    Crouching Use on a holding one is a DFB_KIND_NPC_USE with its monster id. */
@@ -1102,7 +1107,7 @@ typedef struct dfb_townsperson_death
 } dfb_townsperson_death;
 
 /* One guard Daggerfall spawned. For DFB_WORLD_INTERIOR, x and y are Doom units in that interior's map, like an item;
-   target is the interior's space target. Other contexts are not relayed yet. */
+   target is the interior's space target. For DFB_WORLD_EXTERIOR, x and y are Daggerfall world units (x east, y north). */
 typedef struct dfb_guard_spawn
 {
 	uint64_t id;

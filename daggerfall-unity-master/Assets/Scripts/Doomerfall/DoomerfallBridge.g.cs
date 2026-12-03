@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x20e76ba2e6d35240UL;
+        public const ulong SchemaHash = 0xd0d5e38ecef6ff4eUL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -174,6 +174,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_GUARD_SPAWN = 160;  // DF to UZ; payload: dfb_guard_spawn
         public const ushort KIND_GUARD_DEATH = 161;  // UZ to DF; that guard's Doom bot died; payload: dfb_guard_death
         public const uint GUARD_TAG = 4;
+        public const ushort KIND_GUARDS_REQUEST = 164;  // UZ to DF; Doom is outdoors on a new map: send every guard Daggerfall has here; no payload
+        public const ushort KIND_GUARD_PLACE = 165;  // UZ to DF; where an outdoor guard's bot stood when Doom left its map; payload: dfb_guard_spawn (id, context, x, y)
         public const ushort KIND_ENEMIES_HOSTILE = 163;  // DF to UZ; Daggerfall ran MakeEnemiesHostile; no payload
         public const uint NPC_TAG = 6;
         public const uint NPC_TAG_SHIFT = 61;
@@ -613,7 +615,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(16)] public DfbTownspersonDeath townspersonDeath;  // TOWNSPERSON_DEATH
         [FieldOffset(16)] public DfbCorpse corpse;  // TOWNSFOLK_CORPSE
         [FieldOffset(16)] public DfbCorpsePlace corpsePlace;  // CORPSE_PLACE
-        [FieldOffset(16)] public DfbGuardSpawn guardSpawn;  // GUARD_SPAWN
+        [FieldOffset(16)] public DfbGuardSpawn guardSpawn;  // GUARD_SPAWN, GUARD_PLACE
         [FieldOffset(16)] public DfbGuardDeath guardDeath;  // GUARD_DEATH
         [FieldOffset(16)] public DfbPlace place;  // PLACE_BEGIN, PLACE_END, PLACE_REQUEST
         [FieldOffset(16)] public DfbPlaceName placeName;  // PLACE_NAME
