@@ -1,6 +1,6 @@
 """Does the player start every converted dungeon standing in open air, with room for the body, and able to walk?
 
-Usage: python start_check.py --out <dir outside the repo> [--uzdoom <exe>] [--timeout 40] [--jobs 4] [--baseline] [--reuse]
+Usage: python start_check.py --out <dir outside the repo> --uzdoom <exe> [--timeout 40] [--jobs 4] [--baseline] [--reuse]
                               (--entrances | --all | "#<map id>" | "<name>" ...)
 --entrances  one dungeon per distinct entrance block, plus the 14 main story dungeons (the start depends on the
              entrance block and the geometry next to it). --all checks every location with a dungeon (slow).
@@ -20,7 +20,6 @@ import time
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-UZDOOM = r"D:\dev\DoomDaggerfall-build\uzdoom\Release\uzdoom.exe"
 IWAD = r"D:\dev\DoomDaggerfall\GameResources\wads\DOOM2.WAD"
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 MAIN_STORY = {187853213, 630439035, 1291010263, 6634853, 19021260, 728811286, 701948302, 83032363, 1001, 207828842,
@@ -104,7 +103,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
     parser.add_argument("--timeout", type=int, default=40)
-    parser.add_argument("--uzdoom", default=UZDOOM, help="a UZDoom build of this checkout (needs the Doomerfall natives)")
+    parser.add_argument("--uzdoom", required=True, help="a UZDoom build of this checkout (needs the Doomerfall natives)")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--baseline", action="store_true")
     parser.add_argument("--reuse", action="store_true")
