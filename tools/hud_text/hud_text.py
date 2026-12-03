@@ -138,7 +138,7 @@ def run(name, which, size):
     loaded = [l for l in read(runs / "df.log").splitlines() if "loaded" in l.lower()]
     for line in loaded[-3:]:
         print("df", line[:200])
-    bad = shot_check.problem(shot, size)  # a blank or 320x200 frame shows nothing to judge
+    bad = shot_check.problem(shot, shot_check.doom_screen(*size))  # a blank or 320x200 frame shows nothing to judge
     print("RESULT", "PASS" if not bad else f"FAIL: {bad}", shot)
 
 

@@ -12,7 +12,8 @@ Use from a test (add tools/common to sys.path first):
     problem = shot_check.problem(path, (1280, 800))   # None when the shot is fine, else a message
     shot_check.require(path, (1280, 800))             # raises ShotRejected with the message
     shot_check.warn(path, (1280, 800))                # prints "WARNING ..." and returns the message (or None)
-Pass size=None to skip the size check (for a test whose window size is not fixed).
+Pass size=None to skip the size check (for a test whose window size is not fixed). For a UZDoom window asked for at
+WxH, the expected size is shot_check.doom_screen(W, H) (the window size includes its frame).
 
 Command line (handy for feeding it images by hand):
     python tools/common/shot_check.py [--size WxH] IMAGE...
@@ -26,6 +27,14 @@ from PIL import Image
 
 BLANK_SHARE = 0.99  # this share of pixels or more within TOLERANCE of one color means blank
 TOLERANCE = 8
+# UZDoom's windowed -width/-height (and win_w/win_h) include the window frame here: asking 1280x800 gives a 1252x721
+# screen, and its screenshots are the screen (tools/hud_messages DOOM_BORDER; UZDoom's log "Resolution:").
+DOOM_BORDER = (28, 79)
+
+
+def doom_screen(width, height):
+    """The screenshot size of a UZDoom window asked for at width x height."""
+    return width - DOOM_BORDER[0], height - DOOM_BORDER[1]
 
 
 class ShotRejected(Exception):
