@@ -13,6 +13,7 @@ class DAHarness : EventHandler
 {
 	const LOADRUN = @LOADRUN@;
 	const TEXTINDEX = @TEXTINDEX@;
+	const DEMORUN = @DEMO@; // the review demo: the player answers; the riddle comes back every 12 seconds until it is solved
 	int phase, timer, passed, failed;
 	bool done;
 	DFAction g36, g43, text, riddle, next;
@@ -59,7 +60,12 @@ class DAHarness : EventHandler
 			text = Record(990011, 11, TEXTINDEX, 0, null);
 			g36 = Record(990036, 31, 0, 36, null);
 			g43 = Record(990043, 31, 0, 43, null);
-			phase = 1; timer = 0;
+			phase = DEMORUN ? 5 : 1; timer = 0;
+			break;
+		case 5: // the demo
+			if (timer == 35) { Trigger(g36); Trigger(g43); Trigger(text); }
+			if (next.activationCount > 0) { Console.Printf("DLDEMO The riddle's chain ran: right answer."); Finish(); }
+			else if (timer >= 35 * 6 && timer % (35 * 12) == 35 * 6) Trigger(riddle);
 			break;
 		case 1:
 			if (timer == 35) { Trigger(g36); Trigger(g43); }

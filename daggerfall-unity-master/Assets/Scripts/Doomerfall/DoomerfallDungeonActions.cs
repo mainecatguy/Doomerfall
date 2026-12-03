@@ -44,9 +44,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         AskRiddle(go, action, a.id);
                         break;
                     case SetGlobal:
-                        bool was = GameManager.Instance.PlayerEntity.GlobalVars.GetGlobalVar(action.ActionAxisRawValue);
-                        DaggerfallAction.SetGlobalVar(go, action);
-                        bridge.LogLine(string.Format("dungeon actions: quest global {0} set{1}", action.ActionAxisRawValue, was ? ", it was already set" : ""));
+                        try
+                        {
+                            bool was = GameManager.Instance.PlayerEntity.GlobalVars.GetGlobalVar(action.ActionAxisRawValue);
+                            DaggerfallAction.SetGlobalVar(go, action);
+                            bridge.LogLine(string.Format("dungeon actions: quest global {0} set{1}", action.ActionAxisRawValue, was ? ", it was already set" : ""));
+                        }
+                        catch (System.Exception ex) // a global number Daggerfall does not have
+                        {
+                            bridge.LogLine("error: dungeon actions: quest global " + action.ActionAxisRawValue + ": " + ex.Message);
+                        }
                         break;
                     default:
                         bridge.LogLine("dungeon actions: type " + a.flag + " is not Daggerfall's to run");

@@ -21,6 +21,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         object lastTop;
         float since;
         bool typed;
+        int returnAt = -1;
 
         internal static void Attach(DoomerfallBridge owner)
         {
@@ -39,8 +40,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (!GameManager.HasInstance || DaggerfallUI.Instance == null)
                 return;
             string now = "";
-            foreach (int g in globals)
-                now += g + "=" + (GameManager.Instance.PlayerEntity.GlobalVars.GetGlobalVar(g) ? 1 : 0) + " ";
+            try
+            {
+                foreach (int g in globals)
+                    now += g + "=" + (GameManager.Instance.PlayerEntity.GlobalVars.GetGlobalVar(g) ? 1 : 0) + " ";
+            }
+            catch (System.Collections.Generic.KeyNotFoundException)
+            {
+                now = seen; // the globals are not set up yet
+            }
             if (now != seen)
             {
                 seen = now;
@@ -54,6 +62,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 since = Time.unscaledTime;
                 typed = false;
             }
+            if (returnAt >= 0 && Time.frameCount >= returnAt && DoomerfallInput.Active)
+            {
+                long at = DateTime.UtcNow.Ticks * 100;
+                DoomerfallInput.Enqueue(Dfb.UI_INPUT_KEY_DOWN, 0x0D, 0, at); // VK_RETURN, once the characters are in
+                DoomerfallInput.Enqueue(Dfb.UI_INPUT_KEY_UP, 0x0D, 0, at);
+                returnAt = -1;
+            }
             if (!DoomerfallInput.Active || Time.unscaledTime - since < Wait || typed)
                 return;
             if (top is DaggerfallInputMessageBox && nextAnswer < answers.Length)
@@ -62,8 +77,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 long ns = DateTime.UtcNow.Ticks * 100;
                 foreach (char c in answer)
                     DoomerfallInput.Enqueue(Dfb.UI_INPUT_CHAR, c, 0, ns);
-                DoomerfallInput.Enqueue(Dfb.UI_INPUT_KEY_DOWN, 0x0D, 0, ns); // VK_RETURN
-                DoomerfallInput.Enqueue(Dfb.UI_INPUT_KEY_UP, 0x0D, 0, ns);
+                returnAt = Time.frameCount + answer.Length + 3; // one character a frame
                 typed = true;
                 bridge.LogLine("actiontest: typed \"" + answer + "\" into the riddle box");
             }

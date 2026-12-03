@@ -1,13 +1,14 @@
 """Dungeon action records Daggerfall decides (types 11 text, 12 riddle, 31 quest global), with both real games, minimized.
 
-usage: run_paired.py take | load | check   [--root DIR] [--text N]
+usage: run_paired.py take | load | check   [--root DIR] [--text N] [--demo]
+--demo (with take): the review demo on the user's desktop. The player answers the riddle (it is 5406: "one").
 take: in Daggerfall (the town map), stand-in records with the real values: quest globals 36 and 43, a text (index N,
       default 4: text 8604), the riddle 5406 answered wrong then right; then a synchronized autosave. See harness.zs.
 load: loads that autosave in fresh copies of both games: global 36 must still be set, triggering it again must not
       change anything, and the riddle's chain must still be done.
 check: DOOM.WAD E1M1 with no bridge, stock and with the DRLA set (the engine change stays inactive).
 --root is a folder made by scripts/play/install.py (default: the review demo folder). Logs go to <root>/test.
-Every program starts through quiet_run.py.
+Every program starts through quiet_run.py, except the --demo run, which is meant to be seen.
 """
 import re
 import subprocess
@@ -25,6 +26,7 @@ MODS = GAME.parent / "GameMods"
 DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3"]
 DATA = ["ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_mesh.pk3", "privateershold_doors.pk3"]
 GROUP = 7154
+DEMO = "--demo" in sys.argv  # the review demo: visible, the player answers (run with take)
 FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
 
 
@@ -33,7 +35,7 @@ def read(path):
 
 
 def harness(runs, load):
-    text = (HERE / "harness.zs").read_text().replace("@LOADRUN@", "1" if load else "0").replace("@TEXTINDEX@", TEXT)
+    text = (HERE / "harness.zs").read_text().replace("@LOADRUN@", "1" if load else "0").replace("@TEXTINDEX@", TEXT).replace("@DEMO@", "1" if DEMO else "0")
     path = runs / "harness.pk3"
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("zscript.txt", text)
@@ -59,10 +61,13 @@ def run(name):
           "+logfile", name, "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+map", f"DDT{GROUP:05d}"]
     if name == "load":
         uz += ["-dfloadtest", f"resume:{autosaves[-1]}"]
-    df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360",
-          "-dfactiontest", "two,one", "36,43"]
-    timeout = 90
-    command = [sys.executable, QUIET, "--timeout", str(timeout), "--", str(ROOT / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
+    df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), "-screen-fullscreen", "0",
+          "-screen-width", "1280" if DEMO else "640", "-screen-height", "800" if DEMO else "360"]
+    if not DEMO:
+        df += ["-dfactiontest", "two,one", "36,43"]
+    timeout = 600 if DEMO else 90
+    quiet = [] if DEMO else [sys.executable, QUIET, "--timeout", str(timeout), "--"]
+    command = quiet + [str(ROOT / "doomerfall-launcher.exe"), *([] if DEMO else ["--minimized"]), "--nodraw",
                "--uzdoom", str(ROOT / "uzdoom" / "uzdoom.exe"), "--dfu", str(ROOT / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
                "--uzdoom-cwd", str(runs), "--log", str(launcher)]
     for mod in [MODS / n for n in DRLA] + [ROOT / "data" / n for n in DATA] + [ROOT / "dfitems.pk3", ROOT / "doomerfall.pk3", harness(runs, name == "load")]:
@@ -76,7 +81,7 @@ def run(name):
     while time.time() < end and proc.poll() is None:
         time.sleep(0.25)
         body = read(console)
-        if "DLDONE" in body:
+        if "DLDONE" in body and not DEMO:  # the demo stays open until the player quits
             reason = "harness finished"
             time.sleep(2)
             break
@@ -116,9 +121,10 @@ def run(name):
             ("Doom heard the answer", "actions: record 990012 answered" in read(uz_log)),
         ]
     elif name == "load":
-        first = re.search(r"actiontest: globals (.*)", df_text)
+        before = df_text.split("dungeon actions: record 990036")[0]  # the globals line logged after the load, before the new trigger
+        loaded = re.findall(r"actiontest: globals (.*)", before)
         checks = [
-            ("after the load globals 36 and 43 are set", first is not None and "36=1" in first.group(1) and "43=1" in first.group(1)),
+            ("after the load globals 36 and 43 are set", bool(loaded) and "36=1" in loaded[-1] and "43=1" in loaded[-1]),
             ("triggering 36 again after the load changes nothing", "quest global 36 set, it was already set" in df_text),
         ]
     checks.append(("Doom's harness passed", "DLDONE passed" in body))
@@ -136,15 +142,14 @@ def check():
     runs.mkdir(parents=True, exist_ok=True)
     for tag, mods in (("stock", []), ("drla", [str(MODS / n) for n in DRLA] + [str(ROOT / "doomerfall.pk3")])):
         log = runs / f"check-{tag}.txt"
-        log.unlink(missing_ok=True)
-        args = [sys.executable, QUIET, "--timeout", "40", "--", str(ROOT / "uzdoom" / "uzdoom.exe"), "-iwad", str(GAME / "wads" / "DOOM.WAD"),
-                "-config", str(runs / f"check-{tag}.ini"), "-noautoload", "+map", "E1M1", "+logfile", str(log),
-                "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+wait", "350", "+quit"]
+        args = [sys.executable, QUIET, "--timeout", "30", "--", str(ROOT / "uzdoom" / "uzdoom.exe"), "-iwad", str(GAME / "wads" / "DOOM.WAD"),
+                "-config", str(runs / f"check-{tag}.ini"), "-noautoload", "-stdout", "+map", "E1M1",
+                "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+wait 350; quit"]
         if mods:
             args[args.index("-noautoload"):args.index("-noautoload")] = ["-file", *mods]
-        subprocess.call(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        body = read(log)
-        ok = "E1M1" in body and not any(k in body for k in FATAL) and "dfaction" not in body
+        body = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace").stdout
+        log.write_text(body)
+        ok = "E1M1 - Hangar" in body and not any(k in body for k in FATAL) and "dfaction" not in body
         print("PASS" if ok else "FAIL", f"E1M1 {tag}")
         bad += not ok
     return bad
