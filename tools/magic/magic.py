@@ -105,9 +105,9 @@ def run():
         p.unlink(missing_ok=True)
     uz = ["-noactivate", "-config", str(d / "uz.ini"), "-savedir", str(d / "saves"), "-dfbridgelog", str(uz_log), "-nosound", "-noautoload", "-skill", "3",
           "-ddtowncache", str(REVIEW / "data" / "cache"), "-ddconverter", str(REVIEW / "data" / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
-          "+logfile", "log-magic", "+set", "dd_magictest", "1", "+developer", "1", "+vid_fullscreen", "0", "+wipetype", "0",
-          "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+map", f"DDT{GROUP:05d}",
-          "+alias mt \"netevent df_cast; netevent dfmt_hurt 2; wait 140; mt\"", "+mt"]
+          "+logfile", "magic", "+vid_fullscreen", "0", "+wipetype", "0",
+          "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+map", f"DDT{GROUP:05d}", "+exec", str(d / "magic.cfg")]
+    (d / "magic.cfg").write_text('set dd_magictest 1\n' + "netevent df_cast; netevent dfmt_hurt 2; wait 140\n" * 45)
     df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfmagictest", str(views), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "400"]
     command = [sys.executable, QUIET, "--timeout", "200", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),

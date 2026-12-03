@@ -45,6 +45,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             bridge = owner;
             EntityEffectManager manager = GameManager.HasInstance ? GameManager.Instance.PlayerEffectManager : null;
+            owner.LogLine(string.Format("magic: event {0}, effect manager {1}", request, manager != null));
             if (manager == null)
                 return;
             if (request == Dfb.MAGIC_HIT)
@@ -84,10 +85,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (!GameManager.Instance.PlayerEntity.Items.Contains(ItemGroups.MiscItems, (int)MiscItems.Spellbook))
             {
                 DaggerfallUI.AddHUDText(TextManager.Instance.GetLocalizedText("noSpellbook"));
+                owner.LogLine("magic: cast key without a spellbook");
                 return;
             }
             if (GameManager.Instance.PlayerSpellCasting.IsPlayingAnim)
+            {
+                owner.LogLine("magic: cast key while a cast is playing");
                 return;
+            }
             if (!CanCast(last.Settings, out reason))
             {
                 DaggerfallUI.AddHUDText(reason);

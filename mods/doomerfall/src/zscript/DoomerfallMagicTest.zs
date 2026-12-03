@@ -14,6 +14,12 @@ class DoomerfallMagicTest : StaticEventHandler
 		let on = CVar.FindCVar("dd_magictest");
 		if (!on || on.GetInt() != 1 || level.maptime % 35 || !players[consoleplayer].mo) return;
 		let mo = players[consoleplayer].mo;
+		// Every 4 s: the cast key's command and a 2-point hit, as the test driver's key and a monster would.
+		if (level.maptime % 140 == 0 && level.maptime > 0)
+		{
+			EventHandler.SendNetworkEvent("df_cast");
+			mo.DamageMobj(null, null, 2, 'None');
+		}
 		let fx = Inventory(mo.FindInventory("DoomerfallMagicEffects"));
 		double speed = fx ? fx.GetSpeedFactor() : 1.0;
 		DDLog.Debug(String.Format("DFMAGICTEST hp %d fly %d nograv %d shadow %d nevertarget %d speed %.3f jumpz %.2f shield %d/%d flags %d",
