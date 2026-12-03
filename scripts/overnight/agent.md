@@ -6,6 +6,7 @@ The goal card is short on purpose. It holds the problem, the owner's decisions a
 
 - Keep your plan, findings, failed approaches, and a play-test list in `{{NOTES}}`, so the owner can follow your reasoning in the morning.
 - Commit whenever you reach a useful checkpoint.
+- Your budget is a ceiling, not a target: finish as soon as the goal is met, and if you are told you are near your limit, wrap up as instructed.
 - Build and run the real thing whenever practical.
 - Start every program that opens a window through `quiet_run.py`, as `AGENTS.md` says. Never start UZDoom,
   Daggerfall Unity, the launcher, or Unity any other way.

@@ -4,6 +4,9 @@ When it reports DONE, real builds and a fresh read-only verifier check it. After
 resumed as a reviewer whose architecture and performance flags go to the owner without failing the work.
 Passing work advances local integration. Nothing ever touches main.
 Stops on: verified, blocked, budget, time, or round limit.
+The agent is not told its budget. No round may cross the soft limit (SoftUsd); once spend reaches it, the agent gets
+one wrap-up round with the rest of MaxUsd to commit and write a handoff, and the run then ends as 'budget' unless the
+agent reports DONE and passes verification.
 
 Run:        .\scripts\overnight\run.ps1
 Hard goal:  .\scripts\overnight\run.ps1 -Model opus
@@ -17,7 +20,10 @@ param(
     [double]$Hours = 8,
     [int]$MaxRounds = 12,
     [int]$MaxTurnsPerRound = 150,
-    [double]$MaxUsd = 20,
+    [double]$MaxUsd = 15,
+    # Soft limit: once the run has spent this much, the agent gets one wrap-up round with the rest of MaxUsd.
+    # Capped at two thirds of MaxUsd so a smaller card budget still leaves room to wrap up.
+    [double]$SoftUsd = 10,
     [double]$VerifierMaxUsd = 2,
     [int]$RetryMinutes = 15,
     [int]$MaxFailures = 12,
@@ -269,6 +275,8 @@ if ($ContinueSession) {
     $FirstPrompt = "You are continuing from the planning conversation above, now as an unattended run in a separate checkout on branch $Branch. Use the decisions from that conversation, and use paths relative to the current directory.`n`n$FirstPrompt"
 }
 $ContinuePrompt = 'Continue working toward the goal. Check your notes and git log if you need to reorient.'
+$SoftLimit = [Math]::Min($SoftUsd, $MaxUsd * 2 / 3)
+$WrapUpPrompt = "You are getting close to your budget limit for this goal. Finish your current step only; do not start new work. Commit your work. Then write a precise handoff in work/notes/$Stamp.md: what is done, what is next, the exact branch ($Branch), and the exact commands to build and test it. Then stop and report your status: DONE only if the goal is fully met, BLOCKED only if you need the owner, otherwise CONTINUE."
 
 # --- Main loop: run the same session until a stop condition ---
 $session = [guid]::NewGuid().ToString(); $started = $false
@@ -277,19 +285,28 @@ $PriorSessionUsd = 0.0; $SessionUsd = 0.0; $VerifierUsd = 0.0
 $Turns = 0; $Denials = 0; $CheckFails = 0; $VerifierFails = 0; $Verifications = 0
 $SessionIds = @($session)
 $result = 'limit'; $outcome = 'Stopped at the time or round limit.'; $exitCode = 1
+# Set when a round is cut off at the soft limit, so a cost just under it cannot start another tiny round.
+$softHit = $false
+$wrapUpOutcome = "Stopped at the `$$([Math]::Round($SoftLimit, 2)) soft budget after a wrap-up round. The handoff is in work/notes/$Stamp.md."
 
 try {
     while ($round -lt $MaxRounds -and (Get-Date) -lt $Deadline) {
-        $remaining = $MaxUsd - (Get-Spent)
+        $spentNow = Get-Spent
+        $remaining = $MaxUsd - $spentNow
         if ($remaining -le 0) { $result = 'budget'; $outcome = "Stopped at the `$$MaxUsd budget."; break }
+        # Normal rounds stop at the soft limit. Past it, one wrap-up round gets the rest of the hard budget.
+        $wrapUp = $started -and ($softHit -or $spentNow -ge $SoftLimit)
+        $cap = if ($wrapUp -or $spentNow -ge $SoftLimit) { $remaining } else { [Math]::Min($remaining, $SoftLimit - $spentNow) }
+        # Built per round, so a retry after an outage does not add the wrap-up text twice.
+        $prompt = if (-not $wrapUp) { $next } elseif ($next -eq $ContinuePrompt) { $WrapUpPrompt } else { "$next`n`n$WrapUpPrompt" }
         $round++
         $tag = Join-Path $Logs "round-$round"
         # Forking leaves the owner's planning chat untouched.
         $resume = if ($started) { "--resume $session" } elseif ($ContinueSession) { "--resume $ContinueSession --fork-session" } else { "--session-id $session" }
-        $budget = $remaining.ToString('0.####', [Globalization.CultureInfo]::InvariantCulture)
-        Write-Output "[round $round] $Model, `$$budget left"
+        $budget = $cap.ToString('0.####', [Globalization.CultureInfo]::InvariantCulture)
+        Write-Output "[round $round] $Model, `$$($remaining.ToString('0.####', [Globalization.CultureInfo]::InvariantCulture)) left, round cap `$$budget$(if ($wrapUp) { ' (wrap-up)' })"
         $line = ("$ClaudePrefix -p --setting-sources project --strict-mcp-config --model $Model --permission-mode acceptEdits --settings `"$Settings`" --add-dir `"$ReviewDir`" --add-dir `"$GameDataDir`" --add-dir `"$GameModsDir`" --add-dir `"$SharedBuildDir`" $resume --max-turns $MaxTurnsPerRound --max-budget-usd $budget --output-format json $(Get-SchemaArg $AgentSchema)").Trim()
-        $code = Invoke-Logged $ClaudeExe $line $next "$tag.log"
+        $code = Invoke-Logged $ClaudeExe $line $prompt "$tag.log"
         Save-Work
 
         # total_cost_usd is cumulative across resumes of one session.
@@ -304,8 +321,15 @@ try {
         }
 
         # Limits exit nonzero too, so handle them before treating this as an outage.
-        if ($r.subtype -eq 'error_max_budget_usd') { $result = 'budget'; $outcome = "Stopped at the `$$MaxUsd budget."; break }
-        if ($r.subtype -eq 'error_max_turns') { $started = $true; $failures = 0; $next = $ContinuePrompt; continue }
+        if ($r.subtype -eq 'error_max_budget_usd') {
+            # Cut off at the soft limit: resume the same session with the wrap-up prompt instead of ending.
+            if (-not $wrapUp -and $cap -lt $remaining) { $started = $true; $failures = 0; $softHit = $true; $next = $ContinuePrompt; continue }
+            $result = 'budget'; $outcome = "Stopped at the `$$MaxUsd budget."; break
+        }
+        if ($r.subtype -eq 'error_max_turns') {
+            if ($wrapUp) { $result = 'budget'; $outcome = $wrapUpOutcome; break }
+            $started = $true; $failures = 0; $next = $ContinuePrompt; continue
+        }
 
         if ($code -ne 0) {
             # Usually a usage limit or outage. Wait it out without counting a round.
@@ -321,7 +345,10 @@ try {
 
         $status = $r.structured_output.status
         if ($status -eq 'BLOCKED') { $result = 'blocked'; $outcome = "The agent needs you: $($r.structured_output.summary)"; break }
-        if ($status -ne 'DONE') { $next = $ContinuePrompt; continue }
+        if ($status -ne 'DONE') {
+            if ($wrapUp) { $result = 'budget'; $outcome = $wrapUpOutcome; break }
+            $next = $ContinuePrompt; continue
+        }
 
         Write-Output "[round $round] verifying"
         $Verifications++
@@ -332,6 +359,7 @@ try {
             $result = 'verified'; $outcome = 'Verified and added to integration.'; $exitCode = 0
             break
         }
+        if ($wrapUp) { $result = 'budget'; $outcome = "$wrapUpOutcome The verifier rejected the final DONE."; break }
         $next = "$feedback`n`nFix this, then report your status."
     }
 }
