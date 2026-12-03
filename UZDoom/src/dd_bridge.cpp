@@ -2869,10 +2869,15 @@ void DD_BridgeInit()
 // SeasonWaitNs (Daggerfall still loading), and the place loads as before. Without a session it returns at once.
 namespace { std::deque<dfb_event> seasonHeld; constexpr int64_t SeasonWaitNs = 20000000000LL; }
 bool DD_WeatherSeasonKnown(); // playsim/dd_weather.cpp
+void DD_BridgeInit();
 void DD_BridgeWaitSeason()
 {
 	static bool done;
-	if (!session || done || DD_WeatherSeasonKnown()) return;
+	// GS_STARTUP: D_DoomMain's check that the +map exists, before Doom's own init; waiting at the level load instead lets
+	// that init overlap Daggerfall's start (a place read now in the wrong season is dropped by DDTownCache::SetWinter).
+	if (done || gamestate == GS_STARTUP || DD_WeatherSeasonKnown()) return;
+	DD_BridgeInit(); // a +map start loads the first place inside D_DoomMain, before D_DoomLoop attaches; no effect without -dfbridge
+	if (!session) return;
 	const int64_t start = dfb_now_ns();
 	Log("first place: waiting up to %.0f s for Daggerfall's season", SeasonWaitNs / 1e9);
 	while (!DD_WeatherSeasonKnown() && dfb_now_ns() - start < SeasonWaitNs)

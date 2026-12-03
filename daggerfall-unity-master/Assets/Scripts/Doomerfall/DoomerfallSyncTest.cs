@@ -20,6 +20,35 @@ using UnityEngine.SceneManagement;
 
 namespace DaggerfallWorkshop.Game.Doomerfall
 {
+    // -dfsyncmonth <0-11>: sets the month once, in the game scene's first frame, after SaveLoadManager.Start has put the
+    // clock at the classic start (Morning Star, winter) and before DoomerfallWorldLook sends its first line.
+    [DefaultExecutionOrder(-1000)]
+    internal sealed class DoomerfallSyncMonth : MonoBehaviour
+    {
+        DoomerfallBridge bridge;
+        int month;
+
+        internal static void Attach(DoomerfallBridge owner)
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int at = Array.IndexOf(args, "-dfsyncmonth");
+            if (at < 0 || at + 1 >= args.Length)
+                return;
+            var test = owner.gameObject.AddComponent<DoomerfallSyncMonth>();
+            test.bridge = owner;
+            test.month = int.Parse(args[at + 1]);
+        }
+
+        void Update()
+        {
+            if (DaggerfallUnity.Instance == null || DaggerfallUnity.Instance.WorldTime == null)
+                return;
+            DaggerfallUnity.Instance.WorldTime.Now.Month = month;
+            bridge.LogLine("sync test: month set to " + month + ", season " + DaggerfallUnity.Instance.WorldTime.Now.SeasonValue);
+            Destroy(this);
+        }
+    }
+
     internal sealed class DoomerfallSyncTest : MonoBehaviour
     {
         const int GameSceneIndex = 1;
@@ -66,10 +95,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Application.targetFrameRate = -1;
 
             yield return SceneManager.LoadSceneAsync(GameSceneIndex);
-            // -dfsyncmonth <0-11>: the clock starts in that month before the first world-look line, as a save from that season.
-            int month = Array.IndexOf(Environment.GetCommandLineArgs(), "-dfsyncmonth");
-            if (month >= 0)
-                DaggerfallUnity.Instance.WorldTime.Now.Month = int.Parse(Environment.GetCommandLineArgs()[month + 1]);
+            DoomerfallSyncMonth.Attach(bridge);
             while (!DaggerfallUnity.Instance.IsReady || !GameManager.Instance.IsReady)
                 yield return null;
 

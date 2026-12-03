@@ -1,7 +1,7 @@
 """First town after launch in Daggerfall's season (dd_bridge.cpp DD_BridgeWaitSeason, dd_towncache.cpp GetBlocking).
 
 usage: firstseason.py stage OUT
-       firstseason.py run OUT NAME UZDOOM [--month M] [--hint LINE] [--seconds S]
+       firstseason.py run OUT NAME UZDOOM [--month M] [--hint LINE] [--seconds S] [--fresh]
 
 stage  copies this worktree's Daggerfall Unity build to OUT/dfu (bridge DLL, settings and data from STAGE below),
        and the stage's town cache to OUT/cache.
@@ -47,12 +47,16 @@ def stage(out):
     shutil.copy2(STAGE / "dfu" / "DaggerfallUnity_Data" / "Plugins" / "x86_64" / "doomerfall_bridge.dll", plugins / "doomerfall_bridge.dll")
     (dfu / "Portable.txt").write_text("")
     install.isolate_registry(dfu)
-    shutil.copytree(STAGE / "dfu" / "PortableAppdata", dfu / "PortableAppdata", ignore=shutil.ignore_patterns("Saves", "Logs"))
+    shutil.copytree(STAGE / "dfu" / "PortableAppdata", dfu / "PortableAppdata", ignore=shutil.ignore_patterns("Saves", "Logs"), dirs_exist_ok=True)
     shutil.copytree(STAGE / "data" / "cache", out / "cache", dirs_exist_ok=True)
     print("staged", dfu)
 
 
-def run(out, name, exe, month, hint, seconds):
+def run(out, name, exe, month, hint, seconds, fresh=False):
+    cache = out / "cache"
+    if fresh:  # an empty cache: the first place is converted during the launch, as on a first visit
+        cache = out / f"cache-{name}"
+        shutil.rmtree(cache, ignore_errors=True)
     runs = out / "run"
     shots = runs / f"{name}-shots"
     shutil.rmtree(shots, ignore_errors=True)
@@ -64,8 +68,8 @@ def run(out, name, exe, month, hint, seconds):
     (runs / f"{name}.cfg").write_text("".join(f'alias fsshot{i} "screenshot; wait 140; fsshot{i + 1}"\n' for i in range(count))
                                       + f'alias fsshot{count} ""\nwait 70; fsshot0\n')
     uz = ["-config", str(runs / f"{name}.ini"), "-dfbridgelog", str(uz_log), "-noautoload", "-skill", "3", "-nomonsters",
-          "-ddtowncache", str(out / "cache"), "-ddconverter", str(STAGE / "data" / "converter" / "DungeonConverter.exe"),
-          "-ddarena2", str(GAME / "DAGGER" / "ARENA2"), "+logfile", f"log-{name}.txt", "+vid_fullscreen", "0", "+wipetype", "0",
+          "-ddtowncache", str(cache), "-ddconverter", str(STAGE / "data" / "converter" / "DungeonConverter.exe"),
+          "-ddarena2", str(GAME / "DAGGER" / "ARENA2"), "+logfile", name, "+vid_fullscreen", "0", "+wipetype", "0",
           "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+screenshot_type", "png",
           "+screenshot_dir", str(shots), "+vid_scalemode", "5", "+vid_scale_customwidth", "960", "+vid_scale_customheight", "540"]
     if hint:
@@ -119,8 +123,9 @@ if __name__ == "__main__":
     ap.add_argument("--month", type=int)
     ap.add_argument("--hint")
     ap.add_argument("--seconds", type=int, default=60)
+    ap.add_argument("--fresh", action="store_true", help="empty town cache (OUT/cache-NAME)")
     a = ap.parse_args()
     if a.command == "stage":
         stage(Path(a.out))
     else:
-        run(Path(a.out), a.name, a.uzdoom, a.month, a.hint, a.seconds)
+        run(Path(a.out), a.name, a.uzdoom, a.month, a.hint, a.seconds, a.fresh)
