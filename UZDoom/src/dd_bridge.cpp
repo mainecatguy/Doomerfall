@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <memory>
 #include <fstream>
@@ -2861,6 +2862,33 @@ void DD_BridgeInit()
 	}
 }
 
+// [Doomerfall] The first place after launch is converted before Doom's first frame, so before DD_BridgeFrame has read
+// anything from Daggerfall, and it would load in the default season. DDTownCache::GetBlocking calls this first: in a
+// bridge session, until a sky line has carried the season, it reads Daggerfall's events, applies only "sky ..." texts
+// (dd_weather.cpp), and holds every other event, in order, for DD_BridgeFrame to handle first. It gives up after
+// SeasonWaitNs (Daggerfall still loading), and the place loads as before. Without a session it returns at once.
+namespace { std::deque<dfb_event> seasonHeld; constexpr int64_t SeasonWaitNs = 20000000000LL; }
+bool DD_WeatherSeasonKnown(); // playsim/dd_weather.cpp
+void DD_BridgeWaitSeason()
+{
+	static bool done;
+	if (!session || done || DD_WeatherSeasonKnown()) return;
+	const int64_t start = dfb_now_ns();
+	Log("first place: waiting up to %.0f s for Daggerfall's season", SeasonWaitNs / 1e9);
+	while (!DD_WeatherSeasonKnown() && dfb_now_ns() - start < SeasonWaitNs)
+	{
+		dfb_event e;
+		if (dfb_receive(session, &e) != DFB_GOT) { std::this_thread::sleep_for(std::chrono::milliseconds(5)); continue; }
+		char text[sizeof(e.payload) + 1] = {};
+		memcpy(text, e.payload, sizeof(e.payload));
+		if (e.kind == DFB_KIND_TEXT && !strncmp(text, "sky ", 4) && DD_WeatherText(text)) continue;
+		seasonHeld.push_back(e);
+	}
+	done = true; // once per launch: a later place never waits
+	Log("first place: %s after %.0f ms, %u other events held for the next frame", DD_WeatherSeasonKnown() ? "season known" : "no season line, loading as before",
+		(dfb_now_ns() - start) / 1e6, unsigned(seasonHeld.size()));
+}
+
 void DD_QaFrame(); // [Doomerfall] QA bot (dd_qa.cpp), inactive without -ddqa
 void DD_BridgeFrame()
 {
@@ -2869,7 +2897,8 @@ void DD_BridgeFrame()
 
 	const int64_t now = dfb_now_ns();
 	dfb_event e;
-	while (dfb_receive(session, &e) == DFB_GOT) HandleEvent(e, dfb_now_ns()); // stamp after receipt
+	while (!seasonHeld.empty()) { e = seasonHeld.front(); seasonHeld.pop_front(); HandleEvent(e, dfb_now_ns()); } // [Doomerfall] DD_BridgeWaitSeason
+	while (seasonHeld.empty() && dfb_receive(session, &e) == DFB_GOT) HandleEvent(e, dfb_now_ns()); // stamp after receipt; stops if an event's load held newer ones
 
 	if (dfb_read_state(session, &peerState, sizeof(peerState)) == DFB_GOT)
 		stateAge.Add(dfb_now_ns() - peerState.published_ns);

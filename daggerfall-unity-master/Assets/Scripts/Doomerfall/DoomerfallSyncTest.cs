@@ -3,6 +3,7 @@
 // position sync has aligned, it places a hostile rat beside the player, which must neither move nor attack, and checks
 // that the main camera still renders. DoomerfallPositionSync reports the rat and the start health in its status line.
 //   -dfsynctestenemyai   negative control: leaves enemy AI on, to prove the test can see an attack.
+//   -dfsyncmonth <0-11>  starts the clock in that month (0 Morning Star, winter), as a save from that season would.
 //   -dfinventorytest     also gives the character a longsword and a dagger to equip and move.
 //   -dfswimtest          also puts Daggerfall's state in Game, so PlayerEntity's per-minute rules run (swim test),
 //                        and gives the character Regeneration: In Water at 60 health.
@@ -65,6 +66,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Application.targetFrameRate = -1;
 
             yield return SceneManager.LoadSceneAsync(GameSceneIndex);
+            // -dfsyncmonth <0-11>: the clock starts in that month before the first world-look line, as a save from that season.
+            int month = Array.IndexOf(Environment.GetCommandLineArgs(), "-dfsyncmonth");
+            if (month >= 0)
+                DaggerfallUnity.Instance.WorldTime.Now.Month = int.Parse(Environment.GetCommandLineArgs()[month + 1]);
             while (!DaggerfallUnity.Instance.IsReady || !GameManager.Instance.IsReady)
                 yield return null;
 

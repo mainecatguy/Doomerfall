@@ -29,6 +29,7 @@
 #endif
 
 namespace fs = std::filesystem;
+void DD_BridgeWaitSeason();	// [Doomerfall] dd_bridge.cpp
 
 namespace DDTownCache
 {
@@ -412,6 +413,7 @@ namespace DDTownCache
 	EntryPtr GetBlocking(int group)
 	{
 		if (!enabled) return nullptr;
+		DD_BridgeWaitSeason();	// [Doomerfall] the first place after launch loads in Daggerfall's season (dd_bridge.cpp)
 		if (EntryPtr ready = Get(group)) return ready;
 		auto it = slots.find(group);
 		if (it != slots.end() && it->second.state == State::Failed) it->second.state = State::Missing;	// An explicit request retries.
