@@ -314,6 +314,7 @@ static class Program
         }
         Console.WriteLine($"vertical face area by direction %: axis {axis / wallLen * 100:F1}, 45deg {diag / wallLen * 100:F1}, other {(wallLen - axis - diag) / wallLen * 100:F1}");
 
+        double tSetup = sw.Elapsed.TotalMilliseconds;
         // 2. Columns on a fine sample grid.
         double minX = polys.Min(p => p.MinX), maxX = polys.Max(p => p.MaxX), minY = polys.Min(p => p.MinY), maxY = polys.Max(p => p.MaxY);
         int w0 = (int)Math.Ceiling((maxX - minX) / SampleStep), h0 = (int)Math.Ceiling((maxY - minY) / SampleStep);
@@ -362,6 +363,7 @@ static class Program
         }
         Console.WriteLine($"regions (exact sectors, sampled): {regions}, of them under 64 sq u: {tiny} ({tinyArea * 100.0 / Math.Max(1, open):F2}% of area), 64-256 sq u: {small}");
 
+        double tSampled = sw.Elapsed.TotalMilliseconds;
         // 4. Exact lines: projected source edges where the walkable signature differs on the two sides, merged when collinear.
         var segs = new Dictionary<(long, long), List<(double, double)>>();
         int tested = 0;
@@ -427,8 +429,10 @@ static class Program
             Emit();
         }
         Console.WriteLine($"exact boundary lines (merged collinear, before intersection splits): {lines}, axis-aligned {axisLines * 100.0 / Math.Max(1, lines):F1}% of lines and {axisLen * 100 / Math.Max(1, lineLen):F1}% of length, total length {lineLen / 1000:F1}k; edges tested {tested}");
+        double tLines = sw.Elapsed.TotalMilliseconds;
         Arrangement(merged);
-        Console.WriteLine($"time: load {loadMs:F0} ms, analysis {sw.Elapsed.TotalMilliseconds:F0} ms");
+        double tEnd = sw.Elapsed.TotalMilliseconds;
+        Console.WriteLine($"time: load {loadMs:F0} ms, analysis {tEnd:F0} ms = face stats and buckets {tSetup:F0}, 4-unit sampling and regions (measuring only) {tSampled - tSetup:F0}, candidate lines with side tests {tLines - tSampled:F0}, splitting {tEnd - tLines:F0}");
         Console.WriteLine();
     }
 }
