@@ -65,6 +65,12 @@ out.close()
 lines = open(log if os.path.exists(log) else out.name, errors="replace").read().splitlines()
 for line in lines:
     if line.startswith(("OE ", "OEDONE", "FT ", "FTDONE")) or "error" in line.lower():
+        # With --model the ZScript's own drop verdict (every edge blocked at every height counts) is only Doom's half;
+        # the model-checked line below decides, so show it as information instead of a second, contradicting verdict.
+        if model and line.startswith(("OE drop PASS", "OE drop FAIL")):
+            line = "OE drop-doom INFO (Doom side only, decided by the model-checked line below)" + line[len("OE drop FAIL"):]
+        if model and line.startswith("OEDONE"):
+            line += " (drop counted Doom side only; see the model-checked line)"
         print(line)
 if any(l.startswith("FTDONE") for l in lines): sys.exit(0)
 done = [l for l in lines if l.startswith("OEDONE")]

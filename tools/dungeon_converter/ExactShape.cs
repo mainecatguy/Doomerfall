@@ -523,7 +523,33 @@ static partial class Program
         var members = new Dictionary<int, List<int>>(); // cluster root -> every original point merged into it
         int Find(int v) { while (parent.TryGetValue(v, out int p) && p != v) v = p; return v; }
         double Len(int a, int b) => Math.Sqrt((px[b] - px[a]) * (px[b] - px[a]) + (py[b] - py[a]) * (py[b] - py[a]));
-        foreach (var (a, b, _) in keep.OrderBy(k => Len(k.a, k.b)))
+        // Loose ends too: a kept piece whose end touches no other kept piece is joined to the nearest kept point under
+        // DangleReach away. Pieces from lines merged in step 2 can stop 0.13 short of the corner they belong to (#630439035,
+        // -4612.5,820.37 and 820.50), and the open loop puts the room inside it outside every face.
+        const double DangleReach = 0.6;
+        var dangle = new List<(int a, int b)>();
+        {
+            var grid = new Dictionary<(long, long), List<int>>();
+            foreach (var v in degree.Keys)
+            {
+                var c = ((long)Math.Floor(px[v] / DangleReach), (long)Math.Floor(py[v] / DangleReach));
+                if (!grid.TryGetValue(c, out var l)) grid[c] = l = new();
+                l.Add(v);
+            }
+            foreach (var (v, d) in degree)
+            {
+                if (d != 1) continue;
+                long ci = (long)Math.Floor(px[v] / DangleReach), cj = (long)Math.Floor(py[v] / DangleReach);
+                int best = -1; double bd = DangleReach;
+                for (long di = -1; di <= 1; di++)
+                    for (long dj = -1; dj <= 1; dj++)
+                        if (grid.TryGetValue((ci + di, cj + dj), out var l))
+                            foreach (int w in l)
+                                if (w != v && Len(v, w) < bd) { bd = Len(v, w); best = w; }
+                if (best >= 0) dangle.Add((v, best));
+            }
+        }
+        foreach (var (a, b) in keep.Select(k => (k.a, k.b)).Concat(dangle).OrderBy(k => Len(k.Item1, k.Item2)))
         {
             int ra = Find(a), rb = Find(b);
             if (ra == rb || Len(ra, rb) >= 1) continue;
@@ -539,17 +565,49 @@ static partial class Program
         var edges = new Dictionary<(int, int), bool>();
         var layoutEdges = new HashSet<(int, int)>(); // edges with at least one piece that is a real layout or wall boundary
         var edgeBand = new Dictionary<(int, int), (double lo, double hi)>();
+        // The weld moves points up to 1 unit, so a welded point can land on another piece's middle (two parallel lines
+        // 0.75 apart, #6634853 x -4080 and -4080.75: a 144-unit edge then overlapped three shorter edges on the same
+        // line and the corridor beside them joined the void face). Each piece is split at every welded point within
+        // OnLine of it, so the graph stays planar.
+        const double OnLine = 0.15, Cell = 16;
+        var rootGrid = new Dictionary<(long, long), List<int>>();
+        foreach (int r in keep.SelectMany(k => new[] { Find(k.a), Find(k.b) }).Distinct())
+        {
+            var c = ((long)Math.Floor(px[r] / Cell), (long)Math.Floor(py[r] / Cell));
+            if (!rootGrid.TryGetValue(c, out var l)) rootGrid[c] = l = new();
+            l.Add(r);
+        }
+        int splitOnLine = 0;
         for (int n = 0; n < keep.Count; n++)
         {
             var (a0, b0, block) = keep[n];
             int a = Find(a0), b = Find(b0);
             if (a == b) continue;
-            var k = a < b ? (a, b) : (b, a);
-            edges[k] = edges.GetValueOrDefault(k) || block;
-            if (!zoneOnlyKeep.Contains(n)) layoutEdges.Add(k);
-            if (pieceBand.TryGetValue(n, out var pb))
-                edgeBand[k] = edgeBand.TryGetValue(k, out var eb) ? (Math.Min(eb.lo, pb.lo), Math.Max(eb.hi, pb.hi)) : pb;
+            var chain = new List<(double t, int v)> { (0, a), (1, b) };
+            double dx = px[b] - px[a], dy = py[b] - py[a], l2 = dx * dx + dy * dy, len = Math.Sqrt(l2);
+            for (long i = (long)Math.Floor((Math.Min(px[a], px[b]) - OnLine) / Cell); i <= (long)Math.Floor((Math.Max(px[a], px[b]) + OnLine) / Cell); i++)
+                for (long j = (long)Math.Floor((Math.Min(py[a], py[b]) - OnLine) / Cell); j <= (long)Math.Floor((Math.Max(py[a], py[b]) + OnLine) / Cell); j++)
+                    if (rootGrid.TryGetValue((i, j), out var cell))
+                        foreach (int v in cell)
+                        {
+                            if (v == a || v == b) continue;
+                            double t = ((px[v] - px[a]) * dx + (py[v] - py[a]) * dy) / l2;
+                            if (t * len < OnLine || (1 - t) * len < OnLine) continue;
+                            if (Math.Abs((px[v] - px[a]) * dy - (py[v] - py[a]) * dx) / len < OnLine) chain.Add((t, v));
+                        }
+            if (chain.Count > 2) { chain.Sort(); splitOnLine += chain.Count - 2; }
+            for (int c = 1; c < chain.Count; c++)
+            {
+                int u = chain[c - 1].v, w = chain[c].v;
+                if (u == w) continue;
+                var k = u < w ? (u, w) : (w, u);
+                edges[k] = edges.GetValueOrDefault(k) || block;
+                if (!zoneOnlyKeep.Contains(n)) layoutEdges.Add(k);
+                if (pieceBand.TryGetValue(n, out var pb))
+                    edgeBand[k] = edgeBand.TryGetValue(k, out var eb) ? (Math.Min(eb.lo, pb.lo), Math.Max(eb.hi, pb.hi)) : pb;
+            }
         }
+        Console.WriteLine($"weld: {dangle.Count} loose ends paired with a point under 0.6 away, {splitOnLine} pieces split at a welded point on them");
         int under2After = edges.Keys.Count(k => Len(k.Item1, k.Item2) < 2);
         double maxMove = members.Count == 0 ? 0 : members.Max(kv => kv.Value.Max(m => Len(m, kv.Key)));
         Mark("weld");
@@ -829,9 +887,46 @@ static partial class Program
         if (string.IsNullOrEmpty(at)) at = exactDebugAt;
         if (string.IsNullOrEmpty(at)) return;
         Console.WriteLine($"debug: {loops.Count} faces, points {at}");
+        // Leaks: edges of the outer face (most negative area) with model ground on the outer face's side. A loop that
+        // does not close lets the room inside it join the outside.
+        {
+            int outer = Enumerable.Range(0, loops.Count).OrderBy(f => area[f]).First(), leaks = 0;
+            foreach (int h in loops[outer])
+            {
+                double x0 = px[hFrom[h]], y0 = py[hFrom[h]], dx = px[hTo[h]] - x0, dy = py[hTo[h]] - y0, l = Math.Sqrt(dx * dx + dy * dy);
+                if (l < 1e-6) continue;
+                double sx = x0 + dx * 0.5 - dy / l * 1.5, sy = y0 + dy * 0.5 + dx / l * 1.5;
+                if (XSig(sx, sy) == 0) continue;
+                if (leaks++ < 60) Console.WriteLine($"debug   leak {x0:F2},{y0:F2} -> {px[hTo[h]]:F2},{py[hTo[h]]:F2} len {l:F1}; outer side {sx:F1},{sy:F1} has ground");
+            }
+            Console.WriteLine($"debug   leak edges on the outer face {outer}: {leaks}");
+        }
         foreach (var p in at.Split(';'))
         {
             var xy = p.Split(','); double x = double.Parse(xy[0], System.Globalization.CultureInfo.InvariantCulture), y = double.Parse(xy[1], System.Globalization.CultureInfo.InvariantCulture);
+            // Edges near the point (within 80), with the faces on each side, and any pair of them that cross without
+            // a shared point (a graph that is not planar gives faces that miss parts of the ground).
+            var near = new List<int>();
+            for (int f = 0; f < loops.Count; f++)
+                foreach (int h in loops[f])
+                {
+                    if (hFrom[h] > hTo[h]) continue;
+                    double x0 = px[hFrom[h]], y0 = py[hFrom[h]], ddx = px[hTo[h]] - x0, ddy = py[hTo[h]] - y0, l2 = ddx * ddx + ddy * ddy;
+                    double t = l2 < 1e-12 ? 0 : Math.Clamp(((x - x0) * ddx + (y - y0) * ddy) / l2, 0, 1);
+                    if (Math.Abs(x0 + t * ddx - x) < 80 && Math.Abs(y0 + t * ddy - y) < 80) near.Add(h);
+                }
+            int FaceOfH(int h) { for (int f = 0; f < loops.Count; f++) if (loops[f].Contains(h)) return f; return -1; }
+            foreach (int h in near)
+                Console.WriteLine($"debug   near {x},{y}: edge {px[hFrom[h]]:F2},{py[hFrom[h]]:F2} -> {px[hTo[h]]:F2},{py[hTo[h]]:F2} faces {FaceOfH(h)} | {FaceOfH(h ^ 1)}");
+            for (int i = 0; i < near.Count; i++)
+                for (int j = i + 1; j < near.Count; j++)
+                {
+                    int a = hFrom[near[i]], b = hTo[near[i]], c = hFrom[near[j]], d = hTo[near[j]];
+                    if (a == c || a == d || b == c || b == d) continue;
+                    double Cr(int o, int u, int v) => (px[u] - px[o]) * (py[v] - py[o]) - (py[u] - py[o]) * (px[v] - px[o]);
+                    if (Cr(a, b, c) * Cr(a, b, d) < 0 && Cr(c, d, a) * Cr(c, d, b) < 0)
+                        Console.WriteLine($"debug   CROSSING near {x},{y}: {px[a]:F2},{py[a]:F2}->{px[b]:F2},{py[b]:F2} x {px[c]:F2},{py[c]:F2}->{px[d]:F2},{py[d]:F2}");
+                }
             for (int f = 0; f < loops.Count; f++)
             {
                 bool inside = false;
