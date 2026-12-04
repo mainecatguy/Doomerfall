@@ -13,6 +13,7 @@ version "4.10"
 //     push, push100 (the knock and knock100 rules): the gun's kickback (Doom's own thrust per pellet) at 0, so the
 //     perk's shove alone. base, base100 (the pellet bonus of 75 and 100, no knockback) and total, total100 (the same
 //     with knockback) keep the kickback: total minus base is what the perk adds on top of Doom's pellet push.
+//   collidebonus: collide with Daggerfall's damage bonus at -25%: the collision gets the bonus once (shotguns_test.py).
 //   switch (damage rule; Plasma Shotgun only): the projectile pellets are slowed to a crawl as they spawn and another
 //     gun is put up before they land; their hits must still get the Shotguns damage bonus (the shared shot tag).
 
@@ -44,7 +45,7 @@ class ShotPerkTest : EventHandler
 
 	override void OnRegister()
 	{
-		static const String c[] = { "off", "dmg", "reload", "reload100", "reloadheld", "p50", "p100", "knock", "knock100", "collide", "push", "push100", "base", "total", "base100", "total100", "knockfar", "knock100far", "switch" };
+		static const String c[] = { "off", "dmg", "reload", "reload100", "reloadheld", "p50", "p100", "knock", "knock100", "collide", "push", "push100", "base", "total", "base100", "total100", "knockfar", "knock100far", "switch", "collidebonus" }; // collidebonus last, so earlier cases keep their timing
 		static const String g[] = { "Shotgun", "RLShotgun", "RLDoubleShotgun", "RLAssaultShotgun", "RLAutoshotgun", "RLPlasmaShotgun" };
 		for (int i = 0; i < c.Size(); i++) cfgs.Push(c[i]);
 		for (int i = 0; i < g.Size(); i++) { class<Actor> k = g[i]; if (k) guns.Push(g[i]); else Console.Printf("SHOTTEST absent %s", g[i]); }
@@ -62,7 +63,7 @@ class ShotPerkTest : EventHandler
 		else if (c == "p100") p = 10000;
 		else if (c == "knock" || c == "push") { k = 10000; s = 200; }
 		else if (c == "knock100" || c == "push100") { p = 10000; k = 20000; s = 400; }
-		else if (c == "collide") { k = 10000; s = 200; o = 200; }
+		else if (Collide(c)) { k = 10000; s = 200; o = 200; }
 		else if (c == "knockfar") { k = 10000; s = 200; }
 		else if (c == "knock100far") { p = 10000; k = 20000; s = 400; }
 		else if (c == "base") p = 5000;
@@ -73,7 +74,8 @@ class ShotPerkTest : EventHandler
 		return Want(167, d) && Want(168, r) && Want(169, p) && Want(170, k) && Want(171, s) && Want(172, o);
 	}
 
-	bool KnockSet(String c) { return c == "knock" || c == "knock100" || c == "collide" || FarSet(c) || PushSet(c); }
+	bool Collide(String c) { return c == "collide" || c == "collidebonus"; } // collidebonus: with Daggerfall's damage bonus -25%
+	bool KnockSet(String c) { return c == "knock" || c == "knock100" || Collide(c) || FarSet(c) || PushSet(c); }
 	// far sets: the knock sets with 100 units of free floor to the wall instead of 40.
 	bool FarSet(String c) { return c == "knockfar" || c == "knock100far"; }
 	// push sets: the same shot in the open, the target 600 units from the wall, to see how far a shove carries.
@@ -183,7 +185,7 @@ class ShotPerkTest : EventHandler
 				else if (KnockSet(c))
 				{
 					target = Place(sub ? "ShotTestHeavy" : "ShotTestMonster", 64);
-					if (c == "collide") target2 = Place("ShotTestMonster", 114);
+					if (Collide(c)) target2 = Place("ShotTestMonster", 114);
 					phase = 10;
 				}
 				else { target = Place("ShotTestWall", 64); phase = 4; }
@@ -266,7 +268,7 @@ class ShotPerkTest : EventHandler
 			{
 				// Outgoing damage boosts on the player right now (items' ModifyDamage), as a collision with no
 				// inflictor would see them: the harness reports them instead of expecting the bare amount.
-				if (c == "collide" && target2)
+				if (Collide(c) && target2)
 				{
 					for (let i = mo.Inv; i; i = i.Inv)
 					{
