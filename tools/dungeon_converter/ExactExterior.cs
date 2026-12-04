@@ -112,6 +112,15 @@ static partial class Program
         var sl = Layers(startFace);
         for (int k = 0; k < sl.Count; k++) if (xPlanes[sl[k].FP].Z(start.X, start.Y) <= start.Z + XStep) startLayer = k;
         reached.Add((startFace, startLayer)); queue.Enqueue((startFace, startLayer));
+        // Every layer open to the sky is reachable too (levitation, and the separate sites of one group have no ground
+        // between them); a closed building's inside never is.
+        for (int f = 0; f < faceLoops.Count; f++)
+        {
+            var ls = Layers(f);
+            if (ls == null) continue;
+            for (int k = 0; k < ls.Count; k++)
+                if (XCeilingTexture(ls[k].CP) == "F_SKY1" && reached.Add((f, k))) queue.Enqueue((f, k));
+        }
         // A loop with negative area is a hole in the face around it (a building's outline inside the street) and carries
         // that face's layout: link it to the smallest face of the same layout that contains it.
         var linked = new List<int>[faceLoops.Count];
@@ -192,6 +201,8 @@ static partial class Program
                 node = (p.f, p.k);
             }
         }
+        var largestUnreached = Enumerable.Range(0, faceLoops.Count).Where(f => faceArea[f] > 0 && Layers(f) != null && !reached.Contains((f, 0)))
+            .OrderByDescending(f => faceArea[f]).Take(3).ToList();
         int removed = 0;
         for (int f = 0; f < faceLoops.Count; f++)
         {
@@ -202,7 +213,9 @@ static partial class Program
             removed += ls.Count - keep.Count;
             faceSig[f] = XSigOf(keep);
         }
-        Console.WriteLine($"exterior reach: {reached.Count} layers reached from the start, {removed} unreached layers made solid");
+        Console.WriteLine($"exterior reach: {reached.Count} layers reached from the start ({start.X:F0},{start.Y:F0} face {startFace} layer {startLayer} box {boxes[startFace].x0:F0},{boxes[startFace].y0:F0}..{boxes[startFace].x1:F0},{boxes[startFace].y1:F0}), {removed} unreached layers made solid");
+        foreach (int f in largestUnreached)
+            Console.WriteLine(FormattableString.Invariant($"exterior reach: largest unreached face {f} area {faceArea[f] / 2:F0} box {boxes[f].x0:F0},{boxes[f].y0:F0}..{boxes[f].x1:F0},{boxes[f].y1:F0}"));
         return removed;
     }
 
