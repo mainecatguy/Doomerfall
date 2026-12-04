@@ -93,6 +93,7 @@ bool DD_BridgeArrivalFrozen();	// dd_bridge.cpp: a map change waits for its setu
 void DD_LoadingHold(const char *name, bool on);	// dd_loading.cpp: freezes the game behind a loading message
 double DD_LoadingAgeMs();
 bool DD_LoadingActive();
+bool DD_QuestMoveTestConvertFailed(int group); // Test only: -dfquestmovefail building (dd_questmove_test.cpp)
 bool DD_UsePress(player_t *player);
 void DD_UseWall(player_t *player);
 void DD_LightsFlat(AActor *mo, bool interior);	// dd_lights.cpp
@@ -3260,9 +3261,17 @@ void DDTreadmill_Tick(FLevelLocals *Level)
 		if (best && bestDistance <= buildingRequest.tolerance)
 		{
 			DD_DebugPrintf("DDPLAINLOAD building door %d is %.1f units from the saved door\n", best->target, bestDistance);
-			if (EnterDoor(Level, pmo, *best, buildingRequest.start)) return;
-			DD_DebugPrintf("DDPLAINLOAD building %d is not converted yet, trying again\n", best->target);
-			buildingRequest.pending = true;
+			// [Doomerfall] A failed conversion never becomes ready, and a ready one that still cannot be entered never will
+			// be: drop the request then, as the dungeon request does, instead of waiting out the conversion limit.
+			const bool failed = runtimeTowns && (DDTownCache::Status(DoorGroup(*best)) == DDTownCache::State::Failed || DD_QuestMoveTestConvertFailed(DoorGroup(*best)));
+			if (!failed && EnterDoor(Level, pmo, *best, buildingRequest.start)) return;
+			if (failed || DDTownCache::Status(DoorGroup(*best)) == DDTownCache::State::Ready)
+				DD_DebugPrintf("DDPLAINLOAD building %d cannot be entered (conversion %s), giving up\n", best->target, failed ? "failed" : "ready");
+			else
+			{
+				DD_DebugPrintf("DDPLAINLOAD building %d is not converted yet, trying again\n", best->target);
+				buildingRequest.pending = true;
+			}
 		}
 		else DD_DebugPrintf("DDPLAINLOAD no building door within %.0f units of %.1f,%.1f in %s (nearest %.1f)\n", buildingRequest.tolerance,
 			buildingRequest.x, buildingRequest.y, Level->MapName.GetChars(), best ? bestDistance : -1.0);

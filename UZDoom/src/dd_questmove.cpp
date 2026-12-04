@@ -4,8 +4,9 @@
 // Daggerfall holds its position sync until Doom reports that place (DoomerfallQuestStandIns.cs).
 // Doom always ends a move with DFB_KIND_QUEST_MOVE_END (DD_BridgeQuestMoveEnd): arrived, or failed. A move fails once
 // nothing is under way (no travel or door request waiting, no map change, no conversion) and Doom is still not at the
-// place for StuckNs: no door to the dungeon, no building door near the point, travel refused. A long conversion is
-// under way, so only the old 180 s limit bounds it.
+// place for StuckNs: no door to the dungeon, no building door near the point, a building whose conversion failed (the
+// treadmill drops that request at once), travel refused. A conversion still running is under way, so only the old
+// 180 s limit bounds it.
 // Only a bridge session sends this event, so stock maps and WADs never reach this code.
 
 #include <cmath>
@@ -170,7 +171,7 @@ void DD_QuestMovePump(int64_t now)
 			End(true, "inside", now);
 			return;
 		}
-		if (Stuck(now)) End(false, move.context == DFB_WORLD_DUNGEON ? "no door to the dungeon here" : "no door to the building here", now);
+		if (Stuck(now)) End(false, move.context == DFB_WORLD_DUNGEON ? "no door to the dungeon here" : "the building's door is missing or its interior cannot be entered", now);
 		return;
 	}
 	default:

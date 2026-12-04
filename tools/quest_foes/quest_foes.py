@@ -174,7 +174,7 @@ def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=Non
         shutil.copy2(load, save)
     df = ["-dfquestfoetest"] + ([quest] if quest else []) + (["-dfquestturnin", turnin] if turnin else []) + (["-dfquestremove", remove] if remove else [])
     df += (["-dfquestprompt"] if prompt else []) + (["-dfquestset", settask] if settask else []) + (["-dfquestuse", use] if use else [])
-    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"] + ((["-dfquestmovefail"] + (["travel"] if fail == "travel" else [])) if fail else []), df, 260 if teleport else (420 if away else 300) if outdoor else 220 if quest else 110, "QFDONE", save, town)
+    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"] + ((["-dfquestmovefail"] + ([fail] if fail != "door" else [])) if fail else []), df, 260 if teleport else (420 if away else 300) if outdoor else 220 if quest else 110, "QFDONE", save, town)
     for line in read(console).splitlines():
         if line.startswith(("QF", "DDMON", "DDENC", "DDTRAVEL", "DDTRANSITION")) or any(k in line for k in FATAL):
             print(line[:400])
@@ -261,7 +261,7 @@ ap.add_argument("--set", help="with --quest: a task to set 5 s after the quest s
 ap.add_argument("--teleport", action="store_true", help="with --quest: teleport.zs, which only watches Doom follow the quest's teleport")
 ap.add_argument("--away", action="store_true", help="with --outdoor: step out of the town and back before using the piles")
 ap.add_argument("--wild", action="store_true", help="with --outdoor: leave the town for the wilderness first")
-ap.add_argument("--fail", nargs="?", const="door", choices=("door", "travel"), help="with --teleport: Doom gets -dfquestmovefail (door: no door at the destination; travel: travel refused), then one save; finishes 60 s in")
+ap.add_argument("--fail", nargs="?", const="door", choices=("door", "travel", "building"), help="with --teleport: Doom gets -dfquestmovefail (door: no door at the destination; travel: travel refused; building: into the house you are in, its conversion failing), then one save; finishes 60 s in")
 args = ap.parse_args()
 if args.command == "runtime":
     runtime_package()
