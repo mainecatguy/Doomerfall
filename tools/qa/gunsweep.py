@@ -221,7 +221,8 @@ def main():
     qa.quit_session()
     minutes = round((time.time() - t0) / 60, 1)
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    out = qa.QA / f"gunsweep-{stamp}"
+    (qa.SESSION / "reports").mkdir(exist_ok=True)  # qa.py start empties qa/, so reports live beside it.
+    out = qa.SESSION / "reports" / f"gunsweep-{stamp}"
     out.with_suffix(".json").write_text(json.dumps({"minutes": minutes, "rows": rows, "findings": findings, "errors": errs}, indent=1))
     md = [f"# Gun sweep {stamp}", "", f"{len(rows)} guns, {minutes} min, target {target}, {per} s each, {restarts} restarts. Play folder {qa.PLAY}.", "",
           "## Findings", ""] + ([f"- **{f['gun']}**: {f['what']}. Reproduce: `{f['repro']}`" for f in findings] or ["None."]) + \
