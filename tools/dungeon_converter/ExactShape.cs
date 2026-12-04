@@ -22,6 +22,9 @@ using System.Text;
 static partial class Program
 {
     static bool exactShape;
+    // Sector light: exteriors (xUnderside > 0, ExactExterior.cs) use the town raster's 192, so sector-lit sprites
+    // outdoors look as on the raster map; dungeons and interiors keep 176.
+    static int XLight => xUnderside > 0 ? 192 : 176;
 
     // Exact shape is the default (owner, 2026-12-03). The grid path is the fallback: DD_GRID_SHAPE=1 (play-grid.bat) or
     // --grid-shape asks for it, as do the flags that only mean something on the grid. --exact-shape overrides the variable.
@@ -1499,14 +1502,14 @@ static partial class Program
                 tags.Add(tag);
             }
             string ids = tags.Count == 0 ? "" : $" id = {tags[0]};" + (tags.Count > 1 ? $" moreids = \"{string.Join(" ", tags.Skip(1))}\";" : "");
-            sectorText.Append($"sector {{ heightfloor = {Height(layers[0].FP)}; heightceiling = {Height(layers[^1].CP)}; texturefloor = \"FLOOR0_1\"; textureceiling = \"{XCeilingTexture(layers[^1].CP)}\"; lightlevel = 176;{ids}{XPlaneText(layers[0].FP, false)}{XPlaneText(layers[^1].CP, true)} }}\n");
+            sectorText.Append($"sector {{ heightfloor = {Height(layers[0].FP)}; heightceiling = {Height(layers[^1].CP)}; texturefloor = \"FLOOR0_1\"; textureceiling = \"{XCeilingTexture(layers[^1].CP)}\"; lightlevel = {XLight};{ids}{XPlaneText(layers[0].FP, false)}{XPlaneText(layers[^1].CP, true)} }}\n");
             sectors++;
         }
         int controls = 0; double cx = minX, cy = minY - 64;
         foreach (var ((lowerCeiling, upperFloor), tag) in slabTag)
         {
             int cs = sectors++;
-            sectorText.Append($"sector {{ heightfloor = {Height(lowerCeiling)}; heightceiling = {Height(upperFloor)}; texturefloor = \"FLOOR0_1\"; textureceiling = \"CEIL3_5\"; lightlevel = 176;{XPlaneText(lowerCeiling, false)}{XPlaneText(upperFloor, true)} }}\n");
+            sectorText.Append($"sector {{ heightfloor = {Height(lowerCeiling)}; heightceiling = {Height(upperFloor)}; texturefloor = \"FLOOR0_1\"; textureceiling = \"CEIL3_5\"; lightlevel = {XLight};{XPlaneText(lowerCeiling, false)}{XPlaneText(upperFloor, true)} }}\n");
             int[] v = { VX(cx, cy), VX(cx, cy + 8), VX(cx + 8, cy + 8), VX(cx + 8, cy) };
             for (int e = 0; e < 4; e++)
             {
@@ -1522,7 +1525,7 @@ static partial class Program
         void Control(string floor, string ceiling, string planes, int targetTag, int id, int type, int alpha, int flags, string middle, string floorTex, string ceilTex)
         {
             int cs = sectors++;
-            sectorText.Append($"sector {{ heightfloor = {floor}; heightceiling = {ceiling}; texturefloor = \"{floorTex}\"; textureceiling = \"{ceilTex}\"; lightlevel = 176;{(id > 0 ? $" id = {id};" : "")}{planes} }}\n");
+            sectorText.Append($"sector {{ heightfloor = {floor}; heightceiling = {ceiling}; texturefloor = \"{floorTex}\"; textureceiling = \"{ceilTex}\"; lightlevel = {XLight};{(id > 0 ? $" id = {id};" : "")}{planes} }}\n");
             int[] v = { VX(cx, cy), VX(cx, cy + 8), VX(cx + 8, cy + 8), VX(cx + 8, cy) };
             for (int e = 0; e < 4; e++)
             {
