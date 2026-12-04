@@ -745,12 +745,26 @@ static partial class Program
             var g = segs[s];
             // Pad by Snap: a line at x = -1e-9 and a segment ending at x = 0 must share a bucket, or their T-junction is
             // never split (bucket edges fall on multiples of 64, where block and door outlines lie).
-            for (int i = (int)Math.Floor((Math.Min(g.x0, g.x1) - Snap) / B); i <= (int)Math.Floor((Math.Max(g.x0, g.x1) + Snap) / B); i++)
-                for (int j = (int)Math.Floor((Math.Min(g.y0, g.y1) - Snap) / B); j <= (int)Math.Floor((Math.Max(g.y0, g.y1) + Snap) / B); j++)
+            // Only the buckets the segment (extended by Snap at both ends) passes through, column by column: merged terrain
+            // lines cross the whole map, and a diagonal one's bounding box is every bucket of it.
+            double len = Math.Sqrt((g.x1 - g.x0) * (g.x1 - g.x0) + (g.y1 - g.y0) * (g.y1 - g.y0)), e = len > 0 ? Snap / len : 0;
+            double ax = g.x0 - (g.x1 - g.x0) * e, ay = g.y0 - (g.y1 - g.y0) * e, bx = g.x1 + (g.x1 - g.x0) * e, by = g.y1 + (g.y1 - g.y0) * e;
+            double xlo = Math.Min(ax, bx), xhi = Math.Max(ax, bx);
+            for (int i = (int)Math.Floor((xlo - Snap) / B); i <= (int)Math.Floor((xhi + Snap) / B); i++)
+            {
+                double ylo = Math.Min(ay, by), yhi = Math.Max(ay, by);
+                if (Math.Abs(bx - ax) > 1e-9)
+                {
+                    double c0 = Math.Max(xlo, i * B - Snap), c1 = Math.Min(xhi, (i + 1) * B + Snap);
+                    double y0c = ay + (by - ay) * (c0 - ax) / (bx - ax), y1c = ay + (by - ay) * (c1 - ax) / (bx - ax);
+                    ylo = Math.Min(y0c, y1c); yhi = Math.Max(y0c, y1c);
+                }
+                for (int j = (int)Math.Floor((ylo - Snap) / B); j <= (int)Math.Floor((yhi + Snap) / B); j++)
                 {
                     if (!buckets.TryGetValue((i, j), out var l)) buckets[(i, j)] = l = new();
                     l.Add(s);
                 }
+            }
         }
         var cuts = segs.Select(_ => new List<double> { 0, 1 }).ToArray();
         var seen = new HashSet<long>();
