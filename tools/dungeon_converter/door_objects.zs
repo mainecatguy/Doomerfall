@@ -106,7 +106,9 @@ class DFDoor : Actor
 		rowY = leafAlongY ? centerX : centerY;
 		linkRadius = (leafAlongY ? x1 - x0 : y1 - y0) / 2;
 		double span = length - 2 * linkRadius;
-		int count = int(ceil(span / (2 * linkRadius))) + 1;
+		// A diagonal door's links are smaller squares (LinkSize), so twice as many keep the row's edge close to the leaf's.
+		bool diagonal = abs(cos(closedAngle) * sin(closedAngle)) > 0.01;
+		int count = int(ceil(span / ((diagonal ? 1 : 2) * linkRadius))) + 1;
 		linkX.Clear();
 		links.Clear();
 		for (int i = 0; i < count; i++)
@@ -130,6 +132,11 @@ class DFDoor : Actor
 		UpdateBlocking();
 	}
 
+	// Doom's bodies are squares that never turn. A square link reaches r * (|cos| + |sin|) across a leaf at this angle,
+	// so it is shrunk to reach exactly the leaf's half thickness: a diagonal open leaf then stands no further into its
+	// doorway than the real thin leaf does.
+	double LinkSize(double angle) { return linkRadius / (abs(cos(angle)) + abs(sin(angle))); }
+
 	vector2 LinkAt(int i, double angle)
 	{
 		return leafAlongY ? ToWorld(rowY, linkX[i], angle) : ToWorld(linkX[i], rowY, angle);
@@ -138,9 +145,11 @@ class DFDoor : Actor
 	void Place(bool interpolate)
 	{
 		double angle = closedAngle + swung * swingDir;
+		double size = LinkSize(angle);
 		for (int i = 0; i < links.Size(); i++)
 		{
 			vector2 at = LinkAt(i, angle);
+			if (links[i].radius != size) links[i].A_SetSize(size, top - bottom, false);
 			links[i].SetOrigin((at.x, at.y, bottom), false);
 		}
 		vector2 middle = ToWorld(centerX, centerY, angle);
@@ -189,6 +198,7 @@ class DFDoor : Actor
 	bool Clear(double next, bool bodiesOnly = false)
 	{
 		double angle = closedAngle + next * swingDir;
+		double size = LinkSize(angle);
 		for (int i = 0; i < links.Size(); i++)
 		{
 			vector2 at = LinkAt(i, angle);
@@ -199,7 +209,7 @@ class DFDoor : Actor
 				if (!t.bSOLID || t is "DFDoorBlocker") continue;
 				if (bodiesOnly && !t.player && !t.bISMONSTER) continue;
 				double tr = t.DD_MoveRadius();	// door leaves are level geometry: monsters squeeze past them (narrower on Daggerfall maps)
-				if (abs(t.pos.x - at.x) >= tr + linkRadius || abs(t.pos.y - at.y) >= tr + linkRadius) continue;
+				if (abs(t.pos.x - at.x) >= tr + size || abs(t.pos.y - at.y) >= tr + size) continue;
 				if (t.pos.z >= top || t.pos.z + t.height <= bottom) continue;
 				return false;
 			}

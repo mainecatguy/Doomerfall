@@ -35,6 +35,7 @@ class DFDoorRow
 {
 	DFDoor door;
 	double cx, cy, nx, ny;
+	String lanes;
 	String use[2], closedBlock[2], walk[2], traceClosed[2], ballClosed[2], ballOpen[2];
 	bool openRoom[2];
 	String openBlock, traceOpen, swing, block, hold, sightClosed, sightOpen, wide, monster;
@@ -128,10 +129,10 @@ class DFDoorCheck : EventHandler
 
 	// Walks from one side of the doorway to the other with real moves.
 	// Lanes shift away from the hinge, as a player would on a diagonal door whose square body is wider across it.
-	bool WalkThrough(Actor p, DFDoorRow r, double side, double from, double to, int firstLane = 0, int lastLane = 6)
+	bool WalkThrough(Actor p, DFDoorRow r, double side, double from, double to, int firstLane = 0, int lastLane = 6, int laneStep = 3)
 	{
 		double ax = r.ny, ay = -r.nx; // along the closed door, from hinge to tip
-		for (int lane = firstLane; lane <= lastLane; lane += 3)
+		for (int lane = firstLane; lane <= lastLane; lane += laneStep)
 		{
 			double ox = r.cx + ax * lane, oy = r.cy + ay * lane;
 			if (!Stand(p, r, ox + r.nx * side * from, oy + r.ny * side * from)) continue;
@@ -251,8 +252,16 @@ class DFDoorCheck : EventHandler
 			{
 				double side = s == 0 ? 1 : -1;
 				if (r.use[s] == "-") { r.walk[s] = "-"; continue; }
-				r.walk[s] = WalkThrough(p, r, side, 24, 24) ? "1" : "0";
+				// Lanes 0 to 6 across the doorway in 1-unit steps (was 3): a diagonal doorway past its open leaf can leave
+				// the square body a gap only 1 to 2 units wide (door 15 in Privateer's Hold), which a player finds by sliding.
+				r.walk[s] = WalkThrough(p, r, side, 24, 24, 0, 6, 1) ? "1" : "0";
 			}
+			// Diagnostic, not scored: the lanes (1-unit steps across the doorway, 0 its middle) where the real player walks
+			// through the open doorway past the solid leaf from either side.
+			r.lanes = "";
+			for (int lane = -12; lane <= 15; lane++)
+				for (int s = 0; s < 2; s++)
+					if (r.use[s] != "-" && WalkThrough(p, r, s == 0 ? 1 : -1, 24, 24, lane, lane)) { r.lanes = r.lanes .. lane .. ","; break; }
 			// Diagnostic, not scored: the widest body (radius, 1-unit steps) that walks through the open doorway with the
 			// solid open leaf, then with the leaf made non-solid. Monsters keep stock Doom sizes (most are radius 20).
 			// The third number is the widest monster body (not a player) with the solid open leaf.
@@ -512,9 +521,9 @@ class DFDoorCheck : EventHandler
 		int pass = 0;
 		foreach (r : rows)
 		{
-			Console.Printf("DT door=%d use=%s%s closed=%s%s walk=%s%s trace=%s%s ball=%s%s swing=%s openblock=%s traceopen=%s ballopen=%s%s solid=%s block=%s hold=%s sightclosed=%s sightopen=%s floors=%d/%d monster=%s wide=%s",
+			Console.Printf("DT door=%d use=%s%s closed=%s%s walk=%s%s trace=%s%s ball=%s%s swing=%s openblock=%s traceopen=%s ballopen=%s%s solid=%s block=%s hold=%s sightclosed=%s sightopen=%s floors=%d/%d monster=%s wide=%s lanes=%s",
 				rows.Find(r), r.use[0], r.use[1], r.closedBlock[0], r.closedBlock[1], r.walk[0], r.walk[1], r.traceClosed[0], r.traceClosed[1],
-				r.ballClosed[0], r.ballClosed[1], r.swing, r.openBlock, r.traceOpen, r.ballOpen[0], r.ballOpen[1], r.solidStates, r.block, r.hold, r.sightClosed, r.sightOpen, r.floorCases - r.floorFails, r.floorCases, r.monster, r.wide);
+				r.ballClosed[0], r.ballClosed[1], r.swing, r.openBlock, r.traceOpen, r.ballOpen[0], r.ballOpen[1], r.solidStates, r.block, r.hold, r.sightClosed, r.sightOpen, r.floorCases - r.floorFails, r.floorCases, r.monster, r.wide, r.lanes);
 		}
 		Console.Printf("DTPLAYERSTALL %s", playerResult);
 		Console.Printf("DTMONSTER radius=%.3f move=%.3f", monsterRadius, monsterMove);
