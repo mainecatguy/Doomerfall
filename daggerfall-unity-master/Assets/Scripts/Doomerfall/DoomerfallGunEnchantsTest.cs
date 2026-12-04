@@ -28,6 +28,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal static void Attach(GameObject host, DoomerfallHotkeys keys, string[] args)
         {
             DoomerfallGunEnchantAttrTest.Attach(host, keys, args); // -dfgunenchattrtest
+            DoomerfallMakerOffersTest.Attach(host, args); // -dfmakerofferstest
             int at = Array.IndexOf(args, "-dfgunenchanttest");
             if (at < 0 || at + 1 >= args.Length)
                 return;
@@ -98,7 +99,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     Check(m.Min == 3 * (m.baseMin + m.plusMin * m.mult) && m.Max == 3 * (m.baseMax + m.plusMax * m.mult) && onGun.EndsWith(m.Min + "-" + m.Max) && onSword == m.name,
                         "the picker shows " + m.name + " at 3x on the gun only");
                 else
-                    Check(onGun.EndsWith("(no gun effect)"), m.name + " is marked as no gun effect");
+                    Check(!DoomerfallGunEnchants.Offers(gun, Strikes(spell)) && DoomerfallGunEnchants.Offers(sword, Strikes(spell)), m.name + " is offered for the longsword, not the gun");
             }
 
             gun.SetEnchantments(new[] { Strikes(7), Strikes(16), Strikes(50) }, GameManager.Instance.PlayerEntity);
