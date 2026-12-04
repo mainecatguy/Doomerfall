@@ -15,6 +15,31 @@ using UnityEngine;
 
 namespace DaggerfallWorkshop.Game.Doomerfall
 {
+    // Test-only views of a roster: no-path walks recorded through TownRoster.OnNoPath, and grid lookups.
+    internal static class TownRosterTestViews
+    {
+        static readonly Dictionary<TownRoster, List<int[]>> noPaths = new Dictionary<TownRoster, List<int[]>>();
+
+        // Each distinct no-path walk as {person, building a, sx, sy, building b, tx, ty}. The first call attaches the hook.
+        internal static List<int[]> NoPaths(this TownRoster roster)
+        {
+            List<int[]> list;
+            if (noPaths.TryGetValue(roster, out list))
+                return list;
+            list = noPaths[roster] = new List<int[]>();
+            HashSet<string> seen = new HashSet<string>();
+            roster.OnNoPath = (p, s, sx, sy, tx, ty) =>
+            {
+                if (seen.Add(p.index + ":" + s.start))
+                    list.Add(new[] { p.index, roster.Sites[s.a].key, sx, sy, roster.Sites[s.b].key, tx, ty });
+            };
+            return list;
+        }
+
+        internal static bool WalkableAt(this TownRoster roster, double x, double z) { return roster.Walkable(roster.CellX(x), roster.CellY(z)); }
+        internal static bool WalkableCell(this TownRoster roster, int cx, int cy) { return roster.Walkable(cx, cy); }
+    }
+
     internal sealed class DoomerfallTownspeopleTest
     {
         readonly bool report;
@@ -59,6 +84,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (roster != censused)
             {
                 censused = roster;
+                roster.NoPaths();   // attach the no-path hook before any pose is worked out
                 Census(bridge, roster);
                 last.Clear();
             }
@@ -71,7 +97,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 digest = TownRoster.Hash(digest, c.person.id ^ (ulong)(long)Math.Round(c.pose.x) * 31 ^ (ulong)(long)Math.Round(c.pose.z));
             bridge.LogLine(string.Format("town: report hour {0:F3} player {1:F0},{2:F0} visible {3} digest {4:x16} dead {5}", hours % 24, px, pz, candidates.Count, digest, deadCount));
             bridge.LogLine(string.Format("town: live since last report: {0} moves over one cell between polls{1}; {2} shown and {3} hidden by schedule, {4} of them away from every door{5}; no-path walks {6}{7}",
-                liveJumps, liveJump, liveShows, liveHides, liveAway, liveAwayAt, roster.NoPathWalks, ""));
+                liveJumps, liveJump, liveShows, liveHides, liveAway, liveAwayAt, roster.NoPaths().Count, ""));
             liveJumps = liveShows = liveHides = liveAway = 0;
             liveJump = liveAwayAt = "";
             for (int i = 0; i < candidates.Count && i < 6; i++)
@@ -224,7 +250,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 }
             }
             bridge.LogLine(string.Format("town: sweep over 2 days: {0} step boundaries, {1} jumps over a cell (worst {2:F0}: {3}); {4} shows and {5} hides, {6} and {7} more than a cell from the door point (worst {8:F0}: {9}); {10} at places with no street door; fastest walk {11:F1} units/game s ({12}); no-path walks {13}{14}",
-                boundaries, jumps, worstJump, jumpAt, shows, hides, badShows, badHides, worstDoor, doorAt, noDoor, fastest, fastAt, roster.NoPathWalks, ""));
+                boundaries, jumps, worstJump, jumpAt, shows, hides, badShows, badHides, worstDoor, doorAt, noDoor, fastest, fastAt, roster.NoPaths().Count, ""));
             NoPaths(bridge, roster);
         }
 
@@ -235,7 +261,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             int[] area = new int[roster.GridW * roster.GridH];
             List<int> sizes = new List<int> { 0 };
             Dictionary<string, int> pairs = new Dictionary<string, int>();
-            foreach (int[] w in roster.NoPathCells)
+            foreach (int[] w in roster.NoPaths())
             {
                 int a = Area(roster, area, sizes, w[2], w[3]), b = Area(roster, area, sizes, w[5], w[6]);
                 string key = string.Format("building {0} cell {1},{2} (area {3}, {4} cells) to building {5} cell {6},{7} (area {8}, {9} cells): {10}",
@@ -247,7 +273,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             int largest = 0;
             for (int i = 1; i < sizes.Count; i++)
                 if (sizes[i] > sizes[largest]) largest = i;
-            bridge.LogLine(string.Format("town: no path: {0} walks over {1} distinct ends; largest walkable area so far {2} cells", roster.NoPathCells.Count, pairs.Count, sizes[largest]));
+            bridge.LogLine(string.Format("town: no path: {0} walks over {1} distinct ends; largest walkable area so far {2} cells", roster.NoPaths().Count, pairs.Count, sizes[largest]));
             foreach (KeyValuePair<string, int> kv in pairs)
                 bridge.LogLine(string.Format("town: no path x{0}: {1}", kv.Value, kv.Key));
         }
@@ -365,6 +391,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 bridge.LogLine(string.Format("town: Daggerfall city for the sweep: {0} people, {1} places, built in {2} ms", big.People.Length, big.Sites.Count, clock.ElapsedMilliseconds));
                 clock.Reset();
                 clock.Start();
+                big.NoPaths();
                 Sweep(bridge, big, day);
                 bridge.LogLine(string.Format("town: Daggerfall city sweep took {0} ms", clock.ElapsedMilliseconds));
             }
