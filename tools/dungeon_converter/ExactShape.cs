@@ -41,7 +41,7 @@ static partial class Program
     // Faces, planes, vertical footprints and outline edges from the loaded triangles.
     static void XLoadFaces()
     {
-        xFaces.Clear(); xPlanes.Clear(); xWalls.Clear(); xEdges.Clear(); xBuckets.Clear(); xWallBuckets.Clear();
+        xFaces.Clear(); xPlanes.Clear(); xWalls.Clear(); xUndersidePlane.Clear(); xEdges.Clear(); xBuckets.Clear(); xWallBuckets.Clear();
         var planeIds = new Dictionary<(long, long, long, long), int>();
         var edgeCount = new Dictionary<(int, int, long, long, long, long), int>();
         var edgeKeys = new List<((int, int, long, long, long, long) key, double x0, double y0, double x1, double y1)>();
@@ -81,13 +81,8 @@ static partial class Program
                 Plane = pid, Up = nz > 0, Ax = t.A.X, Ay = t.A.Y, Bx = t.B.X, By = t.B.Y, Cx = t.C.X, Cy = t.C.Y,
                 MinX = pts.Min(q => q.X), MaxX = pts.Max(q => q.X), MinY = pts.Min(q => q.Y), MaxY = pts.Max(q => q.Y), MinZ = pts.Min(q => q.Z), MaxZ = pts.Max(q => q.Z),
             };
-            xFaces.Add(f);
-            for (int i = (int)Math.Floor(f.MinX / XBucket); i <= (int)Math.Floor(f.MaxX / XBucket); i++)
-                for (int j = (int)Math.Floor(f.MinY / XBucket); j <= (int)Math.Floor(f.MaxY / XBucket); j++)
-                {
-                    if (!xBuckets.TryGetValue((i, j), out var l)) xBuckets[(i, j)] = l = new();
-                    l.Add(f);
-                }
+            XAddFace(f);
+            if (xUnderside > 0 && f.Up && t.Instance != TerrainInstance) XAddFace(XUndersideOf(f)); // ExactExterior.cs
             // Outline edges: an edge used twice by triangles of one model polygon is a fan diagonal, not an outline.
             for (int e = 0; e < 3; e++)
             {
@@ -566,6 +561,7 @@ static partial class Program
             faceSig[grp.Key] = XSigOf(layers.Where((v, k) => !drop.Contains(k)).ToList());
             hollow += drop.Count;
         }
+        if (xUnderside > 0) hollow += XUnreachedLayers(start, faceSig, faceLoops, faceArea, faceOf, hFrom, hTo, px, py); // ExactExterior.cs
 
         // Slivers: a face under about 2 units wide (the strip between a stair's open edge and the next wall, or between
         // two models that almost meet) reads as solid at every height when its column has no floor. Daggerfall's body can
@@ -749,12 +745,26 @@ static partial class Program
             var g = segs[s];
             // Pad by Snap: a line at x = -1e-9 and a segment ending at x = 0 must share a bucket, or their T-junction is
             // never split (bucket edges fall on multiples of 64, where block and door outlines lie).
-            for (int i = (int)Math.Floor((Math.Min(g.x0, g.x1) - Snap) / B); i <= (int)Math.Floor((Math.Max(g.x0, g.x1) + Snap) / B); i++)
-                for (int j = (int)Math.Floor((Math.Min(g.y0, g.y1) - Snap) / B); j <= (int)Math.Floor((Math.Max(g.y0, g.y1) + Snap) / B); j++)
+            // Only the buckets the segment (extended by Snap at both ends) passes through, column by column: merged terrain
+            // lines cross the whole map, and a diagonal one's bounding box is every bucket of it.
+            double len = Math.Sqrt((g.x1 - g.x0) * (g.x1 - g.x0) + (g.y1 - g.y0) * (g.y1 - g.y0)), e = len > 0 ? Snap / len : 0;
+            double ax = g.x0 - (g.x1 - g.x0) * e, ay = g.y0 - (g.y1 - g.y0) * e, bx = g.x1 + (g.x1 - g.x0) * e, by = g.y1 + (g.y1 - g.y0) * e;
+            double xlo = Math.Min(ax, bx), xhi = Math.Max(ax, bx);
+            for (int i = (int)Math.Floor((xlo - Snap) / B); i <= (int)Math.Floor((xhi + Snap) / B); i++)
+            {
+                double ylo = Math.Min(ay, by), yhi = Math.Max(ay, by);
+                if (Math.Abs(bx - ax) > 1e-9)
+                {
+                    double c0 = Math.Max(xlo, i * B - Snap), c1 = Math.Min(xhi, (i + 1) * B + Snap);
+                    double y0c = ay + (by - ay) * (c0 - ax) / (bx - ax), y1c = ay + (by - ay) * (c1 - ax) / (bx - ax);
+                    ylo = Math.Min(y0c, y1c); yhi = Math.Max(y0c, y1c);
+                }
+                for (int j = (int)Math.Floor((ylo - Snap) / B); j <= (int)Math.Floor((yhi + Snap) / B); j++)
                 {
                     if (!buckets.TryGetValue((i, j), out var l)) buckets[(i, j)] = l = new();
                     l.Add(s);
                 }
+            }
         }
         var cuts = segs.Select(_ => new List<double> { 0, 1 }).ToArray();
         var seen = new HashSet<long>();
@@ -1170,7 +1180,7 @@ static partial class Program
         foreach (var l in lines)
         {
             int v1 = V(l.a), v2 = V(l.b), sf = Side(l.front, l.back >= 0);
-            string extra = l.back >= 0 ? $" sideback = {Side(l.back, true)}; twosided = true;{(l.block ? " blocking = true;" : "")}" : " blocking = true;";
+            string extra = l.back >= 0 ? $" sideback = {Side(l.back, true)}; twosided = true;{(l.block ? " blocking = true;" : "")}{(xUnderside > 0 ? " zoneboundary = true;" : "")}" : " blocking = true;"; // exteriors: as the town raster, keeps UZDoom's recursive sound-zone flood shallow
             lineText.Append($"linedef {{ v1 = {v1}; v2 = {v2}; sidefront = {sf};{extra} }}\n");
             lineCount++;
         }
@@ -1200,7 +1210,7 @@ static partial class Program
                 tags.Add(tag);
             }
             string ids = tags.Count == 0 ? "" : $" id = {tags[0]};" + (tags.Count > 1 ? $" moreids = \"{string.Join(" ", tags.Skip(1))}\";" : "");
-            sectorText.Append($"sector {{ heightfloor = {Height(layers[0].FP)}; heightceiling = {Height(layers[^1].CP)}; texturefloor = \"FLOOR0_1\"; textureceiling = \"CEIL3_5\"; lightlevel = 176;{ids}{XPlaneText(layers[0].FP, false)}{XPlaneText(layers[^1].CP, true)} }}\n");
+            sectorText.Append($"sector {{ heightfloor = {Height(layers[0].FP)}; heightceiling = {Height(layers[^1].CP)}; texturefloor = \"FLOOR0_1\"; textureceiling = \"{XCeilingTexture(layers[^1].CP)}\"; lightlevel = 176;{ids}{XPlaneText(layers[0].FP, false)}{XPlaneText(layers[^1].CP, true)} }}\n");
             sectors++;
         }
         int controls = 0; double cx = minX, cy = minY - 64;

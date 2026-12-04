@@ -214,10 +214,15 @@ static partial class Program
             int startNode = FindStart(nodes, entranceMarker);
             string wad = Path.Combine(outDir, "interior.wad");
             // No generated pickups in any building: they are for dungeons only (owner, 2026-11-26).
-            var stats = WriteMap(wad, nodes[startNode], WritePoints(nodes, edges, startNode));
+            // --exact-shape: collision from the models' faces (ExactShape.cs); the grid above still gives the route points.
+            // No grid nodes passed: the exact writer would add dungeon enemies and pickups from them.
+            var stats = exactShape ? RunExactShape(outDir, "interior", entranceMarker, null, null, 0, WritePoints(nodes, edges, startNode))
+                : WriteMap(wad, nodes[startNode], WritePoints(nodes, edges, startNode));
             Console.WriteLine($"pickups: none indoors ({buildingType})");
+            if (exactShape && exactParity != null) RunExactParity(exactParity); // ExactParity.cs, test only
             scene.WriteRuntimeEntry(ddtPath, wad, info.ToString(), OutputMapName);
             if (fidelityDir != null) RunFidelity(wad, OutputMapName, entranceMarker); // test only (--fidelity)
+            if (Environment.GetEnvironmentVariable("DD_KEEP_INTERIOR_WAD") is string keep) File.Copy(wad, Path.Combine(keep, OutputMapName + ".wad"), true); // demos and view tests
             File.Delete(wad);
             Console.WriteLine($"interior {OutputMapName} {location.Name} {blockName}:{recordIndex} type {buildingType} models {scene.Models} triangles {scene.Triangles} sectors {stats.sectors} doors {interiorDoors.Count} entries {entryIndex} {clock.ElapsedMilliseconds} ms");
             return 0;
