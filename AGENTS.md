@@ -123,6 +123,8 @@ Start-Process Unity.exe -Wait -ArgumentList '-projectPath daggerfall-unity-maste
 
 Success means `daggerfall-unity-master/Logs/cli-build.log` contains `CliBuild result: Succeeded`. The game is written to `daggerfall-unity-master/Builds/Windows64/`, which git ignores.
 
+**Unity licensing is handled by quiet_run.** Before every Unity editor launch (`Unity.exe` from `PATH`, or the full `...\Editor\Unity.exe` path) it makes sure Unity Hub's licensing helper serves the license, starting it outside every lane if needed, and retries once on a license failure (`tools/unity_license/`). Do not work around a license failure any other way: no signing in, no manual activation, no killing Hub, no ULF edits. If quiet_run still reports a license failure after its retry, report `BLOCKED` with the quiet_run output.
+
 ## Verification
 
 Run the real thing whenever practical: build it, launch it, execute a test, or measure it. Claims should cite the command, log, file, or data that supports them. Anything only a human can judge, such as game feel or visual quality, goes on the play-test list in the task notes.
