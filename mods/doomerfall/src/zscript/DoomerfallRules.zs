@@ -133,8 +133,11 @@ class DoomerfallRules : StaticEventHandler
 	// Falling damage (owner, 2026-11-27, Q&A item 6, gamedesign/decisions/20261127-qa-batch1-owner.md): a fall up
 	// to 1.5 times the player's jump height is free, so the safe height grows with Jumping as the jump does. Every
 	// metre past it costs 5 HP, Daggerfall's rate (PlayerHealth.ApplyPlayerFallDamage: 5 HP a metre past 5 m).
-	// With Doom's default JumpZ (8) and gravity the safe fall is 1.8 m at Jumping 0, 2.6 m at 25, 3.1 m at 50,
-	// 3.5 m at 75 and 3.9 m at 100.
+	// With Doom's default JumpZ (8) and gravity the safe fall is 1.8 m at Jumping 0, 2.6 m at 25 and 3.1 m at 50.
+	// Jumping 75 perk (owner, 2026-12-03, gamedesign/decisions/20261203-jumping-75-no-fall-damage-owner.md): from
+	// 75 falls do no damage at all; the curve is for the skill below it. s is the permanent (base) skill.
+	const NoFallDamageJumping = 75;
+	clearscope static bool NoFallDamage(int s) { return s >= NoFallDamageJumping; }
 	const UnitsPerMetre = 30.0;    // Doom maps are Daggerfall's layout at 75%, and Daggerfall has 40 units per metre
 	const SafeFallJumps = 1.5;     // the safe fall, in jump heights
 	const FallHPPerMetre = 5.0;    // HP per metre past the safe fall
@@ -177,9 +180,9 @@ class DoomerfallRules : StaticEventHandler
 		EnergySplashRadius,  // ... to every other enemy within this many map units
 		EnergySpeedBp,       // the guns' projectiles fly this much faster: 15% at each of 25, 50, 75 and 100
 		EnergyBurnBp,        // a direct hit sets the enemy burning for this much of its damage over 3 s
-		EnergyConvertBp,     // a direct hit first turns this much of the enemy's burn into instant damage
-		EnergyBurstBp,       // 100: that converted damage bursts out, setting enemies nearby burning for this ...
-		EnergyBurstRadius,   // ... much of it, within this many map units
+		EnergyConvertBp,     // 50+: a direct hit first takes this much of the enemy's burn out of its pool ...
+		EnergyBurstBp,       // ... and this share of what it took explodes (the rest is direct damage to the hit enemy) ...
+		EnergyBurstRadius,   // ... hitting every enemy within this many map units for that amount (EnergyBlastBurnBp)
 		// Pistols. Fast and slow pistols are DRLA's Scout definition: the gun's Scout damage multiplier (DoomerfallPistols
 		// ScoutOf), fast at PistScaleFast and slow at PistScaleSlow; each fire-rate multiplier goes linearly between them.
 		PistSprayFastBp,     // 25: damage multiplier for the fastest pistols (x2.5) ...
@@ -230,6 +233,9 @@ class DoomerfallRules : StaticEventHandler
 	// than 5 degrees (DoomerfallEnergyCone.Wide, measured by tools/energy/derive_cone.py: BFG rays, Blasters, energy
 	// shotguns; owner 2026-12-01) splashes EnergySplashWideBp of each hit instead of EnergySplashBp. 0 while splash is off.
 	const EnergySplashWideBp = 1000;
+	// Energy Weapons 50+ (owner, 2026-12-04): every enemy an explosion catches also starts burning for this much of the
+	// explosion's damage.
+	const EnergyBlastBurnBp = 4000;
 	clearscope static int EnergySplashShareBp(bool wideCone)
 	{
 		int bp = Get(EnergySplashBp);
@@ -296,8 +302,8 @@ class DoomerfallRules : StaticEventHandler
 		case EnergySpeedBp:      return 1500 * perk;
 		case EnergyBurnBp:       return perk >= 4 ? 15000 : perk == 3 ? 12500 : perk == 2 ? 10000 : perk == 1 ? 5000 : 0;
 		case EnergyConvertBp:    return perk >= 3 ? 4000 : perk == 2 ? 2000 : 0;
-		case EnergyBurstBp:      return perk >= 4 ? 4000 : 0;
-		case EnergyBurstRadius:  return perk >= 4 ? 128 : 0;
+		case EnergyBurstBp:      return perk >= 4 ? 10000 : perk >= 2 ? 5000 : 0;
+		case EnergyBurstRadius:  return perk >= 2 ? 85 : 0; // 2/3 of a rocket's 128
 
 		case PistSprayFastBp:    return skill >= 25 ? 25000 : 0;
 		case PistSpraySlowBp:    return skill >= 25 ? 15000 : 0;

@@ -95,7 +95,7 @@ class DoomerfallJumpTest : StaticEventHandler
 			if (t < 3 || !Grounded(mo)) { if (t > 400) { phase = 6; t = 0; } return; }
 			if (t < Settle) return;
 			double fell = maxZ - mo.pos.z;
-			int expect = DoomerfallRules.FallDamage(fell, safe);
+			int expect = DoomerfallRules.NoFallDamage(lv) ? 0 : DoomerfallRules.FallDamage(fell, safe);
 			Console.Printf("%s %s level=%d fell=%.1f falldamage=%d expected=%d hp=%d->%d safe=%.1f", Tag(), edge ? "edge" : "drop", lv, fell,
 				damage, expect, hpBefore, p.health, safe);
 			mo.GiveBody(1000);
@@ -146,7 +146,7 @@ class DoomerfallJumpTest : StaticEventHandler
 			}
 			if (t < 75 + Settle) return;
 			double fell = ledgeHigh - mo.pos.z;
-			int expect = DoomerfallRules.FallDamage(fell, safe);
+			int expect = DoomerfallRules.NoFallDamage(lv) ? 0 : DoomerfallRules.FallDamage(fell, safe);
 			Console.Printf("JUMPTEST ledge level=%d fell=%.1f falldamage=%d expected=%d hp=%d->%d safe=%.1f airjumps=%d", lv, fell, damage,
 				expect, hpBefore, p.health, safe, ledgeAirJumps);
 			totalJumps += ledgeAirJumps;

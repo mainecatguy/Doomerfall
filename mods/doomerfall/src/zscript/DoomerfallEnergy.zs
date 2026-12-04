@@ -18,11 +18,11 @@
 //   burn           a direct hit (any hit of the gun's shots that is not an explosion, so a BFG ray too, but not the
 //                  perk's splash or a blast) sets the enemy burning for x% of the damage it did, over 3 s
 //                  (DoomerfallBurn, card 07). Stacks without limit.
-//   convert        50/75/100: before its own burn is added, a direct hit takes x% of the enemy's remaining burn and
-//                  deals it at once (inflictor DoomerfallEnergyBurst: no damage bonus, splash, burn or convert from it).
-//   burst          100: the converted damage also bursts out: every other live, unfriendly monster within the radius
-//                  that the hit enemy can see starts burning for x% of it. That burn is ordinary burn, so only a later
-//                  direct hit converts it (no chain). Never the player.
+//   convert        50/75/100: before its own burn is added, a direct hit takes 20/40/40% of the enemy's remaining burn
+//                  and splits it: direct damage to the hit enemy (half, half, none) and an explosion (half, half, all)
+//                  that deals its amount to every live, unfriendly monster within 85 units that the hit enemy can see,
+//                  the hit enemy included, and sets each burning for 40% of it (DoomerfallEnergyBurn). Inflictor
+//                  DoomerfallEnergyBurst: no damage bonus, splash, burn or convert from it, so no chain. Never the player.
 //
 // Which shots are the gun's: the shared shot tag (DoomerfallShots.zs), as for Explosives. Fractional damage rounds with
 // the chance of the fraction.

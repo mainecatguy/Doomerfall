@@ -37,7 +37,9 @@ def old_perks(skill):
     # Energy Weapons
     lv = c // 25
     v += [5000 * c // 100, 2000 if skill >= 25 else 0, 64 if skill >= 25 else 0, 1500 * (c // 25),
-          [0, 5000, 10000, 12500, 15000][lv], [0, 0, 2000, 4000, 4000][lv], 4000 if lv == 4 else 0, 128 if lv == 4 else 0]
+          [0, 5000, 10000, 12500, 15000][lv], [0, 0, 2000, 4000, 4000][lv],
+          # Energy Weapons 50-100 (owner, 2026-12-04): explosion share of the converted burn, radius 2/3 of a rocket's
+          [0, 0, 5000, 5000, 10000][lv], 85 if lv >= 2 else 0]
     # Pistols
     spray, deadeye, pool, shrapnel = skill >= 25, skill >= 75, skill >= 50, skill >= 100
     steps = (1 if skill >= 75 else 0) + (1 if skill >= 50 else 0) + (1 if skill >= 25 else 0)

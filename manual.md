@@ -362,11 +362,15 @@ Energy Weapons covers plasma, laser and BFG guns, such as the stock Plasma Rifle
   the Laser Shotgun and the plasma shotguns, splash 10% of each hit instead. Every hit of a multi-hit shot splashes:
   pellets or rays that strike the same enemy together make one splash of their combined share, and the BFG's ball and
   its later rays each splash. A railgun beam splashes 20% around every enemy it passes through.
-- **50:** burn rises to the hit's full damage, and each direct hit first turns 20% of the enemy's burn into instant
-  damage.
-- **75:** burn rises to 125%, and each direct hit turns 40% of the burn into instant damage.
-- **100:** burn rises to 150%. The burn a hit turns into damage also bursts out, setting nearby enemies burning. The
-  burst never hurts you, and it does not set off more bursts: hit those enemies to burst them in turn.
+- **50:** burn rises to the hit's full damage. Each direct hit first takes 20% of the enemy's remaining burn. Half of
+  that hits the enemy at once (this part sets no burn). The other half **explodes**: every enemy within two thirds of a
+  rocket blast's radius that the enemy can see, the enemy itself included, takes that much damage and starts burning
+  for 40% of it. The explosion never hurts you, and it never sets off another explosion: hit those enemies to make
+  their burn explode in turn.
+- **75:** burn rises to 125%, and each direct hit takes 40% of the burn: still half at once and half as the explosion.
+- **100:** burn rises to 150%. A direct hit still takes 40% of the burn, and all of it goes into the explosion.
+- For example, at 75 a direct hit on an enemy with 100 burn left takes 40: the enemy takes 20 at once and 20 from the
+  explosion, and every enemy beside it takes 20 and starts burning for 8 (the enemy that was hit too).
 - Energy projectiles fly 15% faster at each of 25, 50, 75 and 100.
 
 ### Pistols
@@ -479,8 +483,9 @@ In Daggerfall's world, falls hurt:
 
 - A fall is measured from where you left the ground to where you land. A fall up to **1.5 times your jump height** is
   free; every metre past that costs **5 HP**. The better you jump, the farther you can fall: the free fall is 1.8 m at
-  Jumping 0, 2.6 m at 25, 3.1 m at 50, 3.5 m at 75 and 3.9 m at 100. A 9 metre drop costs 36 HP at Jumping 0 and
-  25 HP at 100. Armor does not help.
+  Jumping 0, 2.6 m at 25 and 3.1 m at 50. A 9 metre drop costs 36 HP at Jumping 0 and 29 HP at 50. Armor does not
+  help.
+- From **Jumping 75** you take **no fall damage** at all, from any height.
 - A jump that lands where it started never hurts, however high it goes, double and triple jumps included.
 - Grabbing a wall while climbing starts the fall over from there.
 - Landing outdoors on a sea or lake tile never hurts, as in Daggerfall.
@@ -493,9 +498,10 @@ Your **Jumping** skill (the permanent value on your character sheet) changes how
 - **25:** a sudden boost of 25% more height on top of that (so at 100 your jumps are 2.25 times as high).
 - **50:** double jump. Press Jump again in mid-air to jump once more, as strong as a jump from the ground. You can
   also use it after walking off an edge.
+- **75:** no fall damage, from any height.
 - **100:** triple jump. You can jump twice in mid-air.
 
-Higher jumps also mean longer safe falls (above). Every jump trains Jumping, as in Daggerfall: each jump from the
+Below 75, higher jumps also mean longer safe falls (above). Every jump trains Jumping, as in Daggerfall: each jump from the
 ground and each double or triple jump in mid-air counts once.
 
 ## Swimming outdoors
