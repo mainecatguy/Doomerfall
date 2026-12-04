@@ -74,7 +74,8 @@ def run(name, town, passes, timeout):
     for path in (uz_log, df_log, console, launcher):
         path.unlink(missing_ok=True)
     data = REVIEW / "data"
-    uz = ["-noactivate", "-dfflow", "-config", str(runs / f"{name}.ini"), "-savedir", str(saves), "-dfbridgelog", str(uz_log), "-nosound",
+    # -dfflow on both sides or neither: with it on Doom alone (town mode), Doom's flow hold never clears.
+    uz = ["-noactivate"] + ([] if town else ["-dfflow"]) + ["-config", str(runs / f"{name}.ini"), "-savedir", str(saves), "-dfbridgelog", str(uz_log), "-nosound",
           "-ddtowncache", str(data / "cache"), "-ddconverter", str(data / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
           "+logfile", name, "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0"]
     uz += ["+map", town] if town else ["-loadgame", "bugged.zds"]
