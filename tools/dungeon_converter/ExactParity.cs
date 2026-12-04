@@ -95,11 +95,14 @@ static partial class Program
         // Open edge (the world's edge, not a wall): part of Doom's box is over a column where Daggerfall's model has no
         // air at all, and the capsule touches no face. The model ends there without a face (a corridor end left open);
         // Daggerfall's player would walk out of the model into the void, and Doom's wall at the map's edge stops that.
-        bool OpenEdge(double x, double y)
+        // Also a hole beside a level, with model above it (#83032363 face 628, 720..744,5380..5567: no floor face under
+        // 1152 and no wall face at its edge): no air at the body's height there, and (tested first) no face in the box.
+        bool OpenEdge(double x, double y, double f)
         {
+            double z = f + step + 1;
             for (int i = -1; i <= 1; i++)
                 for (int j = -1; j <= 1; j++)
-                    if ((i != 0 || j != 0) && XColumn(x + i * r, y + j * r).Count == 0) return true;
+                    if ((i != 0 || j != 0) && !XColumn(x + i * r, y + j * r).Any(v => v.Lo <= z && v.Hi >= z)) return true;
             return false;
         }
         var found = new List<(string kind, double x, double y, double f, string why)>();
@@ -122,7 +125,7 @@ static partial class Program
                 shape++;
                 found.Add(("body shape", x, y, f, !d.fits ? FormattableString.Invariant($"blocked by line {d.line}, floor {d.floor:F1} ceiling {d.ceil:F1}") : FormattableString.Invariant($"Doom floor {d.floor:F1} ceiling {d.ceil:F1}")));
             }
-            else if (!dFree && freeBig && OpenEdge(x, y))
+            else if (!dFree && freeBig && OpenEdge(x, y, f))
             {
                 edge++;
                 found.Add(("open edge", x, y, f, !d.fits ? FormattableString.Invariant($"blocked by line {d.line}, floor {d.floor:F1} ceiling {d.ceil:F1}") : FormattableString.Invariant($"Doom floor {d.floor:F1} ceiling {d.ceil:F1}")));

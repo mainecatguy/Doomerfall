@@ -298,6 +298,72 @@ static partial class Program
         return (rlo, rhi);
     }
 
+    // Every layer of signature a is also a layer of b (same floor and ceiling planes): b only adds layers.
+    static bool XOnlyGains(int a, int b)
+    {
+        List<XInterval> la, lb;
+        lock (xSigLock) { la = xSigLayers[a] ?? new List<XInterval>(); lb = xSigLayers[b]; }
+        return la.All(v => lb.Any(w => w.FP == v.FP && w.CP == v.CP));
+    }
+
+    // A model wall face within a unit of the face's box, standing above the step in one of signature sig's layers: the
+    // piece is a thin solid (a wall between two rooms), not a crack.
+    static bool XWallsIn(List<int> loop, List<int> hFrom, List<int> hTo, List<double> px, List<double> py, int sig)
+    {
+        double x0 = loop.Min(h => px[hFrom[h]]) - 1, x1 = loop.Max(h => px[hFrom[h]]) + 1, y0 = loop.Min(h => py[hFrom[h]]) - 1, y1 = loop.Max(h => py[hFrom[h]]) + 1;
+        List<XInterval> layers;
+        lock (xSigLock) layers = xSigLayers[sig];
+        for (int j = (int)Math.Floor(y0 / XBucket); j <= (int)Math.Floor(y1 / XBucket); j++)
+            for (int i = (int)Math.Floor(x0 / XBucket); i <= (int)Math.Floor(x1 / XBucket); i++)
+            {
+                if (!xWallBuckets.TryGetValue((i, j), out var list)) continue;
+                foreach (var w in list)
+                {
+                    if (Math.Max(w.X0, w.X1) < x0 || Math.Min(w.X0, w.X1) > x1 || Math.Max(w.Y0, w.Y1) < y0 || Math.Min(w.Y0, w.Y1) > y1) continue;
+                    if (layers.Any(v => Math.Min(v.Hi, w.ZHi) - Math.Max(v.Lo + XStep, w.ZLo) > 0)) return true;
+                }
+            }
+        return false;
+    }
+
+    // Signature sig's floors and ceilings stay within a step of their height at (mx, my) over every corner of the loop (a
+    // steep sloped plane carried across a crack would put a floor or ceiling far off).
+    static bool XPlanesHold(List<int> loop, List<int> hFrom, List<double> px, List<double> py, int sig, double mx, double my)
+    {
+        List<XInterval> layers;
+        lock (xSigLock) layers = xSigLayers[sig];
+        foreach (var v in layers)
+        {
+            double lo = xPlanes[v.FP].Z(mx, my), hi = xPlanes[v.CP].Z(mx, my);
+            foreach (int h in loop)
+                if (Math.Abs(xPlanes[v.FP].Z(px[hFrom[h]], py[hFrom[h]]) - lo) > XStep || Math.Abs(xPlanes[v.CP].Z(px[hFrom[h]], py[hFrom[h]]) - hi) > XStep) return false;
+        }
+        return true;
+    }
+
+    // Radius of the largest circle inside a face loop, on a 1-unit grid (small faces only).
+    static double XInscribed(List<int> loop, List<int> hFrom, List<int> hTo, List<double> px, List<double> py)
+    {
+        double x0 = loop.Min(h => px[hFrom[h]]), x1 = loop.Max(h => px[hFrom[h]]), y0 = loop.Min(h => py[hFrom[h]]), y1 = loop.Max(h => py[hFrom[h]]);
+        double best = 0;
+        for (double y = y0 + 0.5; y < y1; y += 1)
+            for (double x = x0 + 0.5; x < x1; x += 1)
+            {
+                bool inside = false; double d2 = double.MaxValue;
+                foreach (int h in loop)
+                {
+                    double ax = px[hFrom[h]], ay = py[hFrom[h]], bx = px[hTo[h]], by = py[hTo[h]];
+                    if ((ay > y) != (by > y) && x < ax + (y - ay) * (bx - ax) / (by - ay)) inside = !inside;
+                    double dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+                    double t = l2 < 1e-12 ? 0 : Math.Clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1);
+                    double ex = ax + t * dx - x, ey = ay + t * dy - y;
+                    d2 = Math.Min(d2, ex * ex + ey * ey);
+                }
+                if (inside) best = Math.Max(best, Math.Sqrt(d2));
+            }
+        return best;
+    }
+
     // Partial-wall bands of the map's boundary lines, by unordered vertex pair (set in RunExactShape, read by the merge
     // and the writer).
     static readonly Dictionary<(int, int), (double lo, double hi)> xLineBand = new();
@@ -647,12 +713,21 @@ static partial class Program
             // Not a sliver (a strip w wide has area / perimeter about w / 2). A strip with no layout at all (no floor, no
             // faces: the seam under a doorway's frame, 2.25 wide in #630439035) is bridged up to 4 units; the blocking-wall
             // test below still keeps real thin walls.
-            if (area <= 0 || area / perim >= (sigBefore[face] == 0 ? 2 : 1)) continue;
+            // Wider pieces too, if no body fits inside them (a crack in the floor between two models, up to 16 units wide
+            // at one end in #83032363, 737,5609): such a piece may only gain layers it lacks, never change its own.
+            bool crack = false;
+            if (area <= 0) continue;
+            if (area / perim >= (sigBefore[face] == 0 ? 2 : 1))
+            {
+                if (area > 4000 || XInscribed(loop, hFrom, hTo, px, py) >= PlayerScale.Radius) continue;
+                crack = true;
+            }
             foreach (int h in loop.OrderByDescending(h => Len(hFrom[h], hTo[h])))
             {
                 int other = faceOf[h ^ 1], os = sigBefore[other];
                 if (os == 0 || os == sigBefore[face]) continue;
                 double mx = (px[hFrom[h]] + px[hTo[h]]) / 2, my = (py[hFrom[h]] + py[hTo[h]]) / 2;
+                if (crack && (!XOnlyGains(sigBefore[face], os) || XWallsIn(loop, hFrom, hTo, px, py, os) || !XPlanesHold(loop, hFrom, px, py, os, mx, my))) continue;
                 if (XBlockingWall(mx, my, os) || (sigBefore[face] != 0 && XBlockingWall(mx, my, sigBefore[face]))) continue;
                 if (sigBefore[face] != 0 && XLosesAir(sigBefore[face], os, mx, my)) continue; // door 8 of Privateer's Hold: the strip across a doorway kept its opening
                 faceSig[face] = os; slivers++;
