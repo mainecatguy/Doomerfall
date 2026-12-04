@@ -441,6 +441,7 @@ class DFDoorHandler : EventHandler
 	override void WorldLoaded(WorldEvent e)
 	{
 		if (e.IsSaveGame || e.IsReopen || !DFDungeonData.OnDungeonMap()) return;
+		DFStartPlace.Place();	// before the doors, so their links are not counted as blocking the start
 		linksChecked = true;	// doors spawned below are laid out by Setup
 		String body = DFDungeonData.Read("DFDOORS");
 		if (!body.Length()) return;
@@ -475,5 +476,122 @@ class DFDoorHandler : EventHandler
 			if (index < spawned.Size()) { spawned[index].SetupSight(f[2].ToInt()); linked++; }
 		}
 		{ let dbg = CVar.FindCVar("dd_debugmessages"); Console.PrintfEx((dbg && dbg.GetBool()) ? PRINT_HIGH : PRINT_HIGH | PRINT_NONOTIFY | PRINT_NOCONSOLE, "DFDOORS spawned %d, sight links %d", spawned.Size(), linked); } // diagnostics: on screen only with dd_debugmessages
+	}
+}
+
+// [Doomerfall] The player's start on a converted dungeon. The map thing's height is relative to the floor of the sector
+// Doom finds at spawn, and that can be another layer than the converter meant (a neighbouring sector, or a 3D floor near
+// the base; Scourg Barrow started the player inside a slab). DFPOINTS "S <node> <x> <y> <floor>" holds the start spot
+// and its intended absolute floor: a player on that spot is put on that floor. If the body does not fit there, or the S
+// line is for another spot (or missing), the player's own height is used and, when it has no room, the nearest spot
+// where the body stands, on the same layer first; the move is logged. Runs once from DFDoorHandler.WorldLoaded on a new
+// map visit only (not for saves or reopened maps), wherever the player is at that moment.
+class DFStartPlace play
+{
+	const NoFloor = -1e9;
+	const SearchRadius = 512;
+	const RingStep = 8;
+
+	static void Place()
+	{
+		for (int i = 0; i < MAXPLAYERS; i++)
+		{
+			let mo = players[i].mo;
+			if (!playeringame[i] || !mo) continue;
+			bool pickup = mo.bPickup;
+			mo.bPickup = false;	// the probes call CheckPosition, which would collect any item they overlap
+			PlaceOne(mo);
+			mo.bPickup = pickup;
+		}
+	}
+
+	static void PlaceOne(Actor mo)
+	{
+		Vector3 spawn = mo.pos;
+		double wantZ = spawn.z;
+		Array<String> lines;
+		DFDungeonData.Read("DFPOINTS").Split(lines, "\n", TOK_SKIPEMPTY);
+		if (lines.Size() && lines[0].Left(2) == "S ")
+		{
+			Array<String> f;
+			lines[0].Split(f, " ", TOK_SKIPEMPTY);
+			// An S line for another spot (an older map, or a converter that puts the start elsewhere) is not used.
+			if (f.Size() >= 5 && abs(f[2].ToDouble() - spawn.x) <= 1 && abs(f[3].ToDouble() - spawn.y) <= 1) wantZ = f[4].ToDouble();
+		}
+		double z = FloorFor(mo, spawn.xy, wantZ);
+		if (z > NoFloor)
+		{
+			Put(mo, spawn.xy, z);
+			if (abs(z - spawn.z) > 0.5) Log(String.Format("DFSTART start floor %.1f (map thing gave z %.1f) at %.1f %.1f", z, spawn.z, spawn.x, spawn.y));
+			return;
+		}
+		// Safety net: rings around the start, the start's own layer (within a step) first, then any layer.
+		for (int pass = 0; pass < 2; pass++)
+		{
+			for (int r = RingStep; r <= SearchRadius; r += RingStep)
+			{
+				int samples = max(8, int(2 * M_PI * r / RingStep));
+				double bestZ = NoFloor, bestDz = 1e9;
+				Vector2 bestXY;
+				for (int s = 0; s < samples; s++)
+				{
+					double a = 360.0 * s / samples;
+					Vector2 xy = spawn.xy + (cos(a) * r, sin(a) * r);
+					Sector sec = level.PointInSector(xy);
+					for (int k = -1; k < sec.Get3DFloorCount(); k++)
+					{
+						double f;
+						if (k < 0) f = sec.floorplane.ZatPoint(xy);
+						else
+						{
+							F3DFloor ff = sec.Get3DFloor(k);
+							if (!(ff.flags & F3DFloor.FF_EXISTS) || !(ff.flags & F3DFloor.FF_SOLID)) continue;
+							f = ff.top.ZatPoint(xy);
+						}
+						double dz = abs(f - wantZ);
+						if ((pass == 0 && dz > mo.MaxStepHeight) || dz >= bestDz) continue;
+						double got = FloorFor(mo, xy, f);
+						if (got > NoFloor) { bestZ = got; bestDz = dz; bestXY = xy; }
+					}
+				}
+				if (bestZ > NoFloor)
+				{
+					Put(mo, bestXY, bestZ);
+					Log(String.Format("DFSTART safety net: start %.1f %.1f floor %.1f has no room for the player; moved %d units to %.1f %.1f floor %.1f (%s layer)",
+						spawn.x, spawn.y, wantZ, r, bestXY.x, bestXY.y, bestZ, pass == 0 ? "same" : "another"));
+					return;
+				}
+			}
+		}
+		mo.SetOrigin(spawn, false);
+		Log(String.Format("DFSTART safety net: no spot for the player within %d units of %.1f %.1f floor %.1f", SearchRadius, spawn.x, spawn.y, wantZ));
+	}
+
+	// The floor the player's body stands on near height z at xy, with room for the body; NoFloor if there is none.
+	static double FloorFor(Actor mo, Vector2 xy, double z)
+	{
+		if (!level.IsPointInLevel((xy, z + 1))) return NoFloor;
+		mo.SetOrigin((xy, z), false);
+		FCheckPosition tm;
+		if (!mo.CheckPosition(xy, false, tm) || abs(tm.floorz - z) > mo.MaxStepHeight || tm.ceilingz - tm.floorz < mo.Height) return NoFloor;
+		double floor = tm.floorz;
+		mo.SetOrigin((xy, floor), false);
+		FCheckPosition at;
+		if (!mo.CheckPosition(xy, false, at) || abs(at.floorz - floor) > 0.5 || at.ceilingz - floor < mo.Height) return NoFloor;
+		return floor;
+	}
+
+	static void Put(Actor mo, Vector2 xy, double z)
+	{
+		mo.SetOrigin((xy, z), false);
+		mo.floorz = z;
+		mo.Vel = (0, 0, 0);
+		mo.ClearInterpolation();
+	}
+
+	static void Log(String text)
+	{
+		let dbg = CVar.FindCVar("dd_debugmessages");
+		Console.PrintfEx((dbg && dbg.GetBool()) ? PRINT_HIGH : PRINT_HIGH | PRINT_NONOTIFY | PRINT_NOCONSOLE, "%s", text); // diagnostics: on screen only with dd_debugmessages
 	}
 }
