@@ -316,6 +316,10 @@ class Lock:
             say("released the lock")
 
 
+class OwnerEditorHolds(Exception):
+    """Goal step 2d: the old helper serves an editor outside the lanes. Fail clearly; never launch over it."""
+
+
 def preflight():
     """Makes sure Hub's helper serves the license pipe. Returns (ok, findings). Call it with the lock held."""
     findings = []
@@ -376,9 +380,9 @@ def preflight():
         finally:
             lanes.close()
         if outside:
-            note("the editor's own helper still holds the channel and an editor outside the lanes may use it: "
-                 f"{', '.join(describe(p) for p in outside)}. Not stopping anything; close that editor and retry.")
-            return False, findings
+            raise OwnerEditorHolds("the editor's own helper still holds the license channel and an editor outside the "
+                                   f"lanes may use it: {', '.join(describe(p) for p in outside)}. Not stopping "
+                                   "anything and not launching; close that editor and retry.")
         for p in old_helpers:
             stop(p["ProcessId"], f"the editor's own helper still held {channel()} after {OLD_HELPER_WAIT} s")
             findings.append(f"stopped old helper {describe(p)}")
@@ -469,6 +473,10 @@ def run_editor(command, launch, use_preflight=True):
         try:
             ok, found = preflight()
             findings += found
+        except OwnerEditorHolds as error:
+            lock.release()
+            say(str(error))
+            return code if code is not None else LICENSE_FAILED
         except Exception as error:  # a preflight bug must not hide the editor's own result
             ok = False
             findings.append(f"preflight error: {error!r}")

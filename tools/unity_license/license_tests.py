@@ -9,6 +9,7 @@ succeed). stop: is only for pids the owner allowed us to stop. Never stops anyth
 """
 import argparse
 import os
+import re
 import subprocess
 import sys
 import time
@@ -20,6 +21,7 @@ EDITOR = r"C:\Program Files\Unity\Hub\Editor\2019.4.41f2\Editor\Unity.exe"
 PROJECT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "daggerfall-unity-master"))
 GOOD = ("Serial number assigned to", "Exiting batchmode successfully")
 BAD = u.FAILURE_LINES
+started_helpers = set()  # helper pids that this run's preflights started (the only helpers it may stop unasked)
 
 
 def state(tag=""):
@@ -49,8 +51,10 @@ def clear_channel(allowed=()):
     while time.monotonic() < deadline:
         rows = u.processes()
         lanes = u.Lanes(rows)
+        # Only Hubs a lane started, or a pid the owner allowed; never another --silent Hub.
         lane_hubs = [p["ProcessId"] for p in rows if u.is_hub(p) and
-                     ("--silent" in p["CommandLine"] or lanes.started_by_lane(p["ProcessId"]))]
+                     (lanes.started_by_lane(p["ProcessId"]) or p["ProcessId"] in allowed)]
+        lane_helpers = {p["ProcessId"] for p in rows if lanes.started_by_lane(p["ProcessId"])}
         lanes.close()
         if lane_hubs:
             print("  stopping hidden lane Hubs")
@@ -59,8 +63,10 @@ def clear_channel(allowed=()):
         holders = [p for p in rows if (u.is_hub_helper(p) and u.serves_channel(p)) or u.is_old_helper(p)]
         if not holders and not u.pipe_exists():
             return
+        # Helpers this tool's own preflight started carry the package-activation start (no Hub parent) and this
+        # run recorded them; otherwise only lane processes or allowed pids are stopped.
         ours = [p["ProcessId"] for p in holders if u.is_hub_helper(p) and
-                (p["ProcessId"] in allowed or not any(h["ProcessId"] == p["ParentProcessId"] for h in rows if u.is_hub(h)))]
+                (p["ProcessId"] in allowed or p["ProcessId"] in lane_helpers or p["ProcessId"] in started_helpers)]
         if ours:
             stop(ours)
         else:
@@ -97,6 +103,9 @@ def finish(proc):
         for line in h:
             if "license preflight" in line:
                 print("    " + line.rstrip()[:260])
+                match = re.search(r"Hub's helper now holds \S+: pid (\d+)", line)
+                if match:
+                    started_helpers.add(int(match.group(1)))
     return code, verdict
 
 
