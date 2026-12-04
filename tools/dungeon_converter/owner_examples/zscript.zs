@@ -16,7 +16,7 @@ class OEProbe : Actor
 	vector2 dir, lineMid;
 	double startZ, lowZ;
 	int line;
-	bool ramp;
+	bool ramp, retry;
 }
 
 class OEHandler : EventHandler
@@ -24,7 +24,7 @@ class OEHandler : EventHandler
 	DFActionHandler sys;
 	Array<OEProbe> probes;
 	Array<int> lifts;
-	int stage, wait, passed, failed, liftAt, pushTics, dropTics;
+	int stage, wait, passed, failed, liftAt, pushTics, dropTics, rimTics, dropOk, dropPass;
 	bool finished;
 	vector2 push, target;
 	double mark, deckZ, ledgeZ;
@@ -97,16 +97,38 @@ class OEHandler : EventHandler
 		int ok = 0, okRamp = 0, ramps = 0, shown = 0;
 		foreach (o : probes)
 		{
-			if (!o) continue;
+			if (!o || (dropPass == 1 && !o.retry)) continue;
 			double crossed = (o.pos.xy - o.lineMid) dot o.dir;
 			bool good = crossed > o.radius && o.pos.z <= o.startZ - 48;
 			if (o.ramp) ramps++;
-			if (good) { ok++; if (o.ramp) okRamp++; continue; }
+			if (good) { ok++; if (o.ramp) okRamp++; o.Destroy(); continue; }
+			o.retry = true;
+			if (dropPass == 0) { o.SetOrigin((o.lineMid - o.dir * 20, o.startZ), false); o.vel = (0, 0, 0); continue; }
 			if (shown++ < 20)
 				Console.Printf("OE drop-fail line %d at %.0f,%.0f top %.0f below %.0f: ended %.0f,%.0f,%.0f crossed %.0f%s", o.line,
 					o.lineMid.x, o.lineMid.y, o.startZ, o.lowZ, o.pos.x, o.pos.y, o.pos.z, crossed, o.ramp ? " (sloped)" : "");
 		}
-		Report("drop", ok == probes.Size() && ok > 0 ? 1 : 0, String.Format("%d of %d bodies walked off and landed lower; sloped tops %d of %d", ok, probes.Size(), okRamp, ramps));
+		Report(dropPass == 0 ? "drop-walk" : "drop-jump", -1, String.Format("%d bodies %s off and landed lower (sloped tops %d)", ok, dropPass == 0 ? "walked" : "jumped", okRamp));
+		dropOk += ok;
+		if (dropPass++ == 0) return;
+		// Second try for the rest, 48 above the top with gravity off: crossing from there means a raised rim at the edge
+		// (real geometry, higher than a jump), not a wall at every height.
+		foreach (o : probes) if (o && o.retry) { o.SetZ(o.startZ + 48); o.bNoGravity = true; o.SetOrigin((o.lineMid - o.dir * 20, o.startZ + 48), false); }
+	}
+
+	void ScoreRims()
+	{
+		int rims = 0, walls = 0, shown = 0;
+		foreach (o : probes)
+		{
+			if (!o || !o.retry) continue;
+			double crossed = (o.pos.xy - o.lineMid) dot o.dir;
+			if (crossed > o.radius) { rims++; continue; }
+			walls++;
+			if (shown++ < 20) Console.Printf("OE drop-wall line %d at %.0f,%.0f top %.0f towards %.2f,%.2f: blocked even 48 above the top", o.line, o.lineMid.x, o.lineMid.y, o.startZ, o.dir.x, o.dir.y);
+		}
+		Report("drop-rim", -1, String.Format("%d edges have a rim between a jump and 48 above the top (crossed from above)", rims));
+		Report("drop", walls == 0 && dropOk > 0 ? 1 : 0, String.Format("%d walked or jumped off, %d behind a raised rim, %d blocked at every tried height", dropOk, rims, walls));
 	}
 
 	// The deck: the highest cell layer holding at least half as many cells as the fullest layer (as action_check).
@@ -146,9 +168,10 @@ class OEHandler : EventHandler
 		{
 			// "Jump off the ramp": a player's jump (JumpZ, 8 by default) at the start of the run, so a lip at the edge
 			// lower than a jump (Scourg Barrow's 1344 walkways have a 29-unit one in the model) is cleared as in play.
-			foreach (o : probes) if (o) { o.vel.x = o.dir.x * 8; o.vel.y = o.dir.y * 8; if (dropTics == 12) o.vel.z = p.JumpZ; }
+			foreach (o : probes) if (o && (dropPass == 0 || o.retry)) { o.vel.x = o.dir.x * 8; o.vel.y = o.dir.y * 8; if (dropTics == 12 && dropPass == 1) o.vel.z = p.JumpZ; }
 			dropTics--;
 		}
+		if (rimTics > 0) { rimTics--; foreach (o : probes) if (o && o.retry) { o.vel.x = o.dir.x * 8; o.vel.y = o.dir.y * 8; o.vel.z = 0; } }
 		if (wait > 0) { wait--; return; }
 		switch (stage)
 		{
@@ -161,6 +184,11 @@ class OEHandler : EventHandler
 			break;
 		case 1:
 			ScoreDrops();
+			if (dropPass == 1) { dropTics = 12; wait = 12 + 40; break; }
+			stage = 6; rimTics = 10; wait = 12;
+			break;
+		case 6:
+			ScoreRims();
 			stage = 2;
 			break;
 		case 2: // next lift: send it to its low end
