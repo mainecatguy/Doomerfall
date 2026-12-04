@@ -229,7 +229,8 @@ void TickTorch(FLevelLocals *Level, int place, bool dungeonLit)
 {
 	AActor *pmo = Level->Players[consoleplayer]->mo;
 	if (!pmo) return;
-	bool on = place != 0 && *dd_lights && *dd_torch && (torchFromDaggerfall.known ? torchFromDaggerfall.on : place == 3 && dungeonLit);
+	// A dungeon without light records keeps its bright sectors and gets no torch, as before Daggerfall's line.
+	bool on = place != 0 && *dd_lights && *dd_torch && (place != 3 || dungeonLit) && (torchFromDaggerfall.known ? torchFromDaggerfall.on : place == 3);
 	const float intensity = torchFromDaggerfall.known ? torchFromDaggerfall.intensity : 1.f;
 	const float range = torchFromDaggerfall.known ? torchFromDaggerfall.range : 6.f;
 	if (intensity <= 0 || range <= 0) on = false;

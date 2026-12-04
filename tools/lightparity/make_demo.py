@@ -16,6 +16,7 @@ ap.add_argument("--uzdoom-build", default="uzdoom-outdoorpacks")
 a = ap.parse_args()
 build = Path(r"D:\dev\DoomDaggerfall-build") / a.uzdoom_build / "Release"
 
+kept_bat = (DST / "play.bat").read_bytes() if (DST / "play.bat").exists() else None  # its try-list was written by hand
 if DST.exists():
     shutil.rmtree(DST)
 shutil.copytree(SRC, DST, ignore=shutil.ignore_patterns("run", "run-checks", "uzdoom", "dfu", "play-*.bat"))
@@ -30,4 +31,6 @@ for f in (SRC / "uzdoom").iterdir():
         shutil.copy2(f, DST / "uzdoom" / f.name)
         print("kept staged", f.name)
 shutil.copytree(DFU, DST / "dfu")
+if kept_bat:
+    (DST / "play.bat").write_bytes(kept_bat)
 print("demo", DST)

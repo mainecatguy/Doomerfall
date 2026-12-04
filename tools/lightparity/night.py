@@ -42,9 +42,10 @@ class LightNightWild : EventHandler
 		if (level.MapName.Left(3) ~== "DDT" && level.maptime % (35 * 5) == 0 && CVar.FindCVar("dd_sync_df_phase").GetInt() == 3)
 		{
 			Console.Printf("LN leaving town from %.0f %.0f", p.pos.x, p.pos.y);
-			p.SetOrigin((p.pos.x, p.pos.y - 6000, p.pos.z + 64), false);
+			p.SetOrigin((p.pos.x + WILD_DX, p.pos.y + WILD_DY, p.pos.z + 64), false);
 			p.vel = (0, 0, 0);
 		}
+		if (level.maptime % (35 * 4) == 0) Console.Printf("LN at %.0f %.0f z %.1f floor %.1f view %.1f", p.pos.x, p.pos.y, p.pos.z, p.floorz, p.player.viewz);
 	}
 }
 """
@@ -76,18 +77,29 @@ def stage(src):
     print("staged", dfu)
 
 
-def run(name, wild, steps, hold, doom_args, no_drla=False):
+def run(name, wild, steps, hold, doom_args, no_drla=False, wild_at=(0, -6000), torch_scale=None, interior=False):
     if no_drla:
         paired.DRLA = []
     extra = ["+togglehud"] + list(doom_args)  # screenblocks 12 alone leaves the status bar over the near ground
+    if interior:  # tools/daynight's tavern walk-in harness (dd_tm_use); Daggerfall follows Doom inside
+        import sync
+        extra += ["-file", str(sync.interior_harness(REVIEW))]
     if wild:
         harness = REVIEW / "run" / "lightnight_wild.pk3"
         harness.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(harness, "w") as z:
-            z.writestr("zscript.txt", WILD_ZS)
+            z.writestr("zscript.txt", WILD_ZS.replace("WILD_DX", str(wild_at[0])).replace("WILD_DY", str(wild_at[1])))
             z.writestr("mapinfo.txt", 'GameInfo { AddEventHandlers = "LightNightWild" }\n')
         extra += ["-file", str(harness)]
-    paired.run(name, steps, hold, 1, True, extra)
+    ini = REVIEW / "dfu" / "PortableAppdata" / "settings.ini"
+    saved = ini.read_text()
+    if torch_scale is not None:  # Daggerfall's own torch setting, so both engines' torches go off together
+        import re
+        ini.write_text(re.sub(r"(?m)^PlayerTorchLightScale = .*$", f"PlayerTorchLightScale = {torch_scale}", saved))
+    try:
+        paired.run(name, steps, hold, 1, True, extra)
+    finally:
+        ini.write_text(saved)
     runs = REVIEW / "run"
     for line in paired.read(runs / f"{name}-df.log").splitlines():
         if "torch" in line:
@@ -118,6 +130,9 @@ if __name__ == "__main__":
     ap.add_argument("--from", dest="src", default=str(FROM))
     ap.add_argument("--uzdoom-build", default="uzdoom-outdoorpacks")
     ap.add_argument("--wild", action="store_true")
+    ap.add_argument("--interior", action="store_true", help="walk into Gothway Garden's tavern first (use hour-only steps)")
+    ap.add_argument("--torch-scale", help="Daggerfall's PlayerTorchLightScale for this run (0 = both torches off)")
+    ap.add_argument("--wild-at", default="0,-6000", help="--wild: Doom units to move the player from the town start, x,y")
     ap.add_argument("--no-drla", action="store_true", help="leave out the DRLA packages")
     ap.add_argument("--steps", default="12:0 22:0 2:0")
     ap.add_argument("--hold", type=float, default=8)
@@ -127,6 +142,6 @@ if __name__ == "__main__":
     if a.command == "stage":
         stage(Path(a.src))
     elif a.command == "run":
-        run(a.name, a.wild, a.steps, a.hold, a.doom_args, a.no_drla)
+        run(a.name, a.wild, a.steps, a.hold, a.doom_args, a.no_drla, tuple(int(v) for v in a.wild_at.split(",")), a.torch_scale, a.interior)
     else:
         sheet(a.name)
