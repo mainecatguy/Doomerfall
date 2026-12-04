@@ -95,18 +95,26 @@ if model and done:
             p = l.split()
             if p[:1] == ["COL"]:
                 cols[(round(float(p[1]), 1), round(float(p[2]), 1))] = [tuple(map(float, s.split(":"))) for s in p[3:]]
-    real = 0
+    # A drop also needs a fall in Daggerfall: at the farthest points the model's air must reach 48 below the top (as the
+    # test asks of Doom). Where its floor carries on at the top's height (Scourg Barrow line 4284, a walkway at 1344
+    # going on under a ceiling at 1416; line 15193, the floor at 192 going on), the edge is no drop there (drop-flat).
+    real = flat = 0
     for k, w in enumerate(walls):
         top = float(w.group(4))
-        opened = []
+        opened, falls = [], []
         n = len(STEPS) * len(SIDES)
-        for p in pts[n * k:n * (k + 1)]:
+        for j, p in enumerate(pts[n * k:n * (k + 1)]):
             x, y = (round(float(v), 1) for v in p.split(","))
-            opened.append(any(lo <= top + 24 and hi >= top + 56 for lo, hi in cols.get((x, y), [])))
-        if all(opened):
+            room = [(lo, hi) for lo, hi in cols.get((x, y), []) if lo <= top + 24 and hi >= top + 56]
+            opened.append(bool(room))
+            if j >= n - len(SIDES): falls.append(any(lo <= top - 48 for lo, hi in room))
+        if all(opened) and not all(falls):
+            flat += 1
+            print(f"OE drop-flat line {w.group(1)} at {w.group(2)},{w.group(3)} top {top:.0f}: Daggerfall's floor carries on, no drop")
+        elif all(opened):
             real += 1
             print(f"OE drop-wall-real line {w.group(1)} at {w.group(2)},{w.group(3)} top {top:.0f}: Daggerfall has room across the line")
-    closed = len(walls) - real
+    closed = len(walls) - real - flat
     print(f"OE drop-closed INFO {closed} of {len(walls)} blocked edges have a wall or solid in the body's way across the line in Daggerfall's model too")
     drop_ok = real == 0 and any(l.startswith("OE drop-walk") and not l.startswith("OE drop-walk INFO 0 ") for l in lines)
     lifts_ok = not any(l.startswith("OE lift") and "FAIL" in l for l in lines)
