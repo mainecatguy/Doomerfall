@@ -142,7 +142,13 @@ class OEHandler : EventHandler
 		if (finished || level.time < 10) return;
 		let p = Pawn();
 		if (pushTics > 0) { pushTics--; p.vel.x = push.x; p.vel.y = push.y; }
-		if (dropTics > 0) { dropTics--; foreach (o : probes) if (o) { o.vel.x = o.dir.x * 8; o.vel.y = o.dir.y * 8; } }
+		if (dropTics > 0)
+		{
+			// "Jump off the ramp": a player's jump (JumpZ, 8 by default) at the start of the run, so a lip at the edge
+			// lower than a jump (Scourg Barrow's 1344 walkways have a 29-unit one in the model) is cleared as in play.
+			foreach (o : probes) if (o) { o.vel.x = o.dir.x * 8; o.vel.y = o.dir.y * 8; if (dropTics == 12) o.vel.z = p.JumpZ; }
+			dropTics--;
+		}
 		if (wait > 0) { wait--; return; }
 		switch (stage)
 		{
