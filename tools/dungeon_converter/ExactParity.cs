@@ -19,6 +19,7 @@ static partial class Program
 {
     static string exactParity;
     static double exactParityPitch = 8;
+    static int xParityExcluded;
 
     static List<(double x, double y, double f)> ExactParitySamples(double height)
     {
@@ -27,7 +28,13 @@ static partial class Program
         for (double y = minY + 3.13; y < maxY; y += exactParityPitch)
             for (double x = minX + 1.71; x < maxX; x += exactParityPitch)
                 foreach (var v in XWalkable(XColumn(x, y)))
-                    if (v.Hi - v.Lo >= height && (xParityKeep == null || xParityKeep(x, y, v.Lo))) list.Add((x, y, v.Lo)); // ExactExterior.cs
+                    if (v.Hi - v.Lo >= height)
+                    {
+                        // ExactExterior.cs: exteriors skip layers the reach flood made solid (DD_PARITY_UNFILTERED=1 keeps them)
+                        if (xParityKeep != null && Environment.GetEnvironmentVariable("DD_PARITY_UNFILTERED") != "1" && !xParityKeep(x, y, v.Lo)) { xParityExcluded++; continue; }
+                        list.Add((x, y, v.Lo));
+                    }
+        if (xParityKeep != null) Console.WriteLine($"exact parity: {xParityExcluded} samples excluded as unreached by the converter's own reach flood (not an independent check)");
         return list;
     }
 
