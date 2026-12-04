@@ -145,14 +145,14 @@ def launch(name, extra_uz, extra_df, timeout, done, save=None, town=False):
     return console, uz_log, df_log
 
 
-def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=None, remove=None, outdoor=False, wild=False, prompt=False, settask=None, teleport=False, use=None, away=False, fail=False, setup=None, gone=False):
+def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=None, remove=None, outdoor=False, wild=False, prompt=False, settask=None, teleport=False, use=None, away=False, fail=False, setup=None, gone=False, finish=0):
     runs = REVIEW / "run"
     runs.mkdir(parents=True, exist_ok=True)
     harness = runs / f"{name}_harness.pk3"
     import zipfile
     with zipfile.ZipFile(harness, "w") as z:
         if teleport:
-            z.writestr("zscript.txt", (HERE / "teleport.zs").read_text().replace("@LOAD@", "true" if load else "false").replace("@FAIL@", "true" if fail else "false"))
+            z.writestr("zscript.txt", (HERE / "teleport.zs").read_text().replace("@LOAD@", "true" if load else "false").replace("@FAIL@", "true" if fail else "false").replace("@FINISH@", str(finish)))
             z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "QFTeleport" }\n')
         elif outdoor:
             z.writestr("zscript.txt", (HERE / "outdoor.zs").read_text().replace("@WILD@", "true" if wild else "false").replace("@AWAY@", "true" if away else "false"))
@@ -263,14 +263,15 @@ ap.add_argument("--away", action="store_true", help="with --outdoor: step out of
 ap.add_argument("--wild", action="store_true", help="with --outdoor: leave the town for the wilderness first")
 ap.add_argument("--fail", nargs="?", const="door", choices=("door", "travel", "building"), help="with --teleport: Doom gets -dfquestmovefail (door: no door at the destination; travel: travel refused; building: into the house you are in, its conversion failing), then one save; finishes 60 s in")
 ap.add_argument("--gone", action="store_true", help="with --quest: route.zs destroys every corpse after the kills (a gone monster must stay gone)")
-ap.add_argument("--setup", help="Doom gets -dfsetuptest MS: every map's setup waits this long (a slow arrival setup)")
+ap.add_argument("--finish", type=int, default=0, help="with --teleport --fail: from 30 s in, ask for this many quest leader kills, 5 s apart (is the quest still finishable?)")
+ap.add_argument("--setup",help="Doom gets -dfsetuptest MS: every map's setup waits this long (a slow arrival setup)")
 args = ap.parse_args()
 if args.command == "runtime":
     runtime_package()
 elif args.command == "assemble":
     assemble(args.runtime)
 elif args.command == "run":
-    run(args.name, args.quest, args.kills, args.load, args.stay, args.town, args.turnin, args.remove, args.outdoor, args.wild, args.prompt, args.set, args.teleport, args.use, args.away, args.fail, args.setup, args.gone)
+    run(args.name, args.quest, args.kills, args.load, args.stay, args.town, args.turnin, args.remove, args.outdoor, args.wild, args.prompt, args.set, args.teleport, args.use, args.away, args.fail, args.setup, args.gone, args.finish)
 elif args.command == "full":
     full(args.name, args.guild)
 else:

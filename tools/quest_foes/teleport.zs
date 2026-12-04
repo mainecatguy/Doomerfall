@@ -11,6 +11,11 @@ class QFTeleport : StaticEventHandler
 	int timer, onMap;
 	bool load, fail, done;
 
+	// --finish (with --fail): from 30 s in, asks for one quest leader kill every 5 s (dd_mon_test_kill 2, -ddmontest) up
+	// to FINISHKILLS times, wherever Doom is, so the run shows whether the quest can still end after a failed move.
+	const FINISHKILLS = @FINISH@;
+	int asked;
+
 	override void OnRegister() { load = @LOAD@; fail = @FAIL@; }
 
 	override void WorldTick()
@@ -29,6 +34,12 @@ class QFTeleport : StaticEventHandler
 		}
 		onMap++;
 		if (onMap % 350 == 0) Console.Printf("QF status map %s at %.1f,%.1f,%.1f maptime %d", level.MapName, p.pos.x, p.pos.y, p.pos.z, level.maptime);
+		if (fail && asked < FINISHKILLS && timer >= 35 * 30 && timer % (35 * 5) == 0)
+		{
+			CVar.FindCVar("dd_mon_test_kill").SetInt(2);
+			asked++;
+			Console.Printf("QF asked for quest leader kill %d on %s", asked, level.MapName);
+		}
 		bool dungeon = level.MapName.Left(3) ~== "DDS" || level.MapName ~== "MAP01";
 		// Fail (--fail): the move cannot finish; 60 s from the start covers the teleport (~10 s in), the give-up and the
 		// save made 5 s after it, wherever Doom stays.
