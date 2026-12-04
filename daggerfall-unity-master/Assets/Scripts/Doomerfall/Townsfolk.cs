@@ -78,14 +78,25 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             public double start, end;               // absolute hours since the epoch
             public int kind;                        // 0 inside, 1 outside, 2 walking
             public int a, b;                        // site indices
+            public int ends;                        // walking: FromDoor and ToDoor, else from and to the person's spot
         }
+
+        internal const int FromDoor = 1, ToDoor = 2;
 
         internal struct Site
         {
             public int key;
             public DFLocation.BuildingTypes type;
-            public int cx, cy;                      // a walkable cell beside the building
+            public int cx, cy;                      // the walkable cell nearest the building's centre
+            public bool door;                       // false: the model data has no usable street door
+            public float doorX, doorZ;              // where a person goes in and comes out: just outside the door
+            public float doorNX, doorNZ;            // the door's outward normal
+            public int dcx, dcy;                    // the walkable cell in front of that door (cx, cy without one)
         }
+
+        // Walks whose street path search failed, so the walker crossed a gap in the grid. Read by the test report.
+        public int NoPathWalks;
+        public string LastNoPath;
 
         public readonly int MapId;
         public readonly double OriginX, OriginZ;
@@ -126,6 +137,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             GridH = height * BlockCells;
             weight = new byte[GridW * GridH];
             DFBlock[] blocks = RMBLayout.GetLocationBuildingData(location);
+            List<TownDoors.Door> doors = new List<TownDoors.Door>();
             for (int by = 0; by < height; by++)
                 for (int bx = 0; bx < width; bx++)
                 {
@@ -147,9 +159,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         double pz = by * RMBLayout.RMBSide / MeshReader.GlobalScale + b.Position.z / MeshReader.GlobalScale;
                         int cx, cy;
                         if (Nearest(CellX(px), CellY(pz), 24, out cx, out cy))
-                            Sites.Add(new Site { key = b.buildingKey, type = b.BuildingType, cx = cx, cy = cy });
+                            Sites.Add(new Site { key = b.buildingKey, type = b.BuildingType, cx = cx, cy = cy, dcx = cx, dcy = cy });
                     }
                 }
+            // Doors once the whole grid is known, since a door's street cell may lie in the next block.
+            for (int s = 0; s < Sites.Count; s++)
+            {
+                int bx, by, r;
+                BuildingDirectory.ReverseBuildingKey(Sites[s].key, out bx, out by, out r);
+                Sites[s] = PlaceDoor(Sites[s], blocks[by * width + bx], bx, by, r, doors);
+            }
             for (int s = 0; s < Sites.Count; s++)
             {
                 DFLocation.BuildingTypes t = Sites[s].type;
@@ -176,6 +195,52 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             ulong townSeed = Hash(0x746f776e73UL, (ulong)(uint)MapId);
             for (int i = 0; i < count; i++)
                 People[i] = MakePerson(townSeed, i, race);
+        }
+
+        // The building's street door nearest its old site cell: people go in and come out a step in front of it, and
+        // stand around the street cell before it. With no door in the model data, or no walkable cell within three
+        // cells of the door, the site keeps the cell nearest the building's centre for both.
+        Site PlaceDoor(Site s, DFBlock block, int bx, int by, int record, List<TownDoors.Door> doors)
+        {
+            TownDoors.Find(block, record, doors);
+            Vector2 site = CellCenter(s.cx, s.cy);
+            double best = double.MaxValue;
+            foreach (TownDoors.Door d in doors)
+            {
+                Vector2 normal = new Vector2(d.normal.x, d.normal.z);
+                if (normal.sqrMagnitude < 0.01f)
+                    continue;
+                normal.Normalize();
+                Vector2 at = new Vector2((float)((bx * RMBLayout.RMBSide + d.position.x) / MeshReader.GlobalScale), (float)((by * RMBLayout.RMBSide + d.position.z) / MeshReader.GlobalScale));
+                Vector2 street = at + normal * (Cell * 0.75f);
+                int cx, cy;
+                if (!Nearest(CellX(street.x), CellY(street.y), 3, out cx, out cy))
+                    continue;
+                double distance = (at - site).sqrMagnitude;
+                if (distance >= best)
+                    continue;
+                best = distance;
+                Vector2 step = at + normal * DoorStep;
+                s.door = true;
+                s.doorX = step.x;
+                s.doorZ = step.y;
+                s.doorNX = normal.x;
+                s.doorNZ = normal.y;
+                s.dcx = cx;
+                s.dcy = cy;
+            }
+            return s;
+        }
+
+        const float DoorStep = 24;                  // Daggerfall units in front of the door: 18 Doom units
+
+        internal bool WalkableAt(double x, double z) { return Walkable(CellX(x), CellY(z)); }
+
+        // Where a person goes in and comes out of a site.
+        internal Vector2 DoorPoint(int site)
+        {
+            Site s = Sites[site];
+            return s.door ? new Vector2(s.doorX, s.doorZ) : CellCenter(s.cx, s.cy);
         }
 
         public static ulong MakeId(int mapId, int index)
@@ -349,7 +414,55 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 double walk = SiteDistance(at, p.home) * 1.35 / p.speed / 3600 + 0.02;
                 steps.Add(new Step { start = t, end = t + walk, kind = 2, a = at, b = p.home });
             }
+            return ThroughDoors(p, steps);
+        }
+
+        // Joins a plan up so the person never jumps: the day starts and ends inside at home, a walk leaves from the
+        // door when the person was inside and from their spot when outside, and arrives at the door when they go in
+        // next (or to bed) and at their spot when they stay out. Going out or in at one place adds a short walk
+        // between the door and the spot, taken from the start of the stretch that follows.
+        List<Step> ThroughDoors(TownPerson p, List<Step> plan)
+        {
+            List<Step> steps = new List<Step>(plan.Count + 8);
+            bool outside = false;
+            int site = p.home;
+            double t = 0;
+            for (int i = 0; i < plan.Count; i++)
+            {
+                Step s = plan[i];
+                if (s.kind == 2)
+                {
+                    bool stayOut = i + 1 < plan.Count && plan[i + 1].kind == 1;
+                    s.ends = (outside ? 0 : FromDoor) | (stayOut ? 0 : ToDoor);
+                    outside = stayOut;
+                    site = s.b;
+                    t = s.end;
+                    steps.Add(s);
+                    continue;
+                }
+                site = s.a;
+                double walk = DoorWalkHours(p, s.a);
+                // A stretch too short to walk between door and spot at a walking pace: stay as they are instead.
+                if ((s.kind == 1) != outside && s.end - s.start < walk)
+                    s.kind = outside ? 1 : 0;
+                if ((s.kind == 1) != outside)
+                {
+                    steps.Add(new Step { start = s.start, end = s.start + walk, kind = 2, a = s.a, b = s.a, ends = outside ? ToDoor : FromDoor });
+                    s.start += walk;
+                    outside = s.kind == 1;
+                }
+                if (s.end - s.start > 1e-6)
+                    steps.Add(s);
+                t = s.end;
+            }
+            if (outside)
+                steps.Add(new Step { start = t, end = t + DoorWalkHours(p, site), kind = 2, a = site, b = site, ends = ToDoor });
             return steps;
+        }
+
+        double DoorWalkHours(TownPerson p, int site)
+        {
+            return (DoorPoint(site) - Anchor(p, site)).magnitude * 1.35 / p.speed / 3600 + 0.005;
         }
 
         void EnsurePlans(TownPerson p, int day)
@@ -379,9 +492,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // A rough position for a step, for deciding whether it is worth a full pose.
         public void Bounds(TownPerson p, Step s, out double x0, out double z0, out double x1, out double z1)
         {
-            Vector2 a = Anchor(p, s.a), b = Anchor(p, s.b);
-            x0 = Math.Min(a.x, b.x); x1 = Math.Max(a.x, b.x);
-            z0 = Math.Min(a.y, b.y); z1 = Math.Max(a.y, b.y);
+            Vector2 a = Anchor(p, s.a), b = Anchor(p, s.b), da = DoorPoint(s.a), db = DoorPoint(s.b);
+            x0 = Math.Min(Math.Min(a.x, b.x), Math.Min(da.x, db.x)); x1 = Math.Max(Math.Max(a.x, b.x), Math.Max(da.x, db.x));
+            z0 = Math.Min(Math.Min(a.y, b.y), Math.Min(da.y, db.y)); z1 = Math.Max(Math.Max(a.y, b.y), Math.Max(da.y, db.y));
         }
 
         public TownPose Pose(TownPerson p, Step s, double hours)
@@ -392,13 +505,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             double seconds = (hours - s.start) * 3600;
             if (s.kind == 2)
             {
-                Vector2[] path = Path(Anchor(p, s.a), Anchor(p, s.b));
+                Vector2[] path = Route(p, s);
                 if (path == null)
                     return pose;
                 double duration = (s.end - s.start) * 3600;
                 return Along(path, seconds / duration, duration);
             }
-            // Outside: stand, or pace between two nearby spots with pauses, as a periodic function of time.
+            // Outside: stand, or pace between two nearby spots with pauses, as a periodic function of time. Pacing
+            // starts at the person's spot and only whole rounds are walked, so the stretch ends back on the spot.
             Rng r = new Rng(Hash(p.seed, (ulong)(s.start * 3600)));
             Vector2 a = Anchor(p, s.a);
             Vector2 b;
@@ -413,6 +527,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             double length = (b - a).magnitude, walk = length / (p.speed * 0.7), pause = r.Range(20, 120);
             double cycle = 2 * (walk + pause), u = seconds % cycle;
             Vector2[] line = { a, b };
+            if (seconds >= Math.Floor((s.end - s.start) * 3600 / cycle) * cycle)
+                u = 0;
             if (u < pause) { pose = Along(line, 0); pose.vx = pose.vz = 0; pose.facing = rest; }
             else if (u < pause + walk) pose = Along(line, (u - pause) / walk, walk);
             else if (u < 2 * pause + walk) { pose = Along(line, 1); pose.vx = pose.vz = 0; pose.facing = rest + 180; }
@@ -485,11 +601,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return at;
             Site s = Sites[site];
             Rng r = new Rng(Hash(p.seed, (ulong)site + 77));
-            int cx = s.cx, cy = s.cy;
+            int cx = s.dcx, cy = s.dcy;
             for (int tries = 0; tries < 6; tries++)
             {
-                int nx = s.cx + r.Next(7) - 3, ny = s.cy + r.Next(7) - 3;
-                if (Walkable(nx, ny) && Clear(s.cx, s.cy, nx, ny)) { cx = nx; cy = ny; break; }
+                int nx = s.dcx + r.Next(7) - 3, ny = s.dcy + r.Next(7) - 3;
+                if (Walkable(nx, ny) && Clear(s.dcx, s.dcy, nx, ny)) { cx = nx; cy = ny; break; }
             }
             at = CellCenter(cx, cy) + new Vector2((float)r.Range(-20, 20), (float)r.Range(-20, 20));
             anchors[key] = at;
@@ -525,27 +641,63 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return true;
         }
 
-        // A* over walkable cells, 8-connected, preferring Daggerfall's better tiles (roads), then straightened.
-        Vector2[] Path(Vector2 from, Vector2 to)
+        // A walk's line: from the door (or the person's spot) along the street to the door (or spot). When the streets
+        // do not connect those cells the walk is counted and crosses the narrowest gap, so nobody vanishes mid-walk.
+        Vector2[] Route(TownPerson p, Step s)
         {
-            int sx = CellX(from.x), sy = CellY(from.y), tx = CellX(to.x), ty = CellY(to.y);
-            long key = ((long)(sy * GridW + sx) << 32) | (uint)(ty * GridW + tx);
-            Vector2[] found;
-            if (paths.TryGetValue(key, out found))
-                return found;
-            found = Search(sx, sy, tx, ty);
-            if (found != null)
+            bool fromDoor = (s.ends & FromDoor) != 0, toDoor = (s.ends & ToDoor) != 0;
+            Vector2 from = fromDoor ? DoorPoint(s.a) : Anchor(p, s.a), to = toDoor ? DoorPoint(s.b) : Anchor(p, s.b);
+            Site a = Sites[s.a], b = Sites[s.b];
+            int sx = fromDoor ? a.dcx : CellX(from.x), sy = fromDoor ? a.dcy : CellY(from.y), tx = toDoor ? b.dcx : CellX(to.x), ty = toDoor ? b.dcy : CellY(to.y);
+            Vector2[] cells = Path(sx, sy, tx, ty, false);
+            if (cells == null)
             {
-                found[0] = from;
-                found[found.Length - 1] = to;
+                // The streets do not join here (a fence, hedge or water edge in the navigation grid): cross the
+                // narrowest gap rather than vanish, or, past the search limit, walk straight there.
+                cells = Path(sx, sy, tx, ty, true);
+                if (noPath.Add(((long)p.index << 32) ^ (long)(s.start * 3600)))
+                {
+                    NoPathWalks++;
+                    LastNoPath = string.Format("person {0} from building {1} cell {2},{3} to {4} cell {5},{6}{7}", p.index, a.key, sx, sy, b.key, tx, ty, cells == null ? ", straight" : ", crossing");
+                }
+                if (cells == null)
+                    return new[] { from, to };
             }
-            paths[key] = found;
+            Vector2[] route = new Vector2[cells.Length + 2];
+            route[0] = from;
+            Array.Copy(cells, 0, route, 1, cells.Length);
+            route[route.Length - 1] = to;
+            return route;
+        }
+
+        readonly HashSet<long> noPath = new HashSet<long>();
+
+        // A* over walkable cells, 8-connected, preferring Daggerfall's better tiles (roads), then straightened. Cell
+        // centres only, shared by everyone who walks between the same two cells. Crossing: any cell of the grid may be
+        // used, a blocked one at a high cost, so the path goes through the narrowest gap.
+        Vector2[] Path(int sx, int sy, int tx, int ty, bool crossing)
+        {
+            long key = ((long)(sy * GridW + sx) << 32) | (uint)(ty * GridW + tx);
+            Dictionary<long, Vector2[]> cache = crossing ? crossings : paths;
+            Vector2[] found;
+            if (cache.TryGetValue(key, out found))
+                return found;
+            found = Search(sx, sy, tx, ty, crossing);
+            cache[key] = found;
             return found;
         }
 
-        Vector2[] Search(int sx, int sy, int tx, int ty)
+        readonly Dictionary<long, Vector2[]> crossings = new Dictionary<long, Vector2[]>();
+        const float BlockedCost = 40;
+
+        bool Passable(int cx, int cy, bool crossing)
         {
-            if (!Walkable(sx, sy) || !Walkable(tx, ty))
+            return crossing ? cx >= 0 && cy >= 0 && cx < GridW && cy < GridH : Walkable(cx, cy);
+        }
+
+        Vector2[] Search(int sx, int sy, int tx, int ty, bool crossing = false)
+        {
+            if (!Passable(sx, sy, crossing) || !Passable(tx, ty, crossing))
                 return null;
             int start = sy * GridW + sx, goal = ty * GridW + tx;
             Dictionary<int, float> cost = new Dictionary<int, float> { { start, 0 } };
@@ -564,10 +716,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 for (int dy = -1; dy <= 1; dy++)
                     for (int dx = -1; dx <= 1; dx++)
                     {
-                        if ((dx == 0 && dy == 0) || !Walkable(cx + dx, cy + dy) || (dx != 0 && dy != 0 && (!Walkable(cx + dx, cy) || !Walkable(cx, cy + dy))))
+                        if ((dx == 0 && dy == 0) || !Passable(cx + dx, cy + dy, crossing) || (dx != 0 && dy != 0 && (!Passable(cx + dx, cy, crossing) || !Passable(cx, cy + dy, crossing))))
                             continue;
                         int n = (cy + dy) * GridW + cx + dx;
-                        float step = (dx != 0 && dy != 0 ? 1.414f : 1f) * (1f + 6f / weight[n]);
+                        float step = (dx != 0 && dy != 0 ? 1.414f : 1f) * (weight[n] > 0 ? 1f + 6f / weight[n] : BlockedCost);
                         float g = cost[cur] + step;
                         float old;
                         if (cost.TryGetValue(n, out old) && old <= g)
