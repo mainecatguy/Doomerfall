@@ -942,8 +942,10 @@ comes by letter) pays the top amount, as before.
   reach that step: by hitting the target, using it, or arriving at the place.
 - When a quest teleports you (for example, into a dungeon), the game loads that place and puts you where the quest
   sent you. Saving waits until you have arrived ("Cannot save during a teleport."). If the place cannot be reached,
-  "The teleport fails. You remain where you were." appears within a few seconds and you can play and save again at
-  once; an autosave skipped during the teleport says "Autosave skipped: the teleport did not finish."
+  you can play and save again within a few seconds, and a message says where you are: "The teleport falls short. You
+  are outside your destination." when you got to the place's location but not inside it, or "The teleport fails. You
+  remain where you were." when you never left. The autosave for the teleport is made once it ends either way.
+- An autosave that cannot be made says "Autosave skipped: the game was not ready to save."
 
 ## Random encounters outdoors
 
