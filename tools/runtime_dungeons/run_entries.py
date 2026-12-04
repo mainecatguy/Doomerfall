@@ -5,6 +5,10 @@ GROUP is a location group (ddruntime.groups.tsv) whose map has a dungeon door. "
 cache, so the running game converts it on the door press; otherwise it is converted ahead of time, as a cached dungeon.
 --kit is an installed play folder (launcher, dfu, doomerfall.pk3, dfitems.pk3, data/overworld.pk3). --data holds this
 checkout's ddruntime.pk3 and privateershold.wad, _mesh.pk3, _doors.pk3. Logs stay under --out, outside the repository.
+--each-dungeon tests every dungeon a group's map has a door to (some maps hold two dungeon locations), each through its
+lowest door; otherwise only the lowest dungeon door of the map is used.
+--chain goes through all of them in one session instead (the first one twice, as always), and also requires each entry
+to put Daggerfall at the door Doom used, in the dungeon Doom named, and different dungeons to stay different in both games.
 Passes when every run reaches the dungeon in both games, comes back out, and no "not available yet" message appears.
 """
 import argparse
@@ -47,9 +51,13 @@ def convert(exe, group, ddt, work, winter=False):
 def same_place(dft, map_id):
     """Daggerfall arrived in Doom's dungeon: its GPS is at the door Doom named, and neither game reported a disagreement."""
     asked = re.search(r"transition 1: door found", dft) and re.search(r"transition 1: Daggerfall is in dungeon .*, target (-?\d+), .*gps (\d+),(\d+)", dft)
-    door = re.search(r"Daggerfall is in dungeon .*gps (\d+),(\d+)", dft)  # where it went in
-    outs = re.findall(r"Daggerfall is in exterior, .*gps (\d+),(\d+)", dft)  # every way out within half a map pixel
-    near = not door or all(abs(int(x) - int(door[1])) <= 16384 and abs(int(z) - int(door[2])) <= 16384 for x, z in outs)
+    # Every way out lies within half a map pixel of where that visit went in (two dungeons of one map can be further apart).
+    near, door = True, None
+    for kind, x, z in re.findall(r"Daggerfall is in (dungeon|exterior)\b.*gps (\d+),(\d+)", dft):
+        if kind == "dungeon":
+            door = (int(x), int(z))
+        elif door:
+            near = near and abs(int(x) - door[0]) <= 16384 and abs(int(z) - door[1]) <= 16384
     return bool(asked and int(asked[1]) == map_id and near and "games disagree" not in dft and "error: transition" not in dft)
 
 
@@ -57,6 +65,44 @@ def at_door(dft, uzt):
     door = re.search(r"transition 1: action 3, door ([\d.]+),([\d.]+)", uzt)
     gps = re.search(r"transition 1: Daggerfall is in dungeon .*gps (\d+),(\d+)", dft)
     return bool(door and gps and abs(float(door[1]) - int(gps[1])) <= 4 and abs(float(door[2]) - int(gps[2])) <= 4)
+
+
+def dungeon_exit(args, cache, group, mode, map_id):
+    """Puts the dungeon in the cache (or leaves it out, for a runtime conversion) and returns its first exit."""
+    dgroup = DUNGEON_GROUP + (map_id & 0xFFFFF)
+    dddt = cache / f"T{dgroup:05d}.ddt"
+    scratch = args.out / "work" / f"T{dgroup}.ddt"
+    prebuilt = group == 7154  # Privateer's Hold comes from its packages, as in the play build
+    if not prebuilt and not scratch.exists():
+        convert(args.converter, dgroup, scratch, args.out / "work" / f"T{dgroup}")
+    if not prebuilt and mode != "runtime":
+        shutil.copy2(scratch, dddt)
+    elif dddt.exists():
+        dddt.unlink()  # the game converts it on the door press
+    if prebuilt:
+        import zipfile
+        with zipfile.ZipFile(args.data / "privateershold_doors.pk3") as z:
+            info = z.read("DDDUNGN").decode()
+    else:
+        info = ddt_lumps(scratch)["DDDUNGN"].decode()
+    return [l.split()[1:] for l in info.splitlines() if l.startswith("exit ")][:1]
+
+
+def every_entry(dft, uzt):
+    """Each dungeon entry Doom made: Daggerfall found the door and entered within 4 units of Doom's door with Doom's
+    target, each target gives one Daggerfall dungeon, and different targets different ones. Returns (ok, summary)."""
+    names, bad = {}, []
+    entries = re.findall(r"transition (\d+): action 3, door ([\d.]+),([\d.]+), target (-?\d+)", uzt)
+    for seq, x, z, target in entries:
+        found = re.search(rf"transition {seq}: door found in ", dft)
+        inside = re.search(rf"transition {seq}: Daggerfall is in dungeon (.*), target (-?\d+), .*gps (\d+),(\d+)", dft)
+        if not (found and inside and inside[2] == target and abs(float(x) - int(inside[3])) <= 4 and abs(float(z) - int(inside[4])) <= 4):
+            bad.append(seq)
+            continue
+        names.setdefault(target, set()).add(inside[1])
+    distinct = all(len(v) == 1 for v in names.values()) and len({min(v) for v in names.values()}) == len(names)
+    summary = f"entries {len(entries)}, bad {bad}, dungeons " + "; ".join(f"{t}={'/'.join(sorted(v))}" for t, v in sorted(names.items()))
+    return bool(entries) and not bad and distinct, summary
 
 
 def main():
@@ -74,6 +120,8 @@ def main():
     ap.add_argument("--repeat", type=int, default=1, help="enter each target this many times, each run in its own run-<group>-NN folder")
     ap.add_argument("--hold", type=int, default=0, help="end each run this many tics after the arrival instead of walking back out")
     ap.add_argument("--exact-shape", action="store_true", help="exact-shape dungeon collision, as play-exact.bat (sets DD_EXACT_SHAPE for the games and the converter)")
+    ap.add_argument("--chain", action="store_true", help="with --each-dungeon: one session goes through every dungeon door of the map in turn")
+    ap.add_argument("--each-dungeon", action="store_true", help="enter every dungeon the map has a door to, not only the lowest door's")
     ap.add_argument("targets", nargs="+")
     args = ap.parse_args()
     if args.exact_shape:
@@ -81,9 +129,9 @@ def main():
     cache = args.out / "cache"
     cache.mkdir(parents=True, exist_ok=True)
     results = []
-    for target, attempt in [(t, n) for t in args.targets for n in range(1, args.repeat + 1)]:
-        group, _, mode = target.partition(":")
-        group = int(group)
+    plan = []
+    for target in args.targets:
+        group = int(target.partition(":")[0])
         # The test character's date is in winter, so the game reads the town's winter file (dd_towncache.cpp FileFor).
         town = cache / f"T{group:05d}W.ddt"
         if not town.exists():
@@ -92,31 +140,29 @@ def main():
         dungeon_doors = [d for d in doors if d[0] == "1"]
         if not dungeon_doors:
             sys.exit(f"group {group} has no dungeon door")
-        door = min(dungeon_doors, key=lambda d: float(d[5]))  # the lowest: some ruins also have door planes on upper floors
+        chosen = [min(dungeon_doors, key=lambda d: float(d[5]))]  # the lowest: some ruins also have door planes on upper floors
+        if args.each_dungeon:
+            chosen = [min((d for d in dungeon_doors if d[1] == t), key=lambda d: float(d[5])) for t in sorted({d[1] for d in dungeon_doors})]
+            print(f"group {group}: dungeon doors {len(dungeon_doors)}, dungeons {', '.join(d[1] for d in chosen)}")
+        plan += [(target, chosen, False)] if args.chain else [(target, [door], len(chosen) > 1) for door in chosen]
+    for (target, legs, several), attempt in [(p, n) for p in plan for n in range(1, args.repeat + 1)]:
+        group, _, mode = target.partition(":")
+        group = int(group)
+        exits = []
+        for door in legs:
+            exits += dungeon_exit(args, cache, group, mode, int(door[1]))
+        door = legs[0]
         map_id = int(door[1])
-        dgroup = DUNGEON_GROUP + (map_id & 0xFFFFF)
-        dddt = cache / f"T{dgroup:05d}.ddt"
-        scratch = args.out / "work" / f"T{dgroup}.ddt"
-        prebuilt = group == 7154  # Privateer's Hold comes from its packages, as in the play build
-        if not prebuilt and not scratch.exists():
-            convert(args.converter, dgroup, scratch, args.out / "work" / f"T{dgroup}")
-        if not prebuilt and mode != "runtime":
-            shutil.copy2(scratch, dddt)
-        elif dddt.exists():
-            dddt.unlink()  # the game converts it on the door press
-        if prebuilt:
-            import zipfile
-            with zipfile.ZipFile(args.data / "privateershold_doors.pk3") as z:
-                info = z.read("DDDUNGN").decode()
-        else:
-            info = ddt_lumps(scratch)["DDDUNGN"].decode()
-        exits = [l.split()[1:] for l in info.splitlines() if l.startswith("exit ")][:1]
 
-        run = args.out / f"run-{group}{'-runtime' if mode == 'runtime' else ''}{f'-{attempt:02d}' if args.repeat > 1 else ''}"
+        run = args.out / f"run-{group}{'-chain' if len(legs) > 1 else ''}{f'-{map_id}' if several else ''}{'-runtime' if mode == 'runtime' else ''}{f'-{attempt:02d}' if args.repeat > 1 else ''}"
         shutil.rmtree(run, ignore_errors=True)
         (run / "saves").mkdir(parents=True)
         text = HARNESS.read_text()
-        text = text.replace("@DOORS@", ", ".join(door[3:8])).replace("@EXITS@", ", ".join(v for e in exits for v in e) or "0, 0, 0, 0, 0")
+        text = text.replace("@DOORS@", ", ".join(v for d in legs for v in d[3:8])).replace("@EXITS@", ", ".join(v for e in exits for v in e) or "0, 0, 0, 0, 0")
+        if len(legs) > 1:  # each leg walks to its own dungeon's exit
+            old = "if (EXITS.Size() >= FIELDS)\n\t\t\t\t{\n\t\t\t\t\tp.SetOrigin((EXITS[0] + EXITS[3] * 40, EXITS[1] + EXITS[4] * 40, EXITS[2]), false);\n\t\t\t\t\tp.angle = atan2(-EXITS[4], -EXITS[3]);"
+            assert old in text
+            text = text.replace(old, "int e = st.leg * FIELDS;\n\t\t\t\tif (EXITS.Size() >= e + FIELDS)\n\t\t\t\t{\n\t\t\t\t\tp.SetOrigin((EXITS[e] + EXITS[e + 3] * 40, EXITS[e + 1] + EXITS[e + 4] * 40, EXITS[e + 2]), false);\n\t\t\t\t\tp.angle = atan2(-EXITS[e + 4], -EXITS[e + 3]);")
         if args.hold:
             text = text.replace('"@MODE@"', '"shot"').replace("st.timer > 330", f"st.timer > {args.hold}")
         text = text.replace("@MODE@", "route").replace("const LIMIT = 35 * 14;", "const LIMIT = 35 * 90;")  # a runtime conversion took 7-47 s, depending on machine load
@@ -180,10 +226,15 @@ def main():
         returned = bool(args.hold and "DTDONE shot" in log) or "DTRETURN" in log or "DTDONE done" in log
         ok = bool(reason == "finished" and arrive and df_in and returned and not refused and "DTFAIL" not in log)
         uzt = (run / "uz.log").read_text(errors="replace") if (run / "uz.log").exists() else ""
-        placed = same_place(dft, map_id) and at_door(dft, uzt)
+        chained, summary = every_entry(dft, uzt)  # every entry, re-entries included, went where Doom went
+        placed = same_place(dft, map_id) and at_door(dft, uzt) and chained
+        if len(legs) > 1:
+            doom_maps = {re.search(r"map=(\S+)", l)[1] for l in arrive}
+            placed = placed and chained and len(doom_maps) == len(legs) and len(arrive) == len(legs) + 1
+            print(f"    {summary}; Doom arrivals {len(arrive)} in {sorted(doom_maps)}")
         ok = ok and placed
         results.append(ok)
-        print(f"{'PASS' if ok else 'FAIL'} group {group} dungeon {map_id} ({'prebuilt' if prebuilt else mode or 'cached'}): stopped {reason}, refused {refused}, Daggerfall at the door {placed}")
+        print(f"{'PASS' if ok else 'FAIL'} group {group} dungeon {'+'.join(d[1] for d in legs)} ({'prebuilt' if group == 7154 else mode or 'cached'}): stopped {reason}, refused {refused}, Daggerfall at the door {placed}")
         for l in arrive[:1] + df_in[:1] + df_out[-1:] + [l for l in log.splitlines() if l.startswith(("DTFAIL", "DTDONE", "DTRETURN", "DTCLEAR", "DTPERSIST")) or any(k in l for k in FATAL)][:8]:
             print("   ", l[:200])
     print(f"{sum(results)}/{len(results)} passed")
