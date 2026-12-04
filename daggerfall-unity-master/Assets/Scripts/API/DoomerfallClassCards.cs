@@ -87,10 +87,12 @@ namespace DaggerfallConnect
         public static int PresetCount { get { return GunsCards.Length; } }
 
         // Doomguy (owner, 2026-12-02): a preset class beside the 18, offered only in guns mode. Skills by the owner and
-        // product owner; Warrior's hit points per level; no advantages or disadvantages. It has no CLASS*.CFG of its own:
-        // it takes the Warrior's attributes and advancement data and the Warrior's index for the new-game steps that read
-        // classic per-class data (biography questions, starting items, starting spells).
+        // product owner. 25 hit points per level, the class maker's lowest spell point multiplier, and the advancement
+        // multiplier the class maker computes from those (owner, 2026-12-03); no advantages or disadvantages. It has no
+        // CLASS*.CFG of its own: it takes the Warrior's attributes and the Warrior's index for the new-game steps that
+        // read classic per-class data (biography questions, starting items, starting spells).
         public const string DoomguyName = "Doomguy";
+        public const int DoomguyHitPointsPerLevel = 25;
         public const int DoomguyBaseIndex = 16; // Warrior
         static readonly S[] DoomguyCard =
         {
@@ -109,18 +111,19 @@ namespace DaggerfallConnect
         /// <summary>Doomguy's card. A copy.</summary>
         public static S[] DoomguyCardOf() { return (S[])DoomguyCard.Clone(); }
 
-        /// <summary>The Doomguy class, made from the Warrior's class data (CLASS16.CFG): its name, attributes, hit points
-        /// per level and advancement multiplier, Doomguy's card, and no advantages or disadvantages.</summary>
+        /// <summary>The Doomguy class: the Warrior's attributes (CLASS16.CFG), Doomguy's name, card, hit points per level,
+        /// low magicka and computed advancement multiplier, and no advantages or disadvantages.</summary>
         public static DFCareer MakeDoomguy(DFCareer warrior)
         {
             var c = new DFCareer();
             c.Name = DoomguyName;
-            c.HitPointsPerLevel = warrior.HitPointsPerLevel;
-            c.AdvancementMultiplier = warrior.AdvancementMultiplier;
+            c.HitPointsPerLevel = DoomguyHitPointsPerLevel;
+            c.AdvancementMultiplier = DFCareer.ClassMakerAdvancementMultiplier( // no advantages or disadvantages to add
+                DFCareer.ClassMakerHitPointDifficulty(DoomguyHitPointsPerLevel));
             c.Strength = warrior.Strength; c.Intelligence = warrior.Intelligence; c.Willpower = warrior.Willpower;
             c.Agility = warrior.Agility; c.Endurance = warrior.Endurance; c.Personality = warrior.Personality;
             c.Speed = warrior.Speed; c.Luck = warrior.Luck;
-            c.SpellPointMultiplier = DFCareer.SpellPointMultipliers.Times_0_50; // the class maker's "no advantage" value
+            c.SpellPointMultiplier = DFCareer.SpellPointMultipliers.Times_0_50; // the class maker's lowest (and default)
             c.SpellPointMultiplierValue = 0.5f;
             c.SetSkillLists(DoomguyCardOf());
             return c;
