@@ -71,7 +71,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 digest = TownRoster.Hash(digest, c.person.id ^ (ulong)(long)Math.Round(c.pose.x) * 31 ^ (ulong)(long)Math.Round(c.pose.z));
             bridge.LogLine(string.Format("town: report hour {0:F3} player {1:F0},{2:F0} visible {3} digest {4:x16} dead {5}", hours % 24, px, pz, candidates.Count, digest, deadCount));
             bridge.LogLine(string.Format("town: live since last report: {0} moves over one cell between polls{1}; {2} shown and {3} hidden by schedule, {4} of them away from every door{5}; no-path walks {6}{7}",
-                liveJumps, liveJump, liveShows, liveHides, liveAway, liveAwayAt, roster.NoPathWalks, roster.LastNoPath != null ? " (last " + roster.LastNoPath + ")" : ""));
+                liveJumps, liveJump, liveShows, liveHides, liveAway, liveAwayAt, roster.NoPathWalks, ""));
             liveJumps = liveShows = liveHides = liveAway = 0;
             liveJump = liveAwayAt = "";
             for (int i = 0; i < candidates.Count && i < 6; i++)
@@ -224,7 +224,64 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 }
             }
             bridge.LogLine(string.Format("town: sweep over 2 days: {0} step boundaries, {1} jumps over a cell (worst {2:F0}: {3}); {4} shows and {5} hides, {6} and {7} more than a cell from the door point (worst {8:F0}: {9}); {10} at places with no street door; fastest walk {11:F1} units/game s ({12}); no-path walks {13}{14}",
-                boundaries, jumps, worstJump, jumpAt, shows, hides, badShows, badHides, worstDoor, doorAt, noDoor, fastest, fastAt, roster.NoPathWalks, roster.LastNoPath != null ? " (last " + roster.LastNoPath + ")" : ""));
+                boundaries, jumps, worstJump, jumpAt, shows, hides, badShows, badHides, worstDoor, doorAt, noDoor, fastest, fastAt, roster.NoPathWalks, ""));
+            NoPaths(bridge, roster);
+        }
+
+        // Each no-path walk with why: the walkable area (8-connected, as the path search) around each end cell. Ends in
+        // different areas cannot be joined by any street path; ends in one area failed only by the search limit.
+        static void NoPaths(DoomerfallBridge bridge, TownRoster roster)
+        {
+            int[] area = new int[roster.GridW * roster.GridH];
+            List<int> sizes = new List<int> { 0 };
+            Dictionary<string, int> pairs = new Dictionary<string, int>();
+            foreach (int[] w in roster.NoPathCells)
+            {
+                int a = Area(roster, area, sizes, w[2], w[3]), b = Area(roster, area, sizes, w[5], w[6]);
+                string key = string.Format("building {0} cell {1},{2} (area {3}, {4} cells) to building {5} cell {6},{7} (area {8}, {9} cells): {10}",
+                    w[1], w[2], w[3], a, a > 0 ? sizes[a] : 0, w[4], w[5], w[6], b, b > 0 ? sizes[b] : 0, a == 0 || b == 0 ? "an end is not walkable" : a != b ? "separate walkable areas" : "one area, search limit");
+                int n;
+                pairs.TryGetValue(key, out n);
+                pairs[key] = n + 1;
+            }
+            int largest = 0;
+            for (int i = 1; i < sizes.Count; i++)
+                if (sizes[i] > sizes[largest]) largest = i;
+            bridge.LogLine(string.Format("town: no path: {0} walks over {1} distinct ends; largest walkable area so far {2} cells", roster.NoPathCells.Count, pairs.Count, sizes[largest]));
+            foreach (KeyValuePair<string, int> kv in pairs)
+                bridge.LogLine(string.Format("town: no path x{0}: {1}", kv.Value, kv.Key));
+        }
+
+        static int Area(TownRoster roster, int[] area, List<int> sizes, int cx, int cy)
+        {
+            if (!roster.WalkableCell(cx, cy))
+                return 0;
+            int start = cy * roster.GridW + cx;
+            if (area[start] != 0)
+                return area[start];
+            int id = sizes.Count, count = 0;
+            Stack<int> open = new Stack<int>();
+            open.Push(start);
+            area[start] = id;
+            while (open.Count > 0)
+            {
+                int cur = open.Pop(), x = cur % roster.GridW, y = cur / roster.GridW;
+                count++;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int nx = x + dx, ny = y + dy;
+                        if ((dx == 0 && dy == 0) || !roster.WalkableCell(nx, ny) || (dx != 0 && dy != 0 && (!roster.WalkableCell(nx, y) || !roster.WalkableCell(x, ny))))
+                            continue;
+                        int n = ny * roster.GridW + nx;
+                        if (area[n] != 0)
+                            continue;
+                        area[n] = id;
+                        open.Push(n);
+                    }
+            }
+            sizes.Add(count);
+            return id;
         }
 
         static double DoorMiss(TownRoster roster, int site, TownPose pose, ref int noDoor)

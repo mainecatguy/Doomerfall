@@ -66,6 +66,9 @@ class TDHarness : EventHandler
 """
 
 
+BRIEF = False  # run --brief: only the clock, the town sweep line and the live totals
+
+
 def middle_door():
     """The town building door nearest the middle of town ("1" rows are Privateer's Hold)."""
     rows = [l.split() for l in qf.ddt_lumps(qf.REVIEW / "data" / "cache" / "T07154.ddt")["DDDOORS"].decode().splitlines() if l.startswith("0 ")]
@@ -148,7 +151,8 @@ def run(name, hour, seconds):
             visible.append((report.group(1), int(report.group(2))))
             continue
         if ("town:" in line and "town: person" not in line) or "exception" in line.lower():
-            print("DF", line[:700])
+            if not BRIEF or "exception" in line.lower() or "clock set" in line or ("sweep over" in line and len(visible) == 0 and "Daggerfall city" not in line):
+                print("DF", line[:700])
     if visible:
         print(f"LIVE {len(visible)} reports, hours {visible[0][0]}-{visible[-1][0]}, listed {min(v for _, v in visible)}-{max(v for _, v in visible)};"
               f" {totals[0]} moves over a cell, {totals[1]} shown and {totals[2]} hidden by schedule, {totals[3]} away from every door")
@@ -163,6 +167,7 @@ if __name__ == "__main__":
         demo()
     elif command == "run":
         a = sys.argv
+        BRIEF = "--brief" in a
         run(a[2], float(a[a.index("--hour") + 1]), int(a[a.index("--seconds") + 1]) if "--seconds" in a else 45)
     elif command == "check":
         qf.check() if hasattr(qf, "check") else sys.exit("quest_foes has no check")

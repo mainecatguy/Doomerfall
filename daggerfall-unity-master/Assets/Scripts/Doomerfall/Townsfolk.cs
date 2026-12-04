@@ -94,9 +94,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             public int dcx, dcy;                    // the walkable cell in front of that door (cx, cy without one)
         }
 
-        // Walks whose street path search failed, so the walker crossed a gap in the grid. Read by the test report.
+        // Walks whose path search failed, so the walker was hidden for the walk: person, building and cell at each end.
+        // Read by the test report.
         public int NoPathWalks;
-        public string LastNoPath;
+        public readonly List<int[]> NoPathCells = new List<int[]>();
+        internal bool WalkableCell(int cx, int cy) { return Walkable(cx, cy); }
 
         public readonly int MapId;
         public readonly double OriginX, OriginZ;
@@ -642,26 +644,24 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         // A walk's line: from the door (or the person's spot) along the street to the door (or spot). When the streets
-        // do not connect those cells the walk is counted and crosses the narrowest gap, so nobody vanishes mid-walk.
+        // do not connect those cells, the cells nearest the two buildings' centres are tried (the approved fallback);
+        // when they do not connect either, the walker is hidden for the walk, and the walk is counted and kept in
+        // NoPathCells for the test report.
         Vector2[] Route(TownPerson p, Step s)
         {
             bool fromDoor = (s.ends & FromDoor) != 0, toDoor = (s.ends & ToDoor) != 0;
             Vector2 from = fromDoor ? DoorPoint(s.a) : Anchor(p, s.a), to = toDoor ? DoorPoint(s.b) : Anchor(p, s.b);
             Site a = Sites[s.a], b = Sites[s.b];
             int sx = fromDoor ? a.dcx : CellX(from.x), sy = fromDoor ? a.dcy : CellY(from.y), tx = toDoor ? b.dcx : CellX(to.x), ty = toDoor ? b.dcy : CellY(to.y);
-            Vector2[] cells = Path(sx, sy, tx, ty, false);
+            Vector2[] cells = Path(sx, sy, tx, ty) ?? Path(a.cx, a.cy, b.cx, b.cy);
             if (cells == null)
             {
-                // The streets do not join here (a fence, hedge or water edge in the navigation grid): cross the
-                // narrowest gap rather than vanish, or, past the search limit, walk straight there.
-                cells = Path(sx, sy, tx, ty, true);
                 if (noPath.Add(((long)p.index << 32) ^ (long)(s.start * 3600)))
                 {
                     NoPathWalks++;
-                    LastNoPath = string.Format("person {0} from building {1} cell {2},{3} to {4} cell {5},{6}{7}", p.index, a.key, sx, sy, b.key, tx, ty, cells == null ? ", straight" : ", crossing");
+                    NoPathCells.Add(new[] { p.index, a.key, sx, sy, b.key, tx, ty });
                 }
-                if (cells == null)
-                    return new[] { from, to };
+                return null;
             }
             Vector2[] route = new Vector2[cells.Length + 2];
             route[0] = from;
@@ -673,31 +673,21 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         readonly HashSet<long> noPath = new HashSet<long>();
 
         // A* over walkable cells, 8-connected, preferring Daggerfall's better tiles (roads), then straightened. Cell
-        // centres only, shared by everyone who walks between the same two cells. Crossing: any cell of the grid may be
-        // used, a blocked one at a high cost, so the path goes through the narrowest gap.
-        Vector2[] Path(int sx, int sy, int tx, int ty, bool crossing)
+        // centres only, shared by everyone who walks between the same two cells.
+        Vector2[] Path(int sx, int sy, int tx, int ty)
         {
             long key = ((long)(sy * GridW + sx) << 32) | (uint)(ty * GridW + tx);
-            Dictionary<long, Vector2[]> cache = crossing ? crossings : paths;
             Vector2[] found;
-            if (cache.TryGetValue(key, out found))
+            if (paths.TryGetValue(key, out found))
                 return found;
-            found = Search(sx, sy, tx, ty, crossing);
-            cache[key] = found;
+            found = Search(sx, sy, tx, ty);
+            paths[key] = found;
             return found;
         }
 
-        readonly Dictionary<long, Vector2[]> crossings = new Dictionary<long, Vector2[]>();
-        const float BlockedCost = 40;
-
-        bool Passable(int cx, int cy, bool crossing)
+        Vector2[] Search(int sx, int sy, int tx, int ty)
         {
-            return crossing ? cx >= 0 && cy >= 0 && cx < GridW && cy < GridH : Walkable(cx, cy);
-        }
-
-        Vector2[] Search(int sx, int sy, int tx, int ty, bool crossing = false)
-        {
-            if (!Passable(sx, sy, crossing) || !Passable(tx, ty, crossing))
+            if (!Walkable(sx, sy) || !Walkable(tx, ty))
                 return null;
             int start = sy * GridW + sx, goal = ty * GridW + tx;
             Dictionary<int, float> cost = new Dictionary<int, float> { { start, 0 } };
@@ -716,10 +706,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 for (int dy = -1; dy <= 1; dy++)
                     for (int dx = -1; dx <= 1; dx++)
                     {
-                        if ((dx == 0 && dy == 0) || !Passable(cx + dx, cy + dy, crossing) || (dx != 0 && dy != 0 && (!Passable(cx + dx, cy, crossing) || !Passable(cx, cy + dy, crossing))))
+                        if ((dx == 0 && dy == 0) || !Walkable(cx + dx, cy + dy) || (dx != 0 && dy != 0 && (!Walkable(cx + dx, cy) || !Walkable(cx, cy + dy))))
                             continue;
                         int n = (cy + dy) * GridW + cx + dx;
-                        float step = (dx != 0 && dy != 0 ? 1.414f : 1f) * (weight[n] > 0 ? 1f + 6f / weight[n] : BlockedCost);
+                        float step = (dx != 0 && dy != 0 ? 1.414f : 1f) * (1f + 6f / weight[n]);
                         float g = cost[cur] + step;
                         float old;
                         if (cost.TryGetValue(n, out old) && old <= g)
