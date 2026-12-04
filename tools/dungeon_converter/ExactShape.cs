@@ -216,28 +216,153 @@ static partial class Program
     // A wall face standing inside open air at (x, y): blocks the body unless it is low enough to step over.
     // allLayers: true only if every stacked layer at (x, y) is blocked. A Doom blocking flag blocks at every height, so a
     // wall inside open air on one level would otherwise be an invisible wall on the levels above and below it.
+    // allLayers also needs every layer *full*: the wall reaches down to less than a body height above the layer's floor.
+    // A wall hanging from high up (an arch or lintel with room to walk under it) is not full; it gets a 3D-midtex band
+    // (XPartialWall) instead of the flag, which would block under it too.
     static bool XBlockingWall(double x, double y, int sig, bool allLayers = false)
     {
-        if (sig == 0 || !xWallBuckets.TryGetValue(((int)Math.Floor(x / XBucket), (int)Math.Floor(y / XBucket)), out var list)) return false;
+        if (!allLayers)
+        {
+            if (sig == 0 || !xWallBuckets.TryGetValue(((int)Math.Floor(x / XBucket), (int)Math.Floor(y / XBucket)), out var list)) return false;
+            List<XInterval> layers;
+            lock (xSigLock) layers = xSigLayers[sig];
+            foreach (var w in list)
+            {
+                if (!XNear(w, x, y)) continue;
+                foreach (var v in layers)
+                {
+                    double lo = xPlanes[v.FP].Z(x, y), hi = xPlanes[v.CP].Z(x, y);
+                    if (Math.Min(hi, w.ZHi) - Math.Max(lo + XStep, w.ZLo) > 0) return true;
+                }
+            }
+            return false;
+        }
+        var s = XWallLayers(x, y, sig);
+        return s != null && s.All(l => l.hit && l.full);
+    }
+
+    static bool XNear(XWall w,double x, double y)
+    {
+        double dx = w.X1 - w.X0, dy = w.Y1 - w.Y0, l2 = dx * dx + dy * dy;
+        double t = ((x - w.X0) * dx + (y - w.Y0) * dy) / l2;
+        if (t < 0 || t > 1) return false;
+        double ex = w.X0 + t * dx - x, ey = w.Y0 + t * dy - y;
+        return ex * ex + ey * ey <= 0.3 * 0.3;
+    }
+
+    // Per stacked layer at (x, y): its floor and ceiling, whether a wall face inside its open air blocks it (above the step),
+    // the lowest bottom and highest top of those faces (clipped to the layer), and whether the wall is full (its bottom is
+    // less than a body height above the floor, so nothing walks under it).
+    static List<(double lo, double hi, bool hit, bool full, double wlo, double whi)> XWallLayers(double x, double y, int sig)
+    {
+        if (sig == 0 || !xWallBuckets.TryGetValue(((int)Math.Floor(x / XBucket), (int)Math.Floor(y / XBucket)), out var list)) return null;
         List<XInterval> layers;
         lock (xSigLock) layers = xSigLayers[sig];
-        var hit = new bool[layers.Count];
-        foreach (var w in list)
+        var res = new List<(double lo, double hi, bool hit, bool full, double wlo, double whi)>();
+        foreach (var v in layers)
         {
-            double dx = w.X1 - w.X0, dy = w.Y1 - w.Y0, l2 = dx * dx + dy * dy;
-            double t = ((x - w.X0) * dx + (y - w.Y0) * dy) / l2;
-            if (t < 0 || t > 1) continue;
-            double ex = w.X0 + t * dx - x, ey = w.Y0 + t * dy - y;
-            if (ex * ex + ey * ey > 0.3 * 0.3) continue;
-            for (int k = 0; k < layers.Count; k++)
+            double lo = xPlanes[v.FP].Z(x, y), hi = xPlanes[v.CP].Z(x, y), wlo = double.MaxValue, whi = double.MinValue;
+            foreach (var w in list)
             {
-                var v = layers[k];
-                double lo = xPlanes[v.FP].Z(x, y), hi = xPlanes[v.CP].Z(x, y);
-                if (Math.Min(hi, w.ZHi) - Math.Max(lo + XStep, w.ZLo) > 0) { if (!allLayers) return true; hit[k] = true; }
+                if (!XNear(w, x, y) || Math.Min(hi, w.ZHi) - Math.Max(lo + XStep, w.ZLo) <= 0) continue;
+                wlo = Math.Min(wlo, Math.Max(lo, w.ZLo)); whi = Math.Max(whi, Math.Min(hi, w.ZHi));
             }
+            bool hit = wlo < double.MaxValue;
+            res.Add((lo, hi, hit, hit && wlo < lo + PlayerScale.Height, wlo, whi));
         }
-        return allLayers && hit.All(b => b);
+        return res;
     }
+
+    // A wall face inside open air at (x, y) that blocks some stacked layers but not all: the heights it fills (each
+    // blocking wall face clipped to the layer it stands in), for a 3D-midtex line that blocks only there. Null when no
+    // layer is blocked, every layer is (the plain blocking flag does that), or the band would reach into a layer the
+    // wall leaves open (layers above and below with an open one between; such a wall stays unflagged, as before).
+    // Also a wall hanging with room to walk under it (not full, XWallLayers): its band starts at its own bottom.
+    static (double lo, double hi)? XPartialWall(double x, double y, int sig)
+    {
+        var s = XWallLayers(x, y, sig);
+        if (s == null || !s.Any(l => l.hit) || s.All(l => l.hit && l.full)) return null;
+        double rlo = s.Where(l => l.hit).Min(l => l.wlo), rhi = s.Where(l => l.hit).Max(l => l.whi);
+        // The band must leave every layer's walkable room open: all of a layer without a wall, under a hanging wall.
+        foreach (var l in s)
+        {
+            if (l.full) continue;
+            double top = l.hit ? l.wlo : l.hi;
+            if (Math.Min(top, rhi) - Math.Max(l.lo + XStep, rlo) > 0) return null;
+        }
+        return (rlo, rhi);
+    }
+
+    // Every layer of signature a is also a layer of b (same floor and ceiling planes): b only adds layers.
+    static bool XOnlyGains(int a, int b)
+    {
+        List<XInterval> la, lb;
+        lock (xSigLock) { la = xSigLayers[a] ?? new List<XInterval>(); lb = xSigLayers[b]; }
+        return la.All(v => lb.Any(w => w.FP == v.FP && w.CP == v.CP));
+    }
+
+    // A model wall face within a unit of the face's box, standing above the step in one of signature sig's layers: the
+    // piece is a thin solid (a wall between two rooms), not a crack.
+    static bool XWallsIn(List<int> loop, List<int> hFrom, List<int> hTo, List<double> px, List<double> py, int sig)
+    {
+        double x0 = loop.Min(h => px[hFrom[h]]) - 1, x1 = loop.Max(h => px[hFrom[h]]) + 1, y0 = loop.Min(h => py[hFrom[h]]) - 1, y1 = loop.Max(h => py[hFrom[h]]) + 1;
+        List<XInterval> layers;
+        lock (xSigLock) layers = xSigLayers[sig];
+        for (int j = (int)Math.Floor(y0 / XBucket); j <= (int)Math.Floor(y1 / XBucket); j++)
+            for (int i = (int)Math.Floor(x0 / XBucket); i <= (int)Math.Floor(x1 / XBucket); i++)
+            {
+                if (!xWallBuckets.TryGetValue((i, j), out var list)) continue;
+                foreach (var w in list)
+                {
+                    if (Math.Max(w.X0, w.X1) < x0 || Math.Min(w.X0, w.X1) > x1 || Math.Max(w.Y0, w.Y1) < y0 || Math.Min(w.Y0, w.Y1) > y1) continue;
+                    if (layers.Any(v => Math.Min(v.Hi, w.ZHi) - Math.Max(v.Lo + XStep, w.ZLo) > 0)) return true;
+                }
+            }
+        return false;
+    }
+
+    // Signature sig's floors and ceilings stay within a step of their height at (mx, my) over every corner of the loop (a
+    // steep sloped plane carried across a crack would put a floor or ceiling far off).
+    static bool XPlanesHold(List<int> loop, List<int> hFrom, List<double> px, List<double> py, int sig, double mx, double my)
+    {
+        List<XInterval> layers;
+        lock (xSigLock) layers = xSigLayers[sig];
+        foreach (var v in layers)
+        {
+            double lo = xPlanes[v.FP].Z(mx, my), hi = xPlanes[v.CP].Z(mx, my);
+            foreach (int h in loop)
+                if (Math.Abs(xPlanes[v.FP].Z(px[hFrom[h]], py[hFrom[h]]) - lo) > XStep || Math.Abs(xPlanes[v.CP].Z(px[hFrom[h]], py[hFrom[h]]) - hi) > XStep) return false;
+        }
+        return true;
+    }
+
+    // Radius of the largest circle inside a face loop, on a 1-unit grid (small faces only).
+    static double XInscribed(List<int> loop, List<int> hFrom, List<int> hTo, List<double> px, List<double> py)
+    {
+        double x0 = loop.Min(h => px[hFrom[h]]), x1 = loop.Max(h => px[hFrom[h]]), y0 = loop.Min(h => py[hFrom[h]]), y1 = loop.Max(h => py[hFrom[h]]);
+        double best = 0;
+        for (double y = y0 + 0.5; y < y1; y += 1)
+            for (double x = x0 + 0.5; x < x1; x += 1)
+            {
+                bool inside = false; double d2 = double.MaxValue;
+                foreach (int h in loop)
+                {
+                    double ax = px[hFrom[h]], ay = py[hFrom[h]], bx = px[hTo[h]], by = py[hTo[h]];
+                    if ((ay > y) != (by > y) && x < ax + (y - ay) * (bx - ax) / (by - ay)) inside = !inside;
+                    double dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+                    double t = l2 < 1e-12 ? 0 : Math.Clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1);
+                    double ex = ax + t * dx - x, ey = ay + t * dy - y;
+                    d2 = Math.Min(d2, ex * ex + ey * ey);
+                }
+                if (inside) best = Math.Max(best, Math.Sqrt(d2));
+            }
+        return best;
+    }
+
+    // Partial-wall bands of the map's boundary lines, by unordered vertex pair (set in RunExactShape, read by the merge
+    // and the writer).
+    static readonly Dictionary<(int, int), (double lo, double hi)> xLineBand = new();
+    static (int, int) XKey(int a, int b) => a < b ? (a, b) : (b, a);
 
     // Line set: collinear pieces within 0.15 unit share one exact line.
     sealed class XLine { public double Ux, Uy, Off; public List<(double a, double b)> Spans = new(); }
@@ -363,6 +488,8 @@ static partial class Program
         // 4. Keep real boundaries.
         var keep = new List<(int a, int b, bool block)>();
         var zoneOnlyKeep = new HashSet<int>(); // kept only because a door or water zone starts there; same layout both sides
+        var pieceBand = new Dictionary<int, (double lo, double hi)>(); // one-level walls: kept piece -> the heights it blocks
+        xLineBand.Clear();
         // Single-threaded on purpose: signature ids and the order of kept pieces decide ties later, so the output must
         // not depend on thread timing (same input, byte-identical WAD).
         {
@@ -378,6 +505,7 @@ static partial class Program
                 // behind the walls and the sliver pass never bridges it.
                 else if (XZone(mx + nx, my + ny) != XZone(mx - nx, my - ny)) { zoneOnlyKeep.Add(local.Count); local.Add((a, b, false)); }
                 else if (XBlockingWall(mx, my, s1, allLayers: true)) local.Add((a, b, true));
+                else if (XPartialWall(mx, my, s1) is { } band) { pieceBand[local.Count] = band; local.Add((a, b, false)); }
             }
         }
         Mark("classify");
@@ -390,7 +518,33 @@ static partial class Program
         var members = new Dictionary<int, List<int>>(); // cluster root -> every original point merged into it
         int Find(int v) { while (parent.TryGetValue(v, out int p) && p != v) v = p; return v; }
         double Len(int a, int b) => Math.Sqrt((px[b] - px[a]) * (px[b] - px[a]) + (py[b] - py[a]) * (py[b] - py[a]));
-        foreach (var (a, b, _) in keep.OrderBy(k => Len(k.a, k.b)))
+        // Loose ends too: a kept piece whose end touches no other kept piece is joined to the nearest kept point under
+        // DangleReach away. Pieces from lines merged in step 2 can stop 0.13 short of the corner they belong to (#630439035,
+        // -4612.5,820.37 and 820.50), and the open loop puts the room inside it outside every face.
+        const double DangleReach = 0.6;
+        var dangle = new List<(int a, int b)>();
+        {
+            var grid = new Dictionary<(long, long), List<int>>();
+            foreach (var v in degree.Keys)
+            {
+                var c = ((long)Math.Floor(px[v] / DangleReach), (long)Math.Floor(py[v] / DangleReach));
+                if (!grid.TryGetValue(c, out var l)) grid[c] = l = new();
+                l.Add(v);
+            }
+            foreach (var (v, d) in degree)
+            {
+                if (d != 1) continue;
+                long ci = (long)Math.Floor(px[v] / DangleReach), cj = (long)Math.Floor(py[v] / DangleReach);
+                int best = -1; double bd = DangleReach;
+                for (long di = -1; di <= 1; di++)
+                    for (long dj = -1; dj <= 1; dj++)
+                        if (grid.TryGetValue((ci + di, cj + dj), out var l))
+                            foreach (int w in l)
+                                if (w != v && Len(v, w) < bd) { bd = Len(v, w); best = w; }
+                if (best >= 0) dangle.Add((v, best));
+            }
+        }
+        foreach (var (a, b) in keep.Select(k => (k.a, k.b)).Concat(dangle).OrderBy(k => Len(k.Item1, k.Item2)))
         {
             int ra = Find(a), rb = Find(b);
             if (ra == rb || Len(ra, rb) >= 1) continue;
@@ -405,15 +559,50 @@ static partial class Program
         }
         var edges = new Dictionary<(int, int), bool>();
         var layoutEdges = new HashSet<(int, int)>(); // edges with at least one piece that is a real layout or wall boundary
+        var edgeBand = new Dictionary<(int, int), (double lo, double hi)>();
+        // The weld moves points up to 1 unit, so a welded point can land on another piece's middle (two parallel lines
+        // 0.75 apart, #6634853 x -4080 and -4080.75: a 144-unit edge then overlapped three shorter edges on the same
+        // line and the corridor beside them joined the void face). Each piece is split at every welded point within
+        // OnLine of it, so the graph stays planar.
+        const double OnLine = 0.15, Cell = 16;
+        var rootGrid = new Dictionary<(long, long), List<int>>();
+        foreach (int r in keep.SelectMany(k => new[] { Find(k.a), Find(k.b) }).Distinct())
+        {
+            var c = ((long)Math.Floor(px[r] / Cell), (long)Math.Floor(py[r] / Cell));
+            if (!rootGrid.TryGetValue(c, out var l)) rootGrid[c] = l = new();
+            l.Add(r);
+        }
+        int splitOnLine = 0;
         for (int n = 0; n < keep.Count; n++)
         {
             var (a0, b0, block) = keep[n];
             int a = Find(a0), b = Find(b0);
             if (a == b) continue;
-            var k = a < b ? (a, b) : (b, a);
-            edges[k] = edges.GetValueOrDefault(k) || block;
-            if (!zoneOnlyKeep.Contains(n)) layoutEdges.Add(k);
+            var chain = new List<(double t, int v)> { (0, a), (1, b) };
+            double dx = px[b] - px[a], dy = py[b] - py[a], l2 = dx * dx + dy * dy, len = Math.Sqrt(l2);
+            for (long i = (long)Math.Floor((Math.Min(px[a], px[b]) - OnLine) / Cell); i <= (long)Math.Floor((Math.Max(px[a], px[b]) + OnLine) / Cell); i++)
+                for (long j = (long)Math.Floor((Math.Min(py[a], py[b]) - OnLine) / Cell); j <= (long)Math.Floor((Math.Max(py[a], py[b]) + OnLine) / Cell); j++)
+                    if (rootGrid.TryGetValue((i, j), out var cell))
+                        foreach (int v in cell)
+                        {
+                            if (v == a || v == b) continue;
+                            double t = ((px[v] - px[a]) * dx + (py[v] - py[a]) * dy) / l2;
+                            if (t * len < OnLine || (1 - t) * len < OnLine) continue;
+                            if (Math.Abs((px[v] - px[a]) * dy - (py[v] - py[a]) * dx) / len < OnLine) chain.Add((t, v));
+                        }
+            if (chain.Count > 2) { chain.Sort(); splitOnLine += chain.Count - 2; }
+            for (int c = 1; c < chain.Count; c++)
+            {
+                int u = chain[c - 1].v, w = chain[c].v;
+                if (u == w) continue;
+                var k = u < w ? (u, w) : (w, u);
+                edges[k] = edges.GetValueOrDefault(k) || block;
+                if (!zoneOnlyKeep.Contains(n)) layoutEdges.Add(k);
+                if (pieceBand.TryGetValue(n, out var pb))
+                    edgeBand[k] = edgeBand.TryGetValue(k, out var eb) ? (Math.Min(eb.lo, pb.lo), Math.Max(eb.hi, pb.hi)) : pb;
+            }
         }
+        Console.WriteLine($"weld: {dangle.Count} loose ends paired with a point under 0.6 away, {splitOnLine} pieces split at a welded point on them");
         int under2After = edges.Keys.Count(k => Len(k.Item1, k.Item2) < 2);
         double maxMove = members.Count == 0 ? 0 : members.Max(kv => kv.Value.Max(m => Len(m, kv.Key)));
         Mark("weld");
@@ -578,17 +767,47 @@ static partial class Program
             // Not a sliver (a strip w wide has area / perimeter about w / 2). A strip with no layout at all (no floor, no
             // faces: the seam under a doorway's frame, 2.25 wide in #630439035) is bridged up to 4 units; the blocking-wall
             // test below still keeps real thin walls.
-            if (area <= 0 || area / perim >= (sigBefore[face] == 0 ? 2 : 1)) continue;
+            // Wider pieces too, if no body fits inside them (a crack in the floor between two models, up to 16 units wide
+            // at one end in #83032363, 737,5609): such a piece may only gain layers it lacks, never change its own.
+            bool crack = false;
+            if (area <= 0) continue;
+            if (area / perim >= (sigBefore[face] == 0 ? 2 : 1))
+            {
+                if (area > 4000 || XInscribed(loop, hFrom, hTo, px, py) >= PlayerScale.Radius) continue;
+                crack = true;
+            }
+            int pick = -1; double pickFloor = 0;
             foreach (int h in loop.OrderByDescending(h => Len(hFrom[h], hTo[h])))
             {
                 int other = faceOf[h ^ 1], os = sigBefore[other];
                 if (os == 0 || os == sigBefore[face]) continue;
                 double mx = (px[hFrom[h]] + px[hTo[h]]) / 2, my = (py[hFrom[h]] + py[hTo[h]]) / 2;
+                if (crack && (!XOnlyGains(sigBefore[face], os) || XWallsIn(loop, hFrom, hTo, px, py, os) || !XPlanesHold(loop, hFrom, px, py, os, mx, my))) continue;
                 if (XBlockingWall(mx, my, os) || (sigBefore[face] != 0 && XBlockingWall(mx, my, sigBefore[face]))) continue;
                 if (sigBefore[face] != 0 && XLosesAir(sigBefore[face], os, mx, my)) continue; // door 8 of Privateer's Hold: the strip across a doorway kept its opening
-                faceSig[face] = os; slivers++;
+                // A strip with no layout of its own takes the lowest floor among the neighbours it may join. Doom's box
+                // standing across the strip reads the highest floor under it, so a strip given a higher step's floor
+                // raises the floor over the lower steps beside it (#630439035, 192..240,594..595.5: a wall on its long
+                // edge, so it took the top step's 945 across a 12-unit edge, over steps at 932..897).
+                // The same for a strip whose layout the neighbour only adds to (a 1.5-wide strip between two flights
+                // of the stairs in Privateer's Hold, 906..1012,940.5..942: its own layout is the floor and roof, solid
+                // between; it took the landing's 612 over steps at 504..600): compare the lowest added floor.
+                if (sigBefore[face] == 0 || XOnlyGains(sigBefore[face], os))
+                {
+                    double floor = double.MaxValue;
+                    lock (xSigLock)
+                    {
+                        var own = sigBefore[face] == 0 ? new List<XInterval>() : xSigLayers[sigBefore[face]];
+                        foreach (var w in xSigLayers[os])
+                            if (!own.Any(v => v.FP == w.FP && v.CP == w.CP)) floor = Math.Min(floor, xPlanes[w.FP].Z(mx, my));
+                    }
+                    if (pick < 0 || floor < pickFloor - 0.5) { pick = os; pickFloor = floor; }
+                    continue;
+                }
+                if (pick < 0) pick = os;
                 break;
             }
+            if (pick >= 0) { faceSig[face] = pick; slivers++; }
         }
         // Holes: a closed loop that touches no other line (a door box floating in a 9-unit doorway, a nested piece of
         // the plane graph) gives its own outer boundary as a face of negative area. Its layout vote samples only a thin
@@ -643,11 +862,14 @@ static partial class Program
         for (int h = 0; h < hFrom.Count; h += 2)
         {
             int sl = SectorOf(faceOf[h]), sr = SectorOf(faceOf[h + 1]);
-            bool block = edges[hFrom[h] < hTo[h] ? (hFrom[h], hTo[h]) : (hTo[h], hFrom[h])];
-            if (sl == sr && (!block || sl < 0)) continue;
+            var ek = XKey(hFrom[h], hTo[h]);
+            bool block = edges[ek];
+            bool banded = !block && sl >= 0 && sr >= 0 && edgeBand.ContainsKey(ek);
+            if (sl == sr && !banded && (!block || sl < 0)) continue;
             // UDMF front is on the right of v1 -> v2; the face of half-edge a->b is on its left, so v1 = b, v2 = a.
             int v1 = hTo[h], v2 = hFrom[h], front = sl, back = sr;
             if (front < 0) { (v1, v2, front, back) = (v2, v1, back, front); }
+            if (banded) xLineBand[ek] = edgeBand[ek];
             outLines.Add((v1, v2, front, back, block || back < 0));
         }
         int beforeMerge = outLines.Count;
@@ -673,15 +895,55 @@ static partial class Program
         return (sectorSigs.Count, lineCount, ctrlCount, doorsUsed);
     }
 
+    static string exactDebugAt; // --exact-debug-at, same as DD_EXACT_DEBUG_AT
     // Diagnostic (DD_EXACT_DEBUG_AT="x,y;x,y"): the faces whose loop contains each point, with area, layout and zone.
     static void XDebugFaces(List<List<int>> loops, double[] area, List<int> sig, int[] sigBeforeSliver, int[] sigVoted, List<(int door, int water)> zone,
         List<int> hFrom, List<int> hTo, List<double> px, List<double> py, HashSet<(int, int)> layoutEdges)
     {
         string at = Environment.GetEnvironmentVariable("DD_EXACT_DEBUG_AT");
+        if (string.IsNullOrEmpty(at)) at = exactDebugAt;
         if (string.IsNullOrEmpty(at)) return;
+        Console.WriteLine($"debug: {loops.Count} faces, points {at}");
+        // Leaks: edges of the outer face (most negative area) with model ground on the outer face's side. A loop that
+        // does not close lets the room inside it join the outside.
+        {
+            int outer = Enumerable.Range(0, loops.Count).OrderBy(f => area[f]).First(), leaks = 0;
+            foreach (int h in loops[outer])
+            {
+                double x0 = px[hFrom[h]], y0 = py[hFrom[h]], dx = px[hTo[h]] - x0, dy = py[hTo[h]] - y0, l = Math.Sqrt(dx * dx + dy * dy);
+                if (l < 1e-6) continue;
+                double sx = x0 + dx * 0.5 - dy / l * 1.5, sy = y0 + dy * 0.5 + dx / l * 1.5;
+                if (XSig(sx, sy) == 0) continue;
+                if (leaks++ < 60) Console.WriteLine($"debug   leak {x0:F2},{y0:F2} -> {px[hTo[h]]:F2},{py[hTo[h]]:F2} len {l:F1}; outer side {sx:F1},{sy:F1} has ground");
+            }
+            Console.WriteLine($"debug   leak edges on the outer face {outer}: {leaks}");
+        }
         foreach (var p in at.Split(';'))
         {
             var xy = p.Split(','); double x = double.Parse(xy[0], System.Globalization.CultureInfo.InvariantCulture), y = double.Parse(xy[1], System.Globalization.CultureInfo.InvariantCulture);
+            // Edges near the point (within 80), with the faces on each side, and any pair of them that cross without
+            // a shared point (a graph that is not planar gives faces that miss parts of the ground).
+            var near = new List<int>();
+            for (int f = 0; f < loops.Count; f++)
+                foreach (int h in loops[f])
+                {
+                    if (hFrom[h] > hTo[h]) continue;
+                    double x0 = px[hFrom[h]], y0 = py[hFrom[h]], ddx = px[hTo[h]] - x0, ddy = py[hTo[h]] - y0, l2 = ddx * ddx + ddy * ddy;
+                    double t = l2 < 1e-12 ? 0 : Math.Clamp(((x - x0) * ddx + (y - y0) * ddy) / l2, 0, 1);
+                    if (Math.Abs(x0 + t * ddx - x) < 80 && Math.Abs(y0 + t * ddy - y) < 80) near.Add(h);
+                }
+            int FaceOfH(int h) { for (int f = 0; f < loops.Count; f++) if (loops[f].Contains(h)) return f; return -1; }
+            foreach (int h in near)
+                Console.WriteLine($"debug   near {x},{y}: edge {px[hFrom[h]]:F2},{py[hFrom[h]]:F2} -> {px[hTo[h]]:F2},{py[hTo[h]]:F2} faces {FaceOfH(h)} | {FaceOfH(h ^ 1)}");
+            for (int i = 0; i < near.Count; i++)
+                for (int j = i + 1; j < near.Count; j++)
+                {
+                    int a = hFrom[near[i]], b = hTo[near[i]], c = hFrom[near[j]], d = hTo[near[j]];
+                    if (a == c || a == d || b == c || b == d) continue;
+                    double Cr(int o, int u, int v) => (px[u] - px[o]) * (py[v] - py[o]) - (py[u] - py[o]) * (px[v] - px[o]);
+                    if (Cr(a, b, c) * Cr(a, b, d) < 0 && Cr(c, d, a) * Cr(c, d, b) < 0)
+                        Console.WriteLine($"debug   CROSSING near {x},{y}: {px[a]:F2},{py[a]:F2}->{px[b]:F2},{py[b]:F2} x {px[c]:F2},{py[c]:F2}->{px[d]:F2},{py[d]:F2}");
+                }
             for (int f = 0; f < loops.Count; f++)
             {
                 bool inside = false;
@@ -834,11 +1096,14 @@ static partial class Program
             if (L1.b != v) L1 = (L1.b, L1.a, L1.back, L1.front, L1.block);
             if (L2.a != v) L2 = (L2.b, L2.a, L2.back, L2.front, L2.block);
             if (L1.b != v || L2.a != v || L1.front != L2.front || L1.back != L2.back || L1.block != L2.block || L1.a == L2.b) continue;
+            bool hasB1 = xLineBand.TryGetValue(XKey(L1.a, L1.b), out var b1), hasB2 = xLineBand.TryGetValue(XKey(L2.a, L2.b), out var b2);
+            if (hasB1 != hasB2 || (hasB1 && b1 != b2)) continue; // a one-level wall keeps its own heights
             double ax = px[v] - px[L1.a], ay = py[v] - py[L1.a], bx = px[L2.b] - px[v], by = py[L2.b] - py[v];
             double la = Math.Sqrt(ax * ax + ay * ay), lb = Math.Sqrt(bx * bx + by * by);
             if (Math.Abs(ax * by - ay * bx) / (la * lb) > 0.002 || ax * bx + ay * by <= 0) continue;
             var merged = (L1.a, L2.b, L1.front, L1.back, L1.block);
             if (merged.front < 0) merged = (L2.b, L1.a, L1.back, L1.front, L1.block);
+            if (hasB1) xLineBand[XKey(merged.Item1, merged.Item2)] = b1;
             list[i1] = merged; alive[i2] = false;
             at[L2.b].Remove(i2); at[L2.b].Add(i1);
         }
@@ -1177,16 +1442,34 @@ static partial class Program
         var lineText = new StringBuilder(); var sideText = new StringBuilder(); var sectorText = new StringBuilder();
         int sides = 0, lineCount = 0;
         int Side(int sector, bool twoSided, string middle = "STONE2") { sideText.Append(twoSided ? $"sidedef {{ sector = {sector}; texturetop = \"STONE2\"; texturebottom = \"STONE2\"; }}\n" : $"sidedef {{ sector = {sector}; texturemiddle = \"{middle}\"; }}\n"); return sides++; }
+        double minX = px.Min(), minY = py.Min(), maxX = px.Max();
+        // Sloped planes come from floorplane_* / ceilingplane_*; their height field is only a reference, kept in range.
+        string Height(int plane) => xPlanes[plane].Flat ? F(xPlanes[plane].H) : F(Math.Clamp(xPlanes[plane].Z((minX + maxX) / 2, minY), -32000, 32000));
+        int banded = 0;
         foreach (var l in lines)
         {
-            int v1 = V(l.a), v2 = V(l.b), sf = Side(l.front, l.back >= 0);
+            int v1 = V(l.a), v2 = V(l.b);
+            if (l.back >= 0 && !l.block && xLineBand.TryGetValue(XKey(l.a, l.b), out var band))
+            {
+                // One-level wall: an invisible 3D midtexture solid from the wall's bottom to its top (whole units, rounded
+                // outwards). STONE2 is 128 tall in every IWAD; scaled to the band's height and, bottom-pegged, placed from
+                // the higher of the two sectors' floor reference heights (P_GetMidTexturePosition).
+                double lo = Math.Floor(band.lo), hi = Math.Max(lo + 1, Math.Ceiling(band.hi));
+                double peg = Math.Max(double.Parse(Height(xSigLayers[sectorSigs[l.front]][0].FP), CultureInfo.InvariantCulture),
+                                      double.Parse(Height(xSigLayers[sectorSigs[l.back]][0].FP), CultureInfo.InvariantCulture));
+                double scale = 128.0 / (hi - lo - 0.01); // render height RoundUp(128 / scale) = hi - lo
+                int mf = sides++;
+                sideText.Append(FormattableString.Invariant($"sidedef {{ sector = {l.front}; texturetop = \"STONE2\"; texturebottom = \"STONE2\"; texturemiddle = \"STONE2\"; scaley_mid = {scale:R}; offsety_mid = {(lo - peg) * scale:R}; }}\n"));
+                lineText.Append($"linedef {{ v1 = {v1}; v2 = {v2}; sidefront = {mf}; sideback = {Side(l.back, true)}; twosided = true; midtex3d = true; dontpegbottom = true; alpha = 0.0; renderstyle = \"translucent\";{(xUnderside > 0 ? " zoneboundary = true;" : "")} }}\n");
+                lineCount++; banded++;
+                continue;
+            }
+            int sf = Side(l.front, l.back >= 0);
             string extra = l.back >= 0 ? $" sideback = {Side(l.back, true)}; twosided = true;{(l.block ? " blocking = true;" : "")}{(xUnderside > 0 ? " zoneboundary = true;" : "")}" : " blocking = true;"; // exteriors: as the town raster, keeps UZDoom's recursive sound-zone flood shallow
             lineText.Append($"linedef {{ v1 = {v1}; v2 = {v2}; sidefront = {sf};{extra} }}\n");
             lineCount++;
         }
-        double minX = px.Min(), minY = py.Min(), maxX = px.Max();
-        // Sloped planes come from floorplane_* / ceilingplane_*; their height field is only a reference, kept in range.
-        string Height(int plane) => xPlanes[plane].Flat ? F(xPlanes[plane].H) : F(Math.Clamp(xPlanes[plane].Z((minX + maxX) / 2, minY), -32000, 32000));
+        if (banded > 0) Console.WriteLine($"one-level walls: {banded} 3D-midtex lines");
         // 3D floors: one solid slab per distinct pair (lower layer's ceiling plane, upper layer's floor plane), shared by
         // every sector that has it through its tag list (UDMF id plus moreids).
         var slabTag = new Dictionary<(int, int), int>();

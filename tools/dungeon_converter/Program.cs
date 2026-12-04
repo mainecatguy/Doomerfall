@@ -108,6 +108,7 @@ static partial class Program
             else if (args[a] == "--texture-table") a++; // used by --export-mesh: six archives, comma separated
             else if (args[a] == "--grid-collision") gridCollision = true; // old axis-aligned boundaries and flat planes
             else if (args[a] == "--exact-shape") exactShape = true; // ExactShape.cs: collision from the models' faces, no grid
+            else if (args[a] == "--exact-debug-at") exactDebugAt = args[++a]; // faces at "x,y;x,y" (XDebugFaces)
             else if (args[a] == "--exact-measure") exactMeasure = args[++a]; // ExactMeasure.cs: score a map against the models
             else if (args[a] == "--exact-parity") exactParity = args[++a]; // ExactParity.cs: point collision parity, test only
             else if (args[a] == "--parity-pitch") exactParityPitch = double.Parse(args[++a], CultureInfo.InvariantCulture);

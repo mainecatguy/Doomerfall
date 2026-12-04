@@ -1,7 +1,7 @@
 """Why does a move fail? Puts the player at x,y,z and tries TryMove to tx,ty; prints the opening, the sector under each
 box corner (with its 3D floor count), nearby things, and the blocking line. Doom runs alone on quiet_run.py's private
 desktop with the play folder's UZDoom and data (like floor_check.py), about 15 seconds.
-usage: move_probe.py <play folder> <wad> "x,y,z,tx,ty;..."
+usage: move_probe.py <map wad> "x,y,z,tx,ty;..." [--exe uzdoom.exe]   (DOOM2.WAD and the map alone)
 """
 import subprocess, sys, tempfile, zipfile
 from pathlib import Path
@@ -49,18 +49,21 @@ class MPProbe : EventHandler
 	}
 }
 '''
-play, wad, pts = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+wad, pts = Path(sys.argv[1]), sys.argv[2]
+exe = sys.argv[sys.argv.index("--exe") + 1] if "--exe" in sys.argv else r"D:\dev\DoomDaggerfall-build\uzdoom\Release\uzdoom.exe"
 flat = ", ".join(c for p in pts.split(";") for c in p.split(","))
-data = play / "data"
-with tempfile.TemporaryDirectory() as tmp:
+# ignore_cleanup_errors: UZDoom's process tree may still hold the folder for a moment after quiet_run returns.
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     tmp = Path(tmp)
     with zipfile.ZipFile(tmp / "probe.pk3", "w") as z:
         z.writestr("zscript.txt", ZS.replace("@PTS@", flat))
         z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "MPProbe" }\n')
-    subprocess.run([sys.executable, QUIET, "--timeout", "40", "--cwd", str(tmp), "--", str(play / "uzdoom" / "uzdoom.exe"), "-iwad", IWAD,
-                    "-file", str(data / "ddruntime.pk3"), str(wad), str(data / "privateershold_mesh.pk3"), str(data / "privateershold_doors.pk3"),
-                    str(tmp / "probe.pk3"), "-config", str(tmp / "probe.ini"), "-nomonsters", "+map", "MAP01", "+logfile", "probe",
+    (tmp / "probe.ini").write_text("[GlobalSettings]\nqueryiwad=false\nvid_fullscreen=false\n")
+    (tmp / "run.cfg").write_text("wait 40; quit\n")
+    qr = subprocess.run([sys.executable, QUIET, "--timeout", "40", "--cwd", str(tmp), "--", exe, "-iwad", IWAD,
+                    "-file", str(wad), str(tmp / "probe.pk3"), "-config", str(tmp / "probe.ini"), "-nomonsters",
+                    "+map", "MAP01", "+logfile", "probe.log", "+exec", "run.cfg",
                     "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0"],
-                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    log = (tmp / "log-probe.txt").read_text(errors="replace") if (tmp / "log-probe.txt").exists() else ""
-print("\n".join(l for l in log.splitlines() if l.startswith("MP") or "Script error" in l))
+                   stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    log = (tmp / "probe.log").read_text(errors="replace") if (tmp / "probe.log").exists() else qr.stdout + qr.stderr
+print("\n".join(l for l in log.splitlines() if l.startswith("MP") or "rror" in l) or "no probe output; log:\n" + log[-2000:])
