@@ -13,6 +13,8 @@
 #include "gamestate.h"
 #include "m_argv.h"
 
+FString G_BuildSaveName(const char *prefix); // savegamemanager.cpp
+
 FARG_ADVANCED(dfquestmovefail, "Doomerfall", "", "Quest move test only: every quest teleport aims at a place Doom cannot reach, then one save is made.");
 
 void DD_BridgeLog(const char *text);
@@ -55,6 +57,7 @@ void DD_QuestMoveTestFrame(int64_t now)
 {
 	if (!saveAt || now < saveAt || gamestate != GS_LEVEL || !DD_BridgeSaveIdle()) return;
 	saveAt = 0;
-	Log("saving to questmovefail.zds");
-	G_SaveGame("questmovefail.zds", "Doomerfall quest move test", false);
+	const FString file = G_BuildSaveName("questmovefail"); // a full path in the save folder, as the menu's saves
+	Log("saving to questmovefail.zds in the save folder");
+	G_SaveGame(file.GetChars(), "Doomerfall quest move test", false);
 }

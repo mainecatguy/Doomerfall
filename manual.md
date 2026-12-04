@@ -941,7 +941,9 @@ comes by letter) pays the top amount, as before.
 - For now you cannot cast spells. A quest that asks you to cast a named spell (such as Sleep) counts it as cast when you
   reach that step: by hitting the target, using it, or arriving at the place.
 - When a quest teleports you (for example, into a dungeon), the game loads that place and puts you where the quest
-  sent you. Saving waits until you have arrived.
+  sent you. Saving waits until you have arrived ("Cannot save during a teleport."). If the place cannot be reached,
+  "The teleport fails. You remain where you were." appears within a few seconds and you can play and save again at
+  once; an autosave skipped during the teleport says "Autosave skipped: the teleport did not finish."
 
 ## Random encounters outdoors
 
