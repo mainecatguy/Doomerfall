@@ -39,6 +39,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         void OnDestroy() { AmbientEffectsPlayer.OnDoomerfallSound -= OneShot; }
 
+        // A loaded save is about to be announced (plain load, load ready): sends the line now, ahead of that event, so
+        // Doom knows the loaded game's season before it loads the place. The bridge keeps events in order.
+        internal void SendNow()
+        {
+            sent = null;
+            Update();
+        }
+
         void OneShot(SoundClips clip)
         {
             if (bridge != null) bridge.SendText("amb " + (int)clip);

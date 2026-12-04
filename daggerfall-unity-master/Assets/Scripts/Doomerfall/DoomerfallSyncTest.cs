@@ -3,6 +3,7 @@
 // position sync has aligned, it places a hostile rat beside the player, which must neither move nor attack, and checks
 // that the main camera still renders. DoomerfallPositionSync reports the rat and the start health in its status line.
 //   -dfsynctestenemyai   negative control: leaves enemy AI on, to prove the test can see an attack.
+//   -dfsyncmonth <0-11>  starts the clock in that month (0 Morning Star, winter), as a save from that season would.
 //   -dfinventorytest     also gives the character a longsword and a dagger to equip and move.
 //   -dfswimtest          also puts Daggerfall's state in Game, so PlayerEntity's per-minute rules run (swim test),
 //                        and gives the character Regeneration: In Water at 60 health.
@@ -19,6 +20,35 @@ using UnityEngine.SceneManagement;
 
 namespace DaggerfallWorkshop.Game.Doomerfall
 {
+    // -dfsyncmonth <0-11>: sets the month once, in the game scene's first frame, after SaveLoadManager.Start has put the
+    // clock at the classic start (Morning Star, winter) and before DoomerfallWorldLook sends its first line.
+    [DefaultExecutionOrder(-1000)]
+    internal sealed class DoomerfallSyncMonth : MonoBehaviour
+    {
+        DoomerfallBridge bridge;
+        int month;
+
+        internal static void Attach(DoomerfallBridge owner)
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int at = Array.IndexOf(args, "-dfsyncmonth");
+            if (at < 0 || at + 1 >= args.Length)
+                return;
+            var test = owner.gameObject.AddComponent<DoomerfallSyncMonth>();
+            test.bridge = owner;
+            test.month = int.Parse(args[at + 1]);
+        }
+
+        void Update()
+        {
+            if (DaggerfallUnity.Instance == null || DaggerfallUnity.Instance.WorldTime == null)
+                return;
+            DaggerfallUnity.Instance.WorldTime.Now.Month = month;
+            bridge.LogLine("sync test: month set to " + month + ", season " + DaggerfallUnity.Instance.WorldTime.Now.SeasonValue);
+            Destroy(this);
+        }
+    }
+
     internal sealed class DoomerfallSyncTest : MonoBehaviour
     {
         const int GameSceneIndex = 1;
@@ -65,6 +95,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Application.targetFrameRate = -1;
 
             yield return SceneManager.LoadSceneAsync(GameSceneIndex);
+            DoomerfallSyncMonth.Attach(bridge);
             while (!DaggerfallUnity.Instance.IsReady || !GameManager.Instance.IsReady)
                 yield return null;
 

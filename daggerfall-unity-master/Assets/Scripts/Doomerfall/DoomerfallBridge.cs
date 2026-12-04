@@ -48,6 +48,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         // True in a working bridge session. Doom's death screen then replaces Daggerfall's automatic restart.
         public static bool SessionActive { get; private set; }
+        internal DoomerfallWorldLook WorldLook { get; private set; } // a load sends its line first (DoomerfallWorldLook.SendNow)
 
         IntPtr session;
         StreamWriter log;
@@ -299,7 +300,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             plainLoad.Guards = guards;
             gameObject.AddComponent<DoomerfallEncounters>().Init(this, sync, monsters);
             gameObject.AddComponent<DoomerfallCityLights>().Init(this);
-            gameObject.AddComponent<DoomerfallWorldLook>().Init(this);
+            WorldLook = gameObject.AddComponent<DoomerfallWorldLook>();
+            WorldLook.Init(this);
             gameObject.AddComponent<DoomerfallPerks>().Init(this, sync);
             DoomerfallPerksTest.Attach(this, sync); // test only: -dfperktest <skill>
             gameObject.AddComponent<DoomerfallHiddenWorld>().Init(this, sync, Environment.GetCommandLineArgs());

@@ -61,6 +61,7 @@ constexpr int FOG_UNITS = 16;						// sector fog density steps per Doom fog dens
 struct World { int index = -1, frame = 0, stars = 0, night = 0, ambient = 0, weather = 0, loop = 0, sun = 0, elevation = 90, winter = -1; };	// winter: -1 when not sent	// elevation: sun height in degrees, 90 when not sent
 World world;
 bool haveWorld;
+bool seasonKnown;	// a sky line carried the season (dd_bridge.cpp DD_BridgeWaitSeason)
 // Unity's fog as Daggerfall draws it now, from the bridge line "fog <on> <mode> <density> <start> <end> <r> <g> <b> <sky>".
 struct FogLine { int on = 0, mode = 0; float density = 0, start = 0, end = 0; int r = 0, g = 0, b = 0, sky = 0; };
 FogLine fogLine;
@@ -421,13 +422,15 @@ bool DD_WeatherText(const char *text)
 		return true;
 	}
 	if (sscanf(text, "sky %d %d %d %d %d %d %d %d %d %d", &w.index, &w.frame, &w.stars, &w.night, &w.ambient, &w.weather, &w.loop, &w.sun, &w.elevation, &w.winter) < 8) return false;
-	if (w.winter >= 0) DDTownCache::SetWinter(w.winter != 0);
+	if (w.winter >= 0) DDTownCache::SetWinter(w.winter != 0), seasonKnown = true;
 	if (!haveWorld || w.weather != world.weather || w.index != world.index || w.stars != world.stars)
 		DD_DebugPrintf("DDWEATHER from Daggerfall: sky %d frame %d stars %d night %d ambient %d weather %d loop %d\n", w.index, w.frame, w.stars, w.night, w.ambient, w.weather, w.loop);
 	world = w;
 	haveWorld = true;
 	return true;
 }
+
+bool DD_WeatherSeasonKnown() { return seasonKnown; }	// [Doomerfall] from Daggerfall's sky line or a hand-fed dd_sky
 
 // Brightness for the DFMesh layer outdoors: Daggerfall's daylight, full at 1 (hw_dfmesh.cpp).
 bool DD_WeatherMeshLight(float &brightness)

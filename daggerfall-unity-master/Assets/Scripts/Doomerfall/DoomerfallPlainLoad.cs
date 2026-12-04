@@ -108,6 +108,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
             string where;
             DfbPlainLoad place = Place(out where);
+            if (bridge.WorldLook != null)
+                bridge.WorldLook.SendNow(); // the save's season reaches Doom before the place it loads
             var e = new DfbEvent { kind = Dfb.KIND_PLAIN_LOAD, tic = (uint)Time.frameCount, plainLoad = place };
             bridge.Send(ref e);
             bridge.LogLine(string.Format("plain load: {0} held in {1}, world {2},{3} yaw {4:F0}, space start {5:F1},{6:F1},{7:F1} yaw {8:F0}, health {9}/{10}, {11} items",
