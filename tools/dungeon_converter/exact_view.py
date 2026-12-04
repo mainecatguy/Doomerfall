@@ -58,6 +58,7 @@ def main():
     ap.add_argument("wad"); ap.add_argument("out")
     ap.add_argument("x", type=float); ap.add_argument("y", type=float); ap.add_argument("z", type=float); ap.add_argument("yaw", type=float)
     ap.add_argument("--frames", type=int, default=300)
+    ap.add_argument("--map", default="MAP01")  # building interiors use their own map name (DDS....)
     a = ap.parse_args()
     out = os.path.abspath(a.out)
     os.makedirs(out, exist_ok=True)
@@ -73,11 +74,11 @@ def main():
     cmd = [sys.executable, QUIET, "--timeout", "45", "--cwd", out, "--", UZDOOM, "-iwad", IWAD, "-file", os.path.abspath(a.wad),
            os.path.join(HERE, "exact_view"), "-config", os.path.join(out, "view.ini"), "-nomonsters", "-skill", "3", "-stdout",
            "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+screenblocks", "12",
-           "+crosshair", "0", "+screenshot_type", "png", "+show_messages", "0", "+logfile", "view.log", "+map", "MAP01", "+exec", "view.cfg"]
+           "+crosshair", "0", "+screenshot_type", "png", "+show_messages", "0", "+logfile", "view.log", "+map", a.map, "+exec", "view.cfg"]
     res = subprocess.run(cmd, capture_output=True, text=True)
     log = open(os.path.join(out, "view.log"), errors="replace").read() if os.path.exists(os.path.join(out, "view.log")) else res.stdout
     lines = log.splitlines()
-    started = any(l.strip().startswith("MAP01") for l in lines)
+    started = any(l.strip().startswith(a.map) for l in lines)
     errors = [l for l in lines if ("rror" in l or "FatalError" in l) and "DOOM2" not in l][:6]
     frame = [l for l in lines if "DFXFRAME" in l]
     for l in lines:

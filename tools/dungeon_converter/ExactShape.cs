@@ -1165,7 +1165,7 @@ static partial class Program
         foreach (var l in lines)
         {
             int v1 = V(l.a), v2 = V(l.b), sf = Side(l.front, l.back >= 0);
-            string extra = l.back >= 0 ? $" sideback = {Side(l.back, true)}; twosided = true;{(l.block ? " blocking = true;" : "")}" : " blocking = true;";
+            string extra = l.back >= 0 ? $" sideback = {Side(l.back, true)}; twosided = true;{(l.block ? " blocking = true;" : "")}{(xUnderside > 0 ? " zoneboundary = true;" : "")}" : " blocking = true;"; // exteriors: as the town raster, keeps UZDoom's recursive sound-zone flood shallow
             lineText.Append($"linedef {{ v1 = {v1}; v2 = {v2}; sidefront = {sf};{extra} }}\n");
             lineCount++;
         }
