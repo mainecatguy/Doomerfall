@@ -559,6 +559,16 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             return filteredEnchantments;
         }
 
+        // [Doomerfall] False for a gun when the effect's secondary list would be empty: nothing left in it works on a gun.
+        bool OffersAnyToItem(IEntityEffect effect)
+        {
+            if (!Doomerfall.DoomerfallGunEnchants.IsGun(selectedItem))
+                return true;
+            EnchantmentSettings[] all = GetFilteredEnchantments(effect);
+            return all.Any(e => Doomerfall.DoomerfallGunEnchants.Offers(selectedItem, e) &&
+                (all.Length == 1 || effect.HasItemMakerFlags(ItemMakerFlags.AllowMultipleSecondaryInstances) || !ContainsEnchantmentSettings(e)));
+        }
+
         void SortForcedEnchantments(EnchantmentSettings parentEnchantment, ForcedEnchantmentSet set, out EnchantmentSettings[] forcedPowersOut, out EnchantmentSettings[] forcedSideEffectsOut)
         {
             List<EnchantmentSettings> forcedPowers = new List<EnchantmentSettings>();
@@ -652,6 +662,9 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
                 if (effect.IsEnchantmentExclusiveTo(currentPowers) || effect.IsEnchantmentExclusiveTo(currentSideEffects))
                     continue;
 
+                if (!OffersAnyToItem(effect)) // [Doomerfall] nothing here works on a gun
+                    continue;
+
                 enchantmentPrimaryPicker.ListBox.AddItem(effect.GroupName, -1, effect);
             }
             uiManager.PushWindow(enchantmentPrimaryPicker);
@@ -695,6 +708,9 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
 
                 // Filter if any current primary enchantments are exclusive to this one
                 if (effect.IsEnchantmentExclusiveTo(currentPowers) || effect.IsEnchantmentExclusiveTo(currentSideEffects))
+                    continue;
+
+                if (!OffersAnyToItem(effect)) // [Doomerfall] nothing here works on a gun
                     continue;
 
                 enchantmentPrimaryPicker.ListBox.AddItem(effect.GroupName, -1, effect);
@@ -847,6 +863,9 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             EnchantmentSettings[] currentSideEffects = sideEffectsList.GetEnchantments();
             foreach (EnchantmentSettings enchantment in filteredEnchantments)
             {
+                if (!Doomerfall.DoomerfallGunEnchants.Offers(selectedItem, enchantment)) // [Doomerfall] does nothing on a gun
+                    continue;
+
                 // Filter out enchantment when multiple instances not allowed
                 if (!effect.HasItemMakerFlags(ItemMakerFlags.AllowMultipleSecondaryInstances))
                 {

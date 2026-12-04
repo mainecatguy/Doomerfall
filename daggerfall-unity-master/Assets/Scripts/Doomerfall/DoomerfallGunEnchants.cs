@@ -221,6 +221,27 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return spec.Length > 0 && lines.Count > 0 ? string.Join(";", lines.ToArray()) + ";" + spec : (lines.Count > 0 ? string.Join(";", lines.ToArray()) : spec);
         }
 
+        // ---- Item maker ----
+
+        const short VampiricWhenStrikes = 1;       // VampiricEffect.Params.WhenStrikes, private there
+
+        // Whether the item maker offers this enchantment for the item. A gun is not offered what does nothing on it yet
+        // (owner, 2026-12-03): Potent Vs, Low Damage Vs, Vampiric when strikes, and Cast When Strikes without a damage
+        // spell. Guns that already have one keep it.
+        internal static bool Offers(DaggerfallUnityItem item, EnchantmentSettings e)
+        {
+            if (!IsGun(item))
+                return true;
+            if (e.EffectKey == PotentVs.EffectKey || e.EffectKey == LowDamageVs.EffectKey)
+                return false;
+            if (e.EffectKey == VampiricEffect.EffectKey)
+                return e.ClassicParam != VampiricWhenStrikes;
+            if (e.EffectKey != CastWhenStrikes.EffectKey)
+                return true;
+            Magic m;
+            return string.IsNullOrEmpty(e.CustomParam) && TryRead(e.ClassicParam, out m) && m.damage; // guns read classic spells only
+        }
+
         // ---- Display ----
 
         // The item maker's secondary list: a gun's damage spells with the damage each hit deals at the player's level.
@@ -229,7 +250,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Magic m;
             if (!IsGun(item) || e.EffectKey != CastWhenStrikes.EffectKey || !string.IsNullOrEmpty(e.CustomParam) || !TryRead(e.ClassicParam, out m))
                 return e.SecondaryDisplayName;
-            return m.damage ? string.Format("{0} {1}-{2}", e.SecondaryDisplayName, m.Min, m.Max) : e.SecondaryDisplayName + " (no gun effect)";
+            return m.damage ? string.Format("{0} {1}-{2}", e.SecondaryDisplayName, m.Min, m.Max) : e.SecondaryDisplayName;
         }
 
         // The item maker's name box: a gun's name, not its stored Doom state.

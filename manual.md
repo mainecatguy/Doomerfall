@@ -581,8 +581,10 @@ their name and powers show at once, with no need for the identify service.
   damage enchantments, each with its own pool. A put-away gun's pool waits where it was.
 - Guns have a condition, shown in their info. Enchantment damage wears the gun very slowly. At 0 the gun still fires,
   but its enchantments do nothing until it is repaired.
-- Other weapon enchantments (spells that do not deal damage, Potent Vs, Vampiric) can be put on a gun but do nothing
-  on it yet. The item maker marks such spells "(no gun effect)". The gun's info lists every other power by name.
+- The item maker does not offer a gun the weapon enchantments that do nothing on it yet: Potent Vs, Low Damage Vs,
+  Vampiric when strikes, and Cast When Strikes with any spell but Wizard's Fire, Ice Bolt, Ice Storm and Fire Storm
+  (Wildfire's damage over time does not work on guns either). Swords, armor and other items are offered the same
+  enchantments as before. A gun that already has one keeps it, and its info still lists it.
 
 ## No shields (for now)
 
