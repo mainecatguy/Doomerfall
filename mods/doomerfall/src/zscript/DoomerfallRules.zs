@@ -133,8 +133,11 @@ class DoomerfallRules : StaticEventHandler
 	// Falling damage (owner, 2026-11-27, Q&A item 6, gamedesign/decisions/20261127-qa-batch1-owner.md): a fall up
 	// to 1.5 times the player's jump height is free, so the safe height grows with Jumping as the jump does. Every
 	// metre past it costs 5 HP, Daggerfall's rate (PlayerHealth.ApplyPlayerFallDamage: 5 HP a metre past 5 m).
-	// With Doom's default JumpZ (8) and gravity the safe fall is 1.8 m at Jumping 0, 2.6 m at 25, 3.1 m at 50,
-	// 3.5 m at 75 and 3.9 m at 100.
+	// With Doom's default JumpZ (8) and gravity the safe fall is 1.8 m at Jumping 0, 2.6 m at 25 and 3.1 m at 50.
+	// Jumping 75 perk (owner, 2026-12-03, gamedesign/decisions/20261203-jumping-75-no-fall-damage-owner.md): from
+	// 75 falls do no damage at all; the curve is for the skill below it. s is the permanent (base) skill.
+	const NoFallDamageJumping = 75;
+	clearscope static bool NoFallDamage(int s) { return s >= NoFallDamageJumping; }
 	const UnitsPerMetre = 30.0;    // Doom maps are Daggerfall's layout at 75%, and Daggerfall has 40 units per metre
 	const SafeFallJumps = 1.5;     // the safe fall, in jump heights
 	const FallHPPerMetre = 5.0;    // HP per metre past the safe fall

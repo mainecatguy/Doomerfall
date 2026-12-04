@@ -10,11 +10,11 @@ with zipfile.ZipFile(os.path.join(play, "jump_demo.pk3"), "w") as z:
     z.writestr("MAPINFO.txt", 'gameinfo { AddEventHandlers = "DoomerfallJumpDemo" }\n')
 
 NOTES = [
-    "Jumping demo. Choose New Game in Doom's menu and make any character. A fall up to 1.5x your jump height is free, then 5 HP per metre.",
+    "Jumping demo. Choose New Game in Doom's menu and make any character. Below Jumping 75 a fall up to 1.5x your jump height is free, then 5 HP per metre; from 75 no fall hurts.",
     " 1. Climb onto a roof (hold forward against a store wall) and walk off: falls over about 2 m hurt at Jumping 0. A jump that lands where it started never hurts.",
     " 2. Open the console (~) and type: netevent jumpskill:25  (or 0, 50, 75, 100; -1 goes back to your real Jumping). This does not change Daggerfall's sheet.",
     " 3. At 25 jumps are 1.5x as high (+25% spike), at 100 2.25x. At 50 press Jump again in mid-air (double jump), at 100 twice (triple jump).",
-    " 4. The higher you jump, the farther you can fall: the same roof hurts less at 100 (free fall 3.9 m) than at 0 (1.8 m). No level makes falls harmless any more.",
+    " 4. Compare the same high roof at jumpskill:74 (hurts) and jumpskill:75 (no damage). The Skills menu (U) lists the Jumping 75 perk.",
     " 5. Walk off the roof at 50 or more and press Jump on the way down: the double jump still works.",
     " 6. Every jump, ground or mid-air, trains Jumping: watch the Jumping skill climb on Daggerfall's character sheet after a while.",
     " 7. Load a save made before this change: your jump height follows your Jumping skill, not the saved number.",

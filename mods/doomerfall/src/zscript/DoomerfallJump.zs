@@ -7,14 +7,15 @@
 //      Daggerfall, so Daggerfall applies it to its own HP), and Jumping uses ("dfs_xp:0:<Jumping>:<uses>", which
 //      UZDoom/src/dd_skillxp.cpp passes to Daggerfall's own TallySkill, so advancement stays Daggerfall's).
 // The numbers are Doom's shared rules (DoomerfallRules.zs: JumpHeightFactor, AirJumps, JumpHeight, SafeFall,
-// FallDamage, JumpingUsesPerJump).
+// FallDamage, NoFallDamage, JumpingUsesPerJump).
 // The fall is measured as in Daggerfall (AcrobatMotor.CheckFallingDamage): from where the player left the ground to
 // where they land. A fall up to 1.5 times the player's jump height is free and every metre past it costs 5 HP, so a
-// jump that lands where it started, double and triple jumps included, never hurts. Daggerfall's two exemptions
+// jump that lands where it started, double and triple jumps included, never hurts. From Jumping 75 (the perk) no
+// fall hurts at all. Daggerfall's two exemptions
 // come over the bridge (Actor.DD_PlayerFlags, DoomerfallFallState.cs): while Slowfall is active the fall starts over
 // every tic, and a landing outdoors on a water tile does no damage.
 // Jumping skill: jump height +1% per point to +100% at 100, plus 25% from 25 on; one extra jump in mid-air at 50,
-// two at 100 (also after walking off an edge). Every jump, from the ground or in mid-air, is one Jumping use.
+// two at 100 (also after walking off an edge); no falling damage from 75. Every jump, from the ground or in mid-air, is one Jumping use.
 // Nothing here runs unless the engine sends dfi_rules:1 and Daggerfall has a character, so Doom maps and Doom-only
 // games are unchanged (JumpZ is not touched there).
 class DoomerfallJumpState
@@ -164,7 +165,7 @@ class DoomerfallJump : StaticEventHandler
 	{
 		double fell = s.fallStartZ - mo.pos.z;
 		double safe = DoomerfallRules.SafeFall(DoomerfallRules.JumpHeight(mo.JumpZ * HighJumpFactor(mo), mo.GetGravity()));
-		int damage = DoomerfallRules.FallDamage(fell, safe);
+		int damage = DoomerfallRules.NoFallDamage(JumpSkill()) ? 0 : DoomerfallRules.FallDamage(fell, safe);
 		if (damage > 0 && (Actor.DD_PlayerFlags() & FlagOutdoorWater))
 		{
 			DDLog.Debug(String.Format("DFJUMP land fell=%.1f safe=%.1f damage=0 (outdoor water)", fell, safe));

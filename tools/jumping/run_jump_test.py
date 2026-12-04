@@ -4,8 +4,9 @@ in town (DDT07154) with DRLA, adds jump_probe.zs as its own pk3, and checks the 
   - mid-air jumps: 0 below 50, 1 at 50 to 99, 2 at 100;
   - the first rise grows with Jumping as the height factor 1 + s/100 + (s >= 25 ? 0.25 : 0) says (within 10%);
   - the safe fall height is 1.5 times the measured jump height (first rise) at every level (jumpfollowup 01, owner Q&A
-    item 6); a drop just under it does no damage, a drop 1.1 m over it does 5 HP, and a 9 m drop and a
-    walk off a real ledge do 5 HP per metre past it;
+    item 6); below 75 a drop just under it does no damage, a drop 1.1 m over it does 5 HP, and a 9 m drop and a
+    walk off a real ledge do 5 HP per metre past it; from 75 (the perk) none of them does damage
+    (run_fall75_test.py drops from a deadly height at 74 and 75);
   - Daggerfall's HP drops by that damage (hp before and after);
   - walking off the ledge without jumping still allows the double jump at 75 (none at 0) (Q&A item 8);
   - every jump, from the ground or in mid-air, adds one Jumping use in Daggerfall (Q&A item 7): Daggerfall's
@@ -22,16 +23,17 @@ MODS = r"D:\dev\DoomDaggerfall\GameMods"
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 
 
-def main():
-    play, run = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+def launch(play, run, probe, handler, timeout):
+    """A paired run in town with probe (a file here) added as its own pk3 and handler registered; returns when
+    quiet_run ends it."""
     if os.path.isdir(run):
         shutil.rmtree(run)
     os.makedirs(os.path.join(run, "saves"))
     pk3 = os.path.join(run, "probe.pk3")
     with zipfile.ZipFile(pk3, "w") as z:
-        z.write(os.path.join(HERE, "jump_probe.zs"), "zscript/probe.zs")
+        z.write(os.path.join(HERE, probe), "zscript/probe.zs")
         z.writestr("ZSCRIPT.txt", 'version "4.14"\n#include "zscript/probe.zs"\n')
-        z.writestr("MAPINFO.txt", 'gameinfo { AddEventHandlers = "DoomerfallJumpTest" }\n')
+        z.writestr("MAPINFO.txt", 'gameinfo { AddEventHandlers = "%s" }\n' % handler)
     data = os.path.join(play, "data")
     mods = [os.path.join(MODS, m) for m in ("DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3")]
     mods += [os.path.join(data, m) for m in ("ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_mesh.pk3",
@@ -43,7 +45,7 @@ def main():
           "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+logfile", "console.log"]
     df = ["-dfbridgelog", os.path.join(run, "df.log"), "-dfsynctest", os.path.join(GAME, "DAGGER"), "-screen-fullscreen", "0",
           "-screen-width", "1280", "-screen-height", "800"]
-    cmd = [sys.executable, QUIET, "--timeout", "330", "--", os.path.join(play, "doomerfall-launcher.exe"), "--minimized", "--nodraw",
+    cmd = [sys.executable, QUIET, "--timeout", str(timeout), "--", os.path.join(play, "doomerfall-launcher.exe"), "--minimized", "--nodraw",
            "--uzdoom", os.path.join(play, "uzdoom", "uzdoom.exe"), "--dfu", os.path.join(play, "dfu", "DaggerfallUnity.exe"),
            "--iwad", os.path.join(GAME, "wads", "DOOM2.WAD")]
     for m in mods:
@@ -56,6 +58,11 @@ def main():
     print(" ".join(cmd), flush=True)
     r = subprocess.run(cmd)
     print("exit", r.returncode, "(124 is the expected timeout: the launcher keeps running)")
+
+
+def main():
+    play, run = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+    launch(play, run, "jump_probe.zs", "DoomerfallJumpTest", 330)
 
     lines = []
     global all_lines
@@ -106,17 +113,17 @@ def check(all_test_lines):
     edges = {}
     for m in falls:
         kind, s, fell, dmg, want, hp0, hp1, safe = m.group(1), int(m.group(2)), float(m.group(3)), int(m.group(4)), int(m.group(5)), int(m.group(6)), int(m.group(7)), float(m.group(8))
-        rule = max(0, int(5 * ((fell - safe) / 30)))
+        rule = 0 if s >= 75 else max(0, int(5 * ((fell - safe) / 30)))
         if dmg != want or want != rule: fails.append(f"{kind} at {s}: fell {fell}, safe {safe}, damage {dmg}, expected {want}, rule {rule}")
         if hp0 - hp1 != dmg: fails.append(f"{kind} at {s}: HP went {hp0}->{hp1}, not down by {dmg}")
         if s in jumps and abs(safe - 1.5 * float(jumps[s].group(2))) > 1.0:
             fails.append(f"{kind} at {s}: safe fall {safe}, not 1.5 x the jump height {jumps[s].group(2)}")
         if kind == "edge":
             edges.setdefault(s, []).append((fell, safe, dmg))
-        if kind != "edge" and dmg == 0: fails.append(f"{kind} at {s}: fell {fell} past the safe {safe} and did no damage")
+        if kind != "edge" and s < 75 and dmg == 0: fails.append(f"{kind} at {s}: fell {fell} past the safe {safe} and did no damage")
     for s in (0, 25, 50, 75, 100):
         e = edges.get(s, [])
-        if len(e) != 2 or e[0][2] != 0 or e[0][0] >= e[0][1] or e[1][2] != 5:
+        if len(e) != 2 or e[0][2] != 0 or e[0][0] >= e[0][1] or e[1][2] != (0 if s >= 75 else 5):
             fails.append(f"safe fall edge at {s}: {e}, want no damage just under and 5 HP 1.1 m over")
     if sum(1 for m in falls if m.group(1) == "drop") != 5: fails.append("missing drop lines")
     for l in lines:
