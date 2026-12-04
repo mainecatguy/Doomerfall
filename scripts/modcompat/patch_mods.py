@@ -14,7 +14,7 @@ each change is for. In short, both mods lose what would change a DRLA game, and 
   - KEYCONF: no player class list, weapon slots or default key binds.
   - MAPINFO: no GameInfo block (player classes, status bar, event handlers, backpack, gib factor) and no skills.
   - MENUDEF: no main, class, episode, skill or options menu, and no default menu style.
-  - SBARINFO and the GAMEINFO startup lump are dropped.
+  - SBARINFO, the GAMEINFO startup lump and the title map (Walpurgis's TITLEMAP would replace Doom's title) are dropped.
   - Actors: no 'replaces' of classes from outside the mod and no editor numbers, so DRLA's and Doom's items and
     monsters stay as they are. Walpurgis loses Inventory.RestrictedTo, so DoomerfallPlayer can hold its weapons.
   - Class names both Schism and Walpurgis define are renamed in Walpurgis (DFCW_<name>), so Schism's spells keep theirs.
@@ -204,7 +204,7 @@ def patch_group(group, classes, out_names, *, walp, renames_cls, renames_spr, st
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
             for name, info, data in entries:
                 low, base = name.lower(), name.lower().rsplit("/", 1)[-1].split(".")[0]
-                if base in ("sbarinfo", "gameinfo") and "/" not in name:
+                if base in ("sbarinfo", "gameinfo") and "/" not in name or low.startswith("maps/titlema"):
                     stats["dropped"].append(name); continue
                 if low.startswith("sprites/") and short(name)[:4] in up_spr:
                     s = short(name)
@@ -218,7 +218,7 @@ def patch_group(group, classes, out_names, *, walp, renames_cls, renames_spr, st
                 if base == "keyconf":
                     new = KEYCONF_DROP.sub(lambda m: "// (removed by Doomerfall's mod patcher) " + m.group(0).strip(), new)
                 elif mapinfo_file(name):
-                    new = remove_blocks(new, r"gameinfo\b|skill\s+\w+")
+                    new = remove_blocks(new, r'gameinfo\b|skill\s+\w+|map\s+titlemap\b(?:\s+lookup)?(?:\s+"[^"\n]*")?')
                     new = remove_lines(new, "clearskills")
                 elif base == "menudef":
                     new = remove_blocks(new, MENU_DROP)

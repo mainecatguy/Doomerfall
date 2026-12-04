@@ -1,10 +1,11 @@
 // Test hook (+set dd_modcompat_test 1; tools/modcompat/run_modcompat.py). Once the player has been on a map for 3 s, logs
-// what DRLA alone decides (player class, status bar, the HUD state, weapons, which classes replace stock Doom's), then
-// gives a Schism spell weapon and a Walpurgis Druid weapon, raises each, and logs whether the player holds and readies
+// what DRLA alone decides (player class, status bar, the HUD state, weapons, which classes replace stock Doom's); at 50 s
+// it gives a Schism spell weapon and a Walpurgis Druid weapon, raises each, and logs whether the player holds and readies
 // it. Lines start with "modcompat:" and go through DDLog.Debug (log files only).
 class DoomerfallModCompatTest : StaticEventHandler
 {
 	const Wait = 105;
+	const GiftWait = 1750;
 	static const String Stock[] = { "Pistol", "Shotgun", "Chaingun", "Clip", "Shell", "Stimpack", "Medikit", "GreenArmor",
 		"Backpack", "ZombieMan", "ShotgunGuy", "DoomImp", "Demon", "Cacodemon", "BaronOfHell", "Cyberdemon" };
 	static const String Gifts[] = { "Frostmancy", "Baselard" };
@@ -19,8 +20,8 @@ class DoomerfallModCompatTest : StaticEventHandler
 		if (!mo || level.MapName ~== "TITLEMAP") return;
 		seen++;
 		if (seen == Wait) Report(mo);
-		int at = seen - Wait;
-		if (at <= 0 || at % 35) return;
+		int at = seen - GiftWait;  // after tools/no_class's probe, which kicks with the fist, has finished its checks
+		if (at <= 0 || at % 70) return;
 		int k = step / 2;
 		if (k >= Gifts.Size()) { if (before) players[consoleplayer].PendingWeapon = before; step++; return; }
 		if (step % 2 == 0) Give(mo, Gifts[k]); else Check(mo, Gifts[k]);

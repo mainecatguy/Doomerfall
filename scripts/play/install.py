@@ -31,7 +31,7 @@ set "DF=@DAGGER@"
 if not exist "%HERE%run\saves" mkdir "%HERE%run\saves"
 set BINDS=
 if not exist "%HERE%run\uzdoom.ini" set BINDS=--uzdoom-arg +bind --uzdoom-arg q --uzdoom-arg "netevent df_info" --uzdoom-arg +bind --uzdoom-arg i --uzdoom-arg "netevent df_inventory" --uzdoom-arg +bind --uzdoom-arg k --uzdoom-arg "netevent df_fast_travel" --uzdoom-arg +bind --uzdoom-arg j --uzdoom-arg "netevent df_journal" --uzdoom-arg +bind --uzdoom-arg z --uzdoom-arg "netevent df_rest" --uzdoom-arg +bind --uzdoom-arg p --uzdoom-arg "netevent df_character" --uzdoom-arg +bind --uzdoom-arg backspace --uzdoom-arg "netevent df_spellbook" --uzdoom-arg +bind --uzdoom-arg y --uzdoom-arg "netevent df_status" --uzdoom-arg +bind --uzdoom-arg t --uzdoom-arg "netevent df_transport" --uzdoom-arg +bind --uzdoom-arg u --uzdoom-arg "netevent df_skills" --uzdoom-arg +bind --uzdoom-arg x --uzdoom-arg "netevent df_cast"
-start "" "%HERE%doomerfall-launcher.exe" --nodraw --uzdoom "%HERE%uzdoom\uzdoom.exe" --dfu "%HERE%dfu\DaggerfallUnity.exe" --iwad "@IWAD@" --mod "@MODS@\DoomRL_Arsenal_1.1.5.pk3" --mod "@MODS@\DoomRL_Monsters_Beta_7.3.pk3" --mod "@MODS@\drlax_1.2b.pk3" --mod "%DATA%\ddruntime.pk3" --mod "%DATA%\overworld.pk3" --mod "%DATA%\privateershold.wad" --mod "%DATA%\privateershold_mesh.pk3" --mod "%DATA%\privateershold_doors.pk3" --mod "%HERE%dfitems.pk3" --mod "%HERE%doomerfall.pk3" --mod "%HERE%doomerfall-drla.pk3" --uzdoom-cwd "%HERE%run" --log "%HERE%run\launcher.log" --uzdoom-arg -dfflow --uzdoom-arg -config --uzdoom-arg "%HERE%run\uzdoom.ini" --uzdoom-arg -savedir --uzdoom-arg "%HERE%run\saves" --uzdoom-arg -dfbridgelog --uzdoom-arg "%HERE%run\uz.log" --uzdoom-arg -ddtowncache --uzdoom-arg "%DATA%\cache" --uzdoom-arg -ddconverter --uzdoom-arg "%DATA%\converter\DungeonConverter.exe" --uzdoom-arg -ddarena2 --uzdoom-arg "%DF%\ARENA2" --uzdoom-arg +vid_fullscreen --uzdoom-arg 0 --uzdoom-arg +wipetype --uzdoom-arg 0 --uzdoom-arg +i_pauseinbackground --uzdoom-arg 0 --uzdoom-arg +i_soundinbackground --uzdoom-arg 1 --uzdoom-arg +dd_dev --uzdoom-arg 1 --dfu-arg -dfflow --dfu-arg "%DF%" --dfu-arg -dfbridgelog --dfu-arg "%HERE%run\df.log" --dfu-arg -screen-fullscreen --dfu-arg 0 --dfu-arg -screen-width --dfu-arg 1280 --dfu-arg -screen-height --dfu-arg 800 %BINDS%
+start "" "%HERE%doomerfall-launcher.exe" --nodraw --uzdoom "%HERE%uzdoom\uzdoom.exe" --dfu "%HERE%dfu\DaggerfallUnity.exe" --iwad "@IWAD@" @MODS_FIRST@--mod "@MODS@\DoomRL_Arsenal_1.1.5.pk3" --mod "@MODS@\DoomRL_Monsters_Beta_7.3.pk3" --mod "@MODS@\drlax_1.2b.pk3" --mod "%DATA%\ddruntime.pk3" --mod "%DATA%\overworld.pk3" --mod "%DATA%\privateershold.wad" --mod "%DATA%\privateershold_mesh.pk3" --mod "%DATA%\privateershold_doors.pk3" --mod "%HERE%dfitems.pk3" --mod "%HERE%doomerfall.pk3" --mod "%HERE%doomerfall-drla.pk3"@MODS_LAST@ --uzdoom-cwd "%HERE%run" --log "%HERE%run\launcher.log" --uzdoom-arg -dfflow --uzdoom-arg -config --uzdoom-arg "%HERE%run\uzdoom.ini" --uzdoom-arg -savedir --uzdoom-arg "%HERE%run\saves" --uzdoom-arg -dfbridgelog --uzdoom-arg "%HERE%run\uz.log" --uzdoom-arg -ddtowncache --uzdoom-arg "%DATA%\cache" --uzdoom-arg -ddconverter --uzdoom-arg "%DATA%\converter\DungeonConverter.exe" --uzdoom-arg -ddarena2 --uzdoom-arg "%DF%\ARENA2" --uzdoom-arg +vid_fullscreen --uzdoom-arg 0 --uzdoom-arg +wipetype --uzdoom-arg 0 --uzdoom-arg +i_pauseinbackground --uzdoom-arg 0 --uzdoom-arg +i_soundinbackground --uzdoom-arg 1 --uzdoom-arg +dd_dev --uzdoom-arg 1 --dfu-arg -dfflow --dfu-arg "%DF%" --dfu-arg -dfbridgelog --dfu-arg "%HERE%run\df.log" --dfu-arg -screen-fullscreen --dfu-arg 0 --dfu-arg -screen-width --dfu-arg 1280 --dfu-arg -screen-height --dfu-arg 800 %BINDS%
 '''
 
 # What to try, for the owner. One line each, written into play.bat as rem lines.
@@ -100,6 +100,22 @@ def install_expanded_inventory(dfu, build_dir, source=None):
     for png in textures.glob("*.png"):
         shutil.copy2(png, target / png.name)
     print("Expanded Inventory: pictures from", textures)
+
+
+def install_mod_compat(target):
+    """Schism and Walpurgis, when both are in GameMods: Doomerfall's patched copies of them, made from the owner's own
+    files by scripts/modcompat/patch_mods.py, load before DRLA, and modcompat.pk3 loads last. Load order: Walpurgis,
+    Schism, Schism's patch, DRLA Arsenal, DRLA Monsters, DRLA X, Doomerfall's pk3s, modcompat.pk3.
+    Returns the play.bat --mod text that goes before DRLA and after doomerfall-drla.pk3."""
+    mods = GAME.parent / "GameMods"
+    if not ((mods / "Schism_097D.pk3").exists() and (mods / "+Walpurgis-JT-1.0-A.pk3").exists()):
+        print("Schism and Walpurgis: not both in", mods, "- DRLA only")
+        return "", ""
+    out = target / "modcompat"
+    run([sys.executable, REPO / "scripts" / "modcompat" / "patch_mods.py", "--mods", mods, "--wads", GAME / "wads", "--out", out])
+    run([sys.executable, REPO / "scripts" / "modcompat" / "build_pk3.py", target / "modcompat.pk3"])
+    names = [n for n in ("walpurgis-dfc.pk3", "schism-dfc.pk3", "schism-patch-dfc.pk3") if (out / n).exists()]
+    return "".join('--mod "%HERE%modcompat\\' + n + '" ' for n in names), ' --mod "%HERE%modcompat.pk3"'
 
 
 def make_data(build_dir, target):
@@ -175,9 +191,10 @@ def main():
     subprocess.check_call([sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py"), str(target / "doomerfall.pk3")])
     subprocess.check_call([sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py"), "--drla", str(target / "doomerfall-drla.pk3")])  # DRLA is always loaded here.
     shutil.copy2(launcher / "doomerfall-launcher.exe", target / "doomerfall-launcher.exe")
+    first, last = install_mod_compat(target)
 
     play = PLAY.replace("@DAGGER@", str(GAME / "DAGGER")).replace("@IWAD@", str(GAME / "wads" / "DOOM2.WAD")).replace("@MODS@", str(GAME.parent / "GameMods"))
-    play = play.replace("@TRY@", "\nrem ".join(TRY))
+    play = play.replace("@TRY@", "\nrem ".join(TRY)).replace("@MODS_FIRST@", first).replace("@MODS_LAST@", last)
     (target / "play.bat").write_text(play, newline="\r\n")
     # Dev mode: half of all dungeons start discovered on the travel map (DoomerfallDevTravel.cs).
     dev = play.replace("--dfu-arg -dfflow", "--dfu-arg -dfdevtravel --dfu-arg -dfflow", 1)
