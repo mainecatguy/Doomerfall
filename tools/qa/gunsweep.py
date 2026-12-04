@@ -124,7 +124,10 @@ def judge(row):
     elif str(row.get("error", "")).startswith("fatal") or res == "no reply":
         out.append(f"no reply to the attack ({row.get('error') or res})")
     else:
-        if not row.get("dmg") and not row.get("other_dmg"):
+        hp = row.get("target_hp") or [0, 0]
+        if not row.get("dmg") and hp[0] > hp[1]:
+            out.append(f"the target lost {hp[0] - hp[1]} HP but no hit was credited to the player (the damage's source is not the player)")
+        elif not row.get("dmg") and not row.get("other_dmg"):
             out.append(f"dealt no damage in {row.get('tics')} tics ({row.get('fire_tics')} tics on the trigger, result {res})")
         if (row.get("fire_tics") or 0) > 35 and not row.get("ammo_used") and row["gun"].split(" ")[0] not in MELEE and not row.get("dmg"):
             out.append("used no ammo while firing (did it fire at all?)")
