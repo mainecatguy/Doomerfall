@@ -542,6 +542,24 @@ namespace DaggerfallConnect
 
         #endregion
 
+        #region Class Maker Rules
+
+        /// <summary>Doomerfall: the class maker's difficulty points for a class's hit points per level, before advantages
+        /// and disadvantages: +1 for each point above 8, -2 for each point below.</summary>
+        public static int ClassMakerHitPointDifficulty(int hitPointsPerLevel)
+        {
+            const int neutral = 8;
+            return hitPointsPerLevel >= neutral ? hitPointsPerLevel - neutral : -(2 * (neutral - hitPointsPerLevel));
+        }
+
+        /// <summary>Doomerfall: the advancement multiplier the class maker gives a class with these difficulty points.</summary>
+        public static float ClassMakerAdvancementMultiplier(int difficultyPoints)
+        {
+            return 0.3f + (2.7f * (float)(difficultyPoints + 12) / 52f);
+        }
+
+        #endregion
+
         #region Constructors
 
         /// <summary>

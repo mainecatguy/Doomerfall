@@ -23,6 +23,7 @@ Game design rules for the player's maximum HP. Owner decisions are dated.
 - Stock classes: Mage and Sorcerer -2; Healer, Nightblade, Burglar, Acrobat 0; Battlemage, Bard, Thief +2;
   Spellsword, Rogue, Assassin +4; Monk +6; Archer +8; Ranger, Knight +10; Warrior +12; Barbarian +17. Custom classes
   (4 to 30 HP per level) get -4 to +22.
+- Doomguy (owner, 2026-12-03): 25 HP per level, so +17.
 - In the custom class editor the control is labeled **ENDURANCE (AND MAX END) BONUS**.
 
 ## HP restoration (owner, 2026-11-26)
