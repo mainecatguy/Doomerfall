@@ -531,7 +531,8 @@ static partial class Program
                     double ix = mx - dy / l * 0.2, iy = my + dx / l * 0.2;
                     if (XWallSide(ix, iy, lf, 1.2) != 0) continue; // a wall stands on this edge
                     hup[FindNode(nodeId[(f, k)])] = FindNode(nodeId[(g, m)]);
-                    joined.Add((h, k));                }
+                    joined.Add((h, k));
+                }
         }
         var backLen = new Dictionary<int, double>(); var openLen = new Dictionary<int, double>(); var faced = new HashSet<int>();
         for (int h = 0; h < hFrom.Count; h++)
