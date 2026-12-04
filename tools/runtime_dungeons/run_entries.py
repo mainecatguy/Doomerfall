@@ -220,9 +220,9 @@ def main():
         returned = bool(args.hold and "DTDONE shot" in log) or "DTRETURN" in log or "DTDONE done" in log
         ok = bool(reason == "finished" and arrive and df_in and returned and not refused and "DTFAIL" not in log)
         uzt = (run / "uz.log").read_text(errors="replace") if (run / "uz.log").exists() else ""
-        placed = same_place(dft, map_id) and at_door(dft, uzt)
+        chained, summary = every_entry(dft, uzt)  # every entry, re-entries included, went where Doom went
+        placed = same_place(dft, map_id) and at_door(dft, uzt) and chained
         if len(legs) > 1:
-            chained, summary = every_entry(dft, uzt)
             doom_maps = {re.search(r"map=(\S+)", l)[1] for l in arrive}
             placed = placed and chained and len(doom_maps) == len(legs) and len(arrive) == len(legs) + 1
             print(f"    {summary}; Doom arrivals {len(arrive)} in {sorted(doom_maps)}")
