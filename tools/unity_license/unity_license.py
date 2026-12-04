@@ -507,10 +507,18 @@ class EditorWatch:
         self.checked_hubs = False
         self.hubs_before = hub_snapshot()  # made before the launch: only Hubs that appear after it can be ours
 
+    def after_exit(self):
+        """run_editor calls this once quiet_run has returned. quiet_run calls the tick only while the job is alive, so
+        when the editor is the last process in its job the loop can end without a tick after the editor exited."""
+        if not self.checked_hubs:
+            self.checked_hubs = True
+            stop_editor_hubs(self.command, self.hubs_before, getattr(self, "desktop_name", None))
+
     def __call__(self, process):
+        self.desktop_name = getattr(process, "name", None)
         if not process.main_running() and not self.checked_hubs:
             self.checked_hubs = True
-            stop_editor_hubs(self.command, self.hubs_before, getattr(process, "name", None))
+            stop_editor_hubs(self.command, self.hubs_before, self.desktop_name)
             if report_job_hubs(process.job_pids()) and process.job:
                 # End only what is left in the job (the editor has already exited). Not process.terminate(): that
                 # closes the job without setting returncode, so quiet_run's next poll() would ask about a NULL job
@@ -561,6 +569,7 @@ def run_editor(command, launch, use_preflight=True):
             result = launch(watch)
         finally:
             lock.release()
+        watch.after_exit()
         if not license_failed(result, log, since):
             return result
         if code is None:
