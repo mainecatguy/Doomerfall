@@ -88,6 +88,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Census(bridge, roster);
                 last.Clear();
             }
+            this.bridge = bridge;
             Live(roster, candidates, hours);
             if (Time.unscaledTime < nextReport)
                 return;
@@ -108,7 +109,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         const double OneCell = TownRoster.Cell;
         readonly Dictionary<ulong, Vector2> last = new Dictionary<ulong, Vector2>();
-        double lastHours = -1;
+        double lastHours = -1, prevHours = -1;
+        DoomerfallBridge bridge;
         int liveJumps, liveShows, liveHides, liveAway;
         string liveJump = "", liveAwayAt = "";
 
@@ -117,6 +119,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         void Live(TownRoster roster, List<DoomerfallTownspeople.Candidate> candidates, double hours)
         {
             bool fresh = lastHours < 0 || hours < lastHours || hours - lastHours > 0.05;
+            prevHours = lastHours;
             lastHours = hours;
             double edge = candidates.Count >= 128 ? candidates[candidates.Count - 1].distance - 400 : 5600;
             Dictionary<ulong, Vector2> now = new Dictionary<ulong, Vector2>();
@@ -138,7 +141,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 else
                 {
                     liveShows++;
-                    NoteDoor(roster, c.person.id, at);
+                    NoteDoor(roster, c.person, at, "show", hours);
                 }
             }
             if (!fresh)
@@ -154,20 +157,38 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     if (p == null || (roster.FindStep(p, hours, out step) && step.kind != 0 && roster.Pose(p, step, hours).visible))
                         continue;
                     liveHides++;
-                    NoteDoor(roster, kv.Key, kv.Value);
+                    NoteDoor(roster, p, kv.Value, "hide", hours);
                 }
             last.Clear();
             foreach (KeyValuePair<ulong, Vector2> kv in now)
                 last[kv.Key] = kv.Value;
         }
 
-        void NoteDoor(TownRoster roster, ulong id, Vector2 at)
+        void NoteDoor(TownRoster roster, TownPerson p, Vector2 at, string what, double hours)
         {
+            double nearest = double.MaxValue;
             for (int s = 0; s < roster.Sites.Count; s++)
-                if ((roster.DoorPoint(s) - at).magnitude <= OneCell)
-                    return;
+                nearest = Math.Min(nearest, (roster.DoorPoint(s) - at).magnitude);
+            if (nearest <= OneCell)
+                return;
             liveAway++;
-            liveAwayAt = string.Format(" (last {0:x16} at {1:F0},{2:F0})", id, at.x, at.y);
+            liveAwayAt = string.Format(" (last {0:x16} at {1:F0},{2:F0})", p.id, at.x, at.y);
+            TownRoster.Step now, before;
+            bool hasNow = roster.FindStep(p, hours, out now), hasBefore = roster.FindStep(p, prevHours, out before);
+            bool noPath = false;
+            foreach (int[] w in roster.NoPaths())
+                noPath |= w[0] == p.index;
+            bridge.LogLine(string.Format("town: off-door {0} person {1} {2:x16} {3} at {4:F0},{5:F0} ({6:F0} from nearest door point) hour {7:F4} prev poll {8:F4}; previous step {9}; current step {10}; person has a no-path walk: {11}",
+                what, p.index, p.id, p.habit, at.x, at.y, nearest, hours % 24, prevHours % 24, Describe(roster, p, before, hasBefore, prevHours), Describe(roster, p, now, hasNow, hours), noPath));
+        }
+
+        static string Describe(TownRoster roster, TownPerson p, TownRoster.Step s, bool found, double hours)
+        {
+            if (!found)
+                return "none";
+            TownPose pose = roster.Pose(p, s, hours);
+            return string.Format("kind {0} building {1}->{2} ends {3} {4:F4}-{5:F4}h (in {6}) pose {7} {8:F0},{9:F0}",
+                s.kind, roster.Sites[s.a].key, roster.Sites[s.b].key, s.ends, s.start % 24, s.end % 24, p.plan.Contains(s) ? "plan" : p.planBefore.Contains(s) ? "planBefore" : "neither", pose.visible ? "visible" : "hidden", pose.x, pose.z);
         }
 
         // Every step boundary of every person over two days, straight from the schedule: the pose just before and just
