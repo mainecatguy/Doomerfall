@@ -629,7 +629,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
 
         protected override float GetCarriedWeight()
         {
-            return PlayerEntity.CarriedWeight + basketItems.GetWeight();
+            return PlayerEntity.CarriedWeight + Doomerfall.DoomerfallHauling.ItemsWeight(PlayerEntity, basketItems); // Doomerfall: Hauling ammo perks
         }
 
         protected override void UpdateLocalTargetIcon()
@@ -1036,7 +1036,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
                 {
                     case WindowModes.Sell:
                     case WindowModes.SellMagic:
-                        float goldWeight = tradePrice * DaggerfallBankManager.goldPieceWeightInKg;
+                        float goldWeight = tradePrice * Doomerfall.DoomerfallHauling.GoldPieceWeight(PlayerEntity); // Doomerfall: Hauling 75
                         if (PlayerEntity.CarriedWeight + goldWeight <= PlayerEntity.MaxEncumbrance)
                         {
                             PlayerEntity.GoldPieces += tradePrice;

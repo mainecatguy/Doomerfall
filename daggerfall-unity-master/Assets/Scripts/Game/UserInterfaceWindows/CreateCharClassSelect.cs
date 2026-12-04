@@ -33,6 +33,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
         List<DFCareer> classList = new List<DFCareer>();
         DFCareer selectedClass;
         int selectedClassIndex = 0;
+        DFCareer doomguy; // Doomerfall: null when not offered
 
         public DFCareer SelectedClass
         {
@@ -61,6 +62,12 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
                     listBox.AddItem(GrammarManager.grammarProcessor.ProcessGrammar(careerName));
                 }
             }
+            // Doomerfall: Doomguy, after the 18 and only in guns mode, kept out of classList (custom-class affinity reads it)
+            if (DoomerfallClassCards.DoomguyOffered && classList.Count > DoomerfallClassCards.DoomguyBaseIndex)
+            {
+                doomguy = DoomerfallClassCards.MakeDoomguy(classList[DoomerfallClassCards.DoomguyBaseIndex]);
+                listBox.AddItem(doomguy.Name);
+            }
             // Last option is for creating custom classes
             listBox.AddItem(TextManager.Instance.GetLocalizedText("Custom"));
 
@@ -69,7 +76,13 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
 
         void DaggerfallClassSelectWindow_OnItemPicked(int index, string className)
         {
-            if (index == classList.Count) // "Custom" option selected
+            if (doomguy != null && index == classList.Count) // Doomerfall: Doomguy, with the Warrior's index for classic per-class data
+            {
+                selectedClass = doomguy;
+                selectedClassIndex = DoomerfallClassCards.DoomguyBaseIndex;
+                ConfirmClass(null, DoomerfallClassCards.DoomguyDescription);
+            }
+            else if (index == listBox.Count - 1) // "Custom" option selected
             {
                 selectedClass = null;
                 selectedClassIndex = -1;
@@ -81,18 +94,26 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
                 selectedClass.Name = className; // Ensures any localized display names are assigned after selection from list
                 selectedClassIndex = index;
 
-                TextFile.Token[] textTokens = DaggerfallUnity.Instance.TextProvider.GetRSCTokens(startClassDescriptionID + index);
-                DaggerfallMessageBox messageBox = new DaggerfallMessageBox(uiManager, this);
-                messageBox.SetTextTokens(textTokens);
-                messageBox.AddButton(DaggerfallMessageBox.MessageBoxButtons.Yes);
-                Button noButton = messageBox.AddButton(DaggerfallMessageBox.MessageBoxButtons.No);
-                noButton.ClickSound = DaggerfallUI.Instance.GetAudioClip(SoundClips.ButtonClick);
-                messageBox.OnButtonClick += ConfirmClassPopup_OnButtonClick;
-                uiManager.PushWindow(messageBox);
-
-                AudioClip clip = DaggerfallUnity.Instance.SoundReader.GetAudioClip(SoundClips.SelectClassDrums);
-                DaggerfallUI.Instance.AudioSource.PlayOneShot(clip, DaggerfallUnity.Settings.SoundVolume);
+                ConfirmClass(DaggerfallUnity.Instance.TextProvider.GetRSCTokens(startClassDescriptionID + index), null);
             }
+        }
+
+        // The class description and Yes/No confirmation, from RSC tokens or (Doomguy) plain rows.
+        void ConfirmClass(TextFile.Token[] textTokens, string[] rows)
+        {
+            DaggerfallMessageBox messageBox = new DaggerfallMessageBox(uiManager, this);
+            if (textTokens != null)
+                messageBox.SetTextTokens(textTokens);
+            else
+                messageBox.SetText(rows);
+            messageBox.AddButton(DaggerfallMessageBox.MessageBoxButtons.Yes);
+            Button noButton = messageBox.AddButton(DaggerfallMessageBox.MessageBoxButtons.No);
+            noButton.ClickSound = DaggerfallUI.Instance.GetAudioClip(SoundClips.ButtonClick);
+            messageBox.OnButtonClick += ConfirmClassPopup_OnButtonClick;
+            uiManager.PushWindow(messageBox);
+
+            AudioClip clip = DaggerfallUnity.Instance.SoundReader.GetAudioClip(SoundClips.SelectClassDrums);
+            DaggerfallUI.Instance.AudioSource.PlayOneShot(clip, DaggerfallUnity.Settings.SoundVolume);
         }
 
         void ConfirmClassPopup_OnButtonClick(DaggerfallMessageBox sender, DaggerfallMessageBox.MessageBoxButtons messageBoxButton)

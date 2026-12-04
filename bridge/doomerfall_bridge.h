@@ -450,7 +450,8 @@ typedef struct dfb_hotkey_entry
 #define DFB_SHEET_SKILLS_BASE  32   /* 35: DFCareer.Skills */
 #define DFB_SHEET_SKILLS_LIVE  67   /* 35 */
 /* Skill indices into SKILLS_BASE and SKILLS_LIVE. Doomerfall removed the monster languages: their slots 4-10 hold the
-   weapon skills and slots 11-12 are unused (always some small value, never shown or raised). Other slots keep
+   weapon skills, slot 11 holds Hauling (carry weight, Daggerfall-side only) and slot 12 is unused (always some small
+   value, never shown or raised). Other slots keep
    Daggerfall's meaning, for example 30 Hand-to-Hand, 33 Archery, 34 Critical Strike (kept but unused). */
 #define DFB_SKILL_SHOTGUNS     4
 #define DFB_SKILL_AUTOMATICS   5

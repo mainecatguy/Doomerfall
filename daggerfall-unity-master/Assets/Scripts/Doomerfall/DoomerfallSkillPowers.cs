@@ -1,6 +1,6 @@
 // Doomerfall: which skill an "Enhances <skill>" power raises (owner, 2026-11-27, gamedesign/decisions/20261127-qa-batch11-owner.md).
 //
-// Slots 4-10 hold the weapon skills (Shotguns ... Melee) but classic data (items, souls, old saves) still reads them,
+// Slots 4-10 hold the weapon skills (Shotguns ... Melee) and slot 11 Hauling, but classic data (items, souls, old saves) still reads them,
 // and slots 11-12, as the removed monster languages. So:
 // - A new item maker power for a skill in slots 4-10 carries a marker: it is stored as a custom enchantment whose
 //   param is GunMarker + the skill's name (for example "DoomerfallSkill:Shotguns"). Only these name the new skills.
@@ -41,6 +41,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (languageTargets == null)
             {
                 List<DFCareer.Skills> playable = PlayableSkills();
+                playable.Remove(DFCareer.Skills.Hauling); // added after the table was set: keeps the nine targets as they were
                 var targets = new DFCareer.Skills[LanguageCount];
                 for (int k = 0; k < LanguageCount; k++)
                     targets[k] = playable[k * playable.Count / LanguageCount];
@@ -49,21 +50,21 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return languageTargets[(int)languageSlot - (int)DFCareer.Skills.Shotguns];
         }
 
-        /// <summary>The marker param of a new item maker power for a skill in slots 4-10.</summary>
+        /// <summary>The marker param of a new item maker power for a skill in slots 4-11 (weapon skills, Hauling).</summary>
         public static string MarkerParam(DFCareer.Skills skill)
         {
             // Fixed names: Skills.ToString() may return an obsolete alias (slots 4-10 share values with the old languages).
             return GunMarker + MarkerNames[(int)skill - (int)DFCareer.Skills.Shotguns];
         }
 
-        static readonly string[] MarkerNames = { "Shotguns", "Automatics", "Explosives", "Pistols", "Rifles", "EnergyWeapons", "Melee" };
+        static readonly string[] MarkerNames = { "Shotguns", "Automatics", "Explosives", "Pistols", "Rifles", "EnergyWeapons", "Melee", "Hauling" };
 
         /// <summary>The weapon skill a marker param names, or None.</summary>
         public static DFCareer.Skills MarkedSkill(string customParam)
         {
             if (string.IsNullOrEmpty(customParam) || !customParam.StartsWith(GunMarker))
                 return DFCareer.Skills.None;
-            for (int i = (int)DFCareer.Skills.Shotguns; i <= (int)DFCareer.Skills.Melee; i++)
+            for (int i = (int)DFCareer.Skills.Shotguns; i <= (int)DFCareer.Skills.Hauling; i++)
                 if (customParam == MarkerParam((DFCareer.Skills)i))
                     return (DFCareer.Skills)i;
             return DFCareer.Skills.None;

@@ -97,7 +97,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DFCareer custom = new ClassFile(ClassPath(16)).Career;
             custom.Name = "Test Duelist";
             SetLists(custom, new[] { S.ShortBlade, S.LongBlade, S.Stealth, S.CriticalStrike, S.Axe, S.Pistols,
-                S.Archery, S.BluntWeapon, S.Running, S.Medical, S.Etiquette, S.Centaurian });
+                S.Archery, S.BluntWeapon, S.Running, S.Medical, S.Etiquette, S.Impish });
             AssignNew(custom, 16, true);
             LogCharacter("old custom before save");
             saves.Save(character, "PreCardsCustom");
@@ -130,7 +130,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             SetLists(custom, new[] { S.Stealth, S.Running, S.Dodging, S.Medical, S.Climbing, S.Swimming,
                 S.Etiquette, S.Jumping, S.Lockpicking, S.Mercantile, S.Pickpocket, S.Backstabbing });
             AssignNew(custom, 16, true);
-            SetLists(GameManager.Instance.PlayerEntity.Career, new[] { S.None, S.Stealth, S.Stealth, S.CriticalStrike, S.ShortBlade, S.Centaurian,
+            SetLists(GameManager.Instance.PlayerEntity.Career, new[] { S.None, S.Stealth, S.Stealth, S.CriticalStrike, S.ShortBlade, S.Impish,
                 S.Etiquette, S.Jumping, S.Lockpicking, S.Mercantile, S.Pickpocket, S.Backstabbing });
             GameManager.Instance.PlayerEntity.SetCurrentLevelUpSkillSum();
             GameManager.Instance.PlayerEntity.StartingLevelUpSkillSum = GameManager.Instance.PlayerEntity.CurrentLevelUpSkillSum;

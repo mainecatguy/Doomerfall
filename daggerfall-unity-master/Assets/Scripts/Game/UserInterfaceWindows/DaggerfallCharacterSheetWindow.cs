@@ -976,7 +976,8 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
         {
             DaggerfallStats workingStats = statsRollout.WorkingStats;
             fatigueLabel.Text = string.Format("{0}/{1}", PlayerEntity.CurrentFatigue / DaggerfallEntity.FatigueMultiplier, workingStats.LiveStrength + workingStats.LiveEndurance);
-            encumbranceLabel.Text = string.Format("{0}/{1}", (int)PlayerEntity.CarriedWeight, FormulaHelper.MaxEncumbrance(workingStats.LiveStrength));
+            encumbranceLabel.Text = string.Format("{0}/{1}", (int)PlayerEntity.CarriedWeight, Doomerfall.DoomerfallHauling.MaxEncumbrance(workingStats.LiveStrength, workingStats.LiveWillpower, // Doomerfall: Hauling
+                Doomerfall.DoomerfallHauling.HaulingOf(PlayerEntity), PlayerEntity.IncreasedWeightAllowanceMultiplier));
         }
 
         #endregion

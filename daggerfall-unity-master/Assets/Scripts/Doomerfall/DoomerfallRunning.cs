@@ -40,14 +40,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (GameManager.Instance.PlayerMotor != null && GameManager.Instance.PlayerMotor.IsRiding)
                 return; // Daggerfall's rule: no Running uses while riding.
 
-            pendingUses += tics * DoomTicSeconds * RateMultiplier / DaggerfallSecondsPerUse;
+            double earned = tics * DoomTicSeconds * RateMultiplier / DaggerfallSecondsPerUse;
+            pendingUses += earned;
             short uses = (short)Math.Floor(pendingUses);
             pendingUses -= uses;
             if (uses > 0)
                 GameManager.Instance.PlayerEntity.TallySkill(DFCareer.Skills.Running, uses);
+            short hauling = DoomerfallHauling.TallyFromRunning(GameManager.Instance.PlayerEntity, earned); // scaled by load
             if (bridge.LogEnabled)
-                bridge.LogLine(string.Format("running: {0} running tics, tallied {1} Running uses, total {2}", tics, uses,
-                    GameManager.Instance.PlayerEntity.SkillUses[(int)DFCareer.Skills.Running]));
+                bridge.LogLine(string.Format("running: {0} running tics, tallied {1} Running uses, total {2}; {3} Hauling uses, total {4}", tics, uses,
+                    GameManager.Instance.PlayerEntity.SkillUses[(int)DFCareer.Skills.Running], hauling,
+                    GameManager.Instance.PlayerEntity.SkillUses[(int)DFCareer.Skills.Hauling]));
         }
     }
 }

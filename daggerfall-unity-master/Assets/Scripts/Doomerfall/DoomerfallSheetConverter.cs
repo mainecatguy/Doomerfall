@@ -35,7 +35,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 bool invalid = repaired[p] < S.Medical || repaired[p] >= S.Count || Array.IndexOf(repaired, repaired[p]) < p;
                 if (invalid)
-                    repaired[p] = S.Centaurian; // a removed slot: takes a Daggerfall skill the class lacks, as a language does
+                    repaired[p] = S.Impish; // a removed slot: takes a Daggerfall skill the class lacks, as a language does
             }
             S[] after = DoomerfallClassCards.Apply(repaired, firstLanguageSlot, placeholderFiller);
 

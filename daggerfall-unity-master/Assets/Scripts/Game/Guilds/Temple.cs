@@ -213,7 +213,7 @@ namespace DaggerfallWorkshop.Game.Guilds
             { Divines.Akatosh, new List<DFCareer.Skills>() {
                 DFCareer.Skills.Alteration, DFCareer.Skills.Archery,
                 DFCareer.Skills.Destruction, DFCareer.Skills.LongBlade,
-                DFCareer.Skills.Running, DFCareer.Skills.Stealth, DFCareer.Skills.Swimming } },
+                DFCareer.Skills.Running, DFCareer.Skills.Hauling, DFCareer.Skills.Stealth, DFCareer.Skills.Swimming } }, // Doomerfall: Hauling with Running
             { Divines.Arkay, new List<DFCareer.Skills>() {
                 DFCareer.Skills.Axe, DFCareer.Skills.Backstabbing, DFCareer.Skills.Climbing,
                 DFCareer.Skills.CriticalStrike, DFCareer.Skills.Destruction,
@@ -229,7 +229,7 @@ namespace DaggerfallWorkshop.Game.Guilds
             { Divines.Kynareth, new List<DFCareer.Skills>() {
                 DFCareer.Skills.Archery, DFCareer.Skills.Climbing, DFCareer.Skills.Destruction,
                 DFCareer.Skills.Dodging, DFCareer.Skills.Illusion,
-                DFCareer.Skills.Jumping, DFCareer.Skills.Running, DFCareer.Skills.Stealth } },
+                DFCareer.Skills.Jumping, DFCareer.Skills.Running, DFCareer.Skills.Hauling, DFCareer.Skills.Stealth } }, // Doomerfall: Hauling with Running
             { Divines.Mara, new List<DFCareer.Skills>() {
                 DFCareer.Skills.Archery, DFCareer.Skills.CriticalStrike,
                 DFCareer.Skills.Etiquette, DFCareer.Skills.Illusion, DFCareer.Skills.Medical,

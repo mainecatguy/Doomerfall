@@ -58,6 +58,7 @@ namespace DaggerfallWorkshop.Game.Guilds
                 DFCareer.Skills.Destruction,
                 DFCareer.Skills.Dodging,
                 DFCareer.Skills.Running,
+                DFCareer.Skills.Hauling, // Doomerfall: every guild that trains Running trains Hauling (owner, 2026-12-02)
                 DFCareer.Skills.ShortBlade,
                 DFCareer.Skills.Stealth,
                 DFCareer.Skills.Streetwise,

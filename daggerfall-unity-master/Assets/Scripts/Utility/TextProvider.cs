@@ -419,7 +419,7 @@ namespace DaggerfallWorkshop.Utility
                     return TextManager.Instance.GetLocalizedText("streetwise");
                 case DFCareer.Skills.Jumping:
                     return TextManager.Instance.GetLocalizedText("jumping");
-                // Doomerfall weapon skills. Slots 11-12 (removed monster languages) have no name, so they stay hidden.
+                // Doomerfall weapon skills and Hauling. Slot 12 (removed monster language) has no name, so it stays hidden.
                 case DFCareer.Skills.Shotguns:
                     return TextManager.Instance.GetLocalizedTextWithReversion("shotgunsSkill", reversion: "Shotguns");
                 case DFCareer.Skills.Automatics:
@@ -434,6 +434,8 @@ namespace DaggerfallWorkshop.Utility
                     return TextManager.Instance.GetLocalizedTextWithReversion("energyWeaponsSkill", reversion: "Energy Weapons");
                 case DFCareer.Skills.Melee:
                     return TextManager.Instance.GetLocalizedTextWithReversion("meleeSkill", reversion: "Melee");
+                case DFCareer.Skills.Hauling:
+                    return TextManager.Instance.GetLocalizedTextWithReversion("haulingSkill", reversion: "Hauling");
                 case DFCareer.Skills.Lockpicking:
                     return TextManager.Instance.GetLocalizedText("lockpicking");
                 case DFCareer.Skills.Mercantile:

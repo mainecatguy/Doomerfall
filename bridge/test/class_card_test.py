@@ -53,6 +53,8 @@ GUNS_CARDS = {
     "Warrior": "Axe > Shotguns, Long Blade > Automatics, Blunt Weapon > Melee, Archery > Rifles, Short Blade > Explosives",
     "Knight": "Long Blade > Melee, Blunt Weapon > Energy Weapons, Axe > Shotguns, Archery > Rifles, Short Blade > Automatics",
 }
+# Hauling (owner, 2026-12-02, work/goal.md): these classes swap one skill for Hauling, in both modes.
+HAULING = {"Barbarian": "Swimming", "Warrior": "Swimming", "Knight": "Swimming", "Burglar": "Jumping", "Thief": "Jumping"}
 
 
 def norm(name):
@@ -70,22 +72,25 @@ def expected_cards():
         for cell in GUNS_CARDS[cls].split(","):
             old, new = (norm(x) for x in cell.split(">"))
             card[card.index(old)] = new
+        if cls in HAULING:
+            card[card.index(norm(HAULING[cls]))] = "hauling"
         cards.append(card)
     return cards
 
 
-def custom_rule(lists, first_language=11):
+def custom_rule(lists, first_language=12):
     """The proposal's custom-class rule, written separately from the C#."""
     # an entry no data could hold (shown with no name) or a skill listed twice is treated like a removed language
     out = [s if s not in lists[:p] else "" for p, s in enumerate(lists)]
-    # monster-language numbers still read as languages; the sheet shows unused slots 11-12 with no name
+    # monster-language numbers still read as languages; the sheet shows unused slot 12 with no name (11 is Hauling)
     removed = {norm(NAMES[i]) for i in range(first_language, 13)} | {""}
-    usable = [norm(n) for n in NAMES if norm(n) not in ("criticalstrike", "centaurian", "impish") and norm(n) not in DF_WEAPONS]
+    usable = [norm(n) for n in NAMES if norm(n) not in ("criticalstrike", "impish") and norm(n) not in DF_WEAPONS]
+    usable = ["hauling" if n == "centaurian" else n for n in usable]
     usable = [n if n not in ("orcish", "harpy", "giantish", "dragonish", "nymph", "daedric", "spriggan") else
               GUNS[["orcish", "harpy", "giantish", "dragonish", "nymph", "daedric", "spriggan"].index(n)] for n in usable]
 
     def free(cands, daggerfall_only=False):
-        for c in cands + [u for u in usable if not (daggerfall_only and u in GUNS)]:
+        for c in cands + [u for u in usable if not (daggerfall_only and u in GUNS + ["hauling"])]:
             if c not in out:
                 return c
     # step 1 replaces removed skills with Daggerfall skills only, never a Doom skill (owner's two-step remap)
@@ -165,6 +170,7 @@ def main():
 
     offered = [norm(x) for x in entries.get("maker", "").split(",")]
     check(bool(offered) and all(g in offered for g in GUNS), "class maker offers all seven Doom skills")
+    check("hauling" in offered, "class maker offers Hauling")
     check(bool(offered) and not any(w in offered for w in DF_WEAPONS + ["criticalstrike"]),
           "class maker offers no Daggerfall weapon skill and no Critical Strike")
 

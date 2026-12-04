@@ -184,6 +184,18 @@ every class, replaced by other skills, for example Running for the Assassin and 
 - An older save loads at the same level, with the same progress towards the next level. The class lists change to the
   new ones, but your skill values are kept as they were.
 
+### Doomguy
+
+When guns are in the game, the class list offers a 19th preset class, **Doomguy**, after the Knight and before Custom.
+
+- Primary skills: Energy Weapons, Automatics, Explosives.
+- Major skills: Shotguns, Pistols, Hauling.
+- Minor skills: Rifles, Running, Jumping, Climbing, Swimming, Hand-to-Hand.
+- Hit points per level, starting attributes and level-up rate are the Warrior's. Doomguy has no special advantages or
+  disadvantages.
+- Doomguy's biography questions, starting sword and (lack of) starting spells are the Warrior's. The starting gun
+  follows the usual rule below, so a Doomguy usually starts with a chaingun or a rocket launcher.
+
 ### No Doom class
 
 Your Daggerfall class is your only class. New Game goes straight from Doom's menu to Daggerfall's character creation,
@@ -405,6 +417,34 @@ Arsenal's Marksman, Sniper and Anti-Materiel rifles.
   once per shot on each enemy it hits. A shot that hits several enemies gives each of them both, with up to 500 bonus
   damage each. Rifles that already shoot through enemies, like the Gauss Rifle, keep doing so in their own way.
 - These only work in the Daggerfall world, and your current skill counts.
+
+## Hauling and carry weight
+
+**Hauling** is a skill (governed by Strength) that lets you carry more. It takes the place of the old Centaurian
+language. The Barbarian has it as a major skill; the Warrior and the Knight have it as a minor skill instead of
+Swimming, and the Burglar and the Thief instead of Jumping. The custom class maker offers it, and every guild that
+trains Running also trains Hauling.
+
+**How much you can carry** (kg), worked out in this order:
+
+1. Strength x 1.5, as in Daggerfall.
+2. Willpower: from -20% at 0 to +20% at 100 (no change at 50). Spells and items that raise your weight allowance add
+   to this.
+3. Every character carries 30% more (x1.3).
+4. Hauling: +1% per point, up to twice as much at 100.
+5. At Hauling 100: another 30% more (x1.3).
+
+For example, with Strength 60 and Willpower 50 you carry 117 kg at Hauling 0, 175 kg at Hauling 50 and 304 kg at
+Hauling 100. The character sheet and the inventory show your current limit.
+
+**Perks:**
+- **25:** ammo (Doom ammo and arrows) weighs 25% less.
+- **50:** ammo weighs 50% less (in total, not on top of the 25%).
+- **75:** gold weighs nothing.
+- **100:** you carry another 30% more (step 5 above).
+
+**Training:** Hauling improves while you run carrying a load. A full pack trains it at twice the rate of Running, half
+a pack at the same rate as Running, and an empty pack not at all. Carrying more than your limit counts as a full pack.
 
 ## Falling and jumping
 
