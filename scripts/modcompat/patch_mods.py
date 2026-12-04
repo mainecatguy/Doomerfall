@@ -48,11 +48,16 @@ RESTRICTED = re.compile(r"(?i)Inventory\.RestrictedTo[ \t]+[^\r\n}]*")
 KEYCONF_DROP = re.compile(r"(?im)^[ \t]*(clearplayerclasses|addplayerclass|setslot|addslotdefault|addslot|clearslots|weaponsection|defaultbind)\b.*$")
 MENU_DROP = r'(?:listmenu|optionmenu)\s+"?(?:mainmenu|playerclassmenu|episodemenu|skillmenu|optionsmenu)"?|defaultlistmenu|defaultoptionmenu'
 SPRITE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+FRAME_NAME = re.compile(r"^[A-Z0-9_\-]{4}[A-Z\[\]\\^][0-9A-G](?:[A-Z\[\]\\^][0-9A-G])?$")  # sprite frame lump names
+BY_PATH = ("sprites/", "acs/", "maps/", "filter/", "brightmaps/", "models/")  # not checked against stock lump names
 # The engine's own Heretic, Hexen, Strife and Chex classes. Their sprites are missing in a Doom game, so the encounter
 # pool skips them; the mods ship some of those sprites (Demon1, FireDemon, HereticImp...), so they are listed too.
 ENGINE_OTHER = {m.group(1).lower() for d in ("heretic", "hexen", "strife", "raven", "chex")
                 for f in (REPO / "UZDoom" / "wadsrc" / "static" / "zscript" / "actors" / d).rglob("*.zs")
                 for m in re.finditer(r"(?im)^[ \t]*class[ \t]+(\w+)", f.read_text(errors="replace"))}
+# Every engine class, lower case; main() adds both mods' classes. A quoted name in this set is never a sprite rename.
+CLASS_NAMES = {m.group(1).lower() for f in (REPO / "UZDoom" / "wadsrc" / "static" / "zscript").rglob("*.zs")
+               for m in re.finditer(r"(?im)^[ \t]*class[ \t]+(\w+)", f.read_text(errors="replace"))}
 
 
 def short(name):
@@ -189,17 +194,30 @@ def sprite_subs(renames):
     return [
         re.compile(r'(?i)(?<![\w"/.$])(%s)(?=[ \t]+"?%s+"?[ \t]+(?:-?\d|random|\())' % (alt, frame)),
         re.compile(r"(?i)(?<![\w])(%s)(?=%s[0-9](?:%s[0-9])?(?![\w]))" % (alt, r"[A-Z\[\]\\^0-9]", r"[A-Z\[\]\\^0-9]")),
-        re.compile(r'(?i)(?<=")(%s)(?=")' % alt),
+        re.compile(r'(?<=")(%s)(?=")' % alt.upper()),  # upper case only, and never a class name (see _apply_sprites)
         re.compile(r"(?i)(?<=\bframe)(?:index)?([ \t]+\"?)(%s)(?=[\s\"A-Z])" % alt),
     ]
 
 
 def apply_sprites(text, subs, renames):
     if not subs: return text
+    # File paths ("brightmaps/doom/ARMRA0.png", any quoted text with a '/') are left alone: only files under sprites/
+    # are renamed, so a rewritten path would point at nothing.
+    paths = []
+    def hide(m):
+        paths.append(m.group(0)); return "\x01%d\x01" % (len(paths) - 1)
+    text = re.sub(r'"[^"\r\n]*/[^"\r\n]*"|(?<![\w"])[\w.\-]+(?:/[\w.\-]+)+\.[A-Za-z0-9]{2,4}\b', hide, text)
+    text = _apply_sprites(text, subs, renames)
+    return re.sub(r"\x01(\d+)\x01", lambda m: paths[int(m.group(1))], text)
+
+
+def _apply_sprites(text, subs, renames):
     up = {k.upper(): v for k, v in renames.items()}
     for k, rx in enumerate(subs):
         if k == 3:
             text = rx.sub(lambda m: m.group(0)[:len(m.group(0)) - len(m.group(2))] + up[m.group(2).upper()], text)
+        elif k == 2:  # "CLIP" may be a sprite or the Clip class: a class name stays
+            text = rx.sub(lambda m: m.group(0) if m.group(1).lower() in CLASS_NAMES else up[m.group(1).upper()], text)
         else:
             text = rx.sub(lambda m: up[m.group(1).upper()], text)
     return text
@@ -273,12 +291,17 @@ def patch_group(group, classes, out_names, *, walp, renames_cls, renames_spr, st
                 low, base = name.lower(), name.lower().rsplit("/", 1)[-1].split(".")[0]
                 if base in ("sbarinfo", "gameinfo") and "/" not in name or low.startswith("maps/titlema") or base in ("terrain", "animdefs"):
                     stats["dropped"].append(name); continue
+                if low.startswith("sprites/") and short(name)[:4] in up_spr and not FRAME_NAME.match(short(name)):
+                    # Not a sprite frame (an icon like ARTIHRAD, used by full name): keep the name, unless stock has it.
+                    if short(name) in stock_lumps: stats["stock_lumps"] += 1; continue
+                    z.writestr(info, data, zipfile.ZIP_STORED); continue
                 if low.startswith("sprites/") and short(name)[:4] in up_spr:
                     s = short(name)
                     folder, file = name.rsplit("/", 1)
                     z.writestr(folder + "/" + up_spr[s[:4]] + file[4:], data, zipfile.ZIP_STORED)
                     stats["sprites"] += 1; continue
-                media = not low.startswith(("sprites/", "acs/", "maps/", "filter/")) and not is_text(name, data)
+                # brightmaps/ and models/ files are reached by path, never by lump name, so they cannot override anything.
+                media = not low.startswith(BY_PATH) and not is_text(name, data)
                 if media and short(name) in stock_lumps or low.startswith(("fonts/", "hires/")) and short(name) in stock_lumps:
                     stats["stock_lumps"] += 1; continue  # a stock Doom or DRLA graphic, flat, sound or font: theirs wins
                 if low.startswith("acs/") and not is_text(name, data):
@@ -363,11 +386,12 @@ def main():
     schism, schism_cls = read_group(schism_files)
     walp, walp_cls = read_group([a.mods / WALP])
     shared = sorted(schism_cls & walp_cls)
+    CLASS_NAMES.update(schism_cls, walp_cls)
     print("class names both define (renamed in Walpurgis):", shared)
     # Where Schism and Walpurgis share a graphic, flat, sound file or font (not sprites, which are renamed), Schism's
     # wins (owner): Walpurgis's copy is left out, so the load order does not matter.
     schism_media = {short(n) for _, entries in schism for n, _, d in entries
-                    if not n.lower().startswith(("sprites/", "acs/", "maps/", "filter/")) and not is_text(n, d)} - {""}
+                    if not n.lower().startswith(BY_PATH) and not is_text(n, d)} - {""}
 
     for label, group, cls, outs, is_walp, rcls, rspr, lumps in (
             ("Schism", schism, schism_cls, [a.out / "schism-dfc.pk3", a.out / "schism-patch-dfc.pk3"][:len(schism_files)], False, set(), schism_new, stock_lumps),
@@ -425,7 +449,7 @@ def verify(outs, stock_spr, stock_lumps, stock_sounds):
             base = low.rsplit("/", 1)[-1].split(".")[0]
             if low.startswith("sprites/"):
                 if s in stock_spr.get(s[:4], {}) and stock_spr[s[:4]][s] != hashlib.md5(data).hexdigest(): bad.append(f"{o.name}: sprite {n}")
-            elif not low.startswith(("acs/", "maps/", "filter/")) and not is_text(n, data):
+            elif not low.startswith(BY_PATH) and not is_text(n, data):
                 if s in stock_lumps: bad.append(f"{o.name}: lump {n}")
             elif base == "sndinfo":
                 bad += [f"{o.name}: sound {sound_name(l)} in {n}" for l in data.decode("latin-1").splitlines() if sound_name(l) in stock_sounds]
