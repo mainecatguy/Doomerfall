@@ -43,7 +43,7 @@ class QFTeleport : StaticEventHandler
 		bool dungeon = level.MapName.Left(3) ~== "DDS" || level.MapName ~== "MAP01";
 		// Fail (--fail): the move cannot finish; 60 s from the start covers the teleport (~10 s in), the give-up and the
 		// save made 5 s after it, wherever Doom stays.
-		if (fail && timer >= 35 * 60) { Console.Printf("QFDONE failed move, on %s", level.MapName); done = true; }
+		if (fail && timer >= 35 * @FAILSECONDS@) { Console.Printf("QFDONE failed move, on %s", level.MapName); done = true; }
 		else if ((load || !(level.MapName ~== startMap)) && dungeon && onMap >= SETTLE) { Console.Printf("QFDONE in %s", level.MapName); done = true; }
 		else if (timer > LIMIT) { Console.Printf("QFDONE timeout on %s", level.MapName); done = true; }
 	}

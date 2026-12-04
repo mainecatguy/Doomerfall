@@ -152,7 +152,7 @@ def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=Non
     import zipfile
     with zipfile.ZipFile(harness, "w") as z:
         if teleport:
-            z.writestr("zscript.txt", (HERE / "teleport.zs").read_text().replace("@LOAD@", "true" if load else "false").replace("@FAIL@", "true" if fail else "false").replace("@FINISH@", str(finish)))
+            z.writestr("zscript.txt", (HERE / "teleport.zs").read_text().replace("@LOAD@", "true" if load else "false").replace("@FAIL@", "true" if fail else "false").replace("@FINISH@", str(finish)).replace("@FAILSECONDS@", "90" if fail and "once" in fail else "60"))
             z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "QFTeleport" }\n')
         elif outdoor:
             z.writestr("zscript.txt", (HERE / "outdoor.zs").read_text().replace("@WILD@", "true" if wild else "false").replace("@AWAY@", "true" if away else "false"))
@@ -261,10 +261,10 @@ ap.add_argument("--set", help="with --quest: a task to set 5 s after the quest s
 ap.add_argument("--teleport", action="store_true", help="with --quest: teleport.zs, which only watches Doom follow the quest's teleport")
 ap.add_argument("--away", action="store_true", help="with --outdoor: step out of the town and back before using the piles")
 ap.add_argument("--wild", action="store_true", help="with --outdoor: leave the town for the wilderness first")
-ap.add_argument("--fail", nargs="?", const="door", choices=("door", "travel", "building"), help="with --teleport: Doom gets -dfquestmovefail (door: no door at the destination; travel: travel refused; building: into the house you are in, its conversion failing), then one save; finishes 60 s in")
+ap.add_argument("--fail", nargs="?", const="door", choices=("door", "travel", "building", "travelonce", "dooronce"), help="with --teleport: Doom gets -dfquestmovefail (door: no door at the destination; travel: travel refused; building: into the house you are in, its conversion failing; travelonce/dooronce: only the first move fails, so a retry can arrive), then one save; finishes 60 s in (90 s for the once modes)")
 ap.add_argument("--gone", action="store_true", help="with --quest: route.zs destroys every corpse after the kills (a gone monster must stay gone)")
 ap.add_argument("--finish", type=int, default=0, help="with --teleport --fail: from 30 s in, ask for this many quest leader kills, 5 s apart (is the quest still finishable?)")
-ap.add_argument("--setup",help="Doom gets -dfsetuptest MS: every map's setup waits this long (a slow arrival setup)")
+ap.add_argument("--setup", help="Doom gets -dfsetuptest MS: every map's setup waits this long (a slow arrival setup)")
 args = ap.parse_args()
 if args.command == "runtime":
     runtime_package()

@@ -36,13 +36,25 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal const string TeleportFailedText = "The teleport fails. You remain where you were.";
         internal const string TeleportShortText = "The teleport falls short. You are outside your destination.";
 
-        public static Action<Quest> Moving, Moved;
+        // Decision (2026-12-04, owner asleep; engineering call): a failed move to a place travel cannot reach (its map pixel
+        // is in no region of the travel map, as Mantellan Crux at pixel 1,1) is tried again after RetrySeconds, until it
+        // arrives, because the quest has no other way there (S0000016 waits for FinishedMantellanCrux). The teleport action
+        // is made incomplete again at once, so a save made while it waits keeps the retry. A failed move to a place travel
+        // can reach is not retried: every shipped quest of that kind still finishes without it (notes 20261204-021647).
+        const float RetrySeconds = 20f;
+
+        public static Action<Quest> Moving;
+        public static Action<Quest, IQuestAction> Moved;
+        public static Func<bool> RetryWait;           // true while a failed move waits to be tried again
         public static Action<uint, uint> MoveEnded;   // DFB_KIND_QUEST_MOVE_END: outcome, stage
         public static Func<Quest, Symbol, bool> CastCounts;
 
         DoomerfallBridge bridge;
         DoomerfallPositionSync sync;
         Quest movingQuest;
+        IQuestAction movingAction;
+        bool offTravelMap;
+        float retryAt = -1;
         DfbPlainLoad place;
         int sendIn = -1;
         float holdUntil;
@@ -102,11 +114,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Moved = OnMoved;
             MoveEnded = OnMoveEnded;
             CastCounts = OnCast;
+            RetryWait = () => retryAt >= 0 && Time.unscaledTime < retryAt;
         }
 
         void OnDestroy()
         {
-            Moving = Moved = null;
+            Moving = null;
+            Moved = null;
+            RetryWait = null;
             MoveEnded = null;
             CastCounts = null;
         }
@@ -119,16 +134,21 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         void OnMoving(Quest quest)
         {
+            if (retryAt >= 0)
+                bridge.LogLine("quest move: " + quest.QuestName + " tries its failed teleport again");
+            retryAt = -1;
             movingQuest = quest;
+            movingAction = null;
             sendIn = -1;
             sync.QuestMoveHold = true;
             holdUntil = Time.unscaledTime + HoldSeconds;
             bridge.LogLine("quest move: " + quest.QuestName + " teleports the player, position sync held");
         }
 
-        void OnMoved(Quest quest)
+        void OnMoved(Quest quest, IQuestAction action)
         {
             movingQuest = quest;
+            movingAction = action;
             sync.QuestMoveHold = true;
             sendIn = (int)SettleFrames;
             holdUntil = Time.unscaledTime + HoldSeconds;
@@ -148,10 +168,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 sendIn = -1;
                 string where;
                 place = DoomerfallPlainLoad.Place(out where);
+                offTravelMap = OffTravelMap(place.worldX, place.worldZ);
                 var e = new DfbEvent { kind = Dfb.KIND_QUEST_MOVE, tic = (uint)Time.frameCount, plainLoad = place };
                 bridge.Send(ref e);
-                bridge.LogLine(string.Format("quest move: {0} put the player in {1}, world {2},{3} yaw {4:F0}, space start {5:F1},{6:F1},{7:F1} yaw {8:F0}; Doom follows",
-                    movingQuest != null ? movingQuest.QuestName : "a quest", where, place.worldX, place.worldZ, place.yawDegrees, place.startX, place.startY, place.startZ, place.startYaw));
+                bridge.LogLine(string.Format("quest move: {0} put the player in {1}, world {2},{3} yaw {4:F0}, space start {5:F1},{6:F1},{7:F1} yaw {8:F0}{9}; Doom follows",
+                    movingQuest != null ? movingQuest.QuestName : "a quest", where, place.worldX, place.worldZ, place.yawDegrees, place.startX, place.startY, place.startZ, place.startYaw,
+                    offTravelMap ? ", off the travel map" : ""));
                 return;
             }
             DfbUzState peer;
@@ -181,7 +203,23 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             if (movingQuest != null)
                 DaggerfallUI.AddHUDText(stage <= 1 ? TeleportFailedText : TeleportShortText);
+            ActionTemplate retry = offTravelMap && movingQuest != null && !movingQuest.QuestComplete ? movingAction as ActionTemplate : null;
             Release("error: Doom could not reach the quest's place (stage " + stage + "), following Doom again");
+            if (retry != null)
+            {
+                retry.IsComplete = false;   // the quest's teleport runs again, once RetryWait lets it
+                retryAt = Time.unscaledTime + RetrySeconds;
+                bridge.LogLine("quest move: the place is off the travel map, so the teleport is tried again in " + RetrySeconds + " s");
+            }
+        }
+
+        // True when no region of the travel map holds the place's map pixel, so the player cannot travel there.
+        static bool OffTravelMap(double worldX, double worldZ)
+        {
+            var pixel = DaggerfallConnect.Arena2.MapsFile.WorldCoordToMapPixel((int)worldX, (int)worldZ);
+            var reader = DaggerfallUnity.Instance.ContentReader.MapFileReader;
+            int region = reader.GetPoliticIndex(pixel.X, pixel.Y) - 128;
+            return region < 0 || region >= reader.RegionCount;
         }
 
         bool Arrived(ref DfbUzState peer)
@@ -223,6 +261,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             sync.QuestMoveHold = false;
             place = default(DfbPlainLoad);
             movingQuest = null;
+            movingAction = null;
             bridge.LogLine("quest move: position sync released, " + why);
         }
     }
