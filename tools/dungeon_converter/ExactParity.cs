@@ -20,6 +20,7 @@ static partial class Program
     static string exactParity;
     static double exactParityPitch = 8;
     static int xParityExcluded;
+    static string xParityFilter = "the converter's own reach flood (not an independent check)";
 
     static List<(double x, double y, double f)> ExactParitySamples(double height)
     {
@@ -34,7 +35,7 @@ static partial class Program
                         if (xParityKeep != null && Environment.GetEnvironmentVariable("DD_PARITY_UNFILTERED") != "1" && !xParityKeep(x, y, v.Lo)) { xParityExcluded++; continue; }
                         list.Add((x, y, v.Lo));
                     }
-        if (xParityKeep != null) Console.WriteLine($"exact parity: {xParityExcluded} samples excluded as unreached by the converter's own reach flood (not an independent check)");
+        if (xParityKeep != null) Console.WriteLine($"exact parity: {xParityExcluded} samples excluded as unreached by {xParityFilter}");
         return list;
     }
 

@@ -16,9 +16,9 @@ using System.Text;
 
 static partial class Program
 {
-    static void ExactReachCheck(string[] args, string dir, double startX, double startY)
+    // Daggerfall's capsule flood on the raw faces from the start and every column top (see the file comment).
+    static (Dictionary<(int, int, int), (V3 at, int seed)> flood, int seeds, bool levitate) ExteriorCapsuleFlood(string[] args, double startX, double startY)
     {
-        Directory.CreateDirectory(dir);
         IndexTris(tris);
         double top = SkyCeiling.HasValue ? SkyCeiling.Value - 10 : tris.Max(t => Math.Max(t.A.Z, Math.Max(t.B.Z, t.C.Z))) + 1;
         double x0 = tris.Min(t => Math.Min(t.A.X, Math.Min(t.B.X, t.C.X))), x1 = tris.Max(t => Math.Max(t.A.X, Math.Max(t.B.X, t.C.X)));
@@ -38,8 +38,35 @@ static partial class Program
             for (double y = y0 + 32; y < y1; y += 64)
                 for (double x = x0 + 32; x < x1; x += 64)
                     if (TopFloor(x, y) is V3 s) seeds.Add(s);
+        return (FloodDf(seeds, PlayerScale.Height), seeds.Count, levitate);
+    }
+
+    // --parity-reach: exterior parity samples only positions within a cell of the capsule flood (instead of the converter's
+    // own reach verdict), so invisible walls count only where Daggerfall's player can walk or land.
+    static Func<double, double, double, bool> CapsuleReachFilter(string[] args, double startX, double startY)
+    {
+        var near = new Dictionary<(int, int), List<double>>();
+        foreach (var (at, _) in ExteriorCapsuleFlood(args, startX, startY).flood.Values)
+        {
+            var key = ((int)Math.Floor(at.X / ParityCell), (int)Math.Floor(at.Y / ParityCell));
+            if (!near.TryGetValue(key, out var l)) near[key] = l = new();
+            l.Add(at.Z);
+        }
+        return (x, y, f) =>
+        {
+            int i = (int)Math.Floor(x / ParityCell), j = (int)Math.Floor(y / ParityCell);
+            for (int di = -1; di <= 1; di++)
+                for (int dj = -1; dj <= 1; dj++)
+                    if (near.TryGetValue((i + di, j + dj), out var zs) && zs.Any(z => Math.Abs(z - f) <= PlayerScale.Step)) return true;
+            return false;
+        };
+    }
+
+    static void ExactReachCheck(string[] args, string dir, double startX, double startY)
+    {
+        Directory.CreateDirectory(dir);
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        var flood = FloodDf(seeds, PlayerScale.Height);
+        var (flood, seedCount, levitate) = ExteriorCapsuleFlood(args, startX, startY);
         double seconds = clock.Elapsed.TotalSeconds;
         int ok = 0, fromStart = 0;
         var counts = new Dictionary<int, int>();
@@ -54,7 +81,7 @@ static partial class Program
         }
         string Kind(int s) => s switch { 0 => "on a layer made solid", -1 => "in no face", _ => "no layer with that floor" };
         var report = new StringBuilder();
-        report.AppendLine(FormattableString.Invariant($"exterior reach check: Daggerfall capsule flood (cell {ParityCell}, body height {PlayerScale.Height:F0}, radius {PlayerScale.Radius:F1}) from the start{(levitate ? $" and {seeds.Count - 1} column tops" : " only (--reach-check-walk-only)")}, {seconds:F1} s"));
+        report.AppendLine(FormattableString.Invariant($"exterior reach check: Daggerfall capsule flood (cell {ParityCell}, body height {PlayerScale.Height:F0}, radius {PlayerScale.Radius:F1}) from the start{(levitate ? $" and {seedCount - 1} column tops" : " only (--reach-check-walk-only)")}, {seconds:F1} s"));
         report.AppendLine($"  positions reached {flood.Count} ({fromStart} walking from the start)");
         report.AppendLine($"  on a layer the converter's flood reached: {ok}");
         report.AppendLine($"  on a layer the converter made solid (reachable space turned solid): {counts.GetValueOrDefault(0)}");

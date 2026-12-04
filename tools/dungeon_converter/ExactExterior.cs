@@ -266,6 +266,7 @@ static partial class Program
         static void ExactExterior(string[] args, Scene scene, string outDir, string slug, int bx0, int bx1, int by0, int by1, double startX, double startY)
         {
             string Arg(string name, string fallback) { int at = Array.IndexOf(args, name); return at >= 0 ? args[at + 1] : fallback; }
+            if (Arg("--exact-debug-at", null) is string debugAt) Environment.SetEnvironmentVariable("DD_EXACT_DEBUG_AT", debugAt); // same as the variable
             xReachOpening = double.Parse(Arg("--exact-reach-opening", "0"), CultureInfo.InvariantCulture);
             xUnderside = double.Parse(Arg("--exact-underside", "4"), CultureInfo.InvariantCulture);
             ApplyWorldScale(false);
@@ -291,6 +292,7 @@ static partial class Program
                     $"TERRAINSLOPE {slug} triangles {slopes.Count} median {median:F1} p95 {p95:F1} max {slopes[^1].deg:F1} deg; over 20 deg {100 * slopes.Where(s => s.deg > 20).Sum(s => s.area) / total:F1}% of area"));
             }
             if (Arg("--exact-reach-check", null) is string check) { ExactReachCheck(args, check, startX, startY); return; } // ExactReachCheck.cs, test only
+            if (args.Contains("--parity-reach")) { xParityKeep = CapsuleReachFilter(args, startX, startY); xParityFilter = "Daggerfall's capsule flood (ExactReachCheck.cs)"; }
             if (Arg("--exact-parity", null) is string parity) { exactParity = parity; RunExactParity(parity); return; } // ExactParity.cs, test only
             if (args.Contains("--exact-no-metric")) return;
             ExteriorMetric(Path.Combine(dir, slug + ".wad"), slug, dir, Arg("--fidelity-cache", null), scene, bx0, bx1, by0, by1, startX, startY);

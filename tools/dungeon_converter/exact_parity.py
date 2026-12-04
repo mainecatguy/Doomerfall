@@ -1,6 +1,6 @@
 """Point collision parity regression test: Daggerfall's colliders against UZDoom's real collision on a converted map.
 
-Usage: python exact_parity.py <DungeonConverter.dll> <out dir> [dungeon ...] [--grid] [--pitch 8]
+Usage: python exact_parity.py <DungeonConverter.dll> <out dir> [dungeon ...] [--grid] [--pitch 8] [--reach]
 For each dungeon: converts it (--exact-shape, or today's grid with --grid), lists sample points with the Daggerfall
 side (ExactParity.cs), asks UZDoom (through quiet_run, private desktop) whether a standing body fits at each, and
 reports invisible walls (blocked in Doom, free in Daggerfall), missing geometry (free in Doom, blocked in Daggerfall)
@@ -26,7 +26,8 @@ def main():
     if "--pitch" in args:
         pitch = args[args.index("--pitch") + 1]
         del args[args.index("--pitch"):args.index("--pitch") + 2]
-    args = [a for a in args if a != "--grid"]
+    reach = "--reach" in args  # exteriors: sample only where Daggerfall's capsule flood gets (ExactReachCheck.cs)
+    args = [a for a in args if a not in ("--grid", "--reach")]
     dll, out = args[0], os.path.abspath(args[1])
     names = args[2:] or DEFAULT
     bad = 0
@@ -48,7 +49,7 @@ def main():
             gid = name.split(":")[1]
             base = ["dotnet", dll, "--group", gid, "--ddt", os.path.join(work, "g.ddt"), "--out", work]
             if kind == "group":
-                base += ["--span-exterior", "--exact-exterior", "--exact-no-metric"] + (["--margin", name.split(":")[2]] if name.count(":") > 1 else [])
+                base += ["--span-exterior", "--exact-exterior", "--exact-no-metric"] + (["--parity-reach"] if reach else []) + (["--margin", name.split(":")[2]] if name.count(":") > 1 else [])
             else:
                 base += ["--exact-shape"]; env["DD_KEEP_INTERIOR_WAD"] = work
             base += ["--exact-parity", par, "--parity-pitch", pitch]
