@@ -41,7 +41,7 @@ static partial class Program
     // Faces, planes, vertical footprints and outline edges from the loaded triangles.
     static void XLoadFaces()
     {
-        xFaces.Clear(); xPlanes.Clear(); xWalls.Clear(); xEdges.Clear(); xBuckets.Clear(); xWallBuckets.Clear();
+        xFaces.Clear(); xPlanes.Clear(); xWalls.Clear(); xUndersidePlane.Clear(); xEdges.Clear(); xBuckets.Clear(); xWallBuckets.Clear();
         var planeIds = new Dictionary<(long, long, long, long), int>();
         var edgeCount = new Dictionary<(int, int, long, long, long, long), int>();
         var edgeKeys = new List<((int, int, long, long, long, long) key, double x0, double y0, double x1, double y1)>();
@@ -81,13 +81,8 @@ static partial class Program
                 Plane = pid, Up = nz > 0, Ax = t.A.X, Ay = t.A.Y, Bx = t.B.X, By = t.B.Y, Cx = t.C.X, Cy = t.C.Y,
                 MinX = pts.Min(q => q.X), MaxX = pts.Max(q => q.X), MinY = pts.Min(q => q.Y), MaxY = pts.Max(q => q.Y), MinZ = pts.Min(q => q.Z), MaxZ = pts.Max(q => q.Z),
             };
-            xFaces.Add(f);
-            for (int i = (int)Math.Floor(f.MinX / XBucket); i <= (int)Math.Floor(f.MaxX / XBucket); i++)
-                for (int j = (int)Math.Floor(f.MinY / XBucket); j <= (int)Math.Floor(f.MaxY / XBucket); j++)
-                {
-                    if (!xBuckets.TryGetValue((i, j), out var l)) xBuckets[(i, j)] = l = new();
-                    l.Add(f);
-                }
+            XAddFace(f);
+            if (xUnderside > 0 && f.Up && t.Instance != TerrainInstance) XAddFace(XUndersideOf(f)); // ExactExterior.cs
             // Outline edges: an edge used twice by triangles of one model polygon is a fan diagonal, not an outline.
             for (int e = 0; e < 3; e++)
             {
@@ -1200,7 +1195,7 @@ static partial class Program
                 tags.Add(tag);
             }
             string ids = tags.Count == 0 ? "" : $" id = {tags[0]};" + (tags.Count > 1 ? $" moreids = \"{string.Join(" ", tags.Skip(1))}\";" : "");
-            sectorText.Append($"sector {{ heightfloor = {Height(layers[0].FP)}; heightceiling = {Height(layers[^1].CP)}; texturefloor = \"FLOOR0_1\"; textureceiling = \"CEIL3_5\"; lightlevel = 176;{ids}{XPlaneText(layers[0].FP, false)}{XPlaneText(layers[^1].CP, true)} }}\n");
+            sectorText.Append($"sector {{ heightfloor = {Height(layers[0].FP)}; heightceiling = {Height(layers[^1].CP)}; texturefloor = \"FLOOR0_1\"; textureceiling = \"{XCeilingTexture(layers[^1].CP)}\"; lightlevel = 176;{ids}{XPlaneText(layers[0].FP, false)}{XPlaneText(layers[^1].CP, true)} }}\n");
             sectors++;
         }
         int controls = 0; double cx = minX, cy = minY - 64;

@@ -60,6 +60,7 @@ static partial class Program
             Add(new V3(X0, Y0, cap), new V3(X1, Y1, cap), new V3(X0, Y1, cap), false);
             SkyCeiling = cap;
             Mark("input");
+            if (args.Contains("--exact-exterior")) { ExactExterior(args, scene, outDir, slug, bx0, bx1, by0, by1, startX, startY); return; } // ExactExterior.cs
 
             bool cellSet = args.Contains("--cell");
             if (cellSet) cell = int.Parse(Arg("--cell", "12"));
