@@ -258,30 +258,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DFBlock.RmbSubRecord[] records = block.RmbBlock.SubRecords;
             if (records == null || r < 0 || r >= records.Length)
                 return false;
-            DFBlock.RmbSubRecord record = records[r];
-            Vector3 recordPosition = new Vector3(record.XPos, 0, BlocksFile.RMBDimension - record.ZPos) * MeshReader.GlobalScale;
-            Matrix4x4 recordMatrix = Matrix4x4.TRS(recordPosition, Quaternion.Euler(0, -record.YRotation / BlocksFile.RotationDivisor, 0), Vector3.one);
-            Vector3 local = recordPosition;
-            bool found = false;
-            foreach (DFBlock.RmbBlock3dObjectRecord obj in record.Exterior.Block3dObjectRecords)
-            {
-                ModelData model;
-                if (!DaggerfallUnity.Instance.MeshReader.GetModelData(obj.ModelIdNum, out model) || model.Doors == null)
-                    continue;
-                Vector3 position = new Vector3(obj.XPos, -obj.YPos, obj.ZPos) * MeshReader.GlobalScale;
-                Vector3 rotation = new Vector3(-obj.XRotation / BlocksFile.RotationDivisor, -obj.YRotation / BlocksFile.RotationDivisor, -obj.ZRotation / BlocksFile.RotationDivisor);
-                Matrix4x4 matrix = recordMatrix * Matrix4x4.TRS(position, Quaternion.Euler(rotation), RMBLayout.GetModelScaleVector(obj));
-                foreach (StaticDoor door in GameObjectHelper.GetStaticDoors(ref model, block.Index, r, matrix))
-                {
-                    if (door.doorType != DoorTypes.Building)
-                        continue;
-                    local = matrix.MultiplyPoint3x4(door.centre);
-                    found = true;
-                    break;
-                }
-                if (found)
-                    break;
-            }
+            List<TownDoors.Door> doors = new List<TownDoors.Door>();
+            TownDoors.Find(block, r, doors);
+            bool found = doors.Count > 0;
+            Vector3 local = found ? doors[0].position : TownDoors.Origin(block, r);
             Rect rect = DaggerfallLocation.GetLocationRect(location);
             x = rect.xMin + bx * RMBLayout.RMBSide / MeshReader.GlobalScale + local.x / MeshReader.GlobalScale;
             z = rect.yMin + by * RMBLayout.RMBSide / MeshReader.GlobalScale + local.z / MeshReader.GlobalScale;
