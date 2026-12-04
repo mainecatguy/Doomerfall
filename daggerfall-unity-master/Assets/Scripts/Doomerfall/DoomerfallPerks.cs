@@ -68,9 +68,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
             // Owner: each popup lists all of its level's effects, burn included (burn arrives with perks cards 07 and 08).
             new Perk("EnergyWeapons", 25, "Plasma burn: enemies your energy weapons hit directly burn for 50% of the hit's damage over 3 seconds, and burn stacks without limit. Hits that do not explode also deal 20% of their damage to other enemies nearby, never to you. Energy projectiles fly 15% faster.", true),
-            new Perk("EnergyWeapons", 50, "Plasma burn rises to 100% of the hit's damage, and each direct hit turns 20% of the enemy's remaining burn into instant damage. Energy projectiles fly 30% faster.", true),
-            new Perk("EnergyWeapons", 75, "Plasma burn rises to 125%, and each direct hit turns 40% of the enemy's remaining burn into instant damage. Energy projectiles fly 45% faster.", true),
-            new Perk("EnergyWeapons", 100, "Plasma burn rises to 150%. The burn a direct hit turns into instant damage also bursts out, never hurting you, and sets nearby enemies burning for 40% of it. Energy projectiles fly 60% faster.", true),
+            new Perk("EnergyWeapons", 50, "Plasma burn rises to 100% of the hit's damage. Each direct hit first takes 20% of the enemy's remaining burn: half hits that enemy at once, and half explodes, hitting every enemy nearby (that one too) for that amount and setting each burning for 40% of it. The explosion never hurts you and never sets off another. Energy projectiles fly 30% faster.", true),
+            new Perk("EnergyWeapons", 75, "Plasma burn rises to 125%, and each direct hit takes 40% of the enemy's remaining burn: still half at once, half as the explosion. Energy projectiles fly 45% faster.", true),
+            new Perk("EnergyWeapons", 100, "Plasma burn rises to 150%. All of the 40% a direct hit takes now goes into the explosion. Energy projectiles fly 60% faster.", true),
 
             new Perk("Hauling", 25, "Ammo weighs 25% less.", true),
             new Perk("Hauling", 50, "Ammo weighs 50% less.", true),

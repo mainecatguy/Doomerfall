@@ -27,6 +27,23 @@ class EnTestMonster : Actor
 	States { Spawn: TROO A -1; Stop; }
 }
 
+class EnTestBig : Actor
+{
+	Default { Monster; Health 1000000; Radius 20; Height 56; +NOBLOOD +DONTTHRUST -COUNTKILL }
+	States { Spawn: TROO A -1; Stop; }
+}
+
+// Ends each tic after every other thinker (last statnum): the playsim time of the tic, from EnPerkTest.WorldTick.
+class EnTestTicEnd : Thinker
+{
+	EnPerkTest h;
+	int slot;
+	override void Tick()
+	{
+		if (h) h.realMax[slot] = max(h.realMax[slot], MSTimeF() - h.tickStart);
+	}
+}
+
 class EnPerkTest : EventHandler
 {
 	Array<String> cfgs, guns;
@@ -38,7 +55,7 @@ class EnPerkTest : EventHandler
 
 	override void OnRegister()
 	{
-		static const String c[] = { "off", "dmg", "splash", "speed25", "speed", "burn25", "burn50", "burn75", "burn100", "stress" };
+		static const String c[] = { "off", "dmg", "splash", "speed25", "speed", "burn25", "burn50", "burn75", "burn100", "stress", "real" };
 		for (int i = 0; i < c.Size(); i++) cfgs.Push(c[i]);
 		static const String g[] = { "PlasmaRifle", "BFG9000", "RLPlasmaRifle", "RLLaserRifle", "RLRailgun", "RLLaserShotgun", "RLPlasmaShotgunMkII" };
 		for (int i = 0; i < g.Size(); i++) { class<Actor> kk = g[i]; if (kk) guns.Push(g[i]); }
@@ -59,9 +76,9 @@ class EnPerkTest : EventHandler
 		if (c == "speed") return d == 0 && s == 0 && v == 6000 && noburn;
 		bool plain = d == 0 && s == 0 && v == 0;
 		if (c == "burn25") return plain && b == 5000 && cv == 0 && bb == 0;
-		if (c == "burn50") return plain && b == 10000 && cv == 2000 && bb == 0;
-		if (c == "burn75") return plain && b == 12500 && cv == 4000 && bb == 0;
-		return plain && b == 15000 && cv == 4000 && bb == 4000 && br == 128; // burn100, stress
+		if (c == "burn50") return plain && b == 10000 && cv == 2000 && bb == 5000 && br == 85;
+		if (c == "burn75") return plain && b == 12500 && cv == 4000 && bb == 5000 && br == 85;
+		return plain && b == 15000 && cv == 4000 && bb == 10000 && br == 85; // burn100, stress
 	}
 
 	void Fill(PlayerInfo p, Weapon w)
@@ -83,8 +100,10 @@ class EnPerkTest : EventHandler
 		return a.GetClassName();
 	}
 
+	int realBlasts[2];
 	override void WorldThingDamaged(WorldEvent e)
 	{
+		if (phase >= 21 && realPhase < 2 && e.Inflictor is "DoomerfallEnergyBurst") realBlasts[realPhase]++;
 		if (phase < 3 || phase >= 10) return;
 		Console.Printf("ENTEST dmg %s %d by %s flags %d", Who(e.Thing), e.Damage, e.Inflictor ? e.Inflictor.GetClassName() : 'None', e.DamageFlags);
 	}
@@ -127,6 +146,7 @@ class EnPerkTest : EventHandler
 
 	override void WorldTick()
 	{
+		tickStart = MSTimeF();
 		PerkRuleFeed.Sync();
 		PlayerInfo p = players[consoleplayer];
 		let mo = p.mo;
@@ -148,7 +168,7 @@ class EnPerkTest : EventHandler
 			phase = 1; wait = 0;
 			break;
 		case 1:
-			if (Arrived(c)) { phase = c == "stress" ? 10 : 2; wait = 0; }
+			if (Arrived(c)) { phase = c == "stress" ? 10 : c == "real" ? 20 : 2; wait = 0; }
 			else if (++wait > 350) { Console.Printf("ENTEST timeout sheet %s", c); step++; phase = 0; }
 			break;
 		case 2:
@@ -161,6 +181,7 @@ class EnPerkTest : EventHandler
 			Fill(p, w);
 			if (!startSet) { start = mo.pos; startSet = true; }
 			mo.SetOrigin(start, false); mo.vel = (0, 0, 0); mo.angle = 0; mo.pitch = 0;
+			if (c.Left(4) == "burn" && gun == 0) Table(mo, c);
 			target = Put("EnTestTarget", mo.Vec3Angle(96, 0)); // a wall about 135 units ahead of the E1M1 start stops balls
 			near1 = Put("EnTestMonster", target.Vec3Offset(0, 46, 0));
 			near2 = Put("EnTestMonster", target.Vec3Offset(36, 30, 0)); // behind and beside: a wall is 40 units south
@@ -197,7 +218,7 @@ class EnPerkTest : EventHandler
 			gun++; phase = 0;
 			break;
 		default:
-			if (Stress(p)) { step++; phase = 0; }
+			if (phase >= 20 ? Real(p) : Stress(p)) { step++; phase = 0; }
 			break;
 		}
 	}
@@ -254,6 +275,76 @@ class EnPerkTest : EventHandler
 		return true;
 	}
 
+	// Real guns (owner, 2026-12-04: "a dense pack of burning enemies hit by a fast gun and by a BFG does not hitch"):
+	// a 10 x 10 pack of Doom-sized monsters (radius 20, 42 units apart: as dense as they can stand), all burning 300,
+	// with the burn100 rules. The player fires the stock Plasma Rifle for 3 s, then the BFG9000 twice. EnTestTicEnd times
+	// each tic's playsim, from this handler's WorldTick to the end of the thinkers, and logs the longest per gun.
+	Array<Actor> realPack;
+	double tickStart;
+	double realMax[2];
+	int realPhase, realShots, realT;
+	EnTestTicEnd timer;
+	bool Real(PlayerInfo p)
+	{
+		let mo = p.mo;
+		if (phase == 20)
+		{
+			let log = CVar.FindCVar("dd_perklog");
+			if (log) log.SetBool(false);
+			mo.SetOrigin(start, false); mo.angle = 0; mo.pitch = 0;
+			for (int i = 0; i < 100; i++)
+			{
+				let m = Actor.Spawn("EnTestBig", mo.Vec3Offset(84 + (i % 10) * 42, ((i / 10) - 4.5) * 42, 0), NO_REPLACE);
+				if (!m) continue;
+				realPack.Push(m);
+				DoomerfallBurn.Apply(m, 300, mo);
+			}
+			timer = new("EnTestTicEnd");
+			timer.ChangeStatNum(Thinker.MAX_STATNUM);
+			timer.h = self;
+			Console.Printf("ENTEST real pack %d burning %d", realPack.Size(), RealCount());
+			phase = 21; realPhase = 0; realShots = 0; realT = 0;
+			return false;
+		}
+		int g = realPhase;
+		if (g >= 2)
+		{
+			Console.Printf("ENTEST real end plasma max tic ms %.3f bfg max tic ms %.3f burning %d", realMax[0], realMax[1], RealCount());
+			for (int i = 0; i < realPack.Size(); i++) if (realPack[i]) realPack[i].Destroy();
+			realPack.Clear();
+			timer.Destroy();
+			return true;
+		}
+		class<Weapon> k = g == 0 ? "PlasmaRifle" : "BFG9000";
+		mo.GiveInventory(k, 1);
+		let w = Weapon(mo.FindInventory(k));
+		Fill(p, w);
+		if (p.ReadyWeapon != w) { p.PendingWeapon = w; return false; }
+		timer.slot = g;
+		realT++;
+		// Plasma: fire whenever ready for 3 s; BFG: two shots.
+		bool more = g == 0 ? realT <= 105 : realShots < 2;
+		if (more && (p.WeaponState & WF_WEAPONREADY))
+		{
+			mo.SetOrigin(start, false); mo.angle = 0; mo.pitch = 0;
+			mo.FireWeapon(null);
+			realShots++;
+		}
+		if (realT > (g == 0 ? 140 : 200))
+		{
+			Console.Printf("ENTEST real %s shots %d explosion hits %d max tic ms %.3f burning %d", k.GetClassName(), realShots, realBlasts[g], realMax[g], RealCount());
+			realPhase++; realShots = 0; realT = 0;
+		}
+		return false;
+	}
+
+	int RealCount()
+	{
+		int n = 0;
+		for (int i = 0; i < realPack.Size(); i++) if (realPack[i] && DoomerfallBurn.Burning(realPack[i])) n++;
+		return n;
+	}
+
 	// A direct hit that kills a burning enemy still converts and, at 100, bursts. Engine order on a lethal hit: health
 	// is already <= 0, before Die, and the burn record still exists when WorldThingDamaged (and so Hit) runs; here health
 	// is set to that state and Hit is called directly.
@@ -269,6 +360,22 @@ class EnPerkTest : EventHandler
 		Console.Printf("ENTEST lethal neighbours burning %d of 2 (pools %.2f %.2f) victim pool %.2f", int(DoomerfallBurn.Burning(n1)) + int(DoomerfallBurn.Burning(n2)),
 			DoomerfallBurn.Pool(n1), DoomerfallBurn.Pool(n2), DoomerfallBurn.Pool(v));
 		n1.Destroy(); n2.Destroy(); v.Destroy();
+	}
+
+	// The perk table on known numbers (owner, 2026-12-04): a victim burning 100, a neighbour 46 units away, one 96 away
+	// (edge 88: outside the 85 explosion) and the player 96 away. One direct hit of 0 damage (so it adds no burn of its
+	// own) through DoomerfallEnergyBurn.Hit with the set's rules; logs what each lost and its burn pool after.
+	void Table(Actor mo, String c)
+	{
+		let v = Actor.Spawn("EnTestMonster", mo.Vec3Angle(96, 0), NO_REPLACE);
+		let n = Actor.Spawn("EnTestMonster", v.Vec3Offset(0, 46, 0), NO_REPLACE);
+		let f = Actor.Spawn("EnTestMonster", v.Vec3Offset(0, 96, 0), NO_REPLACE);
+		DoomerfallBurn.Apply(v, 100, mo);
+		int vh = v.health, nh = n.health, fh = f.health, ph = mo.health;
+		DoomerfallEnergyBurn.Hit(v, mo, 0);
+		Console.Printf("ENTEST table %s victim lost %d pool %.3f neighbour lost %d pool %.3f far lost %d pool %.3f player lost %d",
+			c, vh - v.health, DoomerfallBurn.Pool(v), nh - n.health, DoomerfallBurn.Pool(n), fh - f.health, DoomerfallBurn.Pool(f), ph - mo.health);
+		v.Destroy(); n.Destroy(); f.Destroy();
 	}
 
 	int Count()

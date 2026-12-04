@@ -85,6 +85,11 @@ converts; 100 burn 150% and the converted 40% is an explosion (no player damage)
 non-exploding hits that neither causes nor converts burn; no strip ("Exposed is gone"); cells 10 gold. Card:
 `work/queue/skillperks/06-08`.
 
+Owner, 2026-12-04, replacing the 50/75/100 perks above: a direct hit takes 20/40/40% of the burn pool, half direct and
+half explosion at 50 and 75, all explosion at 100; the explosion hits every enemy within 2/3 of a rocket's radius the
+same (the hit one too) and adds burn of 40% of its damage. See
+`gamedesign/decisions/20261204-energy-burn-explosions-owner.md`.
+
 ### Weapons in two skills (owner, 2026-11-26)
 A weapon that is both a Shotgun or Pistol and an Energy Weapon uses whichever skill is higher, never both at once.
 Tags may be reassigned for weapons where this is technically hard, as long as every weapon's tags are consistent and

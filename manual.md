@@ -362,11 +362,15 @@ Energy Weapons covers plasma, laser and BFG guns, such as the stock Plasma Rifle
   the Laser Shotgun and the plasma shotguns, splash 10% of each hit instead. Every hit of a multi-hit shot splashes:
   pellets or rays that strike the same enemy together make one splash of their combined share, and the BFG's ball and
   its later rays each splash. A railgun beam splashes 20% around every enemy it passes through.
-- **50:** burn rises to the hit's full damage, and each direct hit first turns 20% of the enemy's burn into instant
-  damage.
-- **75:** burn rises to 125%, and each direct hit turns 40% of the burn into instant damage.
-- **100:** burn rises to 150%. The burn a hit turns into damage also bursts out, setting nearby enemies burning. The
-  burst never hurts you, and it does not set off more bursts: hit those enemies to burst them in turn.
+- **50:** burn rises to the hit's full damage. Each direct hit first takes 20% of the enemy's remaining burn. Half of
+  that hits the enemy at once (this part sets no burn). The other half **explodes**: every enemy within two thirds of a
+  rocket blast's radius that the enemy can see, the enemy itself included, takes that much damage and starts burning
+  for 40% of it. The explosion never hurts you, and it never sets off another explosion: hit those enemies to make
+  their burn explode in turn.
+- **75:** burn rises to 125%, and each direct hit takes 40% of the burn: still half at once and half as the explosion.
+- **100:** burn rises to 150%. A direct hit still takes 40% of the burn, and all of it goes into the explosion.
+- For example, at 75 a direct hit on an enemy with 100 burn left takes 40: the enemy takes 20 at once and 20 from the
+  explosion, and every enemy beside it takes 20 and starts burning for 8 (the enemy that was hit too).
 - Energy projectiles fly 15% faster at each of 25, 50, 75 and 100.
 
 ### Pistols
