@@ -57,8 +57,10 @@ HITSCAN = {"RLLaserRifle", "RLLaserShotgun", "RLRailgun"}
 SPEEDL = re.compile(r"energy: speed (\S+) x([\d.]+) ([\d.]+) -> ([\d.]+)")
 DMG = re.compile(r"ENTEST dmg (\S+) (\d+) by (\S+) flags (\d+)")
 BURNL = re.compile(r"energy: burn (\S+) hit (\d+): \+([\d.]+) burn, pool ([\d.]+)")
-CONV = re.compile(r"energy: convert (\S+): took ([\d.]+) of its burn ([\d.]+), direct ([\d.]+) dealt (\d+); "
-                  r"explosion ([\d.]+) caught (\d+) dealt (\d+) burn ([\d.]+) each")
+CONV = re.compile(r"energy: convert (\S+): took ([\d.]+) of its burn ([\d.]+), direct ([\d.]+) dealt (\d+); explosion ([\d.]+) tic")
+# Explosions go off together at the end of the tic (DoomerfallEnergyBlaster): one line each, then the tic's total.
+EXPL = re.compile(r"energy: explosion of (\S+) ([\d.]+) caught (\d+) burn ([\d.]+) tid (\d+)")
+EXPLS = re.compile(r"energy: explosions (\d+) caught (\d+) enemies, dealt (\d+)")
 STRESS = re.compile(r"ENTEST stress end hits (\d+) max volley ms ([\d.]+) max single ms ([\d.]+) max tic gap ms ([\d.]+) burning (\d+)")
 MISSILE = re.compile(r"ENTEST missile (\S+) vel ([\d.]+) speed ([\d.]+) default ([\d.]+) gen (-?\d+)")
 
@@ -140,7 +142,7 @@ def cases_of(lines):
     for l in lines:
         if m := re.search(r"ENTEST case (\w+) (\w+) slot=(-?\d+)", l):
             cur = {"cfg": m.group(1), "gun": m.group(2), "slot": int(m.group(3)), "hits": [], "splash": [], "speed": [],
-                   "dmg": [], "missiles": [], "fires": 0, "ended": False, "burn": [], "conv": []}
+                   "dmg": [], "missiles": [], "fires": 0, "ended": False, "burn": [], "conv": [], "expl": [], "expls": []}
             cases.append(cur)
         elif cur is None:
             continue
@@ -153,6 +155,10 @@ def cases_of(lines):
             cur["burn"].append(b)
         elif cv := CONV.search(l):
             cur["conv"].append(cv)
+        elif ex := EXPL.search(l):
+            cur["expl"].append(ex)
+        elif exs := EXPLS.search(l):
+            cur["expls"].append(exs)
         elif s := SPLASH.search(l):
             cur["splash"].append(s)
         elif v := SPEEDL.search(l):
@@ -331,37 +337,39 @@ def burn_case(c, tag, check, report, name):
         check(f"{tag}: {blast:.0%} of it explodes, the rest is direct damage", not bad, bad[:3])
         bad = [x.group(0) for x in c["conv"] if int(x.group(5)) not in rounded(float(x.group(4)), 1)]
         check(f"{tag}: direct damage is dealt at once (chance rounding)", not bad, bad[:3])
-        bad = [x.group(0) for x in c["conv"] if abs(float(x.group(9)) - BLAST_BURN * float(x.group(6))) > 0.002]
+        bad = [x.group(0) for x in c["expl"] if abs(float(x.group(4)) - BLAST_BURN * float(x.group(2))) > 0.002]
         check(f"{tag}: explosion burn is {BLAST_BURN:.0%} of the explosion", not bad, bad[:3])
+        made = [x for x in c["conv"] if float(x.group(6)) > 0]
+        check(f"{tag}: every conversion's explosion went off ({len(made)} made, {len(c['expl'])} went off)", made and len(made) == len(c["expl"]))
         check(f"{tag}: explosions only come from direct hits (one conversion at most per hit)", len(c["conv"]) <= len(c["burn"]),
               (len(c["conv"]), len(c["burn"])))
-        on_target = [x for x in c["conv"] if x.group(1) == "EnTestTarget"]
+        on_target = [x for x in c["expl"] if x.group(5) == "1"]
         if c["gun"] != "BFG9000":  # the BFG's rays also hit the near monsters, whose explosions may reach the far one
-            bad = [x.group(0) for x in on_target if int(x.group(7)) != 3]
+            bad = [x.group(0) for x in on_target if int(x.group(3)) != 3]
             check(f"{tag}: each explosion on the target catches it and both near monsters, not the far one", on_target and not bad, bad[:3])
             for who in ("near1", "near2"):
                 got = sum(d[1] for d in c["dmg"] if d[0] == who and d[2] == "DoomerfallEnergyBurst")
-                lo = sum(min(rounded(float(x.group(6)), 1)) for x in on_target)
-                hi = sum(max(rounded(float(x.group(6)), 1)) for x in on_target)
+                lo = sum(min(rounded(float(x.group(2)), 1)) for x in on_target)
+                hi = sum(max(rounded(float(x.group(2)), 1)) for x in on_target)
                 check(f"{tag}: {who} took each explosion's full damage ({lo} <= {got} <= {hi})", lo <= got <= hi)
                 fire = sum(d[1] for d in c["dmg"] if d[0] == who and d[2] == "None")
-                want = sum(float(x.group(9)) for x in on_target)
+                want = sum(float(x.group(4)) for x in on_target)
                 check(f"{tag}: {who} burned for {BLAST_BURN:.0%} of each explosion ({want:.2f} added, {fire} ticks)", abs(fire - want) <= 1.5)
             check(f"{tag}: the far monster took nothing", not any(d[0] == "far" for d in c["dmg"]), [d for d in c["dmg"] if d[0] == "far"][:3])
         allburst = sum(d[1] for d in c["dmg"] if d[2] == "DoomerfallEnergyBurst")
-        logged = sum(int(x.group(5)) + int(x.group(8)) for x in c["conv"])
+        logged = sum(int(x.group(5)) for x in c["conv"]) + sum(int(x.group(3)) for x in c["expls"])
         check(f"{tag}: every direct and explosion damage logged was taken ({logged} / {allburst})", logged == allburst)
     # The target's books: burn ticks (inflictor None) pay what was added (hits and explosions) minus what was converted,
     # +-1 for the last fraction.
     added = sum(float(b.group(3)) for b in c["burn"] if b.group(1) == "EnTestTarget")
-    added += sum(float(x.group(9)) for x in c["conv"] if x.group(1) == "EnTestTarget")
+    added += sum(float(x.group(4)) for x in c["expl"] if x.group(5) == "1")
     taken = sum(float(x.group(2)) for x in c["conv"] if x.group(1) == "EnTestTarget")
     ticks = sum(d[1] for d in c["dmg"] if d[0] == "target" and d[2] == "None")
     if c["gun"] != "BFG9000":  # the BFG's rays also convert on the near monsters, whose explosions reach the target
         check(f"{tag}: the target's burn paid out in full (added {added:.2f} - converted {taken:.2f} = ticks {ticks})", abs(ticks - (added - taken)) <= 1.5)
     # Everyone's books: burn ticks pay what every direct hit and every explosion (its burn on each enemy it caught) added,
     # minus what was converted; +-1 for each burning monster's last fraction.
-    added_all = sum(float(b.group(3)) for b in c["burn"]) + sum(int(x.group(7)) * float(x.group(9)) for x in c["conv"])
+    added_all = sum(float(b.group(3)) for b in c["burn"]) + sum(int(x.group(3)) * float(x.group(4)) for x in c["expl"])
     taken_all = sum(float(x.group(2)) for x in c["conv"])
     ticks_all = sum(d[1] for d in c["dmg"] if d[0] in ("target", "near1", "near2", "far") and d[2] == "None")
     check(f"{tag}: all burn paid out in full (added {added_all:.2f} - converted {taken_all:.2f} = ticks {ticks_all})",

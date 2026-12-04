@@ -33,14 +33,19 @@ class EnTestBig : Actor
 	States { Spawn: TROO A -1; Stop; }
 }
 
-// Ends each tic after every other thinker (last statnum): the playsim time of the tic, from EnPerkTest.WorldTick.
+// Ends each tic after every other thinker (last statnum, made after DoomerfallEnergyBlaster so it runs after the tic's
+// explosions): the playsim time of the tic from EnPerkTest.WorldTick, and the time from a stress volley's start to here.
 class EnTestTicEnd : Thinker
 {
 	EnPerkTest h;
 	int slot;
+	bool real;
 	override void Tick()
 	{
-		if (h) h.realMax[slot] = max(h.realMax[slot], MSTimeF() - h.tickStart);
+		if (!h) return;
+		double now = MSTimeF();
+		if (real) h.realMax[slot] = max(h.realMax[slot], now - h.tickStart);
+		if (h.volleyOn) { h.VolleyDone(now - h.volleyAt); h.volleyOn = false; }
 	}
 }
 
@@ -181,7 +186,7 @@ class EnPerkTest : EventHandler
 			Fill(p, w);
 			if (!startSet) { start = mo.pos; startSet = true; }
 			mo.SetOrigin(start, false); mo.vel = (0, 0, 0); mo.angle = 0; mo.pitch = 0;
-			if (c.Left(4) == "burn" && gun == 0) Table(mo, c);
+			if (c.Left(4) == "burn" && gun == 0 && tableFor != c) { tableFor = c; TableStart(mo); phase = 5; break; }
 			target = Put("EnTestTarget", mo.Vec3Angle(96, 0)); // a wall about 135 units ahead of the E1M1 start stops balls
 			near1 = Put("EnTestMonster", target.Vec3Offset(0, 46, 0));
 			near2 = Put("EnTestMonster", target.Vec3Offset(36, 30, 0)); // behind and beside: a wall is 40 units south
@@ -217,6 +222,10 @@ class EnPerkTest : EventHandler
 			Clear();
 			gun++; phase = 0;
 			break;
+		case 5: // the table's explosion went off at the end of the last tic
+			TableEnd(c);
+			phase = 2;
+			break;
 		default:
 			if (phase >= 20 ? Real(p) : Stress(p)) { step++; phase = 0; }
 			break;
@@ -228,6 +237,17 @@ class EnPerkTest : EventHandler
 	// 3 tics, through DoomerfallEnergyBurn.Hit with the burn100 rules: each hit converts and bursts. Logs the time each
 	// volley takes and the longest gap between tics. Perk logging is turned off first (it is not part of normal play).
 	Array<Actor> pack;
+	double volleyAt;
+	bool volleyOn;
+	int volleyN, volleyTic;
+	String tableFor;
+
+	// A stress volley's time, from its first hit to the end of the tic (its explosions included).
+	void VolleyDone(double took)
+	{
+		if (volleyN > 1) { maxVolley = max(maxVolley, took); Console.Printf("ENTEST stress volley tic %d hits %d ms %.3f burning %d", volleyTic, volleyN, took, Count()); }
+		else maxSingle = max(maxSingle, took);
+	}
 	double lastTic, maxGap, maxVolley, maxSingle;
 	int bursts;
 	bool Stress(PlayerInfo p)
@@ -239,7 +259,9 @@ class EnPerkTest : EventHandler
 			let log = CVar.FindCVar("dd_perklog");
 			if (log) log.SetBool(false);
 			mo.SetOrigin(start, false); mo.angle = 0;
-			Lethal(mo);
+			DoomerfallEnergyBlaster.Get(); // before the timer, so the timer ticks after the explosions
+			if (!timer) { timer = new("EnTestTicEnd"); timer.ChangeStatNum(Thinker.MAX_STATNUM); timer.h = self; }
+			LethalStart(mo);
 			for (int i = 0; i < 400; i++)
 			{
 				let m = Actor.Spawn("EnTestMonster", mo.Vec3Offset(48 + (i % 20) * 20, ((i / 20) - 10) * 20, 0), NO_REPLACE);
@@ -251,21 +273,19 @@ class EnPerkTest : EventHandler
 			phase = 11; t = 0; lastTic = now;
 			return false;
 		}
+		if (t == 0) LethalEnd();
 		if (t > 5) maxGap = max(maxGap, now - lastTic);
 		lastTic = now;
 		t++;
 		if (t <= 210)
 		{
 			int n = t % 35 == 0 ? 40 : t % 3 == 0 ? 1 : 0;
-			double t0 = MSTimeF();
+			if (n > 0) { volleyAt = MSTimeF(); volleyOn = true; volleyN = n; volleyTic = t; }
 			for (int k = 0; k < n; k++)
 			{
 				let m = pack[Random[EnTest](0, pack.Size() - 1)];
 				if (m && m.health > 0) { DoomerfallEnergyBurn.Hit(m, mo, n > 1 ? 200 : 40); bursts++; }
 			}
-			double took = MSTimeF() - t0;
-			if (n > 1) { maxVolley = max(maxVolley, took); Console.Printf("ENTEST stress volley tic %d hits %d ms %.3f burning %d", t, n, took, Count()); }
-			else if (n == 1) maxSingle = max(maxSingle, took);
 			return false;
 		}
 		Console.Printf("ENTEST stress end hits %d max volley ms %.3f max single ms %.3f max tic gap ms %.1f burning %d",
@@ -299,9 +319,7 @@ class EnPerkTest : EventHandler
 				realPack.Push(m);
 				DoomerfallBurn.Apply(m, 300, mo);
 			}
-			timer = new("EnTestTicEnd");
-			timer.ChangeStatNum(Thinker.MAX_STATNUM);
-			timer.h = self;
+			timer.real = true;
 			Console.Printf("ENTEST real pack %d burning %d", realPack.Size(), RealCount());
 			phase = 21; realPhase = 0; realShots = 0; realT = 0;
 			return false;
@@ -345,37 +363,51 @@ class EnPerkTest : EventHandler
 		return n;
 	}
 
-	// A direct hit that kills a burning enemy still converts and, at 100, bursts. Engine order on a lethal hit: health
+	// A direct hit that kills a burning enemy still converts and, at 100, explodes. Engine order on a lethal hit: health
 	// is already <= 0, before Die, and the burn record still exists when WorldThingDamaged (and so Hit) runs; here health
-	// is set to that state and Hit is called directly.
-	void Lethal(Actor mo)
+	// is set to that state and Hit is called directly. The explosion goes off at the end of the tic; LethalEnd looks.
+	Actor lethalV, lethalN1, lethalN2;
+	void LethalStart(Actor mo)
 	{
-		let v = Actor.Spawn("EnTestMonster", mo.Vec3Angle(96, 0), NO_REPLACE);
-		let n1 = Actor.Spawn("EnTestMonster", v.Vec3Offset(0, 46, 0), NO_REPLACE);
-		let n2 = Actor.Spawn("EnTestMonster", v.Vec3Offset(36, 30, 0), NO_REPLACE);
-		DoomerfallBurn.Apply(v, 100, mo);
-		v.health = -10;
-		Console.Printf("ENTEST lethal victim health %d pool %.2f", v.health, DoomerfallBurn.Pool(v));
-		DoomerfallEnergyBurn.Hit(v, mo, 50);
-		Console.Printf("ENTEST lethal neighbours burning %d of 2 (pools %.2f %.2f) victim pool %.2f", int(DoomerfallBurn.Burning(n1)) + int(DoomerfallBurn.Burning(n2)),
-			DoomerfallBurn.Pool(n1), DoomerfallBurn.Pool(n2), DoomerfallBurn.Pool(v));
-		n1.Destroy(); n2.Destroy(); v.Destroy();
+		lethalV = Actor.Spawn("EnTestMonster", mo.Vec3Angle(96, 0), NO_REPLACE);
+		lethalN1 = Actor.Spawn("EnTestMonster", lethalV.Vec3Offset(0, 46, 0), NO_REPLACE);
+		lethalN2 = Actor.Spawn("EnTestMonster", lethalV.Vec3Offset(36, 30, 0), NO_REPLACE);
+		DoomerfallBurn.Apply(lethalV, 100, mo);
+		lethalV.health = -10;
+		Console.Printf("ENTEST lethal victim health %d pool %.2f", lethalV.health, DoomerfallBurn.Pool(lethalV));
+		DoomerfallEnergyBurn.Hit(lethalV, mo, 50);
+	}
+
+	void LethalEnd()
+	{
+		Console.Printf("ENTEST lethal neighbours burning %d of 2 (pools %.2f %.2f) victim pool %.2f", int(DoomerfallBurn.Burning(lethalN1)) + int(DoomerfallBurn.Burning(lethalN2)),
+			DoomerfallBurn.Pool(lethalN1), DoomerfallBurn.Pool(lethalN2), DoomerfallBurn.Pool(lethalV));
+		lethalN1.Destroy(); lethalN2.Destroy(); lethalV.Destroy();
 	}
 
 	// The perk table on known numbers (owner, 2026-12-04): a victim burning 100, a neighbour 46 units away, one 96 away
 	// (edge 88: outside the 85 explosion) and the player 96 away. One direct hit of 0 damage (so it adds no burn of its
-	// own) through DoomerfallEnergyBurn.Hit with the set's rules; logs what each lost and its burn pool after.
-	void Table(Actor mo, String c)
+	// own) through DoomerfallEnergyBurn.Hit with the set's rules; after the explosion (end of that tic) TableEnd logs
+	// what each lost and its burn pool.
+	Actor tabV, tabN, tabF;
+	int tabVh, tabNh, tabFh, tabPh;
+	void TableStart(Actor mo)
 	{
-		let v = Actor.Spawn("EnTestMonster", mo.Vec3Angle(96, 0), NO_REPLACE);
-		let n = Actor.Spawn("EnTestMonster", v.Vec3Offset(0, 46, 0), NO_REPLACE);
-		let f = Actor.Spawn("EnTestMonster", v.Vec3Offset(0, 96, 0), NO_REPLACE);
-		DoomerfallBurn.Apply(v, 100, mo);
-		int vh = v.health, nh = n.health, fh = f.health, ph = mo.health;
-		DoomerfallEnergyBurn.Hit(v, mo, 0);
+		tabV = Actor.Spawn("EnTestMonster", mo.Vec3Angle(96, 0), NO_REPLACE);
+		tabN = Actor.Spawn("EnTestMonster", tabV.Vec3Offset(0, 46, 0), NO_REPLACE);
+		tabF = Actor.Spawn("EnTestMonster", tabV.Vec3Offset(0, 96, 0), NO_REPLACE);
+		DoomerfallBurn.Apply(tabV, 100, mo);
+		tabVh = tabV.health; tabNh = tabN.health; tabFh = tabF.health; tabPh = mo.health;
+		DoomerfallEnergyBurn.Hit(tabV, mo, 0);
+	}
+
+	void TableEnd(String c)
+	{
+		let mo = players[consoleplayer].mo;
 		Console.Printf("ENTEST table %s victim lost %d pool %.3f neighbour lost %d pool %.3f far lost %d pool %.3f player lost %d",
-			c, vh - v.health, DoomerfallBurn.Pool(v), nh - n.health, DoomerfallBurn.Pool(n), fh - f.health, DoomerfallBurn.Pool(f), ph - mo.health);
-		v.Destroy(); n.Destroy(); f.Destroy();
+			c, tabVh - tabV.health, DoomerfallBurn.Pool(tabV), tabNh - tabN.health, DoomerfallBurn.Pool(tabN), tabFh - tabF.health,
+			DoomerfallBurn.Pool(tabF), tabPh - mo.health);
+		tabV.Destroy(); tabN.Destroy(); tabF.Destroy();
 	}
 
 	int Count()

@@ -19,4 +19,6 @@ perk (burn 50%, splash 20% or 10%, +15% projectile speed) is unchanged.
 Built as: `DoomerfallRules.zs` (EnergyConvertBp, EnergyBurstBp = explosion share, EnergyBurstRadius, EnergyBlastBurnBp),
 `DoomerfallEnergyBurn.zs`. Engineering calls: the explosion uses the same line-of-sight test from the hit enemy as the
 25 splash and the old burst, has no falloff ("treats every enemy the same"), and its damage type is Fire like the
-converted burn was.
+converted burn was. Explosions go off at the end of the tic they were made in, and an enemy caught by several
+explosions in one tic (a BFG's rays) takes their sum in one hit and 40% of the sum as burn: the same numbers in fewer
+damage events, which keeps a BFG into a dense burning pack from hitching.

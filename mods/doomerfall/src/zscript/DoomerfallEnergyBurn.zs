@@ -8,7 +8,8 @@
 //   50+   first, ConvertBp of the enemy's remaining burn is taken out of its pool (so a hit never converts its own burn).
 //         BurstBp of what was taken explodes; the rest is dealt at once to the hit enemy (direct damage, no burn).
 //         The explosion deals its amount to every live, unfriendly monster within BurstRadius that the hit enemy can
-//         see, the hit enemy included, and sets each burning for EnergyBlastBurnBp of that amount. No falloff.
+//         see, the hit enemy included, and sets each burning for EnergyBlastBurnBp of that amount. No falloff. It goes
+//         off at the end of the tic (DoomerfallEnergyBlaster below), together with the tic's other explosions.
 //         Never the player. Its burn is ordinary burn: only a later direct hit converts it, so explosions never chain.
 //         Dealt with DMG_DD_DEALT: the hit that sized the burn already had the player's multipliers.
 class DoomerfallEnergyBurn play
@@ -34,14 +35,17 @@ class DoomerfallEnergyBurn play
 				int burstBp = DoomerfallEnergy.Rule(EnergyBurstBp), radius = DoomerfallEnergy.Rule(EnergyBurstRadius);
 				double direct = burstBp > 0 && radius > 0 ? taken * (10000 - clamp(burstBp, 0, 10000)) / 10000. : taken;
 				double blast = taken - direct;
-				let burst = Actor.Spawn("DoomerfallEnergyBurst", victim.pos + (0, 0, victim.height / 2));
-				int amount = Round(direct);
-				int dealt = amount > 0 && victim.health > 0 ? victim.DamageMobj(burst, src, amount, 'Fire', DMG_THRUSTLESS | DMG_DD_DEALT) : 0;
-				int caught = 0, blastDealt = 0;
-				if (blast > 0 && burst && victim) caught = Explode(burst, victim, src, blast, radius, blastDealt);
-				DoomerfallEnergy.Log(String.Format("convert %s: took %.3f of its burn %.3f, direct %.3f dealt %d; explosion %.3f caught %d dealt %d burn %.3f each tic %d",
-					victim ? victim.GetClassName() : 'None', taken, before, direct, dealt, blast, caught, blastDealt,
-					blast * DoomerfallRules.EnergyBlastBurnBp / 10000., level.maptime));
+				Vector3 centre = victim.pos + (0, 0, victim.height / 2);
+				double height = victim.height;
+				int dealt = 0, amount = Round(direct);
+				if (amount > 0 && victim.health > 0)
+				{
+					let inflictor = Actor.Spawn("DoomerfallEnergyBurst", centre);
+					dealt = victim.DamageMobj(inflictor, src, amount, 'Fire', DMG_THRUSTLESS | DMG_DD_DEALT);
+				}
+				if (blast > 0) DoomerfallEnergyBlaster.Get().Add(victim, src, centre, height, blast, radius);
+				DoomerfallEnergy.Log(String.Format("convert %s: took %.3f of its burn %.3f, direct %.3f dealt %d; explosion %.3f tic %d",
+					victim ? victim.GetClassName() : 'None', taken, before, direct, dealt, blast, level.maptime));
 			}
 		}
 		if (!victim || victim.health <= 0) return;
@@ -59,36 +63,128 @@ class DoomerfallEnergyBurn play
 		return whole;
 	}
 
-	// The explosion around the victim: every live, unfriendly monster within radius that the victim can see, the victim
-	// included, takes amount and starts burning for EnergyBlastBurnBp of it. Returns how many it caught; dealt is the
-	// damage they took in all.
-	static int Explode(Actor burst, Actor victim, Actor src, double amount, int radius, out int dealt)
+}
+
+// The end of each tic for Energy Weapons explosions (DoomerfallEnergyBurn): explosions are added as hits convert, and
+// this thinker, on the last statnum, sets them off together in the tic they were made (as DoomerfallEnergySplasher does
+// for splash). Each explosion catches its hit enemy and every live, unfriendly monster within its radius that the hit
+// enemy can see (or that its spot can see, if the enemy is gone). An enemy caught by several explosions in one tic
+// (a BFG's rays) takes their amounts added up in one hit, and burn of EnergyBlastBurnBp of that sum: the same damage
+// and burn in fewer damage events, so a BFG into a burning pack stays cheap. Pending explosions are this thinker's
+// fields, so a save keeps them.
+class DoomerfallEnergyBlaster : Thinker
+{
+	const GroupSpan = 512; // explosions whose spots lie within this of a group's first one share one blockmap search
+
+	Array<Actor> victim, src;
+	Array<double> amount, cx, cy, cz, height;
+	Array<int> radius;
+
+	static DoomerfallEnergyBlaster Get()
 	{
-		DoomerfallEnergyBurst(burst).Show(radius);
-		dealt = 0;
-		Vector3 centre = burst.pos;
-		Array<Actor> caught;
-		if (victim.health > 0 && victim.bShootable) caught.Push(victim);
-		let it = BlockThingsIterator.CreateFromPos(centre.x, centre.y, centre.z - radius, victim.height + 2 * radius, radius, false);
+		let it = ThinkerIterator.Create("DoomerfallEnergyBlaster", MAX_STATNUM);
+		let t = DoomerfallEnergyBlaster(it.Next());
+		if (!t)
+		{
+			t = new("DoomerfallEnergyBlaster");
+			t.ChangeStatNum(MAX_STATNUM);
+		}
+		return t;
+	}
+
+	void Add(Actor v, Actor s, Vector3 centre, double h, double a, int r)
+	{
+		victim.Push(v); src.Push(s); amount.Push(a); radius.Push(r);
+		cx.Push(centre.x); cy.Push(centre.y); cz.Push(centre.z); height.Push(h);
+	}
+
+	override void Tick()
+	{
+		int n = victim.Size();
+		if (n == 0) return;
+		// Explosion damage converts nothing (its inflictor is not the gun's shot), so no explosions are added meanwhile.
+		Array<bool> done;
+		done.Resize(n);
+		for (int i = 0; i < n; i++)
+		{
+			if (done[i]) continue;
+			Array<int> group;
+			for (int k = i; k < n; k++)
+			{
+				if (done[k] || abs(cx[k] - cx[i]) > GroupSpan || abs(cy[k] - cy[i]) > GroupSpan) continue;
+				done[k] = true;
+				group.Push(k);
+			}
+			Explode(group);
+		}
+		victim.Delete(0, n); src.Delete(0, n); amount.Delete(0, n); radius.Delete(0, n);
+		cx.Delete(0, n); cy.Delete(0, n); cz.Delete(0, n); height.Delete(0, n);
+	}
+
+	void Explode(Array<int> group)
+	{
+		int g = group.Size();
+		// The group's box, and one inflictor per explosion (also its flame puff).
+		double x0 = cx[group[0]], x1 = x0, y0 = cy[group[0]], y1 = y0, z0 = cz[group[0]], z1 = z0;
+		Array<Actor> burst, eye;
+		Array<int> caught;
+		int most = 0;
+		for (int j = 0; j < g; j++)
+		{
+			int k = group[j], r = radius[k];
+			x0 = min(x0, cx[k] - r); x1 = max(x1, cx[k] + r); y0 = min(y0, cy[k] - r); y1 = max(y1, cy[k] + r);
+			z0 = min(z0, cz[k] - r - height[k] / 2); z1 = max(z1, cz[k] + r + height[k] / 2);
+			most = max(most, r);
+			let b = DoomerfallEnergyBurst(Actor.Spawn("DoomerfallEnergyBurst", (cx[k], cy[k], cz[k])));
+			if (b) b.Show(r);
+			burst.Push(b);
+			eye.Push(victim[k] ? victim[k] : Actor(b));
+			caught.Push(0);
+		}
+		// Who takes what: each monster in the box adds up every explosion of the group that catches it.
+		Array<Actor> hit;
+		Array<double> total;
+		Array<int> by;
+		let it = BlockThingsIterator.CreateFromPos((x0 + x1) / 2, (y0 + y1) / 2, z0, z1 - z0, max(x1 - x0, y1 - y0) / 2, false);
 		while (it.Next())
 		{
 			let mo = it.thing;
-			if (!mo || mo == victim || mo.player || !mo.bIsMonster || !mo.bShootable || mo.health <= 0 || mo.bFriendly) continue;
-			Vector3 d = mo.pos + (0, 0, mo.height / 2) - centre;
-			if (d.xy.Length() - mo.radius > radius || abs(d.z) - mo.height / 2 > radius) continue;
-			if (!victim.CheckSight(mo, SF_IGNOREVISIBILITY)) continue;
-			caught.Push(mo);
+			if (!mo || mo.player || !mo.bShootable || mo.health <= 0) continue;
+			double sum = 0;
+			int first = -1;
+			for (int j = 0; j < g; j++)
+			{
+				int k = group[j];
+				if (mo != victim[k])
+				{
+					if (!mo.bIsMonster || mo.bFriendly) continue;
+					Vector3 d = mo.pos + (0, 0, mo.height / 2) - (cx[k], cy[k], cz[k]);
+					if (d.xy.Length() - mo.radius > radius[k] || abs(d.z) - mo.height / 2 > radius[k]) continue;
+					if (!eye[j] || !eye[j].CheckSight(mo, SF_IGNOREVISIBILITY)) continue;
+				}
+				sum += amount[k];
+				caught[j]++;
+				if (first < 0) first = j;
+			}
+			if (first < 0) continue;
+			hit.Push(mo); total.Push(sum); by.Push(first);
 		}
-		double burn = amount * DoomerfallRules.EnergyBlastBurnBp / 10000.;
-		for (int i = 0; i < caught.Size(); i++)
+		int dealt = 0;
+		for (int i = 0; i < hit.Size(); i++)
 		{
-			let mo = caught[i];
+			let mo = hit[i];
 			if (!mo || mo.health <= 0) continue;
-			int n = Round(amount);
-			if (n > 0) dealt += mo.DamageMobj(burst, src, n, 'Fire', DMG_THRUSTLESS | DMG_DD_DEALT);
-			if (mo && mo.health > 0) DoomerfallBurn.Apply(mo, burn, src);
+			int k = group[by[i]], n = DoomerfallEnergyBurn.Round(total[i]);
+			if (n > 0) dealt += mo.DamageMobj(burst[by[i]], src[k], n, 'Fire', DMG_THRUSTLESS | DMG_DD_DEALT);
+			if (mo && mo.health > 0) DoomerfallBurn.Apply(mo, total[i] * DoomerfallRules.EnergyBlastBurnBp / 10000., src[k]);
 		}
-		return caught.Size();
+		for (int j = 0; j < g; j++)
+		{
+			int k = group[j];
+			DoomerfallEnergy.Log(String.Format("explosion of %s %.3f caught %d burn %.3f tid %d tic %d", victim[k] ? victim[k].GetClassName() : 'None',
+				amount[k], caught[j], amount[k] * DoomerfallRules.EnergyBlastBurnBp / 10000., victim[k] ? victim[k].tid : 0, level.maptime));
+		}
+		DoomerfallEnergy.Log(String.Format("explosions %d caught %d enemies, dealt %d tic %d", g, hit.Size(), dealt, level.maptime));
 	}
 }
 
