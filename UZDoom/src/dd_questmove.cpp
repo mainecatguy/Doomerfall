@@ -5,7 +5,7 @@
 // Doom always ends a move with DFB_KIND_QUEST_MOVE_END (DD_BridgeQuestMoveEnd): arrived, or failed. A move fails once
 // nothing is under way (no travel or door request waiting, no map change, no conversion) and Doom is still not at the
 // place for StuckNs: no door to the dungeon, no building door near the point, a building whose conversion failed (the
-// treadmill drops that request at once), travel refused. A conversion still running is under way, so only the old
+// treadmill drops a quest move's request at once; a plain load's waits as before), travel refused. A conversion still running is under way, so only the old
 // 180 s limit bounds it.
 // Only a bridge session sends this event, so stock maps and WADs never reach this code.
 
@@ -26,6 +26,8 @@
 void DD_BridgeLog(const char *text);
 void DD_BridgeQuestMoveEnd(bool arrived, int stage);
 bool DD_LoadingActive();
+bool DD_BridgeArrivalFrozen(); // dd_bridge.cpp
+bool DD_ResyncHolding();       // dd_resync.cpp
 void DD_QuestMoveTestTamper(dfb_plain_load &move); // Test only: -dfquestmovefail (dd_questmove_test.cpp)
 void DD_QuestMoveTestEnded(bool arrived, int64_t now);
 void DD_QuestMoveTestFrame(int64_t now);
@@ -69,10 +71,11 @@ void End(bool arrived, const char *why, int64_t now)
 	DD_BridgeQuestMoveEnd(arrived, stage);
 }
 
-// Something that can still bring Doom to the place is running, or the game is paused (a menu or Daggerfall's window).
+// Something that can still bring Doom to the place is running, or the game is paused (a menu or Daggerfall's window),
+// or a map change's arrival freeze (setup pending, up to 12 s) or a resync hold keeps maptime from advancing.
 bool UnderWay(int64_t now)
 {
-	return paused || pauseext || gamestate != GS_LEVEL || gameaction != ga_nothing || DDTreadmill_HandoffPending() || DDTreadmill_RequestPending() || DD_LoadingActive() ||
+	return paused || pauseext || DD_BridgeArrivalFrozen() || DD_ResyncHolding() || gamestate != GS_LEVEL || gameaction != ga_nothing || DDTreadmill_HandoffPending() || DDTreadmill_RequestPending() || DD_LoadingActive() ||
 		(state == QmTravel && now < travelAt);
 }
 
@@ -150,7 +153,7 @@ void DD_QuestMovePump(int64_t now)
 		else if (haveStart)
 		{
 			Log("quest move: in %s, going into the building whose door is at %.1f,%.1f", primaryLevel->MapName.GetChars(), move.world_x, move.world_z);
-			DDTreadmill_RequestBuilding(move.world_x, move.world_z, 256, start);
+			DDTreadmill_RequestBuilding(move.world_x, move.world_z, 256, start, true);
 		}
 		else
 		{

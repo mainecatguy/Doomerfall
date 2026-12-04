@@ -145,7 +145,7 @@ def launch(name, extra_uz, extra_df, timeout, done, save=None, town=False):
     return console, uz_log, df_log
 
 
-def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=None, remove=None, outdoor=False, wild=False, prompt=False, settask=None, teleport=False, use=None, away=False, fail=False):
+def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=None, remove=None, outdoor=False, wild=False, prompt=False, settask=None, teleport=False, use=None, away=False, fail=False, setup=None):
     runs = REVIEW / "run"
     runs.mkdir(parents=True, exist_ok=True)
     harness = runs / f"{name}_harness.pk3"
@@ -174,7 +174,7 @@ def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=Non
         shutil.copy2(load, save)
     df = ["-dfquestfoetest"] + ([quest] if quest else []) + (["-dfquestturnin", turnin] if turnin else []) + (["-dfquestremove", remove] if remove else [])
     df += (["-dfquestprompt"] if prompt else []) + (["-dfquestset", settask] if settask else []) + (["-dfquestuse", use] if use else [])
-    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"] + ((["-dfquestmovefail"] + ([fail] if fail != "door" else [])) if fail else []), df, 260 if teleport else (420 if away else 300) if outdoor else 220 if quest else 110, "QFDONE", save, town)
+    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"] + (["-dfsetuptest", setup] if setup else []) + ((["-dfquestmovefail"] + ([fail] if fail != "door" else [])) if fail else []), df, 260 if teleport else (420 if away else 300) if outdoor else 220 if quest else 110, "QFDONE", save, town)
     for line in read(console).splitlines():
         if line.startswith(("QF", "DDMON", "DDENC", "DDTRAVEL", "DDTRANSITION")) or any(k in line for k in FATAL):
             print(line[:400])
@@ -262,13 +262,14 @@ ap.add_argument("--teleport", action="store_true", help="with --quest: teleport.
 ap.add_argument("--away", action="store_true", help="with --outdoor: step out of the town and back before using the piles")
 ap.add_argument("--wild", action="store_true", help="with --outdoor: leave the town for the wilderness first")
 ap.add_argument("--fail", nargs="?", const="door", choices=("door", "travel", "building"), help="with --teleport: Doom gets -dfquestmovefail (door: no door at the destination; travel: travel refused; building: into the house you are in, its conversion failing), then one save; finishes 60 s in")
+ap.add_argument("--setup", help="Doom gets -dfsetuptest MS: every map's setup waits this long (a slow arrival setup)")
 args = ap.parse_args()
 if args.command == "runtime":
     runtime_package()
 elif args.command == "assemble":
     assemble(args.runtime)
 elif args.command == "run":
-    run(args.name, args.quest, args.kills, args.load, args.stay, args.town, args.turnin, args.remove, args.outdoor, args.wild, args.prompt, args.set, args.teleport, args.use, args.away, args.fail)
+    run(args.name, args.quest, args.kills, args.load, args.stay, args.town, args.turnin, args.remove, args.outdoor, args.wild, args.prompt, args.set, args.teleport, args.use, args.away, args.fail, args.setup)
 elif args.command == "full":
     full(args.name, args.guild)
 else:

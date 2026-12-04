@@ -1977,7 +1977,7 @@ namespace
 	int dungeonRequest = -1;
 	bool dungeonRequestHasStart = false;
 	double dungeonRequestStart[4];
-	struct BuildingRequest { bool pending = false; double x = 0, y = 0, tolerance = 0, start[4] = {}; } buildingRequest;	// [Doomerfall]
+	struct BuildingRequest { bool pending = false, giveUp = false; double x = 0, y = 0, tolerance = 0, start[4] = {}; } buildingRequest;	// [Doomerfall]
 
 	void BeginTravel(FLevelLocals *Level, AActor *pmo)
 	{
@@ -3261,11 +3261,13 @@ void DDTreadmill_Tick(FLevelLocals *Level)
 		if (best && bestDistance <= buildingRequest.tolerance)
 		{
 			DD_DebugPrintf("DDPLAINLOAD building door %d is %.1f units from the saved door\n", best->target, bestDistance);
-			// [Doomerfall] A failed conversion never becomes ready, and a ready one that still cannot be entered never will
-			// be: drop the request then, as the dungeon request does, instead of waiting out the conversion limit.
-			const bool failed = runtimeTowns && (DDTownCache::Status(DoorGroup(*best)) == DDTownCache::State::Failed || DD_QuestMoveTestConvertFailed(DoorGroup(*best)));
+			// [Doomerfall] A quest move's request (giveUp): a failed conversion never becomes ready, and a ready one that
+			// still cannot be entered never will be, so drop it then, as the dungeon request does, instead of waiting out
+			// the conversion limit. A plain load keeps its old wait.
+			const bool giveUp = buildingRequest.giveUp;
+			const bool failed = giveUp && runtimeTowns && (DDTownCache::Status(DoorGroup(*best)) == DDTownCache::State::Failed || DD_QuestMoveTestConvertFailed(DoorGroup(*best)));
 			if (!failed && EnterDoor(Level, pmo, *best, buildingRequest.start)) return;
-			if (failed || DDTownCache::Status(DoorGroup(*best)) == DDTownCache::State::Ready)
+			if (failed || (giveUp && DDTownCache::Status(DoorGroup(*best)) == DDTownCache::State::Ready))
 				DD_DebugPrintf("DDPLAINLOAD building %d cannot be entered (conversion %s), giving up\n", best->target, failed ? "failed" : "ready");
 			else
 			{
@@ -3380,9 +3382,10 @@ void DDTreadmill_RequestDungeon(int mapId, const double *start)
 	if (start) memcpy(dungeonRequestStart, start, sizeof(dungeonRequestStart));
 }
 
-void DDTreadmill_RequestBuilding(double doorX, double doorY, double tolerance, const double *start)
+void DDTreadmill_RequestBuilding(double doorX, double doorY, double tolerance, const double *start, bool giveUp)
 {
 	buildingRequest.pending = true;
+	buildingRequest.giveUp = giveUp;
 	buildingRequest.x = doorX;
 	buildingRequest.y = doorY;
 	buildingRequest.tolerance = tolerance;

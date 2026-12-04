@@ -43,7 +43,7 @@ struct DDAreaExit { double x, y, z, nx, ny; };	// Doom units: the exit's bottom 
 void DDTreadmill_AreaExits(std::vector<DDAreaExit> &out);	// The exits of the building or dungeon being played. Empty elsewhere.
 void DDTreadmill_PressDoor();	// Daggerfall's Info on a door also enters: one press of Use on a location door, on the next tic.
 void DDTreadmill_RequestDungeon(int mapId, const double *start = nullptr);	// Doomerfall New Game: enters this dungeon through the current town's door on the next tic. start (x, y, z, yaw in Daggerfall space units and Doom degrees) replaces the map start.
-void DDTreadmill_RequestBuilding(double doorX, double doorY, double tolerance, const double *start);	// Doomerfall plain load: enters the building whose town door is nearest this world point (within tolerance), landing at start (as RequestDungeon).
+void DDTreadmill_RequestBuilding(double doorX, double doorY, double tolerance, const double *start, bool giveUp = false);	// Doomerfall plain load: enters the building whose town door is nearest this world point (within tolerance), landing at start (as RequestDungeon). giveUp (quest moves): drop the request at once if the interior failed to convert or cannot be entered.
 bool DDTreadmill_RequestPending();	// [Doomerfall] A travel, dungeon or building request has not been taken up yet.
 bool DDTreadmill_CurrentDoor(int &action, double &x, double &y, int &target);	// After a load: which side of which door the player is on. False off Daggerfall maps.
 void DD_BridgeTransition(int action, double x, double y, int target);	// Tells Daggerfall about a door. Does nothing without a bridge session.
