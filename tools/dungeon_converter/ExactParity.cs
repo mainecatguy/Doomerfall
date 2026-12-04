@@ -62,7 +62,19 @@ static partial class Program
             if (p.Length == 6 && p[0] == "DFXQ")
                 doom[int.Parse(p[1])] = (p[2] == "1", double.Parse(p[3], CultureInfo.InvariantCulture), double.Parse(p[4], CultureInfo.InvariantCulture), int.Parse(p[5]));
         }
-        int dfFree = 0, doomFree = 0, wall = 0, missing = 0, noFloor = 0, unclear = 0, unanswered = 0;
+        int dfFree = 0, doomFree = 0, wall = 0, rim = 0, missing = 0, noFloor = 0, unclear = 0, unanswered = 0;
+        // Ledge rim (body shape, not a wall): Doom's box fits with room for the body, but its floor is just over the step
+        // (at most 3 more), and Daggerfall's model really has a floor at that height inside the box's footprint. The
+        // capsule's round bottom overhangs such a ledge before touching it; Doom's flat box stands on it. Counted apart
+        // from invisible walls (manager's call, 2026-12-03).
+        bool LedgeRim(double x, double y, double f, bool fits, double floor, double ceil)
+        {
+            if (!fits || ceil < floor + h - 0.5 || floor > f + step + 3) return false;
+            for (int i = -1; i <= 1; i++)
+                for (int j = -1; j <= 1; j++)
+                    if ((i != 0 || j != 0) && XWalkable(XColumn(x + i * r, y + j * r)).Any(v => Math.Abs(v.Lo - floor) <= 2)) return true;
+            return false;
+        }
         var found = new List<(string kind, double x, double y, double f, string why)>();
         for (int n = 0; n < samples.Count; n++)
         {
@@ -73,7 +85,12 @@ static partial class Program
             if (dFree) doomFree++;
             bool freeBig = !DfBlocked(x, y, f, big), blockedSmall = DfBlocked(x, y, f, small);
             if (!blockedSmall) dfFree++;
-            if (!dFree && freeBig)
+            if (!dFree && freeBig && LedgeRim(x, y, f, d.fits, d.floor, d.ceil))
+            {
+                rim++;
+                found.Add(("ledge rim", x, y, f, FormattableString.Invariant($"Doom floor {d.floor:F1} ceiling {d.ceil:F1}")));
+            }
+            else if (!dFree && freeBig)
             {
                 wall++;
                 found.Add(("invisible wall", x, y, f, !d.fits ? FormattableString.Invariant($"blocked by line {d.line}, floor {d.floor:F1} ceiling {d.ceil:F1}") : FormattableString.Invariant($"Doom floor {d.floor:F1} ceiling {d.ceil:F1}")));
@@ -94,6 +111,7 @@ static partial class Program
         report.AppendLine($"exact parity: {samples.Count} sample points (pitch {exactParityPitch}), {unanswered} without a Doom answer");
         report.AppendLine($"  Daggerfall free {dfFree}, Doom free {doomFree}, shape-ambiguous (near a wall, round vs square body) {unclear}");
         report.AppendLine($"  invisible walls (blocked in Doom, free in Daggerfall): {wall}");
+        report.AppendLine($"  ledge rim (body shape: Doom's flat box stands on a real ledge 24..27 up that the round capsule overhangs): {rim}");
         report.AppendLine($"  missing geometry (free in Doom, blocked in Daggerfall): {missing}");
         report.AppendLine($"  slope overlap (free in Doom, only a sloped face touches Daggerfall's body; Doom's slope rule): {slope}");
         report.AppendLine($"  missing floor (Doom floor more than a step below Daggerfall's): {noFloor}");

@@ -221,61 +221,79 @@ static partial class Program
     // A wall face standing inside open air at (x, y): blocks the body unless it is low enough to step over.
     // allLayers: true only if every stacked layer at (x, y) is blocked. A Doom blocking flag blocks at every height, so a
     // wall inside open air on one level would otherwise be an invisible wall on the levels above and below it.
+    // allLayers also needs every layer *full*: the wall reaches down to less than a body height above the layer's floor.
+    // A wall hanging from high up (an arch or lintel with room to walk under it) is not full; it gets a 3D-midtex band
+    // (XPartialWall) instead of the flag, which would block under it too.
     static bool XBlockingWall(double x, double y, int sig, bool allLayers = false)
     {
-        if (sig == 0 || !xWallBuckets.TryGetValue(((int)Math.Floor(x / XBucket), (int)Math.Floor(y / XBucket)), out var list)) return false;
+        if (!allLayers)
+        {
+            if (sig == 0 || !xWallBuckets.TryGetValue(((int)Math.Floor(x / XBucket), (int)Math.Floor(y / XBucket)), out var list)) return false;
+            List<XInterval> layers;
+            lock (xSigLock) layers = xSigLayers[sig];
+            foreach (var w in list)
+            {
+                if (!XNear(w, x, y)) continue;
+                foreach (var v in layers)
+                {
+                    double lo = xPlanes[v.FP].Z(x, y), hi = xPlanes[v.CP].Z(x, y);
+                    if (Math.Min(hi, w.ZHi) - Math.Max(lo + XStep, w.ZLo) > 0) return true;
+                }
+            }
+            return false;
+        }
+        var s = XWallLayers(x, y, sig);
+        return s != null && s.All(l => l.hit && l.full);
+    }
+
+    static bool XNear(XWall w,double x, double y)
+    {
+        double dx = w.X1 - w.X0, dy = w.Y1 - w.Y0, l2 = dx * dx + dy * dy;
+        double t = ((x - w.X0) * dx + (y - w.Y0) * dy) / l2;
+        if (t < 0 || t > 1) return false;
+        double ex = w.X0 + t * dx - x, ey = w.Y0 + t * dy - y;
+        return ex * ex + ey * ey <= 0.3 * 0.3;
+    }
+
+    // Per stacked layer at (x, y): its floor and ceiling, whether a wall face inside its open air blocks it (above the step),
+    // the lowest bottom and highest top of those faces (clipped to the layer), and whether the wall is full (its bottom is
+    // less than a body height above the floor, so nothing walks under it).
+    static List<(double lo, double hi, bool hit, bool full, double wlo, double whi)> XWallLayers(double x, double y, int sig)
+    {
+        if (sig == 0 || !xWallBuckets.TryGetValue(((int)Math.Floor(x / XBucket), (int)Math.Floor(y / XBucket)), out var list)) return null;
         List<XInterval> layers;
         lock (xSigLock) layers = xSigLayers[sig];
-        var hit = new bool[layers.Count];
-        foreach (var w in list)
+        var res = new List<(double lo, double hi, bool hit, bool full, double wlo, double whi)>();
+        foreach (var v in layers)
         {
-            double dx = w.X1 - w.X0, dy = w.Y1 - w.Y0, l2 = dx * dx + dy * dy;
-            double t = ((x - w.X0) * dx + (y - w.Y0) * dy) / l2;
-            if (t < 0 || t > 1) continue;
-            double ex = w.X0 + t * dx - x, ey = w.Y0 + t * dy - y;
-            if (ex * ex + ey * ey > 0.3 * 0.3) continue;
-            for (int k = 0; k < layers.Count; k++)
+            double lo = xPlanes[v.FP].Z(x, y), hi = xPlanes[v.CP].Z(x, y), wlo = double.MaxValue, whi = double.MinValue;
+            foreach (var w in list)
             {
-                var v = layers[k];
-                double lo = xPlanes[v.FP].Z(x, y), hi = xPlanes[v.CP].Z(x, y);
-                if (Math.Min(hi, w.ZHi) - Math.Max(lo + XStep, w.ZLo) > 0) { if (!allLayers) return true; hit[k] = true; }
+                if (!XNear(w, x, y) || Math.Min(hi, w.ZHi) - Math.Max(lo + XStep, w.ZLo) <= 0) continue;
+                wlo = Math.Min(wlo, Math.Max(lo, w.ZLo)); whi = Math.Max(whi, Math.Min(hi, w.ZHi));
             }
+            bool hit = wlo < double.MaxValue;
+            res.Add((lo, hi, hit, hit && wlo < lo + PlayerScale.Height, wlo, whi));
         }
-        return allLayers && hit.All(b => b);
+        return res;
     }
 
     // A wall face inside open air at (x, y) that blocks some stacked layers but not all: the heights it fills (each
     // blocking wall face clipped to the layer it stands in), for a 3D-midtex line that blocks only there. Null when no
     // layer is blocked, every layer is (the plain blocking flag does that), or the band would reach into a layer the
     // wall leaves open (layers above and below with an open one between; such a wall stays unflagged, as before).
+    // Also a wall hanging with room to walk under it (not full, XWallLayers): its band starts at its own bottom.
     static (double lo, double hi)? XPartialWall(double x, double y, int sig)
     {
-        if (sig == 0 || !xWallBuckets.TryGetValue(((int)Math.Floor(x / XBucket), (int)Math.Floor(y / XBucket)), out var list)) return null;
-        List<XInterval> layers;
-        lock (xSigLock) layers = xSigLayers[sig];
-        var hit = new bool[layers.Count];
-        double rlo = double.MaxValue, rhi = double.MinValue;
-        foreach (var w in list)
+        var s = XWallLayers(x, y, sig);
+        if (s == null || !s.Any(l => l.hit) || s.All(l => l.hit && l.full)) return null;
+        double rlo = s.Where(l => l.hit).Min(l => l.wlo), rhi = s.Where(l => l.hit).Max(l => l.whi);
+        // The band must leave every layer's walkable room open: all of a layer without a wall, under a hanging wall.
+        foreach (var l in s)
         {
-            double dx = w.X1 - w.X0, dy = w.Y1 - w.Y0, l2 = dx * dx + dy * dy;
-            double t = ((x - w.X0) * dx + (y - w.Y0) * dy) / l2;
-            if (t < 0 || t > 1) continue;
-            double ex = w.X0 + t * dx - x, ey = w.Y0 + t * dy - y;
-            if (ex * ex + ey * ey > 0.3 * 0.3) continue;
-            for (int k = 0; k < layers.Count; k++)
-            {
-                double lo = xPlanes[layers[k].FP].Z(x, y), hi = xPlanes[layers[k].CP].Z(x, y);
-                if (Math.Min(hi, w.ZHi) - Math.Max(lo + XStep, w.ZLo) <= 0) continue;
-                hit[k] = true;
-                rlo = Math.Min(rlo, Math.Max(lo, w.ZLo)); rhi = Math.Max(rhi, Math.Min(hi, w.ZHi));
-            }
-        }
-        if (!hit.Any(b => b) || hit.All(b => b)) return null;
-        for (int k = 0; k < layers.Count; k++)
-        {
-            if (hit[k]) continue;
-            double lo = xPlanes[layers[k].FP].Z(x, y), hi = xPlanes[layers[k].CP].Z(x, y);
-            if (Math.Min(hi, rhi) - Math.Max(lo + XStep, rlo) > 0) return null;
+            if (l.full) continue;
+            double top = l.hit ? l.wlo : l.hi;
+            if (Math.Min(top, rhi) - Math.Max(l.lo + XStep, rlo) > 0) return null;
         }
         return (rlo, rhi);
     }
