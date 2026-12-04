@@ -132,7 +132,7 @@ namespace DDTownCache
 			}
 			auto entry = std::make_shared<Entry>();
 			const std::wstring stem = path.stem().wstring();
-			entry->winter = !stem.empty() && stem.back() == L'W';
+			entry->winter = stem.find(L'W') != std::wstring::npos;	// T<id>W.ddt or T<id>WX.ddt (exact-shape exteriors)
 			std::vector<uint8_t> packed;
 			for (auto &h : heads)
 			{
