@@ -43,7 +43,7 @@ def run_one(stage, run, name, first):
     data = stage / "data"
     uz_args = ["-noactivate", "-nosound", "-config", str(run / f"{name}.ini"), "-savedir", str(saves), "-dfbridgelog", str(uz_log), "-dfflow", "-dfuitest", "0",
                "-ddtowncache", str(data / "cache"), "-ddconverter", str(data / "converter" / "DungeonConverter.exe"), "-ddarena2", ng.DAGGER + r"\ARENA2",
-               "+logfile", console.stem[4:], "+set", "dd_modcompat_test", "1", *nc.BG]
+               "+logfile", console.stem[4:], "+set", "dd_modcompat_test", "1", "+set", "dd_encounter_pooldump", "1", *nc.BG]
     dfu_args = ["-dfbridgelog", str(df_log), "-dfflow", ng.DAGGER, "-dfmute", "-screen-fullscreen", "0", "-screen-width", "1280", "-screen-height", "800"]
     cmd = [str(stage / "doomerfall-launcher.exe"), "--minimized", "--nodraw", "--uzdoom", str(stage / "uzdoom" / "uzdoom.exe"),
            "--dfu", str(stage / "dfu" / "DaggerfallUnity.exe"), "--iwad", ng.IWAD, "--uzdoom-cwd", str(run), "--log", str(launcher)]
@@ -84,19 +84,22 @@ def run_one(stage, run, name, first):
     finally:
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
     r = nc.reports(console)
-    return {"result": result, "report": r[-1] if r else None, "checks": nc.checks(console), "compat": compat_lines(console),
+    pool = sorted(set(re.findall(r"ENCPOOL monster (\S+)", ng.read(console))))
+    return {"pool": pool, "result": result, "report": r[-1] if r else None, "checks": nc.checks(console), "compat": compat_lines(console),
             "classes": re.findall(r"noclass probe: \d+ player classes:.*", ng.read(console))[:1]}
 
 
 def summary(res):
     """The parts that must match DRLA alone."""
     c = [l for l in res["compat"] if l.startswith(("map ", "replacements"))]
+    inv = next((sorted(l.split()[1:]) for l in res["compat"] if l.startswith("inventory")), None)
     first = re.sub(r"^map \S+ ", "", c[0]) if c else None  # the map name differs with nothing; kept out only for clarity
     rep = res["report"]
     weapons = " ".join(w for w in rep[3].split() if w not in ("Frostmancy", "Baselard")) if rep else None  # the test's gifts
     return {"class": rep[1] if rep else None, "perks": rep[2].strip() if rep else None, "weapons": weapons,
             "check map": res["checks"].get("start", [None])[0],
             "compat": first, "replacements": c[1] if len(c) > 1 else None, "classes": res["classes"],
+            "inventory": inv, "encounter pool": (len(res["pool"]), hash(tuple(res["pool"]))) if res["pool"] else None,
             "drla checks": sorted(res["checks"]) == ["drain", "hit", "refill", "start", "worn"]}
 
 

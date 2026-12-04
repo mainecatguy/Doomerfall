@@ -67,8 +67,8 @@ def mapinfo_file(name):
     return base in ("mapinfo", "zmapinfo") and not name.lower().startswith("filter/")
 
 
-def remove_blocks(text, head):
-    """Removes top-level 'head ... { ... }' blocks (head is a regex) and nothing else. Skips comments and strings."""
+def remove_blocks(text, head, keep=None):
+    """Removes top-level 'head ... { ... }' blocks (head is a regex; keep(match) True spares one). Skips comments and strings."""
     head_re = re.compile(r"(?i)(?<![\w.])(?:%s)" % head)
     out, i, n, depth = [], 0, len(text), 0
     keep_from = 0
@@ -90,7 +90,7 @@ def remove_blocks(text, head):
             if m:
                 brace = text.find("{", m.end())
                 between = text[m.end():brace] if brace >= 0 else ""
-                if brace >= 0 and between.strip() == "":
+                if brace >= 0 and between.strip() == "" and not (keep and keep(m)):
                     j, d = brace, 0
                     while j < n:
                         ch = text[j]
@@ -155,7 +155,8 @@ def sprites_of(paths):
         for n in z.namelist():
             if n.lower().startswith("sprites/") and not n.endswith("/"):
                 s = short(n)
-                out.setdefault(s[:4], {})[s] = hashlib.md5(z.read(n)).hexdigest()
+                h, seen = hashlib.md5(z.read(n)).hexdigest(), out.setdefault(s[:4], {}).get(s)
+                out[s[:4]][s] = h if not seen or h in seen.split("|") else "|".join(sorted(set(seen.split("|")) | {h}))  # copies in two folders
     return out
 
 
@@ -195,8 +196,65 @@ def apply_sprites(text, subs, renames):
     return text
 
 
-def patch_group(group, classes, out_names, *, walp, renames_cls, renames_spr, stats):
+def silence_acs(data):
+    """Compiled ACS library with every automatic script (OPEN, ENTER, RESPAWN, DEATH, DISCONNECT, ...) made closed,
+    so nothing runs unless a weapon or key calls it. Script numbers, names and code are unchanged."""
+    d = bytearray(data)
+    end = len(d)
+    if d[:4] == b"ACS\0":
+        p = struct.unpack_from("<I", d, 4)[0]
+        if bytes(d[p - 4:p]) not in (b"ACSE", b"ACSe"): return bytes(d), 0
+        kind, i, end = bytes(d[p - 4:p]), struct.unpack_from("<I", d, p - 8)[0], p - 8
+    elif d[:4] in (b"ACSE", b"ACSe"):
+        kind, i = bytes(d[:4]), struct.unpack_from("<I", d, 4)[0]
+    else:
+        return bytes(d), 0
+    changed = 0
+    while i + 8 <= end:
+        cid, size = bytes(d[i:i + 4]), struct.unpack_from("<I", d, i + 4)[0]
+        if cid == b"SPTR":
+            ent = 12 if kind == b"ACSE" else 8
+            for j in range(size // ent):
+                at = i + 8 + j * ent + 2
+                if ent == 8 and d[at]: d[at] = 0; changed += 1
+                elif ent == 12 and struct.unpack_from("<H", d, at)[0]: struct.pack_into("<H", d, at, 0); changed += 1
+        i += 8 + size
+    return bytes(d), changed
+
+
+SND_KEYS = ("$alias", "$random", "$limit", "$volume", "$pitchshift", "$attenuation", "$rolloff", "$singular", "$pitchset")
+
+
+def sound_name(line):
+    """The logical sound a SNDINFO line defines or changes, lower case, or None."""
+    t = line.split("//")[0].split()
+    if not t or t[0] in ("{", "}"): return None
+    if t[0].startswith("$"):
+        return t[1].lower() if t[0].lower() in SND_KEYS and len(t) > 1 else None
+    return t[0].lower()
+
+
+def strip_sounds(text, stock):
+    """Drops SNDINFO lines (and $random blocks) for sounds that stock Doom or DRLA define, so theirs play in any order."""
+    out, skip, n = [], False, 0
+    for line in text.splitlines(True):
+        if skip:
+            if "}" in line: skip = False
+            continue
+        s = sound_name(line)
+        if s and s in stock:
+            n += 1
+            skip = "{" in line and "}" not in line
+            continue
+        out.append(line)
+    return "".join(out), n
+
+
+def patch_group(group, classes, out_names, *, walp, renames_cls, renames_spr, stats, stock_lumps, stock_sounds):
     subs = sprite_subs(renames_spr)
+    tex_head = r'(?:sprite|graphic|texture|walltexture|flat|patch)\s+"?([^",\s]+)"?\s*,\s*-?\d+\s*,\s*-?\d+[^{\n]*'
+    keep_tex = lambda m: short(m.group(1)) not in stock_lumps or short(m.group(1))[:4] in {k.upper() for k in renames_spr}
+    keep_cls = lambda m: m.group(1).lower() in classes
     cls_rx = re.compile(r"(?i)\b(%s)\b" % "|".join(map(re.escape, sorted(renames_cls, key=len, reverse=True)))) if renames_cls else None
     up_spr = {k.upper(): v for k, v in renames_spr.items()}
     for (src, entries), out in zip(group, out_names):
@@ -204,13 +262,18 @@ def patch_group(group, classes, out_names, *, walp, renames_cls, renames_spr, st
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
             for name, info, data in entries:
                 low, base = name.lower(), name.lower().rsplit("/", 1)[-1].split(".")[0]
-                if base in ("sbarinfo", "gameinfo") and "/" not in name or low.startswith("maps/titlema"):
+                if base in ("sbarinfo", "gameinfo") and "/" not in name or low.startswith("maps/titlema") or base in ("terrain", "animdefs"):
                     stats["dropped"].append(name); continue
                 if low.startswith("sprites/") and short(name)[:4] in up_spr:
                     s = short(name)
                     folder, file = name.rsplit("/", 1)
                     z.writestr(folder + "/" + up_spr[s[:4]] + file[4:], data, zipfile.ZIP_STORED)
                     stats["sprites"] += 1; continue
+                media = not low.startswith(("sprites/", "acs/", "maps/", "filter/")) and not is_text(name, data)
+                if media and short(name) in stock_lumps or low.startswith(("fonts/", "hires/")) and short(name) in stock_lumps:
+                    stats["stock_lumps"] += 1; continue  # a stock Doom or DRLA graphic, flat, sound or font: theirs wins
+                if low.startswith("acs/") and not is_text(name, data):
+                    data, k = silence_acs(data); stats["acs_auto_off"] += k
                 if not is_text(name, data):
                     z.writestr(info, data, zipfile.ZIP_STORED if low.endswith(MEDIA) or low.startswith(MEDIA_DIRS) else zipfile.ZIP_DEFLATED)
                     continue
@@ -222,6 +285,17 @@ def patch_group(group, classes, out_names, *, walp, renames_cls, renames_spr, st
                     new = remove_lines(new, "clearskills")
                 elif base == "menudef":
                     new = remove_blocks(new, MENU_DROP)
+                elif base in ("gldefs", "doomdefs", "doommonsters", "doomwalls") or low.startswith("glstuff/"):
+                    new = remove_blocks(new, r'object\s+"?(\w+)"?', keep_cls)  # lights on stock or DRLA actors
+                    new = remove_blocks(new, r'brightmap\s+(?:sprite|texture|flat)\s+"?([^"\s{]+)"?', keep_tex)
+                elif base == "modeldef" or base.startswith("modeldef"):
+                    new = remove_blocks(new, r'model\s+"?(\w+)"?', keep_cls)
+                elif base == "decaldef":
+                    new = re.sub(r"(?im)^[ \t]*generator[ \t]+(\w+)[^\r\n]*", lambda m: m.group(0) if m.group(1).lower() in classes else "", new)
+                elif base == "textures":
+                    new = remove_blocks(new, tex_head, keep_tex)
+                elif base == "sndinfo":
+                    new, k = strip_sounds(new, stock_sounds); stats["sounds"] += k
                 if actor_file(name, text) and "language" not in low:
                     own.update(m.group(1).lower() for m in CLASS.finditer(text))
 
@@ -263,8 +337,14 @@ def main():
             used |= {short(str(f))[:4] for f in p.rglob("*") if "sprites" in f.parts}
         else:
             used |= set(sprites_of([p]))
-    schism_clash = clashes(schism_spr, drla_spr)
-    walp_clash = sorted(set(clashes(walp_spr, drla_spr)) | set(clashes(walp_spr, schism_spr)))
+    # What a DRLA game shows: the IWADs' sprites, with DRLA's on top. Any mod sprite that differs from it is renamed.
+    iwads = [p for p in (a.wads / "DOOM.WAD", a.wads / "DOOM2.WAD") if p.exists()]
+    stock_spr = {}
+    for src in [sprites_of([w]) for w in iwads] + [drla_spr]:
+        for p, lumps in src.items(): stock_spr.setdefault(p, {}).update(lumps)
+    stock_lumps, stock_sounds = stock_names(iwads, [a.mods / f for f in DRLA])
+    schism_clash = sorted(set().union(*(clashes(sprites_of([f]), stock_spr) for f in schism_files)))  # per file: each copy must be clean
+    walp_clash = sorted(set(clashes(walp_spr, stock_spr)) | set(clashes(walp_spr, schism_spr)))
     schism_new = new_prefixes(schism_clash, "ZS", used)
     used |= set(schism_new.values())
     walp_new = new_prefixes(walp_clash, "ZW", used)
@@ -279,9 +359,68 @@ def main():
     for label, group, cls, outs, is_walp, rcls, rspr in (
             ("Schism", schism, schism_cls, [a.out / "schism-dfc.pk3", a.out / "schism-patch-dfc.pk3"][:len(schism_files)], False, set(), schism_new),
             ("Walpurgis", walp, walp_cls, [a.out / "walpurgis-dfc.pk3"], True, set(shared), walp_new)):
-        stats = {"dropped": [], "sprites": 0, "replaces": 0, "ednums": 0, "restricted": 0, "class_refs": 0, "files": 0}
-        patch_group(group, cls, outs, walp=is_walp, renames_cls=rcls, renames_spr=rspr, stats=stats)
+        stats = {"dropped": [], "sprites": 0, "replaces": 0, "ednums": 0, "restricted": 0, "class_refs": 0, "files": 0,
+                 "stock_lumps": 0, "acs_auto_off": 0, "sounds": 0}
+        patch_group(group, cls, outs, walp=is_walp, renames_cls=rcls, renames_spr=rspr, stats=stats, stock_lumps=stock_lumps, stock_sounds=stock_sounds)
         print(" ", label, stats)
+    bad = verify([a.out / n for n in ("walpurgis-dfc.pk3", "schism-dfc.pk3", "schism-patch-dfc.pk3")], stock_spr, stock_lumps, stock_sounds)
+    print("check: stock Doom or DRLA lumps, sprites or sounds still overridden:", len(bad))
+    for b in bad[:20]: print("   ", b)
+    if bad: sys.exit(1)
+
+
+def stock_names(iwads, drla):
+    """Lump and texture names (upper case) and logical sound names (lower case) a DRLA game already has."""
+    lumps, sounds = set(), set()
+    for w in iwads:
+        data = w.read_bytes()
+        count, ofs = struct.unpack_from("<4xII", data)
+        for k in range(count):
+            pos, size, raw = struct.unpack_from("<II8s", data, ofs + 16 * k)
+            name = raw.split(b"\0")[0].decode("latin-1").upper()
+            lumps.add(name)
+            if name in ("TEXTURE1", "TEXTURE2"):
+                n = struct.unpack_from("<I", data, pos)[0]
+                for t in range(n):
+                    o = struct.unpack_from("<I", data, pos + 4 + 4 * t)[0]
+                    lumps.add(data[pos + o:pos + o + 8].split(b"\0")[0].decode("latin-1").upper())
+    texts = [p.read_text(errors="replace") for p in (REPO / "UZDoom" / "wadsrc" / "static").rglob("sndinfo*.txt")]
+    for p in drla:
+        z = zipfile.ZipFile(p)
+        for n in z.namelist():
+            data = z.read(n) if not n.endswith("/") else b""
+            if n.lower().rsplit("/", 1)[-1].split(".")[0] == "sndinfo":
+                texts.append(data.decode("latin-1"))
+            elif data and not n.lower().startswith(("sprites/", "acs/", "maps/")) and not is_text(n, data):
+                lumps.add(short(n))
+    for t in texts:
+        for line in t.splitlines():
+            s = sound_name(line)
+            if s and not line.split()[0].lower().startswith(("$limit", "$volume", "$pitch", "$atten", "$rolloff", "$singular")): sounds.add(s)
+    lumps -= {"", "S_START", "S_END", "F_START", "F_END", "P_START", "P_END", "SS_START", "SS_END", "FF_START", "FF_END"}
+    return lumps, sounds
+
+
+def verify(outs, stock_spr, stock_lumps, stock_sounds):
+    """Every way a patched copy could still change what a DRLA game shows or plays. Empty when none."""
+    bad = []
+    for o in [p for p in outs if p.exists()]:
+        z = zipfile.ZipFile(o)
+        for n in z.namelist():
+            if n.endswith("/"): continue
+            low, s, data = n.lower(), short(n), z.read(n)
+            base = low.rsplit("/", 1)[-1].split(".")[0]
+            if low.startswith("sprites/"):
+                if s in stock_spr.get(s[:4], {}) and stock_spr[s[:4]][s] != hashlib.md5(data).hexdigest(): bad.append(f"{o.name}: sprite {n}")
+            elif not low.startswith(("acs/", "maps/", "filter/")) and not is_text(n, data):
+                if s in stock_lumps: bad.append(f"{o.name}: lump {n}")
+            elif base == "sndinfo":
+                bad += [f"{o.name}: sound {sound_name(l)} in {n}" for l in data.decode("latin-1").splitlines() if sound_name(l) in stock_sounds]
+            elif base in ("terrain", "animdefs"):
+                bad.append(f"{o.name}: {n}")
+            if low.startswith("acs/") and not is_text(n, data) and silence_acs(data)[1]:
+                bad.append(f"{o.name}: automatic ACS scripts in {n}")
+    return bad
 
 
 if __name__ == "__main__":

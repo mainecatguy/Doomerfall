@@ -43,6 +43,9 @@ class DoomerfallModCompatTest : StaticEventHandler
 			rep = rep .. " " .. Stock[i] .. "=" .. (c ? String.Format("%s", Actor.GetReplacement(c).GetClassName()) : "missing");
 		}
 		DDLog.Debug("modcompat: replacements" .. rep);
+		String inv = "";
+		for (let i = mo.Inv; i; i = i.Inv) inv = inv .. " " .. i.GetClassName();
+		DDLog.Debug("modcompat: inventory" .. inv);
 	}
 
 	void Give(PlayerPawn mo, String name)
