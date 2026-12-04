@@ -397,7 +397,14 @@ def summary():
 
 def session_pids():
     """This session's processes, by pid only: the one qa.py started, and the games this session's launcher log names."""
-    pids = [(QA / "pid").read_text().strip()] if (QA / "pid").exists() else []
+    pids = []
+    if (QA / "pid").exists():
+        # The quiet_run qa.py started, only while that pid's command line is still quiet_run with this session's launcher.
+        pid = (QA / "pid").read_text().strip()
+        line = subprocess.run(["powershell", "-NoProfile", "-Command", f"(Get-CimInstance Win32_Process -Filter 'ProcessId={int(pid)}').CommandLine"],
+                              capture_output=True, text=True).stdout if pid.isdigit() else ""
+        if "quiet_run.py" in line and str(SESSION).lower() in line.lower():
+            pids.append(pid)
     log = SESSION / "run" / "launcher.log"
     if log.exists():
         for pid in re.findall(r"started (?:UZDoom|Daggerfall Unity) pid (\d+)", log.read_text(errors="replace")):
@@ -413,6 +420,7 @@ def quit_session(quiet=False):
     pids = session_pids()
     for pid in pids:  # quiet_run's timeout has been seen to leave the games running, so end them by their own pids too.
         subprocess.call(["taskkill", "/F", "/T", "/PID", pid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    (QA / "pid").unlink(missing_ok=True)  # A stale pid must never be killed later: Windows reuses them.
     if not quiet:
         say({"ok": True, "quit": pids})
 

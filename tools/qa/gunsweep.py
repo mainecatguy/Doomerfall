@@ -175,9 +175,11 @@ def main():
     else:
         loaded = set(qa.command(["guns", "*", "2000"]).get("guns", []))
         drla = sorted(g for g in loaded if g.startswith("RL"))
-        guns = [g for g in STOCK if g in loaded] + ([g for g in QUICK_DRLA if g in loaded] if "--quick" in sys.argv else drla)
+        # Stock guns by name: guns leaves them out with DRLA loaded (DRLA guns derive from them, no slot).
+        guns = STOCK + ([g for g in QUICK_DRLA if g in loaded] if "--quick" in sys.argv else drla)
     print(json.dumps({"guns": len(guns), "held_at_start": held, "up_at_start": qa.command(["pos"]).get("gun")}), flush=True)
 
+    seen, all_errs = 0, []  # Log problem lines are read after every gun, so each names its gun and a restart loses none.
     for gun in guns:
         if gun == "NONE":
             continue
@@ -194,6 +196,10 @@ def main():
         bad = [f"crash: {fatal}"] if fatal else judge(row)
         if dead:
             bad.append(f"the bot died in god mode with this gun up (health {after.get('health')}; see uz.log 'hp: sent event')")
+        errs = qa.errors()
+        bad += [f"log: {e}" for e in errs[seen:seen + 20]]
+        all_errs += [f"{gun}: {e}" for e in errs[seen:]]
+        seen = len(errs)
         if not fatal and not after.get("ok"):
             bad.append("the game stopped answering after this gun (paused by a menu?)")
             row["result"] = "no reply"
@@ -205,13 +211,13 @@ def main():
                 findings.append({"gun": gun, "what": "stopped after 10 restarts", "repro": ""})
                 break
             restarts += 1
+            seen = 0  # start clears the logs.
             time.sleep(3)
             if not start().get("ok"):
                 findings.append({"gun": gun, "what": "the session would not restart", "repro": ""})
                 break
 
-    errs = qa.errors()
-    findings += [{"gun": "-", "what": f"log: {e}", "repro": "see the session's run folder logs"} for e in errs[:40]]
+    errs = all_errs
     qa.quit_session()
     minutes = round((time.time() - t0) / 60, 1)
     stamp = time.strftime("%Y%m%d-%H%M%S")
