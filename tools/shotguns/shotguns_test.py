@@ -26,7 +26,8 @@ RULES = {  # 167 damage, 168 reload cut, 169 pellets, 170 knock, 171 slam, 172 c
     "knock": {170: 10000, 171: 200}, "knock100": {169: 10000, 170: 20000, 171: 400},
     "push": {170: 10000, 171: 200}, "push100": {169: 10000, 170: 20000, 171: 400},
     "knockfar": {170: 10000, 171: 200}, "knock100far": {169: 10000, 170: 20000, 171: 400},
-    "base": {169: 5000}, "total": {169: 5000, 170: 10000, 171: 200}, "base100": {169: 10000}, "total100": {169: 10000, 170: 20000, 171: 400}, "collide": {170: 10000, 171: 200, 172: 200}, "switch": {167: 7500}}
+    "base": {169: 5000}, "total": {169: 5000, 170: 10000, 171: 200}, "base100": {169: 10000}, "total100": {169: 10000, 170: 20000, 171: 400}, "collide": {170: 10000, 171: 200, 172: 200}, "collidebonus": {170: 10000, 171: 200, 172: 200}, "switch": {167: 7500}}
+COLLIDE_BONUS_BP = -2500
 BAD = re.compile(r'Script error, "(doomerfall|shottest)\.pk3|(doomerfall|shottest)\.pk3:zscript\S*, line \d+|\bFatal error|VM execution aborted', re.I)
 CASE = re.compile(r"SHOTTEST case (\w+) (\w+) cat=(\w+) slot=(-?\d+) sub=(\d)")
 SHOT = re.compile(r"SHOTTEST shot (\w+) (\w+) n=(\d+) hits=(\d+) lost=(\d+) cycle=(\d+)")
@@ -74,6 +75,9 @@ class Peer:
         if cfg not in ("dmg", "switch"):
             v[16 + 3] = v[24 + 3] = 0  # Agility 0 outside the damage sets: no Agility reload/switch speed in the timings
         v[32 + 4] = v[67 + 4] = 50  # Shotguns above Energy Weapons, so the Plasma Shotgun uses Shotguns
+        # collidebonus: Daggerfall's damage bonus at -25%. The collision is a flat rule, not a dealt hit, so the engine
+        # applies the bonus to it exactly once: x0.75 (x1 would be none, x0.5625 twice).
+        self.state.damage_bonus_bp = COLLIDE_BONUS_BP if cfg == "collidebonus" else 0
         for k, x in RULES[cfg].items():
             v[k] = x
         data = struct.pack(f"<{SHEET_INTS}i", *v)
@@ -310,8 +314,8 @@ def analyse(name, lines, checks, report):
                   and int(k.group(2)) == int(h.group(6)) - sum(1 for s in sl if s.group(1) in ("slam", "collide")))
             check(f"{tag}: knock speed {BASE_KNOCK} x {strength} x pellets {k.group(2)}/{14 * pm:g} x size {size:.3f} x slow {factor:.3f} = {speed:.2f}", ok, k.group(0))
             stag, pre = BASE_KNOCK / 4, speed / factor  # stagger uses the shove before the knock factor, as before
-            check(f"{tag}: staggered " + (f"(shove before factor >= {stag:.3f})" if pre >= stag else f"(no, shove before factor < {stag:.3f})") + ("" if cfg == "collide" else " and moved"),
-                  (h.group(5) == "1") == (pre >= stag) and (cfg == "collide" or float(h.group(4)) > 0.5), h.group(0))
+            check(f"{tag}: staggered " + (f"(shove before factor >= {stag:.3f})" if pre >= stag else f"(no, shove before factor < {stag:.3f})") + ("" if cfg.startswith("collide") else " and moved"),
+                  (h.group(5) == "1") == (pre >= stag) and (cfg.startswith("collide") or float(h.group(4)) > 0.5), h.group(0))
             if push:
                 moved = float(h.group(4))
                 PUSHES[(name, cfg, gun)] = (moved, int(h.group(7)))
@@ -321,11 +325,11 @@ def analyse(name, lines, checks, report):
                 continue
             pellet_dmg = int(h.group(7)) - sum(int(s.group(4)) for s in sl if s.group(1) in ("slam", "collide"))
             old = speed * SLAM_KNOCK / BASE_KNOCK  # the shove wall damage is read at
-            if cfg == "collide" and not sl and old * 10.67 < 15:
+            if cfg.startswith("collide") and not sl and old * 10.67 < 15:
                 # The second target's edge is 10 units behind: a shove this weak may stop before it.
                 check(f"{tag}: weak shove ({speed:.2f}) stopped before the second target, no collision", True)
                 report.append(f"{gun}{' heavy' if sub else ''} collide: speed {speed:.2f}, moved {h.group(4)}, no collision")
-            elif cfg == "collide":
+            elif cfg.startswith("collide"):
                 kinds = sorted(s.group(1) for s in sl)
                 ok = kinds == ["collide", "collided"] and all(abs(int(s.group(4)) - 200 * float(s.group(3))) <= 1 and float(s.group(3)) > 0 for s in sl)
                 # The second target takes the collision amount times any outgoing boost on the player (items'
@@ -333,11 +337,15 @@ def analyse(name, lines, checks, report):
                 boost = next((int(m.group(1)) for l in L if (m := re.search(r"SHOTTEST boost (\d+)", l))), 1000)
                 items = [l.split("SHOTTEST boostitem ")[1] for l in L if "SHOTTEST boostitem " in l]
                 collided = next((int(s.group(4)) for s in sl if s.group(1) == "collided"), 0)
-                ok = ok and abs(int(h.group(8)) - collided * boost / 1000) <= 1
+                bonus = 1 + COLLIDE_BONUS_BP / 10000 if cfg == "collidebonus" else 1
+                ok = ok and abs(int(h.group(8)) - collided * bonus * boost / 1000) <= 1
+                if bonus != 1:
+                    report.append(f"{gun}{' heavy' if sub else ''} collidebonus: collision {collided}, Daggerfall bonus x{bonus:g} once "
+                                  f"= {collided * bonus * boost / 1000:.1f}, second target lost {h.group(8)}")
                 if boost != 1000:
                     report.append(f"{gun}{' heavy' if sub else ''} collide: outgoing boost on the player x{boost / 1000:.3f} "
                                   f"({', '.join(items) or 'no single item'}): collision {collided}, second target lost {h.group(8)}")
-                check(f"{tag}: knocked into the second target, both take collision damage once", ok, [s.group(0) for s in sl])
+                check(f"{tag}: knocked into the second target, both take collision damage once" + (f" (second target with Daggerfall's bonus x{bonus:g} once)" if bonus != 1 else ""), ok, [s.group(0) for s in sl])
             elif (sub or cfg.endswith("far") or old * 10.67 < gap + 4) and not sl:  # would not have reached the wall
                 check(f"{tag}: no slam (the shove before the extra distance is light, or the wall far; moved {h.group(4)})",
                       float(h.group(4)) <= gap + 0.1, h.group(0))

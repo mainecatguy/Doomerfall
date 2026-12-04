@@ -31,6 +31,7 @@ bool DD_ResyncHolding();       // dd_resync.cpp
 void DD_QuestMoveTestTamper(dfb_plain_load &move); // Test only: -dfquestmovefail (dd_questmove_test.cpp)
 void DD_QuestMoveTestEnded(bool arrived, int64_t now);
 void DD_QuestMoveTestFrame(int64_t now);
+int64_t DD_QuestMoveTestGiveUpNs(int64_t giveUpNs);
 
 namespace
 {
@@ -96,7 +97,7 @@ bool DD_QuestMoveEvent(const dfb_event &e, int64_t now)
 	if (state != QmIdle) Log("quest move: a new move replaces the one at stage %d", int(state));
 	state = QmStart;
 	quietSince = 0;
-	deadline = now + GiveUpNs;
+	deadline = now + DD_QuestMoveTestGiveUpNs(GiveUpNs); // Test only: -dfquestmovefail timeoutonce shortens it
 	Log("quest move: Daggerfall moved the player to area %u at world %.1f,%.1f yaw %.1f, dungeon %d, space start %.1f,%.1f,%.1f yaw %.1f",
 		move.context, move.world_x, move.world_z, move.yaw_degrees, move.dungeon_map_id, move.start_x, move.start_y, move.start_z, move.start_yaw);
 	return true;

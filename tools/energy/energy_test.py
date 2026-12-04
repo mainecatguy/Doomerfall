@@ -73,7 +73,9 @@ class Peer:
             v[k] = x
         # Burn sets run with a Daggerfall damage penalty, so a second application of the player's outgoing multipliers to
         # burn ticks or converted damage would show (they must be exactly the stated shares of the modified hit).
-        self.state.damage_bonus_bp = BURN_BONUS_BP if cfg.startswith("burn") else 0
+        # Also during the splash set: the splash is sized from the dealt (already boosted) hit, so the bonus must not
+        # apply again; "each splash is x% of the hit" fails if it does.
+        self.state.damage_bonus_bp = BURN_BONUS_BP if cfg.startswith("burn") or cfg == "splash" else 0
         data = struct.pack(f"<{SHEET_INTS}i", *v)
         version = C.c_uint32()
         rc = self.b.dfb_bulk_write(self.s, 0, data, len(data), C.byref(version))

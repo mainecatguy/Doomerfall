@@ -204,7 +204,7 @@ class DoomerfallEnergySplasher : Thinker
 			if (!near[i] || near[i].health <= 0) continue;
 			int amount = DoomerfallEnergy.Scale(damage[k], bp[k] / 10000., 0);
 			if (amount <= 0) continue;
-			total += near[i].DamageMobj(splash, s, amount, type[k], DMG_THRUSTLESS);
+			total += near[i].DamageMobj(splash, s, amount, type[k], DMG_THRUSTLESS | DMG_DD_DEALT); // sized from a dealt (boosted) hit
 		}
 		DoomerfallEnergy.Log(String.Format("splash from %s hit %d by %s: %d enemies within %d took %d (%d bp each) hits %d gun %s shot %d tid %d tic %d",
 			v ? v.GetClassName() : 'None', damage[k], inflictor[k], near.Size(), r, total, bp[k], hits[k], gun[k], fireTic[k],

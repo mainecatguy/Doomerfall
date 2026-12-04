@@ -77,6 +77,10 @@ namespace DaggerfallWorkshop.Game.Questing
             if (GameManager.Instance.PlayerEnterExit.IsRespawning)
                 return;
 
+            // Doomerfall: a failed move to a place travel cannot reach waits before it is tried again; null outside a bridge session
+            if (Doomerfall.DoomerfallQuestStandIns.RetryWait?.Invoke(this) == true)
+                return;
+
             // Handle resume on next tick of action after respawn process complete
             if (resumePending)
             {
@@ -84,7 +88,7 @@ namespace DaggerfallWorkshop.Game.Questing
                 player.transform.position = resumePosition;
                 resumePending = false;
                 SetComplete();
-                Doomerfall.DoomerfallQuestStandIns.Moved?.Invoke(ParentQuest); // Doomerfall: Doom follows; null outside a bridge session
+                Doomerfall.DoomerfallQuestStandIns.Moved?.Invoke(ParentQuest, this); // Doomerfall: Doom follows; null outside a bridge session
                 return;
             }
 

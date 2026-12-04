@@ -122,8 +122,7 @@ class BandTest : EventHandler
 		Add("bands", "RLBattleRifle", 60);
 		Add("bands", "RLUzi", 60);
 		Add("bands", "RLThompson", 700);
-		Add("bands", "RLMinigun", 300);
-		Add("extra100", "RLThompson", 80);
+		Add("bands", "RLMinigun", 300);		Add("extra100", "RLThompson", 80);
 		Add("extra100", "RLThompson", 80, -5); // looking 5 degrees up: autoaim lowers the shot onto A
 		// A fast-band projectile gun (bands_test.dec), the player turned 12 degrees right of A (260 away, 40 radius: 8.7
 		// degrees either side): only autoaim's +5.625 probe finds it.
@@ -134,6 +133,8 @@ class BandTest : EventHandler
 		Add("free3", "RLBattleRifle", 90);
 		Add("big", "Chaingun", 90);
 		Add("suppress", "Chaingun", 60);
+		Add("bandsbonus", "Chaingun", 60); // the bands rules with Daggerfall's damage bonus -10% (bands_test.py BonusPeer)
+		Add("bandsbonus", "RLUzi", 60);
 	}
 
 	// The sheet values that show a rule set has arrived (DFB_SHEET_AUTO_*, bridge/doomerfall_bridge.h).
@@ -142,7 +143,7 @@ class BandTest : EventHandler
 		int slowd = Actor.DD_SheetValue(195), fast = Actor.DD_SheetValue(199), free = Actor.DD_SheetValue(194);
 		int sunder = Actor.DD_SheetValue(160), sup = Actor.DD_SheetValue(200);
 		if (cfg == "off") return slowd == 0 && fast == 0 && free == 0 && sunder == 0 && sup == 0;
-		if (cfg == "bands") return slowd == 25 && fast == 1000;
+		if (cfg == "bands" || cfg == "bandsbonus") return slowd == 25 && fast == 1000;
 		if (cfg == "extra100") return slowd == 0 && fast == 10000;
 		if (cfg == "free3") return free == 3 && slowd == 0;
 		if (cfg == "big") return sunder == 200 && Actor.DD_SheetValue(159) == 4;
@@ -241,7 +242,7 @@ class BandTest : EventHandler
 		}
 		case 4:
 		{
-			bool refill = cfg == "bands" || cfg == "extra100" || cfg == "suppress";
+			bool refill = cfg == "bands" || cfg == "bandsbonus" || cfg == "extra100" || cfg == "suppress";
 			int now = AmmoNow(p);
 			bool shot = now < prevAmmo; // fired in P_PlayerThink this tic (a refund comes later, in DoEffect)
 			if (t < lengths[c])

@@ -76,6 +76,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (Option(args, "-dfquestuse") != null)
                 useLeft.AddRange(Option(args, "-dfquestuse").Split(','));
             promptYes = Array.IndexOf(args, "-dfquestprompt") >= 0;
+            if (Option(args, "-dfquestholdseconds") != null)   // a quest move's hold runs out this soon (timeout path)
+                DoomerfallQuestStandIns.HoldSeconds = float.Parse(Option(args, "-dfquestholdseconds"), System.Globalization.CultureInfo.InvariantCulture);
             int at = Array.IndexOf(args, "-dfquestfoetest");
             if (at < 0 || at + 1 >= args.Length || args[at + 1].StartsWith("-"))
                 return;

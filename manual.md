@@ -950,6 +950,8 @@ comes by letter) pays the top amount, as before.
   you can play and save again within a few seconds, and a message says where you are: "The teleport falls short. You
   are outside your destination." when you got to the place's location but not inside it, or "The teleport fails. You
   remain where you were." when you never left. The autosave for the teleport is made once it ends either way.
+  If the quest needs a place you cannot travel to (Mantellan Crux), the teleport is tried again about 20 seconds later,
+  until it works, so the quest can still be finished. A save made in between keeps that retry.
 - An autosave that cannot be made says "Autosave skipped: the game was not ready to save."
 
 ## Random encounters outdoors

@@ -26,6 +26,7 @@ import automatics_test as at  # noqa: E402
 
 at.RULES.update({
     "bands": {195: 25, 196: 1, 197: 7, 198: 1, 199: 1000},
+    "bandsbonus": {195: 25, 196: 1, 197: 7, 198: 1, 199: 1000},  # "bands" with Daggerfall's damage bonus (BonusPeer)
     "extra100": {199: 10000},
     "free3": {194: 3},
     "big": {160: 200, 161: 3000, 159: 4},
@@ -149,7 +150,7 @@ def analyse(lines):
         else:
             check(f"{tag}: fired and hit A", c["shots"] >= 3 and c.get("hitsA", 0) > 0, c.get("shots"))
         flat = {1: 25, 2: 7}.get(c["band"], 0) if c["cfg"] == "bands" else 0
-        pen = c["cfg"] == "bands" and c["band"] in (1, 2)
+        pen = c["cfg"] in ("bands", "bandsbonus") and c["band"] in (1, 2)
         if c["cfg"] in ("off", "bands", "extra100"):
             bad = [f"{h.group(5)}->{h.group(6)} flat {h.group(10)}" for h in c["hits"]
                    if int(h.group(10)) != flat or int(h.group(6)) != int(h.group(5)) + flat]
@@ -174,7 +175,7 @@ def analyse(lines):
         if c["cfg"] == "bands" and c["band"] == 1:
             check(f"{tag}: a pop where each bullet hit (A {on['A']} pops for {c['hitsA']} hits, B {on['B']} for {c['hitsB']}, elsewhere {on['none']})",
                   c["hitsA"] > 0 and on["A"] == c["hitsA"] and on["B"] == c["hitsB"] and all(p[2] == 0.5 for p in c["pops"]), c["pops"][:4])
-        else:
+        elif c["cfg"] != "bandsbonus":  # bandsbonus only checks the carry's damage; its pops are the bands set's
             check(f"{tag}: no pops outside the slow band with the 50 rules", not c["pops"], c["pops"][:4])
         if c["cfg"] == "bands" and c["band"] == 3:
             rate = c["extras"] / max(1, c["shots"])
@@ -259,6 +260,15 @@ def analyse(lines):
     return checks
 
 
+class BonusPeer(at.Peer):
+    """Daggerfall's damage bonus (-10%) during the "bandsbonus" set: the hit on A gets it once and the penetration carry
+    into B must not get it again ("lostB == sum(carried)" fails if it does)."""
+
+    def sheet(self, cfg):
+        self.state.damage_bonus_bp = -1000 if cfg == "bandsbonus" else 0
+        super().sheet(cfg)
+
+
 def main():
     exe, dll, work = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
     work.mkdir(parents=True, exist_ok=True)
@@ -269,7 +279,7 @@ def main():
         z.write(HERE / "bands_test.zs", "zscript.txt")
         z.write(HERE / "bands_test.dec", "decorate.txt")
         z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "BandTest" }\n')
-    peer = at.Peer(dll)
+    peer = BonusPeer(dll)
     try:
         lines = launch(exe, work, [at.MODS / n for n in at.DRLA] + [mod, harness], peer, 240)
     finally:
