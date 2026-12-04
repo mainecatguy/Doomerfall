@@ -138,14 +138,24 @@ class DoomerfallGuns : EventHandler
 		pickup.bDropped = true;
 		pickup.angle = mo.angle;
 		pickup.vel = (Actor.AngleToVector(mo.angle, 4), 2) + mo.vel;
+		String pools = "";
 		for (int j = 0; j < names.Size(); j++)
 		{
+			// The gun's enchantment pools ride on the pickup as DoomerfallGunPool<k> carry tokens, so the take sends them
+			// back (dd_items.cpp) and the gun returns with its pools as they were. The other enchantment lines are
+			// Daggerfall's, sent again when the gun is drawn, so the pickup does not keep them.
+			if (DoomerfallGunMagicPools.IsState(names[j]))
+			{
+				if (names[j].IndexOf("Pool") < 0 || amounts[j] <= 0) continue;
+				names[j] = "DoomerfallGunPool" .. names[j].Mid(22);
+				pools.AppendFormat(" %s=%d", names[j], amounts[j]);
+			}
 			class<Inventory> c = names[j];
 			if (!c || amounts[j] <= 0) continue;
 			let inv = pickup.GiveInventoryType(c);
 			if (inv) inv.Amount = amounts[j];
 		}
-		DDLog.Debug(String.Format("dfg drop: %s as %s carrying %d state lines%s", cls, spawnName, names.Size(), held ? " (from Doom's hands)" : ""));
+		DDLog.Debug(String.Format("dfg drop: %s as %s carrying %d state lines%s, pools:%s", cls, spawnName, names.Size(), held ? " (from Doom's hands)" : "", pools));
 		Tell("dropped", request, Taken, spawnName);
 	}
 
@@ -379,6 +389,17 @@ class DoomerfallGunEnchant8 : DoomerfallGunEnchant {}
 class DoomerfallGunEnchant9 : DoomerfallGunEnchant {}
 // The gun's condition, current | max << 16.
 class DoomerfallGunCondition : DoomerfallGunCarry {}
+// The ammo tier the gun loads (DoomerfallDoomItem.SetAmmoTier), (type + 1) * 16 + tier.
+class DoomerfallGunAmmoTier : DoomerfallGunCarry {}
+// Enchantment k's live pool, as DoomerfallGunMagicPool<k> holds it (DoomerfallGunMagic.zs). Drop converts it.
+class DoomerfallGunPool0 : DoomerfallGunCarry {}
+class DoomerfallGunPool1 : DoomerfallGunCarry {}
+class DoomerfallGunPool2 : DoomerfallGunCarry {}
+class DoomerfallGunPool3 : DoomerfallGunCarry {}
+class DoomerfallGunPool4 : DoomerfallGunCarry {}
+class DoomerfallGunPool5 : DoomerfallGunCarry {}
+class DoomerfallGunPool6 : DoomerfallGunCarry {}
+class DoomerfallGunPool7 : DoomerfallGunCarry {}
 // The gun's Daggerfall name, three UTF-8 bytes per token, first byte lowest. The look label shows it (dd_look.cpp).
 class DoomerfallGunName0 : DoomerfallGunCarry {}
 class DoomerfallGunName1 : DoomerfallGunCarry {}

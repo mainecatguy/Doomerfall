@@ -43,6 +43,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 string.Join(" / ", Array.FindAll(Array.ConvertAll(gun.GetInfoTokens(), t => t.text), t => !string.IsNullOrEmpty(t))), gun.IsIdentified);
         }
 
+        // The gun's stored enchantment pools and ammo tier: "pools [DoomerfallGunMagicPool0=123] ammotier 33".
+        internal static string Pools(DoomerfallDoomItem gun)
+        {
+            string[] lines = Array.FindAll((gun.GunState ?? "").Split(';'), l => l.StartsWith("DoomerfallGunMagicPool"));
+            return string.Format("pools [{0}] ammotier {1}", string.Join(",", lines), gun.typeDependentData);
+        }
+
         static EnchantmentSettings Strikes(short spell)
         {
             return new EnchantmentSettings { Version = 1, EffectKey = CastWhenStrikes.EffectKey, ClassicType = EnchantmentTypes.CastWhenStrikes, ClassicParam = spell };
@@ -66,7 +73,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     bridge.LogLine("enchantedguntest: EGSET " + Identity(gun));
                 }
                 else
+                {
                     bridge.LogLine("enchantedguntest: EGTAKEN " + Identity(gun));
+                    bridge.LogLine("enchantedguntest: EGPOOLS " + Pools(gun));
+                }
             }
         }
 

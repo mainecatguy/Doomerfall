@@ -394,7 +394,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (cls == GunMaterialClass)
                 takeMaterial = CarriedMaterial((int)amount);
             else if (DoomerfallGunCarry.IsCarry(cls))
-                takeCarry[cls] = amount; // its enchantments, condition and name
+                takeCarry[cls] = amount; // its enchantments, condition, name, ammo tier and pools
             else
                 takeState.Add(cls + "=" + amount);
         }
