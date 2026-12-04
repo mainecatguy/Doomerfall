@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -37,6 +38,19 @@ DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.
 DATA = ["ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_mesh.pk3", "privateershold_doors.pk3"]
 FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
 SAVE = STAGE / "run" / "saves" / "save18.zds"
+# Test runs only (not play.bat): god mode every tic, so the town's monsters cannot kill the player while the perk
+# popups are bought and checked. Every tic because loading the save and the bridge's new-game freeze clear it.
+GOD_HARNESS = """version "4.10"
+class PKGodHarness : EventHandler
+{
+    override void WorldTick()
+    {
+        let mo = players[consoleplayer].mo;
+        if (mo && mo.health > 0)
+            players[consoleplayer].cheats |= CF_GODMODE;
+    }
+}
+"""
 
 
 def read(path):
@@ -66,7 +80,7 @@ def assemble():
     print("assembled", REVIEW)
 
 
-def launch_args(here, run, extra_uz=(), extra_df=()):
+def launch_args(here, run, extra_uz=(), extra_df=(), extra_mods=()):
     """The launcher's arguments for a flow session; here is the review folder, run the folder for logs and saves."""
     data = here / "data"
     uz = ["-dfflow", "-config", str(run / "uzdoom.ini"), "-savedir", str(run / "saves"), "-dfbridgelog", str(run / "uz.log"),
@@ -75,7 +89,7 @@ def launch_args(here, run, extra_uz=(), extra_df=()):
     df = ["-dfflow", str(GAME / "DAGGER"), "-dfbridgelog", str(run / "df.log"), "-screen-fullscreen", "0", *extra_df]
     command = ["--nodraw", "--uzdoom", str(here / "uzdoom" / "uzdoom.exe"), "--dfu", str(here / "dfu" / "DaggerfallUnity.exe"),
                "--iwad", str(GAME / "wads" / "DOOM2.WAD"), "--uzdoom-cwd", str(run), "--log", str(run / "launcher.log")]
-    for mod in [MODS / n for n in DRLA] + [data / n for n in DATA] + [here / "dfitems.pk3", here / "doomerfall.pk3", here / "doomerfall-drla.pk3"]:
+    for mod in [MODS / n for n in DRLA] + [data / n for n in DATA] + [here / "dfitems.pk3", here / "doomerfall.pk3", here / "doomerfall-drla.pk3", *extra_mods]:
         command += ["--mod", str(mod)]
     for arg in uz:
         command += ["--uzdoom-arg", arg]
@@ -112,7 +126,11 @@ def run():
     extra_uz = ["-noactivate", "-nosound", "+logfile", "perks", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1",
                 "+vid_lowerinbackground", "0", "+wait 700;load start.zds"]
     extra_df = ["-dfperkpopupstest", str(test), "-screen-width", "640", "-screen-height", "360"]
-    command = [sys.executable, QUIET, "--timeout", "200", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized"] + launch_args(REVIEW, d, extra_uz, extra_df)
+    god = d / "pkgod-harness.pk3"
+    with zipfile.ZipFile(god, "w") as z:
+        z.writestr("zscript.txt", GOD_HARNESS)
+        z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "PKGodHarness" }\n')
+    command = [sys.executable, QUIET, "--timeout", "200", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized"] + launch_args(REVIEW, d, extra_uz, extra_df, [god])
     proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     end = time.time() + 195
     while time.time() < end and proc.poll() is None:

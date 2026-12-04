@@ -20,6 +20,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+sys.path.insert(0, str(HERE.parent / "common"))
+import shot_check  # noqa: E402
 REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\hud-messages")
 BUILD = Path(r"D:\dev\DoomDaggerfall-build")
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
@@ -103,12 +105,16 @@ def write_demo():
         f"start \"\" {line}\r\n", newline="")
 
 
-def pairs(runs):
+def pairs(runs, size=None):
     from PIL import Image
     frames = []
     for i in range(SHOTS):
         a, b = runs / "dfshots" / f"df-{i:03d}.png", runs / f"uz-{i:03d}.png"
         if not (a.exists() and b.exists()):
+            continue
+        bad = shot_check.problem(a, size) or shot_check.problem(b, size)  # blank or 320x200: nothing drawn to compare
+        if bad:
+            print(f"frame {i}: {bad}; not compared")
             continue
         left, right = Image.open(a).convert("RGB"), Image.open(b).convert("RGB")
         if left.size != right.size:
@@ -177,7 +183,7 @@ def run(name, size):
     for line in read(runs / "df.log").splitlines():
         if "hud:" in line or "hudtest:" in line:
             print("  df", line[:200])
-    count = pairs(runs)
+    count = pairs(runs, size)
     print("RESULT", "PASS" if count == SHOTS else "FAIL", count, "side-by-side frames in", runs)
 
 

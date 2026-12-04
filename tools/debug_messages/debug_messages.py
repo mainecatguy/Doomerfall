@@ -20,6 +20,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+sys.path.insert(0, str(HERE.parent / "common"))
+import shot_check  # noqa: E402  (no fixed window size here: blank-frame check only)
 REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\no-debug-messages")
 SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\cleanlaunch")
 UZ_BUILD = Path(r"D:\dev\DoomDaggerfall-build\uzdoom-encounters\Release")  # Configured from this worktree.
@@ -114,6 +116,8 @@ def solo():
     for debug in (0, 1):
         name = f"solo-debug{debug}"
         shot, conshot = (REVIEW / "run-checks" / f"{name}{s}.png" for s in ("", "-console"))
+        shot.unlink(missing_ok=True)  # an old run's picture must not count
+        conshot.unlink(missing_ok=True)
         script = ("wait 70; netevent dfa_loaded:1:0:; netevent df_inventory; netevent df_fast_travel; wait 35; "
                   f"screenshot \"{shot.as_posix()}\"; wait 5; toggleconsole; wait 30; screenshot \"{conshot.as_posix()}\"; wait 5; quit")
         out, logtext = run_uz(name, ["-iwad", str(GAME / "wads" / "DOOM2.WAD"), "-file", *map(str, files), "-skill", "3",
@@ -127,7 +131,10 @@ def solo():
             print("   fatal:", l)
         if missing:
             print("   missing from the log:", missing)
-        good = shot.exists() and conshot.exists() and not fatal and not missing
+        bad = [b for b in (shot_check.problem(shot), shot_check.problem(conshot)) if b]
+        for b in bad:
+            print("   screenshot:", b)
+        good = not bad and not fatal and not missing
         print("   ", "PASS (log); judge the screenshots" if good else "FAIL")
         ok = ok and good
     return ok
@@ -137,11 +144,13 @@ def e1m1():
     ok = True
     for name, extra in (("e1m1-stock", []), ("e1m1-drla", ["-file", *map(str, DRLA), str(REVIEW / "dfitems.pk3"), str(REVIEW / "doomerfall.pk3")])):
         shot = REVIEW / "run-checks" / f"{name}.png"
+        shot.unlink(missing_ok=True)  # an old run's picture must not count
         out, logtext = run_uz(name, ["-iwad", str(GAME / "wads" / "DOOM.WAD"), *extra, "+map", "E1M1",
                                      f"+wait 140; screenshot \"{shot.as_posix()}\"; wait 5; quit"])
         fatal = fatal_lines(logtext)
-        good = out.returncode == 0 and not fatal and "E1M1" in logtext and shot.exists()
-        print(f"{name}: exit {out.returncode}; fatal {len(fatal)}; screenshot {shot.exists()}; {'PASS' if good else 'FAIL'}")
+        bad = shot_check.problem(shot)
+        good = out.returncode == 0 and not fatal and "E1M1" in logtext and not bad
+        print(f"{name}: exit {out.returncode}; fatal {len(fatal)}; screenshot {bad or 'ok'}; {'PASS' if good else 'FAIL'}")
         for l in fatal[:5]:
             print("   fatal:", l)
         ok = ok and good

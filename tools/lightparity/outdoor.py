@@ -18,6 +18,9 @@ import sys
 import time
 import zipfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "common"))
+import shot_check  # noqa: E402
+
 from PIL import Image, ImageStat
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "weatherseam"))
@@ -136,7 +139,11 @@ def run_case(args, name, lines):
     with open(os.path.join(out, "probe.txt"), "w") as f:
         f.write("view\tmean\tlower_third\n" + "\n".join(rows) + "\n")
     print(f"== {name}: {reason}; " + "; ".join(rows))
-    return reason == "exited" and all(os.path.exists(s) for s in shots.values())
+    # The render is asked for at 960x540 (vid_scalemode 5, custom size); a blank or other-size frame shows nothing to judge.
+    bad = [b for b in (shot_check.problem(s, (960, 540)) for s in shots.values()) if b]
+    for b in bad:
+        print("FAIL screenshot:", b)
+    return reason == "exited" and not bad
 
 
 def main():

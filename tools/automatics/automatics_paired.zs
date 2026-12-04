@@ -27,6 +27,9 @@ class AutoPairHarness : EventHandler
 	{
 		PlayerInfo p = players[consoleplayer];
 		let mo = p.mo;
+		// God mode every tic, so the city's monsters cannot kill the player mid-test (the bridge's new-game freeze clears
+		// it when it ends). The test measures ammo and the target's damage, not the player's.
+		if (mo && mo.health > 0) p.cheats |= CF_GODMODE;
 		if (!mo || mo.health <= 0 || level.maptime < 140 || Actor.DD_SheetValue(2) != 1) return;
 		String gunName = "RLChaingun";
 		class<Weapon> k = gunName;

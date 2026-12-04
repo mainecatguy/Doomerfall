@@ -29,12 +29,16 @@ DATA = ["ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_
 TIMEOUT = 150
 FATAL = ("DIED WITH FATAL", "VM execution aborted")
 
-# Prints Doom's level time once a second, so the log shows when Doom's game clock stops and runs again.
+# Prints Doom's level time once a second, so the log shows when Doom's game clock stops and runs again. Keeps the
+# player in god mode (every tic: the bridge's new-game freeze clears it) so the city's monsters cannot end the run.
 HARNESS = """version "4.10"
 class PPHarness : EventHandler
 {
     override void WorldTick()
     {
+        let mo = players[consoleplayer].mo;
+        if (mo && mo.health > 0)
+            players[consoleplayer].cheats |= CF_GODMODE;
         if (level.maptime % 35 == 0)
             Console.Printf("PPTICK %d", level.maptime);
     }

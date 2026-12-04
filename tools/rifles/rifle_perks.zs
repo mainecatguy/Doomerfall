@@ -126,6 +126,7 @@ class RiflePerks : EventHandler
 		mo.angle = 90;
 		mo.pitch = 0;
 		mo.health = p.health = 100;
+		p.cheats |= CF_GODMODE; // E1M1's monsters must not kill the player mid-test (Daggerfall's hit points are real)
 		switch (phase)
 		{
 		case 1: // next case

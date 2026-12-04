@@ -16,6 +16,8 @@ import sys
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "common"))
+import shot_check  # noqa: E402
 REPO = os.path.dirname(os.path.dirname(HERE))
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 UZDOOM = r"D:\dev\DoomDaggerfall-build\uzdoom\Release\uzdoom.exe"
@@ -226,7 +228,11 @@ def main():
                            + [" ".join(bad) if a and b else "missing probe"])
             left, right, side = (os.path.join(out, v["id"] + s) for s in (".df.png", ".doom.png", ".side.png"))
             status = ""
+            # Both games are asked for WIDTH x HEIGHT (Daggerfall's capture job size; Doom's vid_setsize before each shot).
+            blank = shot_check.problem(left, (WIDTH, HEIGHT)) or shot_check.problem(right, (WIDTH, HEIGHT))
             try:
+                if blank:
+                    raise ValueError(blank)
                 side_by_side(left, right, side)
             except (OSError, ValueError) as error:
                 status, failures = f"No side-by-side: {error}", failures + 1

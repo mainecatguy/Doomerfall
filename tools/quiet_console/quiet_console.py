@@ -23,6 +23,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+sys.path.insert(0, str(HERE.parent / "common"))
+import shot_check  # noqa: E402  (e1m1 only reports its screenshot for a person: warn-only)
 LOOP = Path(r"D:\dev\DoomDaggerfall-loop")
 REVIEW = LOOP / "review" / "quietconsole-20261128"
 SOURCE = LOOP / "review" / "batch19-stage"
@@ -211,7 +213,7 @@ def e1m1():
                               "+vid_lowerinbackground", "0", "+map", "E1M1", f'+wait 140; screenshot "{shot.as_posix()}"; wait 5; quit'],
                              capture_output=True)
         text = read(log)
-        print(name, "exit", out.returncode, "screenshot", shot.exists(), "E1M1 banner", "E1M1 - " in text, "fatal", [l for l in text.splitlines() if any(k in l for k in FATAL)][:3])
+        print(name, "exit", out.returncode, "screenshot", shot_check.warn(shot) or "ok", "E1M1 banner", "E1M1 - " in text, "fatal", [l for l in text.splitlines() if any(k in l for k in FATAL)][:3])
 
 
 def newgame(debug):

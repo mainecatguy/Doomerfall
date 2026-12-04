@@ -22,6 +22,7 @@ class RifleTravel : StaticEventHandler
 		for (int i = 0; i < DoomerfallRules.RuleCount; i++)
 			r.testRule[i] = i >= DoomerfallRules.RifleDamageBp ? DoomerfallRules.Compute(i, 100) : 0;
 		mo.health = p.health = 100;
+		p.cheats |= CF_GODMODE; // E1M1's monsters must not kill the player mid-test (Daggerfall's hit points are real)
 
 		bool second = level.mapname ~== "E1M2";
 		if (second != travelled) return;

@@ -9,6 +9,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "common"))
+import shot_check  # noqa: E402  (no fixed window size here: blank-frame check only)
+
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 IWAD = r"D:\dev\DoomDaggerfall\GameResources\wads\DOOM.WAD"
 MODS = r"D:\dev\DoomDaggerfall\GameMods"
@@ -28,6 +31,8 @@ def run(exe, out, name, files):
     log = os.path.join(work, "log-stock.txt")
     if os.path.exists(log):
         os.remove(log)
+    if os.path.exists(shot):
+        os.remove(shot)  # an old run's picture must not count
     cmd = [sys.executable, QUIET, "--timeout", "30", "--cwd", work, "--", exe, "-iwad", IWAD, "-config", os.path.join(work, "stock.ini"),
            "-noautoload", "-skill", "3", "-stdout"] + (["-file"] + files if files else []) + \
           ["+vid_fullscreen", "0", "+wipetype", "0", "+screenshot_type", "png", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1",
@@ -36,8 +41,9 @@ def run(exe, out, name, files):
     text = open(log, errors="replace").read() if os.path.exists(log) else ""
     fatal = [l for l in text.splitlines() if any(k in l for k in FATAL)]
     ours = [l for l in text.splitlines() if l.startswith(OURS)]
-    ok = code == 0 and not fatal and not ours and os.path.exists(shot)
-    print(f"{name}: exit {code}, screenshot {'yes' if os.path.exists(shot) else 'no'}, fatal {len(fatal)}, Doomerfall lines {len(ours)} -> {'PASS' if ok else 'FAIL'}")
+    bad = shot_check.problem(shot)
+    ok = code == 0 and not fatal and not ours and not bad
+    print(f"{name}: exit {code}, screenshot {bad or 'ok'}, fatal {len(fatal)}, Doomerfall lines {len(ours)} -> {'PASS' if ok else 'FAIL'}")
     for line in (fatal + ours)[:5]:
         print("  " + line[:200])
     return ok

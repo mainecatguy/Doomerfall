@@ -168,7 +168,7 @@ class PNTest : EventHandler
 		PlayerInfo p = players[consoleplayer];
 		let mo = p.mo;
 		if (!mo || level.maptime < 20) return;
-		p.cheats |= CF_BUDDHA;
+		p.cheats |= CF_GODMODE; // the player's own splash is not under test; god mode, not buddha (owner, 2026-12-02)
 		if (!startSet) { start = mo.pos; startSet = true; FindSpot(mo); mo.SetOrigin(start, false); }
 		if (step > 0 && !DoomerfallRules.HasCharacter()) step = cfgs.Size(); // no Daggerfall character
 		if (step >= cfgs.Size())

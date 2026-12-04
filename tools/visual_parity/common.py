@@ -9,6 +9,9 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageStat
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "common"))
+import shot_check  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
@@ -129,6 +132,12 @@ def pair(left, right, side, label_left="Daggerfall Unity", label_right="Doomerfa
     fractions of the image) left out of the score, for known, expected differences; the side image outlines them in
     magenta."""
     if not (Path(left).exists() and Path(right).exists()):
+        return None
+    # Both games are asked for WIDTH x HEIGHT (Doom: vid_scalemode 5 custom size; Daggerfall: -screen-width/height). A
+    # blank or other-size frame makes no comparison, so the caller's count of comparisons (its exit code) falls short.
+    bad = shot_check.problem(left, (WIDTH, HEIGHT)) or shot_check.problem(right, (WIDTH, HEIGHT))
+    if bad:
+        print("screenshot rejected:", bad)
         return None
     a, b = Image.open(left).convert("RGB"), Image.open(right).convert("RGB")
     if b.size != a.size:

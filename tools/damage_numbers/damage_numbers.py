@@ -23,6 +23,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+sys.path.insert(0, str(HERE.parent / "common"))
+import shot_check  # noqa: E402
 RUNS = Path(r"D:\dev\DoomDaggerfall-build\damage-numbers")
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
@@ -59,6 +61,9 @@ def run(a):
     uz = [a.uzdoom, "-iwad", a.iwad, "-file", *mods, "-config", config, "-ddqa", inbox.parent, "-noautoload", "-skill", "3",
           "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1",
           "+vid_lowerinbackground", "0", *SIZE, *extra, "+map", "E1M1"]
+    # Known gap (2026-12-02): quiet_run keeps this UZDoom minimized, and a minimized UZDoom screenshots at 320x200, so
+    # the screenshot check below fails this test on the private desktop. Starting UZDoom from a Python wrapper (so it is
+    # not quiet_run's own program, as the paired tests' games are) made it exit with code 57 and no output.
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--cwd", str(runs), "--", *map(str, uz)]
     out = open(runs / "stdout.txt", "wb")
     proc = subprocess.Popen(command + ["-stdout"], stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
@@ -139,6 +144,9 @@ def run(a):
         ok = False
     shots = sorted(p.name for p in runs.glob("shot-*.png"))
     print("screenshots:", shots, "in", runs)
+    for bad in filter(None, (shot_check.problem(runs / s, shot_check.doom_screen(1280, 800)) for s in shots)):  # blank or 320x200: nothing drawn
+        print("FAIL:", bad)
+        ok = False
     print("RESULT", "PASS" if ok and len(shots) == 2 else "FAIL",
           f"(stored {stored}, wanted {want_stored}; shown {shown}, wanted {want_shown}; menu {menus[-1] if menus else '?'})")
 
