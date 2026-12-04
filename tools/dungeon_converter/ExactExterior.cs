@@ -50,6 +50,162 @@ static partial class Program
         };
     }
 
+    // Largest opening in [lo, hi] at (x, y) left by all wall faces within reach, stacked (a house wall and the gable above
+    // it are separate faces). Walls that end within a step of lo can be stepped over.
+    static double XOpening(double x, double y, double lo, double hi, double reach)
+    {
+        var cover = new List<(double a, double b)>();
+        // Every bucket within reach: a sample at 1151.9999 must still see a wall at 1152 in the next bucket.
+        var seen = new HashSet<XWall>();
+        for (int i = (int)Math.Floor((x - reach) / XBucket); i <= (int)Math.Floor((x + reach) / XBucket); i++)
+            for (int j = (int)Math.Floor((y - reach) / XBucket); j <= (int)Math.Floor((y + reach) / XBucket); j++)
+            {
+                if (!xWallBuckets.TryGetValue((i, j), out var list)) continue;
+                foreach (var w in list)
+                {
+                    if (!seen.Add(w)) continue;
+                double dx = w.X1 - w.X0, dy = w.Y1 - w.Y0, l2 = dx * dx + dy * dy;
+                double t = ((x - w.X0) * dx + (y - w.Y0) * dy) / l2;
+                if (t < 0 || t > 1) continue;
+                double ex = w.X0 + t * dx - x, ey = w.Y0 + t * dy - y;
+                if (ex * ex + ey * ey > reach * reach || w.ZHi <= lo + XStep) continue;
+                    cover.Add((Math.Max(lo, w.ZLo), Math.Min(hi, w.ZHi)));
+                }
+            }
+        cover.Sort();
+        double best = 0, at = lo;
+        foreach (var (a, b) in cover)
+        {
+            if (a > at) best = Math.Max(best, a - at);
+            at = Math.Max(at, b);
+        }
+        return Math.Max(best, hi - at);
+    }
+
+    // Exteriors: Daggerfall's player only ever stands where it can get to from the start, and the inside of a closed
+    // building (terrain floor, roof underside above, walls all round) is air nobody reaches. The dungeon hollow test reads
+    // each wall face alone against half the layer, which misses a house wall under a tall gabled roof, so here the layers
+    // are flooded from the start instead: across a face edge where the two layers overlap and the stacked walls on that
+    // edge leave an opening of crouch height (at least two of three samples along the edge). Unreached layers become
+    // solid, as the town raster removes unreachable cells. Returns the number of layers removed.
+    static int XUnreachedLayers(V3 start, List<int> faceSig, List<List<int>> faceLoops, double[] faceArea, int[] faceOf,
+        List<int> hFrom, List<int> hTo, List<double> px, List<double> py)
+    {
+        List<XInterval> Layers(int face) { lock (xSigLock) return faceSig[face] == 0 ? null : xSigLayers[faceSig[face]]; }
+        int startFace = -1; double startArea = double.MaxValue;
+        for (int f = 0; f < faceLoops.Count; f++)
+        {
+            if (faceArea[f] <= 0 || faceArea[f] >= startArea || Layers(f) == null) continue;
+            bool inside = false;
+            foreach (int h in faceLoops[f])
+            {
+                double x0 = px[hFrom[h]], y0 = py[hFrom[h]], x1 = px[hTo[h]], y1 = py[hTo[h]];
+                if ((y0 > start.Y) != (y1 > start.Y) && start.X < x0 + (start.Y - y0) * (x1 - x0) / (y1 - y0)) inside = !inside;
+            }
+            if (inside) { startFace = f; startArea = faceArea[f]; }
+        }
+        if (startFace < 0) { Console.WriteLine("exterior reach: start is in no face, skipped"); return 0; }
+        var reached = new HashSet<(int face, int layer)>();
+        var queue = new Queue<(int face, int layer)>();
+        var parent = new Dictionary<(int face, int layer), (int f, int k, int h)>();
+        int startLayer = 0;
+        var sl = Layers(startFace);
+        for (int k = 0; k < sl.Count; k++) if (xPlanes[sl[k].FP].Z(start.X, start.Y) <= start.Z + XStep) startLayer = k;
+        reached.Add((startFace, startLayer)); queue.Enqueue((startFace, startLayer));
+        // A loop with negative area is a hole in the face around it (a building's outline inside the street) and carries
+        // that face's layout: link it to the smallest face of the same layout that contains it.
+        var linked = new List<int>[faceLoops.Count];
+        (double x0, double y0, double x1, double y1) Box(int f) =>
+            (faceLoops[f].Min(h => px[hFrom[h]]), faceLoops[f].Min(h => py[hFrom[h]]), faceLoops[f].Max(h => px[hFrom[h]]), faceLoops[f].Max(h => py[hFrom[h]]));
+        var boxes = Enumerable.Range(0, faceLoops.Count).Select(Box).ToArray();
+        var bySig = Enumerable.Range(0, faceLoops.Count).Where(f => faceArea[f] > 0 && faceSig[f] != 0).ToLookup(f => faceSig[f]);
+        for (int n = 0; n < faceLoops.Count; n++)
+        {
+            if (faceArea[n] >= 0 || faceSig[n] == 0) continue;
+            var hb = boxes[n]; double qx = px[hFrom[faceLoops[n][0]]], qy = py[hFrom[faceLoops[n][0]]];
+            int host = -1;
+            foreach (int f in bySig[faceSig[n]])
+            {
+                var fb = boxes[f];
+                if (fb.x0 > hb.x0 || fb.y0 > hb.y0 || fb.x1 < hb.x1 || fb.y1 < hb.y1 || (host >= 0 && faceArea[f] >= faceArea[host])) continue;
+                bool inside = false;
+                foreach (int h in faceLoops[f])
+                {
+                    double x0 = px[hFrom[h]], y0 = py[hFrom[h]], x1 = px[hTo[h]], y1 = py[hTo[h]];
+                    if ((y0 > qy) != (y1 > qy) && qx < x0 + (qy - y0) * (x1 - x0) / (y1 - y0)) inside = !inside;
+                }
+                if (inside) host = f;
+            }
+            if (host < 0) continue;
+            (linked[n] ??= new()).Add(host); (linked[host] ??= new()).Add(n);
+        }
+        while (queue.Count > 0)
+        {
+            var (f, k) = queue.Dequeue();
+            var lf = Layers(f)[k];
+            if (linked[f] != null)
+                foreach (int g in linked[f])
+                    if (reached.Add((g, k))) queue.Enqueue((g, k));
+            foreach (int h in faceLoops[f])
+            {
+                int g = faceOf[h ^ 1];
+                if (g < 0) continue;
+                var lgs = Layers(g);
+                if (lgs == null) continue;
+                int a = hFrom[h], b = hTo[h];
+                for (int m = 0; m < lgs.Count; m++)
+                {
+                    if (reached.Contains((g, m))) continue;
+                    int open = 0;
+                    foreach (double t in new[] { 0.25, 0.5, 0.75 })
+                    {
+                        double x = px[a] + (px[b] - px[a]) * t, y = py[a] + (py[b] - py[a]) * t;
+                        double lo = Math.Max(xPlanes[lf.FP].Z(x, y), xPlanes[lgs[m].FP].Z(x, y));
+                        double hi = Math.Min(xPlanes[lf.CP].Z(x, y), xPlanes[lgs[m].CP].Z(x, y));
+                        if (hi - lo >= XCrouch && XOpening(x, y, lo, hi, 2.0) >= XCrouch) open++;
+                    }
+                    if (open < 2) continue;
+                    reached.Add((g, m)); queue.Enqueue((g, m)); parent[(g, m)] = (f, k, h);
+                }
+            }
+        }
+        // Diagnostic (DD_EXACT_REACH_TRACE="x,y"): how the flood got into the face holding that point.
+        if (Environment.GetEnvironmentVariable("DD_EXACT_REACH_TRACE") is string trace)
+        {
+            var xy = trace.Split(','); // face id, layer (DD_EXACT_DEBUG_AT prints face ids)
+            (int face, int layer) node = (int.Parse(xy[0]), int.Parse(xy[1]));
+            for (int steps = 0; steps < 60 && parent.TryGetValue(node, out var p); steps++)
+            {
+                var l = Layers(node.face)[node.layer]; int a = hFrom[p.h], b = hTo[p.h];
+                double mx = (px[a] + px[b]) / 2, my = (py[a] + py[b]) / 2;
+                foreach (var w in xWalls.Where(w => Math.Min(w.X0, w.X1) < Math.Max(px[a], px[b]) + 12 && Math.Max(w.X0, w.X1) > Math.Min(px[a], px[b]) - 12
+                    && Math.Min(w.Y0, w.Y1) < Math.Max(py[a], py[b]) + 12 && Math.Max(w.Y0, w.Y1) > Math.Min(py[a], py[b]) - 12).Distinct())
+                    Console.WriteLine(FormattableString.Invariant($"reach trace:   wall {w.X0:F1},{w.Y0:F1}->{w.X1:F1},{w.Y1:F1} z {w.ZLo:F0}..{w.ZHi:F0} n {w.Nx:F2},{w.Ny:F2}"));
+                var pl = Layers(p.f)[p.k];
+                foreach (double t in new[] { 0.25, 0.5, 0.75 })
+                {
+                    double x = px[a] + (px[b] - px[a]) * t, y = py[a] + (py[b] - py[a]) * t;
+                    double lo = Math.Max(xPlanes[pl.FP].Z(x, y), xPlanes[l.FP].Z(x, y)), hi = Math.Min(xPlanes[pl.CP].Z(x, y), xPlanes[l.CP].Z(x, y));
+                    Console.WriteLine(FormattableString.Invariant($"reach trace:   sample {x:F1},{y:F1} lo {lo:F1} hi {hi:F1} opening {XOpening(x, y, lo, hi, 2.0):F1}"));
+                }
+                Console.WriteLine(FormattableString.Invariant($"reach trace: face {node.face} [{xPlanes[l.FP].Z(mx, my):F0}..{xPlanes[l.CP].Z(mx, my):F0}] from face {p.f}.{p.k} over {px[a]:F1},{py[a]:F1}->{px[b]:F1},{py[b]:F1}"));
+                node = (p.f, p.k);
+            }
+        }
+        int removed = 0;
+        for (int f = 0; f < faceLoops.Count; f++)
+        {
+            var ls = Layers(f);
+            if (ls == null || (faceArea[f] < 0 && linked[f] == null)) continue;
+            var keep = ls.Where((v, k) => reached.Contains((f, k))).ToList();
+            if (keep.Count == ls.Count) continue;
+            removed += ls.Count - keep.Count;
+            faceSig[f] = XSigOf(keep);
+        }
+        Console.WriteLine($"exterior reach: {reached.Count} layers reached from the start, {removed} unreached layers made solid");
+        return removed;
+    }
+
     static string XCeilingTexture(int plane) =>
         SkyCeiling.HasValue && xPlanes[plane].Flat && Math.Abs(xPlanes[plane].H - SkyCeiling.Value) < 0.01 ? "F_SKY1" : "CEIL3_5";
 

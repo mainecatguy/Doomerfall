@@ -531,8 +531,7 @@ static partial class Program
                     double ix = mx - dy / l * 0.2, iy = my + dx / l * 0.2;
                     if (XWallSide(ix, iy, lf, 1.2) != 0) continue; // a wall stands on this edge
                     hup[FindNode(nodeId[(f, k)])] = FindNode(nodeId[(g, m)]);
-                    joined.Add((h, k));
-                }
+                    joined.Add((h, k));                }
         }
         var backLen = new Dictionary<int, double>(); var openLen = new Dictionary<int, double>(); var faced = new HashSet<int>();
         for (int h = 0; h < hFrom.Count; h++)
@@ -561,6 +560,7 @@ static partial class Program
             faceSig[grp.Key] = XSigOf(layers.Where((v, k) => !drop.Contains(k)).ToList());
             hollow += drop.Count;
         }
+        if (xUnderside > 0) hollow += XUnreachedLayers(start, faceSig, faceLoops, faceArea, faceOf, hFrom, hTo, px, py); // ExactExterior.cs
 
         // Slivers: a face under about 2 units wide (the strip between a stair's open edge and the next wall, or between
         // two models that almost meet) reads as solid at every height when its column has no floor. Daggerfall's body can
