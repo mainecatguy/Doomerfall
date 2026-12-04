@@ -48,6 +48,7 @@ TRY = [
     " 9. Climb the steep stairs in Privateer's Hold: one continuous climb.",
     "10. Outdoors, trees, rocks and plants stand where Daggerfall puts them, the same every visit (the forest past a town map's edge is still missing from a look back).",
     "11. Z rests, J is the journal, K is fast travel, I is the inventory, Q inspects.",
+    "12. Dungeon walls now follow Daggerfall's models (exact shape). play-grid.bat is the old grid shape, as a fallback. A save made inside a grid-shape dungeon does not load in play.bat.",
 ]
 
 
@@ -118,16 +119,16 @@ def make_data(build_dir, target):
          "--dfu-fonts", REPO / "daggerfall-unity-master" / "Assets" / "Resources" / "Fonts"])
     print("data:", DUNGEON)
     dungeon = scratch / "dungeon"
-    run([exe, DUNGEON, "--out", dungeon, *arena2])  # The map, its doors, and its pickups.
+    run([exe, DUNGEON, "--out", dungeon, "--exact-shape", *arena2])  # The map, its doors, and its pickups.
     run([exe, DUNGEON, "--export-mesh", "--runtime-dungeon", "--out", dungeon, *arena2])
     slug = "".join(c for c in DUNGEON if c.isalnum()).lower()
     for suffix in (".wad", "_mesh.pk3", "_doors.pk3"):
         shutil.copy2(dungeon / (slug + suffix), stage / (slug + suffix))
-    # Exact-shape collision for play-exact.bat; the models, doors and actions are the same packages.
-    exact = scratch / "dungeon-exact"
-    run([exe, DUNGEON, "--out", exact, "--exact-shape", *arena2])
-    (stage / "exact").mkdir()
-    shutil.copy2(exact / (slug + ".wad"), stage / "exact" / (slug + ".wad"))
+    # Grid collision for play-grid.bat, the fallback; the models, doors and actions are the same packages.
+    grid = scratch / "dungeon-grid"
+    run([exe, DUNGEON, "--out", grid, "--grid-shape", *arena2])
+    (stage / "grid").mkdir()
+    shutil.copy2(grid / (slug + ".wad"), stage / "grid" / (slug + ".wad"))
     print("data: overworld")
     world = scratch / "world"
     run([exe, "--world", "--out", world, *arena2])
@@ -138,7 +139,7 @@ def make_data(build_dir, target):
     for group in TOWN_GROUPS:
         print("data: town", group)
         run([exe, "--group", group, "--ddt", cache / f"T{group:05d}.ddt", "--out", scratch / f"town{group}", *arena2])
-    shutil.copytree(cache, stage / "cache-exact")  # play-exact.bat: its own cache, so grid dungeons are never reused
+    shutil.copytree(cache, stage / "cache-grid")  # play-grid.bat: its own cache, so exact dungeons are never reused
     print("data: item sprites")
     templates = REPO / "daggerfall-unity-master" / "Assets" / "StreamingAssets" / "ItemTemplates.txt"
     if not templates.exists():
@@ -150,16 +151,16 @@ def make_data(build_dir, target):
     replace_tree(stage, target / "data")  # Cached towns must come from the same converter as the packaged data.
 
 
-def exact_play(play):
-    """play.bat with exact-shape dungeon collision (tools/dungeon_converter/ExactShape.cs): the converter reads
-    DD_EXACT_SHAPE, dungeons convert into their own cache, and Privateer's Hold uses its exact map."""
-    for old, new in (('set "HERE=%~dp0"', 'set "HERE=%~dp0"\nset "DD_EXACT_SHAPE=1"'),
-                     ('"%DATA%\\cache"', '"%DATA%\\cache-exact"'),
-                     ('"%DATA%\\privateershold.wad"', '"%DATA%\\exact\\privateershold.wad"')):
+def grid_play(play):
+    """play.bat with the old grid dungeon collision instead of exact shape (tools/dungeon_converter/ExactShape.cs): the
+    converter reads DD_GRID_SHAPE, dungeons convert into their own cache, and Privateer's Hold uses its grid map."""
+    for old, new in (('set "HERE=%~dp0"', 'set "HERE=%~dp0"\nset "DD_GRID_SHAPE=1"'),
+                     ('"%DATA%\\cache"', '"%DATA%\\cache-grid"'),
+                     ('"%DATA%\\privateershold.wad"', '"%DATA%\\grid\\privateershold.wad"')):
         if old not in play:
-            raise SystemExit("play-exact.bat: template changed, missing " + old)
+            raise SystemExit("play-grid.bat: template changed, missing " + old)
         play = play.replace(old, new, 1)
-    return play.replace("rem Doomerfall:", "rem Doomerfall with exact-shape dungeon collision (test build).\nrem Doomerfall:", 1)
+    return play.replace("rem Doomerfall:", "rem Doomerfall with the old grid dungeon collision (fallback).\nrem Doomerfall:", 1)
 
 
 def main():
@@ -200,7 +201,8 @@ def main():
     # Dev mode: half of all dungeons start discovered on the travel map (DoomerfallDevTravel.cs).
     dev = play.replace("--dfu-arg -dfflow", "--dfu-arg -dfdevtravel --dfu-arg -dfflow", 1)
     (target / "play-dev.bat").write_text(dev, newline="\r\n")
-    (target / "play-exact.bat").write_text(exact_play(play), newline="\r\n")
+    (target / "play-grid.bat").write_text(grid_play(play), newline="\r\n")
+    (target / "play-exact.bat").unlink(missing_ok=True)  # Gone: play.bat is exact shape now.
     print("installed", target)
 
 

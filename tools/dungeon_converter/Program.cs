@@ -107,7 +107,7 @@ static partial class Program
             else if (args[a] == "--no-walls" || args[a] == "--export-mesh" || args[a] == "--no-ceiling-relief" || args[a] == "--door-dump" || args[a] == "--action-dump" || args[a] == "--runtime-dungeon") { }
             else if (args[a] == "--texture-table") a++; // used by --export-mesh: six archives, comma separated
             else if (args[a] == "--grid-collision") gridCollision = true; // old axis-aligned boundaries and flat planes
-            else if (args[a] == "--exact-shape") exactShape = true; // ExactShape.cs: collision from the models' faces, no grid
+            else if (args[a] == "--exact-shape" || args[a] == "--grid-shape") { } // which collision converter: WantsExactShape
             else if (args[a] == "--exact-debug-at") exactDebugAt = args[++a]; // faces at "x,y;x,y" (XDebugFaces)
             else if (args[a] == "--exact-measure") exactMeasure = args[++a]; // ExactMeasure.cs: score a map against the models
             else if (args[a] == "--exact-parity") exactParity = args[++a]; // ExactParity.cs: point collision parity, test only
@@ -120,7 +120,7 @@ static partial class Program
             else if (args[a] == "--open-actions") openActions = true;            else if (args[a] == "--route-step") routeStep = int.Parse(args[++a]); // diagnostic: models jumping or climbing
             else name = args[a];
         }
-        if (Environment.GetEnvironmentVariable("DD_EXACT_SHAPE") == "1" && exactParity == null) exactShape = true; // play-exact.bat, and tests of exact maps
+        exactShape = WantsExactShape(args) && exactParity == null; // ExactShape.cs: collision from the models' faces, no grid
         if (name == null || outDir == null)
         {
             Console.Error.WriteLine("usage: DungeonConverter \"<dungeon name>\" --out <dir> [--arena2 <dir>] [--cell 16]");
@@ -239,7 +239,7 @@ static partial class Program
             {
                 var loc = maps.GetLocation(r, l);
                 if (!MainStoryIds.Contains(loc.MapTableData.MapId) && !all) continue; // --list-all lists every location with a dungeon
-                Console.WriteLine($"MAIN {loc.MapTableData.MapId} {region.Name}/{region.MapNames[l]} hasDungeon={loc.HasDungeon} blocks={(loc.HasDungeon ? loc.Dungeon.Blocks.Length : 0)}");
+                Console.WriteLine($"MAIN {loc.MapTableData.MapId} {region.Name}/{region.MapNames[l]} hasDungeon={loc.HasDungeon} blocks={(loc.HasDungeon ? loc.Dungeon.Blocks.Length : 0)} entrance={(loc.HasDungeon ? loc.Dungeon.Blocks.FirstOrDefault(b => b.IsStartingBlock).BlockName : "-")}");
             }
         }
         return 0;
@@ -976,7 +976,8 @@ static partial class Program
     static string WritePoints(List<Node> nodes, List<(int a, int b, bool door)> edges, int start)
     {
         var text = new StringBuilder();
-        text.Append($"S {start} {minX + nodes[start].I * cell} {minY + nodes[start].J * cell} {nodes[start].F}\n");
+        var (startX, startY) = StartSpot(nodes[start]);
+        text.Append(FormattableString.Invariant($"S {start} {startX:0.#} {startY:0.#} {nodes[start].F}\n")); // the player start thing's spot and absolute floor (door_objects.zs DFStartPlace)
         for (int b = 0; b < blockRects.Count; b++) text.Append("B ").Append(b).Append(' ').Append(blockRects[b].name).Append('\n');
         foreach (var n in nodes)
             text.Append($"N {n.Id} {minX + n.I * cell} {minY + n.J * cell} {n.F} {n.C} {n.Block} {(n.Door ? 1 : 0)}\n");
@@ -1170,7 +1171,10 @@ static partial class Program
         foreach (var pair in vertices.OrderBy(p => p.Value))
             map.Append($"vertex {{ x = {(pair.Key.Item1 / 8.0).ToString("0.0##", CultureInfo.InvariantCulture)}; y = {(pair.Key.Item2 / 8.0).ToString("0.0##", CultureInfo.InvariantCulture)}; }}\n");
         map.Append(lineText).Append(sideText).Append(sectorText);
-        map.Append($"thing {{ x = {minX + start.I * cell}.0; y = {minX * 0 + minY + start.J * cell}.0; height = {start.F - BaseFloor(start)}.0; angle = 0; type = 1; skill1 = true; skill2 = true; skill3 = true; skill4 = true; skill5 = true; single = true; }}\n");
+        // The start sits in the middle of its cell, not on the node's corner: four sectors meet at a corner, Doom may put
+        // the thing in any of them, and the height is relative to this cell's floor (Scourg Barrow started in a slab).
+        var (startX, startY) = StartSpot(start);
+        map.Append(FormattableString.Invariant($"thing {{ x = {startX:F1}; y = {startY:F1}; height = {start.F - BaseFloor(start)}.0; angle = 0; type = 1; skill1 = true; skill2 = true; skill3 = true; skill4 = true; skill5 = true; single = true; }}\n"));
 
         Prof.Mark("write-map-controls-text");
         AppendEnemies(map);
@@ -1213,6 +1217,8 @@ static partial class Program
         }
         Console.WriteLine($"treasure: {treasure} treasure markers of {treasurePlacements.Count}");
     }
+
+    static (double x, double y) StartSpot(Node n) => (minX + (n.I + 0.5) * cell, minY + (n.J + 0.5) * cell);
 
     static int BaseFloor(Node n)
     {

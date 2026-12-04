@@ -23,6 +23,12 @@ static partial class Program
 {
     static bool exactShape;
 
+    // Exact shape is the default (owner, 2026-12-03). The grid path is the fallback: DD_GRID_SHAPE=1 (play-grid.bat) or
+    // --grid-shape asks for it, as do the flags that only mean something on the grid. --exact-shape overrides the variable.
+    static bool WantsExactShape(string[] args) => args.Contains("--exact-shape")
+        || !(Environment.GetEnvironmentVariable("DD_GRID_SHAPE") == "1" || args.Contains("--grid-shape")
+            || args.Contains("--grid-collision") || args.Contains("--plain-angled") || args.Contains("--debug-chains") || args.Contains("--parity"));
+
     sealed class XFace { public int Plane; public bool Up; public double Ax, Ay, Bx, By, Cx, Cy, MinX, MinY, MaxX, MaxY, MinZ, MaxZ; }
     sealed class XPlane { public double Gx, Gy, H; public bool Flat; public double Z(double x, double y) => Gx * x + Gy * y + H; }
     sealed class XWall { public double X0, Y0, X1, Y1, ZLo, ZHi, Nx, Ny; public uint Model; }

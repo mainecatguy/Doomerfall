@@ -141,7 +141,7 @@ def main():
     parser.add_argument("dungeons", nargs="+")
     parser.add_argument("--out", required=True)
     parser.add_argument("--timeout", type=int, default=600)
-    parser.add_argument("--exact-shape", action="store_true", help="convert with exact-shape collision (ExactShape.cs)")
+    parser.add_argument("--grid-shape", action="store_true", help="convert with the grid fallback instead of exact-shape collision")
     args = parser.parse_args()
     out = os.path.abspath(args.out)
     repo = os.path.normcase(os.path.dirname(os.path.dirname(HERE)))
@@ -153,7 +153,7 @@ def main():
         os.makedirs(folder, exist_ok=True)
         began = time.time()
         convert = subprocess.run(["dotnet", "run", "-c", "Release", "-v", "q", "--no-build", "--project", os.path.join(HERE, "DungeonConverter.csproj"),
-                                  "--", name, "--out", folder, *(["--exact-shape"] if args.exact_shape else [])], capture_output=True, text=True, errors="replace")
+                                  "--", name, "--out", folder, *(["--grid-shape"] if args.grid_shape else [])], capture_output=True, text=True, errors="replace")
         convert_seconds = time.time() - began
         open(os.path.join(folder, "convert.log"), "w").write(convert.stdout + convert.stderr)
         if convert.returncode:

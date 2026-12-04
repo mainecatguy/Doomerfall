@@ -30,7 +30,7 @@ parser.add_argument("--overworld", required=True)
 parser.add_argument("--out", required=True)
 parser.add_argument("--only", nargs="*", default=None)
 parser.add_argument("--exe", default=EXE, help="uzdoom.exe to test with")
-parser.add_argument("--exact-shape", action="store_true", help="convert with exact-shape collision (ExactShape.cs)")
+parser.add_argument("--grid-shape", action="store_true", help="convert with the grid fallback instead of exact-shape collision")
 args = parser.parse_args()
 EXE = args.exe
 failures = 0
@@ -50,7 +50,7 @@ def convert(map_id):
     folder = os.path.join(args.out, map_id)
     os.makedirs(folder, exist_ok=True)
     for extra in ([], ["--export-mesh"]):
-        subprocess.run([args.converter, "#" + map_id, "--out", folder, *extra, *(["--exact-shape"] if args.exact_shape else [])], capture_output=True, check=True)
+        subprocess.run([args.converter, "#" + map_id, "--out", folder, *extra, *(["--grid-shape"] if args.grid_shape else [])], capture_output=True, check=True)
     return folder
 
 

@@ -39,7 +39,7 @@ def main():
             if os.path.exists(os.path.join(par, f)):
                 os.remove(os.path.join(par, f))
         print(f"== {name} ({'grid' if grid else 'exact'})", flush=True)
-        conv = ["dotnet", dll, name, "--out", work] + ([] if grid else ["--exact-shape"])
+        conv = ["dotnet", dll, name, "--out", work] + (["--grid-shape"] if grid else ["--exact-shape"])
         res = subprocess.run(conv, capture_output=True, text=True)
         if res.returncode:
             print("  convert failed\n" + res.stderr[-1500:]); bad += 1; continue

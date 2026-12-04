@@ -73,11 +73,11 @@ def main():
     ap.add_argument("--clear", action="store_true", help="kill every monster on the first arrival, so the second entry is a cleared dungeon's re-entry")
     ap.add_argument("--repeat", type=int, default=1, help="enter each target this many times, each run in its own run-<group>-NN folder")
     ap.add_argument("--hold", type=int, default=0, help="end each run this many tics after the arrival instead of walking back out")
-    ap.add_argument("--exact-shape", action="store_true", help="exact-shape dungeon collision, as play-exact.bat (sets DD_EXACT_SHAPE for the games and the converter)")
+    ap.add_argument("--grid-shape", action="store_true", help="the grid fallback instead of exact-shape dungeon collision, as play-grid.bat (sets DD_GRID_SHAPE for the games and the converter)")
     ap.add_argument("targets", nargs="+")
     args = ap.parse_args()
-    if args.exact_shape:
-        os.environ["DD_EXACT_SHAPE"] = "1"  # inherited by the converter steps, the launcher, UZDoom and its converter
+    args.grid_shape = args.grid_shape or os.environ.get("DD_GRID_SHAPE") == "1"
+    os.environ["DD_GRID_SHAPE"] = "1" if args.grid_shape else "0"  # inherited by the converter steps, the launcher, UZDoom and its converter
     cache = args.out / "cache"
     cache.mkdir(parents=True, exist_ok=True)
     results = []
@@ -144,8 +144,8 @@ def main():
                    "--uzdoom", args.uzdoom, "--dfu", str(args.kit / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
                    "--uzdoom-cwd", str(run), "--log", str(run / "launcher.log")]
         ph_wad = args.data / "privateershold.wad"
-        if args.exact_shape and (args.data / "exact" / "privateershold.wad").exists():
-            ph_wad = args.data / "exact" / "privateershold.wad"  # as play-exact.bat
+        if args.grid_shape:
+            ph_wad = args.data / "grid" / "privateershold.wad"  # as play-grid.bat
         for mod in (args.data / "ddruntime.pk3", args.kit / "data" / "overworld.pk3", ph_wad, args.data / "privateershold_mesh.pk3",
                     args.data / "privateershold_doors.pk3", run / "harness.pk3", *args.mod):
             command += ["--mod", str(mod)]
