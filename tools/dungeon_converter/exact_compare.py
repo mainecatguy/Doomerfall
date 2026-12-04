@@ -31,7 +31,7 @@ def main():
         prof = os.path.join(out, "grid", slug + ".profile.txt")
         if os.path.exists(prof):
             os.remove(prof)
-        took, res = run(["dotnet", dll, name, "--out", os.path.join(out, "grid")], dict(os.environ, DD_PROFILE=prof))
+        took, res = run(["dotnet", dll, name, "--out", os.path.join(out, "grid"), "--grid-shape"], dict(os.environ, DD_PROFILE=prof))
         print(f"  grid: exit {res.returncode}, wall {took:.2f} s")
         for line in res.stdout.splitlines():
             if KEEP.match(line):

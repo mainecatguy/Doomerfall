@@ -32,7 +32,7 @@ def main():
             prof = os.path.join(out, "grid", slug + ".timing.txt")
             if os.path.exists(prof):
                 os.remove(prof)
-            subprocess.run(["dotnet", dll, name, "--out", os.path.join(out, "grid")], capture_output=True,
+            subprocess.run(["dotnet", dll, name, "--out", os.path.join(out, "grid"), "--grid-shape"], capture_output=True,
                            env=dict(os.environ, DD_PROFILE=prof))
             st = {}
             for ln in open(prof):

@@ -1,7 +1,7 @@
 """Exports mesh/door/action packages for each dungeon id and smoke-loads it (see smoke_load.py).
 
-Usage: python smoke_all.py <out dir> <seconds> [--exact-shape] [--exe uzdoom.exe] "#id" ...
---exact-shape also converts each map first, with exact-shape collision (ExactShape.cs), and loads that map.
+Usage: python smoke_all.py <out dir> <seconds> [--grid-shape] [--exe uzdoom.exe] "#id" ...
+Each map is converted first (the converter's default, exact shape; --grid-shape or DD_GRID_SHAPE=1 for the grid), then loaded.
 """
 import os
 import subprocess
@@ -10,21 +10,20 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 out, seconds = sys.argv[1], sys.argv[2]
 names = sys.argv[3:]
-exact = "--exact-shape" in names
+shape = ["--grid-shape"] if "--grid-shape" in names else []
 exe = []
 if "--exe" in names:
     exe = ["--exe", names[names.index("--exe") + 1]]
     del names[names.index("--exe"):names.index("--exe") + 2]
-names = [n for n in names if n != "--exact-shape"]
+names = [n for n in names if n not in ("--exact-shape", "--grid-shape")]
 for name in names:
     slug = "".join(c for c in name if c.isalnum()).lower()
     folder = os.path.join(out, slug)
-    if exact:
-        r = subprocess.run(["dotnet", "run", "-c", "Release", "-v", "q", "--no-build", "--project", os.path.join(HERE, "DungeonConverter.csproj"),
-                            "--", name, "--out", folder, "--exact-shape"], capture_output=True, text=True, errors="replace")
-        if r.returncode:
-            print(f"== {name}: exact convert exit {r.returncode}; {(r.stdout + r.stderr).strip()[-200:]}")
-            continue
+    r = subprocess.run(["dotnet", "run", "-c", "Release", "-v", "q", "--no-build", "--project", os.path.join(HERE, "DungeonConverter.csproj"),
+                        "--", name, "--out", folder, *shape], capture_output=True, text=True, errors="replace")
+    if r.returncode:
+        print(f"== {name}: convert exit {r.returncode}; {(r.stdout + r.stderr).strip()[-200:]}")
+        continue
     r = subprocess.run(["dotnet", "run", "-c", "Release", "-v", "q", "--no-build", "--project", os.path.join(HERE, "DungeonConverter.csproj"),
                         "--", name, "--out", folder, "--export-mesh"], capture_output=True, text=True, errors="replace")
     tail = [l for l in (r.stdout + r.stderr).splitlines() if l.startswith(("doors:", "actions:", "mesh:")) or "xception" in l]

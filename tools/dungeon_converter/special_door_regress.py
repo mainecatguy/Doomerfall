@@ -20,7 +20,10 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--converter", required=True)
 parser.add_argument("--overworld", required=True)
 parser.add_argument("--out", required=True)
+parser.add_argument("--exe", help="uzdoom.exe to test with")
+parser.add_argument("--grid-shape", action="store_true", help="convert with the grid fallback instead of exact-shape collision")
 args = parser.parse_args()
+EXE = args.exe or EXE
 census = subprocess.run([args.converter, "--list-door-actions"], capture_output=True, text=True, errors="replace").stdout
 ids = {name: re.search(rf"DUNGEON (\d+) \S*/?{re.escape(name)} main=True", census.replace(" Area/", "/")) for name in DUNGEONS}
 failures = 0
@@ -30,7 +33,7 @@ def run(name, map_id):
     folder = os.path.join(args.out, map_id)
     os.makedirs(folder, exist_ok=True)
     for extra in ([], ["--export-mesh"]):
-        subprocess.run([args.converter, "#" + map_id, "--out", folder, *extra], capture_output=True, check=True)
+        subprocess.run([args.converter, "#" + map_id, "--out", folder, *extra, *(["--grid-shape"] if args.grid_shape else [])], capture_output=True, check=True)
     out, ini = os.path.join(folder, "check.out"), os.path.join(folder, "check.ini")
     with open(ini, "w") as f:
         f.write("[GlobalSettings]\nqueryiwad=false\nvid_fullscreen=false\nwin_maximized=false\n")

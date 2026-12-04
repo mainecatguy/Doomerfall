@@ -72,10 +72,9 @@ static partial class Program
             File.AppendAllText(Path.Combine(work, "steps.log"), output); // the engine writes this process's own output to convert.log
             return p.ExitCode;
         }
-        // Exact-shape collision (ExactShape.cs) when the launch asks for it: play-exact.bat sets DD_EXACT_SHAPE=1, which
-        // reaches here through the launcher and the engine, and gives it its own town cache so grid maps are not reused.
-        bool exact = args.Contains("--exact-shape") || Environment.GetEnvironmentVariable("DD_EXACT_SHAPE") == "1";
-        int mapCode = exact ? Step("--runtime-dungeon", "--exact-shape") : Step("--runtime-dungeon"); // writes no water probes or stats report
+        // Exact-shape collision unless the launch asks for the grid: play-grid.bat sets DD_GRID_SHAPE=1, which reaches here
+        // through the launcher and the engine, and gives it its own town cache so exact maps are not reused.
+        int mapCode = Step("--runtime-dungeon", WantsExactShape(args) ? "--exact-shape" : "--grid-shape"); // writes no water probes or stats report
         Prof.Mark("rt-step-map");
         if (mapCode != 0) { Console.Error.WriteLine($"map conversion failed ({mapCode}), see {work}\\convert.log"); return 1; }
         int meshCode = Step("--export-mesh", "--runtime-dungeon", "--catalog-names");

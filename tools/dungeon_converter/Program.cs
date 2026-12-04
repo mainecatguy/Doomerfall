@@ -107,7 +107,7 @@ static partial class Program
             else if (args[a] == "--no-walls" || args[a] == "--export-mesh" || args[a] == "--no-ceiling-relief" || args[a] == "--door-dump" || args[a] == "--action-dump" || args[a] == "--runtime-dungeon") { }
             else if (args[a] == "--texture-table") a++; // used by --export-mesh: six archives, comma separated
             else if (args[a] == "--grid-collision") gridCollision = true; // old axis-aligned boundaries and flat planes
-            else if (args[a] == "--exact-shape") exactShape = true; // ExactShape.cs: collision from the models' faces, no grid
+            else if (args[a] == "--exact-shape" || args[a] == "--grid-shape") { } // which collision converter: WantsExactShape
             else if (args[a] == "--exact-debug-at") exactDebugAt = args[++a]; // faces at "x,y;x,y" (XDebugFaces)
             else if (args[a] == "--exact-measure") exactMeasure = args[++a]; // ExactMeasure.cs: score a map against the models
             else if (args[a] == "--exact-parity") exactParity = args[++a]; // ExactParity.cs: point collision parity, test only
@@ -120,7 +120,7 @@ static partial class Program
             else if (args[a] == "--open-actions") openActions = true;            else if (args[a] == "--route-step") routeStep = int.Parse(args[++a]); // diagnostic: models jumping or climbing
             else name = args[a];
         }
-        if (Environment.GetEnvironmentVariable("DD_EXACT_SHAPE") == "1" && exactParity == null) exactShape = true; // play-exact.bat, and tests of exact maps
+        exactShape = WantsExactShape(args) && exactParity == null; // ExactShape.cs: collision from the models' faces, no grid
         if (name == null || outDir == null)
         {
             Console.Error.WriteLine("usage: DungeonConverter \"<dungeon name>\" --out <dir> [--arena2 <dir>] [--cell 16]");

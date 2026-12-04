@@ -54,7 +54,7 @@ def main():
                 base += ["--exact-shape"]; env["DD_KEEP_INTERIOR_WAD"] = work
             base += ["--exact-parity", par, "--parity-pitch", pitch]
         else:
-            conv = ["dotnet", dll, name, "--out", work] + ([] if grid else ["--exact-shape"])
+            conv = ["dotnet", dll, name, "--out", work] + (["--grid-shape"] if grid else ["--exact-shape"])
             res = subprocess.run(conv, capture_output=True, text=True)
             if res.returncode:
                 print("  convert failed\n" + res.stderr[-1500:]); bad += 1; continue
