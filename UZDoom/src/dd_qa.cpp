@@ -69,6 +69,7 @@ int qaPress;	// Buttons pressed for one built command (use).
 // Fight: every hit the player's attacks deal, counted under the gun that was up, and the attack job (lock on, fire).
 struct GunTally { int hits = 0, damage = 0, kills = 0, minHit = 0, maxHit = 0; FString mods; };
 std::map<std::string, GunTally> tally;
+bool setupKill;	// The kill command's damage is running.
 
 struct AttackJob
 {
@@ -347,7 +348,7 @@ void TickAttack(FLevelLocals *Level, AActor *pmo)
 // From P_DamageMobj, after the damage is dealt: counts the player's hits by the gun that was up.
 void DD_QaDamaged(AActor *target, AActor *inflictor, AActor *source, int damage, FName mod)
 {
-	if (qaDir.IsEmpty() || damage <= 0 || !source || !source->player || source->player->mo != source || target == source) return;
+	if (qaDir.IsEmpty() || setupKill || damage <= 0 || !source || !source->player || source->player->mo != source || target == source) return;
 	GunTally &t = tally[GunName(source->player)];
 	const bool killed = target->health <= 0;
 	t.minHit = t.hits ? std::min(t.minHit, damage) : damage;
@@ -493,7 +494,9 @@ void Run(FLevelLocals *Level, const std::string &line)
 		AActor *mo = FindRef(Level, ref);
 		if (!mo || mo->health <= 0) { Reply(id, "\"ok\":false,\"error\":\"no living actor with that ref or Daggerfall id\""); return; }
 		const int before = mo->health;
+		setupKill = true;	// Not a gun's hit: the tally leaves it out.
 		const int taken = P_DamageMobj(mo, pmo, pmo, 100000, NAME_None);
+		setupKill = false;
 		Reply(id, FStringf("\"ok\":true,\"setup\":true,\"class\":%s,\"taken\":%d,\"health\":[%d,%d],\"dead\":%d", Quote(mo->GetClass()->TypeName.GetChars()).GetChars(),
 			taken, before, mo->health, mo->health <= 0).GetChars());
 	}

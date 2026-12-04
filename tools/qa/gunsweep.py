@@ -36,11 +36,13 @@ def arg(name, default=None):
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
 
 
-def start():
+def start(enchant=False):
+    """enchant: Daggerfall's -dfgunenchanttest enchants the gun it handed over. Only for that one gun's session: qa's equip
+    skips Daggerfall's gun handover, so the enchantment would stay on every gun equipped after it."""
     os.environ["DDQA_SECONDS"] = os.environ.get("DDQA_SECONDS", "3000")
     (qa.SESSION / "run" / "gunenchant.log").unlink(missing_ok=True)  # An old run's ENCHANTED line must not count.
-    if "--no-enchant" not in sys.argv:
-        os.environ["DDQA_DFU_ARGS"] = f"-dfgunenchanttest {qa.SESSION / 'run' / 'gunenchant.log'}"
+    os.environ["DDQA_DFU_ARGS"] = f"-dfgunenchanttest {qa.SESSION / 'run' / 'gunenchant.log'}" if enchant else ""
+    qa.DFU_EXTRA = os.environ["DDQA_DFU_ARGS"].split()
     out = subprocess.run([sys.executable, str(HERE / "qa.py"), "start", "--dungeon"], capture_output=True, text=True, timeout=240).stdout
     last = out.strip().splitlines()[-1] if out.strip() else "{}"
     try:
@@ -89,8 +91,10 @@ def test_gun(gun, target, per, label=None, equip=True):
     t = spawn_target(target)
     if not t:
         return {**row, "result": "no_target"}
+    qa.command(["damage", "reset"])
     r = qa.fight(t["ref"], per)
     row.update({k: r.get(k) for k in ("result", "dmg", "hits", "max_hit", "target_hp", "other_dmg", "kills", "fire_tics", "ammo_used", "tics", "error")})
+    row["types"] = qa.command(["damage", "reset"]).get("guns", {}).get(row["up"] or "", {}).get("types", "")
     if r.get("result") != "killed":
         qa.command(["kill", t["ref"]])
     if equip:
@@ -114,6 +118,12 @@ def judge(row):
             out.append(f"dealt no damage in {row.get('tics')} tics ({row.get('fire_tics')} tics on the trigger, result {res})")
         if (row.get("fire_tics") or 0) > 35 and not row.get("ammo_used") and row["gun"].split(" ")[0] not in MELEE and not row.get("dmg"):
             out.append("used no ammo while firing (did it fire at all?)")
+        # Explosions deal Fire on their own (rockets: "Fire" only), so Fire counts as magic only beside another type,
+        # as an enchantment adds it to a bullet gun ("Bullet Fire Ice").
+        types = (row.get("types") or "").split()
+        magic = [t for t in types if t in ("Ice", "Electric", "Poison", "Magic", "Frost", "Shock") or (t == "Fire" and len(types) > 1)]
+        if magic and "enchanted" not in row["gun"]:
+            out.append(f"magic damage ({' '.join(magic)}) from a gun with no enchantment")
         if res == "gun_changed":
             out.append("the game switched away from the gun during the fight (ammo ran out or the gun was taken)")
     return out
@@ -124,6 +134,25 @@ def main():
     per = float(arg("--per", "6"))
     t0 = time.time()
     rows, findings, restarts = [], [], 0
+    if "--no-enchant" not in sys.argv:
+        s = start(enchant=True)
+        if not s.get("ok"):
+            sys.exit(f"session did not start: {s}")
+        first = qa.command(["pos"]).get("gun")
+        log = qa.SESSION / "run" / "gunenchant.log"
+        end = time.time() + 30
+        while time.time() < end and not (log.exists() and "ENCHANTED" in log.read_text(errors="replace")):
+            time.sleep(1)
+        enchanted = log.exists() and "ENCHANTED" in log.read_text(errors="replace")
+        label = f"{first} (enchanted by Daggerfall)"
+        row = test_gun(first, target, per, label=label, equip=False) if enchanted else {"gun": label, "result": "not_enchanted"}
+        bad = judge(row) if enchanted else ["Daggerfall's -dfgunenchanttest did not enchant the gun in 30 s"]
+        if enchanted and "Fire" not in (row.get("types") or ""):
+            bad.append(f"no Fire damage from the Wizard's Fire enchantment (damage types seen: {row.get('types') or 'none'})")
+        bad += [f"log: {e}" for e in qa.errors()[:20]] + ([f"crash: {qa.fatal()}"] if qa.fatal() else [])
+        rows.append(row)
+        print(json.dumps(row), flush=True)
+        findings += [{"gun": label, "what": b, "repro": "python tools/qa/gunsweep.py --guns NONE"} for b in bad]
     s = start()
     if not s.get("ok"):
         sys.exit(f"session did not start: {s}")
@@ -134,25 +163,7 @@ def main():
         loaded = set(qa.command(["guns", "*", "2000"]).get("guns", []))
         drla = sorted(g for g in loaded if g.startswith("RL"))
         guns = [g for g in STOCK if g in loaded] + ([g for g in QUICK_DRLA if g in loaded] if "--quick" in sys.argv else drla)
-    first = qa.command(["pos"]).get("gun")
-    print(json.dumps({"guns": len(guns), "held_at_start": held, "up_at_start": first}), flush=True)
-
-    if "--no-enchant" not in sys.argv:
-        log = qa.SESSION / "run" / "gunenchant.log"
-        end = time.time() + 30
-        while time.time() < end and not (log.exists() and "ENCHANTED" in log.read_text(errors="replace")):
-            time.sleep(1)
-        enchanted = log.exists() and "ENCHANTED" in log.read_text(errors="replace")
-        row = test_gun(first, target, per, label=f"{first} (enchanted by Daggerfall)", equip=False) if enchanted else \
-            {"gun": f"{first} (enchanted by Daggerfall)", "result": "not_enchanted"}
-        types = qa.command(["damage"]).get("guns", {}).get(first, {}).get("types", "")
-        row["types"] = types
-        bad = judge(row) if enchanted else ["Daggerfall's -dfgunenchanttest did not enchant the gun in 30 s"]
-        if enchanted and "Fire" not in types:
-            bad.append(f"no Fire damage from the Wizard's Fire enchantment (damage types seen: {types or 'none'})")
-        rows.append(row)
-        findings += [{"gun": row["gun"], "what": b, "repro": "python tools/qa/gunsweep.py --guns NONE"} for b in bad]
-        qa.command(["damage", "reset"])
+    print(json.dumps({"guns": len(guns), "held_at_start": held, "up_at_start": qa.command(["pos"]).get("gun")}), flush=True)
 
     for gun in guns:
         if gun == "NONE":
@@ -177,14 +188,13 @@ def main():
                 findings.append({"gun": gun, "what": "the session would not restart", "repro": ""})
                 break
 
-    totals = qa.command(["damage"]).get("guns", {})
     errs = qa.errors()
     findings += [{"gun": "-", "what": f"log: {e}", "repro": "see the session's run folder logs"} for e in errs[:40]]
     qa.quit_session()
     minutes = round((time.time() - t0) / 60, 1)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     out = qa.QA / f"gunsweep-{stamp}"
-    out.with_suffix(".json").write_text(json.dumps({"minutes": minutes, "rows": rows, "totals": totals, "findings": findings, "errors": errs}, indent=1))
+    out.with_suffix(".json").write_text(json.dumps({"minutes": minutes, "rows": rows, "findings": findings, "errors": errs}, indent=1))
     md = [f"# Gun sweep {stamp}", "", f"{len(rows)} guns, {minutes} min, target {target}, {per} s each, {restarts} restarts. Play folder {qa.PLAY}.", "",
           "## Findings", ""] + ([f"- **{f['gun']}**: {f['what']}. Reproduce: `{f['repro']}`" for f in findings] or ["None."]) + \
          ["", "## Every gun", "", "| gun | result | dmg | hits | max hit | other dmg | ammo used | tics |", "|---|---|---|---|---|---|---|---|"] + \

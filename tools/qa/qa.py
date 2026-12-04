@@ -171,6 +171,9 @@ def start(dungeon, solo=None):
     run = SESSION / "run"
     (run / "saves").mkdir(parents=True, exist_ok=True)
     QA.mkdir(exist_ok=True)
+    if session_pids():  # This session folder's previous run, by its own pids: never by program name.
+        quit_session(quiet=True)
+        time.sleep(2)
     for old in QA.iterdir():  # Empty the folder rather than remove it: a shell may be sitting in it.
         shutil.rmtree(old) if old.is_dir() else old.unlink()
     INBOX.write_text("")
@@ -225,6 +228,7 @@ def start(dungeon, solo=None):
                 break
         out["inside"] = inside
         out["ok"] = inside is not None
+    (QA / "errors_at_start").write_text(str(len(errors(True))))
     say(out)
 
 
@@ -335,14 +339,16 @@ PROBLEM = re.compile(r"VM execution aborted|Execution could not continue|DIED WI
                      r"Unknown (class|actor|state)|has no frames|Attempt to|out of bounds|access violation|exception", re.I)
 
 
-def errors():
-    """Problem lines in Doom's console log since the session started (crashes, VM aborts, script errors)."""
+def errors(everything=False):
+    """Problem lines in Doom's logs (crashes, VM aborts, script errors) that came after start reached the level: the mods'
+    load-time warnings (DRLA's DRPG... classes) are the same every launch and are left out unless everything is set."""
     out = []
     for name in CONSOLE_LOGS + ("uz.log",):
         log = SESSION / "run" / name
         if log.exists():
             out += [f"{name}: {l.strip()[:200]}" for l in log.read_text(errors="replace").splitlines() if PROBLEM.search(l)]
-    return out
+    base = QA / "errors_at_start"
+    return out if everything or not base.exists() else out[int(base.read_text()):]
 
 
 def targets(n=5, radius=3000):
@@ -389,11 +395,26 @@ def summary():
     say({"ok": True, "setup": setup, "flights": flights, "file": str(QA / "summary.txt")})
 
 
-def quit_session():
-    pid = (QA / "pid").read_text() if (QA / "pid").exists() else ""
-    if pid:
+def session_pids():
+    """This session's processes, by pid only: the one qa.py started, and the games this session's launcher log names."""
+    pids = [(QA / "pid").read_text().strip()] if (QA / "pid").exists() else []
+    log = SESSION / "run" / "launcher.log"
+    if log.exists():
+        for pid in re.findall(r"started (?:UZDoom|Daggerfall Unity) pid (\d+)", log.read_text(errors="replace")):
+            # Only while that pid is still a program inside this session folder: a reused pid could be the owner's game.
+            path = subprocess.run(["powershell", "-NoProfile", "-Command", f"(Get-Process -Id {pid} -ErrorAction SilentlyContinue).Path"],
+                                  capture_output=True, text=True).stdout.strip()
+            if path and Path(path).resolve().is_relative_to(SESSION.resolve()):
+                pids.append(pid)
+    return [p for p in pids if p]
+
+
+def quit_session(quiet=False):
+    pids = session_pids()
+    for pid in pids:  # quiet_run's timeout has been seen to leave the games running, so end them by their own pids too.
         subprocess.call(["taskkill", "/F", "/T", "/PID", pid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    say({"ok": True, "quit": pid})
+    if not quiet:
+        say({"ok": True, "quit": pids})
 
 
 def main():
@@ -404,6 +425,9 @@ def main():
     if verb == "assemble":
         assemble()
     elif verb == "start":
+        global SESSION_SECONDS
+        if "--seconds" in args:  # quiet_run's hard limit on this session (default DDQA_SECONDS or 240).
+            SESSION_SECONDS = int(args[args.index("--seconds") + 1])
         start("--dungeon" in args, args[args.index("--solo") + 1:] if "--solo" in args else None)
     elif verb == "wait":
         wait(args[1], float(args[2]) if len(args) > 2 else 30)
