@@ -106,9 +106,7 @@ class DFDoor : Actor
 		rowY = leafAlongY ? centerX : centerY;
 		linkRadius = (leafAlongY ? x1 - x0 : y1 - y0) / 2;
 		double span = length - 2 * linkRadius;
-		// A diagonal door's links are smaller squares (LinkSize), so twice as many keep the row's edge close to the leaf's.
-		bool diagonal = abs(cos(closedAngle) * sin(closedAngle)) > 0.01;
-		int count = int(ceil(span / ((diagonal ? 1 : 2) * linkRadius))) + 1;
+		int count = LinkCount(x0, x1, y0, y1);
 		linkX.Clear();
 		links.Clear();
 		for (int i = 0; i < count; i++)
@@ -121,10 +119,21 @@ class DFDoor : Actor
 		}
 	}
 
-	// A save made before leaves along Y were handled holds the wide square links: build them again where the leaf is.
+	// Links one leaf thickness apart along the leaf. Links shrink away from the axes (LinkSize), and neighbours stay
+	// overlapping at every swing angle only up to about 1.66 x the half thickness apart (worst near 22.5 degrees); one
+	// half thickness apart also keeps the notches between them at most half the leaf deep.
+	static int LinkCount(double x0, double x1, double y0, double y1)
+	{
+		bool alongY = y1 - y0 > x1 - x0;
+		double half = (alongY ? x1 - x0 : y1 - y0) / 2, length = alongY ? y1 - y0 : x1 - x0;
+		return int(ceil((length - 2 * half) / half)) + 1;
+	}
+
+	// A save from an older script holds links laid out the old way (wide squares across a leaf along Y, or the older,
+	// sparser row): build them again where the leaf is.
 	void Relink(double x0, double x1, double y0, double y1)
 	{
-		if (leafAlongY == (y1 - y0 > x1 - x0)) return;
+		if (leafAlongY == (y1 - y0 > x1 - x0) && links.Size() == LinkCount(x0, x1, y0, y1)) return;
 		foreach (link : links) if (link) link.Destroy();
 		MakeLinks(x0, x1, y0, y1);
 		passable = false;
@@ -317,7 +326,10 @@ class DFDoor : Actor
 class DFDoorHandler : EventHandler
 {
 	Array<DFDoor> doors;
-	bool linksChecked;	// false only in a save or snapshot made before Relink existed, and until the map's first spawn
+	// The link layout this map's doors were built or checked with. Older saves and snapshots hold a smaller number (0
+	// before this field existed), so their doors are checked by Relink once on the first tick.
+	const LINK_LAYOUT = 2;
+	int linkLayout;
 
 	// True while Daggerfall is attached (dd_bridge.cpp sets dd_bridge_session). Without it nobody can answer a locked
 	// door, so locks do not hold.
@@ -421,8 +433,8 @@ class DFDoorHandler : EventHandler
 	// The engine does not call WorldLoaded on a map handler restored from a save, so the first tick does it.
 	override void WorldTick()
 	{
-		if (linksChecked) return;
-		linksChecked = true;
+		if (linkLayout == LINK_LAYOUT) return;
+		linkLayout = LINK_LAYOUT;
 		if (DFDungeonData.OnDungeonMap()) Relink();
 	}
 
@@ -451,7 +463,7 @@ class DFDoorHandler : EventHandler
 	override void WorldLoaded(WorldEvent e)
 	{
 		if (e.IsSaveGame || e.IsReopen || !DFDungeonData.OnDungeonMap()) return;
-		linksChecked = true;	// doors spawned below are laid out by Setup
+		linkLayout = LINK_LAYOUT;	// doors spawned below are laid out by Setup
 		String body = DFDungeonData.Read("DFDOORS");
 		if (!body.Length()) return;
 		Array<String> lines;

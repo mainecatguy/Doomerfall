@@ -15,6 +15,16 @@ class DFActionSaveCheck : StaticEventHandler
 		return null;
 	}
 
+	// Door links on the map: a save from an older door script must come back with the current layout (DFDoorHandler.Relink).
+	static void PrintDoorLinks()
+	{
+		int doors = 0, links = 0;
+		let it = ThinkerIterator.Create("DFDoor");
+		DFDoor d;
+		while (d = DFDoor(it.Next())) { doors++; links += d.links.Size(); }
+		Console.Printf("ASDOORLINKS doors %d links %d", doors, links);
+	}
+
 	override void WorldLoaded(WorldEvent e)
 	{
 		if (e.IsSaveGame) { loaded = true; reported = false; startTic = level.time; }
@@ -33,6 +43,7 @@ class DFActionSaveCheck : StaticEventHandler
 			if (level.time == 20 + 2 + int(max(1 / first.rate, 1 / second.rate)))
 			{
 				Console.Printf("ASBEFORE first phase %d fraction %.2f second phase %d fraction %.2f", first.phase, first.fraction, second.phase, second.fraction);
+				PrintDoorLinks();
 				LevelLocals.MakeAutoSave();
 			}
 			return;
@@ -51,6 +62,7 @@ class DFActionSaveCheck : StaticEventHandler
 			foreach (a : sys.actions) if (a.door && a.door.listener != a) linked = false;
 			bool kept = first.phase == DFAction.AT_END && second.phase == DFAction.AT_END && first.fraction == 1 && second.fraction == 1;
 			Console.Printf("ASLOADED records %d kept %d cell drift %.2f links %d", sys.actions.Size(), kept, drift, linked);
+			PrintDoorLinks();
 			if (!kept || drift > 0.01 || !linked) { finished = true; Console.Printf("ASFAILED state not preserved"); return; }
 			second.Receive(p, DFAction.FROM_ACTION);
 			reversing = true;

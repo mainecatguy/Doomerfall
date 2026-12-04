@@ -35,7 +35,7 @@ class DFDoorRow
 {
 	DFDoor door;
 	double cx, cy, nx, ny;
-	String lanes;
+	String lanes, holes, gapless;
 	String use[2], closedBlock[2], walk[2], traceClosed[2], ballClosed[2], ballOpen[2];
 	bool openRoom[2];
 	String openBlock, traceOpen, swing, block, hold, sightClosed, sightOpen, wide, monster;
@@ -174,6 +174,49 @@ class DFDoorCheck : EventHandler
 		return data.HitType == TRACE_HitActor && data.HitActor is "DFDoorBlocker";
 	}
 
+	// The leaf row must have no gap at any swing angle, shut, moving or open. At each angle from 0 to 90 in 7.5-degree
+	// steps, every 0.25 units along the leaf's middle line between its end links: the point must lie inside a link (a
+	// zero-width trace across the leaf there then hits it), and a real line trace across the leaf at 30 units up must
+	// hit a link where it hits anything at all (wall and floor hits are skipped: the leaf may stand in a wall).
+	// Returns "<points outside every link>/<traces through the leaf>/<traces>".
+	String SwingHoles(DFDoorRow r)
+	{
+		let d = r.door;
+		double keep = d.swung;
+		let eye = Actor.Spawn("MapSpot", (d.pivotX, d.pivotY, d.bottom), NO_REPLACE);
+		int outside = 0, through = 0, traces = 0;
+		for (double a = 0; a <= 90; a += 7.5)
+		{
+			d.swung = a;
+			d.Place(false);
+			double angle = d.closedAngle + a * d.swingDir;
+			int last = d.links.Size() - 1;
+			vector2 p0 = d.LinkAt(0, angle), p1 = d.LinkAt(last, angle);
+			vector2 along = p1 - p0;
+			double len = along.Length();
+			if (len <= 0) continue;
+			vector2 dir = along / len, across = (-dir.y, dir.x);
+			for (double t = 0; t <= len; t += 0.25)
+			{
+				vector2 at = p0 + dir * t;
+				bool inside = false;
+				foreach (l : d.links)
+					if (abs(l.pos.x - at.x) <= l.radius && abs(l.pos.y - at.y) <= l.radius) { inside = true; break; }
+				if (!inside) outside++;
+				vector2 from = at + across * 8;
+				eye.SetOrigin((from.x, from.y, d.bottom), false);
+				FLineTraceData data;
+				eye.LineTrace(atan2(-across.y, -across.x), 16, 0, 0, 30, 0, 0, data);
+				if (data.HitType == TRACE_HitActor && data.HitActor is "DFDoorBlocker") traces++;
+				else if (data.HitType == TRACE_HitNone) { traces++; through++; }
+			}
+		}
+		eye.Destroy();
+		d.swung = keep;
+		d.Place(false);
+		return String.Format("%d/%d/%d", outside, through, traces);
+	}
+
 	void ClosedChecks(PlayerPawn p)
 	{
 		foreach (r : rows)
@@ -258,6 +301,8 @@ class DFDoorCheck : EventHandler
 			}
 			// Diagnostic, not scored: the lanes (1-unit steps across the doorway, 0 its middle) where the real player walks
 			// through the open doorway past the solid leaf from either side.
+			r.holes = SwingHoles(r);
+			r.gapless = r.holes.Left(2) == "0/" && r.holes.IndexOf("/0/") >= 0 ? "1" : "0";
 			r.lanes = "";
 			for (int lane = -12; lane <= 15; lane++)
 				for (int s = 0; s < 2; s++)
@@ -521,9 +566,9 @@ class DFDoorCheck : EventHandler
 		int pass = 0;
 		foreach (r : rows)
 		{
-			Console.Printf("DT door=%d use=%s%s closed=%s%s walk=%s%s trace=%s%s ball=%s%s swing=%s openblock=%s traceopen=%s ballopen=%s%s solid=%s block=%s hold=%s sightclosed=%s sightopen=%s floors=%d/%d monster=%s wide=%s lanes=%s",
+			Console.Printf("DT door=%d use=%s%s closed=%s%s walk=%s%s trace=%s%s ball=%s%s swing=%s openblock=%s traceopen=%s ballopen=%s%s solid=%s block=%s hold=%s sightclosed=%s sightopen=%s floors=%d/%d monster=%s wide=%s lanes=%s gapless=%s holes=%s",
 				rows.Find(r), r.use[0], r.use[1], r.closedBlock[0], r.closedBlock[1], r.walk[0], r.walk[1], r.traceClosed[0], r.traceClosed[1],
-				r.ballClosed[0], r.ballClosed[1], r.swing, r.openBlock, r.traceOpen, r.ballOpen[0], r.ballOpen[1], r.solidStates, r.block, r.hold, r.sightClosed, r.sightOpen, r.floorCases - r.floorFails, r.floorCases, r.monster, r.wide, r.lanes);
+				r.ballClosed[0], r.ballClosed[1], r.swing, r.openBlock, r.traceOpen, r.ballOpen[0], r.ballOpen[1], r.solidStates, r.block, r.hold, r.sightClosed, r.sightOpen, r.floorCases - r.floorFails, r.floorCases, r.monster, r.wide, r.lanes, r.gapless, r.holes);
 		}
 		Console.Printf("DTPLAYERSTALL %s", playerResult);
 		Console.Printf("DTMONSTER radius=%.3f move=%.3f", monsterRadius, monsterMove);
