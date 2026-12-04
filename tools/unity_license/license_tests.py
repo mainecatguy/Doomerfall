@@ -159,6 +159,12 @@ def main():
         elif case.startswith("plain"):  # one editor run with the preflight, touching nothing first
             editor(args, args.out, case)
             state("end")
+        elif case == "openhub":  # a Start-menu style Hub launch, touching nothing first
+            subprocess.run(["explorer.exe", rf"shell:AppsFolder\{u.HUB_FAMILY}!{u.HUB_APP_ID}"])
+            time.sleep(12)
+            rows = state("after a Start-menu style Hub launch")
+            hubs = {p["ProcessId"] for p in rows if u.is_hub(p)}
+            print(f"  visible Hub windows on the user's desktop: {visible_windows(hubs)}", flush=True)
         elif case.startswith("hubopen"):  # hubopen-without / hubopen-with: does the user's Hub launch show a window?
             clear_channel(allowed)
             editor(args, args.out, case, preflight=case.endswith("-with"))

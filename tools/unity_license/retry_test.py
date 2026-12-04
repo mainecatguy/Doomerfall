@@ -5,7 +5,10 @@
   2d     - the old helper still holds the channel and an editor outside the lanes uses it: the preflight must stop
            nothing, must not launch, and must exit nonzero (goal step 2d). In-process, with faked process rows.
 
-python tools/unity_license/retry_test.py --quiet-run <quiet_run.py> --out <dir> [retry] [2d]
+  hubs   - the hidden-Hub cleanup after an editor run stops only a Hub proven to be this run's (new since the launch
+           and on this run's private desktop), never an unrelated --silent Hub with matching or prefix arguments.
+
+python tools/unity_license/retry_test.py --quiet-run <quiet_run.py> --out <dir> [retry] [2d] [hubs]
 The retry runs use the real preflight, so they touch the real license channel exactly as an editor launch would.
 """
 import argparse
@@ -136,13 +139,62 @@ def test_2d():
     check("2d control: started Hub's helper, not Hub", state["started"] and not launched, f"{state} {launched}")
 
 
+def test_hubs():
+    """The hidden-Hub cleanup stops a Hub only with proof that this run's editor started it (new since the launch
+    snapshot, and on this run's own private desktop). A --silent Hub that merely carries the same arguments, which
+    AGENTS.md's relative build command gives every lane and the owner, is left alone."""
+    print("hubs: the post-editor Hub cleanup stops only a Hub proven to be this run's", flush=True)
+    hub = r"C:\Program Files\WindowsApps\UnityTechnologies.UnityHub_4.0.2.65535_x64__2vrhnee42bhxm\app\Unity Hub.exe"
+    editor = r"C:\Program Files\Unity\Hub\Editor\2019.4.41f2\Editor\Unity.exe"
+    relative = [editor, "-projectPath", "daggerfall-unity-master", "-logFile",
+                "daggerfall-unity-master/Logs/cli-build.log"]
+
+    def hub_row(pid, args, created=7):
+        return {"ProcessId": pid, "ParentProcessId": 900100, "Name": "Unity Hub.exe", "ExecutablePath": hub,
+                "Created": created, "CommandLine": f'"{hub}" "--" "--silent" "--" ' + " ".join(f'"{a}"' for a in args)}
+
+    cases = [
+        # (name, rows, before, command, our desktop, pids proven on our desktop, expected stopped)
+        ("unrelated Hub, identical relative arguments (another lane or the owner)",
+         [hub_row(900101, relative[1:])], set(), relative, "quiet-run-900200", set(), []),
+        ("unrelated Hub, our -projectPath is a prefix of its path, no -logFile",
+         [hub_row(900105, ["-projectPath", r"D:\dev\proj-long"])], set(),
+         [editor, "-projectPath", r"D:\dev\proj"], "quiet-run-900200", set(), []),
+        ("unrelated Hub, user-desktop run (no private desktop)",
+         [hub_row(900109, relative[1:])], set(), relative, None, set(), []),
+        ("Hub on our desktop but already running before the launch",
+         [hub_row(900113, relative[1:])], {(900113, 7)}, relative, "quiet-run-900200", {900113}, []),
+        ("same pid as before but a new process (pid reuse)",
+         [hub_row(900117, relative[1:], created=8)], {(900117, 7)}, relative, "quiet-run-900200", {900117}, [900117]),
+        ("Hub this run's editor started: new and on our desktop",
+         [hub_row(900121, relative[1:])], set(), relative, "quiet-run-900200", {900121}, [900121]),
+    ]
+    real = (u.processes, u.stop, u.on_desktop, u.time.sleep)
+    try:
+        for name, rows, before, command, desktop, proven, expected in cases:
+            stopped = []
+            u.processes = lambda rows=rows: [dict(r) for r in rows]
+            u.stop = lambda pid, why: stopped.append(pid)
+            u.on_desktop = lambda pid, d, proven=proven, desktop=desktop: bool(d) and d == desktop and pid in proven
+            u.time.sleep = lambda s: None
+            u.stop_editor_hubs(command, before, desktop)
+            check(f"hubs: {name}", stopped == expected, f"stopped {stopped}, expected {expected}")
+    finally:
+        u.processes, u.stop, u.on_desktop, u.time.sleep = real
+    # The real proof on fake pids (no such process, no window): never proven.
+    check("hubs: real on_desktop never proves a process that does not exist",
+          not u.on_desktop(900125, "quiet-run-900200"))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--quiet-run")
     parser.add_argument("--out", required=True)
-    parser.add_argument("tests", nargs="*", default=["retry", "2d"])
+    parser.add_argument("tests", nargs="*", default=["retry", "2d", "hubs"])
     args = parser.parse_args()
     os.makedirs(args.out, exist_ok=True)
+    if "hubs" in args.tests:
+        test_hubs()
     if "2d" in args.tests:
         test_2d()
     if "retry" in args.tests:

@@ -93,7 +93,8 @@ def powershell(command):
 def processes():
     """Unity, Hub, helper and python processes, with parent, path and command line (CIM)."""
     out = powershell("Get-CimInstance Win32_Process -Filter \"Name like 'Unity%' or Name like 'python%'\" | "
-                     "Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | "
+                     "Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine,"
+                     "@{n='Created';e={$_.CreationDate.ToFileTimeUtc()}} | "
                      "ConvertTo-Json -Compress").stdout
     data = json.loads(out) if out.strip() else []
     rows = [data] if isinstance(data, dict) else data
@@ -166,6 +167,72 @@ def private_desktop_pids():
             user32.EnumDesktopWindows(handle, WindowEnumProc(window), 0)
             user32.CloseDesktop(handle)
     return pids
+
+
+def window_pids_on(desktop_name):
+    """Pids that own a top-level window (hidden ones included) on the named desktop."""
+    pids = set()
+
+    def window(hwnd, _):
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        pids.add(pid.value)
+        return True
+
+    handle = user32.OpenDesktopW(desktop_name, 0, False, 0x0001 | 0x0040)  # DESKTOP_READOBJECTS | DESKTOP_ENUMERATE
+    if handle:
+        user32.EnumDesktopWindows(handle, WindowEnumProc(window), 0)
+        user32.CloseDesktop(handle)
+    return pids
+
+
+class PROCESS_BASIC_INFORMATION(ctypes.Structure):
+    _fields_ = [("ExitStatus", ctypes.c_void_p), ("PebBaseAddress", ctypes.c_void_p),
+                ("AffinityMask", ctypes.c_void_p), ("BasePriority", ctypes.c_void_p),
+                ("UniqueProcessId", ctypes.c_void_p), ("InheritedFromUniqueProcessId", ctypes.c_void_p)]
+
+
+ntdll = ctypes.WinDLL("ntdll")
+ntdll.NtQueryInformationProcess.argtypes = [wintypes.HANDLE, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_ulong,
+                                            ctypes.c_void_p]
+kernel32.ReadProcessMemory.argtypes = [wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t,
+                                       ctypes.POINTER(ctypes.c_size_t)]
+
+
+def startup_desktop(pid):
+    """The desktop a process was started on (RTL_USER_PROCESS_PARAMETERS.DesktopInfo, x64 offsets), e.g.
+    'WinSta0\\quiet-run-123', '' when it inherited its creator's, or None when it cannot be read."""
+    handle = kernel32.OpenProcess(0x0400 | 0x0010, False, pid)  # PROCESS_QUERY_INFORMATION | PROCESS_VM_READ
+    if not handle:
+        return None
+    try:
+        def read(address, size):
+            buffer, done = ctypes.create_string_buffer(size), ctypes.c_size_t()
+            if not kernel32.ReadProcessMemory(handle, address, buffer, size, ctypes.byref(done)) or done.value != size:
+                raise OSError
+            return buffer.raw
+
+        info = PROCESS_BASIC_INFORMATION()
+        if ntdll.NtQueryInformationProcess(handle, 0, ctypes.byref(info), ctypes.sizeof(info), None):
+            return None
+        params = int.from_bytes(read(info.PebBaseAddress + 0x20, 8), "little")
+        desktop = read(params + 0xC0, 16)  # UNICODE_STRING DesktopInfo: USHORT Length, USHORT Max, pad, PWSTR Buffer
+        length, address = int.from_bytes(desktop[:2], "little"), int.from_bytes(desktop[8:], "little")
+        return read(address, length).decode("utf-16-le") if length else ""
+    except OSError:
+        return None
+    finally:
+        kernel32.CloseHandle(handle)
+
+
+def on_desktop(pid, desktop_name):
+    """True only with proof that the process lives on that desktop: it owns a window there, or it was started on it."""
+    if not desktop_name:
+        return False
+    if pid in window_pids_on(desktop_name):
+        return True
+    started_on = startup_desktop(pid)
+    return bool(started_on) and started_on.lower().split("\\")[-1] == desktop_name.lower()
 
 
 class Lanes:
@@ -437,11 +504,12 @@ class EditorWatch:
         self.lock, self.command, self.log = lock, command, log_file(command)
         self.started, self.since = time.monotonic(), time.time() - 2
         self.checked_hubs = False
+        self.hubs_before = hub_snapshot()  # made before the launch: only Hubs that appear after it can be ours
 
     def __call__(self, process):
         if not process.main_running() and not self.checked_hubs:
             self.checked_hubs = True
-            stop_editor_hubs(self.command)
+            stop_editor_hubs(self.command, self.hubs_before, getattr(process, "name", None))
             if report_job_hubs(process.job_pids()):
                 process.terminate()
         if not self.lock or not self.lock.file or time.monotonic() < getattr(self, "next_look", 0):
@@ -500,11 +568,17 @@ def run_editor(command, launch, use_preflight=True):
     return code
 
 
-def editor_hub(p, command):
-    """True for the Hub this editor launched. A 2019.4 editor started without Hub launches it as
-    `Unity Hub.exe -- --silent -- <the editor's own arguments>` through package activation, so it escapes the lane's
-    job and stays, windowless, on the lane's private desktop. There it takes over as the only Hub: the user's own
-    Start-menu launch then opens nothing on their desktop, and its helper dies with it."""
+def hub_snapshot(rows=None):
+    """(pid, creation time) of every Unity Hub running now. Taken before the launch, it tells which Hubs are new."""
+    return {(p["ProcessId"], p.get("Created")) for p in (processes() if rows is None else rows) if is_hub(p)}
+
+
+def looks_like_editor_hub(p, command):
+    """A hint, never proof: a `--silent` Hub whose command line carries this editor's -logFile/-projectPath values.
+    A 2019.4 editor started without Hub launches `Unity Hub.exe -- --silent -- <the editor's own arguments>` through
+    package activation, so that Hub escapes the lane's job and stays, windowless, on the lane's private desktop, where
+    it takes over as the only Hub (the user's Start-menu launch then opens nothing). Other editors started with the
+    same (for example relative) arguments produce the same line, so ownership is proven separately (owned_editor_hub)."""
     line = p["CommandLine"].lower().replace("/", "\\")  # the editor passes its paths on with backslashes
     if not is_hub(p) or "--silent" not in line:
         return False
@@ -513,15 +587,31 @@ def editor_hub(p, command):
     return bool(keys) and all(k in line for k in keys)
 
 
-def stop_editor_hubs(command):
-    """After the editor exits: stops (by pid, with its children) the hidden Hub that this editor launched. Looks twice,
-    because package activation can start the Hub a moment after the editor asked for it."""
+def owned_editor_hub(p, before, desktop_name):
+    """Proof that this run's editor started the Hub: it did not exist before this run's launch (pid and creation time
+    not in the snapshot), and it lives on this run's own private desktop (a window there, or started on it)."""
+    return (p["ProcessId"], p.get("Created")) not in before and on_desktop(p["ProcessId"], desktop_name)
+
+
+def stop_editor_hubs(command, before, desktop_name):
+    """After the editor exits: stops (by pid, with its children) the hidden Hub that this run's editor launched, only
+    when owned_editor_hub proves it. A Hub that merely looks like it is logged and left alone. Looks twice, because
+    package activation can start the Hub a moment after the editor asked for it."""
+    logged = set()
     for attempt in range(2):
         if attempt:
             time.sleep(3)
         for p in processes():
-            if editor_hub(p, command):
-                stop(p["ProcessId"], f"the hidden Unity Hub this editor launched, {describe(p)}")
+            if not is_hub(p) or p["ProcessId"] in logged:
+                continue
+            new = (p["ProcessId"], p.get("Created")) not in before
+            if new and owned_editor_hub(p, before, desktop_name):
+                stop(p["ProcessId"], f"the hidden Unity Hub this editor launched on {desktop_name}, {describe(p)}")
+                logged.add(p["ProcessId"])
+            elif new and looks_like_editor_hub(p, command):
+                say(f"a --silent Unity Hub like this editor's appeared, but it is not on {desktop_name or 'a private'} "
+                    f"desktop, so it may belong to someone else; leaving it: {describe(p)}")
+                logged.add(p["ProcessId"])
 
 
 def report_job_hubs(job_pids):
