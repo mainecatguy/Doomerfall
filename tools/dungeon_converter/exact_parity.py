@@ -39,12 +39,32 @@ def main():
             if os.path.exists(os.path.join(par, f)):
                 os.remove(os.path.join(par, f))
         print(f"== {name} ({'grid' if grid else 'exact'})", flush=True)
-        conv = ["dotnet", dll, name, "--out", work] + ([] if grid else ["--exact-shape"])
-        res = subprocess.run(conv, capture_output=True, text=True)
-        if res.returncode:
-            print("  convert failed\n" + res.stderr[-1500:]); bad += 1; continue
-        base = ["dotnet", dll, name, "--out", work, "--exact-parity", par, "--parity-pitch", pitch]
-        res = subprocess.run(base, capture_output=True, text=True)
+        # group:<id>[:<margin>] = town, dungeon exterior or wilderness (--exact-exterior; samples only reachable layers);
+        # space:<id> = building interior (--exact-shape). Each conversion also writes the samples or compares.
+        kind = name.split(":")[0] if name.startswith(("group:", "space:")) else None
+        env = dict(os.environ)
+        mapname, wad = "MAP01", os.path.join(work, slug + ".wad")
+        if kind:
+            gid = name.split(":")[1]
+            base = ["dotnet", dll, "--group", gid, "--ddt", os.path.join(work, "g.ddt"), "--out", work]
+            if kind == "group":
+                base += ["--span-exterior", "--exact-exterior", "--exact-no-metric"] + (["--margin", name.split(":")[2]] if name.count(":") > 1 else [])
+            else:
+                base += ["--exact-shape"]; env["DD_KEEP_INTERIOR_WAD"] = work
+            base += ["--exact-parity", par, "--parity-pitch", pitch]
+        else:
+            conv = ["dotnet", dll, name, "--out", work] + ([] if grid else ["--exact-shape"])
+            res = subprocess.run(conv, capture_output=True, text=True)
+            if res.returncode:
+                print("  convert failed\n" + res.stderr[-1500:]); bad += 1; continue
+            base = ["dotnet", dll, name, "--out", work, "--exact-parity", par, "--parity-pitch", pitch]
+        res = subprocess.run(base, capture_output=True, text=True, env=env)
+        if kind == "group":
+            ex = os.path.join(work, "exact")
+            wad = os.path.join(ex, [f for f in os.listdir(ex) if f.endswith(".wad")][0])
+        elif kind == "space":
+            w = [f for f in os.listdir(work) if f.upper().startswith("DDS") and f.endswith(".wad")][0]
+            wad, mapname = os.path.join(work, w), w[:-4]
         print("  " + (res.stdout.strip().splitlines() or ["(no output)"])[-1])
         if res.returncode:
             print("  sample step failed\n" + res.stderr[-1500:]); bad += 1; continue
@@ -55,10 +75,10 @@ def main():
         with open(os.path.join(par, "run.cfg"), "w", newline="\n") as f:
             f.write(f"wait {tics}; quit\n")
         cmd = [sys.executable, QUIET, "--timeout", str(max(45, tics // 35 + 40)), "--cwd", par, "--", UZDOOM, "-iwad", IWAD,
-               "-file", os.path.join(work, slug + ".wad"), os.path.join(HERE, "exact_parity"), os.path.join(par, "lumps"),
+               "-file", wad, os.path.join(HERE, "exact_parity"), os.path.join(par, "lumps"),
                "-config", os.path.join(par, "doom.ini"), "-nomonsters", "-skill", "3",
                "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0",
-               "+logfile", "parity.log", "+map", "MAP01", "+exec", "run.cfg"]
+               "+logfile", "parity.log", "+map", mapname, "+exec", "run.cfg"]
         qr = subprocess.run(cmd, capture_output=True, text=True)
         log = os.path.join(par, "parity.log")
         text = open(log, errors="replace").read() if os.path.exists(log) else qr.stdout  # quiet_run relays the console
@@ -68,7 +88,7 @@ def main():
             print("  quiet_run: exit", qr.returncode, (qr.stdout + qr.stderr)[-1500:]); bad += 1; continue
         with open(os.path.join(par, "doom_answers.txt"), "w") as f:
             f.write("\n".join(l for l in text.splitlines() if l.startswith("DFXQ ")))
-        res = subprocess.run(base, capture_output=True, text=True)
+        res = subprocess.run(base, capture_output=True, text=True, env=env)
         print("\n".join("  " + l for l in res.stdout.splitlines() if not l.startswith(("Loading", "Location"))))
         if res.returncode:
             print("  compare failed\n" + res.stderr[-1500:]); bad += 1

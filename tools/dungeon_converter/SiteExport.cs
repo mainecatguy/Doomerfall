@@ -219,6 +219,7 @@ static partial class Program
             var stats = exactShape ? RunExactShape(outDir, "interior", entranceMarker, null, null, 0, WritePoints(nodes, edges, startNode))
                 : WriteMap(wad, nodes[startNode], WritePoints(nodes, edges, startNode));
             Console.WriteLine($"pickups: none indoors ({buildingType})");
+            if (exactShape && exactParity != null) RunExactParity(exactParity); // ExactParity.cs, test only
             scene.WriteRuntimeEntry(ddtPath, wad, info.ToString(), OutputMapName);
             if (fidelityDir != null) RunFidelity(wad, OutputMapName, entranceMarker); // test only (--fidelity)
             if (Environment.GetEnvironmentVariable("DD_KEEP_INTERIOR_WAD") is string keep) File.Copy(wad, Path.Combine(keep, OutputMapName + ".wad"), true); // demos and view tests

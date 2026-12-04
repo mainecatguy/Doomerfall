@@ -27,7 +27,7 @@ static partial class Program
         for (double y = minY + 3.13; y < maxY; y += exactParityPitch)
             for (double x = minX + 1.71; x < maxX; x += exactParityPitch)
                 foreach (var v in XWalkable(XColumn(x, y)))
-                    if (v.Hi - v.Lo >= height) list.Add((x, y, v.Lo));
+                    if (v.Hi - v.Lo >= height && (xParityKeep == null || xParityKeep(x, y, v.Lo))) list.Add((x, y, v.Lo)); // ExactExterior.cs
         return list;
     }
 

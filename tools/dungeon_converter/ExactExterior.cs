@@ -21,6 +21,7 @@ static partial class Program
 {
     static double xUnderside; // 0: off (dungeons). Thickness in map units of the slab under a model's single-sided tops.
     static readonly Dictionary<int, int> xUndersidePlane = new();
+    static Func<double, double, double, bool> xParityKeep; // exteriors: parity samples only reachable layers (null: all)
 
     static void XAddFace(XFace f)
     {
@@ -203,6 +204,36 @@ static partial class Program
         }
         var largestUnreached = Enumerable.Range(0, faceLoops.Count).Where(f => faceArea[f] > 0 && Layers(f) != null && !reached.Contains((f, 0)))
             .OrderByDescending(f => faceArea[f]).Take(3).ToList();
+        // Parity (ExactParity.cs) samples only layers a player can reach: the inside of a closed building is free for
+        // Daggerfall's capsule but nobody gets there, so it is not an invisible wall.
+        var faceLayers = Enumerable.Range(0, faceLoops.Count).Select(Layers).ToArray();
+        var locate = new Dictionary<(int, int), List<int>>();
+        for (int f = 0; f < faceLoops.Count; f++)
+            if (faceArea[f] > 0 && faceLayers[f] != null)
+                for (int i = (int)Math.Floor(boxes[f].x0 / 256); i <= (int)Math.Floor(boxes[f].x1 / 256); i++)
+                    for (int j = (int)Math.Floor(boxes[f].y0 / 256); j <= (int)Math.Floor(boxes[f].y1 / 256); j++)
+                    { if (!locate.TryGetValue((i, j), out var l)) locate[(i, j)] = l = new(); l.Add(f); }
+        xParityKeep = (x, y, z) =>
+        {
+            if (!locate.TryGetValue(((int)Math.Floor(x / 256), (int)Math.Floor(y / 256)), out var cands)) return true;
+            int best = -1;
+            foreach (int f in cands)
+            {
+                if (best >= 0 && faceArea[f] >= faceArea[best]) continue;
+                bool inside = false;
+                foreach (int h in faceLoops[f])
+                {
+                    double x0 = px[hFrom[h]], y0 = py[hFrom[h]], x1 = px[hTo[h]], y1 = py[hTo[h]];
+                    if ((y0 > y) != (y1 > y) && x < x0 + (y - y0) * (x1 - x0) / (y1 - y0)) inside = !inside;
+                }
+                if (inside) best = f;
+            }
+            if (best < 0) return true;
+            var ls = faceLayers[best];
+            for (int k = 0; k < ls.Count; k++)
+                if (Math.Abs(xPlanes[ls[k].FP].Z(x, y) - z) < 1.5) return reached.Contains((best, k));
+            return true;
+        };
         int removed = 0;
         for (int f = 0; f < faceLoops.Count; f++)
         {
@@ -239,6 +270,21 @@ static partial class Program
             double seconds = clock.Elapsed.TotalSeconds;
             Console.WriteLine(FormattableString.Invariant(
                 $"EXACTEXT {slug} underside {xUnderside} all-tris {tris.Count} sectors {stats.sectors} lines {stats.lines} controls {stats.controls} seconds {seconds:F2}"));
+            // Terrain steepness (degrees from flat) of the walkable terrain triangles, area weighted.
+            var slopes = tris.Where(t => t.Instance == TerrainInstance).Select(t =>
+            {
+                var n = Cross(Sub(t.B, t.A), Sub(t.C, t.A)); double l = Math.Sqrt(Dot(n, n));
+                return (deg: Math.Acos(Math.Min(1, Math.Abs(n.Z) / l)) * 180 / Math.PI, area: l / 2);
+            }).OrderBy(s => s.deg).ToList();
+            if (slopes.Count > 0)
+            {
+                double total = slopes.Sum(s => s.area), acc = 0, median = 0, p95 = 0;
+                foreach (var s in slopes) { acc += s.area; if (median == 0 && acc >= total / 2) median = s.deg; if (p95 == 0 && acc >= total * 0.95) p95 = s.deg; }
+                Console.WriteLine(FormattableString.Invariant(
+                    $"TERRAINSLOPE {slug} triangles {slopes.Count} median {median:F1} p95 {p95:F1} max {slopes[^1].deg:F1} deg; over 20 deg {100 * slopes.Where(s => s.deg > 20).Sum(s => s.area) / total:F1}% of area"));
+            }
+            if (Arg("--exact-parity", null) is string parity) { exactParity = parity; RunExactParity(parity); return; } // ExactParity.cs, test only
+            if (args.Contains("--exact-no-metric")) return;
             ExteriorMetric(Path.Combine(dir, slug + ".wad"), slug, dir, Arg("--fidelity-cache", null), scene, bx0, bx1, by0, by1, startX, startY);
         }
     }
