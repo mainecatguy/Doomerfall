@@ -35,8 +35,10 @@ def main():
         code, text = r.returncode, r.stdout.decode("latin-1") + r.stderr.decode("latin-1")
         log.write_text(text)
         # Schism's own GLDEFS has 4 parse errors (lines 3928-3944), unpatched too (work/notes/20261202-mod-compatibility.md #18).
-        ours = [l for l in text.splitlines() if re.search(r"(?i)error|fatal", l) and re.search(r"(?i)dfc\.pk3|doomerfall|modcompat", l)
-                and not re.search(r'schism-dfc\.pk3:gldefs" line 39[234]\d', l)]
+        # They are lights on Schism's missing Brutal* torch actors; matched by the message, since line numbers move.
+        lines = text.splitlines()
+        ours = [l for i, l in enumerate(lines) if re.search(r"(?i)error|fatal", l) and re.search(r"(?i)dfc\.pk3|doomerfall|modcompat", l)
+                and not ('schism-dfc.pk3:gldefs"' in l and "non-existent actor Brutal" in " ".join(lines[i + 1:i + 2]))]
         good = code in (1337, 57) and not ours
         ok &= good
         print(f"{name}: {'PASS' if good else 'FAIL'} exit {code}, errors in our files: {len(ours)}")

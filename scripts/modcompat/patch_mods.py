@@ -20,6 +20,10 @@ each change is for. In short, both mods lose what would change a DRLA game, and 
   - Class names both Schism and Walpurgis define are renamed in Walpurgis (DFCW_<name>), so Schism's spells keep theirs.
   - Sprite names whose art differs from DRLA's (both mods) or Schism's (Walpurgis) are renamed, so every mod draws its
     own art in any load order.
+  - Lumps (graphics, flats, sound files, fonts), TEXTURES entries, brightmaps, lights and models on names stock Doom or
+    DRLA have are left out, and SNDINFO lines for their sound names; Walpurgis also loses lumps Schism has. TERRAIN and
+    ANIMDEFS are dropped. A final check fails the run if anything still overrides a stock or DRLA lump, sprite or sound.
+  - Schism's compiled ACS keeps every script, but its automatic ones (OPEN, ENTER, ...) are made closed scripts.
   - doomerfall_noencounter.txt lists the mod's classes, which Doomerfall's encounter pool leaves out.
 """
 import argparse
@@ -44,6 +48,11 @@ RESTRICTED = re.compile(r"(?i)Inventory\.RestrictedTo[ \t]+[^\r\n}]*")
 KEYCONF_DROP = re.compile(r"(?im)^[ \t]*(clearplayerclasses|addplayerclass|setslot|addslotdefault|addslot|clearslots|weaponsection|defaultbind)\b.*$")
 MENU_DROP = r'(?:listmenu|optionmenu)\s+"?(?:mainmenu|playerclassmenu|episodemenu|skillmenu|optionsmenu)"?|defaultlistmenu|defaultoptionmenu'
 SPRITE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+# The engine's own Heretic, Hexen, Strife and Chex classes. Their sprites are missing in a Doom game, so the encounter
+# pool skips them; the mods ship some of those sprites (Demon1, FireDemon, HereticImp...), so they are listed too.
+ENGINE_OTHER = {m.group(1).lower() for d in ("heretic", "hexen", "strife", "raven", "chex")
+                for f in (REPO / "UZDoom" / "wadsrc" / "static" / "zscript" / "actors" / d).rglob("*.zs")
+                for m in re.finditer(r"(?im)^[ \t]*class[ \t]+(\w+)", f.read_text(errors="replace"))}
 
 
 def short(name):
@@ -312,7 +321,7 @@ def patch_group(group, classes, out_names, *, walp, renames_cls, renames_spr, st
                 new = apply_sprites(new, subs, renames_spr)
                 if new != text: stats["files"] += 1
                 z.writestr(info, new.encode("latin-1"))
-            own = {("dfcw_" + c) if c in renames_cls else c for c in own}
+            own = {("dfcw_" + c) if c in renames_cls else c for c in own} | ENGINE_OTHER
             z.writestr("doomerfall_noencounter.txt", "# Classes from " + pathlib.Path(src).name + ", left out of Doomerfall's encounter pool.\n" + "\n".join(sorted(own)) + "\n")
         print("wrote", out)
 
@@ -355,13 +364,17 @@ def main():
     walp, walp_cls = read_group([a.mods / WALP])
     shared = sorted(schism_cls & walp_cls)
     print("class names both define (renamed in Walpurgis):", shared)
+    # Where Schism and Walpurgis share a graphic, flat, sound file or font (not sprites, which are renamed), Schism's
+    # wins (owner): Walpurgis's copy is left out, so the load order does not matter.
+    schism_media = {short(n) for _, entries in schism for n, _, d in entries
+                    if not n.lower().startswith(("sprites/", "acs/", "maps/", "filter/")) and not is_text(n, d)} - {""}
 
-    for label, group, cls, outs, is_walp, rcls, rspr in (
-            ("Schism", schism, schism_cls, [a.out / "schism-dfc.pk3", a.out / "schism-patch-dfc.pk3"][:len(schism_files)], False, set(), schism_new),
-            ("Walpurgis", walp, walp_cls, [a.out / "walpurgis-dfc.pk3"], True, set(shared), walp_new)):
+    for label, group, cls, outs, is_walp, rcls, rspr, lumps in (
+            ("Schism", schism, schism_cls, [a.out / "schism-dfc.pk3", a.out / "schism-patch-dfc.pk3"][:len(schism_files)], False, set(), schism_new, stock_lumps),
+            ("Walpurgis", walp, walp_cls, [a.out / "walpurgis-dfc.pk3"], True, set(shared), walp_new, stock_lumps | schism_media)):
         stats = {"dropped": [], "sprites": 0, "replaces": 0, "ednums": 0, "restricted": 0, "class_refs": 0, "files": 0,
                  "stock_lumps": 0, "acs_auto_off": 0, "sounds": 0}
-        patch_group(group, cls, outs, walp=is_walp, renames_cls=rcls, renames_spr=rspr, stats=stats, stock_lumps=stock_lumps, stock_sounds=stock_sounds)
+        patch_group(group, cls, outs, walp=is_walp, renames_cls=rcls, renames_spr=rspr, stats=stats, stock_lumps=lumps, stock_sounds=stock_sounds)
         print(" ", label, stats)
     bad = verify([a.out / n for n in ("walpurgis-dfc.pk3", "schism-dfc.pk3", "schism-patch-dfc.pk3")], stock_spr, stock_lumps, stock_sounds)
     print("check: stock Doom or DRLA lumps, sprites or sounds still overridden:", len(bad))

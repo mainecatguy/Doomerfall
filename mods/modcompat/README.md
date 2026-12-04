@@ -35,17 +35,20 @@ Walpurgis) played the same.
 | HUD | Doomerfall's on generated maps; DRLA's SBARINFO elsewhere. Schism's SBARINFO and Walpurgis's status bar class are removed. |
 | Skills | DRLA Monsters' list; the mods' `clearskills` and skills are removed, so `removeskill adaptive` keeps working. |
 | Stock Doom items and monsters | DRLA's replacements. The mods' `replaces` of outside classes and their editor numbers are removed. |
-| Sprites | Every mod keeps its own art: the mods' sprite names whose art differs from DRLA's (Schism 46, Walpurgis 3), and Walpurgis's that differ from Schism's (79), are renamed (`ZS..`, `ZW..`). So Schism's graphics win over Walpurgis's and DRLA's over both, in any order. |
+| Sprites | Every mod keeps its own art: the mods' sprite names whose art differs from what a DRLA game shows (the IWADs' sprites with DRLA's on top), and Walpurgis's that differ from Schism's, are renamed (`ZS..`, `ZW..`; Schism 103 prefixes, Walpurgis 88 with the current files). So Schism's graphics win over Walpurgis's and DRLA's over both, in any order. |
+| Other graphics, flats, textures, fonts, sound files | A mod's copy of a lump name that stock Doom or DRLA has is left out (theirs wins); so is Walpurgis's copy of one Schism has (Schism wins). TEXTURES definitions, brightmaps, lights (GLDEFS) and models (MODELDEF) on stock or DRLA names and actors are removed, as are decal generators on outside actors. |
+| Sounds | SNDINFO lines for sound names stock Doom or DRLA define are removed, so their sounds play in any order. |
+| TERRAIN, ANIMDEFS | Removed from both mods (they change stock flats: splashes, animated textures and switches). |
 | Class names in both Schism and Walpurgis | Schism keeps them (its Frost and Fire spells use `IceDagger`, `FireSpear`...); Walpurgis's become `DFCW_<name>`. |
 | Walpurgis `Inventory.RestrictedTo` | Removed, so `DoomerfallPlayer` can hold its weapons. |
 | Menus, title | Main, class, episode, skill and options menus, the default menu style and Walpurgis's TITLEMAP are removed. |
-| Encounter armies | Schism and Walpurgis monsters stay out (owner, 2026-12-03): each patched copy carries `doomerfall_noencounter.txt`, which `EncounterPool.zs` reads. |
-| ACS | No clashes: Schism's numbered scripts and both mods' named scripts do not overlap each other or DRLA's (checked on the compiled libraries). |
+| Encounter armies | Schism and Walpurgis monsters stay out (owner, 2026-12-03): each patched copy carries `doomerfall_noencounter.txt`, which `EncounterPool.zs` reads. It also lists the engine's Heretic, Hexen, Strife and Chex classes, whose sprites the mods supply. |
+| ACS | No clashes: Schism's numbered scripts and both mods' named scripts do not overlap each other or DRLA's (checked on the compiled libraries). Every automatic script in Schism's libraries (OPEN, ENTER, RESPAWN, DEATH, ...: 41; backpack, reload settings, vehicle input, freeze-grenade givers) is made a closed script, so nothing runs unless a weapon or key calls it. Script numbers, names and code are unchanged. |
 
 ## Known gaps
 
-- Sounds that share a name (cosmetic) still go to the last-loaded mod.
-- Schism's global ACS still runs its ENTER/OPEN scripts (backpack, reload settings, vehicle input, freeze-grenade
-  givers); in the paired runs the player's class, inventory, weapons and DRLA checks were unchanged by them.
+- Sound names Schism and Walpurgis both define (not stock or DRLA ones) go to the last-loaded mod (cosmetic).
+- Schism weapons that relied on its automatic scripts (for example setup done on ENTER) may need them back; the later
+  Schism spells card can call them from Doomerfall's side.
 - The given weapons are only reachable: Schism spells and Walpurgis weapons still need their own mana, class items and
   Daggerfall-side items (skills, prices, drops). That is later work.
