@@ -47,6 +47,7 @@ kernel32.OpenJobObjectW.restype = wintypes.HANDLE
 kernel32.OpenJobObjectW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
 kernel32.IsProcessInJob.argtypes = [wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(wintypes.BOOL)]
 kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+kernel32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
 kernel32.WaitNamedPipeW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD]
 DesktopEnumProc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.LPWSTR, wintypes.LPARAM)
 WindowEnumProc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -510,8 +511,11 @@ class EditorWatch:
         if not process.main_running() and not self.checked_hubs:
             self.checked_hubs = True
             stop_editor_hubs(self.command, self.hubs_before, getattr(process, "name", None))
-            if report_job_hubs(process.job_pids()):
-                process.terminate()
+            if report_job_hubs(process.job_pids()) and process.job:
+                # End only what is left in the job (the editor has already exited). Not process.terminate(): that
+                # closes the job without setting returncode, so quiet_run's next poll() would ask about a NULL job
+                # (its own) and could wait for the timeout. Here the job empties and poll() returns the editor's code.
+                kernel32.TerminateJobObject(process.job, 1)
         if not self.lock or not self.lock.file or time.monotonic() < getattr(self, "next_look", 0):
             return
         self.next_look = time.monotonic() + 0.5  # quiet_run polls every 10 ms; reading the log twice a second is plenty

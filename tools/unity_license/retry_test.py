@@ -8,7 +8,10 @@
   hubs   - the hidden-Hub cleanup after an editor run stops only a Hub proven to be this run's (new since the launch
            and on this run's private desktop), never an unrelated --silent Hub with matching or prefix arguments.
 
-python tools/unity_license/retry_test.py --quiet-run <quiet_run.py> --out <dir> [retry] [2d] [hubs]
+  jobhub - a Hub-named process left in the lane's job after the editor exits is ended and quiet_run returns the
+           editor's code at once, also with quiet_run nested inside another quiet_run.
+
+python tools/unity_license/retry_test.py --quiet-run <quiet_run.py> --out <dir> [retry] [2d] [hubs] [jobhub]
 The retry runs use the real preflight, so they touch the real license channel exactly as an editor launch would.
 """
 import argparse
@@ -34,10 +37,77 @@ def build_stub(out):
     os.makedirs(editor_dir, exist_ok=True)
     exe = os.path.join(editor_dir, "Unity.exe")
     source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stub_editor.cs")
-    result = subprocess.run([CSC, "/nologo", f"/out:{exe}", source], capture_output=True, text=True)
-    if result.returncode:
-        raise SystemExit(f"csc failed: {result.stdout}{result.stderr}")
+    for target in (exe, os.path.join(editor_dir, "Unity Hub.exe")):
+        result = subprocess.run([CSC, "/nologo", f"/out:{target}", source], capture_output=True, text=True)
+        if result.returncode:
+            raise SystemExit(f"csc failed: {result.stdout}{result.stderr}")
     return exe
+
+
+def jobhub_inner(quiet_run_path, exe, variant, result_file):
+    """Runs the stub editor (mode ok-hub: it leaves a Hub-named child in the job) through the real quiet_run.run()
+    and JobProcess, with EditorWatch as the tick. The ownership cleanup is switched off here, so the Hub stays in the
+    job, as a Hub that escapes the proof would. variant 'old' does what the earlier module did (process.terminate()).
+    Writes '<exit code> <seconds>' to result_file."""
+    import importlib.util
+    import time
+    import types
+    spec = importlib.util.spec_from_file_location("quiet_run_under_test", quiet_run_path)
+    qr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(qr)
+    ul = qr.unity_license  # the module copy next to that quiet_run
+    ul.stop_editor_hubs = lambda *a: None
+    if variant == "old":
+        def old_call(self, process):
+            if not process.main_running() and not self.checked_hubs:
+                self.checked_hubs = True
+                if ul.report_job_hubs(process.job_pids()):
+                    process.terminate()
+        ul.EditorWatch.__call__ = old_call
+    with open(os.path.join(os.path.dirname(exe), "stub_mode.txt"), "w") as h:
+        h.write("ok-hub")
+    command = [exe, "-quit", "-logFile", result_file + ".log"]
+    options = types.SimpleNamespace(timeout=60, cwd=None, user_desktop=False, sound=False, no_license_preflight=False)
+    started = time.monotonic()
+    code = qr.run(command, options, ul.EditorWatch(None, command))
+    with open(result_file, "w") as h:
+        h.write(f"{code} {time.monotonic() - started:.1f}")
+
+
+def test_jobhub(args):
+    """A Hub-named process left in the lane's job after the editor exits: quiet_run must end it and return the
+    editor's own exit code at once (not 124 at the timeout, not a hang), also when quiet_run itself runs inside
+    another quiet_run's job (a NULL job handle then means that outer job)."""
+    exe = build_stub(args.out)
+    variants = ["new"] + (["old"] if args.with_old else [])
+    for variant in variants:
+        for nested in (False, True):
+            name = f"jobhub-{variant}{'-nested' if nested else ''}"
+            result_file = os.path.join(args.out, f"{name}.result")
+            if os.path.exists(result_file):
+                os.remove(result_file)
+            inner = [sys.executable, os.path.abspath(__file__), "--out", args.out, "_jobhub_inner", args.quiet_run,
+                     exe, variant, result_file]
+            cmd = ([sys.executable, args.quiet_run, "--timeout", "100", "--"] if nested else []) + inner
+            print(f"run {name}", flush=True)
+            try:
+                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=150)
+                output = proc.stdout + proc.stderr
+            except subprocess.TimeoutExpired:  # subprocess.run has already stopped the child it started
+                output = "test driver: no result within 150 s"
+            for line in output.splitlines():
+                if "Traceback" in line or "Error" in line or "inside this lane's job" in line:
+                    print("    " + line[:240])
+            got = open(result_file).read().split() if os.path.exists(result_file) else ["none", "0"]
+            left = [p["ProcessId"] for p in u.processes()
+                    if u.is_hub(p) and os.path.dirname(exe).lower() in p["ExecutablePath"].lower()]
+            print(f"    result: exit {got[0]} after {got[1]} s; stand-in Hubs left: {left}")
+            expect_ok = variant == "new"
+            ok = got[0] == "0" and float(got[1]) < 40 and not left
+            check(f"{name}: {'exit 0 well before the 60 s timeout, Hub ended' if expect_ok else 'old code shown'}",
+                  ok if expect_ok else True, f"exit {got[0]} after {got[1]} s, left {left}")
+            for pid in left:  # only the stand-in Hubs this test started
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True)
 
 
 def stub_run(args, exe, mode, name, preflight=True):
@@ -190,8 +260,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--quiet-run")
     parser.add_argument("--out", required=True)
-    parser.add_argument("tests", nargs="*", default=["retry", "2d", "hubs"])
+    parser.add_argument("--with-old", action="store_true", help="jobhub: also run the earlier module's behaviour")
+    parser.add_argument("tests", nargs="*", default=["retry", "2d", "hubs", "jobhub"])
     args = parser.parse_args()
+    if args.tests and args.tests[0] == "_jobhub_inner":
+        jobhub_inner(*args.tests[1:5])
+        return
     os.makedirs(args.out, exist_ok=True)
     if "hubs" in args.tests:
         test_hubs()
@@ -201,6 +275,10 @@ def main():
         if not args.quiet_run:
             raise SystemExit("retry needs --quiet-run")
         test_retry(args)
+    if "jobhub" in args.tests:
+        if not args.quiet_run:
+            raise SystemExit("jobhub needs --quiet-run")
+        test_jobhub(args)
     print(f"{'ALL PASSED' if not failures else 'FAILED: ' + ', '.join(failures)}")
     sys.exit(1 if failures else 0)
 
