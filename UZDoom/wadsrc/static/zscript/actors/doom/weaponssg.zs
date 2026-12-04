@@ -103,10 +103,11 @@ extend class StateProvider
 		double pitch = BulletSlope ();
 
 		int pellets = DD_Pellets(player, 20); // Doomerfall
+		double spread = DD_Spread(player); // Doomerfall
 		for (int i = 0 ; i < pellets ; i++)
 		{
 			int damage = 5 * random[FireSG2](1, 3);
-			double ang = angle + Random2[FireSG2]() * (11.25 / 256);
+			double ang = angle + Random2[FireSG2]() * (11.25 / 256) * spread;
 
 			// Doom adjusts the bullet slope by shifting a random number [-255,255]
 			// left 5 places. At 2048 units away, this means the vertical position
@@ -114,7 +115,7 @@ extend class StateProvider
 			// some simple trigonometry, that means the vertical angle of the shot
 			// can deviate by as many as ~7.097 degrees.
 
-			LineAttack (ang, PLAYERMISSILERANGE, pitch + Random2[FireSG2]() * (7.097 / 256), damage, 'Hitscan', "BulletPuff");
+			LineAttack (ang, PLAYERMISSILERANGE, pitch + Random2[FireSG2]() * (7.097 / 256) * spread, damage, 'Hitscan', "BulletPuff");
 		}
 	}
 

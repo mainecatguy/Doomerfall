@@ -97,6 +97,16 @@ class StateProvider : Inventory
 		return pellets;
 	}
 
+	// Doomerfall: the factor on a player shot's spread after the player's items had their say (Inventory.ModifySpread),
+	// 1 unless the Doomerfall mod gives such an item.
+	static double DD_Spread(PlayerInfo player)
+	{
+		double factor = 1;
+		if (!player || !player.mo) return factor;
+		for (let item = player.mo.Inv; item; item = item.Inv) factor = item.ModifySpread(player.ReadyWeapon, factor);
+		return factor;
+	}
+
 
 	//---------------------------------------------------------------------------
 	//
@@ -177,6 +187,9 @@ class StateProvider : Inventory
 			if (numbullets < 0)
 				numbullets = 1;
 			numbullets = DD_Pellets(player, numbullets); // Doomerfall
+			double ddSpread = DD_Spread(player); // Doomerfall
+			spread_xy *= ddSpread;
+			spread_z *= ddSpread;
 			for (i = 0; i < numbullets; i++)
 			{
 				double pangle = bangle;
@@ -253,6 +266,9 @@ class StateProvider : Inventory
 
 		if (missiletype)
 		{
+			double ddSpread = DD_Spread(player); // Doomerfall: the spread is the angle and pitch offsets
+			angle *= ddSpread;
+			pitch *= ddSpread;
 			double ang = self.Angle - 90;
 			Vector2 ofs = AngleToVector(ang, spawnofs_xy);
 			double shootangle = self.Angle;

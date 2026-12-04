@@ -4,7 +4,10 @@
 // Daggerfall character every rule reads off, so a Doom-only game is unchanged.
 //
 //   damage bonus   every pellet from the gun does +x% (0 to 75%).
-//   faster reload  (35% at 25, 70% at 100) reload frames are shortened by x% in whole tics: each frame's tics times x% are added to a running
+//   narrower spread (20% at 25) every pellet's angle and pitch offset from the aim is x% smaller, for every spread
+//                  shot of the gun: the engine asks Inventory.ModifySpread (stock A_FireShotgun and A_FireShotgun2, and
+//                  A_FireBullets and A_FireProjectile, which DRLA's hitscan and projectile shotguns use).
+//   faster reload  (35% at 100; owner, 2026-12-02) reload frames are shortened by x% in whole tics: each frame's tics times x% are added to a running
 //                  total, and each frame loses the whole tics of that total (never below 1 tic, and 0-tic frames stay
 //                  0), so over a reload the cut comes to x% of the frames longer than 1 tic. A reload is a DRLA gun's
 //                  reload (the player pressed reload, fired with an empty magazine, or DRLA's autoreload took over after
@@ -28,6 +31,7 @@ class DoomerfallShotguns : StaticEventHandler
 	const SkillShotguns = DoomerfallRules.SkillShotguns;
 	const ShotDamageBp = DoomerfallRules.ShotDamageBp;
 	const ShotReloadBp = DoomerfallRules.ShotReloadBp;
+	const ShotSpreadBp = DoomerfallRules.ShotSpreadBp;
 	const ShotPelletBp = DoomerfallRules.ShotPelletBp;
 	const ShotKnockBp = DoomerfallRules.ShotKnockBp;
 	const ShotSlamDamage = DoomerfallRules.ShotSlamDamage;
@@ -276,7 +280,7 @@ class DoomerfallShotguns : StaticEventHandler
 	}
 }
 
-// On the player while Daggerfall's character is loaded: the damage bonus, more pellets and faster reloads.
+// On the player while Daggerfall's character is loaded: the damage bonus, narrower spread, more pellets and faster reloads.
 class DoomerfallShotgunsPerks : DoomerfallHitPart
 {
 	Weapon trackedGun;
@@ -310,6 +314,15 @@ class DoomerfallShotgunsPerks : DoomerfallHitPart
 		int more = DoomerfallShotguns.Scale(pellets, 1 + bp / 10000.);
 		DoomerfallShotguns.Log(String.Format("pellets %s %d -> %d", weap.GetClassName(), pellets, more));
 		return more;
+	}
+
+	// The spread factor for this shot (StateProvider.DD_Spread asks each item on the player).
+	override double ModifySpread(Weapon weap, double factor)
+	{
+		int bp = DoomerfallShotguns.IsShotgun(weap) ? DoomerfallShotguns.Rule(DoomerfallShotguns.ShotSpreadBp) : 0;
+		if (bp <= 0) return factor;
+		DoomerfallShotguns.Log(String.Format("spread %s x%.2f", weap.GetClassName(), 1 - bp / 10000.));
+		return factor * (1 - bp / 10000.);
 	}
 
 	int hitBp;

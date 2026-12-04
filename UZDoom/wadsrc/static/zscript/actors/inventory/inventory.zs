@@ -1193,6 +1193,8 @@ class Inventory : Actor
 
 	// Doomerfall: lets an item on the player change how many pellets a spread shot fires (StateProvider.DD_Pellets).
 	virtual int ModifyPellets(Weapon weap, int pellets) { return pellets; }
+	// Doomerfall: lets an item on the player scale the spread of the held gun's shots (StateProvider.DD_Spread).
+	virtual double ModifySpread(Weapon weap, double factor) { return factor; }
 
 	virtual Vector3, Vector3 ModifyBob3D(Vector3 Translation, Vector3 Rotation, double ticfrac) {return Translation, Rotation;}
 
