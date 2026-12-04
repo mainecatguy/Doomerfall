@@ -22,6 +22,10 @@ static partial class Program
     static double xUnderside; // 0: off (dungeons). Thickness in map units of the slab under a model's single-sided tops.
     static readonly Dictionary<int, int> xUndersidePlane = new();
     static Func<double, double, double, bool> xParityKeep; // exteriors: parity samples only reachable layers (null: all)
+    // Exteriors: the reach flood's verdict on the layer standing at (x, y, floor z): 1 reached, 0 unreached (made solid),
+    // -1 in no face, -2 no layer with that floor. ExactReachCheck.cs compares it with an independent capsule flood.
+    static Func<double, double, double, int> xReachState;
+    static double xReachOpening; // 0: XCrouch. --exact-reach-opening <units>: a stricter flood, test control for ExactReachCheck.cs
 
     static void XAddFace(XFace f)
     {
@@ -172,7 +176,8 @@ static partial class Program
                         double x = px[a] + (px[b] - px[a]) * t, y = py[a] + (py[b] - py[a]) * t;
                         double lo = Math.Max(xPlanes[lf.FP].Z(x, y), xPlanes[lgs[m].FP].Z(x, y));
                         double hi = Math.Min(xPlanes[lf.CP].Z(x, y), xPlanes[lgs[m].CP].Z(x, y));
-                        if (hi - lo >= XCrouch && XOpening(x, y, lo, hi, 2.0) >= XCrouch) open++;
+                        double need = xReachOpening > 0 ? xReachOpening : XCrouch;
+                        if (hi - lo >= need && XOpening(x, y, lo, hi, 2.0) >= need) open++;
                     }
                     if (open < 2) continue;
                     reached.Add((g, m)); queue.Enqueue((g, m)); parent[(g, m)] = (f, k, h);
@@ -213,9 +218,9 @@ static partial class Program
                 for (int i = (int)Math.Floor(boxes[f].x0 / 256); i <= (int)Math.Floor(boxes[f].x1 / 256); i++)
                     for (int j = (int)Math.Floor(boxes[f].y0 / 256); j <= (int)Math.Floor(boxes[f].y1 / 256); j++)
                     { if (!locate.TryGetValue((i, j), out var l)) locate[(i, j)] = l = new(); l.Add(f); }
-        xParityKeep = (x, y, z) =>
+        xReachState = (x, y, z) =>
         {
-            if (!locate.TryGetValue(((int)Math.Floor(x / 256), (int)Math.Floor(y / 256)), out var cands)) return true;
+            if (!locate.TryGetValue(((int)Math.Floor(x / 256), (int)Math.Floor(y / 256)), out var cands)) return -1;
             int best = -1;
             foreach (int f in cands)
             {
@@ -228,12 +233,13 @@ static partial class Program
                 }
                 if (inside) best = f;
             }
-            if (best < 0) return true;
+            if (best < 0) return -1;
             var ls = faceLayers[best];
             for (int k = 0; k < ls.Count; k++)
-                if (Math.Abs(xPlanes[ls[k].FP].Z(x, y) - z) < 1.5) return reached.Contains((best, k));
-            return true;
+                if (Math.Abs(xPlanes[ls[k].FP].Z(x, y) - z) < 1.5) return reached.Contains((best, k)) ? 1 : 0;
+            return -2;
         };
+        xParityKeep = (x, y, z) => xReachState(x, y, z) != 0;
         int removed = 0;
         for (int f = 0; f < faceLoops.Count; f++)
         {
@@ -260,6 +266,7 @@ static partial class Program
         static void ExactExterior(string[] args, Scene scene, string outDir, string slug, int bx0, int bx1, int by0, int by1, double startX, double startY)
         {
             string Arg(string name, string fallback) { int at = Array.IndexOf(args, name); return at >= 0 ? args[at + 1] : fallback; }
+            xReachOpening = double.Parse(Arg("--exact-reach-opening", "0"), CultureInfo.InvariantCulture);
             xUnderside = double.Parse(Arg("--exact-underside", "4"), CultureInfo.InvariantCulture);
             ApplyWorldScale(false);
             string dir = Path.Combine(outDir, "exact");
@@ -283,6 +290,7 @@ static partial class Program
                 Console.WriteLine(FormattableString.Invariant(
                     $"TERRAINSLOPE {slug} triangles {slopes.Count} median {median:F1} p95 {p95:F1} max {slopes[^1].deg:F1} deg; over 20 deg {100 * slopes.Where(s => s.deg > 20).Sum(s => s.area) / total:F1}% of area"));
             }
+            if (Arg("--exact-reach-check", null) is string check) { ExactReachCheck(args, check, startX, startY); return; } // ExactReachCheck.cs, test only
             if (Arg("--exact-parity", null) is string parity) { exactParity = parity; RunExactParity(parity); return; } // ExactParity.cs, test only
             if (args.Contains("--exact-no-metric")) return;
             ExteriorMetric(Path.Combine(dir, slug + ".wad"), slug, dir, Arg("--fidelity-cache", null), scene, bx0, bx1, by0, by1, startX, startY);
