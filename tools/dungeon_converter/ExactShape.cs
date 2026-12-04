@@ -793,14 +793,22 @@ static partial class Program
                 // standing across the strip reads the highest floor under it, so a strip given a higher step's floor
                 // raises the floor over the lower steps beside it (#630439035, 192..240,594..595.5: a wall on its long
                 // edge, so it took the top step's 945 across a 12-unit edge, over steps at 932..897).
-                if (sigBefore[face] == 0)
+                // The same for a strip whose layout the neighbour only adds to (a 1.5-wide strip between two flights
+                // of the stairs in Privateer's Hold, 906..1012,940.5..942: its own layout is the floor and roof, solid
+                // between; it took the landing's 612 over steps at 504..600): compare the lowest added floor.
+                if (sigBefore[face] == 0 || XOnlyGains(sigBefore[face], os))
                 {
-                    double floor;
-                    lock (xSigLock) floor = xPlanes[xSigLayers[os][0].FP].Z(mx, my);
+                    double floor = double.MaxValue;
+                    lock (xSigLock)
+                    {
+                        var own = sigBefore[face] == 0 ? new List<XInterval>() : xSigLayers[sigBefore[face]];
+                        foreach (var w in xSigLayers[os])
+                            if (!own.Any(v => v.FP == w.FP && v.CP == w.CP)) floor = Math.Min(floor, xPlanes[w.FP].Z(mx, my));
+                    }
                     if (pick < 0 || floor < pickFloor - 0.5) { pick = os; pickFloor = floor; }
                     continue;
                 }
-                pick = os;
+                if (pick < 0) pick = os;
                 break;
             }
             if (pick >= 0) { faceSig[face] = pick; slivers++; }
