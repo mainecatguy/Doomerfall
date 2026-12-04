@@ -45,9 +45,12 @@ def bfs(start, adj):
 
 def analyse(points, log, out_path, name, seconds):
     nodes, edges, blocks, start = load_points(points)
-    bad_nodes, bad_edges = set(), set()
+    bad_nodes, bad_edges, blocked_edges = set(), set(), set()
+    door_line = "DFCHK DOORS (none in the log)"
     for line in open(log, errors="replace"):
         p = line.split()
+        if len(p) > 2 and p[:2] == ["DFCHK", "DOORS"]:
+            door_line = line.strip()
         if len(p) > 3 and p[0] == "DFCHK":
             if p[1] == "N":
                 if p[3] == "0":  # the log is "N node fits floor ceil"; a node whose floor is off but where the body fits is a slope, not a wall
@@ -56,7 +59,13 @@ def analyse(points, log, out_path, name, seconds):
                 dz = int(p[4]) if len(p) > 4 else 9999  # 9999 = blocked; otherwise the height error, and a step above 24 cannot be walked
                 if abs(dz) > STEP:
                     bad_edges.add((int(p[2]), int(p[3])))
+                if dz == 9999:
+                    blocked_edges.add((int(p[2]), int(p[3])))
     full, good, undirected = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(list)
+    # As good, but on a door edge (or an edge touching a door node) a closed-door refusal does not count: the check opens
+    # no doors (opened_by_use=0). Such an edge passes only if the engine said blocked or the step fits; a step error
+    # above STEP still fails, and a bad door node passes only on these edges.
+    opened = collections.defaultdict(list)
     door_edge = {}
     for a, b, d in edges:
         full[a].append(b)
@@ -66,8 +75,13 @@ def analyse(points, log, out_path, name, seconds):
             door_edge[(a, b)] = True
         if (a, b) not in bad_edges and a not in bad_nodes and b not in bad_nodes:
             good[a].append(b)
+            opened[a].append(b)
+        elif (d or nodes[a][5] or nodes[b][5]) and ((a, b) not in bad_edges or (a, b) in blocked_edges) \
+                and (a not in bad_nodes or nodes[a][5]) and (b not in bad_nodes or nodes[b][5]):
+            opened[a].append(b)
     model = bfs(start, full)
     engine = bfs(start, good)
+    engine_open = bfs(start, opened)
     # Areas the player cannot reach, grouped by the converter's own undirected connectivity (so one-way drops stay together).
     left = set(nodes) - engine
     groups, seen = [], set()
@@ -78,9 +92,9 @@ def analyse(points, log, out_path, name, seconds):
         seen |= comp
         groups.append(comp)
     groups.sort(key=len, reverse=True)
-    lines = [f"dungeon: {name}", f"nodes {len(nodes)}  reachable-model {len(model)} ({100*len(model)/len(nodes):.1f}%)  reachable-engine {len(engine)} ({100*len(engine)/len(nodes):.1f}%)",
+    lines = [f"dungeon: {name}", f"nodes {len(nodes)}  reachable-model {len(model)} ({100*len(model)/len(nodes):.1f}%)  reachable-engine {len(engine)} ({100*len(engine)/len(nodes):.1f}%)  doors-open {len(engine_open)} ({100*len(engine_open)/len(nodes):.1f}%)",
              f"engine-bad nodes {len(bad_nodes)}  bad edges {len(bad_edges)}  doors on {sum(1 for n in nodes.values() if n[5])} nodes  check-seconds {seconds:.0f}",
-             f"unreached groups: {len(groups)}"]
+             door_line, f"unreached groups: {len(groups)}"]
     reached_nodes = [nodes[n] for n in engine]
     grid = collections.defaultdict(list)
     for x, y, f, c, b, d, *_ in reached_nodes:
@@ -119,7 +133,7 @@ def analyse(points, log, out_path, name, seconds):
     lines.append("per block (name nodes reached): " + "; ".join(
         f"{blocks[i]} {sum(1 for n in nodes if nodes[n][4] == i)}/{sum(1 for n in engine if nodes[n][4] == i)}" for i in sorted(blocks)))
     open(out_path, "w").write("\n".join(lines) + "\n")
-    return lines[:4] + ["unreached by label: " + lines[-2]]
+    return lines[:5] + ["unreached by label: " + lines[-2]]
 
 
 def main():
@@ -127,6 +141,7 @@ def main():
     parser.add_argument("dungeons", nargs="+")
     parser.add_argument("--out", required=True)
     parser.add_argument("--timeout", type=int, default=600)
+    parser.add_argument("--exact-shape", action="store_true", help="convert with exact-shape collision (ExactShape.cs)")
     args = parser.parse_args()
     out = os.path.abspath(args.out)
     repo = os.path.normcase(os.path.dirname(os.path.dirname(HERE)))
@@ -138,7 +153,7 @@ def main():
         os.makedirs(folder, exist_ok=True)
         began = time.time()
         convert = subprocess.run(["dotnet", "run", "-c", "Release", "-v", "q", "--no-build", "--project", os.path.join(HERE, "DungeonConverter.csproj"),
-                                  "--", name, "--out", folder], capture_output=True, text=True, errors="replace")
+                                  "--", name, "--out", folder, *(["--exact-shape"] if args.exact_shape else [])], capture_output=True, text=True, errors="replace")
         convert_seconds = time.time() - began
         open(os.path.join(folder, "convert.log"), "w").write(convert.stdout + convert.stderr)
         if convert.returncode:

@@ -341,7 +341,7 @@ static partial class Program
                 // A cache's things sit side by side, a quarter cell apart around the spot.
                 double ox = k == 0 ? 0 : (k % 2 == 1 ? 1 : -1) * cell * 0.5, oy = k < 3 ? 0 : (k % 2 == 1 ? 1 : -1) * cell * 0.5;
                 if (k >= 3) ox = 0;
-                map.Append(LootThing(x + ox, y + oy, span.F - spans[0].F, group[k].type, group[k].arg));
+                map.Append(LootThing(x + ox, y + oy, ThingFloor(x + ox, y + oy, span.F, spans[0].F), group[k].type, group[k].arg));
                 CountLoot(group[k].type, group[k].arg);
             }
             spots.Add((x, y, n.F));

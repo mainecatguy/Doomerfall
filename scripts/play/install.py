@@ -123,6 +123,11 @@ def make_data(build_dir, target):
     slug = "".join(c for c in DUNGEON if c.isalnum()).lower()
     for suffix in (".wad", "_mesh.pk3", "_doors.pk3"):
         shutil.copy2(dungeon / (slug + suffix), stage / (slug + suffix))
+    # Exact-shape collision for play-exact.bat; the models, doors and actions are the same packages.
+    exact = scratch / "dungeon-exact"
+    run([exe, DUNGEON, "--out", exact, "--exact-shape", *arena2])
+    (stage / "exact").mkdir()
+    shutil.copy2(exact / (slug + ".wad"), stage / "exact" / (slug + ".wad"))
     print("data: overworld")
     world = scratch / "world"
     run([exe, "--world", "--out", world, *arena2])
@@ -133,6 +138,7 @@ def make_data(build_dir, target):
     for group in TOWN_GROUPS:
         print("data: town", group)
         run([exe, "--group", group, "--ddt", cache / f"T{group:05d}.ddt", "--out", scratch / f"town{group}", *arena2])
+    shutil.copytree(cache, stage / "cache-exact")  # play-exact.bat: its own cache, so grid dungeons are never reused
     print("data: item sprites")
     templates = REPO / "daggerfall-unity-master" / "Assets" / "StreamingAssets" / "ItemTemplates.txt"
     if not templates.exists():
@@ -142,6 +148,18 @@ def make_data(build_dir, target):
          ARENA2, templates, REPO / "mods" / "daggerfall_items", stage / "dfitems.pk3", scratch / "dfitems-manifest.tsv"])
     shutil.move(str(stage / "dfitems.pk3"), str(target / "dfitems.pk3"))
     replace_tree(stage, target / "data")  # Cached towns must come from the same converter as the packaged data.
+
+
+def exact_play(play):
+    """play.bat with exact-shape dungeon collision (tools/dungeon_converter/ExactShape.cs): the converter reads
+    DD_EXACT_SHAPE, dungeons convert into their own cache, and Privateer's Hold uses its exact map."""
+    for old, new in (('set "HERE=%~dp0"', 'set "HERE=%~dp0"\nset "DD_EXACT_SHAPE=1"'),
+                     ('"%DATA%\\cache"', '"%DATA%\\cache-exact"'),
+                     ('"%DATA%\\privateershold.wad"', '"%DATA%\\exact\\privateershold.wad"')):
+        if old not in play:
+            raise SystemExit("play-exact.bat: template changed, missing " + old)
+        play = play.replace(old, new, 1)
+    return play.replace("rem Doomerfall:", "rem Doomerfall with exact-shape dungeon collision (test build).\nrem Doomerfall:", 1)
 
 
 def main():
@@ -182,6 +200,7 @@ def main():
     # Dev mode: half of all dungeons start discovered on the travel map (DoomerfallDevTravel.cs).
     dev = play.replace("--dfu-arg -dfflow", "--dfu-arg -dfdevtravel --dfu-arg -dfflow", 1)
     (target / "play-dev.bat").write_text(dev, newline="\r\n")
+    (target / "play-exact.bat").write_text(exact_play(play), newline="\r\n")
     print("installed", target)
 
 

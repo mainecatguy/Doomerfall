@@ -107,6 +107,10 @@ static partial class Program
             else if (args[a] == "--no-walls" || args[a] == "--export-mesh" || args[a] == "--no-ceiling-relief" || args[a] == "--door-dump" || args[a] == "--action-dump" || args[a] == "--runtime-dungeon") { }
             else if (args[a] == "--texture-table") a++; // used by --export-mesh: six archives, comma separated
             else if (args[a] == "--grid-collision") gridCollision = true; // old axis-aligned boundaries and flat planes
+            else if (args[a] == "--exact-shape") exactShape = true; // ExactShape.cs: collision from the models' faces, no grid
+            else if (args[a] == "--exact-measure") exactMeasure = args[++a]; // ExactMeasure.cs: score a map against the models
+            else if (args[a] == "--exact-parity") exactParity = args[++a]; // ExactParity.cs: point collision parity, test only
+            else if (args[a] == "--parity-pitch") exactParityPitch = double.Parse(args[++a], CultureInfo.InvariantCulture);
             else if (args[a] == "--map-name") OutputMapName = args[++a];
             else if (args[a] == "--location") locationAt = args[++a]; // <region>,<index> of the "#<map id>" dungeon, found by the parent
             else if (args[a] == "--catalog-names") catalogNames = true; // door and action visuals named by model, as in ddruntime.pk3
@@ -115,6 +119,7 @@ static partial class Program
             else if (args[a] == "--open-actions") openActions = true;            else if (args[a] == "--route-step") routeStep = int.Parse(args[++a]); // diagnostic: models jumping or climbing
             else name = args[a];
         }
+        if (Environment.GetEnvironmentVariable("DD_EXACT_SHAPE") == "1" && exactParity == null) exactShape = true; // play-exact.bat, and tests of exact maps
         if (name == null || outDir == null)
         {
             Console.Error.WriteLine("usage: DungeonConverter \"<dungeon name>\" --out <dir> [--arena2 <dir>] [--cell 16]");
@@ -132,6 +137,8 @@ static partial class Program
         currentMapId = location.MapTableData.MapId;
         V3 entrance = entranceMarker = LoadGeometry(arena2, location);
         Prof.Mark("load-geometry");
+        if (exactMeasure != null) return RunExactMeasure(exactMeasure, entrance);
+        if (exactParity != null) return RunExactParity(exactParity);
         overlapFloors = true; // dungeons only: building interiors and exteriors share BuildGrid and keep their collision
         BuildGrid();
         Prof.Mark("build-grid");
@@ -141,8 +148,11 @@ static partial class Program
         DumpLine("walls");
         Prof.Mark("walls-posts");
         relaxedStairs = RelaxStairs();
+        Prof.Mark("stairs");
         gapCells = CloseGaps();
+        Prof.Mark("gaps");
         if (!args.Contains("--no-ceiling-relief")) RelieveCeilings();
+        Prof.Mark("ceilings");
         int lidCells = OpenLidRims();
         Prof.Mark("stairs-gaps-ceilings-lids");
         if (lidFootprints.Count > 0) Console.WriteLine($"coffin rims: {lidCells} cells regained the air above the rim, {lidFootprints.Count} lids");
@@ -151,6 +161,7 @@ static partial class Program
         if (!gridCollision) AssignPlanes();
         Prof.Mark("assign-planes");
         AssignWater();
+        Prof.Mark("water");
         if (!gridCollision && smoothDungeon) AbsorbSlivers();
         Prof.Mark("water-slivers");
         if (args.Contains("--door-dump"))
@@ -193,9 +204,11 @@ static partial class Program
         var points = WritePoints(nodes, edges, start);
         Prof.Mark("find-start-points");
         SetPickupPlace(PickupDungeon, currentMapId);
-        var mapStats = WriteMap(Path.Combine(outDir, slug + ".wad"), nodes[start], points, nodes, edges);
+        // Exact shape: the grid above still answers the gameplay passes (route nodes, doors, water, markers, pickups).
+        var mapStats = exactShape ? RunExactShape(outDir, slug, entrance, nodes, edges, start, points)
+            : WriteMap(Path.Combine(outDir, slug + ".wad"), nodes[start], points, nodes, edges);
         Prof.Mark("write-map");
-        File.WriteAllText(Path.Combine(outDir, slug + ".points.txt"), points);
+        if (!exactShape) File.WriteAllText(Path.Combine(outDir, slug + ".points.txt"), points); // the exact path writes its own
         // The game's map step (RuntimeDungeon.cs) reads neither the water probes nor the stats report.
         bool runtime = args.Contains("--runtime-dungeon");
         if (!runtime) WriteWaterProbes(outDir, slug, nodes[start]);
@@ -1029,6 +1042,7 @@ static partial class Program
             sectorText.Append($"sector {{ heightfloor = {spans[0].F}; heightceiling = {spans[^1].C}; texturefloor = \"FLOOR0_1\"; textureceiling = \"{(SkyCeiling == spans[^1].C ? "F_SKY1" : "CEIL3_5")}\"; lightlevel = 176;{(sectorTag[s] > 0 ? $" id = {sectorTag[s]};" : "")}{PlaneText(spans[0].FP, false)}{PlaneText(spans[^1].CP, true)} }}\n");
         }
 
+        Prof.Mark("write-map-sectors");
         int doorControlBase = nextTag + 1000;
         foreach (var d in doors) d.Control = doorControlBase + d.Id;
         int Side(int sector, bool twoSided, string middle = "STONE2")
@@ -1104,7 +1118,9 @@ static partial class Program
                     emitted.Add((ax, ay, bx, by, chain.Heights));
                 }
         }
+        Prof.Mark("write-map-boundaries");
         MeasureFit(emitted);
+        Prof.Mark("write-map-measure-fit");
 
         // Control sectors for solid slabs between stacked rooms, and for closed doors.
         int controls = 0, controlX = minX, controlY = minY - 64;
@@ -1159,8 +1175,10 @@ static partial class Program
         var (startX, startY) = StartSpot(start);
         map.Append(FormattableString.Invariant($"thing {{ x = {startX:F1}; y = {startY:F1}; height = {start.F - BaseFloor(start)}.0; angle = 0; type = 1; skill1 = true; skill2 = true; skill3 = true; skill4 = true; skill5 = true; single = true; }}\n"));
 
+        Prof.Mark("write-map-controls-text");
         AppendEnemies(map);
         if (pickupNodes != null) AppendPickups(map, pickupNodes, pickupEdges, start.Id);
+        Prof.Mark("write-map-markers-pickups");
         var doorList = new StringBuilder();
         foreach (var id in usedDoors) doorList.Append($"D {doors[id].Control} {doors[id].Height} {doors[id].Block}\n");
         foreach (var d in doors) doorList.Append($"DC {d.Id} {d.Control}\n"); // door order matches DFDOORS
@@ -1182,7 +1200,7 @@ static partial class Program
             // The span whose floor is the highest one still at or below the marker (plus a step), with room to stand.
             Span span = spans.Where(s => s.F <= e.Z + StepHeight && s.C - s.F >= ActorHeight).OrderByDescending(s => s.F).FirstOrDefault();
             if (span == null) { enemiesSkipped++; continue; }
-            map.Append(EnemyRoster.MarkerThing(e, span.F - spans[0].F));
+            map.Append(EnemyRoster.MarkerThing(e, ThingFloor(e.X, e.Y, span.F, spans[0].F)));
             placed++;
         }
         Console.WriteLine($"enemies: {placed} encounter markers, {enemiesSkipped} skipped (no floor under the marker), of {enemyPlacements.Count} placements");
@@ -1193,7 +1211,7 @@ static partial class Program
             var spans = i >= 0 && j >= 0 && i < width && j < height ? grid[Index(i, j)] : null;
             Span span = spans?.Where(s => s.F <= t.Z + StepHeight && s.C - s.F >= ActorHeight).OrderByDescending(s => s.F).FirstOrDefault();
             if (span == null) continue;
-            map.Append(EnemyRoster.TreasureThing(t, span.F - spans[0].F));
+            map.Append(EnemyRoster.TreasureThing(t, ThingFloor(t.X, t.Y, span.F, spans[0].F)));
             treasure++;
         }
         Console.WriteLine($"treasure: {treasure} treasure markers of {treasurePlacements.Count}");

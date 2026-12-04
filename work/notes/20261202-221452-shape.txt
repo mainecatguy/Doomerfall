@@ -1,0 +1,140 @@
+## Privateer's Hold
+faces 4334, planes 2193, doors skipped 58, action models skipped 5, non-planar (>0.5u) 2
+face area %: flat floor 23.1, walkable slope 4.1, steep up 0.0, vertical 40.4, steep down 5.9, sloped ceiling 6.5, flat ceiling 20.0
+floor face area % by slope: up to 45deg 2.01, 45-70deg 2.09, over 70deg 0.04
+vertical face area by direction %: axis 89.4, 45deg 2.2, other 8.4
+open floor area 4.96 M sq units (310100 samples at 4)
+open area %: one interval flat 41.2, one interval sloped 18.7, stacked (3D floor) 40.1 (of which sloped 17.0); sloped floor 17.0, sloped ceiling 34.6; extra too-low gaps 2.6; messy order 2.7
+regions (exact sectors, sampled): 2757, of them under 64 sq u: 530 (0.28% of area), 64-256 sq u: 615
+vertical faces inside open space that block the body: 65, length 0.6k, of which partial height (air above) 49, length 0.2k (all added to the lines below)
+exact boundary lines (merged collinear, before intersection splits): 2352, axis-aligned 61.4% of lines and 80.9% of length, total length 234.0k; edges tested 5073
+arrangement: 2026 crossings, 1493 T-junctions -> 4617 vertices, 7369 linedefs (880 under 2 units), 2866 faces incl. solid and outside (Euler); 17 ms
+real wall to nearest exact line (cap 24): samples 36308, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 58 ms, analysis 535 ms = face stats and buckets 30, 4-unit sampling and regions (measuring only) 471, candidate lines with side tests 17, splitting 18
+
+## Scourg Barrow
+faces 16474, planes 7365, doors skipped 212, action models skipped 28, non-planar (>0.5u) 6
+face area %: flat floor 19.9, walkable slope 7.5, steep up 3.2, vertical 33.0, steep down 8.6, sloped ceiling 12.5, flat ceiling 15.4
+floor face area % by slope: up to 45deg 3.99, 45-70deg 3.47, over 70deg 3.15
+vertical face area by direction %: axis 89.2, 45deg 1.5, other 9.3
+open floor area 23.67 M sq units (1479167 samples at 4)
+open area %: one interval flat 39.5, one interval sloped 30.4, stacked (3D floor) 30.1 (of which sloped 19.1); sloped floor 28.1, sloped ceiling 48.7; extra too-low gaps 1.7; messy order 1.7
+regions (exact sectors, sampled): 13008, of them under 64 sq u: 3173 (0.32% of area), 64-256 sq u: 2413
+vertical faces inside open space that block the body: 139, length 5.1k, of which partial height (air above) 100, length 3.1k (all added to the lines below)
+exact boundary lines (merged collinear, before intersection splits): 8837, axis-aligned 54.2% of lines and 69.7% of length, total length 1057.3k; edges tested 20065
+arrangement: 7946 crossings, 5916 T-junctions -> 17093 vertices, 28471 linedefs (2214 under 2 units), 11588 faces incl. solid and outside (Euler); 33 ms
+real wall to nearest exact line (cap 24): samples 130666, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 93 ms, analysis 828 ms = face stats and buckets 8, 4-unit sampling and regions (measuring only) 712, candidate lines with side tests 74, splitting 33
+
+## #1001
+faces 9386, planes 5133, doors skipped 43, action models skipped 153, non-planar (>0.5u) 0
+face area %: flat floor 11.2, walkable slope 2.1, steep up 0.6, vertical 69.7, steep down 2.4, sloped ceiling 4.2, flat ceiling 9.8
+floor face area % by slope: up to 45deg 0.76, 45-70deg 1.33, over 70deg 0.60
+vertical face area by direction %: axis 83.6, 45deg 0.0, other 16.3
+open floor area 11.75 M sq units (734253 samples at 4)
+open area %: one interval flat 52.1, one interval sloped 3.6, stacked (3D floor) 44.3 (of which sloped 31.9); sloped floor 17.6, sloped ceiling 32.7; extra too-low gaps 0.6; messy order 3.8
+regions (exact sectors, sampled): 8657, of them under 64 sq u: 4041 (0.78% of area), 64-256 sq u: 2093
+vertical faces inside open space that block the body: 501, length 6.5k, of which partial height (air above) 501, length 6.5k (all added to the lines below)
+exact boundary lines (merged collinear, before intersection splits): 6393, axis-aligned 34.7% of lines and 57.6% of length, total length 474.8k; edges tested 11394
+arrangement: 9268 crossings, 5636 T-junctions -> 13954 vertices, 25498 linedefs (5745 under 2 units), 11706 faces incl. solid and outside (Euler); 15 ms
+real wall to nearest exact line (cap 24): samples 91580, mean 0.00, median 0.00, p95 0.00, within 1 unit 99.9%, within 3 units 100.0%
+time: load 103 ms, analysis 796 ms = face stats and buckets 7, 4-unit sampling and regions (measuring only) 750, candidate lines with side tests 24, splitting 15
+
+## #630439035
+faces 18722, planes 8082, doors skipped 224, action models skipped 69, non-planar (>0.5u) 0
+face area %: flat floor 20.6, walkable slope 5.6, steep up 0.1, vertical 42.6, steep down 5.1, sloped ceiling 8.3, flat ceiling 17.7
+floor face area % by slope: up to 45deg 3.30, 45-70deg 2.26, over 70deg 0.07
+vertical face area by direction %: axis 88.3, 45deg 3.2, other 8.4
+open floor area 21.43 M sq units (1339595 samples at 4)
+open area %: one interval flat 46.4, one interval sloped 21.9, stacked (3D floor) 31.7 (of which sloped 14.7); sloped floor 19.5, sloped ceiling 35.7; extra too-low gaps 1.0; messy order 2.2
+regions (exact sectors, sampled): 7919, of them under 64 sq u: 1252 (0.14% of area), 64-256 sq u: 1255
+vertical faces inside open space that block the body: 186, length 2.9k, of which partial height (air above) 91, length 0.6k (all added to the lines below)
+exact boundary lines (merged collinear, before intersection splits): 8465, axis-aligned 59.8% of lines and 83.6% of length, total length 881.2k; edges tested 22276
+arrangement: 5490 crossings, 5917 T-junctions -> 14857 vertices, 23377 linedefs (3036 under 2 units), 8814 faces incl. solid and outside (Euler); 9 ms
+real wall to nearest exact line (cap 24): samples 150329, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 46 ms, analysis 528 ms = face stats and buckets 6, 4-unit sampling and regions (measuring only) 489, candidate lines with side tests 25, splitting 9
+
+## #6634853
+faces 12866, planes 5033, doors skipped 158, action models skipped 52, non-planar (>0.5u) 0
+face area %: flat floor 21.3, walkable slope 3.6, steep up 0.1, vertical 47.9, steep down 1.8, sloped ceiling 6.4, flat ceiling 18.9
+floor face area % by slope: up to 45deg 2.49, 45-70deg 1.13, over 70deg 0.06
+vertical face area by direction %: axis 91.6, 45deg 2.2, other 6.3
+open floor area 16.93 M sq units (1057871 samples at 4)
+open area %: one interval flat 51.2, one interval sloped 21.5, stacked (3D floor) 27.3 (of which sloped 7.1); sloped floor 15.5, sloped ceiling 28.1; extra too-low gaps 0.6; messy order 1.1
+regions (exact sectors, sampled): 4551, of them under 64 sq u: 630 (0.08% of area), 64-256 sq u: 565
+vertical faces inside open space that block the body: 83, length 2.3k, of which partial height (air above) 56, length 0.2k (all added to the lines below)
+exact boundary lines (merged collinear, before intersection splits): 6082, axis-aligned 59.2% of lines and 85.7% of length, total length 634.3k; edges tested 14026
+arrangement: 2925 crossings, 3827 T-junctions -> 9819 vertices, 14986 linedefs (1751 under 2 units), 5440 faces incl. solid and outside (Euler); 10 ms
+real wall to nearest exact line (cap 24): samples 133358, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 23 ms, analysis 510 ms = face stats and buckets 3, 4-unit sampling and regions (measuring only) 472, candidate lines with side tests 24, splitting 10
+
+## #19021260
+faces 14076, planes 5692, doors skipped 178, action models skipped 54, non-planar (>0.5u) 0
+face area %: flat floor 21.4, walkable slope 7.1, steep up 0.1, vertical 36.6, steep down 6.8, sloped ceiling 10.1, flat ceiling 18.0
+floor face area % by slope: up to 45deg 4.98, 45-70deg 2.13, over 70deg 0.11
+vertical face area by direction %: axis 91.8, 45deg 1.5, other 6.7
+open floor area 18.88 M sq units (1179707 samples at 4)
+open area %: one interval flat 36.5, one interval sloped 27.8, stacked (3D floor) 35.8 (of which sloped 20.2); sloped floor 27.8, sloped ceiling 43.7; extra too-low gaps 1.3; messy order 1.1
+regions (exact sectors, sampled): 6655, of them under 64 sq u: 956 (0.13% of area), 64-256 sq u: 927
+vertical faces inside open space that block the body: 160, length 1.8k, of which partial height (air above) 128, length 0.6k (all added to the lines below)
+exact boundary lines (merged collinear, before intersection splits): 6298, axis-aligned 62.9% of lines and 84.3% of length, total length 749.7k; edges tested 16509
+arrangement: 3581 crossings, 4208 T-junctions -> 10628 vertices, 16543 linedefs (1183 under 2 units), 6144 faces incl. solid and outside (Euler); 17 ms
+real wall to nearest exact line (cap 24): samples 114257, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 55 ms, analysis 585 ms = face stats and buckets 5, 4-unit sampling and regions (measuring only) 518, candidate lines with side tests 45, splitting 17
+
+## #83032363
+faces 10117, planes 4092, doors skipped 167, action models skipped 43, non-planar (>0.5u) 0
+face area %: flat floor 21.3, walkable slope 5.0, steep up 1.5, vertical 41.9, steep down 3.3, sloped ceiling 8.2, flat ceiling 18.7
+floor face area % by slope: up to 45deg 3.18, 45-70deg 1.83, over 70deg 1.54
+vertical face area by direction %: axis 92.2, 45deg 0.6, other 7.2
+open floor area 11.85 M sq units (740595 samples at 4)
+open area %: one interval flat 37.7, one interval sloped 17.1, stacked (3D floor) 45.2 (of which sloped 20.6); sloped floor 24.8, sloped ceiling 36.0; extra too-low gaps 1.5; messy order 3.1
+regions (exact sectors, sampled): 5025, of them under 64 sq u: 975 (0.19% of area), 64-256 sq u: 888
+vertical faces inside open space that block the body: 93, length 1.4k, of which partial height (air above) 77, length 0.3k (all added to the lines below)
+exact boundary lines (merged collinear, before intersection splits): 5115, axis-aligned 50.6% of lines and 76.1% of length, total length 516.6k; edges tested 11009
+arrangement: 3794 crossings, 3456 T-junctions -> 8849 vertices, 14671 linedefs (1907 under 2 units), 5981 faces incl. solid and outside (Euler); 5 ms
+real wall to nearest exact line (cap 24): samples 100956, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 107 ms, analysis 356 ms = face stats and buckets 4, 4-unit sampling and regions (measuring only) 331, candidate lines with side tests 16, splitting 5
+
+## rmb:TVRNAL01.RMB
+faces 1012, planes 372, doors skipped 0, action models skipped 0, non-planar (>0.5u) 0
+face area %: flat floor 25.5, walkable slope 0.1, steep up 0.0, vertical 46.4, steep down 0.0, sloped ceiling 11.9, flat ceiling 16.0
+floor face area % by slope: up to 45deg 0.08, 45-70deg 0.03, over 70deg 0.04
+vertical face area by direction %: axis 99.3, 45deg 0.5, other 0.3
+open floor area 0.39 M sq units (24484 samples at 4)
+open area %: one interval flat 8.6, one interval sloped 2.4, stacked (3D floor) 89.0 (of which sloped 64.1); sloped floor 0.9, sloped ceiling 66.3; extra too-low gaps 15.5; messy order 9.3
+regions (exact sectors, sampled): 215, of them under 64 sq u: 50 (0.33% of area), 64-256 sq u: 55
+vertical faces inside open space that block the body: 28, length 1.5k, of which partial height (air above) 0, length 0.0k (all added to the lines below)
+exact boundary lines (merged collinear, before intersection splits): 475, axis-aligned 79.8% of lines and 94.3% of length, total length 20.9k; edges tested 983
+arrangement: 57 crossings, 177 T-junctions -> 617 vertices, 755 linedefs (44 under 2 units), 218 faces incl. solid and outside (Euler); 0 ms
+real wall to nearest exact line (cap 24): samples 4945, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 10 ms, analysis 14 ms = face stats and buckets 0, 4-unit sampling and regions (measuring only) 12, candidate lines with side tests 1, splitting 0
+
+## rmb:TVRNGM00.RMB
+faces 1312, planes 577, doors skipped 0, action models skipped 0, non-planar (>0.5u) 0
+face area %: flat floor 23.9, walkable slope 0.3, steep up 0.4, vertical 52.4, steep down 0.4, sloped ceiling 0.2, flat ceiling 22.4
+floor face area % by slope: up to 45deg 0.20, 45-70deg 0.05, over 70deg 0.43
+vertical face area by direction %: axis 91.8, 45deg 1.2, other 6.9
+open floor area 0.39 M sq units (24142 samples at 4)
+open area %: one interval flat 13.2, one interval sloped 0.1, stacked (3D floor) 86.7 (of which sloped 3.9); sloped floor 2.2, sloped ceiling 2.0; extra too-low gaps 1.9; messy order 10.5
+regions (exact sectors, sampled): 315, of them under 64 sq u: 134 (0.74% of area), 64-256 sq u: 70
+vertical faces inside open space that block the body: 2, length 0.0k, of which partial height (air above) 2, length 0.0k (all added to the lines below)
+exact boundary lines (merged collinear, before intersection splits): 735, axis-aligned 24.4% of lines and 57.0% of length, total length 24.6k; edges tested 1500
+arrangement: 232 crossings, 386 T-junctions -> 1026 vertices, 1429 linedefs (344 under 2 units), 486 faces incl. solid and outside (Euler); 1 ms
+real wall to nearest exact line (cap 24): samples 5306, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 2 ms, analysis 10 ms = face stats and buckets 0, 4-unit sampling and regions (measuring only) 7, candidate lines with side tests 2, splitting 1
+
+## rmb:MAGEAA10.RMB
+faces 1125, planes 416, doors skipped 0, action models skipped 0, non-planar (>0.5u) 0
+face area %: flat floor 24.5, walkable slope 0.0, steep up 0.0, vertical 51.5, steep down 0.0, sloped ceiling 0.0, flat ceiling 23.9
+floor face area % by slope: up to 45deg 0.01, 45-70deg 0.01, over 70deg 0.02
+vertical face area by direction %: axis 92.8, 45deg 0.1, other 7.2
+open floor area 0.93 M sq units (58274 samples at 4)
+open area %: one interval flat 57.2, one interval sloped 0.0, stacked (3D floor) 42.8 (of which sloped 0.3); sloped floor 0.1, sloped ceiling 0.2; extra too-low gaps 0.0; messy order 3.2
+regions (exact sectors, sampled): 182, of them under 64 sq u: 34 (0.08% of area), 64-256 sq u: 27
+vertical faces inside open space that block the body: 23, length 0.9k, of which partial height (air above) 2, length 0.1k (all added to the lines below)
+exact boundary lines (merged collinear, before intersection splits): 585, axis-aligned 29.4% of lines and 74.3% of length, total length 34.6k; edges tested 1257
+arrangement: 131 crossings, 284 T-junctions -> 805 vertices, 1067 linedefs (314 under 2 units), 312 faces incl. solid and outside (Euler); 1 ms
+real wall to nearest exact line (cap 24): samples 8111, mean 0.00, median 0.00, p95 0.00, within 1 unit 100.0%, within 3 units 100.0%
+time: load 2 ms, analysis 16 ms = face stats and buckets 0, 4-unit sampling and regions (measuring only) 13, candidate lines with side tests 2, splitting 1
+

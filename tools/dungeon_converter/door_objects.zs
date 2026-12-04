@@ -70,6 +70,8 @@ class DFDoor : Actor
 	int lockValue;				// the live lock, as DaggerfallActionDoor.CurrentLockValue: 0 unlocked, 20 or more magically held
 	bool stalled, sightOpen;
 	bool solidWhenOpen;			// city gates: also held by any solid actor in the swing, not only by bodies
+	bool thinLinks;				// dungeon doors (set before Setup): links follow the thin leaf (LinkSize, LinkCount). City gates
+								// and doors from saves made before this field keep square links until Relink.
 	bool passable;				// links are currently non-solid to movement, because a body is inside them
 	int checkPhase;				// spreads the idle overlap check over the tics of a second
 	Array<int> sightSectors;	// control sectors of the see-blocking 3D floors in this doorway
@@ -106,7 +108,7 @@ class DFDoor : Actor
 		rowY = leafAlongY ? centerX : centerY;
 		linkRadius = (leafAlongY ? x1 - x0 : y1 - y0) / 2;
 		double span = length - 2 * linkRadius;
-		int count = int(ceil(span / (2 * linkRadius))) + 1;
+		int count = LinkCount(x0, x1, y0, y1, thinLinks);
 		linkX.Clear();
 		links.Clear();
 		for (int i = 0; i < count; i++)
@@ -119,16 +121,34 @@ class DFDoor : Actor
 		}
 	}
 
-	// A save made before leaves along Y were handled holds the wide square links: build them again where the leaf is.
+	// Thin links (dungeon doors) stand one half thickness apart along the leaf. They shrink away from the axes
+	// (LinkSize), and neighbours stay overlapping at every swing angle only up to about 1.66 x the half thickness apart
+	// (worst near 22.5 degrees); one half thickness apart also keeps the notches between them at most half the leaf deep.
+	// Square links (city gates) keep their full size and stand up to one leaf thickness apart.
+	static int LinkCount(double x0, double x1, double y0, double y1, bool thin)
+	{
+		bool alongY = y1 - y0 > x1 - x0;
+		double half = (alongY ? x1 - x0 : y1 - y0) / 2, length = alongY ? y1 - y0 : x1 - x0;
+		return int(ceil((length - 2 * half) / ((thin ? 1 : 2) * half))) + 1;
+	}
+
+	// A dungeon door from an older save holds links laid out the old way (wide squares across a leaf along Y, or the
+	// older square row): build them again, thin, where the leaf is.
 	void Relink(double x0, double x1, double y0, double y1)
 	{
-		if (leafAlongY == (y1 - y0 > x1 - x0)) return;
+		if (thinLinks && leafAlongY == (y1 - y0 > x1 - x0) && links.Size() == LinkCount(x0, x1, y0, y1, true)) return;
+		thinLinks = true;
 		foreach (link : links) if (link) link.Destroy();
 		MakeLinks(x0, x1, y0, y1);
 		passable = false;
 		Place(false);
 		UpdateBlocking();
 	}
+
+	// Doom's bodies are squares that never turn. A square link reaches r * (|cos| + |sin|) across a leaf at this angle,
+	// so it is shrunk to reach exactly the leaf's half thickness: a diagonal open leaf then stands no further into its
+	// doorway than the real thin leaf does. City gates (thinLinks false) keep full-size links.
+	double LinkSize(double angle) { return thinLinks ? linkRadius / (abs(cos(angle)) + abs(sin(angle))) : linkRadius; }
 
 	vector2 LinkAt(int i, double angle)
 	{
@@ -138,9 +158,11 @@ class DFDoor : Actor
 	void Place(bool interpolate)
 	{
 		double angle = closedAngle + swung * swingDir;
+		double size = LinkSize(angle);
 		for (int i = 0; i < links.Size(); i++)
 		{
 			vector2 at = LinkAt(i, angle);
+			if (links[i].radius != size) links[i].A_SetSize(size, top - bottom, false);
 			links[i].SetOrigin((at.x, at.y, bottom), false);
 		}
 		vector2 middle = ToWorld(centerX, centerY, angle);
@@ -189,6 +211,7 @@ class DFDoor : Actor
 	bool Clear(double next, bool bodiesOnly = false)
 	{
 		double angle = closedAngle + next * swingDir;
+		double size = LinkSize(angle);
 		for (int i = 0; i < links.Size(); i++)
 		{
 			vector2 at = LinkAt(i, angle);
@@ -199,7 +222,7 @@ class DFDoor : Actor
 				if (!t.bSOLID || t is "DFDoorBlocker") continue;
 				if (bodiesOnly && !t.player && !t.bISMONSTER) continue;
 				double tr = t.DD_MoveRadius();	// door leaves are level geometry: monsters squeeze past them (narrower on Daggerfall maps)
-				if (abs(t.pos.x - at.x) >= tr + linkRadius || abs(t.pos.y - at.y) >= tr + linkRadius) continue;
+				if (abs(t.pos.x - at.x) >= tr + size || abs(t.pos.y - at.y) >= tr + size) continue;
 				if (t.pos.z >= top || t.pos.z + t.height <= bottom) continue;
 				return false;
 			}
@@ -307,7 +330,10 @@ class DFDoor : Actor
 class DFDoorHandler : EventHandler
 {
 	Array<DFDoor> doors;
-	bool linksChecked;	// false only in a save or snapshot made before Relink existed, and until the map's first spawn
+	// The link layout this map's doors were built or checked with. Older saves and snapshots hold a smaller number (0
+	// before this field existed), so their doors are checked by Relink once on the first tick.
+	const LINK_LAYOUT = 2;
+	int linkLayout;
 
 	// True while Daggerfall is attached (dd_bridge.cpp sets dd_bridge_session). Without it nobody can answer a locked
 	// door, so locks do not hold.
@@ -411,8 +437,8 @@ class DFDoorHandler : EventHandler
 	// The engine does not call WorldLoaded on a map handler restored from a save, so the first tick does it.
 	override void WorldTick()
 	{
-		if (linksChecked) return;
-		linksChecked = true;
+		if (linkLayout == LINK_LAYOUT) return;
+		linkLayout = LINK_LAYOUT;
 		if (DFDungeonData.OnDungeonMap()) Relink();
 	}
 
@@ -442,7 +468,7 @@ class DFDoorHandler : EventHandler
 	{
 		if (e.IsSaveGame || e.IsReopen || !DFDungeonData.OnDungeonMap()) return;
 		DFStartPlace.Place();	// before the doors, so their links are not counted as blocking the start
-		linksChecked = true;	// doors spawned below are laid out by Setup
+		linkLayout = LINK_LAYOUT;	// doors spawned below are laid out by Setup
 		String body = DFDungeonData.Read("DFDOORS");
 		if (!body.Length()) return;
 		Array<String> lines;
@@ -455,6 +481,7 @@ class DFDoorHandler : EventHandler
 			if (f.Size() < 11) continue;
 			let door = DFDoor(Actor.Spawn("DFDoor", (f[1].ToDouble(), f[2].ToDouble(), f[3].ToDouble()), NO_REPLACE));
 			if (f[0].Left(1) == "_") door.visualName = "DFDoorVisual" .. f[0];
+			door.thinLinks = true;
 			door.Setup(f[0].ToInt(), f[1].ToDouble(), f[2].ToDouble(), f[3].ToDouble(), f[4].ToDouble(),
 				f[5].ToDouble(), f[6].ToDouble(), f[7].ToDouble(), f[8].ToDouble(), f[9].ToDouble(), f[10].ToDouble());
 			if (f.Size() > 11) door.swingDir = f[11].ToDouble();

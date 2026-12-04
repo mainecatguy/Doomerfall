@@ -1,0 +1,66 @@
+== Privateer's Hold  exit 0  wall 1.8 s
+  grid: 387x387 cells of 12 units
+  open cells: 34921
+  vertically stacked cells: 13873 (39.7%), max layers 6
+  sectors: 2644, control sectors: 3239, lines: 20387
+  boundary lines: 7431, not axis-aligned: 2168
+  boundary to nearest real wall: samples 57182, mean 7.74, median 0.93, p95 24.00, within 1 unit 50.2%, within 3 units 57.3%
+  real wall to nearest boundary: samples 46844, mean 1.61, median 0.00, p95 6.23, within 1 unit 63.0%, within 3 units 73.9%
+  sloped spans: floors 5147, ceilings 10851; planes 548
+  chains: 6506, fitted 5903, smoothed staircase 593, returned to grid 10, door chains left on grid 0, passes 4, staircase corners left 53
+  stages ms: startup 500, find-dungeon 38, load-geometry 60, build-grid 53, walls-posts 47, stairs-gaps-ceilings-lids 365, doors 1, assign-planes 47, water-slivers 103, route-nodes 37, find-start-points 13, write-map 367, probes-stats 197
+== Scourg Barrow  exit 0  wall 5.0 s
+  grid: 643x899 cells of 12 units
+  open cells: 167934
+  vertically stacked cells: 52198 (31.1%), max layers 7
+  sectors: 20255, control sectors: 12990, lines: 104596
+  boundary lines: 52636, not axis-aligned: 15770
+  boundary to nearest real wall: samples 305400, mean 12.76, median 14.58, p95 24.00, within 1 unit 33.5%, within 3 units 38.4%
+  real wall to nearest boundary: samples 169540, mean 1.38, median 0.00, p95 5.02, within 1 unit 68.3%, within 3 units 77.9%
+  sloped spans: floors 39726, ceilings 81291; planes 2422
+  chains: 48156, fitted 42986, smoothed staircase 5105, returned to grid 65, door chains left on grid 0, passes 3, staircase corners left 284
+  stages ms: startup 43, find-dungeon 30, load-geometry 104, build-grid 197, walls-posts 121, stairs-gaps-ceilings-lids 1144, doors 1, assign-planes 148, water-slivers 478, route-nodes 140, find-start-points 86, write-map 1430, probes-stats 1064
+== #1001  exit 0  wall 3.1 s
+  grid: 787x259 cells of 12 units
+  open cells: 83059
+  vertically stacked cells: 37340 (45.0%), max layers 7
+  sectors: 7586, control sectors: 11842, lines: 67408
+  boundary lines: 20040, not axis-aligned: 6631
+  boundary to nearest real wall: samples 112355, mean 12.88, median 14.00, p95 24.00, within 1 unit 30.9%, within 3 units 36.3%
+  real wall to nearest boundary: samples 113476, mean 1.53, median 0.00, p95 4.50, within 1 unit 63.6%, within 3 units 72.4%
+  sloped spans: floors 8579, ceilings 34873; planes 2417
+  chains: 18164, fitted 16048, smoothed staircase 2074, returned to grid 42, door chains left on grid 0, passes 4, staircase corners left 208
+  stages ms: startup 46, find-dungeon 35, load-geometry 70, build-grid 98, walls-posts 98, stairs-gaps-ceilings-lids 813, doors 1, assign-planes 106, water-slivers 278, route-nodes 74, find-start-points 34, write-map 844, probes-stats 568
+== #630439035  exit 0  wall 4.1 s
+  grid: 643x643 cells of 12 units
+  open cells: 163695
+  vertically stacked cells: 52746 (32.2%), max layers 5
+  sectors: 9235, control sectors: 6767, lines: 54527
+  boundary lines: 27459, not axis-aligned: 6508
+  boundary to nearest real wall: samples 233152, mean 8.17, median 1.14, p95 24.00, within 1 unit 49.6%, within 3 units 56.0%
+  real wall to nearest boundary: samples 195785, mean 1.20, median 0.00, p95 4.50, within 1 unit 72.0%, within 3 units 80.2%
+  sloped spans: floors 29780, ceilings 56739; planes 1796
+  chains: 23559, fitted 21925, smoothed staircase 1565, returned to grid 69, door chains left on grid 0, passes 5, staircase corners left 297
+  stages ms: startup 46, find-dungeon 36, load-geometry 105, build-grid 186, walls-posts 158, stairs-gaps-ceilings-lids 888, doors 1, assign-planes 124, water-slivers 378, route-nodes 94, find-start-points 98, write-map 1120, probes-stats 844
+== #6634853  exit 0  wall 2.9 s
+  grid: 771x643 cells of 12 units
+  open cells: 121089
+  vertically stacked cells: 35168 (29.0%), max layers 7
+  sectors: 4625, control sectors: 2544, lines: 24529
+  boundary lines: 14353, not axis-aligned: 3328
+  boundary to nearest real wall: samples 153540, mean 5.56, median 0.00, p95 24.00, within 1 unit 61.2%, within 3 units 67.4%
+  real wall to nearest boundary: samples 161315, mean 1.06, median 0.00, p95 4.50, within 1 unit 74.8%, within 3 units 82.3%
+  sloped spans: floors 18067, ceilings 33826; planes 1216
+  chains: 11948, fitted 10970, smoothed staircase 959, returned to grid 19, door chains left on grid 0, passes 3, staircase corners left 129
+  stages ms: startup 45, find-dungeon 34, load-geometry 87, build-grid 124, walls-posts 169, stairs-gaps-ceilings-lids 741, doors 1, assign-planes 104, water-slivers 231, route-nodes 79, find-start-points 71, write-map 650, probes-stats 539
+== #19021260  exit 0  wall 3.5 s
+  grid: 643x643 cells of 12 units
+  open cells: 139344
+  vertically stacked cells: 51815 (37.2%), max layers 6
+  sectors: 7767, control sectors: 4768, lines: 42249
+  boundary lines: 23177, not axis-aligned: 4926
+  boundary to nearest real wall: samples 200866, mean 10.15, median 3.26, p95 24.00, within 1 unit 44.0%, within 3 units 49.6%
+  real wall to nearest boundary: samples 144989, mean 1.24, median 0.00, p95 4.50, within 1 unit 72.3%, within 3 units 80.4%
+  sloped spans: floors 37517, ceilings 58699; planes 1754
+  chains: 20316, fitted 18723, smoothed staircase 1563, returned to grid 30, door chains left on grid 0, passes 3, staircase corners left 225
+  stages ms: startup 49, find-dungeon 37, load-geometry 93, build-grid 137, walls-posts 155, stairs-gaps-ceilings-lids 865, doors 1, assign-planes 156, water-slivers 318, route-nodes 97, find-start-points 29, write-map 860, probes-stats 677
