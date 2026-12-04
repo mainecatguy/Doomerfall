@@ -313,6 +313,10 @@ AActor *SpawnMook(FLevelLocals *Level, PClassActor *cls, uint64_t id, const DVec
 		mo = Spawn(Level, cls, at, replace ? ALLOW_REPLACE : NO_REPLACE);
 	}
 	if (!mo) return nullptr;
+	// A facing of its own, one of Doom's 8 map directions from its id (the same every visit). Spawn() faces everything east,
+	// and a monster sees only ahead of it, so a whole dungeon was blind to anyone coming from the west. A spawner's monster
+	// takes the spawner's facing.
+	mo->Angles.Yaw = DAngle::fromDeg(double(DD_LootSeedOf(id, 0x66616365ull) % 8) * 45.);
 	if (DD_IsDrlaSpawner(mo)) mo->ddHandoffId = id;	// Passed on to the monster it makes (DD_SpawnerHandoff).
 	else if ((mo->flags3 & MF3_ISMONSTER) && !mo->ddRecordId) { mo->ddRecordId = id; mo->SpawnPoint = mo->Pos(); RigFaction(mo, side, stance); }
 	else claims.push_back({ id, at, Level->maptime + ClaimTics, side, stance });
