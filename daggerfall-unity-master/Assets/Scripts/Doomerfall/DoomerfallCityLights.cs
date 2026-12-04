@@ -1,6 +1,7 @@
 // Doomerfall: town lamps follow Daggerfall's clock. Daggerfall Unity turns city lights on and off with
 // WorldTime.Now.IsCityLightsOn (DaggerfallLight). Doom draws the lamps, so this tells Doom with the bridge text
 // "citylights 1" or "citylights 0" when the flag changes, and again every few seconds in case Doom restarted its map.
+// The player torch goes the same way ("torch ...", TorchLine).
 
 using UnityEngine;
 
@@ -12,8 +13,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         DoomerfallBridge bridge;
         int sent = -1;
-        string sentWindows;
+        string sentWindows, sentTorch;
         float nextSend;
+        GameObject torchObject;
+        Light torchLight;
 
         public void Init(DoomerfallBridge owner) { bridge = owner; }
 
@@ -23,14 +26,37 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (bridge == null || dfUnity == null || !dfUnity.IsReady || dfUnity.WorldTime == null) return;
             int on = dfUnity.WorldTime.Now.IsCityLightsOn ? 1 : 0;
             string windows = WindowLine(dfUnity, on != 0);
-            if (on == sent && windows == sentWindows && Time.unscaledTime < nextSend) return;
+            string torch = TorchLine();
+            if (on == sent && windows == sentWindows && torch == sentTorch && Time.unscaledTime < nextSend) return;
             if (on != sent) bridge.LogLine("city lights " + (on != 0 ? "on" : "off") + " at " + dfUnity.WorldTime.Now.MinuteOfDay / 60 + "h");
             if (windows != sentWindows) bridge.LogLine(windows);
+            if (torch != null && (sentTorch == null || torch[6] != sentTorch[6])) bridge.LogLine(torch + " at " + dfUnity.WorldTime.Now.MinuteOfDay / 60 + "h");
             sent = on;
             sentWindows = windows;
+            sentTorch = torch;
             nextSend = Time.unscaledTime + ResendSeconds;
             bridge.SendText("citylights " + on);
             bridge.SendText(windows);
+            if (torch != null) bridge.SendText(torch);
+        }
+
+        // The player torch as Daggerfall Unity's own EnablePlayerTorch leaves it: on outdoors while city lights are on
+        // and in dungeons by default, or from the equipped light source with PlayerTorchFromItems; intensity includes
+        // PlayerTorchLightScale and guttering. Sent as "torch <on> <intensity> <range in metres>"; null before the
+        // player exists. Doom draws it (UZDoom/src/playsim/dd_lights.cpp).
+        string TorchLine()
+        {
+            if (!torchLight)
+            {
+                GameManager game = GameManager.HasInstance ? GameManager.Instance : null;
+                EnablePlayerTorch enabler = game && game.PlayerObject ? game.PlayerObject.GetComponent<EnablePlayerTorch>() : null;
+                if (!enabler || !enabler.PlayerTorch) return null;
+                torchObject = enabler.PlayerTorch;
+                torchLight = torchObject.GetComponent<Light>();
+                if (!torchLight) return null;
+            }
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture, "torch {0} {1:0.00} {2:0.0}",
+                torchObject.activeSelf ? 1 : 0, torchLight.intensity, torchLight.range);
         }
 
         // Window glow: the emission colour MaterialReader gives window materials for the style DaggerfallLocation

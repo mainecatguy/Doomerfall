@@ -3,6 +3,7 @@
 // several hours and weathers. Weather numbers are WeatherType: 0 sunny, 2 overcast, 3 fog, 4 rain, 5 thunder, 6 snow.
 // With -dfworldlookshots <dir> (and the launcher without --nodraw) it also saves what Daggerfall's own camera shows
 // at the end of each step, as step<N>.png, for comparing brightness with Doom's screenshot of the same moment.
+// -dfworldlookpitch <degrees> tilts that shot camera down (Doom's pitch is not synced; the Doom harness sets the same).
 
 using System;
 using System.IO;
@@ -18,7 +19,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         DoomerfallPositionSync sync;
         string[] steps;
         string shots;
-        float hold = 8, nextAt = -1;
+        float hold = 8, nextAt = -1, pitch;
         int step;
 
         internal static void Apply(DoomerfallBridge owner, DoomerfallPositionSync positionSync)
@@ -37,6 +38,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             int dir = Array.IndexOf(args, "-dfworldlookshots");
             if (dir >= 0 && dir + 1 < args.Length)
                 test.shots = args[dir + 1];
+            int tilt = Array.IndexOf(args, "-dfworldlookpitch");
+            if (tilt >= 0 && tilt + 1 < args.Length)
+                float.TryParse(args[tilt + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out test.pitch);
         }
 
         void Update()
@@ -74,7 +78,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             RenderTexture target = RenderTexture.GetTemporary(width, height, 24);
             RenderTexture previousTarget = main.targetTexture, previousActive = RenderTexture.active;
             main.targetTexture = target;
+            Quaternion look = main.transform.localRotation;
+            main.transform.localRotation = look * Quaternion.Euler(pitch, 0, 0);
             main.Render();
+            main.transform.localRotation = look;
             main.targetTexture = previousTarget;
             RenderTexture.active = target;
             var image = new Texture2D(width, height, TextureFormat.RGB24, false);
@@ -84,7 +91,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Directory.CreateDirectory(shots);
             File.WriteAllBytes(Path.Combine(shots, "step" + number + ".png"), image.EncodeToPNG());
             Destroy(image);
-            bridge.LogLine(string.Format("worldlooktest: shot step {0} pitch {1:F1}", number, main.transform.eulerAngles.x));
+            bridge.LogLine(string.Format("worldlooktest: shot step {0} pitch {1:F1}", number, main.transform.eulerAngles.x + pitch));
         }
     }
 }

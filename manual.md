@@ -714,6 +714,9 @@ first use asks, the second fits it).
 - In dungeons, doors and other moving parts are as dark as the walls around them.
 - Outdoors, trees, plants and monsters take the same daylight as the ground: they do not get darker with distance.
   At night and in snow everything outdoors is as dim as the ground.
+- Outdoors at night (from when the town lights come on in the evening until they go out in the morning), in towns and
+  in the wilderness, your carried light burns and lights the ground around you, as in Daggerfall. It does not burn
+  inside buildings.
 
 ## Resting
 

@@ -33,8 +33,14 @@ CVAR(Float, dd_light_range, 0.4f, CVAR_ARCHIVE)			// Doom light reach per Dagger
 // DFMesh layer shows sector light / 176, so 0.12 would be 21; 32 fits Daggerfall Unity's camera best with the torch on
 // (tools/lightparity, work/notes/20261128-021156.md).
 CVAR(Int, dd_dungeon_ambient, 32, CVAR_ARCHIVE)
-CVAR(Bool, dd_torch, true, CVAR_ARCHIVE)				// Daggerfall Unity's player torch in dungeons.
+CVAR(Bool, dd_torch, true, CVAR_ARCHIVE)				// Daggerfall Unity's player torch (dungeons, outdoors at night).
 CVAR(Float, dd_torch_range, 1.f, CVAR_ARCHIVE)			// Torch reach per Daggerfall Unity's (scaled like dd_light_range).
+// Outdoors the torch's intensity is also scaled by this. Unity's point light fades about as 1 / (1 + 25 (d/range)^2)
+// and Doom's linearly, so Doom's pool needs a lower intensity to be as soft. 0.5 at the dungeon's reach fits Daggerfall
+// Unity's camera best over a tilted wilderness view, a tilted town view and a level town view at night together
+// (tools/lightparity/wild_sweep.py, work/notes/20261204-011731.md; it replaced dd_torch_outdoor_reach 0.65). Dungeons
+// keep the earlier fit, made together with dd_dungeon_ambient.
+CVAR(Float, dd_torch_outdoor_intensity, 0.5f, CVAR_ARCHIVE)
 CVAR(Int, dd_interior_light, 48, CVAR_ARCHIVE)			// Sector light in building interiors (was 176).
 CVAR(Int, dd_citylights, -1, CVAR_NOSAVE)				// -1 follows Daggerfall's clock, 0 forces town lamps off, 1 on.
 
@@ -168,13 +174,16 @@ void DD_LightsSetCity(bool on)
 // A save was loaded: its lamps are in whatever state they were saved in.
 namespace
 {
-int appliedDungeon = -1;	// the dungeon ambient and torch state last applied, or -1 after a new map or a load
+int appliedDungeon = -1;	// the dungeon ambient state last applied, or -1 after a new map or a load
+int appliedTorch = -1;		// the player torch last applied (0 off, else a key of its size), or -1 to apply again
+struct { bool known, on; float intensity, range; } torchFromDaggerfall = {};
 }
 
 void DD_LightsReset()
 {
 	appliedCity = -1;
-	appliedDungeon = -1;	// sectors and the torch come back as saved; TickDungeon applies the current settings again
+	appliedDungeon = -1;	// sectors and the torch come back as saved; the tick applies the current settings again
+	appliedTorch = -1;
 }
 
 namespace
@@ -184,11 +193,11 @@ namespace
 // player's torch (EnablePlayerTorch: on in every dungeon unless the torch comes from items, which is off by default;
 // PlayerAdvanced prefab: white point light, intensity 1, range 6 m, 0.6 m above the body's center). The dungeon script
 // set its own sector light when it spawned the lights (action_objects.zs SpawnLights); this replaces it.
-void TickDungeon(FLevelLocals *Level, int place)
+bool TickDungeon(FLevelLocals *Level, int place)
 {
-	AActor *pmo = Level->Players[consoleplayer]->mo;
-	if (!pmo) return;
 	static bool lit;
+	AActor *pmo = Level->Players[consoleplayer]->mo;
+	if (!pmo) return lit;
 	if (appliedDungeon == -1)	// once per map or load (and each tic of a dungeon's first second while it has no lights yet)
 	{
 		lit = false;
@@ -198,25 +207,57 @@ void TickDungeon(FLevelLocals *Level, int place)
 			auto it = Level->GetThinkerIterator<AActor>();
 			while (AActor *mo = it.Next()) if (mo->IsKindOf(lightClass)) { lit = true; break; }
 		}
-		if (!lit && place == 3 && Level->maptime < TICRATE) return;	// the dungeon script may not have spawned them yet
+		if (!lit && place == 3 && Level->maptime < TICRATE) return false;	// the dungeon script may not have spawned them yet
 	}
-	const int want = lit && *dd_lights ? 1 + (*dd_torch ? 1 : 0) : 0;
-	if (want == appliedDungeon) return;
+	const int want = lit && *dd_lights ? 1 : 0;
+	if (want == appliedDungeon) return lit;
 	appliedDungeon = want;
+	appliedTorch = -1;	// the torch follows the dungeon state on a fresh place
 	if (lit)
 	{
 		const int ambient = clamp(*dd_dungeon_ambient, 0, 255);
 		for (auto &sec : Level->sectors) sec.SetLightLevel(ambient);
+		DD_DebugPrintf("DDLIGHTS dungeon ambient %d\n", ambient);
 	}
-	if (want == 2)
-	{
-		const double meter = DOOM_PER_METER * dd_light_range;	// Doom units per Daggerfall Unity meter (30 by default)
-		AttachLightDirect(pmo, FName("ddtorch").GetIndex(), 0, Color(1, 1, 1), int(6 * meter * dd_torch_range / 2 + 0.5), 0,
-			LF_ATTENUATE, 0, 0, (0.9 + 0.6) * 30, 0, 10, 25, 1000, 1.0);
-	}
-	else RemoveLight(pmo, FName("ddtorch").GetIndex());
-	if (lit) DD_DebugPrintf("DDLIGHTS dungeon ambient %d, torch %s\n", clamp(*dd_dungeon_ambient, 0, 255), want == 2 ? "on" : "off");
+	return lit;
 }
+
+// The player torch (PlayerAdvanced prefab: white point light, intensity 1, range 6 m, 0.6 m above the body's center).
+// Daggerfall decides when it burns and how strongly (its EnablePlayerTorch and settings, sent as "torch ..."): by
+// default outdoors while city lights are on, day or wilderness alike, and in every dungeon. Without that line (older
+// Daggerfall builds, hand-fed tests) it burns in dungeons with light records, as before.
+void TickTorch(FLevelLocals *Level, int place, bool dungeonLit)
+{
+	AActor *pmo = Level->Players[consoleplayer]->mo;
+	if (!pmo) return;
+	// A dungeon without light records keeps its bright sectors and gets no torch, as before Daggerfall's line.
+	bool on = place != 0 && *dd_lights && *dd_torch && (place != 3 || dungeonLit) && (torchFromDaggerfall.known ? torchFromDaggerfall.on : place == 3);
+	const float intensity = (torchFromDaggerfall.known ? torchFromDaggerfall.intensity : 1.f) * (place == 1 ? *dd_torch_outdoor_intensity : 1.f);
+	const float range = torchFromDaggerfall.known ? torchFromDaggerfall.range : 6.f;
+	if (intensity <= 0 || range <= 0) on = false;
+	const double meter = DOOM_PER_METER * dd_light_range;	// Doom units per Daggerfall Unity meter (30 by default)
+	const int radius = int(range * meter * dd_torch_range / 2 + 0.5);
+	const int key = on ? 1 + radius * 1000 + int(intensity * 100 + 0.5) : 0;
+	if (key == appliedTorch) return;
+	const bool flip = (appliedTorch > 0) != on;
+	appliedTorch = key;
+	if (on)
+		AttachLightDirect(pmo, FName("ddtorch").GetIndex(), 0, Color(1, 1, 1), radius, 0,
+			LF_ATTENUATE, 0, 0, (0.9 + 0.6) * 30, 0, 10, 25, 1000, intensity);
+	else RemoveLight(pmo, FName("ddtorch").GetIndex());
+	if (flip || on) DD_DebugPrintf("DDLIGHTS torch %s (place %d, radius %d, intensity %.2f, %s)\n", on ? "on" : "off", place, radius, intensity,
+		torchFromDaggerfall.known ? "from Daggerfall" : "dungeon default");
+}
+}
+
+// From the bridge: Daggerfall's player torch, "torch <on> <intensity> <range in metres>".
+bool DD_LightsTorchText(const char *text)
+{
+	int on;
+	float intensity, range;
+	if (sscanf(text, "torch %d %f %f", &on, &intensity, &range) != 3) return false;
+	torchFromDaggerfall = { true, on != 0, intensity, range };
+	return true;
 }
 
 // Switches town lamps when Daggerfall's clock or dd_citylights changes, or after a load.
@@ -227,7 +268,8 @@ void DD_LightsTick(FLevelLocals *Level)
 	// A new map or a load (also DD_LightsReset). Not every tic while the arrival freeze holds the map at maptime 1.
 	if (Level->maptime < lastTime || (Level->maptime <= 1 && lastTime > 1)) appliedDungeon = -1;
 	lastTime = Level->maptime;
-	TickDungeon(Level, DDTreadmill_Place());
+	const int place = DDTreadmill_Place();
+	TickTorch(Level, place, TickDungeon(Level, place));
 	const int want = *dd_lights && CityLightsOn() ? 1 : 0;
 	if (want == appliedCity) return;
 	appliedCity = want;
