@@ -500,9 +500,14 @@ void HWDrawInfo::CreateScene(bool drawpsprites)
 	// These cannot be multithreaded when the time comes because all these depend
 	// on the global 'validcount' variable.
 
-	HandleMissingTextures(in_area);	// Missing upper/lower textures
-	HandleHackedSubsectors();	// open sector hacks for deep water
-	PrepareUnhandledMissingTextures();
+	// [Doomerfall] In mesh view the hacks would only patch collider walls and flats that are never drawn, and on a large
+	// exact-shape exterior their recursive subsector flood (CollectSubsectorsCeiling) overflowed the stack.
+	if (!DFMesh_HideCollider(Level))
+	{
+		HandleMissingTextures(in_area);	// Missing upper/lower textures
+		HandleHackedSubsectors();	// open sector hacks for deep water
+		PrepareUnhandledMissingTextures();
+	}
 	DispatchRenderHacks();
 	screen->mLights->Unmap();
 	screen->mBones->Unmap();
