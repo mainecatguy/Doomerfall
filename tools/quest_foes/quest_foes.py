@@ -145,7 +145,7 @@ def launch(name, extra_uz, extra_df, timeout, done, save=None, town=False):
     return console, uz_log, df_log
 
 
-def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=None, remove=None, outdoor=False, wild=False, prompt=False, settask=None, teleport=False, use=None, away=False, fail=False, setup=None):
+def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=None, remove=None, outdoor=False, wild=False, prompt=False, settask=None, teleport=False, use=None, away=False, fail=False, setup=None, gone=False):
     runs = REVIEW / "run"
     runs.mkdir(parents=True, exist_ok=True)
     harness = runs / f"{name}_harness.pk3"
@@ -160,7 +160,7 @@ def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=Non
         elif quest:
             ddtown = ddt_lumps(REVIEW / "data" / "cache" / f"T{SPACE}.ddt")["DDTOWN"].decode()
             exit_row = next(l.split()[1:6] for l in ddtown.splitlines() if l.startswith("exit "))
-            text = (HERE / "route.zs").read_text().replace("@EXIT@", ", ".join(exit_row)).replace("@KILLS@", str(kills)).replace("@STAY@", "40" if use else "8").replace("@MODE@", "dungeon" if town else "stay" if stay else "load" if load else "fresh")
+            text = (HERE / "route.zs").read_text().replace("@EXIT@", ", ".join(exit_row)).replace("@KILLS@", str(kills)).replace("@STAY@", "40" if use else "8").replace("@MODE@", "dungeon" if town else "stay" if stay else "load" if load else "fresh").replace("@GONE@", "true" if gone else "false")
             door = next(l.split() for l in ddt_lumps(REVIEW / "data" / "cache" / "T07154.ddt")["DDDOORS"].decode().splitlines() if l.startswith("1 187853213"))
             text = text.replace("@DOOR@", ", ".join(door[3:8]))
             z.writestr("zscript.txt", text)
@@ -262,6 +262,7 @@ ap.add_argument("--teleport", action="store_true", help="with --quest: teleport.
 ap.add_argument("--away", action="store_true", help="with --outdoor: step out of the town and back before using the piles")
 ap.add_argument("--wild", action="store_true", help="with --outdoor: leave the town for the wilderness first")
 ap.add_argument("--fail", nargs="?", const="door", choices=("door", "travel", "building"), help="with --teleport: Doom gets -dfquestmovefail (door: no door at the destination; travel: travel refused; building: into the house you are in, its conversion failing), then one save; finishes 60 s in")
+ap.add_argument("--gone", action="store_true", help="with --quest: route.zs destroys every corpse after the kills (a gone monster must stay gone)")
 ap.add_argument("--setup", help="Doom gets -dfsetuptest MS: every map's setup waits this long (a slow arrival setup)")
 args = ap.parse_args()
 if args.command == "runtime":
@@ -269,7 +270,7 @@ if args.command == "runtime":
 elif args.command == "assemble":
     assemble(args.runtime)
 elif args.command == "run":
-    run(args.name, args.quest, args.kills, args.load, args.stay, args.town, args.turnin, args.remove, args.outdoor, args.wild, args.prompt, args.set, args.teleport, args.use, args.away, args.fail, args.setup)
+    run(args.name, args.quest, args.kills, args.load, args.stay, args.town, args.turnin, args.remove, args.outdoor, args.wild, args.prompt, args.set, args.teleport, args.use, args.away, args.fail, args.setup, args.gone)
 elif args.command == "full":
     full(args.name, args.guild)
 else:
