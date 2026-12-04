@@ -212,7 +212,17 @@ class Lanes:
         return False
 
     def started_by_lane(self, pid):
-        return self.in_lane_job(pid) or self.below_runner(pid) or pid in self.desktop_pids
+        """The process or one of its living ancestors is in a lane job or owns a window on a private desktop (so a
+        helper whose parent is a hidden Hub counts too), or it descends from a running quiet_run."""
+        if self.below_runner(pid):
+            return True
+        seen = set()
+        while pid in self.rows and pid not in seen:
+            seen.add(pid)
+            if pid in self.desktop_pids or self.in_lane_job(pid):
+                return True
+            pid = self.rows[pid]["ParentProcessId"]
+        return False
 
 
 def stop(pid, why):
@@ -419,18 +429,20 @@ class EditorWatch:
     helper (its log shows [Licensing::Module]), for at most CONNECT_HOLD seconds, then releases it. Once the editor
     has exited, it logs any Unity Hub left in the lane's job and ends the job, instead of waiting for the timeout."""
 
-    def __init__(self, lock, log):
-        self.lock, self.log = lock, log
+    def __init__(self, lock, command):
+        self.lock, self.command, self.log = lock, command, log_file(command)
         self.started, self.since = time.monotonic(), time.time() - 2
         self.checked_hubs = False
 
     def __call__(self, process):
         if not process.main_running() and not self.checked_hubs:
             self.checked_hubs = True
+            stop_editor_hubs(self.command)
             if report_job_hubs(process.job_pids()):
                 process.terminate()
-        if not self.lock or not self.lock.file:
+        if not self.lock or not self.lock.file or time.monotonic() < getattr(self, "next_look", 0):
             return
+        self.next_look = time.monotonic() + 0.5  # quiet_run polls every 10 ms; reading the log twice a second is plenty
         connected = False
         if self.log and os.path.exists(self.log) and os.path.getmtime(self.log) >= self.since:
             with open(self.log, encoding="utf-8", errors="replace") as h:
@@ -441,12 +453,12 @@ class EditorWatch:
 
 def run_editor(command, launch, use_preflight=True):
     """Preflight, launch the editor, and retry once on a license failure. launch(tick) runs the editor through
-    quiet_run, calls tick(process) while it runs, and returns its exit code. use_preflight=False only launches it
-    (still reporting and ending a Hub left in the lane's job), for reproducing license failures."""
+    quiet_run, calls tick(process) while it runs, and returns its exit code. use_preflight=False launches it exactly
+    as before this module existed (no preflight, no hidden-Hub cleanup), for reproducing license failures."""
     log = log_file(command)
     if not use_preflight:
         say("skipped (--no-license-preflight)")
-        return launch(EditorWatch(None, log))
+        return launch(None)
     code, findings = None, []
     for attempt in (1, 2):
         try:
@@ -464,7 +476,7 @@ def run_editor(command, launch, use_preflight=True):
         if not ok:
             say("Hub's helper is not serving the license; launching anyway")
         since = time.time() - 2
-        watch = EditorWatch(lock, log)
+        watch = EditorWatch(lock, command)
         try:
             result = launch(watch)
         finally:
@@ -478,6 +490,30 @@ def run_editor(command, launch, use_preflight=True):
     say("the editor is still unlicensed after the retry; exiting with the first exit code. Findings: "
         + " | ".join(findings))
     return code
+
+
+def editor_hub(p, command):
+    """True for the Hub this editor launched. A 2019.4 editor started without Hub launches it as
+    `Unity Hub.exe -- --silent -- <the editor's own arguments>` through package activation, so it escapes the lane's
+    job and stays, windowless, on the lane's private desktop. There it takes over as the only Hub: the user's own
+    Start-menu launch then opens nothing on their desktop, and its helper dies with it."""
+    line = p["CommandLine"].lower().replace("/", "\\")  # the editor passes its paths on with backslashes
+    if not is_hub(p) or "--silent" not in line:
+        return False
+    keys = [a.lower().replace("/", "\\") for i, a in enumerate(command[1:], 1)
+            if command[i - 1].lower() in ("-logfile", "-projectpath")]
+    return bool(keys) and all(k in line for k in keys)
+
+
+def stop_editor_hubs(command):
+    """After the editor exits: stops (by pid, with its children) the hidden Hub that this editor launched. Looks twice,
+    because package activation can start the Hub a moment after the editor asked for it."""
+    for attempt in range(2):
+        if attempt:
+            time.sleep(3)
+        for p in processes():
+            if editor_hub(p, command):
+                stop(p["ProcessId"], f"the hidden Unity Hub this editor launched, {describe(p)}")
 
 
 def report_job_hubs(job_pids):

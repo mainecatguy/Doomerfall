@@ -48,6 +48,14 @@ def clear_channel(allowed=()):
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
         rows = u.processes()
+        lanes = u.Lanes(rows)
+        lane_hubs = [p["ProcessId"] for p in rows if u.is_hub(p) and
+                     ("--silent" in p["CommandLine"] or lanes.started_by_lane(p["ProcessId"]))]
+        lanes.close()
+        if lane_hubs:
+            print("  stopping hidden lane Hubs")
+            stop(lane_hubs)
+            continue
         holders = [p for p in rows if (u.is_hub_helper(p) and u.serves_channel(p)) or u.is_old_helper(p)]
         if not holders and not u.pipe_exists():
             return
@@ -92,6 +100,25 @@ def finish(proc):
     return code, verdict
 
 
+def visible_windows(pids):
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.WinDLL("user32")
+    found = []
+
+    def visit(hwnd, _):
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value in pids and user32.IsWindowVisible(hwnd):
+            title = ctypes.create_unicode_buffer(200)
+            user32.GetWindowTextW(hwnd, title, 200)
+            found.append((pid.value, title.value))
+        return True
+
+    user32.EnumWindows(ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(visit), 0)
+    return found
+
+
 def wait_for(predicate, seconds, what):
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
@@ -123,6 +150,15 @@ def main():
         elif case.startswith("plain"):  # one editor run with the preflight, touching nothing first
             editor(args, args.out, case)
             state("end")
+        elif case.startswith("hubopen"):  # hubopen-without / hubopen-with: does the user's Hub launch show a window?
+            clear_channel(allowed)
+            editor(args, args.out, case, preflight=case.endswith("-with"))
+            state("after the editor run")
+            subprocess.run(["explorer.exe", rf"shell:AppsFolder\{u.HUB_FAMILY}!{u.HUB_APP_ID}"])
+            time.sleep(12)
+            rows = state("after a Start-menu style Hub launch")
+            hubs = {p["ProcessId"] for p in rows if u.is_hub(p)}
+            print(f"  visible Hub windows on the user's desktop: {visible_windows(hubs)}", flush=True)
         elif case in ("a", "ulf"):
             clear_channel(allowed)
             state("cleared")

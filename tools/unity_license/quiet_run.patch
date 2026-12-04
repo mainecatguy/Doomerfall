@@ -1,0 +1,115 @@
+--- a/scripts/overnight/quiet_run.py
++++ b/scripts/overnight/quiet_run.py
+@@ -13,6 +13,10 @@
+ --sound leaves sound on. --user-desktop runs on the user's desktop, minimized and pushed out of focus, as before;
+ use it only for something that cannot work on a private desktop, and say why.
+ --desktop is accepted for older callers and changes nothing (it is the default).
++
++Before a Unity editor launch (...\\Editor\\Unity.exe) it runs the license preflight in tools/unity_license, which
++makes sure Unity Hub's licensing helper serves the editor's license, and retries once on a license failure.
++--no-license-preflight skips that; use it only to reproduce a license failure.
+ 
+ Every launch, on either desktop, runs in its own Windows job object, so the program and everything it starts stay
+ one set, even through launchers and .bat files that use `start` and exit. quiet_run creates the program suspended,
+@@ -31,12 +35,16 @@
+ import time
+ from ctypes import wintypes
+ 
++sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "unity_license"))
++import unity_license  # noqa: E402  (license preflight before every Unity editor launch)
++
+ SW_SHOWMINNOACTIVE = 7
+ TIMED_OUT = 124
+ POLL_SECONDS = 0.01
+ CREATE_SUSPENDED = 0x4
+ JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
+ JOB_BASIC_ACCOUNTING = 1  # JobObjectBasicAccountingInformation
++JOB_PROCESS_IDS = 3  # JobObjectBasicProcessIdList
+ JOB_EXTENDED_LIMITS = 9  # JobObjectExtendedLimitInformation
+ 
+ user32 = ctypes.WinDLL("user32", use_last_error=True)
+@@ -133,9 +141,10 @@
+         user32.SetForegroundWindow(previous)
+ 
+ 
+-def new_job():
+-    """A job object that ends every process in it when its last handle closes (including when quiet_run dies)."""
+-    job = kernel32.CreateJobObjectW(None, None)  # not inheritable, so only quiet_run holds it
++def new_job(name=None):
++    """A job object that ends every process in it when its last handle closes (including when quiet_run dies).
++    The name only lets the Unity license preflight tell which processes belong to a lane."""
++    job = kernel32.CreateJobObjectW(None, name)  # not inheritable, so only quiet_run holds it
+     if not job:
+         raise OSError(f"could not create a job object (error {ctypes.get_last_error()})")
+     limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
+@@ -150,6 +159,7 @@
+ 
+     It has the small part of the Popen interface used here. poll() returns the program's exit code only once the
+     program and every process in its job have exited."""
++    started = 0
+ 
+     def __init__(self, command, cwd, private):
+         self.desktop = self.name = None
+@@ -158,7 +168,8 @@
+             self.desktop = user32.CreateDesktopW(self.name, None, None, 0, 0x10000000, None)  # GENERIC_ALL
+             if not self.desktop:
+                 raise OSError(f"could not create a private desktop (error {ctypes.get_last_error()})")
+-        self.job = new_job()
++        self.job = new_job(f"Local\\quiet-run-job-{os.getpid()}-{JobProcess.started}")
++        JobProcess.started += 1
+         startup = STARTUPINFOW(cb=ctypes.sizeof(STARTUPINFOW), lpDesktop=self.name, dwFlags=1,  # STARTF_USESHOWWINDOW
+                                wShowWindow=SW_SHOWMINNOACTIVE)
+         info = PROCESS_INFORMATION()
+@@ -183,6 +194,15 @@
+                                                   ctypes.sizeof(accounting), None):
+             return 0
+         return accounting.ActiveProcesses
++
++    def job_pids(self):
++        """The pids of the processes in this job right now."""
++        if not self.job:
++            return set()
++        listing = (ctypes.c_uint64 * 1025)()  # JOBOBJECT_BASIC_PROCESS_ID_LIST: two DWORD counts, then the pids
++        if not kernel32.QueryInformationJobObject(self.job, JOB_PROCESS_IDS, listing, ctypes.sizeof(listing), None):
++            return set()
++        return set(listing[1:1 + (listing[0] >> 32)])
+ 
+     def keep_quiet(self):
+         """Keeps the program's own windows minimized, as on the user's desktop, so games render at the same size."""
+@@ -256,10 +276,18 @@
+     parser.add_argument("--desktop", action="store_true", help="the default; kept for older callers")
+     parser.add_argument("--user-desktop", action="store_true")
+     parser.add_argument("--sound", action="store_true")
++    parser.add_argument("--no-license-preflight", action="store_true", help="only for reproducing license failures")
+     options = parser.parse_args(argv[:split])
+-
++    command = quiet_arguments(argv[split + 1:], options.sound)
++    if unity_license.is_editor(command):  # Unity licensing preflight and retry: tools/unity_license
++        sys.exit(unity_license.run_editor(command, lambda tick: run(command, options, tick),
++                                          not options.no_license_preflight))
++    sys.exit(run(command, options))
++
++
++def run(command, options, tick=None):
++    """Runs the command in its own job; returns its exit code, or TIMED_OUT. tick(process) is called while it runs."""
+     previous = user32.GetForegroundWindow()
+-    command = quiet_arguments(argv[split + 1:], options.sound)
+     private = not options.user_desktop
+     process = JobProcess(command, options.cwd, private)
+     print(f"quiet_run: pid {process.pid}{' on a private desktop' if private else ''}", file=sys.stderr, flush=True)
+@@ -270,11 +298,13 @@
+             process.keep_quiet()
+         elif process.main_running():
+             keep_quiet(process.pid, previous)
++        if tick:
++            tick(process)
+         if deadline and time.monotonic() >= deadline:
+             process.terminate()
+-            sys.exit(TIMED_OUT)
++            return TIMED_OUT
+         time.sleep(POLL_SECONDS)
+-    sys.exit(process.returncode)
++    return process.returncode
+ 
+ 
+ if __name__ == "__main__":
