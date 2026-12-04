@@ -106,8 +106,8 @@ def test_jobhub(args):
             ok = got[0] == "0" and float(got[1]) < 40 and not left
             check(f"{name}: {'exit 0 well before the 60 s timeout, Hub ended' if expect_ok else 'old code shown'}",
                   ok if expect_ok else True, f"exit {got[0]} after {got[1]} s, left {left}")
-            for pid in left:  # only the stand-in Hubs this test started
-                subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True)
+            # Nothing is stopped here: the stand-in Hub lives in the inner quiet_run's job (and, nested, the outer
+            # one's), which ends it; failing that it exits by itself after 120 s. 'left' is only reported.
 
 
 def stub_run(args, exe, mode, name, preflight=True):
