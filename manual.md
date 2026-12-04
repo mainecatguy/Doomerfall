@@ -446,6 +446,33 @@ Hauling 100. The character sheet and the inventory show your current limit.
 **Training:** Hauling improves while you run carrying a load. A full pack trains it at twice the rate of Running, half
 a pack at the same rate as Running, and an empty pack not at all. Carrying more than your limit counts as a full pack.
 
+## Magic
+
+Spells are Daggerfall's: its spellbook (Backspace), its spellmaker at the Mages Guild, its spell point costs and its
+school skills.
+
+- **Casting:** pick a spell in the spellbook. A spell cast on yourself is cast at once, as in Daggerfall. Press
+  **X** (Cast Spell, in Options, Customize Controls, Doomerfall Controls) to cast your last spell again. Each cast
+  spends magicka and counts as a use of the spell's school, as in Daggerfall, and plays a flash and a sound.
+- **Only spells cast on yourself work for now.** Touch, target and area spells, and Teleport, are refused with a
+  message and cost nothing.
+- **What works:** Heal and Fortify attributes, Heal Health, Fatigue and Spell Points, Regenerate, the Cures,
+  resistances, Spell Absorption, Dispel Magic, Identify and Create Item work as in Daggerfall. So do:
+  - **Levitate:** you fly. Jump goes up, Crouch goes down. You fly at Daggerfall's levitation speed, a little slower
+    than walking (running still speeds it up).
+  - **Slowfall:** you fall slowly, and falls do not hurt.
+  - **Jumping:** your jumps are higher.
+  - **Invisibility, Chameleon and Shadow:** monsters aim badly at you. The True kinds make monsters unable to
+    target you at all. The Normal kinds end when you hurt a monster.
+  - **Light and Mage Light:** a light follows you (it needs dynamic lights on in the video options).
+  - **Free Action, Water Breathing and Water Walking.**
+  - **Shield:** absorbs damage from every hit until its pool runs out. While it lasts, a gold **Shield left/max** line
+    shows above your health, fatigue and magicka numbers.
+- **Enchanted items** work as in Daggerfall: Cast When Used (use it from the inventory), Cast When Held, and the stat
+  and utility enchantments. So do artifacts such as the Masque of Clavicus and the Oghma Infinium.
+- Monster fireballs and other monster attacks are not magic for now: Spell Resistance and Spell Absorption do not
+  stop them, but your resistance to their element does.
+
 ## Falling and jumping
 
 In Daggerfall's world, falls hurt:
@@ -458,7 +485,7 @@ In Daggerfall's world, falls hurt:
 - Grabbing a wall while climbing starts the fall over from there.
 - Landing outdoors on a sea or lake tile never hurts, as in Daggerfall.
 - While a **Slowfall** spell is active, falls do not hurt. If it runs out in mid-air, only the part of the fall after
-  it ran out counts. Slowfall does not make you fall more slowly yet; you fall at the normal speed.
+  it ran out counts. Slowfall also makes you fall slowly.
 
 Your **Jumping** skill (the permanent value on your character sheet) changes how you jump:
 
@@ -731,8 +758,31 @@ you only on a fresh install. Doom stays frozen while either is open.
 - The spellbook works as in Daggerfall: browse your spells and their effects, sort, rename and delete them. Backspace,
   Escape or **Exit** closes it.
 - You need a spellbook in your inventory. Without one, you are told "You have no spellbook!"
-- **You cannot cast spells yet.** Choosing a spell in the spellbook, however you opened it (Backspace, the character
-  sheet, the spellbook in your inventory, or the level-up sheet), says so and does nothing else.
+- Choosing a spell cast on yourself casts it, as in Daggerfall. Spells cast on others (touch, target or area) and
+  Teleport do not work yet: choosing one says so and costs nothing.
+
+## Magic
+
+Spells are Daggerfall's: make them at the spellmaker, keep them in your spellbook, and pay their magicka and skill
+rules as in Daggerfall. Casting a spell trains its school (Restoration, Alteration and so on).
+
+- **X** casts your last spell again (rebind it in Options, Customize Controls, Doomerfall Controls as **Cast Spell**).
+  If a spell is waiting to be cast, such as one from a magic item, X casts that one. You need your spellbook to recast.
+- For now only spells you cast on yourself work: healing, fortify and heal attributes, cures, resistances, spell
+  absorption, regeneration, Shield, Dispel Magic, Identify, Create Item, Levitate, Slowfall, Jumping, Invisibility,
+  Chameleon, Shadow, Light, Mage Light, Free Action, Water Breathing and Water Walking.
+- **Levitate**: you fly. Look where you want to go; Jump and Crouch move you straight up and down. You fly at the same
+  share of your speed as in Daggerfall, slower than you run.
+- **Invisibility, Chameleon, Shadow**: monsters aim badly at you. The first time you hurt a monster, the normal kind
+  ends. The **True** kind does not end that way, and monsters cannot target you at all; ones chasing you lose you.
+- **Shield** absorbs damage from every hit until its pool runs out. The pool shows in gold above your health numbers.
+- **Light** and **Mage Light** light up the area around you (needs dynamic lights on in the video options).
+- **Jumping** makes you jump higher. **Slowfall** makes you fall slowly, and you take no falling damage.
+- **Free Action** stops anything from freezing you. **Water Breathing** keeps you from drowning.
+- Magic items work as in Daggerfall: equipped items that cast when held keep their spell on you, and using an item that
+  casts when used casts its spell (one on yourself at once, others wait for X).
+- Monster fireballs and other monster attacks are not magic for now: Spell Resistance and Spell Absorption do not stop
+  them, though resistance to their element (fire, frost, shock, poison) still does.
 
 ## Status: where you are, the time and your health
 

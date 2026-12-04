@@ -6,6 +6,7 @@ server noarchive int dd_burn_test = 0;
 user bool dd_hud_dffont = true;
 // Test hook: the HUD's weapon and ammo names replaced by long ones (zscript/DoomerfallHudTest.zs, tools/hud/).
 server noarchive int dd_hudlongnames = 0;
+server noarchive int dd_magictest = 0; // test only: tools/magic (DoomerfallMagicTest.zs)
 // Test hook: log the rectangle of everything the HUD draws (zscript/DoomerfallHudTest.zs, tools/hud/).
 server noarchive bool dd_hudrects = false;
 // Size of Doomerfall's own on-screen labels, in whole steps above Doom's CleanXfac_1 (zscript/DoomerfallText.zs).

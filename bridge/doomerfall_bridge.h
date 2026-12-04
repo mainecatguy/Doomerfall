@@ -203,6 +203,13 @@ extern "C" {
    1/25 of that in displayed fatigue points, keeping the fractions. */
 #define DFB_KIND_FIST_STAMINA  182  /* UZ to DF; payload: dfb_fist_stamina */
 
+/* Magic (goal magic 1). Daggerfall owns spells: it checks and spends magicka, rolls and tallies skills and runs the
+   effects on its player. Doom sends the cast key and the hits that break Daggerfall's "normal" concealment; it reads the
+   results from the DFB_SHEET_SPELL_* and DFB_SHEET_MAGIC_* fields. */
+#define DFB_KIND_MAGIC         183  /* UZ to DF; payload: dfb_doom_item, request DFB_MAGIC_* */
+#define DFB_MAGIC_CAST          1u  /* the cast key: cast the ready spell, or ready the last spell again (Daggerfall's Recast) */
+#define DFB_MAGIC_HIT           2u  /* the player damaged a monster; ends Normal invisibility, chameleon and shadow */
+
 /* Locked doors. Doom owns each live lock on the current map (its door's lock value: the converted map's starting lock,
    then action records and picks) and runs Daggerfall's door order itself. Daggerfall owns the rules and the player: it is
    asked about an attempt (chance or refusal) and does the pick bookkeeping. Lock changes (picks, levers) are kept in the
@@ -341,6 +348,7 @@ extern "C" {
 
 #define DFB_HP_HIT    1u
 #define DFB_HP_HEAL   2u
+#define DFB_HP_LOSS   3u  /* health lost that is not a hit (a script assigning health, a telefrag, a kill call): Daggerfall sets it directly, so Shield does not absorb it */
 #define DFB_HPF_VALID 1u  /* dfb_df_state.hp_current and hp_max describe a live Daggerfall player */
 #define DFB_HPF_DEAD  2u  /* Daggerfall reports the player dead */
 #define DFB_PLF_SLOWFALL      1u  /* dfb_df_state.player_flags: a Slowfall effect is active, so a fall starts over each frame (AcrobatMotor.ApplyGravity) */
@@ -432,8 +440,8 @@ typedef struct dfb_hotkey_entry
 } dfb_hotkey_entry;
 
 #define DFB_SHEET_SLOT   0u
-#define DFB_SHEET_FORMAT_VERSION 13 /* 3: skill slots 4-6 are the gun skills, 7-12 unused; 4: slot 7 is Pistols; 5: slot 8 is Rifles; 6: slots 9-10 are Energy Weapons and Melee; 7: Automatics perk rules; 8: Explosives perk rules; 9: Shotguns perk rules; 10: Energy Weapons perk rules; 11: Energy Weapons burn rules; 12: Pistols perk rules; 13: Automatics bands, free shot, suppression */
-#define DFB_SHEET_INTS   203
+#define DFB_SHEET_FORMAT_VERSION 14 /* 14: magic fields 203-209; 3: skill slots 4-6 are the gun skills, 7-12 unused; 4: slot 7 is Pistols; 5: slot 8 is Rifles; 6: slots 9-10 are Energy Weapons and Melee; 7: Automatics perk rules; 8: Explosives perk rules; 9: Shotguns perk rules; 10: Energy Weapons perk rules; 11: Energy Weapons burn rules; 12: Pistols perk rules; 13: Automatics bands, free shot, suppression */
+#define DFB_SHEET_INTS   210
 #define DFB_SHEET_FORMAT 0    /* DFB_SHEET_FORMAT_VERSION */
 #define DFB_SHEET_EPOCH  1
 #define DFB_SHEET_VALID  2    /* 1 when this describes the current, fully loaded character */
@@ -544,6 +552,24 @@ typedef struct dfb_hotkey_entry
 #define DFB_SHEET_AUTO_SLOW_HIT_BP     200  /* suppression: each hit slows the enemy's movement by this much more ... */
 #define DFB_SHEET_AUTO_SLOW_MAX_BP     201  /* ... up to this much ... */
 #define DFB_SHEET_AUTO_SLOW_FADE_MS    202  /* ... fading evenly to nothing over this long after the last hit */
+/* Magic on the player (goal magic 1; DoomerfallMagic.cs writes them, DoomerfallMagic.zs mirrors them). */
+#define DFB_SHEET_SPELL_CASTS          203  /* spells the player released since Daggerfall started; Doom plays the cast when it rises */
+#define DFB_SHEET_SPELL_ELEMENT        204  /* the last released spell's ElementTypes (1 fire, 2 cold, 4 poison, 8 shock, 16 magic) */
+#define DFB_SHEET_MAGIC_FLAGS          205  /* DFB_MAGIC_F_* bits of the effects active on the player */
+#define DFB_SHEET_LEVITATE_SPEED_BP    206  /* while levitating: flight speed as a share of walking speed, in 1/10000ths */
+#define DFB_SHEET_JUMP_BONUS_BP        207  /* while Jumping is active: added jump force, in 1/10000ths (6000: +60%) */
+#define DFB_SHEET_SHIELD_LEFT          208  /* Shield's absorb pool left, in HP; 0 for no shield */
+#define DFB_SHEET_SHIELD_MAX           209  /* the pool it started with */
+#define DFB_MAGIC_F_LEVITATE        0x1
+#define DFB_MAGIC_F_SLOWFALL        0x2
+#define DFB_MAGIC_F_CONCEAL_NORMAL  0x4    /* invisibility, chameleon or shadow, Normal: monsters aim badly */
+#define DFB_MAGIC_F_CONCEAL_TRUE    0x8    /* invisibility, chameleon or shadow, True: monsters cannot target the player */
+#define DFB_MAGIC_F_LIGHT           0x10
+#define DFB_MAGIC_F_MAGE_LIGHT      0x20
+#define DFB_MAGIC_F_FREE_ACTION     0x40   /* immune to paralysis */
+#define DFB_MAGIC_F_WATER_BREATHING 0x80
+#define DFB_MAGIC_F_WATER_WALKING   0x100
+#define DFB_MAGIC_F_INVISIBLE       0x200  /* the concealment is invisibility (not chameleon or shadow) */
 
 /* Daggerfall screens Doom can ask for. Add new menus here. */
 #define DFB_UI_NONE        0u
@@ -1155,7 +1181,7 @@ typedef struct dfb_surface_frame
 typedef struct dfb_hp_event
 {
 	uint32_t event_no;
-	uint32_t type;        /* DFB_HP_HIT or DFB_HP_HEAL */
+	uint32_t type;        /* DFB_HP_HIT, DFB_HP_HEAL or DFB_HP_LOSS */
 	int32_t amount;       /* always positive */
 	uint32_t pad;
 	int64_t sent_ns;

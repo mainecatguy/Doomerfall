@@ -53,6 +53,7 @@ FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continu
 # (5,13) with 16 rows in 130 pixels, and Exit is (216,149 43x15). The character sheet's Spellbook button is (69,151 65x12)
 # and its Exit (50,179 39x19).
 FIRST_ROW = (75, 35)
+SECOND_ROW = (75, 43)  # The ranged spell: Doom casts only spells on the caster for now (magic 1), so choosing it is held.
 BOOK_EXIT = (268, 174)
 SHEET_SPELLBOOK = (101, 157)
 SHEET_EXIT = (69, 188)
@@ -259,7 +260,7 @@ class Run:
         time.sleep(0.5)
         before = self.state()
         doom = self.doom()
-        doom.double_click(FIRST_ROW)
+        doom.double_click(SECOND_ROW)
         held = self.top_is("DaggerfallMessageBox") and self.wait(self.df_log, r"spell choice held", 3)
         time.sleep(2.0)
         after = self.state()
@@ -312,7 +313,7 @@ class Run:
         before = self.state()
         closes = self.count(self.uz_log, r"ui: closed \(")
         helds = self.count(self.df_log, r"spell choice held")
-        doom.double_click(FIRST_ROW)
+        doom.double_click(SECOND_ROW)
         box = self.top_is("DaggerfallMessageBox") and self.wait_count(self.df_log, r"spell choice held", helds + 1, 3)
         time.sleep(2.0)
         after = self.state()

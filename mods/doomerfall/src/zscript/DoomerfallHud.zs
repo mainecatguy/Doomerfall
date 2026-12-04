@@ -200,6 +200,10 @@ class DoomerfallHud : StaticEventHandler
 			Mark(Bars[i], x, bottom - h, w, h); // The whole bar's room, filled or not.
 			Label(Texts[i], String.Format("%d/%d", now[i], most[i]), AtX(260, LEFT), (948 + i * 42) * Unit(), 190 * Unit(), false, Colours[i]);
 		}
+		// A Shield spell's absorb pool (DFB_SHEET_SHIELD_LEFT, _MAX; goal magic 1), above the numbers while it lasts.
+		int shield = Actor.DD_SheetValue(208);
+		if (shield > 0)
+			Label("textShield", String.Format("Shield %d/%d", shield, Actor.DD_SheetValue(209)), AtX(260, LEFT), 906 * Unit(), 190 * Unit(), false, Font.CR_GOLD);
 	}
 
 	// The weapon's pickup picture, found as the engine finds it for Daggerfall's inventory (dd_items.cpp ArtFor): DRLA's

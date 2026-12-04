@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0xd0d5e38ecef6ff4eULL
+#define DFB_SCHEMA_HASH 0x6b45e58242856cbbULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -130,6 +130,9 @@ static_assert((DFB_KIND_AMMO_UNLOADED) == (179), DFB_STALE);
 static_assert((DFB_KIND_AMMO_LOADED) == (180), DFB_STALE);
 static_assert((DFB_KIND_SKILL_XP) == (181), DFB_STALE);
 static_assert((DFB_KIND_FIST_STAMINA) == (182), DFB_STALE);
+static_assert((DFB_KIND_MAGIC) == (183), DFB_STALE);
+static_assert((DFB_MAGIC_CAST) == (1u), DFB_STALE);
+static_assert((DFB_MAGIC_HIT) == (2u), DFB_STALE);
 static_assert((DFB_KIND_DOOR_USE) == (190), DFB_STALE);
 static_assert((DFB_KIND_DOOR_STATE) == (191), DFB_STALE);
 static_assert((DFB_KIND_LOCKPICK) == (192), DFB_STALE);
@@ -221,6 +224,7 @@ static_assert((DFB_SAVE_FAILED) == (2u), DFB_STALE);
 static_assert((DFB_SAVE_PATH_SLOT) == (4u), DFB_STALE);
 static_assert((DFB_HP_HIT) == (1u), DFB_STALE);
 static_assert((DFB_HP_HEAL) == (2u), DFB_STALE);
+static_assert((DFB_HP_LOSS) == (3u), DFB_STALE);
 static_assert((DFB_HPF_VALID) == (1u), DFB_STALE);
 static_assert((DFB_HPF_DEAD) == (2u), DFB_STALE);
 static_assert((DFB_PLF_SLOWFALL) == (1u), DFB_STALE);
@@ -247,8 +251,8 @@ static_assert((DFB_HOTKEY_ART_MAX_SIDE) == (48u), DFB_STALE);
 static_assert((DFB_HOTKEY_FIST) == (1u), DFB_STALE);
 static_assert((DFB_HOTKEY_HAND) == (2u), DFB_STALE);
 static_assert((DFB_SHEET_SLOT) == (0u), DFB_STALE);
-static_assert((DFB_SHEET_FORMAT_VERSION) == (13), DFB_STALE);
-static_assert((DFB_SHEET_INTS) == (203), DFB_STALE);
+static_assert((DFB_SHEET_FORMAT_VERSION) == (14), DFB_STALE);
+static_assert((DFB_SHEET_INTS) == (210), DFB_STALE);
 static_assert((DFB_SHEET_FORMAT) == (0), DFB_STALE);
 static_assert((DFB_SHEET_EPOCH) == (1), DFB_STALE);
 static_assert((DFB_SHEET_VALID) == (2), DFB_STALE);
@@ -339,6 +343,23 @@ static_assert((DFB_SHEET_AUTO_FAST_EXTRA_BP) == (199), DFB_STALE);
 static_assert((DFB_SHEET_AUTO_SLOW_HIT_BP) == (200), DFB_STALE);
 static_assert((DFB_SHEET_AUTO_SLOW_MAX_BP) == (201), DFB_STALE);
 static_assert((DFB_SHEET_AUTO_SLOW_FADE_MS) == (202), DFB_STALE);
+static_assert((DFB_SHEET_SPELL_CASTS) == (203), DFB_STALE);
+static_assert((DFB_SHEET_SPELL_ELEMENT) == (204), DFB_STALE);
+static_assert((DFB_SHEET_MAGIC_FLAGS) == (205), DFB_STALE);
+static_assert((DFB_SHEET_LEVITATE_SPEED_BP) == (206), DFB_STALE);
+static_assert((DFB_SHEET_JUMP_BONUS_BP) == (207), DFB_STALE);
+static_assert((DFB_SHEET_SHIELD_LEFT) == (208), DFB_STALE);
+static_assert((DFB_SHEET_SHIELD_MAX) == (209), DFB_STALE);
+static_assert((DFB_MAGIC_F_LEVITATE) == (0x1), DFB_STALE);
+static_assert((DFB_MAGIC_F_SLOWFALL) == (0x2), DFB_STALE);
+static_assert((DFB_MAGIC_F_CONCEAL_NORMAL) == (0x4), DFB_STALE);
+static_assert((DFB_MAGIC_F_CONCEAL_TRUE) == (0x8), DFB_STALE);
+static_assert((DFB_MAGIC_F_LIGHT) == (0x10), DFB_STALE);
+static_assert((DFB_MAGIC_F_MAGE_LIGHT) == (0x20), DFB_STALE);
+static_assert((DFB_MAGIC_F_FREE_ACTION) == (0x40), DFB_STALE);
+static_assert((DFB_MAGIC_F_WATER_BREATHING) == (0x80), DFB_STALE);
+static_assert((DFB_MAGIC_F_WATER_WALKING) == (0x100), DFB_STALE);
+static_assert((DFB_MAGIC_F_INVISIBLE) == (0x200), DFB_STALE);
 static_assert((DFB_UI_NONE) == (0u), DFB_STALE);
 static_assert((DFB_UI_TRAVEL_MAP) == (1u), DFB_STALE);
 static_assert((DFB_UI_INVENTORY) == (2u), DFB_STALE);

@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0xd0d5e38ecef6ff4eUL;
+        public const ulong SchemaHash = 0x6b45e58242856cbbUL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -130,6 +130,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_AMMO_LOADED = 180;  // DF to UZ; request is the loaded tier (0xFFFFFFFF none), status the ammo type (0 Clip to 3 Cell); cls is the ammo's tags, comma separated
         public const ushort KIND_SKILL_XP = 181;  // UZ to DF; payload: dfb_skill_xp
         public const ushort KIND_FIST_STAMINA = 182;  // UZ to DF; payload: dfb_fist_stamina
+        public const ushort KIND_MAGIC = 183;  // UZ to DF; payload: dfb_doom_item, request DFB_MAGIC_*
+        public const uint MAGIC_CAST = 1;  // the cast key: cast the ready spell, or ready the last spell again (Daggerfall's Recast)
+        public const uint MAGIC_HIT = 2;  // the player damaged a monster; ends Normal invisibility, chameleon and shadow
         public const ushort KIND_DOOR_USE = 190;  // UZ to DF; Use on a shut door Doom holds locked; state is its live lock value; payload: dfb_door
         public const ushort KIND_DOOR_STATE = 191;  // DF to UZ; an answer to DOOR_USE (flags DFB_DOOR_PICK or _OPEN); payload: dfb_door
         public const ushort KIND_LOCKPICK = 192;  // UZ to DF; the minigame result for a DFB_DOOR_PICK answer; state is DFB_PICK_*; Doom opens the door itself on a hit; payload: dfb_door
@@ -221,6 +224,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint SAVE_PATH_SLOT = 4;  // bulk slot: UTF-8 staging folder for Daggerfall's files, written before the request
         public const uint HP_HIT = 1;
         public const uint HP_HEAL = 2;
+        public const uint HP_LOSS = 3;  // health lost that is not a hit (a script assigning health, a telefrag, a kill call): Daggerfall sets it directly, so Shield does not absorb it
         public const uint HPF_VALID = 1;  // dfb_df_state.hp_current and hp_max describe a live Daggerfall player
         public const uint HPF_DEAD = 2;  // Daggerfall reports the player dead
         public const uint PLF_SLOWFALL = 1;  // dfb_df_state.player_flags: a Slowfall effect is active, so a fall starts over each frame (AcrobatMotor.ApplyGravity)
@@ -247,8 +251,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint HOTKEY_FIST = 1;  // dfb_hotkey_entry.flags: the fist (cls empty, no pixels)
         public const uint HOTKEY_HAND = 2;  // the item in hand: the gun Doom holds (or the fist) came from this square
         public const uint SHEET_SLOT = 0;
-        public const int SHEET_FORMAT_VERSION = 13;  // 3: skill slots 4-6 are the gun skills, 7-12 unused; 4: slot 7 is Pistols; 5: slot 8 is Rifles; 6: slots 9-10 are Energy Weapons and Melee; 7: Automatics perk rules; 8: Explosives perk rules; 9: Shotguns perk rules; 10: Energy Weapons perk rules; 11: Energy Weapons burn rules; 12: Pistols perk rules; 13: Automatics bands, free shot, suppression
-        public const int SHEET_INTS = 203;
+        public const int SHEET_FORMAT_VERSION = 14;  // 14: magic fields 203-209; 3: skill slots 4-6 are the gun skills, 7-12 unused; 4: slot 7 is Pistols; 5: slot 8 is Rifles; 6: slots 9-10 are Energy Weapons and Melee; 7: Automatics perk rules; 8: Explosives perk rules; 9: Shotguns perk rules; 10: Energy Weapons perk rules; 11: Energy Weapons burn rules; 12: Pistols perk rules; 13: Automatics bands, free shot, suppression
+        public const int SHEET_INTS = 210;
         public const int SHEET_FORMAT = 0;  // DFB_SHEET_FORMAT_VERSION
         public const int SHEET_EPOCH = 1;
         public const int SHEET_VALID = 2;  // 1 when this describes the current, fully loaded character
@@ -339,6 +343,23 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const int SHEET_AUTO_SLOW_HIT_BP = 200;  // suppression: each hit slows the enemy's movement by this much more ...
         public const int SHEET_AUTO_SLOW_MAX_BP = 201;  // ... up to this much ...
         public const int SHEET_AUTO_SLOW_FADE_MS = 202;  // ... fading evenly to nothing over this long after the last hit
+        public const int SHEET_SPELL_CASTS = 203;  // spells the player released since Daggerfall started; Doom plays the cast when it rises
+        public const int SHEET_SPELL_ELEMENT = 204;  // the last released spell's ElementTypes (1 fire, 2 cold, 4 poison, 8 shock, 16 magic)
+        public const int SHEET_MAGIC_FLAGS = 205;  // DFB_MAGIC_F_* bits of the effects active on the player
+        public const int SHEET_LEVITATE_SPEED_BP = 206;  // while levitating: flight speed as a share of walking speed, in 1/10000ths
+        public const int SHEET_JUMP_BONUS_BP = 207;  // while Jumping is active: added jump force, in 1/10000ths (6000: +60%)
+        public const int SHEET_SHIELD_LEFT = 208;  // Shield's absorb pool left, in HP; 0 for no shield
+        public const int SHEET_SHIELD_MAX = 209;  // the pool it started with
+        public const int MAGIC_F_LEVITATE = 0x1;
+        public const int MAGIC_F_SLOWFALL = 0x2;
+        public const int MAGIC_F_CONCEAL_NORMAL = 0x4;  // invisibility, chameleon or shadow, Normal: monsters aim badly
+        public const int MAGIC_F_CONCEAL_TRUE = 0x8;  // invisibility, chameleon or shadow, True: monsters cannot target the player
+        public const int MAGIC_F_LIGHT = 0x10;
+        public const int MAGIC_F_MAGE_LIGHT = 0x20;
+        public const int MAGIC_F_FREE_ACTION = 0x40;  // immune to paralysis
+        public const int MAGIC_F_WATER_BREATHING = 0x80;
+        public const int MAGIC_F_WATER_WALKING = 0x100;
+        public const int MAGIC_F_INVISIBLE = 0x200;  // the concealment is invisibility (not chameleon or shadow)
         public const uint UI_NONE = 0;
         public const uint UI_TRAVEL_MAP = 1;
         public const uint UI_INVENTORY = 2;
@@ -594,7 +615,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(16)] public DfbWorldContainer worldContainer;  // CONTAINER
         [FieldOffset(16)] public DfbInfoRequest infoRequest;  // INFO, LOOK, FIND_MATCH, FIND_END
         [FieldOffset(16)] public DfbInfoText infoText;  // INFO_TEXT, INFO_NAME, LOOK_TEXT, HUD_TEXT, FIND_NPC, FIND_TEXT, DOOR_TEXT
-        [FieldOffset(16)] public DfbDoomItem doomItem;  // DOOM_ITEM_TAKE, DOOM_ITEM_RESULT, DOOM_ITEM_USE, DOOM_ITEM_USED, DOOM_ITEM_ART_REQUEST, DOOM_ITEM_ART, STARTER
+        [FieldOffset(16)] public DfbDoomItem doomItem;  // DOOM_ITEM_TAKE, DOOM_ITEM_RESULT, DOOM_ITEM_USE, DOOM_ITEM_USED, DOOM_ITEM_ART_REQUEST, DOOM_ITEM_ART, MAGIC, STARTER
         [FieldOffset(16)] public DfbClimbUses climbUses;  // CLIMB_USES
         [FieldOffset(16)] public DfbRunTime runTime;  // RUN_TIME
         [FieldOffset(16)] public DfbSneakHits sneakHits;  // SNEAK_HITS
@@ -1470,7 +1491,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     struct DfbHpEvent
     {
         [FieldOffset(0)] public uint eventNo;
-        [FieldOffset(4)] public uint type;  // DFB_HP_HIT or DFB_HP_HEAL
+        [FieldOffset(4)] public uint type;  // DFB_HP_HIT, DFB_HP_HEAL or DFB_HP_LOSS
         [FieldOffset(8)] public int amount;  // always positive
         [FieldOffset(12)] public uint pad;
         [FieldOffset(16)] public long sentNs;
