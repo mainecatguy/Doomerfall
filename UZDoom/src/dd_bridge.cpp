@@ -1027,6 +1027,7 @@ void DD_BridgeLog(const char *text) { Log("%s", text); }
 // From AActor::Die, for actors with a Doomerfall record id only.
 void DD_BridgeMonsterDied(AActor *mo)
 {
+	DDTreadmill_NoteDeath(mo);
 	if (session) DD_MonsterDied(session, mo);
 	if (session) DD_TownsfolkDied(session, mo);
 	if (session) DD_GuardDied(session, mo);

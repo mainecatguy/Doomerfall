@@ -137,6 +137,9 @@ namespace
 	bool IsMapItemId(uint64_t id) { return (id & TAG_MASK) == MAP_ITEM_TAG; }
 	// Rebuilt on every visit by the encounter plan (5) or by Daggerfall's lists (6 stationary NPCs, 7 townspeople).
 	bool IsRebuiltId(uint64_t id) { const uint64_t tag = id >> 61; return tag == DFB_MONSTER_TAG || tag == DFB_NPC_TAG || tag == DFB_TOWNSPERSON_TAG; }
+	// An id whose vanishing leaves a tombstone: a seed or map id, or a Daggerfall monster (tag 5, which has the dynamic
+	// bit too), whose placement would otherwise bring it back. Session ids and the other dynamic tags are just erased.
+	bool KeepsTombstone(uint64_t id) { return !(id & DYNAMIC_BIT) || (id >> 61) == DFB_MONSTER_TAG; }
 	constexpr int SPAWNS_PER_TIC = 64;
 	constexpr double SKY_HEIGHT = 40000;
 
@@ -271,6 +274,7 @@ namespace
 	std::unordered_map<int64_t, std::vector<uint64_t>> buckets;
 	std::unordered_set<uint64_t> expected;	// Records and seeds that currently have a live actor.
 	std::unordered_map<uint64_t, DVector3> itemSpots;	// Where each map item stood (world units), so a take's tombstone belongs to its place.
+	std::unordered_map<uint64_t, DVector3> deathSpots;	// Where each Daggerfall monster last died (world units), likewise for a destroyed corpse.
 	bool resumedSnapshot;	// The current space came back from a save's snapshot; its record only refills the cache.
 	std::deque<PendingChunk> pending;
 	uint64_t nextDynamic;
@@ -617,23 +621,37 @@ namespace
 		dd_tm_records = int(table.size());
 	}
 
-	void MarkGone(uint64_t id)
+	void EraseRow(uint64_t id)
 	{
 		auto it = table.find(id);
-		if (id & DYNAMIC_BIT)
+		if (it != table.end())
 		{
-			if (it != table.end())
-			{
-				if (it->second.kind != KGone) Unbucket(it->second);
-				MarkDirty(it->second);
-				table.erase(it);
-			}
-			dd_tm_records = int(table.size());
-			return;
+			if (it->second.kind != KGone) Unbucket(it->second);
+			MarkDirty(it->second);
+			table.erase(it);
 		}
+		dd_tm_records = int(table.size());
+	}
+
+	// fallback: where the player is (world units), for a Daggerfall monster with no row that vanished without dying, so its
+	// tombstone still belongs to this place (a row at 0,0 would not travel in the place's record or the right chunk).
+	void MarkGone(uint64_t id, const DVector3 *fallback = nullptr)
+	{
+		if (!KeepsTombstone(id)) { EraseRow(id); return; }
+		auto it = table.find(id);
 		Record gone = it != table.end() ? it->second : Record();
 		if (it == table.end())
-			if (auto spot = itemSpots.find(id); spot != itemSpots.end()) { gone.x = spot->second.X; gone.y = spot->second.Y; gone.z = spot->second.Z; }
+		{
+			const bool monster = (id >> 61) == DFB_MONSTER_TAG;
+			const DVector3 *at = nullptr;
+			if (auto spot = itemSpots.find(id); spot != itemSpots.end()) at = &spot->second;
+			else if (auto died = deathSpots.find(id); monster && died != deathSpots.end()) at = &died->second;
+			else if (monster) at = fallback;
+			if (at) { gone.x = at->X; gone.y = at->Y; gone.z = at->Z; }
+		}
+		deathSpots.erase(id);
+		if ((id >> 61) == DFB_MONSTER_TAG)
+			DD_DebugPrintf("DDTM monster %016" PRIx64 " gone (%s), tombstone at %.0f,%.0f\n", id, it != table.end() ? "had a row" : "no row", gone.x, gone.y);
 		gone.id = id;
 		gone.kind = KGone;
 		Store(gone);
@@ -646,6 +664,7 @@ namespace
 
 	// Records anything that vanished since the last check, such as a picked-up item.
 	DVector3 ToLocal(double x, double y, double z);
+	DVector3 ToWorld(const DVector3 &p, int fromX, int fromY);
 	void SpawnNatureChunk(FLevelLocals *Level, int cx, int cy);	// [Doomerfall] nature flats, below
 
 	void Reconcile(FLevelLocals *Level)
@@ -665,6 +684,8 @@ namespace
 			if (IsOwned(mo)) mo->ddRecordId = 0;
 			else live.insert(mo->ddRecordId);
 		}
+		AActor *pmo = consoleplayer >= 0 ? Level->Players[consoleplayer]->mo : nullptr;
+		const DVector3 playerSpot = pmo ? ToWorld(pmo->Pos(), originX, originY) : DVector3(0, 0, 0);
 		for (auto e = expected.begin(); e != expected.end();)
 		{
 			if (live.count(*e)) { ++e; continue; }
@@ -686,7 +707,7 @@ namespace
 						continue;
 					}
 				}
-			MarkGone(*e);
+			MarkGone(*e, pmo ? &playerSpot : nullptr);
 			e = expected.erase(e);
 		}
 	}
@@ -2627,6 +2648,25 @@ static void RestoreDoors(const char *place, FString text)
 	else DD_DebugPrintf("DDLOC %s: the doors were recorded from another conversion; they reset\n", place);
 }
 
+bool DDTreadmill_MonsterGone(uint64_t id)
+{
+	auto it = table.find(id);
+	return it != table.end() && it->second.kind == KGone;
+}
+
+void DDTreadmill_NoteDeath(AActor *mo)
+{
+	if ((mo->ddRecordId >> 61) != DFB_MONSTER_TAG || (!DDTreadmill_Active && !townActive)) return;
+	deathSpots[mo->ddRecordId] = ToWorld(mo->Pos(), originX, originY);
+	expected.insert(mo->ddRecordId);	// Kept from now on: a corpse destroyed before it is ever parked still leaves a tombstone.
+}
+
+void DDTreadmill_ForgetMonster(uint64_t id)
+{
+	expected.erase(id);
+	EraseRow(id);
+}
+
 // The current dungeon's record as it stands: its cached rows, overridden by what every live actor would park as.
 void DDTreadmill_SnapshotPlace(FLevelLocals *Level, std::vector<DDPlaceFact> &out)
 {
@@ -2652,7 +2692,7 @@ void DDTreadmill_SnapshotPlace(FLevelLocals *Level, std::vector<DDPlaceFact> &ou
 			break;
 		case Parked::Gone:	// As MarkGone: a tombstone, except for ids that are not kept.
 			if (!r.id) break;
-			if (r.id & DYNAMIC_BIT) rows.erase(r.id);
+			if (!KeepsTombstone(r.id)) rows.erase(r.id);
 			else
 			{
 				auto old = rows.find(r.id);
@@ -2840,7 +2880,7 @@ void DDTreadmill_SnapshotChunks(FLevelLocals *Level, std::vector<DDChunkFacts> &
 	for (const Record &r : live) rows[r.id] = r;
 	for (const Record &r : gone)	// As MarkGone: a tombstone, except for ids that are not kept.
 	{
-		if (r.id & DYNAMIC_BIT) { rows.erase(r.id); continue; }
+		if (!KeepsTombstone(r.id)) { rows.erase(r.id); continue; }
 		auto old = rows.find(r.id);
 		Record g = old != rows.end() ? old->second : r;
 		g.kind = KGone;

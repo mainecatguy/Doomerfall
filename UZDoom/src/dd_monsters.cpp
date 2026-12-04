@@ -476,7 +476,7 @@ void SpawnPass(FLevelLocals *Level, const std::vector<Placement> &list, const st
 		for (const Placement &p : list)
 		{
 			const uint64_t id = LeaderId(p.placement);
-			if (wanted.count(p.placement) && !dead.count(id) && !present.count(id))
+			if (wanted.count(p.placement) && !dead.count(id) && !present.count(id) && !DDTreadmill_MonsterGone(id))
 				spawned += SpawnLeader(Level, RosterClass(p.placement), id, p.pos, true, p.quest ? "quest roster" : "roster");
 		}
 		DD_DebugPrintf("DDENC spawned %d stock leaders of %d placements\n", spawned, int(list.size()));
@@ -489,7 +489,7 @@ void SpawnPass(FLevelLocals *Level, const std::vector<Placement> &list, const st
 	{
 		const Placement &p = list[m.placement];
 		if (!wanted.count(p.placement)) continue;
-		if (dead.count(m.id)) { skippedDead++; continue; }
+		if (dead.count(m.id) || DDTreadmill_MonsterGone(m.id)) { skippedDead++; continue; }
 		if (present.count(m.id)) { skippedPresent++; continue; }
 		AActor *mo = SpawnMook(Level, m.cls, m.id, m.pos, false, m.side, m.stance);
 		if (!mo) continue;
@@ -529,7 +529,8 @@ bool SpawnMayRun()
 	return false;
 }
 
-// A quest removed the foe: every living member of its pack leaves, with no death reported.
+// A quest removed the foe: every living member of its pack leaves, with no death reported and no tombstone (Daggerfall
+// still decides whether it comes back).
 void RemovePack(FLevelLocals *Level, uint64_t id)
 {
 	std::vector<AActor *> gone;
@@ -539,7 +540,7 @@ void RemovePack(FLevelLocals *Level, uint64_t id)
 		const uint64_t own = mo->ddRecordId ? mo->ddRecordId : mo->ddHandoffId;
 		if (IsMonsterId(own) && PlacementOf(own) == PlacementOf(id) && mo->health > 0) gone.push_back(mo);
 	}
-	for (AActor *mo : gone) { mo->ClearCounters(); mo->Destroy(); }
+	for (AActor *mo : gone) { DDTreadmill_ForgetMonster(mo->ddRecordId ? mo->ddRecordId : mo->ddHandoffId);mo->ClearCounters(); mo->Destroy(); }
 	for (size_t n = claims.size(); n-- > 0;)
 		if (PlacementOf(claims[n].id) == PlacementOf(id)) claims.erase(claims.begin() + n);
 	questLeaders.erase(id);
@@ -612,7 +613,7 @@ void SpawnOutdoor(FLevelLocals *Level)
 		const OutdoorWant want = outdoorWanted[w];
 		const uint64_t id = want.id;
 		DVector3 spot;
-		bool done = reported.count(id) || FindById(Level, id);
+		bool done = reported.count(id) || FindById(Level, id) || DDTreadmill_MonsterGone(id);
 		if (!done && OutdoorLeaderSpot(Level, pmo, id, spot))
 		{
 			done = true;
@@ -623,7 +624,7 @@ void SpawnOutdoor(FLevelLocals *Level)
 			if (PlaceMooks(Level, list, mooks, nullptr, want.facts, true))
 			{
 				for (const DDEncMookOut &m : mooks)
-					if (SpawnMook(Level, m.cls, m.id, m.pos, false)) { spawned++; leaders += m.member == 0; }
+					if (!DDTreadmill_MonsterGone(m.id) && SpawnMook(Level, m.cls, m.id, m.pos, false)) { spawned++; leaders += m.member == 0; }
 			}
 			else
 			{
@@ -721,7 +722,7 @@ void DD_MonstersEnterDungeon(FLevelLocals *Level, int mapId, bool firstVisit, bo
 	if (bridged) return;
 	int spawned = 0;
 	for (const Marker &m : markers)
-		if (!FindById(Level, LeaderId(m.placement)))
+		if (!FindById(Level, LeaderId(m.placement)) && !DDTreadmill_MonsterGone(LeaderId(m.placement)))
 			spawned += SpawnLeader(Level, RosterClass(m.placement), LeaderId(m.placement), m.pos, true, "no bridge, roster");
 	DD_DebugPrintf("DDENC spawned %d stock leaders without a bridge\n", spawned);
 }

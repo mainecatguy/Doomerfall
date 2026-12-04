@@ -58,6 +58,12 @@ level_info_t *DDTreadmill_LevelInfoAt(unsigned index);	// Null past the end. Emp
 bool DDTreadmill_HandoffPending();	// True during a stitched map change. Its autosave runs before the first frame, not a tic later.
 bool DDTreadmill_OnTownMap();	// True outdoors on a town's own map (not the overworld, not a building or dungeon), outside a map change.
 
+// The world table has a tombstone for this Daggerfall monster id: it vanished (its corpse was destroyed), so its
+// placement must not bring it back. Kept in the save with the table.
+bool DDTreadmill_MonsterGone(uint64_t id);
+void DDTreadmill_NoteDeath(AActor *mo);	// Where a Daggerfall monster died, for its tombstone if its corpse is destroyed.
+void DDTreadmill_ForgetMonster(uint64_t id);	// A quest removed it alive: drop its row, so no tombstone is left.
+
 void DDTreadmill_Serialize(FLevelLocals *Level, FSerializer &arc);
 void DDTreadmill_PrepareSectorSave(FLevelLocals *Level);	// before sectors are written: skip the terrain the treadmill rebuilds
 void DDTreadmill_FrameEnd();
