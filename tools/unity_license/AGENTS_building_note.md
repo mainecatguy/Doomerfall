@@ -10,5 +10,5 @@ quiet_run does.
 **Exact text to add (one paragraph):**
 
 ```
-**Unity licensing is handled by quiet_run.** Before every Unity editor launch (`...\Editor\Unity.exe`) it makes sure Unity Hub's licensing helper serves the license, starting it outside every lane if needed, and retries once on a license failure (`tools/unity_license/`). Do not work around a license failure any other way: no signing in, no manual activation, no killing Hub, no ULF edits. If quiet_run still reports a license failure after its retry, report `BLOCKED` with the quiet_run output.
+**Unity licensing is handled by quiet_run.** Before every Unity editor launch (`Unity.exe` from `PATH`, or the full `...\Editor\Unity.exe` path) it makes sure Unity Hub's licensing helper serves the license, starting it outside every lane if needed, and retries once on a license failure (`tools/unity_license/`). Do not work around a license failure any other way: no signing in, no manual activation, no killing Hub, no ULF edits. If quiet_run still reports a license failure after its retry, report `BLOCKED` with the quiet_run output.
 ```

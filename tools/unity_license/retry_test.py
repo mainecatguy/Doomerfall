@@ -11,7 +11,9 @@
   jobhub - a Hub-named process left in the lane's job after the editor exits is ended and quiet_run returns the
            editor's code at once, also with quiet_run nested inside another quiet_run.
 
-python tools/unity_license/retry_test.py --quiet-run <quiet_run.py> --out <dir> [retry] [2d] [hubs] [jobhub]
+  bare   - a bare `Unity.exe` found on PATH, with --cwd and a relative -logFile, gets the preflight and the retry.
+
+python tools/unity_license/retry_test.py --quiet-run <quiet_run.py> --out <dir> [retry] [2d] [hubs] [bare] [jobhub]
 The retry runs use the real preflight, so they touch the real license channel exactly as an editor launch would.
 """
 import argparse
@@ -157,6 +159,53 @@ def test_retry(args):
           f"exit {code}, launches {runs}")
 
 
+def test_bare(args):
+    """Builds often start the editor as a bare `Unity.exe` found on PATH, with --cwd and a relative -logFile
+    (scripts/overnight/check.ps1). The preflight must still run, and the retry must read the log in --cwd. The stub
+    writes the failure line but exits 1, so only the log can show the failure."""
+    exe = build_stub(args.out)
+    editor_dir = os.path.dirname(exe)
+    work = os.path.join(args.out, "bare-cwd")
+    os.makedirs(os.path.join(work, "Logs"), exist_ok=True)
+    env = dict(os.environ, PATH=editor_dir + os.pathsep + os.environ.get("PATH", ""))
+    real = os.environ["PATH"]
+    os.environ["PATH"] = env["PATH"]
+    try:
+        check("bare: Unity.exe on PATH counts as the editor", u.is_editor(["Unity.exe"]),
+              u.resolve_program("Unity.exe"))
+        check("bare: Unity (no .exe) counts too", u.is_editor(["Unity"]))
+    finally:
+        os.environ["PATH"] = real
+    check("bare: DaggerfallUnity.exe does not", not u.is_editor(["DaggerfallUnity.exe"]))
+    check("bare: relative -logFile is read in --cwd",
+          u.log_file(["Unity.exe", "-logFile", r"Logs\x.log"], work) == os.path.normpath(os.path.join(work, "Logs",
+                                                                                                         "x.log")))
+    for preflight in (False, True):
+        name = f"bare-{'with' if preflight else 'without'}"
+        with open(os.path.join(editor_dir, "stub_mode.txt"), "w") as h:
+            h.write("fail-once-1")
+        count_file = os.path.join(editor_dir, "stub_count.txt")
+        if os.path.exists(count_file):
+            os.remove(count_file)
+        cmd = [sys.executable, args.quiet_run, "--timeout", "60", "--cwd", work] + \
+            ([] if preflight else ["--no-license-preflight"]) + \
+            ["--", "Unity.exe", "-quit", "-logFile", rf"Logs\{name}.log"]
+        print(f"run {name} (from {os.getcwd()}): {' '.join(cmd[1:])}", flush=True)
+        result = subprocess.run(cmd, capture_output=True, text=True, env=env)
+        output = result.stdout + result.stderr
+        for line in output.splitlines():
+            if "took" not in line and "released" not in line:
+                print("    " + line[:240])
+        runs = int(open(count_file).read()) if os.path.exists(count_file) else 0
+        if preflight:
+            check("bare with preflight: preflight ran, failure seen in the --cwd log, retried, exit 0",
+                  result.returncode == 0 and runs == 2 and "license preflight: took" in output and
+                  "running the preflight again and retrying once" in output, f"exit {result.returncode}, {runs} runs")
+        else:
+            check("bare without preflight: failure is final (exit 1, one launch)",
+                  result.returncode == 1 and runs == 1, f"exit {result.returncode}, {runs} runs")
+
+
 def test_2d():
     print("2d: old helper holds the channel, an editor outside the lanes is running", flush=True)
     old_helper = {"ProcessId": 900001, "ParentProcessId": 900002, "Name": "Unity.Licensing.Client.exe",
@@ -261,7 +310,7 @@ def main():
     parser.add_argument("--quiet-run")
     parser.add_argument("--out", required=True)
     parser.add_argument("--with-old", action="store_true", help="jobhub: also run the earlier module's behaviour")
-    parser.add_argument("tests", nargs="*", default=["retry", "2d", "hubs", "jobhub"])
+    parser.add_argument("tests", nargs="*", default=["retry", "2d", "hubs", "bare", "jobhub"])
     args = parser.parse_args()
     if args.tests and args.tests[0] == "_jobhub_inner":
         jobhub_inner(*args.tests[1:5])
@@ -275,6 +324,10 @@ def main():
         if not args.quiet_run:
             raise SystemExit("retry needs --quiet-run")
         test_retry(args)
+    if "bare" in args.tests:
+        if not args.quiet_run:
+            raise SystemExit("bare needs --quiet-run")
+        test_bare(args)
     if "jobhub" in args.tests:
         if not args.quiet_run:
             raise SystemExit("jobhub needs --quiet-run")

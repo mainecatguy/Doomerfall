@@ -19,6 +19,7 @@ import msvcrt
 import os
 import re
 import subprocess
+import sys
 import time
 import traceback
 from ctypes import wintypes
@@ -71,16 +72,36 @@ def channel():
     return f"Unity-LicenseClient-{os.environ.get('USERNAME', 'user')}"
 
 
+def resolve_program(program):
+    """The file CreateProcess (quiet_run passes no application name) will start for this program: '.exe' is added when
+    there is no extension; a relative path is taken against quiet_run's own current directory (not --cwd, which only
+    sets the child's); a bare name is looked up in quiet_run's exe folder, its current directory, the system folders,
+    then PATH. Builds often run a plain `Unity.exe` found on PATH."""
+    import shutil
+    name = program if os.path.splitext(program)[1] else program + ".exe"
+    if os.path.isabs(name):
+        return name
+    if os.path.dirname(name):
+        return os.path.normpath(os.path.join(os.getcwd(), name))
+    windows = os.environ.get("SystemRoot", r"C:\Windows")
+    for folder in (os.path.dirname(sys.executable), os.getcwd(), os.path.join(windows, "System32"), windows):
+        if os.path.isfile(os.path.join(folder, name)):
+            return os.path.join(folder, name)
+    return shutil.which(name) or name
+
+
 def is_editor(command):
-    """True for the Unity editor (...\\Editor\\Unity.exe), not for Unity-made games such as DaggerfallUnity.exe."""
-    path = command[0].replace("/", "\\").lower()
+    """True for the Unity editor (...\\Editor\\Unity.exe, also when started as a bare name found on PATH), not for
+    Unity-made games such as DaggerfallUnity.exe."""
+    path = resolve_program(command[0]).replace("/", "\\").lower()
     return os.path.basename(path) == "unity.exe" and "\\editor\\unity.exe" in path
 
 
-def log_file(command):
+def log_file(command, cwd=None):
+    """The editor's -logFile, made absolute against the directory the editor runs in."""
     for i, arg in enumerate(command[:-1]):
         if arg.lower() == "-logfile":
-            return command[i + 1]
+            return os.path.normpath(os.path.join(cwd or os.getcwd(), command[i + 1]))
     return None
 
 
@@ -501,8 +522,8 @@ class EditorWatch:
     helper (its log shows [Licensing::Module]), for at most CONNECT_HOLD seconds, then releases it. Once the editor
     has exited, it logs any Unity Hub left in the lane's job and ends the job, instead of waiting for the timeout."""
 
-    def __init__(self, lock, command):
-        self.lock, self.command, self.log = lock, command, log_file(command)
+    def __init__(self, lock, command, cwd=None):
+        self.lock, self.command, self.log = lock, command, log_file(command, cwd)
         self.started, self.since = time.monotonic(), time.time() - 2
         self.checked_hubs = False
         self.hubs_before = hub_snapshot()  # made before the launch: only Hubs that appear after it can be ours
@@ -535,11 +556,12 @@ class EditorWatch:
             self.lock.release()
 
 
-def run_editor(command, launch, use_preflight=True):
+def run_editor(command, launch, use_preflight=True, cwd=None):
     """Preflight, launch the editor, and retry once on a license failure. launch(tick) runs the editor through
-    quiet_run, calls tick(process) while it runs, and returns its exit code. use_preflight=False launches it exactly
-    as before this module existed (no preflight, no hidden-Hub cleanup), for reproducing license failures."""
-    log = log_file(command)
+    quiet_run, calls tick(process) while it runs, and returns its exit code. cwd is the editor's working directory
+    (quiet_run's --cwd), for a relative -logFile. use_preflight=False launches it exactly as before this module
+    existed (no preflight, no hidden-Hub cleanup), for reproducing license failures."""
+    log = log_file(command, cwd)
     if not use_preflight:
         say("skipped (--no-license-preflight)")
         return launch(None)
@@ -564,7 +586,7 @@ def run_editor(command, launch, use_preflight=True):
         if not ok:
             say("Hub's helper is not serving the license; launching anyway")
         since = time.time() - 2
-        watch = EditorWatch(lock, command)
+        watch = EditorWatch(lock, command, cwd)
         try:
             result = launch(watch)
         finally:

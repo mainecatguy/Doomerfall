@@ -28,7 +28,8 @@ class StubEditor
         string countFile = Path.Combine(dir, "stub_count.txt");
         int count = File.Exists(countFile) ? int.Parse(File.ReadAllText(countFile).Trim()) : 0;
         File.WriteAllText(countFile, (count + 1).ToString());
-        bool fail = mode == "fail-always" || (mode == "fail-once" && count == 0);
+        // "fail-once-1": like fail-once, but exits 1, so only the log line shows the license failure.
+        bool fail = mode == "fail-always" || ((mode == "fail-once" || mode == "fail-once-1") && count == 0);
         if (mode == "ok-hub")  // leave a Hub-named child in the lane's job, as an editor-started Hub would be
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(dir, "Unity Hub.exe"))
                 { UseShellExecute = false });
@@ -37,6 +38,6 @@ class StubEditor
             ? "[Licensing::Module] Channel doesn't exist: stub\nNo valid Unity Editor license found. Please activate your license.\n"
             : "[Licensing::Module] Serial number assigned to: \"STUB\"\nExiting batchmode successfully now!\n";
         if (log != null) File.WriteAllText(log, "stub editor run " + (count + 1) + "\n" + text);
-        return fail ? 21 : 0;
+        return fail ? (mode == "fail-once-1" ? 1 : 21) : 0;
     }
 }
