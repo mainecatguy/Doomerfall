@@ -45,6 +45,7 @@ class LightNightWild : EventHandler
 			p.SetOrigin((p.pos.x + WILD_DX, p.pos.y + WILD_DY, p.pos.z + 64), false);
 			p.vel = (0, 0, 0);
 		}
+		if (WILD_PITCH != 0) p.A_SetPitch(WILD_PITCH, SPF_INTERPOLATE);
 		if (level.maptime % (35 * 4) == 0) Console.Printf("LN at %.0f %.0f z %.1f floor %.1f view %.1f", p.pos.x, p.pos.y, p.pos.z, p.floorz, p.player.viewz);
 	}
 }
@@ -77,7 +78,8 @@ def stage(src):
     print("staged", dfu)
 
 
-def run(name, wild, steps, hold, doom_args, no_drla=False, wild_at=(0, -6000), torch_scale=None, interior=False):
+def run(name, wild, steps, hold, doom_args, no_drla=False, wild_at=(0, -6000), torch_scale=None, interior=False, pitch=0):
+    paired.DF_EXTRA = ["-dfworldlookpitch", str(pitch)] if pitch else []
     if no_drla:
         paired.DRLA = []
     extra = ["+togglehud"] + list(doom_args)  # screenblocks 12 alone leaves the status bar over the near ground
@@ -88,7 +90,7 @@ def run(name, wild, steps, hold, doom_args, no_drla=False, wild_at=(0, -6000), t
         harness = REVIEW / "run" / "lightnight_wild.pk3"
         harness.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(harness, "w") as z:
-            z.writestr("zscript.txt", WILD_ZS.replace("WILD_DX", str(wild_at[0])).replace("WILD_DY", str(wild_at[1])))
+            z.writestr("zscript.txt", WILD_ZS.replace("WILD_DX", str(wild_at[0])).replace("WILD_DY", str(wild_at[1])).replace("WILD_PITCH", str(pitch)))
             z.writestr("mapinfo.txt", 'GameInfo { AddEventHandlers = "LightNightWild" }\n')
         extra += ["-file", str(harness)]
     ini = REVIEW / "dfu" / "PortableAppdata" / "settings.ini"
@@ -130,6 +132,7 @@ if __name__ == "__main__":
     ap.add_argument("--from", dest="src", default=str(FROM))
     ap.add_argument("--uzdoom-build", default="uzdoom-outdoorpacks")
     ap.add_argument("--wild", action="store_true")
+    ap.add_argument("--pitch", type=float, default=0, help="--wild: both cameras look this many degrees down")
     ap.add_argument("--interior", action="store_true", help="walk into Gothway Garden's tavern first (use hour-only steps)")
     ap.add_argument("--torch-scale", help="Daggerfall's PlayerTorchLightScale for this run (0 = both torches off)")
     ap.add_argument("--wild-at", default="0,-6000", help="--wild: Doom units to move the player from the town start, x,y")
@@ -142,6 +145,6 @@ if __name__ == "__main__":
     if a.command == "stage":
         stage(Path(a.src))
     elif a.command == "run":
-        run(a.name, a.wild, a.steps, a.hold, a.doom_args, a.no_drla, tuple(int(v) for v in a.wild_at.split(",")), a.torch_scale, a.interior)
+        run(a.name, a.wild, a.steps, a.hold, a.doom_args, a.no_drla, tuple(int(v) for v in a.wild_at.split(",")), a.torch_scale, a.interior, a.pitch)
     else:
         sheet(a.name)

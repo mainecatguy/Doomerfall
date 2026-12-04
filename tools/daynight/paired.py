@@ -62,6 +62,9 @@ def stage():
     print("staged", dfu)
 
 
+DF_EXTRA = []
+
+
 def run(name, steps, hold, weather, draw, doom_args):
     runs = REVIEW / "run"
     shots = runs / f"{name}-shots"
@@ -88,6 +91,7 @@ def run(name, steps, hold, weather, draw, doom_args):
     shutil.rmtree(df_shots, ignore_errors=True)
     if draw:
         df += ["-dfworldlookshots", str(df_shots)]
+    df += DF_EXTRA  # extra Daggerfall Unity arguments set by a caller (tools/lightparity/night.py --pitch)
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--", str(LAUNCHER),
                "--minimized"] + ([] if draw else ["--nodraw"]) + ["--uzdoom", str(BUILD / UZDOOM_BUILD / "Release" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"),
                "--iwad", str(GAME / "wads" / "DOOM2.WAD"), "--uzdoom-cwd", str(runs), "--log", str(launcher)]
