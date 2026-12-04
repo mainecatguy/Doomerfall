@@ -213,9 +213,13 @@ void CmdGuns(const std::string &id, AActor *pmo, const char *filter, int limit, 
 {
 	const bool held = !stricmp(filter, "held");
 	TArray<FName> names;
+	TMap<PClass *, bool> parents;	// A base class (DRLA's RLWeapon, RLPistolWeapon) is a parent of guns and in no weapon slot.
+	for (PClassActor *cls : PClassActor::AllActorClasses)
+		if (IsGun(cls) && cls->ParentClass) parents[cls->ParentClass] = true;
 	for (PClassActor *cls : PClassActor::AllActorClasses)
 	{
 		if (!IsGun(cls)) continue;
+		if (!held && parents.CheckKey(cls) && !pmo->player->weapons.LocateWeapon(cls, nullptr, nullptr)) continue;
 		if (held ? !pmo->FindInventory(cls) : (*filter && *filter != '*' && !strstr(FString(cls->TypeName.GetChars()).MakeLower().GetChars(), FString(filter).MakeLower().GetChars()))) continue;
 		names.Push(cls->TypeName);
 	}

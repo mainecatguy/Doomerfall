@@ -9,7 +9,7 @@ the player, fight it for up to --per seconds, then remove it. First, unless --no
 
 Findings (crash, VM abort or script error, a gun that never damages, no ammo used, switch failure, the bot dying) go to
 <session>/qa/gunsweep-<time>.md with how to reproduce each, plus a .json of every gun's numbers. A crash restarts the
-session (up to 3 times) and the sweep goes on with the next gun.
+session (up to 10 times) and the sweep goes on with the next gun.
 
 --quick: stock guns plus a few DRLA guns, a daytime check of a few minutes. The full sweep (every loaded gun) is overnight
 only (2AM to 7AM); see test-procedures.md. Regression use: run it on the staged build of a batch that touches weapons or
@@ -30,6 +30,13 @@ STOCK = ["Fist", "Chainsaw", "Pistol", "Shotgun", "SuperShotgun", "Chaingun", "R
 QUICK_DRLA = ["RLPistol", "RLShotgun", "RLCombatShotgun", "RLChaingun", "RLBattleRifle", "RLRocketLauncher", "RLPlasmaRifle",
               "RLAssaultRifle", "RLMinigun", "RLLaserRifle"]
 MELEE = {"Fist", "Chainsaw", "RLFist", "RLChainsaw"}
+HOME = None  # [x, y, z, angle] where each session starts; every gun's test begins there.
+
+
+def set_home():
+    global HOME
+    p = qa.command(["pos"])
+    HOME = [p["x"], p["y"], "nan", p["angle"]] if p.get("ok") else None
 
 
 def arg(name, default=None):
@@ -52,6 +59,7 @@ def start(enchant=False):
     if got.get("ok"):
         qa.command(["god"])
         time.sleep(1)
+        set_home()
     return got
 
 
@@ -88,6 +96,8 @@ def test_gun(gun, target, per, label=None, equip=True):
     row["up"] = p.get("gun")
     if equip and p.get("gun") != gun:
         return {**row, "result": "no_switch"}
+    if HOME:  # Setup: back to the start spot and facing, so knockback or a turn toward a wall cannot leave no room.
+        qa.command(["teleport", *[str(v) for v in HOME]])
     t = spawn_target(target)
     if not t:
         return {**row, "result": "no_target"}
@@ -173,14 +183,23 @@ def main():
         if fatal:
             row["result"] = "crash"
             row["error"] = fatal
+        after = qa.command(["pos"], 3)
+        dead = not fatal and after.get("ok") and after.get("health", 1) <= 0
+        if dead:  # Daggerfall owns HP: a hit Doom's god mode lets through (1,000,000+) still kills the player.
+            row["result"] = "bot_died"
         rows.append(row)
         bad = [f"crash: {fatal}"] if fatal else judge(row)
+        if dead:
+            bad.append(f"the bot died in god mode with this gun up (health {after.get('health')}; see uz.log 'hp: sent event')")
+        if not fatal and not after.get("ok"):
+            bad.append("the game stopped answering after this gun (paused by a menu?)")
+            row["result"] = "no reply"
         findings += [{"gun": gun, "what": b, "repro": f"python tools/qa/gunsweep.py --no-enchant --guns {gun}"} for b in bad]
         print(json.dumps(row), flush=True)
-        if fatal or row.get("result") == "no reply":
+        if fatal or row.get("result") in ("no reply", "bot_died"):
             qa.quit_session()
-            if restarts >= 3:
-                findings.append({"gun": gun, "what": "stopped after 3 restarts", "repro": ""})
+            if restarts >= 10:
+                findings.append({"gun": gun, "what": "stopped after 10 restarts", "repro": ""})
                 break
             restarts += 1
             time.sleep(3)
