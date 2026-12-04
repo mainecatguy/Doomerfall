@@ -200,6 +200,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 gameObject.AddComponent<DoomerfallQuestItemTest>().Init(this); // Test only
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfquestfoetest") >= 0)
                 gameObject.AddComponent<DoomerfallQuestFoeTest>().Init(this); // Test only
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfquestparsetest") >= 0)
+                gameObject.AddComponent<DoomerfallQuestParseTest>().Init(this); // Test only
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfshoptest") >= 0)
                 gameObject.AddComponent<DoomerfallShopTest>().Init(this);
             ui =gameObject.AddComponent<DoomerfallUi>();

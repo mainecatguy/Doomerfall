@@ -925,7 +925,7 @@ namespace DaggerfallWorkshop.Game.Questing
                 // Add equivalence(s) if too few dungeons to select from
                 while (foundIndices.Length < DaggerfallUnity.Settings.DungeonsPoolSizeTarget)
                 {
-                    Debug.LogFormat("Dungeon candidates list too short ({}) for proper randomization", foundIndices.Length);
+                    Debug.LogFormat("Dungeon candidates list too short ({0}) for proper randomization", foundIndices.Length);
                     if (alternateDungeonTypeIndices != null && alternateDungeonTypeIndices.Length > equivalentIndex)
                     {
                         int[] equivalentIndices = CollectDungeonIndicesOfType(regionData, alternateDungeonTypeIndices[equivalentIndex]);
