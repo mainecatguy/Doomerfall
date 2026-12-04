@@ -44,7 +44,10 @@ class EnTestTicEnd : Thinker
 	{
 		if (!h) return;
 		double now = MSTimeF();
-		if (real) h.realMax[slot] = max(h.realMax[slot], now - h.tickStart);
+		if (real && now - h.tickStart > h.realMax[slot]) { h.realMax[slot] = now - h.tickStart; h.realMaxAt[slot] = h.realT; }
+		// Tics where the gun fired or explosions went off: the perk's own work.
+		bool work = h.realBlasts[slot] != h.blastsAt || h.realFired[slot] != h.firedAt;
+		if (real && work && now - h.tickStart > h.realWorkMax[slot]) { h.realWorkMax[slot] = now - h.tickStart; h.realWorkAt[slot] = h.realT; }
 		if (h.volleyOn) { h.VolleyDone(now - h.volleyAt); h.volleyOn = false; }
 	}
 }
@@ -117,6 +120,7 @@ class EnPerkTest : EventHandler
 	{
 		let a = e.Thing;
 		PlayerInfo p = players[consoleplayer];
+		if (phase >= 21 && realPhase < 2 && a && a.bMissile && a.target == p.mo && p.mo) realFired[realPhase]++; // the guns' own shots
 		if (phase < 3 || phase >= 10 || !a || !a.bMissile || a.target != p.mo) return;
 		let tag = DoomerfallShotTag.Of(a);
 		Console.Printf("ENTEST missile %s vel %.3f speed %.3f default %.3f gen %d", a.GetClassName(), a.vel.Length(), a.Speed, a.default.Speed,
@@ -296,13 +300,16 @@ class EnPerkTest : EventHandler
 	}
 
 	// Real guns (owner, 2026-12-04: "a dense pack of burning enemies hit by a fast gun and by a BFG does not hitch"):
-	// a 10 x 10 pack of Doom-sized monsters (radius 20, 42 units apart: as dense as they can stand), all burning 300,
-	// with the burn100 rules. The player fires the stock Plasma Rifle for 3 s, then the BFG9000 twice. EnTestTicEnd times
+	// a 10 x 10 pack of Doom-sized monsters (radius 20, 42 units apart: as dense as they can stand), kept burning at
+	// least 300 each (topped up every tic), with the burn100 rules. The player fires the stock Plasma Rifle at its full
+	// rate for 3 s (a shot every 3 tics, as with fire held), then the BFG9000 twice. EnTestTicEnd times
 	// each tic's playsim, from this handler's WorldTick to the end of the thinkers, and logs the longest per gun.
 	Array<Actor> realPack;
 	double tickStart;
 	double realMax[2];
 	int realPhase, realShots, realT;
+	int realFired[2], realBurnMin[2], realMaxAt[2], realWorkAt[2], blastsAt, firedAt;
+	double realWorkMax[2];
 	EnTestTicEnd timer;
 	bool Real(PlayerInfo p)
 	{
@@ -337,20 +344,43 @@ class EnPerkTest : EventHandler
 		mo.GiveInventory(k, 1);
 		let w = Weapon(mo.FindInventory(k));
 		Fill(p, w);
+		// Keep the whole pack burning: top every member up to 300 each tic, before any hit of the tic lands. Test
+		// scaffolding, so the tic's timing starts after it.
+		int burning = 0;
+		for (int i = 0; i < realPack.Size(); i++)
+		{
+			let m = realPack[i];
+			if (!m || m.health <= 0) continue;
+			double pool = DoomerfallBurn.Pool(m);
+			if (pool < 300) DoomerfallBurn.Apply(m, 300 - pool, mo);
+			if (DoomerfallBurn.Burning(m)) burning++;
+		}
+		tickStart = MSTimeF();
+		blastsAt = realBlasts[g]; firedAt = realFired[g];
 		if (p.ReadyWeapon != w) { p.PendingWeapon = w; return false; }
 		timer.slot = g;
 		realT++;
-		// Plasma: fire whenever ready for 3 s; BFG: two shots.
-		bool more = g == 0 ? realT <= 105 : realShots < 2;
-		if (more && (p.WeaponState & WF_WEAPONREADY))
+		realBurnMin[g] = realT == 1 ? burning : min(realBurnMin[g], burning);
+		mo.SetOrigin(start, false); mo.angle = 0; mo.pitch = 0;
+		if (g == 0)
 		{
-			mo.SetOrigin(start, false); mo.angle = 0; mo.pitch = 0;
+			// The Plasma Rifle as if fire were held: its Fire state (3 tics, then A_ReFire) restarts every 3 tics for 3 s,
+			// its real rate of fire.
+			if (realT <= 105 && (realT - 1) % 3 == 0)
+			{
+				if (p.WeaponState & WF_WEAPONREADY) mo.FireWeapon(null);
+				else p.SetPsprite(PSP_WEAPON, w.FindState("Fire"));
+			}
+		}
+		else if (realShots < 2 && (p.WeaponState & WF_WEAPONREADY))
+		{
 			mo.FireWeapon(null);
 			realShots++;
 		}
 		if (realT > (g == 0 ? 140 : 200))
 		{
-			Console.Printf("ENTEST real %s shots %d explosion hits %d max tic ms %.3f burning %d", k.GetClassName(), realShots, realBlasts[g], realMax[g], RealCount());
+			Console.Printf("ENTEST real %s shots %d explosion hits %d max tic ms %.3f burning min %d of %d work tic max ms %.3f at %d any tic max at %d", k.GetClassName(), realFired[g],
+				realBlasts[g], realMax[g], realBurnMin[g], realPack.Size(), realWorkMax[g], realWorkAt[g], realMaxAt[g]);
 			realPhase++; realShots = 0; realT = 0;
 		}
 		return false;

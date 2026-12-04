@@ -32,7 +32,8 @@ RULES = {  # 173 damage, 174/175 splash bp/radius, 176 speed
     "burn25": {177: 5000}, "burn50": {177: 10000, 178: 2000, 179: 5000, 180: 85},
     "burn75": {177: 12500, 178: 4000, 179: 5000, 180: 85}, "burn100": {177: 15000, 178: 4000, 179: 10000, 180: 85}}
 RULES["stress"] = RULES["real"] = RULES["burn100"]
-REAL = re.compile(r"ENTEST real (\w+) shots (\d+) explosion hits (\d+) max tic ms ([\d.]+) burning (\d+)")
+REAL = re.compile(r"ENTEST real (\w+) shots (\d+) explosion hits (\d+) max tic ms ([\d.]+) burning min (\d+) of (\d+) "
+                  r"work tic max ms ([\d.]+) at (\d+) any tic max at (\d+)")
 REAL_TIC_MS = 10.0  # one tic of the playsim with a real gun firing into a burning pack (a tic is 28.6 ms)
 # (burn share of a hit, share of the pool a hit takes, share of that which explodes)
 BURN = {"burn25": (0.5, 0, 0), "burn50": (1.0, 0.2, 0.5), "burn75": (1.25, 0.4, 0.5), "burn100": (1.5, 0.4, 1.0)}
@@ -199,10 +200,14 @@ def analyse(name, lines, checks, report):
                 re.search(r"ms ([\d.]+)", l).group(1) for l in lines if "ENTEST stress volley" in l))
     if name != "nobridge":
         real = {m.group(1): m for m in map(REAL.search, lines) if m}
-        for gun in ("PlasmaRifle", "BFG9000"):
+        # Plasma Rifle at its full rate for 3 s (a shot every 3 tics: 35), the BFG twice; each explosion catches several
+        # of the pack, so many explosion hits; at least 90% of the pack burning on every tic of firing.
+        for gun, shots, blasts in (("PlasmaRifle", 30, 60), ("BFG9000", 2, 20)):
             m = real.get(gun)
-            check(f"real {gun} into a burning pack of 100: fired, exploded, and no tic took over {REAL_TIC_MS} ms",
-                  m and int(m.group(2)) > 0 and int(m.group(3)) > 0 and float(m.group(4)) < REAL_TIC_MS, m.group(0) if m else "no line")
+            ok = m and int(m.group(2)) >= shots and int(m.group(3)) >= blasts and float(m.group(4)) < REAL_TIC_MS \
+                and int(m.group(5)) >= 0.9 * int(m.group(6)) and int(m.group(6)) >= 90
+            check(f"real {gun} into a burning pack of 100: {shots}+ shots, {blasts}+ explosion hits, 90%+ of the pack burning "
+                  f"throughout, no tic over {REAL_TIC_MS} ms", ok, m.group(0) if m else "no line")
             if m:
                 report.append(f"{name} {m.group(0)}")
         lethal = [l for l in lines if "ENTEST lethal neighbours" in l]
@@ -213,10 +218,18 @@ def analyse(name, lines, checks, report):
         tables = {m.group(1): m for m in map(TABLE_RE.search, lines) if m}
         for cfg, (vl, vp, nl, np_) in TABLE.items():
             m = tables.get(cfg)
-            check(f"{cfg} table: victim burning 100 loses {vl} and keeps {vp} burn; neighbour loses {nl} and burns {np_}; "
-                  f"the far one and the player lose nothing", m and int(m.group(2)) == vl and abs(float(m.group(3)) - vp) < 0.01
-                  and int(m.group(4)) == nl and abs(float(m.group(5)) - np_) < 0.01 and m.group(6) == "0" and float(m.group(7)) == 0
-                  and m.group(8) == "0", m.group(0) if m else "no table line")
+
+            # The table is read a tic after the hit (the explosion goes off at the end of the hit's tic), so a burn tick
+            # may have landed in between: what it dealt left the pool. The perk's part must be exact: lost minus what the
+            # pool paid out is the table's loss, and lost + pool is unchanged.
+            def books(lost, pool, want_lost, want_pool):
+                lost, pool = int(lost), float(pool)
+                paid = want_pool - pool
+                return -0.01 <= paid <= 3 and abs((lost + pool) - (want_lost + want_pool)) <= 1.0 and want_lost <= lost <= want_lost + 3
+            check(f"{cfg} table: victim burning 100 loses {vl} and keeps {vp} burn; neighbour loses {nl} and burns {np_} "
+                  f"(less any burn tick paid out meanwhile); the far one and the player lose nothing",
+                  m and books(m.group(2), m.group(3), vl, vp) and books(m.group(4), m.group(5), nl, np_) and m.group(6) == "0"
+                  and float(m.group(7)) == 0 and m.group(8) == "0", m.group(0) if m else "no table line")
             if m:
                 report.append(f"{name} {m.group(0)}")
     base = {}
