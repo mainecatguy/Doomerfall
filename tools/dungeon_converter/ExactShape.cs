@@ -780,6 +780,7 @@ static partial class Program
                 if (area > 4000 || XInscribed(loop, hFrom, hTo, px, py) >= PlayerScale.Radius) continue;
                 crack = true;
             }
+            int pick = -1; double pickFloor = 0;
             foreach (int h in loop.OrderByDescending(h => Len(hFrom[h], hTo[h])))
             {
                 int other = faceOf[h ^ 1], os = sigBefore[other];
@@ -788,9 +789,21 @@ static partial class Program
                 if (crack && (!XOnlyGains(sigBefore[face], os) || XWallsIn(loop, hFrom, hTo, px, py, os) || !XPlanesHold(loop, hFrom, px, py, os, mx, my))) continue;
                 if (XBlockingWall(mx, my, os) || (sigBefore[face] != 0 && XBlockingWall(mx, my, sigBefore[face]))) continue;
                 if (sigBefore[face] != 0 && XLosesAir(sigBefore[face], os, mx, my)) continue; // door 8 of Privateer's Hold: the strip across a doorway kept its opening
-                faceSig[face] = os; slivers++;
+                // A strip with no layout of its own takes the lowest floor among the neighbours it may join. Doom's box
+                // standing across the strip reads the highest floor under it, so a strip given a higher step's floor
+                // raises the floor over the lower steps beside it (#630439035, 192..240,594..595.5: a wall on its long
+                // edge, so it took the top step's 945 across a 12-unit edge, over steps at 932..897).
+                if (sigBefore[face] == 0)
+                {
+                    double floor;
+                    lock (xSigLock) floor = xPlanes[xSigLayers[os][0].FP].Z(mx, my);
+                    if (pick < 0 || floor < pickFloor - 0.5) { pick = os; pickFloor = floor; }
+                    continue;
+                }
+                pick = os;
                 break;
             }
+            if (pick >= 0) { faceSig[face] = pick; slivers++; }
         }
         // Holes: a closed loop that touches no other line (a door box floating in a 9-unit doorway, a nested piece of
         // the plane graph) gives its own outer boundary as a face of negative area. Its layout vote samples only a thin
