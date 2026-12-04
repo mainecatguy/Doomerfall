@@ -1,10 +1,11 @@
 """Parses every shipped quest script inside the paired build (Daggerfall Unity's -dfquestparsetest), minimized.
 
-usage: quest_parse.py assemble | run NAME [--save SAVE] [--town] [--passes N]
+usage: quest_parse.py assemble | run NAME [--town | --map DDTnnnnn] [--passes N]
 assemble  makes REVIEW from review/quests-full's data, save and generated packages, with this checkout's Daggerfall Unity
           player build, doomerfall.pk3, and batch26's UZDoom, bridge and launcher (QP_BUILD names another build folder).
-run       loads the "Bugged" save (The Woodwing Residence, Daggerfall city, region Daggerfall), or with --town starts a fresh
-          session in Privateer's Hold's town. Once the HUD is up, Daggerfall parses every quest script in
+run       loads the "Bugged" save (Daggerfall Unity places it inside the Sacred Altar of Kynareth, a small temple location
+          in region Daggerfall), or with --town starts a fresh session in Privateer's Hold's town (DDT07154), or with
+          --map in another generated town (DDT09183 is the City of Daggerfall). Once the HUD is up, Daggerfall parses every quest script in
           StreamingAssets/Quests from there and takes C0B00Y03 through the guild offer path. Prints the
           "questparsetest:" lines of the Daggerfall bridge log.
 """
@@ -64,6 +65,7 @@ def assemble():
 
 
 def run(name, town, passes, timeout):
+    """town: None loads the Bugged save, otherwise the DDT map to start in."""
     runs = REVIEW / "run"
     saves = runs / "saves"
     saves.mkdir(parents=True, exist_ok=True)
@@ -75,7 +77,7 @@ def run(name, town, passes, timeout):
     uz = ["-noactivate", "-dfflow", "-config", str(runs / f"{name}.ini"), "-savedir", str(saves), "-dfbridgelog", str(uz_log), "-nosound",
           "-ddtowncache", str(data / "cache"), "-ddconverter", str(data / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
           "+logfile", name, "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0"]
-    uz += ["+map", "DDT07154"] if town else ["-loadgame", "bugged.zds"]
+    uz += ["+map", town] if town else ["-loadgame", "bugged.zds"]
     df = ["-dfsynctest" if town else "-dfflow", str(GAME / "DAGGER"), "-dfbridgelog", str(df_log), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360",
           "-dfquestparsetest", str(passes)]
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
@@ -110,10 +112,11 @@ ap = argparse.ArgumentParser()
 ap.add_argument("command", choices=("assemble", "run"))
 ap.add_argument("name", nargs="?", default="p")
 ap.add_argument("--town", action="store_true", help="a fresh session in Privateer's Hold's town instead of the Bugged save")
+ap.add_argument("--map", help="start a fresh session in this generated town map, e.g. DDT09183 (the City of Daggerfall)")
 ap.add_argument("--passes", type=int, default=2)
 ap.add_argument("--timeout", type=int, default=150)
 args = ap.parse_args()
 if args.command == "assemble":
     assemble()
 else:
-    run(args.name, args.town, args.passes, args.timeout)
+    run(args.name, args.map or ("DDT07154" if args.town else None), args.passes, args.timeout)
