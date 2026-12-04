@@ -35,6 +35,11 @@ CVAR(Float, dd_light_range, 0.4f, CVAR_ARCHIVE)			// Doom light reach per Dagger
 CVAR(Int, dd_dungeon_ambient, 32, CVAR_ARCHIVE)
 CVAR(Bool, dd_torch, true, CVAR_ARCHIVE)				// Daggerfall Unity's player torch (dungeons, outdoors at night).
 CVAR(Float, dd_torch_range, 1.f, CVAR_ARCHIVE)			// Torch reach per Daggerfall Unity's (scaled like dd_light_range).
+// Outdoors the torch's reach is also scaled by this. Unity's point light fades about as 1 / (1 + 25 (d/range)^2) and
+// Doom's linearly, so on open ground Doom's light at Unity's full range lights far too much ground. 0.65 matches
+// Daggerfall Unity's camera row by row on snowy ground at night (tools/lightparity/night_sweep.py,
+// work/notes/20261203-225857.md). Dungeons keep the earlier fit, made together with dd_dungeon_ambient.
+CVAR(Float, dd_torch_outdoor_reach, 0.65f, CVAR_ARCHIVE)
 CVAR(Int, dd_interior_light, 48, CVAR_ARCHIVE)			// Sector light in building interiors (was 176).
 CVAR(Int, dd_citylights, -1, CVAR_NOSAVE)				// -1 follows Daggerfall's clock, 0 forces town lamps off, 1 on.
 
@@ -229,7 +234,8 @@ void TickTorch(FLevelLocals *Level, int place, bool dungeonLit)
 	const float range = torchFromDaggerfall.known ? torchFromDaggerfall.range : 6.f;
 	if (intensity <= 0 || range <= 0) on = false;
 	const double meter = DOOM_PER_METER * dd_light_range;	// Doom units per Daggerfall Unity meter (30 by default)
-	const int radius = int(range * meter * dd_torch_range / 2 + 0.5);
+	const float reach = place == 1 ? *dd_torch_outdoor_reach : 1.f;	// outdoors: Unity's steeper falloff (see the cvar)
+	const int radius = int(range * meter * dd_torch_range * reach / 2 + 0.5);
 	const int key = on ? 1 + radius * 1000 + int(intensity * 100 + 0.5) : 0;
 	if (key == appliedTorch) return;
 	const bool flip = (appliedTorch > 0) != on;

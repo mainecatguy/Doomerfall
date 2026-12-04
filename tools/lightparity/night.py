@@ -10,6 +10,8 @@ stage  review\\lightparity-night\\dfu: this worktree's Daggerfall Unity build wi
        --from play folder (default review\\batch26-stage, the verified play folder this branch starts from).
 run    tools/daynight/paired.py --draw on that data with this worktree's UZDoom build: Daggerfall steps its clock,
        saves its camera at the end of each step, and Doom screenshots every 4 s with HUD and weapon hidden.
+       Doom's HUD is hidden with togglehud, so the near ground (where the torch's pool is) shows. --no-drla leaves
+       out the DRLA packages.
        --wild adds a harness that moves the player 6000 units south out of town first (as tools/outdoor_packs does).
 Prints Daggerfall's torch lines next to Doom's DDLIGHTS torch lines, and the brightness table of brightness.py.
 """
@@ -74,8 +76,10 @@ def stage(src):
     print("staged", dfu)
 
 
-def run(name, wild, steps, hold, doom_args):
-    extra = list(doom_args)
+def run(name, wild, steps, hold, doom_args, no_drla=False):
+    if no_drla:
+        paired.DRLA = []
+    extra = ["+togglehud"] + list(doom_args)  # screenblocks 12 alone leaves the status bar over the near ground
     if wild:
         harness = REVIEW / "run" / "lightnight_wild.pk3"
         harness.parent.mkdir(parents=True, exist_ok=True)
@@ -114,6 +118,7 @@ if __name__ == "__main__":
     ap.add_argument("--from", dest="src", default=str(FROM))
     ap.add_argument("--uzdoom-build", default="uzdoom-outdoorpacks")
     ap.add_argument("--wild", action="store_true")
+    ap.add_argument("--no-drla", action="store_true", help="leave out the DRLA packages")
     ap.add_argument("--steps", default="12:0 22:0 2:0")
     ap.add_argument("--hold", type=float, default=8)
     ap.add_argument("--doom-args", nargs=argparse.REMAINDER, default=[])
@@ -122,6 +127,6 @@ if __name__ == "__main__":
     if a.command == "stage":
         stage(Path(a.src))
     elif a.command == "run":
-        run(a.name, a.wild, a.steps, a.hold, a.doom_args)
+        run(a.name, a.wild, a.steps, a.hold, a.doom_args, a.no_drla)
     else:
         sheet(a.name)
