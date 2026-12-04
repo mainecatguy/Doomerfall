@@ -137,6 +137,8 @@ CVAR(Int, dd_ui_test_menu, 1, CVAR_NOSAVE | CVAR_MOD) // Test only: the menu -df
 CVAR(Bool, dd_ui_test_doommap, false, CVAR_NOSAVE) // Test only: opens Doom's own map just before -dfuitest opens its menu.
 EXTERN_CVAR(Bool, dfmesh_view)
 static bool UiCanOpen();
+static const char *UiBlockReason(bool &never);
+namespace { bool FlowHoldWillClear(); }
 
 namespace
 {
@@ -613,11 +615,41 @@ void OpenFastTravel()
 
 // Daggerfall opened a window by itself, such as a quest message, and is paused behind it. It asks again until shown.
 // Or the journal's travel button closed its menu and asks once for Doom's fast travel, which Doom then opens as K does.
+// Daggerfall asks every second until shown. Each ask Doom cannot answer is logged: the first, any change of reason,
+// every tenth, and every one answered with a close. Where Doom can never show it (no game both halves agree on, or a dead player), Daggerfall is told
+// to close it, so it never waits paused behind a window nobody sees.
+int uiAskDeclines;
+const char *uiAskLastReason;
+int64_t uiAskLastNs;
+constexpr int64_t UiAskGapNs = 3000000000LL; // Asks come every second; a longer gap means that window went away.
+
 void HandleUiAsk(const dfb_event &e)
 {
 	dfb_ui_command body;
 	memcpy(&body, e.payload, sizeof(body));
-	if (uiState != UiClosed || !UiCanOpen()) return;
+	const int64_t now = dfb_now_ns();
+	if (now - uiAskLastNs > UiAskGapNs)
+	{
+		uiAskDeclines = 0;
+		uiAskLastReason = nullptr;
+	}
+	uiAskLastNs = now;
+	bool never = false;
+	const char *why = uiState != UiClosed ? "a Daggerfall menu is already open in Doom" : UiBlockReason(never);
+	if (why)
+	{
+		uiAskDeclines++;
+		if (never || why != uiAskLastReason || uiAskDeclines % 10 == 1)
+			Log("ui: cannot show the window Daggerfall asked for (menu %u): %s, ask %d%s", body.ui_id, why, uiAskDeclines,
+				never ? ", told Daggerfall to close it" : ", waiting for its next ask");
+		uiAskLastReason = why;
+		if (never && body.ui_id == DFB_UI_DAGGERFALL) SendUiCommand(DFB_KIND_UI_CLOSE, DFB_UI_DAGGERFALL);
+		return;
+	}
+	if (uiAskDeclines) Log("ui: showing the window Daggerfall asked for after %d declined asks", uiAskDeclines);
+	uiAskDeclines = 0;
+	uiAskLastReason = nullptr;
+	if (!UiCanOpen()) return; // Same checks as UiBlockReason; never refuses here.
 	if (body.ui_id == DFB_UI_TRAVEL_MAP)
 	{
 		Log("ui: Daggerfall asked for fast travel to a place found in its journal");
@@ -850,6 +882,22 @@ static bool UiCanOpen()
 		return false;
 	}
 	return true;
+}
+
+// Why UiCanOpen would refuse now, or null. never: the refusal will not clear while this game runs.
+static const char *UiBlockReason(bool &never)
+{
+	never = false;
+	if (gamestate != GS_LEVEL) return "Doom is not in a level";
+	if (flowHold && FlowHoldWillClear()) return "a load or New Game is under way";
+	never = true;
+	if (flowHold) return "no game both halves agree on (title or failed load)";
+	if (players[consoleplayer].health <= 0) return "Doom's player is dead";
+	never = false;
+	if (DDTreadmill_HandoffPending()) return "going through a door or map seam";
+	if (DD_BridgeSaveActive()) return "saving";
+	if (!peerSeen || peerStale || peerState.df_phase != DFB_DF_PHASE_PLAY) return "Daggerfall is not in play";
+	return nullptr;
 }
 
 // The togglemap command. True means Daggerfall handled it. Regular Doom maps and non-bridge launches return false.
@@ -1951,6 +1999,8 @@ LoadState loadState = LoadIdle;
 DeathState deathState = DeathNone;
 bool loadBroken; // Daggerfall or Doom lost its game in a failed load, so only another load can continue.
 bool atTitle;
+// flowHold for a load or New Game under way clears by itself; at the title or after a failed load it does not.
+bool FlowHoldWillClear() { return loadState != LoadIdle || ngState != NgIdle; }
 uint32_t loadTxn;
 int64_t loadStartNs, deathAtNs;
 FString loadFile, loadStage;

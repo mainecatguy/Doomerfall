@@ -15,6 +15,7 @@ class DoomerfallCivilWar : Thinker
 	const TID_B = 31742;
 	const CHECK_TICS = 35;
 	const SETTLE_TICS = 70;  // after the last Rig, so spawner claims (up to 35 tics) land before the first count
+	const HEAR_TICS = 4;     // how often sleeping hunters check what they heard (Hear); A_Look itself runs every 10 or so
 
 	int wait;
 	bool ended;
@@ -87,8 +88,29 @@ class DoomerfallCivilWar : Thinker
 		return n;
 	}
 
+	// Doom's A_Look never wakes a monster that has a hate TID by sound: it reads the monster's target instead of what it
+	// heard (p_enemy.cpp). Unhelped, a Civil War army would sleep through gunfire next door. A hunting army (stance 3)
+	// wakes on hearing the player as any Doom monster does (A_Look's sound branch: an ambusher only if it can also see
+	// the player). Stances 1 and 5 do not hunt the player, so hearing them changes nothing.
+	static void Hear(int tid)
+	{
+		let it = level.CreateActorIterator(tid);
+		Actor m;
+		while (m = it.Next())
+		{
+			if (!m.bIsMonster || m.health <= 0 || !m.bHuntPlayers || m.target || !m.SeeState || !m.InStateSequence(m.CurState, m.SpawnState)) continue;
+			Actor p = m.LastHeard;
+			if (!p || !p.player || p.health <= 0 || !p.bShootable || (p.player.cheats & CF_NOTARGET) || m.IsFriend(p)) continue;
+			if (m.bAmbush && !m.CheckSight(p, SF_SEEPASTBLOCKEVERYTHING)) continue;
+			m.target = p;
+			m.A_StartSound(m.SeeSound, CHAN_VOICE, CHANF_DEFAULT, 1, m.bBoss ? ATTN_NONE : ATTN_NORM);
+			m.SetState(m.SeeState);
+		}
+	}
+
 	override void Tick()
 	{
+		if (!ended && level.maptime % HEAR_TICS == 0) { Hear(TID_A); Hear(TID_B); }
 		if (ended || --wait > 0) return;
 		wait = CHECK_TICS;
 		aliveA = Alive(TID_A);
