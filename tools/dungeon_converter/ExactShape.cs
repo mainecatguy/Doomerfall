@@ -244,6 +244,47 @@ static partial class Program
         return allLayers && hit.All(b => b);
     }
 
+    // A wall face inside open air at (x, y) that blocks some stacked layers but not all: the heights it fills (each
+    // blocking wall face clipped to the layer it stands in), for a 3D-midtex line that blocks only there. Null when no
+    // layer is blocked, every layer is (the plain blocking flag does that), or the band would reach into a layer the
+    // wall leaves open (layers above and below with an open one between; such a wall stays unflagged, as before).
+    static (double lo, double hi)? XPartialWall(double x, double y, int sig)
+    {
+        if (sig == 0 || !xWallBuckets.TryGetValue(((int)Math.Floor(x / XBucket), (int)Math.Floor(y / XBucket)), out var list)) return null;
+        List<XInterval> layers;
+        lock (xSigLock) layers = xSigLayers[sig];
+        var hit = new bool[layers.Count];
+        double rlo = double.MaxValue, rhi = double.MinValue;
+        foreach (var w in list)
+        {
+            double dx = w.X1 - w.X0, dy = w.Y1 - w.Y0, l2 = dx * dx + dy * dy;
+            double t = ((x - w.X0) * dx + (y - w.Y0) * dy) / l2;
+            if (t < 0 || t > 1) continue;
+            double ex = w.X0 + t * dx - x, ey = w.Y0 + t * dy - y;
+            if (ex * ex + ey * ey > 0.3 * 0.3) continue;
+            for (int k = 0; k < layers.Count; k++)
+            {
+                double lo = xPlanes[layers[k].FP].Z(x, y), hi = xPlanes[layers[k].CP].Z(x, y);
+                if (Math.Min(hi, w.ZHi) - Math.Max(lo + XStep, w.ZLo) <= 0) continue;
+                hit[k] = true;
+                rlo = Math.Min(rlo, Math.Max(lo, w.ZLo)); rhi = Math.Max(rhi, Math.Min(hi, w.ZHi));
+            }
+        }
+        if (!hit.Any(b => b) || hit.All(b => b)) return null;
+        for (int k = 0; k < layers.Count; k++)
+        {
+            if (hit[k]) continue;
+            double lo = xPlanes[layers[k].FP].Z(x, y), hi = xPlanes[layers[k].CP].Z(x, y);
+            if (Math.Min(hi, rhi) - Math.Max(lo + XStep, rlo) > 0) return null;
+        }
+        return (rlo, rhi);
+    }
+
+    // Partial-wall bands of the map's boundary lines, by unordered vertex pair (set in RunExactShape, read by the merge
+    // and the writer).
+    static readonly Dictionary<(int, int), (double lo, double hi)> xLineBand = new();
+    static (int, int) XKey(int a, int b) => a < b ? (a, b) : (b, a);
+
     // Line set: collinear pieces within 0.15 unit share one exact line.
     sealed class XLine { public double Ux, Uy, Off; public List<(double a, double b)> Spans = new(); }
 
@@ -368,6 +409,8 @@ static partial class Program
         // 4. Keep real boundaries.
         var keep = new List<(int a, int b, bool block)>();
         var zoneOnlyKeep = new HashSet<int>(); // kept only because a door or water zone starts there; same layout both sides
+        var pieceBand = new Dictionary<int, (double lo, double hi)>(); // one-level walls: kept piece -> the heights it blocks
+        xLineBand.Clear();
         // Single-threaded on purpose: signature ids and the order of kept pieces decide ties later, so the output must
         // not depend on thread timing (same input, byte-identical WAD).
         {
@@ -383,6 +426,7 @@ static partial class Program
                 // behind the walls and the sliver pass never bridges it.
                 else if (XZone(mx + nx, my + ny) != XZone(mx - nx, my - ny)) { zoneOnlyKeep.Add(local.Count); local.Add((a, b, false)); }
                 else if (XBlockingWall(mx, my, s1, allLayers: true)) local.Add((a, b, true));
+                else if (XPartialWall(mx, my, s1) is { } band) { pieceBand[local.Count] = band; local.Add((a, b, false)); }
             }
         }
         Mark("classify");
@@ -410,6 +454,7 @@ static partial class Program
         }
         var edges = new Dictionary<(int, int), bool>();
         var layoutEdges = new HashSet<(int, int)>(); // edges with at least one piece that is a real layout or wall boundary
+        var edgeBand = new Dictionary<(int, int), (double lo, double hi)>();
         for (int n = 0; n < keep.Count; n++)
         {
             var (a0, b0, block) = keep[n];
@@ -418,6 +463,8 @@ static partial class Program
             var k = a < b ? (a, b) : (b, a);
             edges[k] = edges.GetValueOrDefault(k) || block;
             if (!zoneOnlyKeep.Contains(n)) layoutEdges.Add(k);
+            if (pieceBand.TryGetValue(n, out var pb))
+                edgeBand[k] = edgeBand.TryGetValue(k, out var eb) ? (Math.Min(eb.lo, pb.lo), Math.Max(eb.hi, pb.hi)) : pb;
         }
         int under2After = edges.Keys.Count(k => Len(k.Item1, k.Item2) < 2);
         double maxMove = members.Count == 0 ? 0 : members.Max(kv => kv.Value.Max(m => Len(m, kv.Key)));
@@ -647,11 +694,14 @@ static partial class Program
         for (int h = 0; h < hFrom.Count; h += 2)
         {
             int sl = SectorOf(faceOf[h]), sr = SectorOf(faceOf[h + 1]);
-            bool block = edges[hFrom[h] < hTo[h] ? (hFrom[h], hTo[h]) : (hTo[h], hFrom[h])];
-            if (sl == sr && (!block || sl < 0)) continue;
+            var ek = XKey(hFrom[h], hTo[h]);
+            bool block = edges[ek];
+            bool banded = !block && sl >= 0 && sr >= 0 && edgeBand.ContainsKey(ek);
+            if (sl == sr && !banded && (!block || sl < 0)) continue;
             // UDMF front is on the right of v1 -> v2; the face of half-edge a->b is on its left, so v1 = b, v2 = a.
             int v1 = hTo[h], v2 = hFrom[h], front = sl, back = sr;
             if (front < 0) { (v1, v2, front, back) = (v2, v1, back, front); }
+            if (banded) xLineBand[ek] = edgeBand[ek];
             outLines.Add((v1, v2, front, back, block || back < 0));
         }
         int beforeMerge = outLines.Count;
@@ -677,12 +727,15 @@ static partial class Program
         return (sectorSigs.Count, lineCount, ctrlCount, doorsUsed);
     }
 
+    static string exactDebugAt; // --exact-debug-at, same as DD_EXACT_DEBUG_AT
     // Diagnostic (DD_EXACT_DEBUG_AT="x,y;x,y"): the faces whose loop contains each point, with area, layout and zone.
     static void XDebugFaces(List<List<int>> loops, double[] area, List<int> sig, int[] sigBeforeSliver, int[] sigVoted, List<(int door, int water)> zone,
         List<int> hFrom, List<int> hTo, List<double> px, List<double> py, HashSet<(int, int)> layoutEdges)
     {
         string at = Environment.GetEnvironmentVariable("DD_EXACT_DEBUG_AT");
+        if (string.IsNullOrEmpty(at)) at = exactDebugAt;
         if (string.IsNullOrEmpty(at)) return;
+        Console.WriteLine($"debug: {loops.Count} faces, points {at}");
         foreach (var p in at.Split(';'))
         {
             var xy = p.Split(','); double x = double.Parse(xy[0], System.Globalization.CultureInfo.InvariantCulture), y = double.Parse(xy[1], System.Globalization.CultureInfo.InvariantCulture);
@@ -824,11 +877,14 @@ static partial class Program
             if (L1.b != v) L1 = (L1.b, L1.a, L1.back, L1.front, L1.block);
             if (L2.a != v) L2 = (L2.b, L2.a, L2.back, L2.front, L2.block);
             if (L1.b != v || L2.a != v || L1.front != L2.front || L1.back != L2.back || L1.block != L2.block || L1.a == L2.b) continue;
+            bool hasB1 = xLineBand.TryGetValue(XKey(L1.a, L1.b), out var b1), hasB2 = xLineBand.TryGetValue(XKey(L2.a, L2.b), out var b2);
+            if (hasB1 != hasB2 || (hasB1 && b1 != b2)) continue; // a one-level wall keeps its own heights
             double ax = px[v] - px[L1.a], ay = py[v] - py[L1.a], bx = px[L2.b] - px[v], by = py[L2.b] - py[v];
             double la = Math.Sqrt(ax * ax + ay * ay), lb = Math.Sqrt(bx * bx + by * by);
             if (Math.Abs(ax * by - ay * bx) / (la * lb) > 0.002 || ax * bx + ay * by <= 0) continue;
             var merged = (L1.a, L2.b, L1.front, L1.back, L1.block);
             if (merged.front < 0) merged = (L2.b, L1.a, L1.back, L1.front, L1.block);
+            if (hasB1) xLineBand[XKey(merged.Item1, merged.Item2)] = b1;
             list[i1] = merged; alive[i2] = false;
             at[L2.b].Remove(i2); at[L2.b].Add(i1);
         }
@@ -1167,16 +1223,34 @@ static partial class Program
         var lineText = new StringBuilder(); var sideText = new StringBuilder(); var sectorText = new StringBuilder();
         int sides = 0, lineCount = 0;
         int Side(int sector, bool twoSided, string middle = "STONE2") { sideText.Append(twoSided ? $"sidedef {{ sector = {sector}; texturetop = \"STONE2\"; texturebottom = \"STONE2\"; }}\n" : $"sidedef {{ sector = {sector}; texturemiddle = \"{middle}\"; }}\n"); return sides++; }
+        double minX = px.Min(), minY = py.Min(), maxX = px.Max();
+        // Sloped planes come from floorplane_* / ceilingplane_*; their height field is only a reference, kept in range.
+        string Height(int plane) => xPlanes[plane].Flat ? F(xPlanes[plane].H) : F(Math.Clamp(xPlanes[plane].Z((minX + maxX) / 2, minY), -32000, 32000));
+        int banded = 0;
         foreach (var l in lines)
         {
-            int v1 = V(l.a), v2 = V(l.b), sf = Side(l.front, l.back >= 0);
+            int v1 = V(l.a), v2 = V(l.b);
+            if (l.back >= 0 && !l.block && xLineBand.TryGetValue(XKey(l.a, l.b), out var band))
+            {
+                // One-level wall: an invisible 3D midtexture solid from the wall's bottom to its top (whole units, rounded
+                // outwards). STONE2 is 128 tall in every IWAD; scaled to the band's height and, bottom-pegged, placed from
+                // the higher of the two sectors' floor reference heights (P_GetMidTexturePosition).
+                double lo = Math.Floor(band.lo), hi = Math.Max(lo + 1, Math.Ceiling(band.hi));
+                double peg = Math.Max(double.Parse(Height(xSigLayers[sectorSigs[l.front]][0].FP), CultureInfo.InvariantCulture),
+                                      double.Parse(Height(xSigLayers[sectorSigs[l.back]][0].FP), CultureInfo.InvariantCulture));
+                double scale = 128.0 / (hi - lo - 0.01); // render height RoundUp(128 / scale) = hi - lo
+                int mf = sides++;
+                sideText.Append(FormattableString.Invariant($"sidedef {{ sector = {l.front}; texturetop = \"STONE2\"; texturebottom = \"STONE2\"; texturemiddle = \"STONE2\"; scaley_mid = {scale:R}; offsety_mid = {(lo - peg) * scale:R}; }}\n"));
+                lineText.Append($"linedef {{ v1 = {v1}; v2 = {v2}; sidefront = {mf}; sideback = {Side(l.back, true)}; twosided = true; midtex3d = true; dontpegbottom = true; alpha = 0.0; renderstyle = \"translucent\"; }}\n");
+                lineCount++; banded++;
+                continue;
+            }
+            int sf = Side(l.front, l.back >= 0);
             string extra = l.back >= 0 ? $" sideback = {Side(l.back, true)}; twosided = true;{(l.block ? " blocking = true;" : "")}" : " blocking = true;";
             lineText.Append($"linedef {{ v1 = {v1}; v2 = {v2}; sidefront = {sf};{extra} }}\n");
             lineCount++;
         }
-        double minX = px.Min(), minY = py.Min(), maxX = px.Max();
-        // Sloped planes come from floorplane_* / ceilingplane_*; their height field is only a reference, kept in range.
-        string Height(int plane) => xPlanes[plane].Flat ? F(xPlanes[plane].H) : F(Math.Clamp(xPlanes[plane].Z((minX + maxX) / 2, minY), -32000, 32000));
+        if (banded > 0) Console.WriteLine($"one-level walls: {banded} 3D-midtex lines");
         // 3D floors: one solid slab per distinct pair (lower layer's ceiling plane, upper layer's floor plane), shared by
         // every sector that has it through its tag list (UDMF id plus moreids).
         var slabTag = new Dictionary<(int, int), int>();
