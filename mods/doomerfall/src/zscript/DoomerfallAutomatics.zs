@@ -263,7 +263,7 @@ class DoomerfallAutomatics : StaticEventHandler
 		penAt = hitPos;
 		penDir = dir.XY;
 		if (!next.bNoBlood) next.SpawnBlood(hitPos, atan2(-dir.Y, -dir.X), damage);
-		next.DamageMobj(null, shooter, damage, type, DMG_THRUSTLESS | DMG_NO_ENHANCE);
+		next.DamageMobj(null, shooter, damage, type, DMG_THRUSTLESS | DMG_NO_ENHANCE | DMG_DD_DEALT); // carry is from a dealt hit
 		penetrating = was;
 		penGun = wasGun;
 	}
