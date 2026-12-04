@@ -461,6 +461,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         if (!plainLoad.OnArrived(ev.payload0 != 0))
                             newGame.OnArrived(ev.payload0 != 0);
                         break;
+                    case Dfb.KIND_QUEST_MOVE_END:
+                        if (DoomerfallQuestStandIns.MoveEnded != null)
+                            DoomerfallQuestStandIns.MoveEnded(ev.questMoveEnd.outcome, ev.questMoveEnd.stage);
+                        break;
                     case Dfb.KIND_STARTER:
                         plainLoad.OnStarter(ev.doomItem.request, ev.doomItem.status, DoomerfallDoomItems.ClassOf(ev.doomItem));
                         DoomerfallStartingGun.OnStarter(ev.doomItem.request, ev.doomItem.status, DoomerfallDoomItems.ClassOf(ev.doomItem));

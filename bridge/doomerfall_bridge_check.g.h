@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0xbd555633580b70a7ULL
+#define DFB_SCHEMA_HASH 0x2efb95b439a49629ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -148,6 +148,9 @@ static_assert((DFB_DOOR_OPEN) == (1u), DFB_STALE);
 static_assert((DFB_DOOR_PICK) == (2u), DFB_STALE);
 static_assert((DFB_KIND_PLAIN_LOAD) == (220), DFB_STALE);
 static_assert((DFB_KIND_QUEST_MOVE) == (222), DFB_STALE);
+static_assert((DFB_KIND_QUEST_MOVE_END) == (223), DFB_STALE);
+static_assert((DFB_QUEST_MOVE_ARRIVED) == (0u), DFB_STALE);
+static_assert((DFB_QUEST_MOVE_FAILED) == (1u), DFB_STALE);
 static_assert((DFB_KIND_STARTER) == (221), DFB_STALE);
 static_assert((DFB_KIND_NPC_USE) == (100), DFB_STALE);
 static_assert((DFB_KIND_NPC_USE_RESULT) == (101), DFB_STALE);
@@ -641,6 +644,12 @@ static_assert(offsetof(dfb_plain_load, start_yaw) == 40, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_plain_load::start_yaw), float>::value, DFB_STALE);
 static_assert(offsetof(dfb_plain_load, pad) == 44, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_plain_load::pad), uint32_t>::value, DFB_STALE);
+
+static_assert(sizeof(dfb_quest_move_end) == 8, DFB_STALE);
+static_assert(offsetof(dfb_quest_move_end, outcome) == 0, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_quest_move_end::outcome), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_quest_move_end, stage) == 4, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_quest_move_end::stage), uint32_t>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_transition) == 32, DFB_STALE);
 static_assert(offsetof(dfb_transition, action) == 0, DFB_STALE);

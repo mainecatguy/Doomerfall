@@ -3380,6 +3380,8 @@ void DDTreadmill_RequestBuilding(double doorX, double doorY, double tolerance, c
 	memcpy(buildingRequest.start, start, sizeof(buildingRequest.start));
 }
 
+bool DDTreadmill_RequestPending() { return travel.pending || dungeonRequest >= 0 || buildingRequest.pending; }	// [Doomerfall]
+
 bool DDTreadmill_CurrentDoor(int &action, double &x, double &y, int &target)
 {
 	if (!primaryLevel) return false;
