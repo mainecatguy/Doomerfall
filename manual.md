@@ -823,6 +823,14 @@ A door you have picked open reads **Door**.
 - A door you picked open **stays unlocked**: after saving and loading, and after you leave the dungeon and come back.
 - Levers and other switches in a dungeon can still lock, unlock, open and close doors, as in Daggerfall.
 
+## Dungeon messages and riddles
+
+- Some objects in the main quest's dungeons show a message when you touch or use them. Click to close it.
+- A **riddle** asks you to type an answer. Type it and press Enter. A right answer opens the way, as in Daggerfall. A
+  wrong answer only closes the box; use the object again to try once more.
+- Objects that mark a main quest step (in Mantellan Crux and Lysandus' Tomb) record it in Daggerfall's quest state,
+  and your saves keep it.
+
 ## Guards in castles
 
 - Castle guards and other peaceful residents hold their posts and leave you alone. They fight monsters that come into
