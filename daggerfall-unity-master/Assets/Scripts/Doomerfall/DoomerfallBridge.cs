@@ -200,6 +200,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 gameObject.AddComponent<DoomerfallQuestItemTest>().Init(this); // Test only
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfquestfoetest") >= 0)
                 gameObject.AddComponent<DoomerfallQuestFoeTest>().Init(this); // Test only
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfquestparsetest") >= 0)
+                gameObject.AddComponent<DoomerfallQuestParseTest>().Init(this); // Test only
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfshoptest") >= 0)
                 gameObject.AddComponent<DoomerfallShopTest>().Init(this);
             ui =gameObject.AddComponent<DoomerfallUi>();
@@ -458,6 +460,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     case Dfb.KIND_NEWGAME_ARRIVED:
                         if (!plainLoad.OnArrived(ev.payload0 != 0))
                             newGame.OnArrived(ev.payload0 != 0);
+                        break;
+                    case Dfb.KIND_QUEST_MOVE_END:
+                        if (DoomerfallQuestStandIns.MoveEnded != null)
+                            DoomerfallQuestStandIns.MoveEnded(ev.questMoveEnd.outcome, ev.questMoveEnd.stage);
                         break;
                     case Dfb.KIND_STARTER:
                         plainLoad.OnStarter(ev.doomItem.request, ev.doomItem.status, DoomerfallDoomItems.ClassOf(ev.doomItem));

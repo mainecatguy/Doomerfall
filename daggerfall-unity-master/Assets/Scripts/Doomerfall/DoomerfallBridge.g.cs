@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0xbd555633580b70a7UL;
+        public const ulong SchemaHash = 0x2efb95b439a49629UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -148,6 +148,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint DOOR_PICK = 2;  // start the minigame with chance; picks is the count held
         public const ushort KIND_PLAIN_LOAD = 220;  // DF to UZ; payload: dfb_plain_load
         public const ushort KIND_QUEST_MOVE = 222;  // DF to UZ; a quest moved the player ('teleport pc', 'transfer pc'); Doom goes to that place as a plain load does, and Daggerfall holds its position sync until Doom reports it; payload: dfb_plain_load
+        public const ushort KIND_QUEST_MOVE_END = 223;  // UZ to DF; Doom finished following a QUEST_MOVE: it arrived, or it gave up (stuck), and Daggerfall ends its hold at once; payload: dfb_quest_move_end
+        public const uint QUEST_MOVE_ARRIVED = 0;  // dfb_quest_move_end.outcome
+        public const uint QUEST_MOVE_FAILED = 1;
         public const ushort KIND_STARTER = 221;  // UZ to DF; the starter gun; payload: dfb_doom_item, cls the pistol's world pickup class (empty for none), request its weapon slot (low 8 bits, 255 for none) plus (reserve ammo type + 1) << 8 (0 Clip to 3 Cell), status the class's start amount of that ammo
         public const ushort KIND_NPC_USE = 100;  // UZ to DF; payload: dfb_npc_use
         public const ushort KIND_NPC_USE_RESULT = 101;  // DF to UZ; payload: dfb_npc_use_result
@@ -445,8 +448,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint TOWNSFOLK_INTERIOR = 1;
 
         // Native size of every generated struct, for the attach check.
-        public static readonly Type[] StructTypes = { typeof(DfbHudArt), typeof(DfbHudPicture), typeof(DfbFaces), typeof(DfbFace), typeof(DfbHotkeyRow), typeof(DfbHotkeyEntry), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbFistStamina), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbDoorWarning), typeof(DfbDungeonAction), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };
-        public static readonly int[] StructSizes = { 8, 12, 8, 16, 20, 60, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 8, 24, 16, 48, 32, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 16, 24, 24, 40, 24, 16, 40, 32, 8, 16, 256, 256, 56 };
+        public static readonly Type[] StructTypes = { typeof(DfbHudArt), typeof(DfbHudPicture), typeof(DfbFaces), typeof(DfbFace), typeof(DfbHotkeyRow), typeof(DfbHotkeyEntry), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbQuestMoveEnd), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbFistStamina), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbDoorWarning), typeof(DfbDungeonAction), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };
+        public static readonly int[] StructSizes = { 8, 12, 8, 16, 20, 60, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 8, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 8, 24, 16, 48, 32, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 16, 24, 24, 40, 24, 16, 40, 32, 8, 16, 256, 256, 56 };
     }
 
     static class DfbBytes
@@ -627,6 +630,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(16)] public DfbDoorWarning doorWarning;  // DOOR_WARNING
         [FieldOffset(16)] public DfbDungeonAction dungeonAction;  // DUNGEON_ACTION, ACTION_ANSWER
         [FieldOffset(16)] public DfbPlainLoad plainLoad;  // PLAIN_LOAD, QUEST_MOVE
+        [FieldOffset(16)] public DfbQuestMoveEnd questMoveEnd;  // QUEST_MOVE_END
         [FieldOffset(16)] public DfbNpcUse npcUse;  // NPC_USE
         [FieldOffset(16)] public DfbNpcUseResult npcUseResult;  // NPC_USE_RESULT
         [FieldOffset(16)] public DfbMonsterDeath monsterDeath;  // MONSTER_DEATH, MONSTER_HURT
@@ -781,6 +785,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(36)] public float startZ;
         [FieldOffset(40)] public float startYaw;
         [FieldOffset(44)] public uint pad;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 8)]
+    struct DfbQuestMoveEnd
+    {
+        [FieldOffset(0)] public uint outcome;  // DFB_QUEST_MOVE_*
+        [FieldOffset(4)] public uint stage;
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 32)]

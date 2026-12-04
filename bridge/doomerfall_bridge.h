@@ -237,6 +237,9 @@ extern "C" {
    Daggerfall answers DFB_KIND_NEWGAME_GO and gives the starting weapon (the owner's rules, 2026-11-24). */
 #define DFB_KIND_PLAIN_LOAD    220  /* DF to UZ; payload: dfb_plain_load */
 #define DFB_KIND_QUEST_MOVE    222  /* DF to UZ; a quest moved the player ('teleport pc', 'transfer pc'); Doom goes to that place as a plain load does, and Daggerfall holds its position sync until Doom reports it; payload: dfb_plain_load */
+#define DFB_KIND_QUEST_MOVE_END 223 /* UZ to DF; Doom finished following a QUEST_MOVE: it arrived, or it gave up (stuck), and Daggerfall ends its hold at once; payload: dfb_quest_move_end */
+#define DFB_QUEST_MOVE_ARRIVED  0u  /* dfb_quest_move_end.outcome */
+#define DFB_QUEST_MOVE_FAILED   1u
 #define DFB_KIND_STARTER       221  /* UZ to DF; the starter gun; payload: dfb_doom_item, cls the pistol's world pickup class (empty for none), request its weapon slot (low 8 bits, 255 for none) plus (reserve ammo type + 1) << 8 (0 Clip to 3 Cell), status the class's start amount of that ammo */
 
 /* Use on an NPC Doom draws. Daggerfall runs its own activation of that NPC (Grab, or Steal while crouching). Any HUD
@@ -765,6 +768,13 @@ typedef struct dfb_plain_load
 	float start_yaw;
 	uint32_t pad;
 } dfb_plain_load;
+
+/* DFB_KIND_QUEST_MOVE_END. stage is where Doom was when it ended (1 start, 2 travel, 3 door), for logs. */
+typedef struct dfb_quest_move_end
+{
+	uint32_t outcome;     /* DFB_QUEST_MOVE_* */
+	uint32_t stage;
+} dfb_quest_move_end;
 
 /* The outside door used, in Daggerfall world units. target is Doom's interior space or dungeon map id, for logs. */
 typedef struct dfb_transition

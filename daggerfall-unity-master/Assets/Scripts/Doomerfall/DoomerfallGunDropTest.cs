@@ -57,7 +57,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             ItemCollection window = new ItemCollection();
             window.Transfer(gun, items); // as the window does: the dropped items leave the inventory first
             DoomerfallDoomItems.DropToDoom(window);
-            bridge.LogLine(string.Format("gundroptest: drop {0} of \"{1}\" (held {2}) through the inventory window's path", drops, gun.shortName, held));
+            bridge.LogLine(string.Format("gundroptest: drop {0} of \"{1}\" (held {2}) through the inventory window's path, ammotier {3}", drops, gun.shortName, held, gun.typeDependentData));
         }
     }
 }

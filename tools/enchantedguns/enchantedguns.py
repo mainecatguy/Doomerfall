@@ -23,17 +23,18 @@ import droplabel  # noqa: E402
 paired = droplabel.paired
 
 
-def assemble(play):
-    """paired.assemble with this lane's own build trees, so another lane's build is never replaced."""
+def assemble(play, uzdoom_tree="uzdoom-quiet", lane="quiet"):
+    """paired.assemble with this lane's own build trees, so another lane's build is never replaced. Each tree must be
+    configured for this checkout (--uzdoom-tree <name>, --lane <suffix> for bridge-<suffix> and launcher-<suffix>)."""
     import shutil
     import subprocess
     sys.path.insert(0, str(HERE.parents[1] / "scripts" / "play"))
     import install  # noqa: E402
     trees = Path(r"D:\dev\DoomDaggerfall-build")
-    bridge = install.build("bridge", trees / "bridge-quiet", "doomerfall_bridge")
-    launcher = install.build("launcher", trees / "launcher-quiet", "doomerfall-launcher")
+    bridge = install.build("bridge", trees / f"bridge-{lane}", "doomerfall_bridge")
+    launcher = install.build("launcher", trees / f"launcher-{lane}", "doomerfall-launcher")
     play.mkdir(parents=True, exist_ok=True)
-    uzdoom = install.replace_tree(install.build("UZDoom", trees / "uzdoom-quiet", "zdoom"), play / "uzdoom")
+    uzdoom = install.replace_tree(install.build("UZDoom", trees / uzdoom_tree, "zdoom"), play / "uzdoom")
     (uzdoom / "check.ini").unlink(missing_ok=True)
     for dll in ("sndfile.dll", "soft_oal.dll"):
         shutil.copy2(install.SOUND_DLLS / dll, uzdoom / dll)
@@ -50,6 +51,60 @@ def assemble(play):
     shutil.copy2(launcher / "doomerfall-launcher.exe", play / "doomerfall-launcher.exe")
     paired.write_play_bat(play)
     print("assembled", play)
+
+
+POOLS_TAKEN = re.compile(r"enchantedguntest: EGPOOLS pools \[(.*?)\] ammotier (\d+)")
+POOL_DROP = re.compile(r"dfg drop: .*?, pools:(.*)$", re.M)
+DROP_TIER = re.compile(r"gundroptest: drop 1 of .*? ammotier (\d+)")
+
+
+def make_harness(out, name, play=None):
+    """droplabel's harness, plus (save run) pool_drain.zs, which drains pool 0 of the enchanted gun before it is dropped."""
+    harness = droplabel.make_harness(out, name, play)
+    if name != "save":
+        return harness
+    import zipfile
+    with zipfile.ZipFile(harness) as z:
+        files = {n: z.read(n) for n in z.namelist()}
+    files["zscript.txt"] += (HERE / "pool_drain.zs").read_bytes()
+    files["mapinfo.txt"] = files["mapinfo.txt"].replace(b'"PDLabels"', b'"PDLabels", "EGPoolDrain"')
+    with zipfile.ZipFile(harness, "w") as z:
+        for n, data in files.items():
+            z.writestr(n, data)
+    return harness
+
+
+def check_pools(out, name, df_text, df_lines):
+    """The enchantment pools and ammo tier come back as the drop left them (owner, 2026-12-03): the pool values Doom put
+    on the pickup when the gun was dropped (save run's Doom log, "dfg drop: ... pools:"), drained below full by
+    pool_drain.zs, are the retaken gun's (EGPOOLS after each floor take, in both runs), and so is the ammo tier the gun
+    had when it was dropped."""
+    ok = True
+    doom = (out / "log-save.txt").read_text(errors="replace")
+    drained = re.search(r"EGPOOL drained slot 0 from (\d+) to (\d+)", doom)
+    drops = POOL_DROP.findall(doom)
+    if not drained or not drops:
+        print(f"{name} pools: no drain ({bool(drained)}) or no drop line ({len(drops)})  NO")
+        return False
+    full = int(drained.group(1))
+    dropped = dict(p.split("=") for p in drops[0].split())
+    want = sorted(f"DoomerfallGunMagicPool{k[len('DoomerfallGunPool'):]}={v}" for k, v in dropped.items())
+    slot0 = int(dropped.get("DoomerfallGunPool0", "0"))
+    good = 0 < slot0 < full
+    print(f"{name} pools on the dropped pickup {want}, pool 0 {slot0} of a full {full} (drained, not full)", "ok" if good else "NO")
+    ok &= good
+    drop_tier = (DROP_TIER.findall((out / "save-df.log").read_text(errors="replace")) or [None])[0]
+    taken = [POOLS_TAKEN.search(df_lines[i + 1]) for i, l in enumerate(df_lines[:-1])
+             if "EGTAKEN" in l and i > 0 and "doomitems: take" in df_lines[i - 1]]
+    if not taken:
+        print(f"{name} pools: no EGPOOLS line after a floor take  NO")
+        return False
+    for t in taken:
+        got = sorted(p for p in (t.group(1).split(",") if t and t.group(1) else []))
+        same = t is not None and got == want and t.group(2) == drop_tier
+        print(f"{name} take pools {got} ammotier {t.group(2) if t else None} (dropped with {drop_tier})", "same" if same else "DIFFERENT")
+        ok &= same
+    return ok
 
 
 IDENT = re.compile(r'enchantedguntest: (EGSET|EGTAKEN) name "(.*?)" pattern "(.*?)" magic \[(.*?)\] condition (\d+)/(\d+) material (\w+) identified (\w+) info "(.*)"')
@@ -124,6 +179,7 @@ def check(out, mode):
                     saved = sum(z.read(n).decode("latin1").count('"name":"DoomerfallEnchanted"') for n in z.namelist() if n.endswith(".map.json"))
             print(f"load: the loaded autosave keeps {saved} enchanted glow light(s)", "ok" if saved >= 1 else "NO")
             ok &= saved >= 1
+        ok &= check_pools(out, name, text, lines)
         looks = droplabel.labels(out, name)[0]
         for tag in ("D1", "D2"):
             if tag in looks or name == "save":
@@ -141,7 +197,7 @@ if __name__ == "__main__":
     out = play.parent / (sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else f"enchantedguns-{mode}")
     out.mkdir(parents=True, exist_ok=True)
     droplabel.PLAY = play
-    paired.make_harness = droplabel.make_harness
+    paired.make_harness = make_harness
     paired.TIMEOUT = 360
     paired.TRY[:] = [
         "Enchanted guns on the floor (branch agent/enchantedguns).",
@@ -151,7 +207,8 @@ if __name__ == "__main__":
         " 4. Leave the area and come back, or save and load, before taking it: the same.",
     ]
     if sys.argv[2] == "assemble":
-        assemble(play)
+        assemble(play, sys.argv[sys.argv.index("--uzdoom-tree") + 1] if "--uzdoom-tree" in sys.argv else "uzdoom-quiet",
+                 sys.argv[sys.argv.index("--lane") + 1] if "--lane" in sys.argv else "quiet")
     elif sys.argv[2] == "check":
         check(out, mode)
     elif sys.argv[2] == "run":

@@ -578,7 +578,8 @@ their name and powers show at once, with no need for the identify service.
   not what it takes from the pool. Fire is Thermal damage.
 - Each such enchantment has a pool. A full pool lasts about 30 hits and refills from empty to full in 15 seconds. A
   fast-firing gun empties it in a second or two and then adds less; a slow gun never runs dry. A gun may carry several
-  damage enchantments, each with its own pool. A put-away gun's pool waits where it was.
+  damage enchantments, each with its own pool. A put-away gun's pool waits where it was, and so does a dropped gun's:
+  dropping a gun and taking it back does not refill it. A dropped gun also keeps the ammo tier it was loaded with.
 - Guns have a condition, shown in their info. Enchantment damage wears the gun very slowly. At 0 the gun still fires,
   but its enchantments do nothing until it is repaired.
 - Other weapon enchantments (spells that do not deal damage, Potent Vs, Vampiric) can be put on a gun but do nothing
@@ -940,7 +941,11 @@ comes by letter) pays the top amount, as before.
 - For now you cannot cast spells. A quest that asks you to cast a named spell (such as Sleep) counts it as cast when you
   reach that step: by hitting the target, using it, or arriving at the place.
 - When a quest teleports you (for example, into a dungeon), the game loads that place and puts you where the quest
-  sent you. Saving waits until you have arrived.
+  sent you. Saving waits until you have arrived ("Cannot save during a teleport."). If the place cannot be reached,
+  you can play and save again within a few seconds, and a message says where you are: "The teleport falls short. You
+  are outside your destination." when you got to the place's location but not inside it, or "The teleport fails. You
+  remain where you were." when you never left. The autosave for the teleport is made once it ends either way.
+- An autosave that cannot be made says "Autosave skipped: the game was not ready to save."
 
 ## Random encounters outdoors
 

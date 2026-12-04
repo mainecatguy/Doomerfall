@@ -32,6 +32,27 @@ class QFRoute : StaticEventHandler
 		return n;
 	}
 
+	static int Corpses()
+	{
+		int n = 0;
+		let it = ThinkerIterator.Create("Actor");
+		Actor mo;
+		while (mo = Actor(it.Next()))
+			if (mo.bISMONSTER && mo.health <= 0 && !mo.player) n++;
+		return n;
+	}
+
+	// --gone: every corpse is destroyed after the kills, so only a tombstone can keep those monsters away.
+	static int DestroyCorpses()
+	{
+		Array<Actor> corpses;
+		let it = ThinkerIterator.Create("Actor");
+		Actor mo;
+		while (mo = Actor(it.Next())) if (mo.bISMONSTER && mo.health <= 0 && !mo.player) corpses.Push(mo);
+		for (int i = 0; i < corpses.Size(); i++) corpses[i].Destroy();
+		return corpses.Size();
+	}
+
 	// One point of damage to every monster near the player, where the quest marker is, so a quest leader is 'injured'.
 	static void Hurt(PlayerPawn p)
 	{
@@ -75,7 +96,7 @@ class QFRoute : StaticEventHandler
 			if (dungeon && !entered) { entered = true; timer = 0; Console.Printf("QFINSIDE map %s", level.MapName); }
 			if (load && timer == 35 * 8)
 			{
-				Console.Printf("QFLOADED map %s living %d", level.MapName, Living());
+				Console.Printf("QFLOADED map %s living %d corpses %d", level.MapName, Living(), Corpses());
 				phase = stay ? 1 : inside ? 2 : 3;
 				timer = 0;
 				break;
@@ -97,6 +118,7 @@ class QFRoute : StaticEventHandler
 				kills++;
 				break;
 			}
+			if (@GONE@) Console.Printf("QFGONE destroyed %d corpses", DestroyCorpses());
 			phase = stay ? 5 : 2;
 			timer = 0;
 			break;
@@ -105,7 +127,7 @@ class QFRoute : StaticEventHandler
 			break;
 		case 2: // Leave through the exit door.
 			if (town) { arrival = p.pos; arrivalAngle = p.angle; Console.Printf("QFOUTSIDE map %s", level.MapName); phase = 3; timer = 0; break; }
-			if (timer == 1) { atLeave = Living(); Console.Printf("QFLEAVE living %d", atLeave); }
+			if (timer == 1) { atLeave = Living(); Console.Printf("QFLEAVE living %d corpses %d", atLeave, Corpses()); }
 			if (timer > LIMIT) { Console.Printf("QFFAIL could not leave"); Finish("failed"); break; }
 			if (timer % (35 * 3) == 2) Press(p, (EXITSPOT[0] + EXITSPOT[3] * 40, EXITSPOT[1] + EXITSPOT[4] * 40, EXITSPOT[2]), atan2(-EXITSPOT[4], -EXITSPOT[3]));
 			break;
@@ -116,9 +138,9 @@ class QFRoute : StaticEventHandler
 			if (timer >= 35 * 4 && timer % (35 * 3) == 0) Press(p, arrival, arrivalAngle + 180);
 			break;
 		case 4: // Back inside: let the list arrive, then count.
-			if (timer == 35 * 8) Console.Printf("QFCOUNT living %d", Living());
+			if (timer == 35 * 8) Console.Printf("QFCOUNT living %d corpses %d", Living(), Corpses());
 			if (timer < 35 * 25) break;	// Time for a turn-in after a load (-dfquestturnin).
-			Console.Printf("QFREENTRY living %d, at leave %d", Living(), atLeave);
+			Console.Printf("QFREENTRY living %d, at leave %d, corpses %d", Living(), atLeave, Corpses());
 			Finish("route");
 			break;
 		}

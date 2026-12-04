@@ -30,7 +30,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // Owner's words (2026-12-01) and the product owner's teleport line (gamedesign/decisions, quest stand-ins).
         internal const string CalmedText = "The foe surrenders and leaves.", TeleportText = "You are transported.";
 
+        // Decision (bugfix 2026-12-03, owner asleep): the player is told when a quest teleport could not be followed, and
+        // where it left them. Doom's stage 1 means it never travelled (the player stays where they were); from stage 2
+        // Doom has travelled to the destination's location and failed at its door, and both games stay there.
+        internal const string TeleportFailedText = "The teleport fails. You remain where you were.";
+        internal const string TeleportShortText = "The teleport falls short. You are outside your destination.";
+
         public static Action<Quest> Moving, Moved;
+        public static Action<uint, uint> MoveEnded;   // DFB_KIND_QUEST_MOVE_END: outcome, stage
         public static Func<Quest, Symbol, bool> CastCounts;
 
         DoomerfallBridge bridge;
@@ -93,12 +100,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             sync = positionSync;
             Moving = OnMoving;
             Moved = OnMoved;
+            MoveEnded = OnMoveEnded;
             CastCounts = OnCast;
         }
 
         void OnDestroy()
         {
             Moving = Moved = null;
+            MoveEnded = null;
             CastCounts = null;
         }
 
@@ -154,6 +163,25 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             if (Time.unscaledTime > holdUntil)
                 Release("error: Doom did not reach the quest's place in " + HoldSeconds + " s, following Doom again");
+        }
+
+        // Doom finished following the move. Ends the hold at once; a failure tells the player, and the sync follows Doom
+        // again (Doom sent its side of the door just before, so Daggerfall leaves the quest's place).
+        void OnMoveEnded(uint outcome, uint stage)
+        {
+            if (!sync.QuestMoveHold || sendIn >= 0)
+            {
+                bridge.LogLine("quest move: ignored Doom's end of a move (outcome " + outcome + ", stage " + stage + "), no move held");
+                return;
+            }
+            if (outcome == Dfb.QUEST_MOVE_ARRIVED)
+            {
+                Release("Doom arrived (reported at stage " + stage + ")");
+                return;
+            }
+            if (movingQuest != null)
+                DaggerfallUI.AddHUDText(stage <= 1 ? TeleportFailedText : TeleportShortText);
+            Release("error: Doom could not reach the quest's place (stage " + stage + "), following Doom again");
         }
 
         bool Arrived(ref DfbUzState peer)

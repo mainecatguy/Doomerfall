@@ -3,7 +3,8 @@
 // Daggerfall's record of a gun leaves its inventory when the gun is dropped on Doom's floor, and taking the pickup again
 // makes a new record. So that the taken gun is the same gun, its Daggerfall facts ride on the pickup as Doom inventory
 // tokens (mods/doomerfall/src/zscript/DoomerfallGuns.zs, DoomerfallGunCarry and its subclasses), the way its material
-// does (DoomerfallGunMaterial): each enchantment, its condition and its Daggerfall name. Doom only keeps them: the area
+// does (DoomerfallGunMaterial): each enchantment, its condition, its Daggerfall name, its ammo tier and its enchantment
+// pools. Only a gun the player dropped carries them; a floor gun never held has none and is made new. Doom only keeps them: the area
 // record keeps a floor item's tokens (dd_treadmill.cpp CarriedText), the take sends them back (dd_items.cpp), and the
 // look label shows the name (dd_look.cpp). Daggerfall's custom (mod) enchantments are not carried; the item maker's are
 // classic ones.
@@ -21,12 +22,19 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal const string EnchantPrefix = "DoomerfallGunEnchant";   // 0..9: (type + 1) << 16 | (ushort)param
         internal const string ConditionClass = "DoomerfallGunCondition"; // current | max << 16 (a gun's max is at most 6400)
         internal const string NamePrefix = "DoomerfallGunName";         // 0..15: three UTF-8 bytes of the name, first in the low byte
+        internal const string AmmoTierClass = "DoomerfallGunAmmoTier";  // the gun's ammo tier, as typeDependentData keeps it
+        // 0..7: enchantment k's live pool, Doom's DoomerfallGunMagicPool<k> line. Doom's Drop puts these on the pickup from the
+        // gun's state (the live pools of the gun in Doom's hands, or the stored ones of a gun in the inventory), and the
+        // take turns them back into the gun's state lines, so dropping a gun never refills its pools (owner, 2026-12-03).
+        internal const string PoolPrefix = "DoomerfallGunPool";
+        const string PoolStatePrefix = "DoomerfallGunMagicPool";
+        internal const int PoolSlots = DoomerfallGunEnchants.Slots;
         internal const int EnchantSlots = 10;                            // Daggerfall's SetEnchantments maximum
         internal const int NameTokens = DoomerfallDoomItem.MaxNameBytes / 3;
 
         internal static bool IsCarry(string cls)
         {
-            return cls != null && (cls.StartsWith(EnchantPrefix) || cls == ConditionClass || cls.StartsWith(NamePrefix));
+            return cls != null && (cls.StartsWith(EnchantPrefix) || cls == ConditionClass || cls.StartsWith(NamePrefix) || cls == AmmoTierClass || cls.StartsWith(PoolPrefix));
         }
 
         // The tokens of a gun, as (class, amount).
@@ -41,6 +49,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     lines.Add(new KeyValuePair<string, uint>(EnchantPrefix + slot++, ((uint)((int)magic[i].type + 1) << 16) | (ushort)magic[i].param));
             if (gun.maxCondition > 0 && gun.maxCondition < 0x8000)
                 lines.Add(new KeyValuePair<string, uint>(ConditionClass, (uint)UnityEngine.Mathf.Clamp(gun.currentCondition, 0, gun.maxCondition) | (uint)gun.maxCondition << 16));
+            int ammoType, ammoTier;
+            if (gun.TryGetAmmoTier(out ammoType, out ammoTier))
+                lines.Add(new KeyValuePair<string, uint>(AmmoTierClass, gun.typeDependentData));
             byte[] name = Encoding.UTF8.GetBytes(gun.NamePattern);
             for (int t = 0; t * 3 < name.Length && t < NameTokens; t++)
             {
@@ -79,6 +90,22 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 }
             if (name.Count > 0)
                 gun.NamePattern = Encoding.UTF8.GetString(name.ToArray());
+            if (carried.TryGetValue(AmmoTierClass, out amount) && amount >= 16 && amount <= 0xFF)
+                gun.typeDependentData = (byte)amount;
+            // The pools go back into the gun's state, replacing any there, where DrawGun hands them to Doom (EquipState).
+            List<string> state = new List<string>();
+            foreach (string line in (gun.GunState ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                if (!line.StartsWith(PoolStatePrefix))
+                    state.Add(line);
+            int pools = 0;
+            for (int k = 0; k < PoolSlots; k++)
+                if (carried.TryGetValue(PoolPrefix + k, out amount) && amount > 0 && amount <= int.MaxValue)
+                {
+                    state.Add(PoolStatePrefix + k + "=" + amount);
+                    pools++;
+                }
+            if (pools > 0)
+                gun.GunState = string.Join(";", state.ToArray());
         }
 
         // For the inventory translation (backlog inventory-translation.md, not built): a gun made from a Daggerfall magic

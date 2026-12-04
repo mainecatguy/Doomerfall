@@ -1027,6 +1027,7 @@ void DD_BridgeLog(const char *text) { Log("%s", text); }
 // From AActor::Die, for actors with a Doomerfall record id only.
 void DD_BridgeMonsterDied(AActor *mo)
 {
+	DDTreadmill_NoteDeath(mo);
 	if (session) DD_MonsterDied(session, mo);
 	if (session) DD_TownsfolkDied(session, mo);
 	if (session) DD_GuardDied(session, mo);
@@ -1472,6 +1473,7 @@ constexpr int64_t AutosaveHoldNs = 60000000000LL;
 // A stitched map change autosaves before its first frame is shown, so the save adds to the load's hitch
 // instead of making a second one in play. The screen keeps the last frame from before the change until it ends.
 bool arrivalPending, arrivalQueued, saveIsArrival, arrivalSave;
+bool questMoveSaveOwed; // a map change autosave was dropped while Doom followed a quest's teleport (DD_BridgeQuestMoveEnd)
 int64_t arrivalAtNs;
 int arrivalReadyTic = -1; // gametic when a frozen arrival's setup was first seen done (-1: not yet)
 constexpr int64_t ArrivalWaitNs = 2000000000LL, ArrivalHoldNs = 12000000000LL;
@@ -1649,8 +1651,10 @@ void PumpArrival(int64_t now)
 		if (!saveStartPending) arrivalQueued = false;
 		return;
 	}
-	Log("save: dropped the autosave for a map change, handoff %d, alive %d, ui %d, flow %d, Daggerfall phase %u, stale %d, paused %d",
-		int(handoff), int(alive), int(uiState), int(flowHold), peerState.df_phase, int(peerStale), int(paused));
+	if (DD_QuestMoveRunning()) questMoveSaveOwed = true; // made when the teleport ends
+	else if (alive) Printf(PRINT_HIGH, "Autosave skipped: the game was not ready to save.\n");
+	Log("save: dropped the autosave for a map change, handoff %d, alive %d, ui %d, flow %d, Daggerfall phase %u, stale %d, paused %d, quest move %d",
+		int(handoff), int(alive), int(uiState), int(flowHold), peerState.df_phase, int(peerStale), int(paused), int(DD_QuestMoveRunning()));
 }
 
 void PumpSave(int64_t now)
@@ -1665,10 +1669,13 @@ void PumpSave(int64_t now)
 	// An autosave that came while Daggerfall was busy runs as soon as it is ready.
 	if (autosaveHeld && saveState == SaveIdle)
 	{
+		// A quest teleport can run longer than the hold (a long conversion); the autosave waits for it to end.
+		if (DD_QuestMoveRunning()) autosaveHeldUntil = std::max(autosaveHeldUntil, now + AutosaveHoldNs);
 		if (now > autosaveHeldUntil || !SaveOnDaggerfallMap())
 		{
 			autosaveHeld = false;
 			Log("save: dropped a held autosave");
+			Printf(PRINT_HIGH, "Autosave skipped: the game was not ready to save.\n");
 		}
 		else if (SaveReady() && DD_SetupReady(now) && gameaction == ga_nothing && !paused && !pauseext && players[consoleplayer].playerstate == PST_LIVE)
 		{
@@ -1822,7 +1829,7 @@ bool SaveStart(const char *filename, const char *description, bool isAuto)
 	if (saveState != SaveIdle) { Printf("A save is already in progress.\n"); return true; }
 	if (gamestate != GS_LEVEL || players[consoleplayer].health <= 0 || !SaveReady())
 	{
-		Printf(PRINT_HIGH, DD_LoadingActive() ? "Cannot save while loading.\n" : "Cannot save right now. Daggerfall is not ready.\n");
+		Printf(PRINT_HIGH, DD_LoadingActive() ? "Cannot save while loading.\n" : DD_QuestMoveRunning() ? "Cannot save during a teleport.\n" : "Cannot save right now. Daggerfall is not ready.\n");
 		Log("save: refused before starting, Daggerfall phase %u, stale %d", peerState.df_phase, int(peerStale));
 		return true;
 	}
@@ -2785,6 +2792,36 @@ FString DD_BridgeSlotName(const char *slot)
 {
 	if (!session || campaignId.IsEmpty()) return slot;
 	return FStringf("%s-%s", campaignId.GetChars(), slot);
+}
+
+// [Doomerfall] Doom stopped following a quest's teleport (dd_questmove.cpp). A failed move first tells Daggerfall which
+// side of which door Doom is on, as after a load, so Daggerfall leaves the place the quest put it in and follows Doom.
+// Daggerfall ends its hold on the QUEST_MOVE_END. A map change autosave dropped during the move is made now that both
+// games agree, whether the move arrived or failed (unless the arrival's own autosave is on its way). A held autosave
+// that still cannot run tells the player when it is dropped (PumpSave).
+void DD_BridgeQuestMoveEnd(bool arrived, int stage)
+{
+	if (!session) return;
+	int doorAction, doorTarget;
+	double doorX, doorY;
+	if (!arrived && DDTreadmill_CurrentDoor(doorAction, doorX, doorY, doorTarget)) DD_BridgeTransition(doorAction, doorX, doorY, doorTarget);
+	dfb_event e{};
+	e.kind = DFB_KIND_QUEST_MOVE_END;
+	e.tic = gametic;
+	const dfb_quest_move_end body{ arrived ? DFB_QUEST_MOVE_ARRIVED : DFB_QUEST_MOVE_FAILED, uint32_t(stage) };
+	memcpy(e.payload, &body, sizeof(body));
+	dfb_send(session, &e);
+	dfb_flush(session);
+	if (!questMoveSaveOwed) return;
+	questMoveSaveOwed = false;
+	// After a failure too: both games are back on Doom's place (the door event above), so the save is sound.
+	if (arrivalPending) Log("save: the autosave dropped during the quest move is left to the arrival's own autosave");
+	else
+	{
+		Log("save: making the autosave dropped during the quest move (%s)", arrived ? "arrived" : "failed");
+		autosaveHeld = true;
+		autosaveHeldUntil = dfb_now_ns() + AutosaveHoldNs;
+	}
 }
 
 // True when a save or load could start now and none is in flight (dd_facetest.cpp).
