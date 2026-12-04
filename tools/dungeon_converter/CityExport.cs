@@ -78,6 +78,7 @@ static partial class Program
             if (args.Contains("--find-group")) return FindGroups(Arg("--find-group", ""), arena2);
             Collision.LegacyVoid = args.Contains("--legacy-void");
             if (groupId >= SpaceBase && args.Contains("--fidelity")) { fidelityDir = outDir; fidelityCache = Arg("--fidelity-cache", null); smoothDungeon = args.Contains("--interior-smooth"); } // test only
+            if (groupId >= SpaceBase) exactShape = args.Contains("--exact-shape"); // exact-shape building interiors (SiteExport.cs), converter flag only
             if (groupId >= SpaceBase) return RunInterior(groupId, ddtPath, outDir, arena2);
             if (groupId >= 0) mapName = RuntimeMapName(groupId);
             if ((cityName == null && groupId < 0) || outDir == null) { Console.Error.WriteLine("usage: --city <name> [--region <name>] --out <dir>, or --group <id> --ddt <file> --out <work dir>"); return 2; }
