@@ -211,7 +211,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         const float TravelSettleSeconds = 20f;
         const int OpenWaitFrames = 30;
         const int MaxPendingReadbacks = 3;
-        const float AskSettleSeconds = 0.25f, AskRepeatSeconds = 1f, JournalPlaceSeconds = 3f;
+        const float AskSettleSeconds = 0.25f, AskRepeatSeconds = 1f, AskWarnSeconds = 10f, JournalPlaceSeconds = 3f;
 
         static DoomerfallUi instance;
 
@@ -222,7 +222,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         uint openId;
         bool waitingForWindow, windowOpen, travelArriving, showingTravelMap, typing;
         DaggerfallRestWindow restWindow; // DFB_UI_REST: Daggerfall's rest window, kept while popups cover it
-        float travelWaitUntil, nextAskAt;
+        float travelWaitUntil, nextAskAt, askStartedAt;
         uint closeReason;
         ulong openGameSeconds;  // Daggerfall's clock when the menu opened, to tell a rest or loiter at the close
         bool traveled;
@@ -332,15 +332,23 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             IUserInterfaceWindow top = DaggerfallUI.Instance ? DaggerfallUI.UIManager.TopWindow : null;
             if (top == null || top is DaggerfallHUD || !GameManager.HasInstance || sync.LoadRunning || !sync.InGame || sync.Phase != Dfb.DF_PHASE_PLAY)
             {
-                nextAskAt = 0;
+                nextAskAt = askStartedAt = 0;
                 return;
             }
             float now = Time.unscaledTime;
             if (nextAskAt == 0)
+            {
                 nextAskAt = now + AskSettleSeconds; // A window that closes on its own in a moment needs no menu.
+                askStartedAt = now;
+            }
             if (now < nextAskAt)
                 return;
             nextAskAt = now + AskRepeatSeconds; // Doom cannot open a menu while going through a door, so ask again.
+            if (askStartedAt > 0 && now - askStartedAt > AskWarnSeconds)
+            {
+                bridge.LogLine(string.Format("warning: Doom has not shown {0} after {1:F0} s of asks", top.GetType().Name, now - askStartedAt));
+                askStartedAt = -1; // Once per window.
+            }
             var e = new DfbEvent
             {
                 kind = Dfb.KIND_UI_ASK,
@@ -350,6 +358,32 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             bridge.Send(ref e);
             bridge.LogLine("ui: Daggerfall opened " + top.GetType().Name + " by itself, asking Doom to show it");
         }
+
+        // Doom answered an ask with a close: it can never show the window while this game runs (no game both halves agree
+        // on, or its player is dead). Daggerfall closes it rather than wait paused behind a window nobody sees.
+        void CloseOwnWindow()
+        {
+            IUserInterfaceWindow top = DaggerfallUI.Instance ? DaggerfallUI.UIManager.TopWindow : null;
+            if (top == null || top is DaggerfallHUD)
+                return;
+            bridge.LogLine("warning: Doom cannot show " + top.GetType().Name + " in this state, closed it unseen");
+            nextAskAt = askStartedAt = 0;
+            // Closed as its own Exit would, so what follows a close (a quest's next step) still runs.
+            for (int i = 0; i < 16 && !(top == null || top is DaggerfallHUD); i++, top = DaggerfallUI.UIManager.TopWindow)
+            {
+                var window = top as UserInterfaceWindow;
+                if (window != null)
+                    window.CloseWindow();
+                else
+                    DaggerfallUI.UIManager.PopWindow();
+            }
+        }
+
+        /// <summary>A Daggerfall menu is open in Doom, or opening.</summary>
+        internal static bool MenuOpen { get { return instance && instance.openId != 0; } }
+
+        /// <summary>Doom is showing a window Daggerfall opened by itself (DFB_UI_DAGGERFALL).</summary>
+        internal static bool OwnWindowShown { get { return instance && instance.openId == Dfb.UI_DAGGERFALL && instance.windowOpen; } }
 
         // Asked once, right after the close. Doom opens its fast travel as its key does, with its own refusals (indoors,
         // through a door). If it does not, the place is forgotten, so a later travel key opens the plain map.
@@ -608,6 +642,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         public void OnClose(uint id)
         {
+            if (openId == 0 && id == Dfb.UI_DAGGERFALL)
+            {
+                CloseOwnWindow();
+                return;
+            }
             if (openId == 0 || id != openId)
                 return;
             // The rest key once a rest has started goes to the rest window, so Daggerfall's end of rest and skill check always run.
