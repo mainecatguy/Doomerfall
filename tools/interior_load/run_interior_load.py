@@ -40,7 +40,7 @@ if os.environ.get("INTERIORLOAD_SAVES"):  # Fresh saves from tools/load_freeze/m
     FRESH = Path(os.environ["INTERIORLOAD_SAVES"])
     SAVES = {name: (FRESH / f"{'building' if name == 'bugged' else name}.zds", place) for name, (_, place) in SAVES.items()}
 CHAIN = ["outdoor", "bugged", "dungeon", "building"]
-CHAIN_GAP_TICS = 35 * 9  # Between one console load and the next.
+CHAIN_GAP_TICS = int(os.environ.get("INTERIORLOAD_CHAIN_GAP", 35 * 9))  # Between one console load and the next.
 FATAL = ("VM execution aborted", "DIED WITH FATAL", "Execution could not continue", "Unable to open map")
 SKIP = shutil.ignore_patterns("*.pdb", "*.ilk", "*.exp", "*.lib", "*.log", "CMakeFiles", "*.vcxproj*", "*.cmake")
 TIMEOUT = 45
@@ -127,7 +127,7 @@ def play(case, run, normal, slow):
           "-screen-width", "640", "-screen-height", "360"]
     if slow:
         df += ["-dfslowboot", str(slow)]
-    limit = TIMEOUT + (45 if chain else 0)
+    limit = TIMEOUT + (max(45, CHAIN_GAP_TICS * (len(CHAIN) - 1) // 35 + 18) if chain else 0)
     command = [sys.executable, QUIET, "--timeout", str(limit), "--", str(REVIEW / "doomerfall-launcher.exe")]
     if not normal:
         command.append("--minimized")
