@@ -94,11 +94,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             public int dcx, dcy;                    // the walkable cell in front of that door (cx, cy without one)
         }
 
-        // Walks whose path search failed, so the walker was hidden for the walk: person, building and cell at each end.
-        // Read by the test report.
-        public int NoPathWalks;
-        public readonly List<int[]> NoPathCells = new List<int[]>();
-        internal bool WalkableCell(int cx, int cy) { return Walkable(cx, cy); }
+        // Test hook (null in play): told of each walk whose path search failed, with its end cells.
+        internal Action<TownPerson, Step, int, int, int, int> OnNoPath;
 
         public readonly int MapId;
         public readonly double OriginX, OriginZ;
@@ -236,7 +233,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         const float DoorStep = 24;                  // Daggerfall units in front of the door: 18 Doom units
 
-        internal bool WalkableAt(double x, double z) { return Walkable(CellX(x), CellY(z)); }
 
         // Where a person goes in and comes out of a site.
         internal Vector2 DoorPoint(int site)
@@ -574,10 +570,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         // ---- Grid helpers ----
 
-        int CellX(double x) { return Mathf.Clamp((int)(x / Cell), 0, GridW - 1); }
-        int CellY(double z) { return Mathf.Clamp(GridH - 1 - (int)(z / Cell), 0, GridH - 1); }
+        internal int CellX(double x) { return Mathf.Clamp((int)(x / Cell), 0, GridW - 1); }
+        internal int CellY(double z) { return Mathf.Clamp(GridH - 1 - (int)(z / Cell), 0, GridH - 1); }
         Vector2 CellCenter(int cx, int cy) { return new Vector2(cx * Cell + Cell / 2, (GridH - cy) * Cell - Cell / 2); }
-        bool Walkable(int cx, int cy) { return cx >= 0 && cy >= 0 && cx < GridW && cy < GridH && weight[cy * GridW + cx] > 0; }
+        internal bool Walkable(int cx, int cy) { return cx >= 0 && cy >= 0 && cx < GridW && cy < GridH && weight[cy * GridW + cx] > 0; }
 
         bool Nearest(int cx, int cy, int radius, out int ox, out int oy)
         {
@@ -656,11 +652,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Vector2[] cells = Path(sx, sy, tx, ty) ?? Path(a.cx, a.cy, b.cx, b.cy);
             if (cells == null)
             {
-                if (noPath.Add(((long)p.index << 32) ^ (long)(s.start * 3600)))
-                {
-                    NoPathWalks++;
-                    NoPathCells.Add(new[] { p.index, a.key, sx, sy, b.key, tx, ty });
-                }
+                OnNoPath?.Invoke(p, s, sx, sy, tx, ty);
                 return null;
             }
             Vector2[] route = new Vector2[cells.Length + 2];
@@ -670,7 +662,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return route;
         }
 
-        readonly HashSet<long> noPath = new HashSet<long>();
 
         // A* over walkable cells, 8-connected, preferring Daggerfall's better tiles (roads), then straightened. Cell
         // centres only, shared by everyone who walks between the same two cells.
