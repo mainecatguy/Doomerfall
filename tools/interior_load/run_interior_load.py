@@ -10,7 +10,8 @@ Usage:
   run_interior_load.py run <case[xN]> ... [--normal] [--tag name] [--slowboot ms]
 Cases: bugged, building, dungeon, outdoor (a -loadgame at startup, which races Daggerfall's start), and
 chain (an outdoor load at startup, then building, dungeon and building loads from Doom's console).
-INTERIORLOAD_REVIEW overrides the copy that is run. Results go to <review>/test/results.txt.
+INTERIORLOAD_REVIEW overrides the copy that is run; INTERIORLOAD_SAVES names a folder of fresh saves (building.zds,
+dungeon.zds, outdoor.zds from tools/load_freeze/make_saves.py; "bugged" then uses building.zds). Results go to <review>/test/results.txt.
 """
 import os
 import re
@@ -35,8 +36,11 @@ SAVES = {  # name in the run's save folder: (source, the place Daggerfall must e
     "dungeon": (LOOP / r"hud\run\saves\000145a9718430a4-newgame.zds", "dungeon"),
     "outdoor": (LOOP / r"hud\run\saves\000145a9718430a4-auto01.zds", "outdoor"),
 }
+if os.environ.get("INTERIORLOAD_SAVES"):  # Fresh saves from tools/load_freeze/make_saves.py; older saves stop loading once the converter changes.
+    FRESH = Path(os.environ["INTERIORLOAD_SAVES"])
+    SAVES = {name: (FRESH / f"{'building' if name == 'bugged' else name}.zds", place) for name, (_, place) in SAVES.items()}
 CHAIN = ["outdoor", "bugged", "dungeon", "building"]
-CHAIN_GAP_TICS = 35 * 9  # Between one console load and the next.
+CHAIN_GAP_TICS = int(os.environ.get("INTERIORLOAD_CHAIN_GAP", 35 * 9))  # Between one console load and the next.
 FATAL = ("VM execution aborted", "DIED WITH FATAL", "Execution could not continue", "Unable to open map")
 SKIP = shutil.ignore_patterns("*.pdb", "*.ilk", "*.exp", "*.lib", "*.log", "CMakeFiles", "*.vcxproj*", "*.cmake")
 TIMEOUT = 45
@@ -123,7 +127,7 @@ def play(case, run, normal, slow):
           "-screen-width", "640", "-screen-height", "360"]
     if slow:
         df += ["-dfslowboot", str(slow)]
-    limit = TIMEOUT + (45 if chain else 0)
+    limit = TIMEOUT + (max(45, CHAIN_GAP_TICS * (len(CHAIN) - 1) // 35 + 18) if chain else 0)
     command = [sys.executable, QUIET, "--timeout", str(limit), "--", str(REVIEW / "doomerfall-launcher.exe")]
     if not normal:
         command.append("--minimized")
