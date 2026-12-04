@@ -26,6 +26,15 @@ static partial class Program
             foreach (var v in XColumn(at[0], at[1])) Console.WriteLine(FormattableString.Invariant($"air {v.Lo:F1} .. {v.Hi:F1} (height {v.Hi - v.Lo:F1}){(v.Hi - v.Lo < XCrouch ? " too low" : "")}"));
             return 0;
         }
+        if (wad.StartsWith("columns:")) // the same at many points, "x,y;x,y;...": one line per point, "COL x y lo-hi lo-hi ..."
+        {
+            foreach (var p in wad.Substring(8).Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var at = p.Split(',').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+                Console.WriteLine(FormattableString.Invariant($"COL {at[0]} {at[1]}") + string.Concat(XColumn(at[0], at[1]).Select(v => FormattableString.Invariant($" {v.Lo:F1}:{v.Hi:F1}"))));
+            }
+            return 0;
+        }
         if (wad.StartsWith("tris:")) // diagnostic: model triangles near x,y with any part between z0 and z1, within r in plan
         {
             var q = wad.Substring(5).Split(',').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();

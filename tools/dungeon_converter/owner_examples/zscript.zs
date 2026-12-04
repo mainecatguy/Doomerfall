@@ -125,7 +125,7 @@ class OEHandler : EventHandler
 			double crossed = (o.pos.xy - o.lineMid) dot o.dir;
 			if (crossed > o.radius) { rims++; continue; }
 			walls++;
-			if (shown++ < 20) Console.Printf("OE drop-wall line %d at %.0f,%.0f top %.0f towards %.2f,%.2f: blocked even 48 above the top", o.line, o.lineMid.x, o.lineMid.y, o.startZ, o.dir.x, o.dir.y);
+			Console.Printf("OE drop-wall line %d at %.0f,%.0f top %.0f towards %.2f,%.2f: blocked even 48 above the top", o.line, o.lineMid.x, o.lineMid.y, o.startZ, o.dir.x, o.dir.y);
 		}
 		Report("drop-rim", -1, String.Format("%d edges have a rim between a jump and 48 above the top (crossed from above)", rims));
 		Report("drop", walls == 0 && dropOk > 0 ? 1 : 0, String.Format("%d walked or jumped off, %d behind a raised rim, %d blocked at every tried height", dropOk, rims, walls));
