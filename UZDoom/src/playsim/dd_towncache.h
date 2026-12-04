@@ -27,6 +27,9 @@ namespace DDTownCache
 	using EntryPtr = std::shared_ptr<const Entry>;
 
 	bool Init();
+	// DD_EXACT_SHAPE=1: the converter writes exact-shape exterior maps (tools/dungeon_converter/ExactExterior.cs). They
+	// get their own cache files (T<id>X.ddt), so switching it on or off never reuses the other shape's maps.
+	bool ExactExteriors();
 	State Status(int group);
 	bool Converting();
 

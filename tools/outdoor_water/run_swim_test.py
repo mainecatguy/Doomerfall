@@ -134,8 +134,9 @@ def check(lines, swim):
         f0, f1 = num(r"fatigue (-?\d+)", on[0], int), num(r"fatigue (-?\d+)", off[-1], int)
         t0, t1 = num(r"time (\d+)", on[0], int), num(r"time (\d+)", off[-1], int)
         print(f"Daggerfall: Swimming uses {u0} -> {u1}, fatigue {f0} -> {f1}, breath {b0} -> {b1}, game minutes {t0} -> {t1}")
-        if u1 > u0:
-            print("Swimming tallied in the water")
+        s0, s1 = num(r"Swimming skill (-?\d+)", on[0], int), num(r"Swimming skill (-?\d+)", off[-1], int)
+        if u1 > u0 or (s0 is not None and s1 is not None and s1 > s0):  # a level-up resets the use count
+            print(f"Swimming tallied in the water (skill {s0} -> {s1})")
         elif f1 == f0 and t1 > t0:
             # -dfsynctest builds a world but never starts a Daggerfall game (StateManager.GameInProgress stays false), so
             # PlayerEntity.Update returns before its per-minute rules: no fatigue loss at all, swimming or not.

@@ -41,6 +41,7 @@
 #include "g_levellocals.h"
 #include "hw_dfmesh.h" // [Doomerfall]
 #include "hw_ddhorizon.h" // [Doomerfall]
+#include "playsim/dd_towncache.h" // [Doomerfall] ExactExteriors
 
 EXTERN_CVAR(Float, r_visibility)
 CVAR(Bool, gl_bandedswlight, false, CVAR_ARCHIVE)
@@ -500,9 +501,10 @@ void HWDrawInfo::CreateScene(bool drawpsprites)
 	// These cannot be multithreaded when the time comes because all these depend
 	// on the global 'validcount' variable.
 
-	// [Doomerfall] In mesh view the hacks would only patch collider walls and flats that are never drawn, and on a large
-	// exact-shape exterior their recursive subsector flood (CollectSubsectorsCeiling) overflowed the stack.
-	if (!DFMesh_HideCollider(Level))
+	// [Doomerfall] With exact-shape exteriors on (DD_EXACT_SHAPE=1), mesh view skips the hacks: they would only patch
+	// collider walls and flats that are never drawn, and on a large exact exterior their recursive subsector flood
+	// (CollectSubsectorsCeiling) overflowed the stack. Off, every map renders as before.
+	if (!(DFMesh_HideCollider(Level) && DDTownCache::ExactExteriors()))
 	{
 		HandleMissingTextures(in_area);	// Missing upper/lower textures
 		HandleHackedSubsectors();	// open sector hacks for deep water
