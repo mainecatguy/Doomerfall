@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -24,6 +25,8 @@
 #include "doomstat.h"
 #include "g_levellocals.h"
 #include "gamestate.h"
+#include "a_weapons.h"
+#include "info.h"
 #include "i_interface.h"
 #include "i_time.h"
 #include "d_protocol.h"
@@ -62,6 +65,20 @@ struct MoveJob
 } move;
 
 int qaPress;	// Buttons pressed for one built command (use).
+
+// Fight: every hit the player's attacks deal, counted under the gun that was up, and the attack job (lock on, fire).
+struct GunTally { int hits = 0, damage = 0, kills = 0, minHit = 0, maxHit = 0; FString mods; };
+std::map<std::string, GunTally> tally;
+
+struct AttackJob
+{
+	std::string id, target, gun;	// target: an actors ref; gun: the ready weapon when the job started
+	bool active = false, aimOnly = false;
+	int startTic = 0, limitTics = 0, lastSeenTic = 0, readyHeld = 0, fireTics = 0, ammoStart = 0, hpStart = 0;
+	int targetDamage = 0, hits = 0, otherDamage = 0, kills = 0, maxHit = 0;
+	double wantYaw = 0, wantPitch = 0;	// Degrees, from inside the tic; DD_QaInput turns toward them.
+	bool aim = false, fire = false;
+} attack;
 
 void Out(const FString &line)
 {
@@ -103,6 +120,20 @@ FString Where(AActor *mo)
 	return s;
 }
 
+const char *GunName(player_t *player)
+{
+	return player && player->ReadyWeapon ? player->ReadyWeapon->GetClass()->TypeName.GetChars() : "none";
+}
+
+// The ready weapon's rounds: its magazine plus its reserve (a reload moves rounds between them and keeps the sum).
+int AmmoTotal(player_t *player)
+{
+	AActor *w = player ? player->ReadyWeapon : nullptr;
+	if (!w) return 0;
+	AActor *a1 = w->PointerVar<AActor>(NAME_Ammo1), *a2 = w->PointerVar<AActor>(NAME_Ammo2);
+	return (a1 ? a1->IntVar(NAME_Amount) : 0) + (a2 && a2 != a1 ? a2->IntVar(NAME_Amount) : 0);
+}
+
 const char *Kind(AActor *mo)
 {
 	if (DD_IsGuardBot(mo)) return "guard";
@@ -115,8 +146,8 @@ const char *Kind(AActor *mo)
 
 void CmdPos(FLevelLocals *Level, const std::string &id, AActor *pmo)
 {
-	FString f = FStringf("\"ok\":true,\"map\":%s,%s,\"health\":%d,\"god\":%d,\"df_phase\":%d", Quote(Level->MapName.GetChars()).GetChars(), Where(pmo).GetChars(),
-		pmo->health, (pmo->player->cheats & CF_GODMODE) != 0, *dd_sync_df_phase);
+	FString f = FStringf("\"ok\":true,\"map\":%s,%s,\"health\":%d,\"god\":%d,\"df_phase\":%d,\"gun\":%s,\"ammo\":%d", Quote(Level->MapName.GetChars()).GetChars(), Where(pmo).GetChars(),
+		pmo->health, (pmo->player->cheats & CF_GODMODE) != 0, *dd_sync_df_phase, Quote(GunName(pmo->player)).GetChars(), AmmoTotal(pmo->player));
 	double x, y, z, yaw;
 	int target;
 	if (DDTreadmill_PlayerSpace(x, y, z, yaw, target)) f.AppendFormat(",\"df_space\":[%.1f,%.1f,%.1f],\"df_target\":%d", x, y, z, target);
@@ -166,6 +197,178 @@ AActor *FindRef(FLevelLocals *Level, const char *ref)
 	return nullptr;
 }
 
+void EndJob(AActor *pmo, const char *result);
+
+// A weapon a player can hold and fire: not the Weapon base, a powered-up sister, or a WeaponGiver (no Ready state).
+bool IsGun(PClassActor *cls)
+{
+	if (!cls->IsDescendantOf(NAME_Weapon) || cls->TypeName == NAME_Weapon) return false;
+	AActor *def = GetDefaultByType(cls);
+	return !(def->IntVar(NAME_WeaponFlags) & WIF_POWERED_UP) && def->FindState(NAME_Ready) != nullptr;
+}
+
+// guns [filter] [limit] [offset]: loaded weapon classes whose name holds filter ("held": the ones the player holds).
+void CmdGuns(const std::string &id, AActor *pmo, const char *filter, int limit, int offset)
+{
+	const bool held = !stricmp(filter, "held");
+	TArray<FName> names;
+	for (PClassActor *cls : PClassActor::AllActorClasses)
+	{
+		if (!IsGun(cls)) continue;
+		if (held ? !pmo->FindInventory(cls) : (*filter && *filter != '*' && !strstr(FString(cls->TypeName.GetChars()).MakeLower().GetChars(), FString(filter).MakeLower().GetChars()))) continue;
+		names.Push(cls->TypeName);
+	}
+	std::sort(names.begin(), names.end(), [](FName a, FName b) { return stricmp(a.GetChars(), b.GetChars()) < 0; });
+	FString list = "[";
+	int shown = 0;
+	for (unsigned i = unsigned(std::max(0, offset)); i < names.Size() && shown < limit; i++, shown++) list.AppendFormat("%s%s", shown ? "," : "", Quote(names[i].GetChars()).GetChars());
+	Reply(id, FStringf("\"ok\":true,\"total\":%u,\"shown\":%d,\"guns\":%s]", names.Size(), shown, list.GetChars()).GetChars());
+}
+
+// equip <class>: setup. Gives the gun with full magazine and reserve, and selects it as the player's own switch would.
+void CmdEquip(const std::string &id, AActor *pmo, const char *name)
+{
+	PClassActor *cls = PClass::FindActor(name);
+	if (!cls || !IsGun(cls)) { Reply(id, "\"ok\":false,\"error\":\"no such gun (see guns)\""); return; }
+	AActor *w = pmo->FindInventory(cls);
+	if (!w) w = pmo->GiveInventoryType(cls);
+	if (!w) { Reply(id, "\"ok\":false,\"error\":\"the gun could not be given\""); return; }
+	for (FName field : { NAME_AmmoType1, NAME_AmmoType2 })
+		if (PClassActor *type = w->PointerVar<PClassActor>(field))
+		{
+			AActor *inv = pmo->FindInventory(type);
+			if (!inv) inv = pmo->GiveInventoryType(type);
+			if (inv) inv->IntVar(NAME_Amount) = std::max(inv->IntVar(NAME_Amount), std::max(1, inv->IntVar(NAME_MaxAmount)));
+		}
+	if (pmo->player->ReadyWeapon != w) pmo->UseInventory(w);
+	Reply(id, FStringf("\"ok\":true,\"setup\":true,\"gun\":%s,\"was\":%s", Quote(name).GetChars(), Quote(GunName(pmo->player)).GetChars()).GetChars());
+}
+
+// spawn <class> [distance]: setup. A test monster (the class as named, no replacement) in front of the player.
+void CmdSpawn(FLevelLocals *Level, const std::string &id, AActor *pmo, const char *name, double dist)
+{
+	PClassActor *cls = PClass::FindActor(name);
+	if (!cls || !(GetDefaultByType(cls)->flags3 & MF3_ISMONSTER)) { Reply(id, "\"ok\":false,\"error\":\"no such monster class\""); return; }
+	const DVector2 at = pmo->Pos().XY() + pmo->Angles.Yaw.ToVector(dist);
+	AActor *mo = Spawn(Level, cls, DVector3(at, pmo->Z()), NO_REPLACE);
+	if (!mo) { Reply(id, "\"ok\":false,\"error\":\"spawn failed\""); return; }
+	mo->SetZ(mo->floorz);
+	if (!P_TestMobjLocation(mo)) { mo->Destroy(); Reply(id, "\"ok\":false,\"error\":\"blocked\""); return; }
+	mo->Angles.Yaw = pmo->Angles.Yaw + DAngle::fromDeg(180.);
+	mo->ClearCounters();	// Not one of the level's kills.
+	Reply(id, FStringf("\"ok\":true,\"setup\":true,\"ref\":\"%" PRIxPTR "\",\"class\":%s,\"health\":%d", (uintptr_t)mo, Quote(name).GetChars(), mo->health).GetChars());
+}
+
+// damage [reset]: the damage the player's attacks dealt since the session started (or the last reset), by gun.
+void CmdDamage(const std::string &id, const char *rest)
+{
+	FString list = "{";
+	bool first = true;
+	for (auto &[gun, t] : tally)
+	{
+		list.AppendFormat("%s%s:{\"hits\":%d,\"dmg\":%d,\"kills\":%d,\"min\":%d,\"max\":%d,\"types\":%s}", first ? "" : ",", Quote(gun.c_str()).GetChars(),
+			t.hits, t.damage, t.kills, t.minHit, t.maxHit, Quote(t.mods.GetChars()).GetChars());
+		first = false;
+	}
+	if (strstr(rest, "reset")) tally.clear();
+	Reply(id, FStringf("\"ok\":true,\"guns\":%s}", list.GetChars()).GetChars());
+}
+
+void EndAttack(const char *result, AActor *pmo)
+{
+	if (!attack.active) return;
+	attack.active = attack.fire = attack.aim = false;
+	AActor *t = pmo ? FindRef(pmo->Level, attack.target.c_str()) : nullptr;
+	const int now = pmo ? pmo->Level->maptime : 0;
+	Reply(attack.id, FStringf("\"done\":true,\"result\":\"%s\",\"gun\":%s,\"now\":%s,\"dmg\":%d,\"hits\":%d,\"max_hit\":%d,\"target_hp\":[%d,%d],\"other_dmg\":%d,\"kills\":%d,\"fire_tics\":%d,\"ammo_used\":%d,\"tics\":%d",
+		result, Quote(attack.gun.c_str()).GetChars(), Quote(GunName(pmo ? pmo->player : nullptr)).GetChars(), attack.targetDamage, attack.hits, attack.maxHit,
+		attack.hpStart, t ? t->health : 0, attack.otherDamage, attack.kills, attack.fireTics, attack.ammoStart - AmmoTotal(pmo ? pmo->player : nullptr),
+		now - attack.startTic).GetChars());
+}
+
+// attack <ref> [seconds] [aim]: lock on to the actor and fire the ready gun at it until it dies, stays out of sight for
+// 3 s, or the time ends. Honest: turning, looking and the fire button go through the player's own input (DD_QaInput).
+void StartAttack(FLevelLocals *Level, const std::string &id, AActor *pmo, const char *rest)
+{
+	char ref[32] = "", mode[16] = "";
+	double seconds = 10;
+	sscanf(rest, "%31s %lf %15s", ref, &seconds, mode);
+	AActor *t = FindRef(Level, ref);
+	if (!t || t->health <= 0) { Reply(id, "\"ok\":false,\"error\":\"no living actor with that ref\""); return; }
+	EndJob(pmo, "replaced");
+	EndAttack("replaced", pmo);
+	attack = AttackJob();
+	attack.id = id;
+	attack.target = FStringf("%" PRIxPTR, (uintptr_t)t).GetChars();
+	attack.gun = GunName(pmo->player);
+	attack.active = true;
+	attack.aimOnly = !stricmp(mode, "aim");
+	attack.startTic = attack.lastSeenTic = Level->maptime;
+	attack.limitTics = int(seconds * TICRATE);
+	attack.ammoStart = AmmoTotal(pmo->player);
+	attack.hpStart = t->health;
+	Reply(id, FStringf("\"ok\":true,\"job\":\"%s\",\"gun\":%s,\"class\":%s,\"health\":%d", id.c_str(), Quote(attack.gun.c_str()).GetChars(),
+		Quote(t->GetClass()->TypeName.GetChars()).GetChars(), t->health).GetChars());
+}
+
+void TickAttack(FLevelLocals *Level, AActor *pmo)
+{
+	if (!attack.active) return;
+	const int now = Level->maptime;
+	AActor *t = FindRef(Level, attack.target.c_str());
+	if (pmo->health <= 0) { EndAttack("died", pmo); return; }
+	if (!t || t->health <= 0) { EndAttack(attack.targetDamage > 0 ? "killed" : "gone", pmo); return; }
+	if (now - attack.startTic > attack.limitTics) { EndAttack("timeout", pmo); return; }
+	if (GunName(pmo->player) != attack.gun && !pmo->player->PendingWeapon && now - attack.startTic > TICRATE * 2)
+	{
+		EndAttack("gun_changed", pmo);	// Out of ammo (the game switched guns), or something took the gun away.
+		return;
+	}
+	const bool sight = P_CheckSight(pmo, t, SF_IGNOREVISIBILITY);
+	if (sight) attack.lastSeenTic = now;
+	else if (now - attack.lastSeenTic > TICRATE * 3) { EndAttack("lost", pmo); return; }
+	// Aim at the middle of the target from the eyes.
+	const DVector3 eye(pmo->X(), pmo->Y(), pmo->player->viewz);
+	const DVector3 to = t->Pos() + DVector3(0, 0, t->Height / 2) - eye;
+	const double flat = std::max(to.XY().Length(), 1.0);
+	attack.wantYaw = atan2(to.Y, to.X) * 57.29577951308232;
+	attack.wantPitch = -atan2(to.Z, flat) * 57.29577951308232;
+	const double yawErr = fabs(remainder(attack.wantYaw - pmo->Angles.Yaw.Degrees(), 360.));
+	const double cone = std::max(1.5, atan2(t->radius * 0.7, flat) * 57.29577951308232);
+	attack.aim = true;
+	attack.fire = !attack.aimOnly && sight && yawErr <= cone;
+	// A semi-automatic gun fires once per press: when the gun sits ready with the button held, let go for one tic.
+	const bool ready = (pmo->player->WeaponState & WF_WEAPONREADY) != 0;
+	attack.readyHeld = attack.fire && ready ? attack.readyHeld + 1 : 0;
+	if (attack.fire) attack.fireTics++;
+}
+}
+
+// From P_DamageMobj, after the damage is dealt: counts the player's hits by the gun that was up.
+void DD_QaDamaged(AActor *target, AActor *inflictor, AActor *source, int damage, FName mod)
+{
+	if (qaDir.IsEmpty() || damage <= 0 || !source || !source->player || source->player->mo != source || target == source) return;
+	GunTally &t = tally[GunName(source->player)];
+	const bool killed = target->health <= 0;
+	t.minHit = t.hits ? std::min(t.minHit, damage) : damage;
+	t.maxHit = std::max(t.maxHit, damage);
+	t.hits++;
+	t.damage += damage;
+	t.kills += killed;
+	if (t.mods.IndexOf(mod.GetChars()) < 0 && t.mods.Len() < 60) t.mods.AppendFormat("%s%s", t.mods.IsEmpty() ? "" : " ", mod.GetChars());
+	if (!attack.active) return;
+	if (strtoull(attack.target.c_str(), nullptr, 16) == (uintptr_t)target)
+	{
+		attack.targetDamage += damage;
+		attack.hits++;
+		attack.maxHit = std::max(attack.maxHit, damage);
+	}
+	else attack.otherDamage += damage;
+	attack.kills += killed;
+}
+
+namespace
+{
 // The QA bot's flight is the player's own Doom flight (the fly cheat's flags), steered by the fly input like the
 // fly-up and fly-down keys. It is on only during a fly_to job and always ends with it.
 void SetFlight(AActor *pmo, bool on)
@@ -216,6 +419,7 @@ void Run(FLevelLocals *Level, const std::string &line)
 		const int got = fly ? sscanf(rest, "%lf %lf %lf %lf %lf", &x, &y, &z, &tolerance, &seconds) : sscanf(rest, "%lf %lf %lf %lf", &x, &y, &tolerance, &seconds);
 		if (got < (fly ? 3 : 2)) { Reply(id, fly ? "\"ok\":false,\"error\":\"fly_to x y z [tolerance] [seconds]\"" : "\"ok\":false,\"error\":\"move_to x y [tolerance] [seconds]\""); return; }
 		EndJob(pmo, "replaced");
+		EndAttack("replaced", pmo);
 		move = MoveJob();
 		move.id = id;
 		move.active = true;
@@ -229,8 +433,31 @@ void Run(FLevelLocals *Level, const std::string &line)
 		if (fly) SetFlight(pmo, true);
 		Reply(id, FStringf("\"ok\":true,\"job\":\"%s\",\"fly\":%d,\"from\":[%.1f,%.1f,%.1f]", id, fly, pmo->X(), pmo->Y(), pmo->Z()).GetChars());
 	}
+	else if (!stricmp(cmd, "guns"))
+	{
+		char filter[64] = "";
+		int limit = 30, offset = 0;
+		sscanf(rest, "%63s %d %d", filter, &limit, &offset);
+		CmdGuns(id, pmo, filter, limit, offset);
+	}
+	else if (!stricmp(cmd, "equip"))
+	{
+		char name[64] = "";
+		sscanf(rest, "%63s", name);
+		CmdEquip(id, pmo, name);
+	}
+	else if (!stricmp(cmd, "spawn"))
+	{
+		char name[64] = "";
+		double dist = 192;
+		sscanf(rest, "%63s %lf", name, &dist);
+		CmdSpawn(Level, id, pmo, name, dist);
+	}
+	else if (!stricmp(cmd, "damage")) CmdDamage(id, rest);
+	else if (!stricmp(cmd, "attack")) StartAttack(Level, id, pmo, rest);
 	else if (!stricmp(cmd, "stop"))
 	{
+		EndAttack("stopped", pmo);
 		EndJob(pmo, "stopped");
 		Reply(id, "\"ok\":true");
 	}
@@ -377,14 +604,25 @@ void DD_QaTick(FLevelLocals *Level)
 		Run(Level, line);
 	}
 	if (pmo) TickMove(Level, pmo);
+	if (pmo) TickAttack(Level, pmo);
 }
 
 // From G_BuildTiccmd: adds the QA job's steering to the player's own input, as keys and a mouse would.
-void DD_QaInput(int &forward, int &side, int &fly, uint32_t &buttons, uint32_t &viewAngle)
+void DD_QaInput(int &forward, int &side, int &fly, uint32_t &buttons, uint32_t &viewAngle, short &pitch)
 {
 	if (qaDir.IsEmpty()) return;
 	buttons |= qaPress;
 	qaPress = 0;
+	if (attack.active && attack.aim && gamestate == GS_LEVEL && players[consoleplayer].mo)	// Lock on: turn and look toward the target.
+	{
+		AActor *pmo = players[consoleplayer].mo;
+		const double yaw = clamp(remainder(attack.wantYaw - pmo->Angles.Yaw.Degrees(), 360.) * 0.6, -45., 45.);
+		const double look = clamp((attack.wantPitch - pmo->Angles.Pitch.Degrees()) * 0.6, -20., 20.);
+		viewAngle += uint32_t(int(yaw / 360. * 4294967296.));
+		pitch = short(clamp(pitch - look * 65536. / 360., -32767., 32767.));	// The game lowers the view by pitch input.
+		if (attack.fire && attack.readyHeld % 6 != 5) buttons |= BT_ATTACK;
+		return;
+	}
 	if (!move.active || move.landing || gamestate != GS_LEVEL || !players[consoleplayer].mo) return;
 	AActor *pmo = players[consoleplayer].mo;
 	const DVector2 to = move.goal - pmo->Pos().XY();

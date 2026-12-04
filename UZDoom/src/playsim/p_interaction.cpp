@@ -1581,6 +1581,7 @@ static int DamageMobj (AActor *target, AActor *inflictor, AActor *source, int da
 	return max(0, damage);
 }
 
+void DD_QaDamaged(AActor *target, AActor *inflictor, AActor *source, int damage, FName mod); // [Doomerfall] dd_qa.cpp
 static int DoDamageMobj(AActor *target, AActor *inflictor, AActor *source, int damage, FName mod, int flags, DAngle angle)
 {
 	DDShotScope shotScope(nullptr); // [Doomerfall] no shot parent for spawns here (dd_shotsource.cpp)
@@ -1590,6 +1591,7 @@ static int DoDamageMobj(AActor *target, AActor *inflictor, AActor *source, int d
 	if (realdamage >= 0) //Keep this check separated. Mods relying upon negative numbers may break otherwise.
 		CallReactToDamage(target, inflictor, source, realdamage, mod, flags, damage);
 
+	if (realdamage > 0) DD_QaDamaged(target, inflictor, source, realdamage, mod); // [Doomerfall] QA bot's hit count; inactive without -ddqa
 	if (realdamage > 0 && needevent)
 	{
 		// [ZZ] event handlers only need the resultant damage (they can't do anything about it anyway)

@@ -14,6 +14,17 @@
                                  route exists, it plans again with levitation links (fewest flights first) and flies
                                  those links with fly_to: the QA bot's own flight, standing in for Levitate until
                                  Doomerfall has it. Every flight is listed in the reply and in the run summary.
+  Fight (god mode is setup: send `god` first; see work/notes/20261204-020211.md):
+  qa.py guns [filter|held] [limit] [offset]   Loaded gun classes (DRLA's start with RL), or the ones held.
+  qa.py equip <gun>              Setup: give the gun with full ammo and switch to it (pos shows gun and ammo).
+  qa.py targets [n]              Nearest living monsters: ref, class, hp, dist, sight (1 = in line of sight).
+  qa.py fight <ref> [seconds]    Lock on and fire the gun at it until it dies, is out of sight 3 s, or time ends. Blocks.
+                                 Reply: result (killed|lost|timeout|gun_changed|gone|died), dmg and hits on the target,
+                                 other_dmg, kills, ammo_used. (attack <ref> [seconds] [aim] is the same without waiting.)
+  qa.py hunt [seconds]           fight the nearest monster in sight, then the next, until none is in sight.
+  qa.py damage [reset]           Damage the player's attacks dealt this session, by gun: hits, dmg, kills, min, max.
+  qa.py spawn <monster> [dist]   Setup: a test monster (class as named, no replacement) in front of the player.
+  qa.py errors                   Problem lines in Doom's logs (VM aborts, script errors) and any fatal error.
   qa.py summary                  Print the run summary (setup commands used, and every place the bot flew) and write it
                                  to the session's qa/summary.txt.
   qa.py wait <job> [seconds]     Block until a job (the id move_to returned) finishes; prints its result.
@@ -24,6 +35,7 @@ Every command and reply is kept in the session's inbox.txt and outbox.jsonl, so 
 """
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -34,16 +46,22 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-SESSION = Path(os.environ.get("DDQA_SESSION", r"D:\dev\DoomDaggerfall-loop\review\qabot"))
-PLAY = Path(os.environ.get("DDQA_PLAY", r"D:\dev\DoomDaggerfall-loop\review\newstart3"))  # uzdoom, dfu, data, pk3s, launcher
+SESSION = Path(os.environ.get("DDQA_SESSION", r"D:\dev\DoomDaggerfall-loop\review\qabot-fight"))
+# The play folder's launcher and Daggerfall must share this branch's bridge layout (else attach error -5).
+PLAY = Path(os.environ.get("DDQA_PLAY", r"D:\dev\DoomDaggerfall-loop\review\batch27-stage"))  # uzdoom, dfu, data, pk3s, launcher
 BUILD = Path(os.environ.get("DDQA_BUILD", r"D:\dev\DoomDaggerfall-build\uzdoom-qabot\Release"))
+DFU_EXTRA = os.environ.get("DDQA_DFU_ARGS", "").split()  # Extra Daggerfall arguments, e.g. a test flag (gunsweep.py).
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
 DRLA = [Path(r"D:\dev\DoomDaggerfall\GameMods") / n for n in ("DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3")]
 DUNGEON = ("ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_mesh.pk3", "privateershold_doors.pk3")
 GROUP = 7154
 SESSION_SECONDS = int(os.environ.get("DDQA_SECONDS", "240"))  # quiet_run's hard limit on one session; overnight runs raise it
-POINTS = Path(os.environ.get("DDQA_POINTS", r"D:\dev\DoomDaggerfall-loop\review\encounter-placer\wad\privateershold.points.txt"))
+# The walk graph of the play folder's Privateer's Hold conversion: the first of these that exists (play folders do not ship it).
+POINTS = next((p for p in map(Path, [os.environ.get("DDQA_POINTS", ""), str(PLAY / "data" / "privateershold.points.txt"),
+                                     r"D:\dev\DoomDaggerfall-loop\review\encounter-placer\wad\privateershold.points.txt",
+                                     r"D:\dev\DoomDaggerfall-loop\review\maploot-dungeon-loot\dungeon1\privateershold.points.txt"]) if str(p) != "." and p.exists()),
+              Path("privateershold.points.txt"))
 QA = SESSION / "qa"
 INBOX, OUTBOX = QA / "inbox.txt", QA / "outbox.jsonl"
 FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
@@ -65,9 +83,11 @@ def lines():
     return out
 
 
+CONSOLE_LOGS = ("uz-console.txt", "log-uz-console-txt.txt")  # quiet_run's private desktop writes +logfile under the second name.
+
+
 def fatal():
-    log = SESSION / "run" / "uz-console.txt"
-    body = log.read_text(errors="replace") if log.exists() else ""
+    body = "".join((SESSION / "run" / n).read_text(errors="replace") for n in CONSOLE_LOGS if (SESSION / "run" / n).exists())
     return next((k for k in FATAL if k in body), None)
 
 
@@ -122,8 +142,9 @@ def assemble():
     shutil.copytree(PLAY / "uzdoom", SESSION / "uzdoom")
     for name in ("uzdoom.exe", "uzdoom.pk3"):
         shutil.copy2(BUILD / name, SESSION / "uzdoom" / name)
-    for name in ("dfitems.pk3", "doomerfall.pk3", "doomerfall-launcher.exe"):
-        shutil.copy2(PLAY / name, SESSION / name)
+    for name in ("dfitems.pk3", "doomerfall.pk3", "doomerfall-drla.pk3", "doomerfall-launcher.exe"):
+        if (PLAY / name).exists():
+            shutil.copy2(PLAY / name, SESSION / name)
     say({"ok": True, "assembled": str(SESSION)})
 
 
@@ -153,7 +174,7 @@ def start(dungeon, solo=None):
     for old in QA.iterdir():  # Empty the folder rather than remove it: a shell may be sitting in it.
         shutil.rmtree(old) if old.is_dir() else old.unlink()
     INBOX.write_text("")
-    for name in ("uz.log", "df.log", "uz-console.txt", "launcher.log"):
+    for name in ("uz.log", "df.log", "launcher.log") + CONSOLE_LOGS:
         (run / name).unlink(missing_ok=True)
     if solo:
         return start_solo(solo)
@@ -167,11 +188,12 @@ def start(dungeon, solo=None):
     cmd = [sys.executable, QUIET, "--timeout", str(SESSION_SECONDS), "--", str(SESSION / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
            "--uzdoom", str(SESSION / "uzdoom" / "uzdoom.exe"), "--dfu", str(SESSION / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
            "--uzdoom-cwd", str(run), "--log", str(run / "launcher.log")]
-    for mod in DRLA + [data / n for n in DUNGEON] + [SESSION / "dfitems.pk3", SESSION / "doomerfall.pk3"]:
+    ours = [SESSION / n for n in ("dfitems.pk3", "doomerfall.pk3", "doomerfall-drla.pk3") if (SESSION / n).exists()]
+    for mod in DRLA + [data / n for n in DUNGEON] + ours:
         cmd += ["--mod", str(mod)]
     for a in uz:
         cmd += ["--uzdoom-arg", a]
-    for a in df:
+    for a in df + DFU_EXTRA:
         cmd += ["--dfu-arg", a]
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                             creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
@@ -309,6 +331,52 @@ def fly(wx, wy, wz, end, out, takeoff=None):
     return done
 
 
+PROBLEM = re.compile(r"VM execution aborted|Execution could not continue|DIED WITH FATAL|Script error|Tried to read from address zero|"
+                     r"Unknown (class|actor|state)|has no frames|Attempt to|out of bounds|access violation|exception", re.I)
+
+
+def errors():
+    """Problem lines in Doom's console log since the session started (crashes, VM aborts, script errors)."""
+    out = []
+    for name in CONSOLE_LOGS + ("uz.log",):
+        log = SESSION / "run" / name
+        if log.exists():
+            out += [f"{name}: {l.strip()[:200]}" for l in log.read_text(errors="replace").splitlines() if PROBLEM.search(l)]
+    return out
+
+
+def targets(n=5, radius=3000):
+    """The nearest living hostiles (monsters, Daggerfall's monsters) as short rows: ref class hp dist sight."""
+    got = command(["actors", str(radius), "60"])
+    rows = [a for a in got.get("actors", []) if a["kind"] in ("monster", "mook")]
+    rows.sort(key=lambda a: (-a["los"], a["dist"]))
+    return [{"ref": a["ref"], "class": a["class"], "hp": a["health"], "dist": a["dist"], "sight": a["los"]} for a in rows[:n]]
+
+
+def fight(ref, seconds=10.0, mode=""):
+    """attack, then wait for its end: one blocking call that returns the result line."""
+    job = command(["attack", ref, str(seconds)] + ([mode] if mode else []))
+    if not job.get("ok"):
+        return job
+    done = await_line(lambda o: o.get("id") == job["id"] and o.get("done"), seconds + 5)
+    return {k: v for k, v in (done or {"result": "no reply"}).items() if k not in ("id", "done", "tic")}
+
+
+def hunt(seconds=60.0, per=10.0):
+    """Fights the nearest hostile in sight, then the next, until none is in sight or the time ends."""
+    end, fights = time.time() + seconds, []
+    while time.time() < end:
+        seen = [t for t in targets(5) if t["sight"]]
+        if not seen:
+            break
+        r = fight(seen[0]["ref"], min(per, max(1, end - time.time())))
+        fights.append({"class": seen[0]["class"], **{k: r.get(k) for k in ("result", "gun", "dmg", "hits", "kills", "ammo_used")}})
+        if r.get("result") in ("died", "gun_changed") or str(r.get("error", "")).startswith("fatal"):
+            break
+    return {"ok": True, "fights": len(fights), "kills": sum(1 for f in fights if f["result"] == "killed"), "log": fights,
+            "left_in_sight": len([t for t in targets(5) if t["sight"]])}
+
+
 def summary():
     """Setup commands used and every flight, from the session's own logs (inbox and outbox)."""
     setup = [l.split(" ", 1)[1] for l in INBOX.read_text().splitlines() if len(l.split()) > 1 and l.split()[1] in ("teleport", "god", "kill", "con")] \
@@ -341,6 +409,14 @@ def main():
         wait(args[1], float(args[2]) if len(args) > 2 else 30)
     elif verb == "goto":
         goto(float(args[1]), float(args[2]), float(args[3]), float(args[4]) if len(args) > 4 else 60)
+    elif verb == "targets":
+        say(targets(int(args[1]) if len(args) > 1 else 5))
+    elif verb == "fight":
+        say(fight(args[1], float(args[2]) if len(args) > 2 else 10, args[3] if len(args) > 3 else ""))
+    elif verb == "hunt":
+        say(hunt(float(args[1]) if len(args) > 1 else 60))
+    elif verb == "errors":
+        say({"ok": True, "errors": errors(), "fatal": fatal()})
     elif verb == "events":
         say([o for o in lines() if "event" in o])
     elif verb == "summary":
