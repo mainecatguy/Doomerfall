@@ -26,7 +26,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     internal sealed class DoomerfallQuestStandIns : MonoBehaviour
     {
-        const float SettleFrames = 2, HoldSeconds = 180f; // as a New Game's longest dungeon conversion
+        const float SettleFrames = 2;
+        // Outlasts Doom's own 180 s give-up (dd_questmove.cpp GiveUpNs, counted from when Doom gets the move), so Doom's
+        // QUEST_MOVE_END normally ends the hold; this limit is only for a Doom that never answers. Settable by tests.
+        internal static float HoldSeconds = 200f;
         // Owner's words (2026-12-01) and the product owner's teleport line (gamedesign/decisions, quest stand-ins).
         internal const string CalmedText = "The foe surrenders and leaves.", TeleportText = "You are transported.";
 
@@ -45,7 +48,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         public static Action<Quest> Moving;
         public static Action<Quest, IQuestAction> Moved;
-        public static Func<bool> RetryWait;           // true while a failed move waits to be tried again
+        public static Func<IQuestAction, bool> RetryWait; // true while this failed teleport action waits to be tried again
         public static Action<uint, uint> MoveEnded;   // DFB_KIND_QUEST_MOVE_END: outcome, stage
         public static Func<Quest, Symbol, bool> CastCounts;
 
@@ -55,6 +58,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         IQuestAction movingAction;
         bool offTravelMap;
         float retryAt = -1;
+        ActionTemplate retryAction;   // the failed teleport waiting for retryAt; other teleports are never held
+        DfbPlainLoad retryPlace;
+        Quest retryQuest, retried;
         DfbPlainLoad place;
         int sendIn = -1;
         float holdUntil;
@@ -114,11 +120,45 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Moved = OnMoved;
             MoveEnded = OnMoveEnded;
             CastCounts = OnCast;
-            RetryWait = () => retryAt >= 0 && Time.unscaledTime < retryAt;
+            RetryWait = OnRetryWait;
+            Serialization.SaveLoadManager.OnLoad += OnGameLoaded;
+        }
+
+        // A loaded game has its own quest actions; a wait from the game before it must not carry over.
+        void OnGameLoaded(Serialization.SaveData_v1 data)
+        {
+            retryAction = null;
+            retryAt = -1;
+        }
+
+        bool OnRetryWait(IQuestAction action)
+        {
+            if (retryAction == null || action != retryAction)
+                return false;
+            if (Time.unscaledTime < retryAt)
+                return true;
+            DfbUzState peer;
+            bridge.ReadPeerState(out peer);
+            retryAction = null;
+            retryAt = -1;
+            DfbPlainLoad held = place;
+            place = retryPlace;
+            bool there = Arrived(ref peer);
+            place = held;
+            if (!there)
+            {
+                retried = retryQuest;
+                return false;   // run the teleport again (OnMoving logs it)
+            }
+            // Doom got there after all (it was still on its way when the hold ran out): nothing to try again.
+            ((ActionTemplate)action).IsComplete = true;
+            bridge.LogLine("quest move: Doom reached the place after the hold ended, so the teleport is not tried again");
+            return true;
         }
 
         void OnDestroy()
         {
+            Serialization.SaveLoadManager.OnLoad -= OnGameLoaded;
             Moving = null;
             Moved = null;
             RetryWait = null;
@@ -134,9 +174,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         void OnMoving(Quest quest)
         {
-            if (retryAt >= 0)
+            if (retried == quest)
                 bridge.LogLine("quest move: " + quest.QuestName + " tries its failed teleport again");
-            retryAt = -1;
+            retried = null;
             movingQuest = quest;
             movingAction = null;
             sendIn = -1;
@@ -184,7 +224,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return;
             }
             if (Time.unscaledTime > holdUntil)
-                Release("error: Doom did not reach the quest's place in " + HoldSeconds + " s, following Doom again");
+            {
+                // Doom never answered. Tell the player by where Doom is: at the place's location (short) or not (fails).
+                var pixel = DaggerfallConnect.Arena2.MapsFile.WorldCoordToMapPixel((int)place.worldX, (int)place.worldZ);
+                bool atLocation = peer.mapPixelX == pixel.X && peer.mapPixelY == pixel.Y;
+                Failed(atLocation ? 2u : 1u, "error: Doom did not reach the quest's place in " + HoldSeconds + " s, following Doom again");
+            }
         }
 
         // Doom finished following the move. Ends the hold at once; a failure tells the player, and the sync follows Doom
@@ -201,16 +246,27 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Release("Doom arrived (reported at stage " + stage + ")");
                 return;
             }
+            Failed(stage, "error: Doom could not reach the quest's place (stage " + stage + "), following Doom again");
+        }
+
+        // A move that did not arrive, whether Doom reported it or the hold ran out: the player is told, the sync follows
+        // Doom again, and a teleport to a place off the travel map is armed to run again after RetrySeconds.
+        void Failed(uint stage, string why)
+        {
             if (movingQuest != null)
                 DaggerfallUI.AddHUDText(stage <= 1 ? TeleportFailedText : TeleportShortText);
             ActionTemplate retry = offTravelMap && movingQuest != null && !movingQuest.QuestComplete ? movingAction as ActionTemplate : null;
-            Release("error: Doom could not reach the quest's place (stage " + stage + "), following Doom again");
-            if (retry != null)
-            {
-                retry.IsComplete = false;   // the quest's teleport runs again, once RetryWait lets it
-                retryAt = Time.unscaledTime + RetrySeconds;
-                bridge.LogLine("quest move: the place is off the travel map, so the teleport is tried again in " + RetrySeconds + " s");
-            }
+            Quest quest = movingQuest;
+            DfbPlainLoad failedPlace = place;
+            Release(why);
+            if (retry == null)
+                return;
+            retry.IsComplete = false;   // the quest's teleport runs again, once RetryWait lets it
+            retryAction = retry;
+            retryQuest = quest;
+            retryPlace = failedPlace;
+            retryAt = Time.unscaledTime + RetrySeconds;
+            bridge.LogLine("quest move: the place is off the travel map, so the teleport is tried again in " + RetrySeconds + " s");
         }
 
         // True when no region of the travel map holds the place's map pixel, so the player cannot travel there.

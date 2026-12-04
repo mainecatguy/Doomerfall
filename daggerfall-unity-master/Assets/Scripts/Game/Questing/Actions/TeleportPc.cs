@@ -78,7 +78,7 @@ namespace DaggerfallWorkshop.Game.Questing
                 return;
 
             // Doomerfall: a failed move to a place travel cannot reach waits before it is tried again; null outside a bridge session
-            if (Doomerfall.DoomerfallQuestStandIns.RetryWait?.Invoke() == true)
+            if (Doomerfall.DoomerfallQuestStandIns.RetryWait?.Invoke(this) == true)
                 return;
 
             // Handle resume on next tick of action after respawn process complete
