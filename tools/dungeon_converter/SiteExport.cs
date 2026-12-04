@@ -221,6 +221,7 @@ static partial class Program
             Console.WriteLine($"pickups: none indoors ({buildingType})");
             scene.WriteRuntimeEntry(ddtPath, wad, info.ToString(), OutputMapName);
             if (fidelityDir != null) RunFidelity(wad, OutputMapName, entranceMarker); // test only (--fidelity)
+            if (Environment.GetEnvironmentVariable("DD_KEEP_INTERIOR_WAD") is string keep) File.Copy(wad, Path.Combine(keep, OutputMapName + ".wad"), true); // demos and view tests
             File.Delete(wad);
             Console.WriteLine($"interior {OutputMapName} {location.Name} {blockName}:{recordIndex} type {buildingType} models {scene.Models} triangles {scene.Triangles} sectors {stats.sectors} doors {interiorDoors.Count} entries {entryIndex} {clock.ElapsedMilliseconds} ms");
             return 0;
