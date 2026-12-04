@@ -128,7 +128,7 @@ if proc.poll() is None:
 print("stopped:", reason, "| logs in", runs)
 print("--- Daggerfall")
 for line in read(df_log).splitlines():
-    if "ownwin:" in line or "by itself" in line or "closed it unseen" in line or "has not shown" in line or re.search(r"ui: menu \d+ (opened|closed)", line):
+    if "ownwin:" in line or "by itself" in line or "closed it unseen" in line or "kept it" in line or "has not shown" in line or re.search(r"ui: menu \d+ (opened|closed)", line):
         print(line[:200])
 print("--- Doom")
 for line in read(uz_log).splitlines():
@@ -137,11 +137,12 @@ for line in read(uz_log).splitlines():
 for line in read(console).splitlines():
     if line.startswith("OWDOOR") or "Script error" in line or any(k in line for k in FATAL):
         print(line[:200])
-done = re.search(r"ownwin: done shown (\d+) unseen (\d+) failed (\d+)", read(df_log))
+done = re.search(r"ownwin: done shown (\d+) unseen (\d+) kept (\d+) failed (\d+)", read(df_log))
 if not done:
     print("RESULT: FAIL, the test did not finish")
     sys.exit(1)
-shown, unseen, failed = map(int, done.groups())
-ok = failed == 0 and (unseen == 0 and shown == 8 if args.mode == "normal" else shown == 0 and unseen > 0)
-print("RESULT:", "PASS" if ok else "FAIL", f"shown {shown} unseen {unseen} failed {failed}")
+shown, unseen, kept, failed = map(int, done.groups())
+# normal: all 8 shown. noshared: the level-up sheet kept open with its points, the other 7 closed unseen and logged.
+ok = failed == 0 and ((shown, unseen, kept) == (8, 0, 0) if args.mode == "normal" else (shown, unseen, kept) == (0, 7, 1))
+print("RESULT:", "PASS" if ok else "FAIL", f"shown {shown} unseen {unseen} kept {kept} failed {failed}")
 sys.exit(0 if ok else 1)

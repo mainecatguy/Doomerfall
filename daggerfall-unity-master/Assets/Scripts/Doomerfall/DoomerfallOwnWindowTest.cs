@@ -21,7 +21,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         DoomerfallBridge bridge;
         DoomerfallPositionSync sync;
         StaticNPC npc;
-        int shown, unseen, failed;
+        int shown, unseen, kept, failed;
 
         internal static void Attach(DoomerfallBridge owner, DoomerfallPositionSync positionSync)
         {
@@ -61,7 +61,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             yield return Show("yes/no prompt", () => Message("Enter this private house? (as Daggerfall's yes/no prompts)", true));
             yield return Show("guild window", () => Ui.PushWindow(new DaggerfallGuildServicePopupWindow(Ui, npc, FactionFile.GuildGroups.MagesGuild, 40)));
             yield return Show("quest offer", () => Ui.PushWindow(new DaggerfallQuestOfferWindow(Ui, npc.Data, FactionFile.SocialGroups.Merchants, false)));
-            yield return Show("level-up sheet", () => Ui.PushWindow(UIWindowFactory.GetInstance(UIWindowType.CharacterSheet, Ui)));
+            yield return LevelUp();
             yield return Chain();
 
             // Doom's harness walks through a house door. The window opens the moment Daggerfall is inside.
@@ -74,8 +74,56 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             else
                 Log("FAIL the door was never used");
 
-            Log(string.Format("done shown {0} unseen {1} failed {2}", shown, unseen, failed));
+            Log(string.Format("done shown {0} unseen {1} kept {2} failed {3}", shown, unseen, kept, failed));
             Destroy(host);
+        }
+
+        static int StatSum(PlayerEntity player)
+        {
+            int sum = 0;
+            for (int i = 0; i < 8; i++)
+                sum += player.Stats.GetPermanentStatValue(i);
+            return sum;
+        }
+
+        // A real level-up: the sheet raises the level and offers bonus points, which only its own Exit applies. Doom
+        // shows it, or (no shared game) Daggerfall keeps it open with the points still to spend; never closes it.
+        IEnumerator LevelUp()
+        {
+            yield return Quiet();
+            PlayerEntity player = GameManager.Instance.PlayerEntity;
+            int level = player.Level, stats = StatSum(player), keptBefore = DoomerfallUi.KeptSheets;
+            float start = Time.unscaledTime;
+            player.ReadyToLevelUp = true;
+            Ui.PushWindow(UIWindowFactory.GetInstance(UIWindowType.CharacterSheet, Ui));
+            yield return null;
+            IUserInterfaceWindow sheet = Ui.TopWindow;
+            while (!DoomerfallUi.OwnWindowShown && DoomerfallUi.KeptSheets == keptBefore && !AtHud && Time.unscaledTime - start < ShowWaitSeconds)
+                yield return null;
+            bool open = Ui.TopWindow == sheet && sheet is DaggerfallCharacterSheetWindow;
+            bool pending = player.Level == level + 1 && StatSum(player) == stats && !player.ReadyToLevelUp && open;
+            string state = string.Format("level {0}->{1}, permanent stats {2}->{3}, ready {4}, sheet open {5}, after {6:F0} ms",
+                level, player.Level, stats, StatSum(player), player.ReadyToLevelUp, open, (Time.unscaledTime - start) * 1000);
+            if (DoomerfallUi.OwnWindowShown && pending)
+            {
+                Log("shown level-up sheet, " + state);
+                shown++;
+            }
+            else if (DoomerfallUi.KeptSheets > keptBefore && pending)
+            {
+                Log("kept level-up sheet, points still to spend, " + state);
+                kept++;
+            }
+            else
+            {
+                Log("FAIL level-up sheet, " + state);
+                failed++;
+            }
+            yield return new WaitForSecondsRealtime(HoldSeconds);
+            Log("the test closes the sheet itself (test only: its unspent points are dropped)");
+            DaggerfallUI.Instance.PopToHUD();
+            while (DoomerfallUi.MenuOpen)
+                yield return null;
         }
 
         static void Message(string text, bool yesNo)

@@ -137,6 +137,7 @@ CVAR(Bool, dd_ui_test_doommap, false, CVAR_NOSAVE) // Test only: opens Doom's ow
 EXTERN_CVAR(Bool, dfmesh_view)
 static bool UiCanOpen();
 static const char *UiBlockReason(bool &never);
+namespace { bool FlowHoldWillClear(); }
 
 namespace
 {
@@ -617,11 +618,20 @@ void OpenFastTravel()
 // to close it, so it never waits paused behind a window nobody sees.
 int uiAskDeclines;
 const char *uiAskLastReason;
+int64_t uiAskLastNs;
+constexpr int64_t UiAskGapNs = 3000000000LL; // Asks come every second; a longer gap means that window went away.
 
 void HandleUiAsk(const dfb_event &e)
 {
 	dfb_ui_command body;
 	memcpy(&body, e.payload, sizeof(body));
+	const int64_t now = dfb_now_ns();
+	if (now - uiAskLastNs > UiAskGapNs)
+	{
+		uiAskDeclines = 0;
+		uiAskLastReason = nullptr;
+	}
+	uiAskLastNs = now;
 	bool never = false;
 	const char *why = uiState != UiClosed ? "a Daggerfall menu is already open in Doom" : UiBlockReason(never);
 	if (why)
@@ -877,8 +887,9 @@ static const char *UiBlockReason(bool &never)
 {
 	never = false;
 	if (gamestate != GS_LEVEL) return "Doom is not in a level";
+	if (flowHold && FlowHoldWillClear()) return "a load or New Game is under way";
 	never = true;
-	if (flowHold) return "no game both halves agree on (title, load in progress, or failed load)";
+	if (flowHold) return "no game both halves agree on (title or failed load)";
 	if (players[consoleplayer].health <= 0) return "Doom's player is dead";
 	never = false;
 	if (DDTreadmill_HandoffPending()) return "going through a door or map seam";
@@ -1986,6 +1997,8 @@ LoadState loadState = LoadIdle;
 DeathState deathState = DeathNone;
 bool loadBroken; // Daggerfall or Doom lost its game in a failed load, so only another load can continue.
 bool atTitle;
+// flowHold for a load or New Game under way clears by itself; at the title or after a failed load it does not.
+bool FlowHoldWillClear() { return loadState != LoadIdle || ngState != NgIdle; }
 uint32_t loadTxn;
 int64_t loadStartNs, deathAtNs;
 FString loadFile, loadStage;

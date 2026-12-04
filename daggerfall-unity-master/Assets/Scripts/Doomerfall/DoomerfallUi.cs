@@ -211,7 +211,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         const float TravelSettleSeconds = 20f;
         const int OpenWaitFrames = 30;
         const int MaxPendingReadbacks = 3;
-        const float AskSettleSeconds = 0.25f, AskRepeatSeconds = 1f, AskWarnSeconds = 10f, JournalPlaceSeconds = 3f;
+        const float AskSettleSeconds = 0.25f, AskRepeatSeconds = 1f, AskWarnSeconds = 10f, AskKeptSeconds = 10f, JournalPlaceSeconds = 3f;
+        int keptSheets;
 
         static DoomerfallUi instance;
 
@@ -361,16 +362,31 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         // Doom answered an ask with a close: it can never show the window while this game runs (no game both halves agree
         // on, or its player is dead). Daggerfall closes it rather than wait paused behind a window nobody sees.
+        // Windows are closed with CloseWindow, so what follows a close (a quest's next step) still runs. The character
+        // sheet is never closed this way: it closes only through its own Exit, which keeps a level-up's points (owner
+        // decides any other handling). It stays open and is reported; Daggerfall asks for it again less often.
         void CloseOwnWindow()
         {
+            DoomerfallPositionSync sync = bridge.PositionSync;
             IUserInterfaceWindow top = DaggerfallUI.Instance ? DaggerfallUI.UIManager.TopWindow : null;
             if (top == null || top is DaggerfallHUD)
                 return;
-            bridge.LogLine("warning: Doom cannot show " + top.GetType().Name + " in this state, closed it unseen");
+            if (sync.LoadRunning || !sync.InGame || sync.Phase != Dfb.DF_PHASE_PLAY)
+            {
+                bridge.LogLine("ui: Doom asked to close " + top.GetType().Name + " during a load or outside play, kept it");
+                return;
+            }
             nextAskAt = askStartedAt = 0;
-            // Closed as its own Exit would, so what follows a close (a quest's next step) still runs.
             for (int i = 0; i < 16 && !(top == null || top is DaggerfallHUD); i++, top = DaggerfallUI.UIManager.TopWindow)
             {
+                if (top is DaggerfallCharacterSheetWindow)
+                {
+                    bridge.LogLine("warning: Doom cannot show DaggerfallCharacterSheetWindow in this state; kept it open, it closes only through its own Exit");
+                    nextAskAt = Time.unscaledTime + AskKeptSeconds;
+                    keptSheets++;
+                    return;
+                }
+                bridge.LogLine("warning: Doom cannot show " + top.GetType().Name + " in this state, closed it unseen");
                 var window = top as UserInterfaceWindow;
                 if (window != null)
                     window.CloseWindow();
@@ -378,6 +394,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     DaggerfallUI.UIManager.PopWindow();
             }
         }
+
+        /// <summary>Character sheets Doom could not show and Daggerfall kept open (CloseOwnWindow).</summary>
+        internal static int KeptSheets { get { return instance ? instance.keptSheets : 0; } }
 
         /// <summary>A Daggerfall menu is open in Doom, or opening.</summary>
         internal static bool MenuOpen { get { return instance && instance.openId != 0; } }
