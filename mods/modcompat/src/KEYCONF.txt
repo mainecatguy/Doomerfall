@@ -1,0 +1,5 @@
+// Doomerfall's compatibility pk3, loaded last in bridged games that also load Schism or Walpurgis. Every KEYCONF runs
+// in load order, so this list replaces any class list a mod set before it (an unpatched Schism runs
+// clearplayerclasses and adds its four classes). Patched copies (scripts/modcompat/patch_mods.py) have no class lines.
+clearplayerclasses
+addplayerclass DoomerfallPlayer

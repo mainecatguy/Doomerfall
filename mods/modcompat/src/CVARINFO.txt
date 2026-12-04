@@ -1,0 +1,3 @@
+// Test hook: 1 gives the player a Schism spell weapon and a Walpurgis Druid weapon and logs the result
+// (zscript/ModCompatTest.zs, tools/modcompat/run_modcompat.py).
+server noarchive int dd_modcompat_test = 0;

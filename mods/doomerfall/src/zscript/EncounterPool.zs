@@ -59,6 +59,8 @@ class DoomerfallMonster
 class DoomerfallEncounterData
 {
 	const LumpName = "doomerfall_encounters.txt";
+	const NoEncounterLump = "doomerfall_noencounter.txt";
+	Dictionary noEncounter;
 
 	Array<String> kindName, kindStock;
 	Array<double> kindPoints;
@@ -84,11 +86,25 @@ class DoomerfallEncounterData
 	static DoomerfallEncounterData Load()
 	{
 		let d = new("DoomerfallEncounterData");
+		d.noEncounter = Dictionary.Create();
 		int lump = Wads.CheckNumForFullName(LumpName);
 		if (lump < 0) { d.errors.Push(LumpName .. " is missing"); return d; }
 		Array<String> lines;
 		Wads.ReadLump(lump).Split(lines, "\n", TOK_SKIPEMPTY);
 		for (int i = 0; i < lines.Size(); i++) d.ParseLine(lines[i], i + 1);
+		// Mods whose monsters stay out of the armies (owner, 2026-12-03): Doomerfall's patched Schism and Walpurgis copies
+		// (scripts/modcompat/patch_mods.py) each carry this lump, one class name per line.
+		for (int l = Wads.FindLumpFullName(NoEncounterLump); l >= 0; l = Wads.FindLumpFullName(NoEncounterLump, l + 1))
+		{
+			Array<String> names;
+			Wads.ReadLump(l).Split(names, "\n", TOK_SKIPEMPTY);
+			for (int i = 0; i < names.Size(); i++)
+			{
+				String c = names[i];
+				c.StripRight();
+				if (c.Left(1) != "#") d.noEncounter.Insert(c.MakeLower(), "1");
+			}
+		}
 		if (d.kindName.Size() != 17) d.errors.Push(String.Format("expected 17 kinds, found %d", d.kindName.Size()));
 		return d;
 	}
@@ -315,6 +331,7 @@ class DoomerfallEncounterPool play
 		String name = cls.GetClassName();
 		String low = name.MakeLower();
 		if (!def.bCountKill && data.FirstMatch(data.includePat, low) < 0) { Skip(name, "not-counted"); return; }
+		if (data.noEncounter.At(low) != "") { Skip(name, "other-mod"); return; }
 		int ex = data.FirstMatch(data.excludePat, low);
 		if (ex >= 0) { Skip(name, data.excludeWhy[ex]); return; }
 		if (Actor.GetReplacement(cls) != cls) { Skip(name, "replaced-by-" .. Actor.GetReplacement(cls).GetClassName()); return; }
