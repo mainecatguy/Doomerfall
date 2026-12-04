@@ -228,7 +228,7 @@ def start(dungeon, solo=None):
                 break
         out["inside"] = inside
         out["ok"] = inside is not None
-    (QA / "errors_at_start").write_text(str(len(errors(True))))
+    (QA / "errors_at_start").write_text(json.dumps(new_errors({})[1]))  # Per log: {name: problem lines so far}.
     say(out)
 
 
@@ -339,16 +339,38 @@ PROBLEM = re.compile(r"VM execution aborted|Execution could not continue|DIED WI
                      r"Unknown (class|actor|state)|has no frames|Attempt to|out of bounds|access violation|exception", re.I)
 
 
-def errors(everything=False):
-    """Problem lines in Doom's logs (crashes, VM aborts, script errors) that came after start reached the level: the mods'
-    load-time warnings (DRLA's DRPG... classes) are the same every launch and are left out unless everything is set."""
-    out = []
+def problem_lines():
+    """{log name: its problem lines}, each log counted on its own so a line from one never shifts another's count."""
+    out = {}
     for name in CONSOLE_LOGS + ("uz.log",):
         log = SESSION / "run" / name
         if log.exists():
-            out += [f"{name}: {l.strip()[:200]}" for l in log.read_text(errors="replace").splitlines() if PROBLEM.search(l)]
+            out[name] = [f"{name}: {l.strip()[:200]}" for l in log.read_text(errors="replace").splitlines() if PROBLEM.search(l)]
+    return out
+
+
+def start_marks():
+    """How many problem lines each log had when start reached the level ({} before any start)."""
     base = QA / "errors_at_start"
-    return out if everything or not base.exists() else out[int(base.read_text()):]
+    try:
+        marks = json.loads(base.read_text()) if base.exists() else {}
+    except ValueError:
+        marks = {}
+    return marks if isinstance(marks, dict) else {}
+
+
+def new_errors(since=None):
+    """Problem lines added to each log after since ({log: count}; default: when start reached the level).
+    Returns (lines, marks): pass marks back as since next time to get only what came after this call."""
+    since = start_marks() if since is None else since
+    got = problem_lines()
+    return [l for name, ls in got.items() for l in ls[since.get(name, 0):]], {name: len(ls) for name, ls in got.items()}
+
+
+def errors(everything=False):
+    """Problem lines in Doom's logs (crashes, VM aborts, script errors) that came after start reached the level: the mods'
+    load-time warnings (DRLA's DRPG... classes) are the same every launch and are left out unless everything is set."""
+    return new_errors({} if everything else None)[0]
 
 
 def targets(n=5, radius=3000):

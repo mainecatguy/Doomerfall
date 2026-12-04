@@ -1,6 +1,6 @@
 """Gun sweep: the QA bot, in god mode, fires every gun at a test monster and reports what is broken. No model.
 
-usage: python tools/qa/gunsweep.py [--quick] [--guns A,B,...] [--target CLASS] [--per SECONDS] [--no-enchant]
+usage: python tools/qa/gunsweep.py [--quick] [--guns A,B,...] [--target CLASS] [--per SECONDS] [--no-enchant] [--no-walk]
 
 It uses qa.py's own commands (start --dungeon, god, equip, spawn, attack, damage, errors), in a paired session at
 Privateer's Hold. Each gun: equip it, spawn the test monster (stock BaronOfHell, 1000 HP, no DRLA replacement) in front of
@@ -8,8 +8,9 @@ the player, fight it for up to --per seconds, then remove it. First, unless --no
 (the starter pistol) is fired after Daggerfall's -dfgunenchanttest enchants it with Wizard's Fire and Ice Bolt.
 
 Findings (crash, VM abort or script error, a gun that never damages, no ammo used, switch failure, the bot dying) go to
-<session>/qa/gunsweep-<time>.md with how to reproduce each, plus a .json of every gun's numbers. A crash restarts the
-session (up to 10 times) and the sweep goes on with the next gun.
+<session>/reports/gunsweep-<time>.md with how to reproduce each, plus a .json of every gun's numbers. A crash restarts the
+session (up to 10 times) and the sweep goes on with the next gun. Before the guns (unless --no-walk) the bot walks one
+route through the dungeon's doors (WALK) and a failed walk is a finding too.
 
 --quick: stock guns plus a few DRLA guns, a daytime check of a few minutes. The full sweep (every loaded gun) is overnight
 only (2AM to 7AM); see test-procedures.md. Regression use: run it on the staged build of a batch that touches weapons or
@@ -61,6 +62,24 @@ def start(enchant=False):
         time.sleep(1)
         set_home()
     return got
+
+
+WALK = ("1016", "95", "1152", "30")  # Privateer's Hold: a route through doors (x y z seconds), stuck at (780, 741) on 2026-12-04.
+
+
+def walk_check():
+    """Walks the bot along WALK with qa.py goto (Use pressed when stuck). Returns (row, findings); the caller teleports home."""
+    out = subprocess.run([sys.executable, str(HERE / "qa.py"), "goto", *WALK], capture_output=True, text=True, timeout=int(WALK[3]) + 60).stdout
+    try:
+        got = json.loads(out.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        got = {"ok": False, "error": out.strip()[-200:] or "no reply"}
+    last = got.get("last") or {}
+    row = {"gun": f"walk to {' '.join(WALK[:3])}", "result": got.get("result") or last.get("result") or got.get("error"),
+           "uses": got.get("uses", 0), "at": [last.get("x"), last.get("y"), last.get("z")] if last else None}
+    bad = [] if got.get("ok") else [f"the bot could not walk to {' '.join(WALK[:3])}: {row['result']} at {row['at']} after "
+                                    f"{row['uses']} Use presses (waypoint {got.get('failed_at')}: {got.get('at')})"]
+    return row, bad
 
 
 def spawn_target(cls):
@@ -178,8 +197,15 @@ def main():
         # Stock guns by name: guns leaves them out with DRLA loaded (DRLA guns derive from them, no slot).
         guns = STOCK + ([g for g in QUICK_DRLA if g in loaded] if "--quick" in sys.argv else drla)
     print(json.dumps({"guns": len(guns), "held_at_start": held, "up_at_start": qa.command(["pos"]).get("gun")}), flush=True)
+    if "--no-walk" not in sys.argv:  # Walking and doors: one known route, then back home for the guns.
+        row, bad = walk_check()
+        rows.append(row)
+        findings += [{"gun": row["gun"], "what": b, "repro": f"python tools/qa/qa.py start --dungeon, then python tools/qa/qa.py goto {' '.join(WALK)}"} for b in bad]
+        print(json.dumps(row), flush=True)
+        if HOME:
+            qa.command(["teleport", *[str(v) for v in HOME]])
 
-    seen, all_errs = 0, []  # Log problem lines are read after every gun, so each names its gun and a restart loses none.
+    seen, all_errs = None, []  # Log problem lines are read after every gun, so each names its gun and a restart loses none.
     for gun in guns:
         if gun == "NONE":
             continue
@@ -196,10 +222,9 @@ def main():
         bad = [f"crash: {fatal}"] if fatal else judge(row)
         if dead:
             bad.append(f"the bot died in god mode with this gun up (health {after.get('health')}; see uz.log 'hp: sent event')")
-        errs = qa.errors()
-        bad += [f"log: {e}" for e in errs[seen:seen + 20]]
-        all_errs += [f"{gun}: {e}" for e in errs[seen:]]
-        seen = len(errs)
+        errs, seen = qa.new_errors(seen)  # Counted per log file, so one log's new lines never hide another's.
+        bad += [f"log: {e}" for e in errs[:20]]
+        all_errs += [f"{gun}: {e}" for e in errs]
         if not fatal and not after.get("ok"):
             bad.append("the game stopped answering after this gun (paused by a menu?)")
             row["result"] = "no reply"
@@ -211,7 +236,7 @@ def main():
                 findings.append({"gun": gun, "what": "stopped after 10 restarts", "repro": ""})
                 break
             restarts += 1
-            seen = 0  # start clears the logs.
+            seen = None  # start clears the logs; None means "since the new start reached the level".
             time.sleep(3)
             if not start().get("ok"):
                 findings.append({"gun": gun, "what": "the session would not restart", "repro": ""})
@@ -224,12 +249,13 @@ def main():
     (qa.SESSION / "reports").mkdir(exist_ok=True)  # qa.py start empties qa/, so reports live beside it.
     out = qa.SESSION / "reports" / f"gunsweep-{stamp}"
     out.with_suffix(".json").write_text(json.dumps({"minutes": minutes, "rows": rows, "findings": findings, "errors": errs}, indent=1))
-    md = [f"# Gun sweep {stamp}", "", f"{len(rows)} guns, {minutes} min, target {target}, {per} s each, {restarts} restarts. Play folder {qa.PLAY}.", "",
+    ngun = len([r for r in rows if not r["gun"].startswith("walk ")])
+    md = [f"# Gun sweep {stamp}", "", f"{ngun} guns, {minutes} min, target {target}, {per} s each, {restarts} restarts. Play folder {qa.PLAY}.", "",
           "## Findings", ""] + ([f"- **{f['gun']}**: {f['what']}. Reproduce: `{f['repro']}`" for f in findings] or ["None."]) + \
          ["", "## Every gun", "", "| gun | result | dmg | hits | max hit | other dmg | ammo used | tics |", "|---|---|---|---|---|---|---|---|"] + \
          [f"| {r['gun']} | {r.get('result')} | {r.get('dmg')} | {r.get('hits')} | {r.get('max_hit')} | {r.get('other_dmg')} | {r.get('ammo_used')} | {r.get('tics')} |" for r in rows]
     out.with_suffix(".md").write_text("\n".join(md) + "\n")
-    print(json.dumps({"ok": True, "guns": len(rows), "findings": len(findings), "minutes": minutes, "report": str(out.with_suffix(".md"))}))
+    print(json.dumps({"ok": True, "guns": ngun, "findings": len(findings), "minutes": minutes, "report": str(out.with_suffix(".md"))}))
 
 
 if __name__ == "__main__":
