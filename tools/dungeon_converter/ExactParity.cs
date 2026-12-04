@@ -62,7 +62,7 @@ static partial class Program
             if (p.Length == 6 && p[0] == "DFXQ")
                 doom[int.Parse(p[1])] = (p[2] == "1", double.Parse(p[3], CultureInfo.InvariantCulture), double.Parse(p[4], CultureInfo.InvariantCulture), int.Parse(p[5]));
         }
-        int dfFree = 0, doomFree = 0, wall = 0, rim = 0, missing = 0, noFloor = 0, unclear = 0, unanswered = 0;
+        int dfFree = 0, doomFree = 0, wall = 0, rim = 0, edge = 0, shape = 0, missing = 0, noFloor = 0, unclear = 0, unanswered = 0;
         // Ledge rim (body shape, not a wall): Doom's box fits with room for the body, but its floor is just over the step
         // (at most 3 more), and Daggerfall's model really has a floor at that height inside the box's footprint. The
         // capsule's round bottom overhangs such a ledge before touching it; Doom's flat box stands on it. Counted apart
@@ -73,6 +73,33 @@ static partial class Program
             for (int i = -1; i <= 1; i++)
                 for (int j = -1; j <= 1; j++)
                     if ((i != 0 || j != 0) && XWalkable(XColumn(x + i * r, y + j * r)).Any(v => Math.Abs(v.Lo - floor) <= 2)) return true;
+            return false;
+        }
+        // Body shape: Daggerfall's own faces cut into Doom's box (half-width r, from the step height to the body's top,
+        // 0.5 inside on every side). A body of Doom's square shape would be stopped in Daggerfall too; only the round
+        // capsule slips past (a corner, a tapering passage, a ceiling sloping down at the box's edge). Doom is right for
+        // its body there. Ledge rims are the same thing on a floor and are counted apart.
+        bool BoxShape(double x, double y, double f)
+        {
+            var c = new V3(x, y, f + (step + h) / 2);
+            double ex = r - 0.5, ez = (h - step) / 2 - 0.5;
+            int i0 = (int)Math.Floor((x - r) / Bucket), i1 = (int)Math.Floor((x + r) / Bucket);
+            int j0 = (int)Math.Floor((y - r) / Bucket), j1 = (int)Math.Floor((y + r) / Bucket);
+            for (int j = j0; j <= j1; j++)
+                for (int i = i0; i <= i1; i++)
+                    if (pIndex.TryGetValue((i, j), out var list))
+                        foreach (int n in list)
+                            if (TriBox(pTris[n], c, ex, ez)) return true;
+            return false;
+        }
+        // Open edge (the world's edge, not a wall): part of Doom's box is over a column where Daggerfall's model has no
+        // air at all, and the capsule touches no face. The model ends there without a face (a corridor end left open);
+        // Daggerfall's player would walk out of the model into the void, and Doom's wall at the map's edge stops that.
+        bool OpenEdge(double x, double y)
+        {
+            for (int i = -1; i <= 1; i++)
+                for (int j = -1; j <= 1; j++)
+                    if ((i != 0 || j != 0) && XColumn(x + i * r, y + j * r).Count == 0) return true;
             return false;
         }
         var found = new List<(string kind, double x, double y, double f, string why)>();
@@ -89,6 +116,16 @@ static partial class Program
             {
                 rim++;
                 found.Add(("ledge rim", x, y, f, FormattableString.Invariant($"Doom floor {d.floor:F1} ceiling {d.ceil:F1}")));
+            }
+            else if (!dFree && freeBig && BoxShape(x, y, f))
+            {
+                shape++;
+                found.Add(("body shape", x, y, f, !d.fits ? FormattableString.Invariant($"blocked by line {d.line}, floor {d.floor:F1} ceiling {d.ceil:F1}") : FormattableString.Invariant($"Doom floor {d.floor:F1} ceiling {d.ceil:F1}")));
+            }
+            else if (!dFree && freeBig && OpenEdge(x, y))
+            {
+                edge++;
+                found.Add(("open edge", x, y, f, !d.fits ? FormattableString.Invariant($"blocked by line {d.line}, floor {d.floor:F1} ceiling {d.ceil:F1}") : FormattableString.Invariant($"Doom floor {d.floor:F1} ceiling {d.ceil:F1}")));
             }
             else if (!dFree && freeBig)
             {
@@ -112,6 +149,8 @@ static partial class Program
         report.AppendLine($"  Daggerfall free {dfFree}, Doom free {doomFree}, shape-ambiguous (near a wall, round vs square body) {unclear}");
         report.AppendLine($"  invisible walls (blocked in Doom, free in Daggerfall): {wall}");
         report.AppendLine($"  ledge rim (body shape: Doom's flat box stands on a real ledge 24..27 up that the round capsule overhangs): {rim}");
+        report.AppendLine($"  body shape (Daggerfall's faces cut into Doom's square box; only the round capsule slips past): {shape}");
+        report.AppendLine($"  open edge (Doom blocks where Daggerfall's model ends with no face, over the void): {edge}");
         report.AppendLine($"  missing geometry (free in Doom, blocked in Daggerfall): {missing}");
         report.AppendLine($"  slope overlap (free in Doom, only a sloped face touches Daggerfall's body; Doom's slope rule): {slope}");
         report.AppendLine($"  missing floor (Doom floor more than a step below Daggerfall's): {noFloor}");
@@ -129,5 +168,32 @@ static partial class Program
         File.WriteAllLines(Path.Combine(dir, "mismatches.txt"), found.Select(m => FormattableString.Invariant($"{m.kind}\t{m.x:F1}\t{m.y:F1}\t{m.f:F1}\t{m.why}")));
         Console.Write(report);
         return 0;
+    }
+
+    // Triangle against an axis-aligned box (centre c, half extents e, e, ez), by separating axes: the box's three axes,
+    // the triangle's normal, and the nine edge-by-axis cross products (Akenine-Moller).
+    static bool TriBox(Tri t, V3 c, double e, double ez)
+    {
+        V3 a = Sub(t.A, c), b = Sub(t.B, c), d = Sub(t.C, c);
+        if (Math.Min(a.X, Math.Min(b.X, d.X)) > e || Math.Max(a.X, Math.Max(b.X, d.X)) < -e) return false;
+        if (Math.Min(a.Y, Math.Min(b.Y, d.Y)) > e || Math.Max(a.Y, Math.Max(b.Y, d.Y)) < -e) return false;
+        if (Math.Min(a.Z, Math.Min(b.Z, d.Z)) > ez || Math.Max(a.Z, Math.Max(b.Z, d.Z)) < -ez) return false;
+        var ext = new V3(e, e, ez);
+        bool Separated(V3 axis)
+        {
+            double pa = Dot(a, axis), pb = Dot(b, axis), pd = Dot(d, axis);
+            double rad = ext.X * Math.Abs(axis.X) + ext.Y * Math.Abs(axis.Y) + ext.Z * Math.Abs(axis.Z);
+            return Math.Min(pa, Math.Min(pb, pd)) > rad || Math.Max(pa, Math.Max(pb, pd)) < -rad;
+        }
+        var edges = new[] { Sub(b, a), Sub(d, b), Sub(a, d) };
+        if (Separated(Cross(edges[0], edges[1]))) return false;
+        var axes = new[] { new V3(1, 0, 0), new V3(0, 1, 0), new V3(0, 0, 1) };
+        foreach (var ed in edges)
+            foreach (var ax in axes)
+            {
+                var s = Cross(ed, ax);
+                if (Dot(s, s) > 1e-12 && Separated(s)) return false;
+            }
+        return true;
     }
 }
