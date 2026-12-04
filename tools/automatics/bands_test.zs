@@ -122,10 +122,7 @@ class BandTest : EventHandler
 		Add("bands", "RLBattleRifle", 60);
 		Add("bands", "RLUzi", 60);
 		Add("bands", "RLThompson", 700);
-		Add("bands", "RLMinigun", 300);
-		Add("bandsbonus", "Chaingun", 60); // the bands rules with Daggerfall's damage bonus -10% (bands_test.py BonusPeer)
-		Add("bandsbonus", "RLUzi", 60);
-		Add("extra100", "RLThompson", 80);
+		Add("bands", "RLMinigun", 300);		Add("extra100", "RLThompson", 80);
 		Add("extra100", "RLThompson", 80, -5); // looking 5 degrees up: autoaim lowers the shot onto A
 		// A fast-band projectile gun (bands_test.dec), the player turned 12 degrees right of A (260 away, 40 radius: 8.7
 		// degrees either side): only autoaim's +5.625 probe finds it.
@@ -136,6 +133,8 @@ class BandTest : EventHandler
 		Add("free3", "RLBattleRifle", 90);
 		Add("big", "Chaingun", 90);
 		Add("suppress", "Chaingun", 60);
+		Add("bandsbonus", "Chaingun", 60); // the bands rules with Daggerfall's damage bonus -10% (bands_test.py BonusPeer)
+		Add("bandsbonus", "RLUzi", 60);
 	}
 
 	// The sheet values that show a rule set has arrived (DFB_SHEET_AUTO_*, bridge/doomerfall_bridge.h).

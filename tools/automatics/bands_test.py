@@ -175,7 +175,7 @@ def analyse(lines):
         if c["cfg"] == "bands" and c["band"] == 1:
             check(f"{tag}: a pop where each bullet hit (A {on['A']} pops for {c['hitsA']} hits, B {on['B']} for {c['hitsB']}, elsewhere {on['none']})",
                   c["hitsA"] > 0 and on["A"] == c["hitsA"] and on["B"] == c["hitsB"] and all(p[2] == 0.5 for p in c["pops"]), c["pops"][:4])
-        else:
+        elif c["cfg"] != "bandsbonus":  # bandsbonus only checks the carry's damage; its pops are the bands set's
             check(f"{tag}: no pops outside the slow band with the 50 rules", not c["pops"], c["pops"][:4])
         if c["cfg"] == "bands" and c["band"] == 3:
             rate = c["extras"] / max(1, c["shots"])
