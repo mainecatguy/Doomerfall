@@ -261,6 +261,24 @@ static partial class Program
 
     static partial class City
     {
+        // The running game's exact-shape exterior: DD_EXACT_SHAPE=1 on a --group conversion (towns, dungeon exteriors and
+        // the wilderness margin around them all convert here), or --exact-town on any town conversion. Off by default.
+        static bool WantsExactExterior(string[] args, int groupId) =>
+            args.Contains("--exact-town") || (groupId >= 0 && Environment.GetEnvironmentVariable("DD_EXACT_SHAPE") == "1" && !args.Contains("--exact-exterior"));
+
+        // Builds the exact map for the same area and returns its WAD, which replaces the town raster's map in the runtime
+        // entry (MAPWAD). Everything else in the entry comes from the scene, not from the collision map, so it is the same
+        // on both paths: the drawn meshes, gates (DFGATES), building doors (DDDOORS), flats and townspeople (DFFLATS) and
+        // the world placement (DDTOWN). The raster still runs first: its start point seeds the exact reach flood.
+        static string ExactExteriorMap(string[] args, Scene scene, string outDir, string slug, string mapName, int bx0, int bx1, int by0, int by1, double startX, double startY)
+        {
+            OutputMapName = mapName;
+            var exactArgs = args.Where(a => a != "--fidelity" && a != "--span-exterior").Concat(new[] { "--exact-exterior", "--exact-no-metric" }).ToArray();
+            SpanExterior(exactArgs, scene, outDir, slug, bx0, bx1, by0, by1, startX, startY);
+            Console.WriteLine($"EXACTTOWN {slug} map {mapName}: the exact map replaces the raster map");
+            return Path.Combine(outDir, "exact", slug + ".wad");
+        }
+
         // tris already holds the town's colliders, terrain and sky cap (SpanExterior). Writes <out>/exact/<slug>.wad and
         // scores it with the exterior metric.
         static void ExactExterior(string[] args, Scene scene, string outDir, string slug, int bx0, int bx1, int by0, int by1, double startX, double startY)

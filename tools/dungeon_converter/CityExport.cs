@@ -164,6 +164,7 @@ static partial class Program
             string wad = Path.Combine(outDir, slug + ".wad");
             Prof.Mark("city-height-check");
             WriteWad(wad, map.Text, "", mapName);
+            if (WantsExactExterior(args, groupId)) wad = ExactExteriorMap(args, scene, outDir, slug, mapName, bx0, bx1, by0, by1, map.StartX, map.StartY); // ExactExterior.cs
             Prof.Mark("city-write-wad");
             File.WriteAllText(Path.Combine(outDir, slug + ".routes.txt"), collision.Routes());
             File.WriteAllText(Path.Combine(outDir, slug + ".roofs.txt"), string.Concat(rasters.Select(q => q.RoofSamples())));
