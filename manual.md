@@ -954,7 +954,7 @@ comes by letter) pays the top amount, as before.
   Spriggan." The monster and its whole pack stop where they stand and leave you alone, and looking at one up close shows
   "Calmed Spriggan (Punch to kill)". You can walk through them. Nothing harms them: not your guns, explosions or
   magic, and not other monsters, so they cannot die by accident. If you really want one dead, switch to your fists
-  (**1**) and punch it: punches hurt and kill it as usual, and the quest counts the kill. They stay calm after you
+  (**1**) and punch it: punches hurt and kill it as usual, and the quest counts the kill. Kicks do nothing. They stay calm after you
   leave, save or load.
 - For now you cannot cast spells. A quest that asks you to cast a named spell (such as Sleep) counts it as cast when you
   reach that step: by hitting the target, using it, or arriving at the place.

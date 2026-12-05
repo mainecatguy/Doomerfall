@@ -8,7 +8,25 @@ class QFCalm : StaticEventHandler
 {
 	const START = 35 * 25;
 	const WAITCALM = 35 * 40;
-	int phase, timer, shots, punches, frames, outside;
+	int phase, timer, shots, punches, frames, outside, kicks, kickPuffs, punchPuffs;
+
+	// Runs the held fist's own attack state (Fire or AltFire), as pressing the button does, facing mo up close.
+	void Fire(PlayerPawn p, Actor mo, StateLabel which)
+	{
+		Face(p, mo, mo.radius + p.radius + 8);
+		p.GiveInventory("RLStamina", 100);
+		p.TakeInventory("RLFistNoncombat", 1);
+		let w = p.player.ReadyWeapon;
+		if (w) p.player.SetPsprite(PSP_WEAPON, w.FindState(which));
+	}
+
+	override void WorldThingSpawned(WorldEvent e)
+	{
+		if (!e.thing) return;
+		String n = e.thing.GetClassName();
+		if (n.IndexOf("KickPuff") >= 0) kickPuffs++;
+		else if (n.IndexOf("FistPuff") >= 0 || n.IndexOf("UpperCutPuff") >= 0) punchPuffs++;
+	}
 	State lastState;
 	Array<Actor> calm;
 	Array<double> spot;
@@ -129,28 +147,43 @@ class QFCalm : StaticEventHandler
 			class<Weapon> fist = (class<Weapon>)(Actor.GetReplacement("Fist"));
 			Select(p, fist);
 			phase = 5; timer = 0;
+			spot.Clear(); spot.Push(mo ? mo.health : -1);
 			break;
 		}
-		case 5: // Punch every calmed member to death.
+		case 5: // The real RLFist AltFire (kicks), 3 plain and 3 with the Sparta boots: no harm.
 		{
-			if (timer % 6 != 0) break;
+			if (timer % 35 != 1) break;
 			let mo = Leader(calm);
-			if (!mo)
+			if (!mo) { Console.Printf("QFCALM FAIL a kick killed the calmed pack"); phase = 7; timer = 0; break; }
+			if (kicks == 6)
 			{
-				Console.Printf("QFCALM all %d dead after %d punches", calm.Size(), punches);
+				p.TakeInventory("RLLeonidasBootsToken", 1);
+				Console.Printf("QFCALM after 6 real kicks: health %d (was %d), kick puffs %d", mo.health, spot[0], kickPuffs);
 				phase = 6; timer = 0;
 				break;
 			}
-			Face(p, mo, mo.radius + p.radius + 8);
-			class<Actor> puff = "RLComboFistPuff";
-			if (!puff) puff = "BulletPuff";
-			p.LineAttack(p.angle, 80, p.AimLineAttack(p.angle, 80), 60, 'Melee', puff, LAF_ISMELEEATTACK);
-			punches++;
-			if (punches % 10 == 1) Console.Printf("QFCALM punch %d with %s: %s health %d, alive %d", punches, p.player.ReadyWeapon ? p.player.ReadyWeapon.GetClassName() : 'none', mo.GetClassName(), mo.health, Alive());
-			if (timer > 35 * 60) { Console.Printf("QFCALM FAIL punches did not kill"); phase = 6; timer = 0; }
+			if (kicks == 3) p.GiveInventory("RLLeonidasBootsToken", 1);
+			Fire(p, mo, "AltFire");
+			kicks++;
 			break;
 		}
-		case 6: // Time for Daggerfall to count the kill and the quest to react.
+		case 6: // The real RLFist Fire (punches) until every calmed member is dead.
+		{
+			if (timer % 25 != 1) break;
+			let mo = Leader(calm);
+			if (!mo)
+			{
+				Console.Printf("QFCALM all %d dead after %d real punches, punch puffs %d", calm.Size(), punches, punchPuffs);
+				phase = 7; timer = 0;
+				break;
+			}
+			Fire(p, mo, "Fire");
+			punches++;
+			if (punches % 5 == 1) Console.Printf("QFCALM real punch %d with %s: %s health %d, alive %d", punches, p.player.ReadyWeapon ? p.player.ReadyWeapon.GetClassName() : 'none', mo.GetClassName(), mo.health, Alive());
+			if (timer > 35 * 90) { Console.Printf("QFCALM FAIL punches did not kill"); phase = 7; timer = 0; }
+			break;
+		}
+		case 7: // Time for Daggerfall to count the kill and the quest to react.
 			if (timer < 35 * 15) break;
 			Console.Printf("QFDONE calm");
 			phase = 10;

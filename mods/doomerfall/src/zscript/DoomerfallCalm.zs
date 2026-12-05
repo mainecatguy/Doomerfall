@@ -7,7 +7,7 @@
 //   attacks. Anything that moves it to another state (a punch's pain) is undone on its next tic.
 // - can be walked through (not solid; still shootable, so a punch hits it).
 // - takes no damage from anything except the player's punch: the fist (DRLA's RLFist replaces Fist) held by the player
-//   who hit it, by a melee hit, not a projectile or a blast. Other monsters, splash and the world do nothing. A punch
+//   who hit it, by one of its punch puffs (IsPunchPuff), not a kick, a projectile or a blast. Other monsters, splash and the world do nothing. A punch
 //   hurts and kills as usual, and the kill is reported like any other.
 // - is labelled "Calmed Spriggan (Punch to kill)" under the crosshair (its Tag; UZDoom/src/dd_look.cpp).
 // Nothing gives this item off a bridge session, so plain Doom is unchanged.
@@ -105,12 +105,26 @@ class DoomerfallCalm : Inventory
 		if (damage > 0 && !IsPunch(inflictor, source, flags)) newdamage = 0;
 	}
 
+	// The puffs of RLFist's punches (Fire: jabs, uppercuts, Gothic and Geo gauntlet punches; DRLA and DRLAX
+	// actors/weapons/standard/Fist.txt). Its kicks (AltFire: RLKickPuff, RLNoGibKickPuff, RLSpartaKickPuff, and the
+	// shockwave boots' missiles) are not punches. The puff names are in IsPunchPuff.
+
 	static bool IsPunch(Actor inflictor, Actor source, int flags)
 	{
 		if (source == null || source.player == null || inflictor == null) return false;
 		if (inflictor.bMissile || (flags & DMG_EXPLOSION)) return false;
 		let w = source.player.ReadyWeapon;
 		class<Actor> fist = Actor.GetReplacement("Fist");
-		return w && fist && w.GetClass() == fist;
+		if (w == null || fist == null || w.GetClass() != fist) return false;
+		if (fist.GetClassName() == 'Fist') return true;	// plain Doom's fist has only the punch
+		for (class<Actor> c = inflictor.GetClass(); c; c = (class<Actor>)(c.GetParentClass()))
+			if (IsPunchPuff(c.GetClassName())) return true;
+		return false;
+	}
+
+	static bool IsPunchPuff(Name n)
+	{
+		return n == 'RLComboFistPuff' || n == 'RLFistUpperCutPuff' || n == 'RLFistBerserkUpperCutPuff'
+			|| n == 'RLGothicMeleePuff' || n == 'RLGeoMeleePuff';
 	}
 }
