@@ -191,11 +191,12 @@ When guns are in the game, the class list offers a 19th preset class, **Doomguy*
 - Primary skills: Energy Weapons, Automatics, Explosives.
 - Major skills: Shotguns, Pistols, Hauling.
 - Minor skills: Rifles, Running, Jumping, Climbing, Swimming, Hand-to-Hand.
-- 25 hit points per level, which gives +17 to Endurance and to its maximum, and the lowest magicka a class can have:
+- 19 hit points per level, which gives +11 to Endurance and to its maximum, and the lowest magicka a class can have:
   spell points are half your Intelligence.
-- Skills and levels advance more slowly than most classes'. The rate is what the custom class maker gives a class with
-  25 hit points per level and no advantages or disadvantages (advancement multiplier about 1.81).
-- Starting attributes are the Warrior's. Doomguy has no special advantages or disadvantages.
+- Disadvantages: Forbidden material: Elven and Forbidden material: Mithril. As for any class with a forbidden material,
+  Doomguy cannot equip Elven or Mithril weapons or plate armor.
+- Advancement multiplier 0.77, so skills and levels advance at about the pace of the Warrior (0.75) and Knight (0.79).
+- Starting attributes are the Warrior's. Doomguy has no special advantages and no other disadvantages.
 - Doomguy's biography questions, starting sword and (lack of) starting spells are the Warrior's. The starting gun
   follows the usual rule below, so a Doomguy usually starts with a chaingun or a rocket launcher.
 
