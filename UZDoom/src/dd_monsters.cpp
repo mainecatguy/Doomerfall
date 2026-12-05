@@ -217,8 +217,11 @@ uint32_t acceptedGeneration, currentContext;
 int32_t currentTarget = -1;
 std::unordered_set<uint64_t> questLeaders, hurtReported;	// listed quest leaders, watched until first damaged
 std::unordered_map<uint64_t, int> leaderHealth;
-// An outdoor pack Daggerfall asked for (a quest ambush or a random encounter), with the outdoor facts sent before it.
-struct OutdoorWant { uint64_t id; bool quest; int enemyType; Facts facts; };
+// An outdoor pack Daggerfall asked for (a quest ambush or a grid pack), with the outdoor facts sent before it. A grid pack
+// (DoomerfallOutdoorPacks.cs) also has its spot in Daggerfall world units, whether it was shown while listed, and the
+// members its plan gave (this session).
+struct OutdoorWant { uint64_t id; bool quest; int enemyType; Facts facts; bool grid = false; double wx = 0, wy = 0; bool shown = false; std::vector<uint64_t> members; };
+std::vector<uint64_t> clearedToSend;	// grid packs found all dead, reported to Daggerfall from the next DD_MonstersFrame
 std::vector<OutdoorWant> outdoorWanted;
 Facts outdoorFacts;	// the latest outdoor facts (encounter area and texts with generation 0)
 int watchTime;
@@ -228,6 +231,10 @@ int dungeonMapId = -1;
 bool IsMonsterId(uint64_t id) { return (id >> DFB_MONSTER_TAG_SHIFT) == DFB_MONSTER_TAG; }
 uint64_t LeaderId(uint64_t placement) { return (uint64_t(DFB_MONSTER_TAG) << DFB_MONSTER_TAG_SHIFT) | ((placement & PlacementMask) << DFB_MONSTER_MEMBER_BITS); }
 uint64_t PlacementOf(uint64_t id) { return (id >> DFB_MONSTER_MEMBER_BITS) & PlacementMask; }
+// A grid pack's id (DoomerfallMonsters.cs GridPackId): placement bit 48, bit 47 for a town pack, the home cell, a mark.
+constexpr uint64_t GridBit = uint64_t(1) << 48, GridTownBit = uint64_t(1) << 47, GridMark = 0xA5C, GridCellBits = (uint64_t(0xFFF) << 24) | (uint64_t(0x7FF) << 12);
+bool IsGridPack(uint64_t id) { return IsMonsterId(id) && (PlacementOf(id) & ~(GridTownBit | GridCellBits)) == (GridBit | GridMark); }
+bool IsTownPack(uint64_t id) { return IsGridPack(id) && (PlacementOf(id) & GridTownBit) != 0; }
 
 void SendRequest(dfb_session *session)
 {
@@ -602,6 +609,107 @@ bool OutdoorLeaderSpot(FLevelLocals *Level, AActor *pmo, uint64_t id, DVector3 &
 	return found;
 }
 
+// Every monster id in the level (a DRLA spawner's handoff id too, and pending claims), and the ones that are corpses.
+void ScanMonsters(FLevelLocals *Level, std::unordered_set<uint64_t> &present, std::unordered_set<uint64_t> &deadHere)
+{
+	auto it = Level->GetThinkerIterator<AActor>();
+	while (AActor *mo = it.Next())
+	{
+		const uint64_t own = mo->ddRecordId ? mo->ddRecordId : mo->ddHandoffId;
+		if (!IsMonsterId(own)) continue;
+		present.insert(own);
+		if (mo->health <= 0) deadHere.insert(own);
+	}
+	for (const Claim &c : claims) present.insert(c.id);
+}
+
+// A pack is dead when every planned member is: died this session, a corpse in the level, or a dead row in the world table.
+bool AllDead(const std::vector<uint64_t> &members, const std::unordered_set<uint64_t> &deadHere)
+{
+	return !members.empty() && std::all_of(members.begin(), members.end(), [&](uint64_t m) { return reported.count(m) || deadHere.count(m) || DDTreadmill_RowDead(m); });
+}
+
+// Open ground for a grid pack's leader at Daggerfall's spot: the spot itself, else rings of 32 units out to 320, always in
+// the same order. Callers have every player and monster unsolid.
+bool GridLeaderSpot(FLevelLocals *Level, const DVector2 &want, DVector3 &spot)
+{
+	PClassActor *imp = PClass::FindActor("DoomImp");
+	if (!imp) return false;
+	for (int ring = 0; ring <= 10; ring++)
+		for (int n = 0; n < (ring ? 16 : 1); n++)
+		{
+			AActor *probe = Spawn(Level, imp, DVector3(want + DAngle::fromDeg(n * 22.5).ToVector(ring * 32.0), ONFLOORZ), NO_REPLACE);
+			if (!probe) return false;
+			const bool open = P_TestMobjLocation(probe) && !(probe->Sector->MoreFlags & SECMF_UNDERWATER);
+			spot = probe->Pos();
+			probe->ClearCounters();
+			probe->Destroy();
+			if (open) return true;
+		}
+	return false;
+}
+
+// Grid packs: each is shown once while Daggerfall lists it, when the running exterior map shows its spot. It is planned
+// there as a dungeon placement at its area level, so the same cell always gives the same members; the members neither
+// present nor dead are spawned, and those the world table keeps come back from their rows (a town pack's living rows
+// wait until it is listed: DD_OutdoorRowHeld). A pack whose members are all dead is reported. One plan per call.
+void SpawnGridPacks(FLevelLocals *Level)
+{
+	for (OutdoorWant &pack : outdoorWanted)
+	{
+		double lx, ly;
+		if (!pack.grid || pack.shown || !DDTreadmill_OutdoorSpotLive(pack.wx, pack.wy) || !DDTreadmill_WorldToLocal(pack.wx, pack.wy, lx, ly)) continue;
+		pack.shown = true;
+		const auto t0 = std::chrono::steady_clock::now();
+		std::unordered_set<uint64_t> present, deadHere;
+		ScanMonsters(Level, present, deadHere);
+		// The plan must not depend on who stands where (as SpawnPass): players and monsters are out of the way.
+		std::vector<AActor *> unsolid;
+		auto it = Level->GetThinkerIterator<AActor>();
+		while (AActor *mo = it.Next())
+			if ((mo->player || (mo->flags3 & MF3_ISMONSTER)) && (mo->flags & MF_SOLID)) { mo->flags &= ~MF_SOLID; unsolid.push_back(mo); }
+		DVector3 spot;
+		std::vector<DDEncMookOut> mooks;
+		bool planned = GridLeaderSpot(Level, DVector2(lx, ly), spot);
+		if (planned)
+		{
+			const std::vector<Placement> list{ { PlacementOf(pack.id), spot, pack.enemyType, false } };
+			planned = PlaceMooks(Level, list, mooks, nullptr, pack.facts, true);
+		}
+		for (AActor *mo : unsolid) mo->flags |= MF_SOLID;
+		int spawned = 0, restored = 0;
+		pack.members.clear();
+		for (const DDEncMookOut &m : mooks)
+		{
+			pack.members.push_back(m.id);
+			if (present.count(m.id) || reported.count(m.id)) continue;
+			if (DDTreadmill_HasRow(m.id)) restored += DDTreadmill_RestoreMonsterRow(m.id);
+			else if (SpawnMook(Level, m.cls, m.id, m.pos, false)) spawned++;
+		}
+		const bool dead = AllDead(pack.members, deadHere);
+		if (dead) clearedToSend.push_back(pack.id);
+		DD_DebugPrintf("DDENC outdoor grid %016" PRIx64 " enemy %d at %.0f,%.0f: %s, %d planned, %d spawned, %d restored%s, %.1f ms\n", pack.id, pack.enemyType,
+			pack.wx, pack.wy, planned ? "planned" : "no plan", int(mooks.size()), spawned, restored, dead ? ", all dead" : "",
+			std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+		break;
+	}
+}
+
+// A town pack phased out at dawn: its living members leave the map. The world table keeps a hurt or moved one (held back
+// until the pack is listed again); an untouched one is rebuilt from the plan.
+void PhaseOut(FLevelLocals *Level, uint64_t id)
+{
+	std::vector<AActor *> leaving;
+	auto it = Level->GetThinkerIterator<AActor>();
+	while (AActor *mo = it.Next())
+	{
+		const uint64_t own = mo->ddRecordId ? mo->ddRecordId : mo->ddHandoffId;
+		if (IsMonsterId(own) && (own & ~MemberMask) == id && mo->health > 0) leaving.push_back(mo);
+	}
+	for (AActor *mo : leaving) DDTreadmill_ParkMonster(mo);
+	DD_DebugPrintf("DDENC outdoor town pack %016" PRIx64 " phased out: %d living members left\n", id, int(leaving.size()));
+}
+
 // An outdoor pack (a quest ambush or a random encounter): one placement at a leader spot near the player, planned by
 // the encounter planner from the outdoor facts exactly as a dungeon placement at that area level, and spawned whole.
 // Daggerfall asks once; a request waits here only until there is room for it. Without a plan the leader alone comes,
@@ -610,12 +718,14 @@ void SpawnOutdoor(FLevelLocals *Level)
 {
 	RunClaims(Level);
 	if (outdoorWanted.empty() || Level->maptime % 5) return;
+	SpawnGridPacks(Level);
 	AActor *pmo = Level->Players[consoleplayer]->mo;
 	if (!pmo) return;
 	for (size_t w = 0; w < outdoorWanted.size();)
 	{
 		const OutdoorWant want = outdoorWanted[w];
 		const uint64_t id = want.id;
+		if (want.grid) { w++; continue; }
 		DVector3 spot;
 		bool done = reported.count(id) || FindById(Level, id) || DDTreadmill_MonsterGone(id);
 		if (!done && OutdoorLeaderSpot(Level, pmo, id, spot))
@@ -889,13 +999,24 @@ bool DD_MonstersEvent(const dfb_event &e)
 		memcpy(&m, e.payload, sizeof(m));
 		if (currentContext != DFB_WORLD_EXTERIOR || gamestate != GS_LEVEL) return true;
 		auto same = [&](const OutdoorWant &w) { return w.id == m.id; };
-		if (m.state == DFB_MONSTER_GONE)
+		if (m.state == DFB_MONSTER_EXPIRED)	// a grid pack out of Daggerfall's reach, or a town pack at dawn
+		{
+			outdoorWanted.erase(std::remove_if(outdoorWanted.begin(), outdoorWanted.end(), same), outdoorWanted.end());
+			if (IsTownPack(m.id)) PhaseOut(primaryLevel, m.id);
+		}
+		else if (m.state == DFB_MONSTER_GONE)
 		{
 			outdoorWanted.erase(std::remove_if(outdoorWanted.begin(), outdoorWanted.end(), same), outdoorWanted.end());
 			RemovePack(primaryLevel, m.id);
 		}
 		else if (std::find_if(outdoorWanted.begin(), outdoorWanted.end(), same) == outdoorWanted.end())
-			outdoorWanted.push_back({ m.id, m.state != DFB_MONSTER_AMBUSH, m.enemy_type, outdoorFacts });
+		{
+			OutdoorWant want{ m.id, m.state != DFB_MONSTER_AMBUSH, m.enemy_type, outdoorFacts };
+			want.grid = IsGridPack(m.id);
+			want.wx = m.x;
+			want.wy = m.y;
+			outdoorWanted.push_back(want);
+		}
 		return true;
 	}
 	case DFB_KIND_MONSTERS_END:
@@ -941,6 +1062,18 @@ void DD_MonstersFrame(dfb_session *session, uint32_t context, bool inSpace, int3
 		e.tic = gametic;
 		dfb_send(session, &e);
 	}
+	for (uint64_t id : clearedToSend)
+	{
+		dfb_monster m{};
+		m.id = id;
+		m.state = DFB_MONSTER_DEAD;
+		dfb_event e{};
+		e.kind = DFB_KIND_OUTDOOR_FOE;
+		e.tic = gametic;
+		memcpy(e.payload, &m, sizeof(m));
+		if (session) dfb_send(session, &e);
+	}
+	clearedToSend.clear();
 	if (session && gamestate == GS_LEVEL)
 	{
 		if (context != DFB_WORLD_EXTERIOR) outdoorWanted.clear();
@@ -957,6 +1090,7 @@ void DD_MonstersResync()
 	hurtReported.clear();
 	leaderHealth.clear();
 	outdoorWanted.clear();
+	clearedToSend.clear();
 	claims.clear();
 	armySpots.clear();
 	armySpotsValid = false;
@@ -988,4 +1122,20 @@ void DD_MonsterDied(dfb_session *session, AActor *mo)
 	memcpy(e.payload, &death, sizeof(death));
 	dfb_send(session, &e);
 	DD_DebugPrintf("DDMON died %016" PRIx64 " target %d\n", death.id, target);
+	// The last member of a grid pack shown this session: reported to Daggerfall at once, so it never ends a rest. A pack
+	// not shown this session is reported when it is next shown.
+	if (!IsGridPack(mo->ddRecordId)) return;
+	const uint64_t packId = mo->ddRecordId & ~MemberMask;
+	auto pack = std::find_if(outdoorWanted.begin(), outdoorWanted.end(), [&](const OutdoorWant &p) { return p.id == packId; });
+	if (pack == outdoorWanted.end()) return;
+	std::unordered_set<uint64_t> present, deadHere;
+	if (!AllDead(pack->members, deadHere)) ScanMonsters(mo->Level, present, deadHere);	// corpses a load brought back have no row yet
+	if (AllDead(pack->members, deadHere)) clearedToSend.push_back(packId);
+}
+
+// [Doomerfall] The world table holds back a town pack's living rows while Daggerfall does not list the pack (by day, or
+// out of reach), so it phases out at dawn and back in at night (owner, 2026-12-05).
+bool DD_OutdoorRowHeld(uint64_t id)
+{
+	return IsTownPack(id) && std::none_of(outdoorWanted.begin(), outdoorWanted.end(), [&](const OutdoorWant &p) { return p.id == (id & ~MemberMask); });
 }

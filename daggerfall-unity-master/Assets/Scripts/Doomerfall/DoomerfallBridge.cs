@@ -71,6 +71,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         DoomerfallNewGame newGame;
         DoomerfallPlainLoad plainLoad;
         DoomerfallMonsters monsters;
+        DoomerfallOutdoorPacks outdoorPacks;
         DoomerfallLocations locations;
         DoomerfallNpcs npcs;
         DoomerfallInfo info;
@@ -302,7 +303,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             ui.PlainLoad = plainLoad;
             gameObject.AddComponent<DoomerfallQuestStandIns>().Init(this, sync);
             gameObject.AddComponent<DoomerfallQuestRewards>().Init(); // quest weapons become Doom guns
-            gameObject.AddComponent<DoomerfallOutdoorPacks>().Init(this, sync, monsters);
+            outdoorPacks = gameObject.AddComponent<DoomerfallOutdoorPacks>();
+            outdoorPacks.Init(this, sync, monsters);
             guards = gameObject.AddComponent<DoomerfallGuards>();
             guards.Init(this, sync);
             save.Guards = guards;
@@ -506,6 +508,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         break;
                     case Dfb.KIND_ENEMY_ALERT:
                         DoomerfallEncounters.OnEnemyAlert();
+                        break;
+                    case Dfb.KIND_OUTDOOR_FOE:   // back from Doom: a grid pack whose members are all dead
+                        if (outdoorPacks && ev.monster.state == Dfb.MONSTER_DEAD)
+                            outdoorPacks.OnCleared(ev.monster.id);
                         break;
                     case Dfb.KIND_MONSTER_HURT:
                         monsters.OnHurt(ev.monsterDeath.id);
