@@ -5,6 +5,7 @@
 // M0C00Y11 or B0C00Y13) it is that shipped quest, unchanged, except that its Place _place_ (default _house_) is this building (or, with a
 // QUEST name, the dungeon the player is in), with two markers in front of the player, so its own 'place foe', 'create npc', 'pc at' and 'create foe' run here. If a quest of
 // that name is already running (a loaded save), nothing is started and that quest is watched.
+// QUEST:remote starts the shipped quest unchanged in this building (its giver an NPC here), for a run that travels to its places.
 // A quest with no Place (C0B10Y07), or QUEST:outdoors (a letter that needs the town street), starts outdoors, its 'create foe' odds raised to 100% a minute so the run sees one.
 // If the quest has a Questor, an NPC of this building is clicked first, so that NPC is the quest giver.
 // -dfquestturnin TASK[+_item_]: once TASK is set (and the player carries that quest item), the quest giver is used as Doom's Use does it (or clicked directly when no
@@ -214,10 +215,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 step = 3;
                 return;
             }
-            if (outdoors)
+            if (outdoors || placeName == "remote")   // QUEST:remote: every Place stays where the quest chose it (real travel)
             {
                 QuestMachine.Instance.StartQuest(quest);
-                bridge.LogLine(string.Format("questfoetest: started {0} uid {1} outdoors", quest.QuestName, quest.UID));
+                bridge.LogLine(string.Format("questfoetest: started {0} uid {1} {2}", quest.QuestName, quest.UID, outdoors ? "outdoors" : "with its own places"));
                 return;
             }
             Place place = questName == null ? quest.GetPlace(new Symbol("_here_")) : quest.GetPlace(new Symbol(placeName));
@@ -307,6 +308,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
         }
 
+        bool waitLogged;
+
         void TurnIn()
         {
             // TASK+_item_: also wait until the player carries that quest item (taken from a drop pile first).
@@ -324,8 +327,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             PlayerEnterExit enter = GameManager.Instance.PlayerEnterExit;
             StaticNPC npc = !enter.IsPlayerInsideBuilding || person == null || !person.IsQuestor ? null
                 : enter.Interior.GetComponentsInChildren<StaticNPC>().FirstOrDefault(n => QuestMachine.Instance.IsNPCDataEqual(n.Data, person.QuestorData));
-            if (offer && !npc)
-                return;   // the player walks back to the quest giver
+            if ((offer || placeName == "remote") && !npc)
+            {
+                if (enter.IsPlayerInsideBuilding && !waitLogged)
+                {
+                    waitLogged = true;
+                    bridge.LogLine(string.Format("questfoetest: waiting for the giver {0} (questor {1}); NPCs here: {2}", person != null ? person.DisplayName : "none", person != null && person.IsQuestor,
+                        string.Join(", ", enter.Interior.GetComponentsInChildren<StaticNPC>(true).Select(n => n.DisplayName + (n.gameObject.activeInHierarchy ? "" : " (inactive)")).ToArray())));
+                }
+                return;   // the player walks (or travels) back to the quest giver
+            }
             turnedIn = true;
             bridge.LogLine(string.Format("questfoetest: turn in at {0} (fade {1})", npc ? "NPC " + npc.DisplayName + " by Use" : "a direct click, no quest giver loaded",
                 DaggerfallUI.Instance.FadeBehaviour.FadeInProgress));

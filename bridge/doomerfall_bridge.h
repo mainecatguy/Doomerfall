@@ -255,6 +255,7 @@ extern "C" {
 #define DFB_KIND_MONSTER           52  /* DF to UZ; one quest foe to place, or one dead id; payload: dfb_monster */
 #define DFB_KIND_MONSTERS_END      53  /* DF to UZ; the list is complete; payload: dfb_world_items */
 #define DFB_KIND_MONSTER_HURT      59  /* UZ to DF; a quest leader was first damaged; payload: dfb_monster_death */
+#define DFB_KIND_FOE_CALM          72  /* DF to UZ; a quest foe's pack is calmed ('restrain foe') or no longer calmed; sent when it changes and with every monster list or outdoor pack; Doom freezes the pack, labels it, makes it pass-through and lets only the player's punch hurt it; payload: dfb_foe_calm */
 #define DFB_KIND_OUTDOOR_FOE       58  /* DF to UZ; one outdoor pack (a quest ambush, DFB_MONSTER_PLACE, or a random encounter, DFB_MONSTER_AMBUSH): Doom plans and spawns it once near the player from the outdoor facts sent just before it (DFB_KIND_ENCOUNTER_AREA and _TEXT with generation 0), or removes it (DFB_MONSTER_GONE); payload: dfb_monster, generation and position unused */
 #define DFB_KIND_MONSTERS_REQUEST  54  /* UZ to DF; send the current list again; payload: dfb_world_items */
 /* Encounters: the area facts the encounter planner needs, sent inside each monster list (between BEGIN and END).
@@ -969,6 +970,14 @@ typedef struct dfb_monster
 	float z;
 	int32_t enemy_type;   /* DFB_MONSTER_PLACE or DFB_MONSTER_AMBUSH: the foe's Daggerfall MobileTypes value */
 } dfb_monster;
+
+/* A calmed quest foe (DFB_KIND_FOE_CALM). id is a leader id of the foe's pack; Doom matches every member by placement. */
+typedef struct dfb_foe_calm
+{
+	uint64_t id;
+	uint32_t calm;        /* 1: calmed, 0: no longer calmed ('unrestrain foe') */
+	char name[36];        /* Daggerfall's enemy name, such as "Spriggan"; UTF-8, terminated unless full */
+} dfb_foe_calm;
 
 /* Daggerfall's facts about the dungeon a monster list is for. generation matches the list's. */
 typedef struct dfb_encounter_area

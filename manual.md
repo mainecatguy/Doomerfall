@@ -947,11 +947,15 @@ comes by letter) pays the top amount, as before.
   of it to die drops the item in a loot pile where it fell; press Use on the pile to take it. Later waves of the same
   enemy carry no copy.
 - Hurting a quest leader for the first time counts too, for quests that react to it. When a quest takes an enemy away,
-  its whole pack leaves. When a quest calms an enemy instead, "The foe surrenders and leaves." appears and its pack goes.
+  its whole pack leaves.
 - When a quest teleports you, "You are transported." appears once you arrive.
 - A quest's messages after a kill now open and wait for you to close them.
-- When a quest calms an enemy (for example, you agree to spare it), the enemy and its whole pack vanish at once. It does
-  not count as a kill, drops nothing, and does not come back.
+- When a quest calms an enemy (a wounded monster gives up, or attackers are called off), you read "You calmed
+  Spriggan." The monster and its whole pack stop where they stand and leave you alone, and looking at one up close shows
+  "Calmed Spriggan (Punch to kill)". You can walk through them, and they do not stop you resting. Nothing harms them: not your guns, explosions or
+  magic, and not other monsters, so they cannot die by accident. If you really want one dead, switch to your fists
+  (**1**) and punch it: punches hurt and kill it as usual, and the quest counts the kill. Kicks do nothing. They stay calm after you
+  leave, save or load.
 - For now you cannot cast spells. A quest that asks you to cast a named spell (such as Sleep) counts it as cast when you
   reach that step: by hitting the target, using it, or arriving at the place.
 - When a quest teleports you (for example, into a dungeon), the game loads that place and puts you where the quest

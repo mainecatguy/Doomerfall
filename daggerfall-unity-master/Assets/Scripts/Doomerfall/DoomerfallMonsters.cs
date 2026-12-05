@@ -251,7 +251,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DfbUzState peer;
             bridge.ReadPeerState(out peer);
             MarkLeftPacks();
-            DoomerfallQuestStandIns.WatchCalm(bridge, listed.Values);
+            DoomerfallQuestStandIns.WatchCalm(bridge, listed);
             if (peer.worldContext == Dfb.WORLD_EXTERIOR)
                 SendOutdoor();
             if (peer.worldContext != Dfb.WORLD_DUNGEON && peer.worldContext != Dfb.WORLD_INTERIOR)
@@ -600,7 +600,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (!over && foe != null)
                     listed[id] = foe;
                 if (!over)
+                {
+                    DoomerfallQuestStandIns.ResendCalm();
                     SendOutdoorFacts(a);
+                }
                 DfbEvent e = default(DfbEvent);
                 e.kind = Dfb.KIND_OUTDOOR_FOE;
                 e.tic = (uint)Time.frameCount;
@@ -652,11 +655,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             generation = saved;
         }
 
-        // Removed by the quest ('remove foe'), or calmed ('restrain foe', a stand-in: the pack vanishes with no kill and
-        // does not come back; DoomerfallQuestStandIns). Doom is told it is gone.
+        // Removed by the quest ('remove foe'). Doom is told it is gone. A calmed foe ('restrain foe') stays, and Doom is
+        // told it is calm (DoomerfallQuestStandIns.WatchCalm).
         static bool Gone(Foe foe)
         {
-            return foe.IsHidden || foe.IsRestrained;
+            return foe.IsHidden;
         }
 
         // For -dfquestfoetest: whether Doom has been sent this foe.
@@ -725,6 +728,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         void Publish(ref DfbUzState peer)
         {
             generation++;
+            DoomerfallQuestStandIns.ResendCalm();
             DfbEvent e = default(DfbEvent);
             e.kind = Dfb.KIND_MONSTERS_BEGIN;
             e.tic = (uint)Time.frameCount;

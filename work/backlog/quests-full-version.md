@@ -44,7 +44,9 @@ lists what they left out. Table of every quest command and its status: `work/not
 - Calmed foe (`restrain foe`, 24 quests): the pack vanishes; it cannot be talked to or attacked later.
 - Foe teams, infighting, spells cast on foes: ignored in Doom.
 - Named spell casts (`cast X spell do`, 3 quests): count when their task is reached, not on a real cast at a target.
-- Teleport into a building with no start point stops at its door; no fade or message in Doom.
+- ~~Teleport into a building with no start point stops at its door~~: since questsfull 02 (`work/notes/20261203-163829.md`)
+  Doom goes in through the door to its landing (shown with a test event; no shipped quest teleports into a
+  building, all go to dungeons). Arrival already says "You are transported." after the loading screen.
 - Quest item on a moving dungeon piece does not ride it.
 - Living followers of a dead quest leader vanish on leave and return.
 - Guild quest turn-in: in a harness run Doom did not show the guild window that Use on a guild quest giver opens
@@ -53,4 +55,5 @@ lists what they left out. Table of every quest command and its status: `work/not
 ### Not run (believed to work, never exercised in a paired run)
 
 - `dropped item at place` (5 quests), `use item do` (52), `prompt multi` (16, main quest), `play video` (3),
-  disease and cure quests ($CUREVAM, $CUREWER), travel to a real remote dungeon or town for a quest.
+  disease and cure quests ($CUREVAM, $CUREWER), travel to a real remote town for a quest. (A real remote dungeon was
+  played to the reward in questsfull 02: L0B10Y01, `tools/quest_travel/`.)

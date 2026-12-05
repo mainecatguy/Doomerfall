@@ -808,9 +808,13 @@ void DD_MonstersTestEncounters(FLevelLocals *Level, const dfb_encounter_area &a,
 	SpawnEncounters(Level, true);
 }
 
+void DD_CalmTick(FLevelLocals *Level);	// dd_calm.cpp
+void DD_CalmResync();
+
 // An interior's tick: the treadmill already ran the location records this tic.
 void DD_MonstersTickInterior(FLevelLocals *Level)
 {
+	DD_CalmTick(Level);
 	ApplyRows(Level);
 	RunClaims(Level);
 	RunTestKill(Level);
@@ -820,6 +824,7 @@ void DD_MonstersTickInterior(FLevelLocals *Level)
 // encounters), spawned during the playsim tic like the rest.
 void DD_MonstersTickOutdoor(FLevelLocals *Level)
 {
+	DD_CalmTick(Level);
 	if (currentContext == DFB_WORLD_EXTERIOR) SpawnOutdoor(Level);
 }
 
@@ -947,6 +952,7 @@ void DD_MonstersFrame(dfb_session *session, uint32_t context, bool inSpace, int3
 // has its leaders, and SpawnEncounters never doubles one that is present.
 void DD_MonstersResync()
 {
+	DD_CalmResync();
 	reported.clear();
 	hurtReported.clear();
 	leaderHealth.clear();

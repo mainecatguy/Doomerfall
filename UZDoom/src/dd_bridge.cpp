@@ -77,6 +77,8 @@ bool DD_InfoEvent(const dfb_event &e);
 void DD_InfoUiClosed();
 bool DD_InfoNetEvent(dfb_session *session, const char *name);
 bool DD_LookEvent(const dfb_event &e);
+bool DD_CalmEvent(const dfb_event &e);
+bool DD_CalmHolds(AActor *mo);	// dd_calm.cpp: a calmed quest foe, which does not stop rest
 void DD_LookFrame(dfb_session *session);
 bool DD_FindNpcEvent(const dfb_event &e); // dd_findnpc.cpp, Find NPC
 void DD_FindNpcFrame(dfb_session *session);
@@ -383,7 +385,7 @@ void HandleEvent(const dfb_event &e, int64_t now)
 		Log("hello from Daggerfall (seq %u)", e.seq);
 		break;
 	default:
-		if (!DD_ItemsEvent(e) && !DD_MonstersEvent(e) && !DD_LocationsEvent(e) && !DD_NpcsEvent(e) && !DD_InfoEvent(e) && !DD_LookEvent(e) && !DD_FindNpcEvent(e) && !DD_TownsfolkEvent(e) && !DD_GuardsEvent(e) && !DD_DoorsEvent(e) && !DD_QuestMoveEvent(e, now)) unknownKinds++; // contract rule 7: skip, never fatal
+		if (!DD_ItemsEvent(e) && !DD_MonstersEvent(e) && !DD_LocationsEvent(e) && !DD_NpcsEvent(e) && !DD_InfoEvent(e) && !DD_LookEvent(e) && !DD_FindNpcEvent(e) && !DD_TownsfolkEvent(e) && !DD_GuardsEvent(e) && !DD_DoorsEvent(e) && !DD_QuestMoveEvent(e, now) && !DD_CalmEvent(e)) unknownKinds++; // contract rule 7: skip, never fatal
 		break;
 	}
 }
@@ -1118,7 +1120,7 @@ static uint32_t RestState()
 		const bool guard = mo != pmo && mo->player && mo->player->mo == mo && mo->player->Bot && DD_IsGuardBot(mo);
 		if (!guard && !(mo->flags3 & MF3_ISMONSTER)) continue;
 		if (guard && DD_PassiveGuardHolds(mo)) continue;	// a passive guard is not hostile until provoked
-		if (mo->health <= 0 || (mo->flags & (MF_FRIENDLY | MF_CORPSE)) || DD_IsDrlaSpawner(mo)) continue;
+		if (mo->health <= 0 || (mo->flags & (MF_FRIENDLY | MF_CORPSE)) || DD_IsDrlaSpawner(mo) || DD_CalmHolds(mo)) continue;
 		const bool sees = (guard ? mo->player->Bot->enemy == pmo : mo->target == pmo) && P_CheckSight(mo, pmo, SF_IGNOREVISIBILITY);
 		if (!sees && (mo->Pos() - pmo->Pos()).Length() > RestingDistance) continue;
 		near++;
