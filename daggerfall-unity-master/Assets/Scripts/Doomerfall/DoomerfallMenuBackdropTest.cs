@@ -8,6 +8,8 @@
 using System;
 using System.Collections;
 using System.IO;
+using DaggerfallConnect.Arena2;
+using DaggerfallWorkshop.Game.Items;
 using DaggerfallWorkshop.Game.UserInterface;
 using DaggerfallWorkshop.Game.UserInterfaceWindows;
 using UnityEngine;
@@ -18,6 +20,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     {
         string folder;
         StaticNPC merchant;
+        IUserInterfaceWindow inventory;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void StartIfRequested()
@@ -44,14 +47,29 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 || !(DaggerfallUI.UIManager.TopWindow is DaggerfallInventoryWindow))
                 yield return null;
             IUserInterfaceManager ui = DaggerfallUI.UIManager;
+            inventory = ui.TopWindow;
             yield return Show("inventory", null);
             yield return Show("merchant", () => ui.PushWindow(new DaggerfallMerchantServicePopupWindow(ui, merchant, DaggerfallMerchantServicePopupWindow.Services.Sell)));
             yield return Show("messagebox", () => ui.PushWindow(Box(ui, null)));
             yield return Show("messagebox-dimmed", () => ui.PushWindow(Box(ui, DaggerfallUI.Instance.DaggerfallHUD)));
             yield return Show("pause", () => DaggerfallUI.PostMessage(DaggerfallUIMessages.dfuiOpenPauseOptionsDialog));
+            yield return Show("spellbook-none", () => DaggerfallUI.PostMessage(DaggerfallUIMessages.dfuiOpenSpellBookWindow));
+            GameManager.Instance.PlayerEntity.Items.AddItem(ItemBuilder.CreateItem(ItemGroups.MiscItems, (int)MiscItems.Spellbook));
             yield return Show("spellbook", () => DaggerfallUI.PostMessage(DaggerfallUIMessages.dfuiOpenSpellBookWindow));
             yield return Show("charactersheet", () => ui.PushWindow(new DaggerfallCharacterSheetWindow(ui)));
             yield return Show("talk", () => ui.PushWindow(new DaggerfallTalkWindow(ui)));
+            // Outside a shop the trade window opens with a "no trade here" box over it (parentless, so it is a case of
+            // its own); the second step closes the box to show the trade window itself.
+            yield return Show("trade-refusal", () => ui.PushWindow(new DaggerfallTradeWindow(ui, null, DaggerfallTradeWindow.WindowModes.Sell)));
+            yield return Show("trade", () => ui.PushWindow(new DaggerfallTradeWindow(ui, null, DaggerfallTradeWindow.WindowModes.Sell)), true);
+            yield return Show("guildservice", () => ui.PushWindow(new DaggerfallGuildServicePopupWindow(ui, merchant, FactionFile.GuildGroups.MagesGuild, 40)));
+            yield return Show("tavern", () => ui.PushWindow(new DaggerfallTavernWindow(ui, merchant)));
+            yield return Show("banking", () => ui.PushWindow(new DaggerfallBankingWindow(ui)));
+            yield return Show("rest", () => ui.PushWindow(new DaggerfallRestWindow(ui, true)));
+            yield return Show("transport", () => ui.PushWindow(new DaggerfallTransportWindow(ui)));
+            yield return Show("journal", () => ui.PushWindow(new DaggerfallQuestJournalWindow(ui)));
+            yield return Show("useitem", () => ui.PushWindow(new DaggerfallUseMagicItemWindow(ui)));
+            yield return Show("entrybox", () => ui.PushWindow(EntryBox(ui))); // as PlayerEnterExit's town entry text
             yield return Show("automap", () => DaggerfallUI.PostMessage(DaggerfallUIMessages.dfuiOpenAutomap));
             yield return Show("travelmap", () => DaggerfallUI.PostMessage(DaggerfallUIMessages.dfuiOpenTravelMapWindow));
             Step("done");
@@ -65,7 +83,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return box;
         }
 
-        IEnumerator Show(string name, Action open)
+        static DaggerfallMessageBox EntryBox(IUserInterfaceManager ui)
+        {
+            var box = new DaggerfallMessageBox(ui);
+            box.SetText("Entry text: no parent window, clear background.");
+            box.ClickAnywhereToClose = true;
+            box.ParentPanel.BackgroundColor = Color.clear;
+            return box;
+        }
+
+        IEnumerator Show(string name, Action open, bool closeBox = false)
         {
             if (open != null)
             {
@@ -79,13 +106,19 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     yield break;
                 }
             }
+            if (closeBox)
+            {
+                yield return new WaitForSecondsRealtime(0.5f);
+                if (DaggerfallUI.UIManager.TopWindow is DaggerfallMessageBox)
+                    DaggerfallUI.UIManager.PopWindow();
+            }
             yield return new WaitForSecondsRealtime(2f);
             yield return new WaitForEndOfFrame();
             IUserInterfaceWindow top = DaggerfallUI.UIManager.TopWindow;
             Step(string.Format("{0} {1:HH:mm:ss.fff} top {2} {3}", name, DateTime.Now, top == null ? "none" : top.GetType().Name, Save(name)));
             yield return new WaitForSecondsRealtime(2.5f); // Doom screenshots once a second
-            while (!(DaggerfallUI.UIManager.TopWindow is DaggerfallInventoryWindow) && DaggerfallUI.UIManager.TopWindow != null)
-                DaggerfallUI.UIManager.PopWindow();
+            while (DaggerfallUI.UIManager.TopWindow != inventory && DaggerfallUI.UIManager.TopWindow != null)
+                DaggerfallUI.UIManager.PopWindow(); // the trade window is an inventory window too, so match the instance
             yield return new WaitForSecondsRealtime(1f);
         }
 

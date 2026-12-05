@@ -1,5 +1,5 @@
 """Contact sheet for a menu_text.py --backdrop run: for each window in <run>/dfu-steps.txt, Doom's screenshot taken
-1-2 s after Daggerfall's capture, beside Daggerfall's own render (alpha shown over a checkerboard).
+1 s (else 2 s) after Daggerfall's capture, beside Daggerfall's own render (alpha shown over a checkerboard).
 
 usage: backdrop_sheet.py <run folder> <out png> [--scale 0.3]
 """
@@ -37,8 +37,8 @@ def main():
         if not m:
             continue
         name, h, mi, s = m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4))
-        want = datetime.time(h, mi, min(59, s + 2))
-        doom = shots.get(want) or shots.get(datetime.time(h, mi, min(59, s + 1)))
+        # 1 s after first: the test closes each window 2.5 s after its capture, so 2 s can catch the next window.
+        doom = shots.get(datetime.time(h, mi, min(59, s + 1))) or shots.get(datetime.time(h, mi, min(59, s + 2)))
         dfu = run / ("dfu-" + name + ".png")
         if doom and dfu.exists():
             rows.append((name, Image.open(doom).convert("RGB"), Image.open(dfu).convert("RGBA")))
