@@ -5,7 +5,8 @@ usage: make_saves.py [--building <space id>]
 Saves made by an older converter no longer load once the converter changes ("Savegame is from a different level"),
 so the load tests need saves made by the build under test. Town start (-dfsynctest, +map DDT07154), both real games
 on quiet_run's private desktop, harness saves.zs: into Privateer's Hold, out again, into a building. Each map change
-autosaves. The committed autosaves are copied to <review>/saves as building.zds, outdoor.zds and dungeon.zds.
+autosaves. Daggerfall gets -dfloadprobe -dfloadprobequest, so every save carries the running test quest LPTEST01 (a
+chain of quest clocks, DoomerfallLoadProbeTest.cs) and run_interior_load.py can check that its timers run after a load. The committed autosaves are copied to <review>/saves as building.zds, outdoor.zds and dungeon.zds.
 INTERIORLOAD_REVIEW names the review copy, as for run_interior_load.py.
 """
 import re
@@ -62,7 +63,7 @@ def main():
           "-ddconverter", str(il.REVIEW / "data" / "converter" / "DungeonConverter.exe"), "-ddarena2", str(il.GAME / "DAGGER" / "ARENA2"),
           "+logfile", "console", "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1",
           "+vid_lowerinbackground", "0", "+map", f"DDT{GROUP:05d}"]
-    df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(il.GAME / "DAGGER"), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
+    df = ["-dfbridgelog", str(df_log), "-dfloadprobe", "-dfloadprobequest", "-dfsynctest", str(il.GAME / "DAGGER"), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
     command = [sys.executable, il.QUIET, "--timeout", str(TIMEOUT), "--", str(il.REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                "--uzdoom", str(il.REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(il.REVIEW / "dfu" / "DaggerfallUnity.exe"),
                "--iwad", str(il.GAME / "wads" / "DOOM2.WAD"), "--uzdoom-cwd", str(run), "--log", str(run / "launcher.log")]
