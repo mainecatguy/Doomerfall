@@ -9,6 +9,10 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-04
 
+Batch 35 (verify/batch35).
+
+- Quest travel and teleports run on the integration branch, quest foes can be calmed (and are immune until punched), and Doomguy gets an Endurance bonus of 11 with a 0.77 advancement rate. ([travel](work/notes/20261204-220300.md), [calmed foes](work/notes/20261204-222548.md), [Doomguy](work/notes/20261204-194246.md))
+
 Batch 34 (verify/batch34).
 
 - Townspeople appear and disappear at real doors, with no jumps across a street. ([notes](work/notes/20261204-053643-townspeople.md))
