@@ -4,12 +4,8 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## Current state
 
-- **Playable demo:** Privateer's Hold with Daggerfall visuals, Doom movement and combat, 42 Doom monsters, swinging doors, and angled collision. Run `D:\dev\DoomDaggerfall-loop\review\angled-demo\play.bat`.
-- **Other demos:** City of Daggerfall at `D:\dev\DoomDaggerfall-loop\review\city-texture-fix\play.bat`, overworld at `D:\dev\DoomDaggerfall-loop\review\overworld-demo\play.bat`, and DRLAX on E1M1 at `D:\dev\DoomDaggerfall\play_drlax.bat`.
-- **Launcher:** starts Daggerfall Unity and UZDoom as one package. Run `D:\dev\DoomDaggerfall-loop\review\launcher\play.bat`.
-- **Current game:** run `D:\dev\DoomDaggerfall-loop\play\play.bat`, then choose New Game. It is built from `integration` at `399b9c24` (2026-11-27), with dungeon entry for every dungeon, nature flats, the Light Carbine, ammo piles, weapon types and taken pickups, and its "what to try" list is at the top of `play.bat`. Rebuild that folder with `python scripts/play/install.py`, which now also builds the map data.
-- **Branches:** `integration` is at `dc90a52`, with steal mode, real enemy drops, the fixed dungeon harness, the area level proposal, automatic hinged trapdoors, container windows, quiet agent launches, the reported location recheck, Use-button pickup, character sheet publishing, stationary NPCs, the DRLA launcher, monster deaths, the first town door fix, New Game, the transition speedup, Daggerfall item pickup, the dungeon re-entry fix, generated bridge definitions, main quest trapdoors, 10 Hz position sync, the wilderness height fix, the Daggerfall map command, door route fixes, both overnight lanes, the bridge and door fixes, dungeon flats, Daggerfall items, synchronized saving and loading, the death screen, fast travel arrival, connected door transitions, and the inventory menu.
-- **Roughest spots:** some walls still bend where they stayed tied to the grid, and false walls and openings remain.
+- **Current game:** run `D:\dev\DoomDaggerfall-loop\play\play.bat`, then choose New Game. It is built from `integration` at `8bcf5355` (batch 24). Rebuild it with `python scripts/play/install.py` (copying a newer build there needs the owner's OK).
+- **Integration:** `f4027660` (batch 34, 2026-12-04). Each batch below says what it added.
 
 ## 2026-12-04
 
