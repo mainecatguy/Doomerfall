@@ -3,12 +3,14 @@
 A run passes when Doom's level ticks after the load, Daggerfall engages in the same place (indoors: the same
 building or dungeon), its screen fade has ended and its quest machine keeps ticking (DoomerfallLoadProbeTest.cs,
 -dfloadprobe). When the save carries the probe's test quest (saves from tools/load_freeze/make_saves.py), at least one
-of its quest clocks must also run out after the load, so a quest timer is seen to work. Every game window opens on quiet_run's private desktop. "--normal" launches without the launcher's
+of its quest clocks must also run out after the load, so a quest timer is seen to work. "--nogui" stops Daggerfall's
+FadeBehaviour getting GUI calls after each load (-dfloadprobenogui), the state of quest-foes t5 on 11-28, where the
+load's fade never ended. Every game window opens on quiet_run's private desktop. "--normal" launches without the launcher's
 --minimized.
 
 Usage:
   run_interior_load.py assemble <uzdoom build> <bridge build> <launcher build> [<data stage>]
-  run_interior_load.py run <case[xN]> ... [--normal] [--tag name] [--slowboot ms] [--quest]
+  run_interior_load.py run <case[xN]> ... [--normal] [--tag name] [--slowboot ms] [--quest] [--nogui]
 Cases: bugged, building, dungeon, outdoor (a -loadgame at startup, which races Daggerfall's start), and
 chain (an outdoor load at startup, then building, dungeon and building loads from Doom's console).
 Menu cases load through Doom's own Load Game menu (harness menuload.zs presses Enter on the save): menu<save> at the
@@ -52,6 +54,7 @@ FATAL = ("VM execution aborted", "DIED WITH FATAL", "Execution could not continu
 SKIP = shutil.ignore_patterns("*.pdb", "*.ilk", "*.exp", "*.lib", "*.log", "CMakeFiles", "*.vcxproj*", "*.cmake")
 TIMEOUT = 45
 PROBE_PASS_TICKS = 30  # Daggerfall's quest machine ticks ten times a second.
+NOGUI = "--nogui" in sys.argv  # Daggerfall's fade gets no GUI calls after each load (-dfloadprobenogui), as in quest-foes t5.
 REQUIRE_QUEST = "--quest" in sys.argv  # The saves must carry the probe's test quest, and its timers must run.
 
 
@@ -165,6 +168,8 @@ def play(case, run, normal, slow):
           "-screen-width", "640", "-screen-height", "360"]
     if slow:
         df += ["-dfslowboot", str(slow)]
+    if NOGUI:
+        df.append("-dfloadprobenogui")
     limit = TIMEOUT + (max(45, CHAIN_GAP_TICS * (len(CHAIN) - 1) // 35 + 18) if chain else 0)
     command = [sys.executable, QUIET, "--timeout", str(limit), "--", str(REVIEW / "doomerfall-launcher.exe")]
     if not normal:
@@ -227,6 +232,8 @@ def main():
     normal = "--normal" in args
     if REQUIRE_QUEST:
         args.remove("--quest")
+    if NOGUI:
+        args.remove("--nogui")
     if normal:
         args.remove("--normal")
     tag = ""

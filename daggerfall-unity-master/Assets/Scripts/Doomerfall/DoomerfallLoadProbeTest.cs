@@ -7,6 +7,9 @@
 // saves it makes carry a running quest: a chain of 3-minute quest clocks (15 s real at Daggerfall's time scale of 12),
 // each one's task starting the next. Every probe line then also shows how many of its clocks have run out, and a load
 // logs the count it restored, so a test sees whether the loaded quest's timers keep running.
+// -dfloadprobenogui: after each load, FadeBehaviour gets no more GUI calls (the component is disabled), as when the window
+// gets no GUI events at all (quest-foes t5 on 11-28: the load's fade stayed on for 30+ s over ~140 frames), so the
+// load's fade cannot advance on its own.
 
 using System;
 using DaggerfallWorkshop.Game.Questing;
@@ -21,7 +24,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         int questTicks;
         float nextLog;
         int slowBootMs;
-        bool startQuest, loaded;
+        bool startQuest, loaded, noGui;
         const string QuestName = "LPTEST01";
         const int Clocks = 60;
 
@@ -36,6 +39,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (at >= 0 && at + 1 < args.Length)
                 int.TryParse(args[at + 1], out probe.slowBootMs);
             probe.startQuest = Array.IndexOf(args, "-dfloadprobequest") >= 0;
+            probe.noGui = Array.IndexOf(args, "-dfloadprobenogui") >= 0;
         }
 
         void OnEnable()
@@ -54,9 +58,21 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         void Ticked() { questTicks++; }
 
+        // Daggerfall's screen fade only advances in FadeBehaviour.OnGUI, so the probe counts the GUI calls it shares.
+        int guiCalls;
+        void OnGUI() { guiCalls++; }
+
         void Loading(SaveData_v1 data) { questTicks = 0; loaded = true; }
 
-        void Loaded(SaveData_v1 data) { bridge.LogLine("loadprobe: restored " + QuestTimers()); }
+        void Loaded(SaveData_v1 data)
+        {
+            bridge.LogLine("loadprobe: restored " + QuestTimers());
+            if (noGui)
+            {
+                DaggerfallUI.Instance.FadeBehaviour.enabled = false;
+                bridge.LogLine("loadprobe: FadeBehaviour gets no GUI calls from now on (-dfloadprobenogui)");
+            }
+        }
 
         // The test quest's clocks that have run out, and the seconds left on the running one; empty without the quest.
         static string QuestTimers()
@@ -122,7 +138,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             PlayerEnterExit enter = game.PlayerEnterExit;
             bridge.LogLine(string.Format("loadprobe: quest_ticks={0} fade={1} in_game={2} paused={3} inside={4} state={5}", questTicks,
                 DaggerfallUI.Instance.FadeBehaviour.FadeInProgress, game.StateManager.GameInProgress, GameManager.IsGamePaused,
-                enter.IsPlayerInsideDungeon ? "dungeon" : enter.IsPlayerInside ? "building" : "outdoor", game.StateManager.CurrentState) + " " + QuestTimers());
+                enter.IsPlayerInsideDungeon ? "dungeon" : enter.IsPlayerInside ? "building" : "outdoor", game.StateManager.CurrentState) + " " + QuestTimers() + " gui=" + guiCalls);
+            guiCalls = 0;
         }
     }
 }

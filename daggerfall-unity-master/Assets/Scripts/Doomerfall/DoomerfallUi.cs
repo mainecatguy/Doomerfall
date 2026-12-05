@@ -245,10 +245,34 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             StartCoroutine(CaptureLoop());
         }
 
+        // Daggerfall's screen fade only advances in FadeBehaviour.OnGUI, one step per call. When the window gets no GUI
+        // events (quest-foes t5, 11-28: after a load the fade stayed on for 30+ s over ~140 frames on the private desktop),
+        // the fade never ends, and quests and NPC clicks wait on it. The player never sees Daggerfall's HUD fade in a bridge
+        // session, so a fade that has had no GUI call for 10 frames and a second is ended. A fade that advances is untouched.
+        const int FadeNoGuiFrames = 10;
+        const float FadeNoGuiSeconds = 1f;
+        float fadeNoGuiSince = -1;
+
+        void EndFadeWithoutGui()
+        {
+            FadeBehaviour fade = DaggerfallUI.Instance ? DaggerfallUI.Instance.FadeBehaviour : null;
+            if (!fade || !fade.FadeInProgress || Time.frameCount - fade.LastGuiFrame < FadeNoGuiFrames)
+                fadeNoGuiSince = -1;
+            else if (fadeNoGuiSince < 0)
+                fadeNoGuiSince = Time.unscaledTime;
+            else if (Time.unscaledTime - fadeNoGuiSince > FadeNoGuiSeconds)
+            {
+                fade.ClearFade();
+                fadeNoGuiSince = -1;
+                bridge.LogLine("ui: ended a screen fade that got no GUI calls for " + (Time.frameCount - fade.LastGuiFrame) + " frames");
+            }
+        }
+
         void Update()
         {
             bridge.DrainEvents();
             DoomerfallInput.Step();
+            EndFadeWithoutGui();
             if (openId == 0)
             {
                 AskForOwnWindow();
