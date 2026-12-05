@@ -35,6 +35,7 @@ def args():
     p.add_argument("--click", action="store_true", help="click each point instead of only moving to it")
     p.add_argument("--hold", type=float, default=4)
     p.add_argument("--extra-uz", nargs="*", default=[])
+    p.add_argument("--mod", action="append", default=[], help="one more launcher --mod, loaded last")
     p.add_argument("--extra-df", nargs="*", default=[])
     p.add_argument("--menutext", action="store_true", help="Daggerfall's -dfmenutexttest <out>: Casual Pants in the info "
                    "panel, then character sheet, shop and talk; Daggerfall's own renders saved as <out>/dfu-*.png")
@@ -50,7 +51,7 @@ def launcher_command(a, here, out):
     mods = [MODS + "\\DoomRL_Arsenal_1.1.5.pk3", MODS + "\\DoomRL_Monsters_Beta_7.3.pk3", MODS + "\\drlax_1.2b.pk3",
             here / "data/ddruntime.pk3", here / "data/overworld.pk3", here / "data/privateershold.wad",
             here / "data/privateershold_mesh.pk3", here / "data/privateershold_doors.pk3", here / "dfitems.pk3",
-            here / "doomerfall.pk3", here / "doomerfall-drla.pk3"]
+            here / "doomerfall.pk3", here / "doomerfall-drla.pk3"] + a.mod
     uz = ["-config", out / "uzdoom.ini", "-savedir", out / "saves", "-dfbridgelog", out / "uz.log", "-skill", "3",
           "-ddtowncache", here / "data/cache", "-ddconverter", here / "data/converter/DungeonConverter.exe",
           "-ddarena2", RES + "\\DAGGER\\ARENA2", "-dfuitest", "1", "+dd_ui_test_menu", a.menu,

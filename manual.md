@@ -31,6 +31,10 @@ Your maximum HP comes from your Endurance and your level:
 - Spells and effects that fortify or drain Endurance count while they last: Fortify Endurance raises your maximum HP
   until it wears off, and Drain Endurance lowers it until it is healed.
 
+**Healing restores three times as much HP as in Daggerfall**: resting, healing potions and spells, regeneration,
+health transfer and vampiric effects, and tavern food and drink. Maximum HP does not change, and full heals (such as a
+temple's free healing) are still full. Spell and potion descriptions still give Daggerfall's numbers.
+
 Your class gives an **Endurance (and max Endurance) bonus**: it raises your starting Endurance and how high your
 Endurance can go (past 100 for tough classes). A Barbarian gets +17, a Warrior +12, a Mage -2.
 
@@ -462,8 +466,13 @@ school skills.
 - **Casting:** pick a spell in the spellbook. A spell cast on yourself is cast at once, as in Daggerfall. Press
   **X** (Cast Spell, in Options, Customize Controls, Doomerfall Controls) to cast your last spell again. Each cast
   spends magicka and counts as a use of the spell's school, as in Daggerfall, and plays a flash and a sound.
-- **Only spells cast on yourself work for now.** Touch, target and area spells, and Teleport, are refused with a
-  message and cost nothing.
+- **Only spells cast on yourself work for now.** Touch, target and area spells are refused with a message and cost
+  nothing.
+- **Mark and Recall (Teleport)** work as in Daggerfall. Casting a Teleport spell asks **Set Anchor** or **Teleport**.
+  Set Anchor marks where you stand: in a town, the wilderness, a building or a dungeon. You have one anchor, and a new
+  one replaces it. Teleport takes you back to the anchor from anywhere, and the anchor is used up, as in Daggerfall.
+  The anchor is kept in your saves. If the teleport cannot finish, a message says where it left you (where you
+  were, or outside the anchor's building or dungeon), and the anchor is kept.
 - **What works:** Heal and Fortify attributes, Heal Health, Fatigue and Spell Points, Regenerate, the Cures,
   resistances, Spell Absorption, Dispel Magic, Identify and Create Item work as in Daggerfall. So do:
   - **Levitate:** you fly. Jump goes up, Crouch goes down. You fly at Daggerfall's levitation speed, a little slower
@@ -916,6 +925,14 @@ hamlet at least 10, a city at least 15 and a capital at least 20, but a town in 
 then pays by its higher level. Temples, taverns and other places outside towns can be any level. Guild quests still
 pay by your rank in the guild. For now, a quest that starts by itself (the next step of a longer quest, or one that
 comes by letter) pays the top amount, as before.
+
+**Weapons from quests are Doom guns.** When a quest would give you a Daggerfall weapon (as its reward, as a magic
+item reward, or as a quest item you carry), you get a Doom gun instead, and the quest's text names the gun. The better
+the weapon's material, the rarer the gun: Iron and Steel give common guns, Silver and Elven uncommon, Dwarven and
+Mithril rare, Adamantium and Ebony very rare, and Orcish and Daedric legendary. The gun keeps the weapon's material, and
+a magic weapon's enchantments and name go with it. A gun of the same kind is chosen when there is one (a longsword
+becomes a rifle, a broadsword a shotgun, a katana an energy weapon). The same quest with the same weapon always gives
+the same gun. Artifacts and arrows stay as they are, and in a game without guns quest weapons stay Daggerfall weapons.
 
 ## Entering a place
 

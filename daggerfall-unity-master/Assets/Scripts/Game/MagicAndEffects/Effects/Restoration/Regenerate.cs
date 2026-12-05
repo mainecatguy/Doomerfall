@@ -73,7 +73,7 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects.MagicEffects
                 return;
 
             // Increase target health
-            entityBehaviour.Entity.IncreaseHealth(GetMagnitude(caster));
+            entityBehaviour.Entity.IncreaseHealth(Doomerfall.DoomerfallHealing.Amount(entityBehaviour.Entity, GetMagnitude(caster))); // [Doomerfall] player HP restoration is 3x
         }
     }
 }

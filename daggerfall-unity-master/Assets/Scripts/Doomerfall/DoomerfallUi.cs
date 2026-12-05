@@ -245,10 +245,56 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             StartCoroutine(CaptureLoop());
         }
 
+        // Daggerfall's screen fade only advances in FadeBehaviour.OnGUI, one step per call. When the window gets no GUI
+        // events (quest-foes t5, 11-28: after a load the fade stayed on for 30+ s over ~140 frames on the private desktop),
+        // the fade never ends, and quests and NPC clicks wait on it. The player never sees Daggerfall's HUD fade in a bridge
+        // session, so a fade that has had no GUI call for 10 frames and a second is ended. A fade that advances is untouched.
+        const int FadeNoGuiFrames = 10;
+        const float FadeNoGuiSeconds = 1f;
+        float fadeNoGuiSince = -1;
+
+        void EndFadeWithoutGui()
+        {
+            FadeBehaviour fade = DaggerfallUI.Instance ? DaggerfallUI.Instance.FadeBehaviour : null;
+            if (!fade || !fade.FadeInProgress || Time.frameCount - fade.LastGuiFrame < FadeNoGuiFrames)
+                fadeNoGuiSince = -1;
+            else if (fadeNoGuiSince < 0)
+                fadeNoGuiSince = Time.unscaledTime;
+            else if (Time.unscaledTime - fadeNoGuiSince > FadeNoGuiSeconds)
+            {
+                fade.ClearFade();
+                fadeNoGuiSince = -1;
+                bridge.LogLine("ui: ended a screen fade that got no GUI calls for " + (Time.frameCount - fade.LastGuiFrame) + " frames");
+            }
+        }
+
+        // Doom's paused view is the world behind a menu, as Daggerfall's 3D world is in Daggerfall Unity. Windows that
+        // paint their whole background black (the base window default for a popup with no parent, rest's "hide world",
+        // the travel map) leave it open instead, for the window shown and the parents it draws. Cutscenes (videos and
+        // the Daedra summoning animation) stay black. The HUD is left alone: its backdrop is the screen fade's target.
+        static void OpenBackdrop(IUserInterfaceWindow window)
+        {
+            for (int i = 0; i < 8 && window is DaggerfallBaseWindow shown && !(shown is DaggerfallVidPlayerWindow)
+                && !(shown is DaggerfallDaedraSummonedWindow) && !(shown is DaggerfallHUD); i++)
+            {
+                if (shown.ParentPanel.BackgroundColor == Color.black)
+                    shown.ParentPanel.BackgroundColor = Color.clear;
+                window = shown is DaggerfallPopupWindow popup ? popup.PreviousWindow : null;
+            }
+        }
+
+        // After every Update, so a window's Setup (its first Update) cannot paint one black frame first.
+        void LateUpdate()
+        {
+            if (openId != 0 && DaggerfallUI.Instance)
+                OpenBackdrop(DaggerfallUI.UIManager.TopWindow);
+        }
+
         void Update()
         {
             bridge.DrainEvents();
             DoomerfallInput.Step();
+            EndFadeWithoutGui();
             if (openId == 0)
             {
                 AskForOwnWindow();

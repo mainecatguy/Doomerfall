@@ -102,7 +102,7 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects.MagicEffects
 
                     // Transfer health from remote entity to this one
                     enemyBehaviour.Entity.CurrentHealth -= regenerateAmount;
-                    entityBehaviour.Entity.CurrentHealth += regenerateAmount;
+                    entityBehaviour.Entity.CurrentHealth += Doomerfall.DoomerfallHealing.Amount(entityBehaviour.Entity, regenerateAmount); // [Doomerfall] player HP restoration is 3x
                     //UnityEngine.Debug.LogFormat("Entity {0} drained {1} health from nearby {2}", entityBehaviour.Entity.Name, regenerateAmount, enemyBehaviour.Entity.Name);
                 }
             }
@@ -124,7 +124,7 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects.MagicEffects
             // Heal source entity by base damage caused to target
             // Was not able to fully confirm this how effect works, but seems close from observation alone.
             // TODO: This will likely need more research and refinement.
-            sourceEntity.Entity.CurrentHealth += sourceDamage;
+            sourceEntity.Entity.CurrentHealth += Doomerfall.DoomerfallHealing.Amount(sourceEntity.Entity, sourceDamage); // [Doomerfall] player HP restoration is 3x
             //UnityEngine.Debug.LogFormat("Entity {0} drained {1} health by striking {2}", sourceEntity.Entity.Name, sourceDamage, targetEntity.Entity.Name);
 
             return null;

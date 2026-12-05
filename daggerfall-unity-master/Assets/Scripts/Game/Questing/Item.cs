@@ -227,6 +227,7 @@ namespace DaggerfallWorkshop.Game.Questing
                 else
                     throw new Exception(string.Format("Could not create Item from line {0}", line));
 
+                item = Doomerfall.DoomerfallQuestRewards.Swap?.Invoke(ParentQuest, Symbol, item, artifact) ?? item; // Doomerfall: a weapon becomes a Doom gun; null outside a bridge session
             }
         }
 
@@ -476,7 +477,10 @@ namespace DaggerfallWorkshop.Game.Questing
             allowDrop = data.allowDrop;
             playerDropped = data.playerDropped;
             madePermanent = data.madePermanent;
-            item = new DaggerfallUnityItem(data.item);
+            // Doomerfall: through ItemCollection's own load, so an item of a registered custom class (a Doom gun reward) keeps its class
+            ItemCollection restored = new ItemCollection();
+            restored.DeserializeItems(new[] { data.item });
+            item = restored.GetItem(0);
         }
 
         #endregion

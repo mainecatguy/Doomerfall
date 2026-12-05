@@ -46,8 +46,12 @@ namespace DaggerfallWorkshop.Game
             get { return fadeInProgress; }
         }
 
+        // Doomerfall: the frame of the last GUI call, the only place a fade advances (DoomerfallUi.EndFadeWithoutGui).
+        public int LastGuiFrame { get; private set; }
+
         private void OnGUI()
         {
+            LastGuiFrame = Time.frameCount; // Doomerfall
             TickFade();
         }
 
