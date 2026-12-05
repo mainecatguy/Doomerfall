@@ -329,7 +329,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             {
                 if (holidayID != (int)DaggerfallConnect.DFLocation.Holidays.New_Life)
                     playerEntity.DeductGoldAmount(price);
-                playerEntity.SetHealth(playerEntity.CurrentHealth + 2 * price);
+                playerEntity.SetHealth(playerEntity.CurrentHealth + Doomerfall.DoomerfallHealing.Amount(playerEntity, 2 * price)); // [Doomerfall] player HP restoration is 3x
                 playerEntity.LastTimePlayerAteOrDrankAtTavern = gameMinutes;
             }
         }

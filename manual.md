@@ -31,6 +31,10 @@ Your maximum HP comes from your Endurance and your level:
 - Spells and effects that fortify or drain Endurance count while they last: Fortify Endurance raises your maximum HP
   until it wears off, and Drain Endurance lowers it until it is healed.
 
+**Healing restores three times as much HP as in Daggerfall**: resting, healing potions and spells, regeneration,
+health transfer and vampiric effects, and tavern food and drink. Maximum HP does not change, and full heals (such as a
+temple's free healing) are still full. Spell and potion descriptions still give Daggerfall's numbers.
+
 Your class gives an **Endurance (and max Endurance) bonus**: it raises your starting Endurance and how high your
 Endurance can go (past 100 for tough classes). A Barbarian gets +17, a Warrior +12, a Mage -2.
 

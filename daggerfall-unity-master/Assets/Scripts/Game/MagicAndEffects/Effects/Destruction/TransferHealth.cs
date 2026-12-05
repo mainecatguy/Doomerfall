@@ -53,7 +53,7 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects.MagicEffects
             // Damage health on target and heal health of caster
             int magnitude = GetMagnitude(caster);
             entityBehaviour.DamageHealthFromSource(this, magnitude, false, Vector3.zero);
-            caster.Entity.IncreaseHealth(magnitude);
+            caster.Entity.IncreaseHealth(Doomerfall.DoomerfallHealing.Amount(caster.Entity, magnitude)); // [Doomerfall] player HP restoration is 3x
             PlayerAggro();
         }
     }

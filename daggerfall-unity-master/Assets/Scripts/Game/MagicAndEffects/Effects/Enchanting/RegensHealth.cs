@@ -104,7 +104,7 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects.MagicEffects
 
             // Tick regeneration when conditions are right
             if (regenerate)
-                entityBehaviour.Entity.IncreaseHealth(regenerateAmount);
+                entityBehaviour.Entity.IncreaseHealth(Doomerfall.DoomerfallHealing.Amount(entityBehaviour.Entity, regenerateAmount)); // [Doomerfall] player HP restoration is 3x
         }
 
         #endregion

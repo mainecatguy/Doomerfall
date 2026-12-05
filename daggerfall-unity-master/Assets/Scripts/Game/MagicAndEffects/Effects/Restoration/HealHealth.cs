@@ -79,7 +79,7 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects.MagicEffects
                 return;
 
             // Implement effect
-            int magnitude = GetMagnitude(caster);
+            int magnitude = Doomerfall.DoomerfallHealing.Amount(entityBehaviour.Entity, GetMagnitude(caster)); // [Doomerfall] player HP restoration is 3x
             entityBehaviour.Entity.IncreaseHealth(magnitude);
 
             UnityEngine.Debug.LogFormat("{0} incremented {1}'s health by {2} points", Key, entityBehaviour.EntityType.ToString(), magnitude);
