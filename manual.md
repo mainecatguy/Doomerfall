@@ -952,7 +952,7 @@ comes by letter) pays the top amount, as before.
 - A quest's messages after a kill now open and wait for you to close them.
 - When a quest calms an enemy (a wounded monster gives up, or attackers are called off), you read "You calmed
   Spriggan." The monster and its whole pack stop where they stand and leave you alone, and looking at one up close shows
-  "Calmed Spriggan (Punch to kill)". You can walk through them. Nothing harms them: not your guns, explosions or
+  "Calmed Spriggan (Punch to kill)". You can walk through them, and they do not stop you resting. Nothing harms them: not your guns, explosions or
   magic, and not other monsters, so they cannot die by accident. If you really want one dead, switch to your fists
   (**1**) and punch it: punches hurt and kill it as usual, and the quest counts the kill. Kicks do nothing. They stay calm after you
   leave, save or load.
