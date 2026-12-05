@@ -51,9 +51,22 @@ bool DD_CalmEvent(const dfb_event &e)
 		while (n < sizeof(c.name) && c.name[n]) n++;
 		calmed[placement] = FString(c.name, n);
 	}
-	else if (calmed.erase(placement)) released.push_back(placement);
+	else
+	{
+		calmed.erase(placement);
+		released.push_back(placement);	// also members a loaded Doom save restored still holding the item
+	}
 	DD_DebugPrintf("DDCALM %016" PRIx64 " %s\n", c.id, c.calm ? "calm" : "released");
 	return true;
+}
+
+// Whether mo belongs to a pack Daggerfall calls calm. A calmed foe is not hostile, so it does not stop rest
+// (Daggerfall's own rule: a non-hostile enemy does not count; GameManager.AreEnemiesNearby).
+bool DD_CalmHolds(AActor *mo)
+{
+	if (calmed.empty()) return false;
+	const uint64_t own = mo->ddRecordId ? mo->ddRecordId : mo->ddHandoffId;
+	return IsMonsterId(own) && calmed.count(PlacementOf(own));
 }
 
 // A load replaced every actor. Daggerfall tells Doom every calm pack again with its lists.

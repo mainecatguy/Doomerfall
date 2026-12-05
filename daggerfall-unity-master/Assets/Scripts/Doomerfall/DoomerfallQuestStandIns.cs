@@ -311,6 +311,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // What Doom was last told about each listed leader id: true calm, false no longer calm. Cleared whenever Doom is
         // sent a monster list or an outdoor pack (ResendCalm), so every calmed pack is told again.
         static readonly Dictionary<ulong, bool> told = new Dictionary<ulong, bool>();
+        // Leader ids Doom has been told are calm and not yet told otherwise. Not cleared by ResendCalm: Doom keeps a
+        // calm until it is released (or a load clears it), so an 'unrestrain foe' after a resend must still be sent.
+        static readonly HashSet<ulong> calmInDoom = new HashSet<ulong>();
 
         internal static void ResendCalm()
         {
@@ -324,7 +327,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Foe foe = entry.Value;
                 bool calm = foe.IsRestrained, was;
                 bool known = told.TryGetValue(entry.Key, out was);
-                if ((known && was == calm) || (!known && !calm))
+                // Released ('unrestrain foe') while Doom still calms it, even if a resend cleared what was told.
+                bool release = !calm && calmInDoom.Remove(entry.Key);
+                if (calm)
+                    calmInDoom.Add(entry.Key);
+                if (!release && !(calm && !(known && was)))
                 {
                     if (!calm)
                         uncalmed.Add(foe);

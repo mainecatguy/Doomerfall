@@ -9,6 +9,18 @@ class QFCalm : StaticEventHandler
 	const START = 35 * 25;
 	const WAITCALM = 35 * 40;
 	int phase, timer, shots, punches, frames, outside, kicks, kickPuffs, punchPuffs;
+	Actor stranger;
+
+	// Live monsters within Daggerfall's 12 m resting distance (dd_bridge.cpp RestState), calmed or not.
+	int NearRest(PlayerPawn p, bool calmed)
+	{
+		int n = 0;
+		let it = ThinkerIterator.Create("Actor");
+		Actor mo;
+		while (mo = Actor(it.Next()))
+			if (mo.bISMONSTER && mo.health > 0 && !mo.bFRIENDLY && p.Distance3D(mo) <= 360 && (mo.FindInventory("DoomerfallCalm") != null) == calmed) n++;
+		return n;
+	}
 
 	// Runs the held fist's own attack state (Fire or AltFire), as pressing the button does, facing mo up close.
 	void Fire(PlayerPawn p, Actor mo, StateLabel which)
@@ -68,7 +80,7 @@ class QFCalm : StaticEventHandler
 
 	override void WorldTick()
 	{
-		if (!playeringame[0] || !players[0].mo || phase > 9) return;
+		if (!playeringame[0] || !players[0].mo || phase == 10) return;
 		let p = players[0].mo;
 		p.bNOTARGET = true;
 		players[0].cheats |= CF_GODMODE;
@@ -123,6 +135,22 @@ class QFCalm : StaticEventHandler
 					Console.Printf("QFCALM monster hit and splash: health %d before, %d after (other %s)", before, mo.health, other ? other.GetClassName() : 'none');
 				}
 			}
+			phase = 20; timer = 0;
+			break;
+		case 20: // Rest beside the calmed pack (quest_foes.py presses Rest on "QFREST", then closes Daggerfall's window).
+			if (timer < 35) break;
+			Console.Printf("QFREST calm: calmed within 12 m %d, other live monsters within 12 m %d", NearRest(p, true), NearRest(p, false));
+			phase = 21; timer = 0;
+			break;
+		case 21: // Then with an uncalmed monster beside the player too: it must still count.
+			if (timer < 35 * 10) break;
+			stranger = Actor.Spawn("ZombieMan", p.Vec3Angle(100, p.angle + 90));
+			Console.Printf("QFREST near: calmed within 12 m %d, other live monsters within 12 m %d", NearRest(p, true), NearRest(p, false));
+			phase = 22; timer = 0;
+			break;
+		case 22:
+			if (timer < 35 * 10) break;
+			if (stranger) stranger.Destroy();
 			Select(p, "Pistol");
 			phase = 3; timer = 0;
 			break;
