@@ -139,6 +139,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             retryAction = null;
             retryAt = -1;
+            if (spellMove)
+                Release("a game was loaded during the Recall, which is dropped");   // the loaded game keeps its own anchor
         }
 
         bool OnRetryWait(IQuestAction action)

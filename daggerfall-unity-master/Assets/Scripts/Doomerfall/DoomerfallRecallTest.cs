@@ -110,12 +110,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             // Dungeon: mark inside Privateer's Hold, recall from the wilderness.
             yield return Go("dungeon", home, dungeon: true);
             yield return Wait(3f);
+            yield return Walk("markdungeon");   // mark away from the arrival spot
             yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Anchor, "mark dungeon");
             yield return Go("wilderness", wild);
             yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Teleport, "recall dungeon");
 
             // Same dungeon: Daggerfall only moves its player (its same-interior branch); Doom still follows.
             yield return Wait(2f);
+            yield return Walk("marksamedungeon");   // mark away from the arrival spot
             yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Anchor, "mark samedungeon");
             yield return Walk("samedungeon");
             yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Teleport, "recall samedungeon");
@@ -123,6 +125,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             // Wilderness: mark there, recall from the town.
             yield return Go("wilderness", wild);
             yield return Wait(2f);
+            yield return Walk("markwilderness");   // mark away from the arrival spot
             yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Anchor, "mark wilderness");
             yield return Go("town", town, startMarker: true);
             yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Teleport, "recall wilderness");
@@ -130,12 +133,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             // Same town pixel: mark, walk across, recall.
             yield return Go("town", town, startMarker: true);
             yield return Wait(2f);
+            yield return Walk("marksametown");   // mark away from the arrival spot
             yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Anchor, "mark sametown");
             yield return Walk("sametown");
             yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Teleport, "recall sametown");
 
             // Town: mark there, go to the wilderness, save, clear the anchor, load it back, recall.
             yield return Wait(2f);
+            yield return Walk("marktown");   // mark away from the arrival spot
             yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Anchor, "mark town");
             yield return Go("wilderness", wild);
             yield return Wait(3f);

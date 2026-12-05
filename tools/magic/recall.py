@@ -110,7 +110,7 @@ def run(fail=False):
           "-ddqa", str(qa), "+logfile", "recall", "+vid_fullscreen", "0", "+wipetype", "0", "+god",
           "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+map", f"DDT{GROUP:05d}"] + (["-dfquestmovefail", "travelonce"] if fail else [])
     df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfrecalltest", str(views), str(qa)] + (["fail"] if fail else []) + ["-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "400"]
-    command = [sys.executable, QUIET, "--timeout", "900", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
+    command = [sys.executable, QUIET, "--timeout", "1300", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
                "--uzdoom-cwd", str(d), "--log", str(launcher)]
     for mod in [MODS / n for n in DRLA] + [REVIEW / "data" / n for n in DATA] + [REVIEW / "dfitems.pk3", REVIEW / "doomerfall.pk3", REVIEW / "doomerfall-drla.pk3"]:
@@ -120,7 +120,7 @@ def run(fail=False):
     for arg in df:
         command += ["--dfu-arg", arg]
     proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    end = time.time() + 880
+    end = time.time() + 1250
     try:
         while time.time() < end and proc.poll() is None:
             v = read(views)
@@ -172,6 +172,26 @@ def report_fail():
     print(f"RESULT recall-fail: {sum(results)} passed, {len(results) - sum(results)} failed")
 
 
+def mark_away(v, place):
+    """Distance from the spot the player last arrived at (a setup move or a Recall) to the spot it marked: Doom space
+    units indoors (must exceed 150), Daggerfall world units outdoors (must exceed 200)."""
+    last = None
+    for line in v.splitlines():
+        if " arrived: DF " in line:
+            last = line
+        elif f"mark {place}: anchor [" in line and last:
+            def spot(text):
+                m = re.search(r"DF .*? context (\d+) pixel \S+ world ([\d.]+),([\d.]+) space (\S+),(\S+) \|", text)
+                return m and (int(m.group(1)), float(m.group(2)), float(m.group(3)), m.group(4), m.group(5))
+            a, b = spot(last), spot(line)
+            if not a or not b:
+                return None
+            if b[0] == 1:
+                return ((a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2) ** 0.5, 200, "world units outdoors"
+            return ((float(a[3]) - float(b[3])) ** 2 + (float(a[4]) - float(b[4])) ** 2) ** 0.5, 150, "Doom units in the space"
+    return None
+
+
 def report():
     d = REVIEW / "run"
     v, c, dflog = read(d / "recall.log"), read(d / "log-recall.txt"), read(d / "df.log")
@@ -183,6 +203,8 @@ def report():
 
     case(re.search(r"prepared: classic spell \d+ '[^']*', target CasterOnly", v), "the classic Teleport spell is in the spellbook, cast on yourself")
     for place, dungeon in (("dungeon", True), ("samedungeon", True), ("wilderness", False), ("sametown", False), ("town", False)):
+        away = mark_away(v, place)
+        case(away is not None and away[0] > away[1], f"  {place}: the anchor is away from where the player arrived ({away and f'{away[0]:.0f} > {away[1]}'} {away and away[2]})")
         mark = re.search(rf"mark {place}: anchor \[pixel (\d+),(\d+) [^]]*dungeon (\w+) building (\w+)", v)
         case(mark and (mark.group(3) == "True") == dungeon and mark.group(4) == "False", f"Mark in the {place} sets the anchor ({mark and mark.group(0)})")
         prompt = re.search(rf"mark {place}: Doom showing the prompt (\w+)", v)
