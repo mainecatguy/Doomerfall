@@ -301,6 +301,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             plainLoad.Ammo = ammo;
             ui.PlainLoad = plainLoad;
             gameObject.AddComponent<DoomerfallQuestStandIns>().Init(this, sync);
+            gameObject.AddComponent<DoomerfallQuestRewards>().Init(); // quest weapons become Doom guns
             gameObject.AddComponent<DoomerfallOutdoorPacks>().Init(this, sync, monsters);
             guards = gameObject.AddComponent<DoomerfallGuards>();
             guards.Init(this, sync);

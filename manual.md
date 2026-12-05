@@ -917,6 +917,14 @@ then pays by its higher level. Temples, taverns and other places outside towns c
 pay by your rank in the guild. For now, a quest that starts by itself (the next step of a longer quest, or one that
 comes by letter) pays the top amount, as before.
 
+**Weapons from quests are Doom guns.** When a quest would give you a Daggerfall weapon (as its reward, as a magic
+item reward, or as a quest item you carry), you get a Doom gun instead, and the quest's text names the gun. The better
+the weapon's material, the rarer the gun: Iron and Steel give common guns, Silver and Elven uncommon, Dwarven and
+Mithril rare, Adamantium and Ebony very rare, and Orcish and Daedric legendary. The gun keeps the weapon's material, and
+a magic weapon's enchantments and name go with it. A gun of the same kind is chosen when there is one (a longsword
+becomes a rifle, a broadsword a shotgun, a katana an energy weapon). The same quest with the same weapon always gives
+the same gun. Artifacts and arrows stay as they are, and in a game without guns quest weapons stay Daggerfall weapons.
+
 ## Entering a place
 
 - When you go through a door into or out of a dungeon or building, or walk out of a town, the game pauses until the
