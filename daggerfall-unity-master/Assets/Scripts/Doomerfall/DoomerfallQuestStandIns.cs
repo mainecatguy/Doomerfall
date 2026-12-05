@@ -7,9 +7,12 @@
 // - Named spell ('cast X spell do'): until Doom has player spells, the cast counts as soon as the task that holds it
 //   runs. In the shipped quests that task is reached by a hit on the target (N0B40Y07), a Use on it (N0B00Y16), or
 //   arriving at its place (N0B00Y08).
-// - Calmed foe ('restrain foe'): DoomerfallMonsters treats a restrained foe as removed (DFB_MONSTER_GONE), so its pack
-//   leaves Doom with no kill counted, and the player reads "The foe surrenders and leaves." Foe.IsRestrained is in
-//   Daggerfall's quest save, so it does not come back.
+// - Calmed foe ('restrain foe', owner 2026-12-02/04, card "Quests full 3"): the pack stays in Doom. Doom is told it is
+//   calm (DFB_KIND_FOE_CALM), so its members stand still with their AI off playing their idle animation, can be walked
+//   through, are labelled "Calmed Spriggan (Punch to kill)" and take damage only from the player's punch
+//   (zscript/DoomerfallCalm.zs). A punch kill is an ordinary kill. The player reads "You calmed Spriggan."
+//   Foe.IsRestrained is in Daggerfall's quest save, and Doom is told again with every monster list and outdoor pack,
+//   so the calm lasts through save, load and re-entry. 'unrestrain foe' undoes it.
 // - The teleport ends with "You are transported." once Doom has arrived.
 // - Quest items given to an outdoor ambush foe drop from the first leader that dies (DropOutdoorFoeItems).
 //
@@ -31,7 +34,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // QUEST_MOVE_END normally ends the hold; this limit is only for a Doom that never answers. Settable by tests.
         internal static float HoldSeconds = 200f;
         // Owner's words (2026-12-01) and the product owner's teleport line (gamedesign/decisions, quest stand-ins).
-        internal const string CalmedText = "The foe surrenders and leaves.", TeleportText = "You are transported.";
+        internal const string CalmedText = "You calmed {0}.", TeleportText = "You are transported.";
 
         // Decision (bugfix 2026-12-03, owner asleep): the player is told when a quest teleport could not be followed, and
         // where it left them. Doom's stage 1 means it never travelled (the player stays where they were); from stage 2
@@ -302,22 +305,65 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return true;
         }
 
-        // Foes Doom has been sent while not calmed. When one turns calm ('restrain foe'), its pack leaves Doom and the
-        // player is told once. A foe already calm when listed (after a load) says nothing.
+        // Foes Doom has been sent while not calmed. When one turns calm ('restrain foe'), the player is told once. A foe
+        // already calm when listed (after a load) says nothing.
         static readonly HashSet<Foe> uncalmed = new HashSet<Foe>();
+        // What Doom was last told about each listed leader id: true calm, false no longer calm. Cleared whenever Doom is
+        // sent a monster list or an outdoor pack (ResendCalm), so every calmed pack is told again.
+        static readonly Dictionary<ulong, bool> told = new Dictionary<ulong, bool>();
 
-        internal static void WatchCalm(DoomerfallBridge bridge, IEnumerable<Foe> listed)
+        internal static void ResendCalm()
         {
-            foreach (Foe foe in listed)
+            told.Clear();
+        }
+
+        internal static void WatchCalm(DoomerfallBridge bridge, Dictionary<ulong, Foe> listed)
+        {
+            foreach (KeyValuePair<ulong, Foe> entry in listed)
             {
-                if (!foe.IsRestrained)
+                Foe foe = entry.Value;
+                bool calm = foe.IsRestrained, was;
+                bool known = told.TryGetValue(entry.Key, out was);
+                if ((known && was == calm) || (!known && !calm))
+                {
+                    if (!calm)
+                        uncalmed.Add(foe);
+                    continue;
+                }
+                told[entry.Key] = calm;
+                string name = EnemyName(foe);
+                SendCalm(bridge, entry.Key, calm, name);
+                if (!calm)
                     uncalmed.Add(foe);
                 else if (uncalmed.Remove(foe))
                 {
-                    DaggerfallUI.AddHUDText(CalmedText);
-                    bridge.LogLine(string.Format("quest stand-in: {0}'s foe {1} calmed, its pack leaves Doom", foe.ParentQuest.QuestName, foe.Symbol.Name));
+                    DaggerfallUI.AddHUDText(string.Format(CalmedText, name));
+                    bridge.LogLine(string.Format("quest: {0}'s foe {1} calmed", foe.ParentQuest.QuestName, foe.Symbol.Name));
                 }
             }
+        }
+
+        // Daggerfall's name for the foe's enemy type ("Spriggan"), as its quest text names it (Foe.SetFoeName).
+        static string EnemyName(Foe foe)
+        {
+            MobileEnemy enemy;
+            return EnemyBasics.GetEnemy(foe.FoeType, out enemy) ? TextManager.Instance.GetLocalizedEnemyName(enemy.ID) : foe.FoeType.ToString();
+        }
+
+        static void SendCalm(DoomerfallBridge bridge, ulong id, bool calm, string name)
+        {
+            DfbEvent e = default(DfbEvent);
+            e.kind = Dfb.KIND_FOE_CALM;
+            e.tic = (uint)Time.frameCount;
+            e.foeCalm.id = id;
+            e.foeCalm.calm = calm ? 1u : 0u;
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(name);
+            int count = Math.Min(bytes.Length, 35);
+            while (count > 0 && count < bytes.Length && (bytes[count] & 0xC0) == 0x80)
+                count--;    // never cut a character in half
+            e.foeCalm.SetName(bytes, count);
+            bridge.Send(ref e);
+            bridge.LogLine(string.Format("monsters: foe {0:x16} {1} ({2})", id, calm ? "calm" : "no longer calm", name));
         }
 
         void Release(string why)

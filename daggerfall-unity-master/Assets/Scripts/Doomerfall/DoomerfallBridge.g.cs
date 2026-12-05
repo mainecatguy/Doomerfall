@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x2efb95b439a49629UL;
+        public const ulong SchemaHash = 0x7dbdd1e73f68bdd0UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -159,6 +159,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_MONSTER = 52;  // DF to UZ; one quest foe to place, or one dead id; payload: dfb_monster
         public const ushort KIND_MONSTERS_END = 53;  // DF to UZ; the list is complete; payload: dfb_world_items
         public const ushort KIND_MONSTER_HURT = 59;  // UZ to DF; a quest leader was first damaged; payload: dfb_monster_death
+        public const ushort KIND_FOE_CALM = 72;  // DF to UZ; a quest foe's pack is calmed ('restrain foe') or no longer calmed; sent when it changes and with every monster list or outdoor pack; Doom freezes the pack, labels it, makes it pass-through and lets only the player's punch hurt it; payload: dfb_foe_calm
         public const ushort KIND_OUTDOOR_FOE = 58;  // DF to UZ; one outdoor pack (a quest ambush, DFB_MONSTER_PLACE, or a random encounter, DFB_MONSTER_AMBUSH): Doom plans and spawns it once near the player from the outdoor facts sent just before it (DFB_KIND_ENCOUNTER_AREA and _TEXT with generation 0), or removes it (DFB_MONSTER_GONE); payload: dfb_monster, generation and position unused
         public const ushort KIND_MONSTERS_REQUEST = 54;  // UZ to DF; send the current list again; payload: dfb_world_items
         public const ushort KIND_ENCOUNTER_AREA = 55;  // DF to UZ; one per list; payload: dfb_encounter_area
@@ -448,8 +449,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint TOWNSFOLK_INTERIOR = 1;
 
         // Native size of every generated struct, for the attach check.
-        public static readonly Type[] StructTypes = { typeof(DfbHudArt), typeof(DfbHudPicture), typeof(DfbFaces), typeof(DfbFace), typeof(DfbHotkeyRow), typeof(DfbHotkeyEntry), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbQuestMoveEnd), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbFistStamina), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbDoorWarning), typeof(DfbDungeonAction), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };
-        public static readonly int[] StructSizes = { 8, 12, 8, 16, 20, 60, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 8, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 8, 24, 16, 48, 32, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 16, 24, 24, 40, 24, 16, 40, 32, 8, 16, 256, 256, 56 };
+        public static readonly Type[] StructTypes = { typeof(DfbHudArt), typeof(DfbHudPicture), typeof(DfbFaces), typeof(DfbFace), typeof(DfbHotkeyRow), typeof(DfbHotkeyEntry), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbQuestMoveEnd), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbFistStamina), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbFoeCalm), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbDoorWarning), typeof(DfbDungeonAction), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };
+        public static readonly int[] StructSizes = { 8, 12, 8, 16, 20, 60, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 8, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 8, 24, 16, 48, 32, 48, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 16, 24, 24, 40, 24, 16, 40, 32, 8, 16, 256, 256, 56 };
     }
 
     static class DfbBytes
@@ -635,6 +636,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(16)] public DfbNpcUseResult npcUseResult;  // NPC_USE_RESULT
         [FieldOffset(16)] public DfbMonsterDeath monsterDeath;  // MONSTER_DEATH, MONSTER_HURT
         [FieldOffset(16)] public DfbMonster monster;  // MONSTER, OUTDOOR_FOE
+        [FieldOffset(16)] public DfbFoeCalm foeCalm;  // FOE_CALM
         [FieldOffset(16)] public DfbEncounterArea encounterArea;  // ENCOUNTER_AREA
         [FieldOffset(16)] public DfbEncounterText encounterText;  // ENCOUNTER_TEXT
         [FieldOffset(16)] public DfbNpc npc;  // NPC
@@ -1262,6 +1264,50 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(20)] public float y;
         [FieldOffset(24)] public float z;
         [FieldOffset(28)] public int enemyType;  // DFB_MONSTER_PLACE or DFB_MONSTER_AMBUSH: the foe's Daggerfall MobileTypes value
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 48)]
+    struct DfbFoeCalm
+    {
+        [FieldOffset(0)] public ulong id;
+        [FieldOffset(8)] public uint calm;  // 1: calmed, 0: no longer calmed ('unrestrain foe')
+        [FieldOffset(12)] public uint name0;  // Daggerfall's enemy name, such as "Spriggan"; UTF-8, terminated unless full
+        [FieldOffset(16)] public uint name1;
+        [FieldOffset(20)] public uint name2;
+        [FieldOffset(24)] public uint name3;
+        [FieldOffset(28)] public uint name4;
+        [FieldOffset(32)] public uint name5;
+        [FieldOffset(36)] public uint name6;
+        [FieldOffset(40)] public uint name7;
+        [FieldOffset(44)] public uint name8;
+
+        // Copies up to 36 bytes in. The rest of the field becomes zero.
+        public void SetName(byte[] source, int count)
+        {
+            name0 = (uint)DfbBytes.Read(source, count, 0, 4);
+            name1 = (uint)DfbBytes.Read(source, count, 4, 4);
+            name2 = (uint)DfbBytes.Read(source, count, 8, 4);
+            name3 = (uint)DfbBytes.Read(source, count, 12, 4);
+            name4 = (uint)DfbBytes.Read(source, count, 16, 4);
+            name5 = (uint)DfbBytes.Read(source, count, 20, 4);
+            name6 = (uint)DfbBytes.Read(source, count, 24, 4);
+            name7 = (uint)DfbBytes.Read(source, count, 28, 4);
+            name8 = (uint)DfbBytes.Read(source, count, 32, 4);
+        }
+
+        // Copies all 36 bytes out.
+        public void CopyName(byte[] destination)
+        {
+            DfbBytes.Write(destination, 0, 4, name0);
+            DfbBytes.Write(destination, 4, 4, name1);
+            DfbBytes.Write(destination, 8, 4, name2);
+            DfbBytes.Write(destination, 12, 4, name3);
+            DfbBytes.Write(destination, 16, 4, name4);
+            DfbBytes.Write(destination, 20, 4, name5);
+            DfbBytes.Write(destination, 24, 4, name6);
+            DfbBytes.Write(destination, 28, 4, name7);
+            DfbBytes.Write(destination, 32, 4, name8);
+        }
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 48)]

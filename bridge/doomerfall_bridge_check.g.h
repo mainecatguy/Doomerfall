@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0x2efb95b439a49629ULL
+#define DFB_SCHEMA_HASH 0x7dbdd1e73f68bdd0ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -159,6 +159,7 @@ static_assert((DFB_KIND_MONSTERS_BEGIN) == (51), DFB_STALE);
 static_assert((DFB_KIND_MONSTER) == (52), DFB_STALE);
 static_assert((DFB_KIND_MONSTERS_END) == (53), DFB_STALE);
 static_assert((DFB_KIND_MONSTER_HURT) == (59), DFB_STALE);
+static_assert((DFB_KIND_FOE_CALM) == (72), DFB_STALE);
 static_assert((DFB_KIND_OUTDOOR_FOE) == (58), DFB_STALE);
 static_assert((DFB_KIND_MONSTERS_REQUEST) == (54), DFB_STALE);
 static_assert((DFB_KIND_ENCOUNTER_AREA) == (55), DFB_STALE);
@@ -890,6 +891,14 @@ static_assert(offsetof(dfb_monster, z) == 24, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_monster::z), float>::value, DFB_STALE);
 static_assert(offsetof(dfb_monster, enemy_type) == 28, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_monster::enemy_type), int32_t>::value, DFB_STALE);
+
+static_assert(sizeof(dfb_foe_calm) == 48, DFB_STALE);
+static_assert(offsetof(dfb_foe_calm, id) == 0, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_foe_calm::id), uint64_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_foe_calm, calm) == 8, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_foe_calm::calm), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_foe_calm, name) == 12, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_foe_calm::name), char[36]>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_encounter_area) == 48, DFB_STALE);
 static_assert(offsetof(dfb_encounter_area, generation) == 0, DFB_STALE);

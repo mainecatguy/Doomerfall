@@ -77,6 +77,7 @@ bool DD_InfoEvent(const dfb_event &e);
 void DD_InfoUiClosed();
 bool DD_InfoNetEvent(dfb_session *session, const char *name);
 bool DD_LookEvent(const dfb_event &e);
+bool DD_CalmEvent(const dfb_event &e);
 void DD_LookFrame(dfb_session *session);
 bool DD_FindNpcEvent(const dfb_event &e); // dd_findnpc.cpp, Find NPC
 void DD_FindNpcFrame(dfb_session *session);
@@ -383,7 +384,7 @@ void HandleEvent(const dfb_event &e, int64_t now)
 		Log("hello from Daggerfall (seq %u)", e.seq);
 		break;
 	default:
-		if (!DD_ItemsEvent(e) && !DD_MonstersEvent(e) && !DD_LocationsEvent(e) && !DD_NpcsEvent(e) && !DD_InfoEvent(e) && !DD_LookEvent(e) && !DD_FindNpcEvent(e) && !DD_TownsfolkEvent(e) && !DD_GuardsEvent(e) && !DD_DoorsEvent(e) && !DD_QuestMoveEvent(e, now)) unknownKinds++; // contract rule 7: skip, never fatal
+		if (!DD_ItemsEvent(e) && !DD_MonstersEvent(e) && !DD_LocationsEvent(e) && !DD_NpcsEvent(e) && !DD_InfoEvent(e) && !DD_LookEvent(e) && !DD_FindNpcEvent(e) && !DD_TownsfolkEvent(e) && !DD_GuardsEvent(e) && !DD_DoorsEvent(e) && !DD_QuestMoveEvent(e, now) && !DD_CalmEvent(e)) unknownKinds++; // contract rule 7: skip, never fatal
 		break;
 	}
 }
