@@ -3,8 +3,9 @@
 // player, as it does without Doom. Doom sends the cast key (DFB_KIND_MAGIC, DFB_MAGIC_CAST) and the hits that end
 // Normal concealment (DFB_MAGIC_HIT); it reads what it mirrors from the sheet (DFB_SHEET_SPELL_* and _MAGIC_*, filled
 // here each frame) and plays the cast when DFB_SHEET_SPELL_CASTS rises (DoomerfallMagic.zs).
-// Only spells cast on the caster work from Doom for now: touch, target and area spells (effects on enemies) and
-// Teleport are a later card, so they are refused with a message and cost nothing.
+// Only spells cast on the caster work from Doom for now: touch, target and area spells (effects on enemies) are a later
+// card, so they are refused with a message and cost nothing. Teleport (Mark and Recall) is Daggerfall's own: it asks
+// Set Anchor or Teleport, and Doom follows a teleport as it follows a quest's (DoomerfallQuestStandIns, goal magic 2).
 // Nothing here runs outside a bridge session.
 
 using System.Reflection;
@@ -33,10 +34,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             reason = null;
             if (settings.TargetType != TargetTypes.CasterOnly)
                 reason = "Only spells cast on yourself work for now.";
-            else if (settings.Effects != null)
-                foreach (EffectEntry entry in settings.Effects)
-                    if (entry.Key == Teleport.EffectKey)
-                        reason = "Teleport does not work yet.";
             return reason == null;
         }
 

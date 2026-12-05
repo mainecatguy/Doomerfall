@@ -12,6 +12,10 @@
 //   Daggerfall's quest save, so it does not come back.
 // - The teleport ends with "You are transported." once Doom has arrived.
 // - Quest items given to an outdoor ambush foe drop from the first leader that dies (DropOutdoorFoeItems).
+// - Recall (Daggerfall's Teleport effect, goal magic 2) moves the player the same way: Teleport.cs calls SpellMoving and
+//   SpellMoved around Daggerfall's own move to the anchor, and Doom follows as for a quest teleport. Arrival says
+//   nothing, as in Daggerfall. A move Doom cannot finish tells the player and gives the anchor back, since the sync
+//   returns the player to where Doom is (Daggerfall clears the anchor when it teleports).
 //
 // The static hooks are null outside a bridge session, so plain Daggerfall Unity is unchanged.
 
@@ -19,6 +23,7 @@ using System;
 using System.Collections.Generic;
 using DaggerfallWorkshop.Game.Items;
 using DaggerfallWorkshop.Game.Questing;
+using DaggerfallWorkshop.Game.Serialization;
 using DaggerfallWorkshop.Utility;
 using UnityEngine;
 
@@ -51,11 +56,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public static Func<IQuestAction, bool> RetryWait; // true while this failed teleport action waits to be tried again
         public static Action<uint, uint> MoveEnded;   // DFB_KIND_QUEST_MOVE_END: outcome, stage
         public static Func<Quest, Symbol, bool> CastCounts;
+        public static Action SpellMoving, SpellMoved;   // Recall (Teleport.cs)
 
         DoomerfallBridge bridge;
         DoomerfallPositionSync sync;
         Quest movingQuest;
         IQuestAction movingAction;
+        bool spellMove;
+        PlayerPositionData_v1 spellAnchor;   // the anchor a Recall used, given back if Doom cannot follow
         bool offTravelMap;
         float retryAt = -1;
         ActionTemplate retryAction;   // the failed teleport waiting for retryAt; other teleports are never held
@@ -121,6 +129,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             MoveEnded = OnMoveEnded;
             CastCounts = OnCast;
             RetryWait = OnRetryWait;
+            SpellMoving = OnSpellMoving;
+            SpellMoved = OnSpellMoved;
             Serialization.SaveLoadManager.OnLoad += OnGameLoaded;
         }
 
@@ -164,6 +174,30 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             RetryWait = null;
             MoveEnded = null;
             CastCounts = null;
+            SpellMoving = null;
+            SpellMoved = null;
+        }
+
+        void OnSpellMoving()
+        {
+            movingQuest = null;
+            movingAction = null;
+            spellMove = true;
+            spellAnchor = GameManager.Instance.PlayerEntity.AnchorPosition;
+            sendIn = -1;
+            sync.QuestMoveHold = true;
+            holdUntil = Time.unscaledTime + HoldSeconds;
+            bridge.LogLine("spell move: Recall teleports the player to the anchor, position sync held");
+        }
+
+        void OnSpellMoved()
+        {
+            movingQuest = null;
+            movingAction = null;
+            spellMove = true;
+            sync.QuestMoveHold = true;
+            sendIn = (int)SettleFrames;
+            holdUntil = Time.unscaledTime + HoldSeconds;
         }
 
         bool OnCast(Quest quest, Symbol task)
@@ -174,6 +208,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         void OnMoving(Quest quest)
         {
+            spellMove = false;
             if (retried == quest)
                 bridge.LogLine("quest move: " + quest.QuestName + " tries its failed teleport again");
             retried = null;
@@ -187,6 +222,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         void OnMoved(Quest quest, IQuestAction action)
         {
+            spellMove = false;
             movingQuest = quest;
             movingAction = action;
             sync.QuestMoveHold = true;
@@ -212,7 +248,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 var e = new DfbEvent { kind = Dfb.KIND_QUEST_MOVE, tic = (uint)Time.frameCount, plainLoad = place };
                 bridge.Send(ref e);
                 bridge.LogLine(string.Format("quest move: {0} put the player in {1}, world {2},{3} yaw {4:F0}, space start {5:F1},{6:F1},{7:F1} yaw {8:F0}{9}; Doom follows",
-                    movingQuest != null ? movingQuest.QuestName : "a quest", where, place.worldX, place.worldZ, place.yawDegrees, place.startX, place.startY, place.startZ, place.startYaw,
+                    movingQuest != null ? movingQuest.QuestName : spellMove ? "Recall" : "a quest", where, place.worldX, place.worldZ, place.yawDegrees, place.startX, place.startY, place.startZ, place.startYaw,
                     offTravelMap ? ", off the travel map" : ""));
                 return;
             }
@@ -253,8 +289,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // Doom again, and a teleport to a place off the travel map is armed to run again after RetrySeconds.
         void Failed(uint stage, string why)
         {
-            if (movingQuest != null)
+            if (movingQuest != null || spellMove)
                 DaggerfallUI.AddHUDText(stage <= 1 ? TeleportFailedText : TeleportShortText);
+            if (spellMove && spellAnchor != null && GameManager.Instance.PlayerEntity.AnchorPosition == null)
+            {
+                GameManager.Instance.PlayerEntity.AnchorPosition = spellAnchor;
+                bridge.LogLine("spell move: Doom could not follow, the anchor is kept");
+            }
             ActionTemplate retry = offTravelMap && movingQuest != null && !movingQuest.QuestComplete ? movingAction as ActionTemplate : null;
             Quest quest = movingQuest;
             DfbPlainLoad failedPlace = place;
@@ -318,6 +359,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             place = default(DfbPlainLoad);
             movingQuest = null;
             movingAction = null;
+            spellMove = false;
+            spellAnchor = null;
             bridge.LogLine("quest move: position sync released, " + why);
         }
     }

@@ -129,7 +129,9 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects.MagicEffects
             if (IsSameInterior())
             {
                 // Just need to move player
+                Doomerfall.DoomerfallQuestStandIns.SpellMoving?.Invoke(); // Doomerfall: hold the position sync; null outside a bridge session
                 serializablePlayer.RestorePosition(anchorPosition);
+                Doomerfall.DoomerfallQuestStandIns.SpellMoved?.Invoke(); // Doomerfall: Doom follows; null outside a bridge session
                 GameManager.Instance.PlayerEntity.AnchorPosition = null;
             }
             else
@@ -151,6 +153,7 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects.MagicEffects
                     playerEnterExit.TransitionDungeonExteriorImmediate();
 
                 // Need to load some other part of the world again - player could be anywhere
+                Doomerfall.DoomerfallQuestStandIns.SpellMoving?.Invoke(); // Doomerfall: hold the position sync; null outside a bridge session
                 PlayerEnterExit.OnRespawnerComplete += PlayerEnterExit_OnRespawnerComplete;
                 playerEnterExit.RestorePositionHelper(anchorPosition, false, true);
 
@@ -241,6 +244,7 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects.MagicEffects
             // Restore final position and unwire event
             serializablePlayer.RestorePosition(anchorPosition);
             PlayerEnterExit.OnRespawnerComplete -= PlayerEnterExit_OnRespawnerComplete;
+            Doomerfall.DoomerfallQuestStandIns.SpellMoved?.Invoke(); // Doomerfall: Doom follows; null outside a bridge session
 
             // Set "teleported into dungeon" flag when anchor is inside a dungeon
             GameManager.Instance.PlayerEnterExit.PlayerTeleportedIntoDungeon = anchorPosition.insideDungeon;

@@ -461,8 +461,13 @@ school skills.
 - **Casting:** pick a spell in the spellbook. A spell cast on yourself is cast at once, as in Daggerfall. Press
   **X** (Cast Spell, in Options, Customize Controls, Doomerfall Controls) to cast your last spell again. Each cast
   spends magicka and counts as a use of the spell's school, as in Daggerfall, and plays a flash and a sound.
-- **Only spells cast on yourself work for now.** Touch, target and area spells, and Teleport, are refused with a
-  message and cost nothing.
+- **Only spells cast on yourself work for now.** Touch, target and area spells are refused with a message and cost
+  nothing.
+- **Mark and Recall (Teleport)** work as in Daggerfall. Casting a Teleport spell asks **Set Anchor** or **Teleport**.
+  Set Anchor marks where you stand: in a town, the wilderness, a building or a dungeon. You have one anchor, and a new
+  one replaces it. Teleport takes you back to the anchor from anywhere, and the anchor is used up, as in Daggerfall.
+  The anchor is kept in your saves. If the teleport cannot finish, a message says where it left you (where you
+  were, or outside the anchor's building or dungeon), and the anchor is kept.
 - **What works:** Heal and Fortify attributes, Heal Health, Fatigue and Spell Points, Regenerate, the Cures,
   resistances, Spell Absorption, Dispel Magic, Identify and Create Item work as in Daggerfall. So do:
   - **Levitate:** you fly. Jump goes up, Crouch goes down. You fly at Daggerfall's levitation speed, a little slower
