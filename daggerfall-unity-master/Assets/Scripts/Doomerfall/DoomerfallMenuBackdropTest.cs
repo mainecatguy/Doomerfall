@@ -1,9 +1,10 @@
 // Doomerfall test only (-dfmenubackdroptest <folder>): in a bridge session, once Doom's test has opened the inventory,
-// shows small and full-screen Daggerfall windows over it in turn (merchant Talk/Sell popup, message boxes, pause
-// options, spellbook, automap, travel map), and for each saves Daggerfall Unity's own render with its alpha channel
+// shows small and full-screen Daggerfall windows over it in turn (popups, message boxes, shop and guild windows, rest,
+// makers, save/load, book, maps, court, a Daedra cutscene), and for each saves Daggerfall Unity's own render with its alpha channel
 // (the UI render target Doom is sent) as <folder>/dfu-<name>.png, logging the pixel alpha counts to
 // <folder>/dfu-steps.txt. Doom's test screenshots each window meanwhile, so the backdrop Doom shows can be checked.
-// Starts itself; no hook in game classes. Used by tools/menu_text/menu_text.py --backdrop.
+// Starts itself; no hook in game classes. Used by tools/menu_text/menu_text.py --backdrop. If Doom opened the interior
+// automap instead (tools/menu_text/interior_run.py), it captures only that.
 
 using System;
 using System.Collections;
