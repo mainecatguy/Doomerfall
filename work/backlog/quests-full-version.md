@@ -7,7 +7,7 @@ detailed cards for the proper versions are in `work/queue/quests/proposed/`; reu
 |---|---|---|
 | A fixed close-match monster leader per Daggerfall enemy type (owner wants this) | Whatever leads a pack today | proposed card 1 |
 | Calming that leaves the foe and pack in the world, passive until shot | Pack vanishes, if easy; else not done yet | proposed card 9; owner wanted a deep dive. Lean: whole pack calms |
-| Outdoor monster packs: quest ambushes and outdoor random encounters | Done by `outdoorpacks` 01 (batch 22): planned packs near the player | random outdoor packs are dropped once left behind |
+| Outdoor monster packs: quest ambushes and outdoor random encounters | Done by `outdoorpacks` 01 (batch 22): planned packs near the player | random outdoor packs are dropped once left behind; `exteriorpacks-01` (refinement) brings them back |
 | Player casting for named-spell quests | A hit or Use counts, if easy; else not done yet | needs `magic-casting-and-self-spells` |
 | Foe teams, infighting, spells cast on foes | Ignored | proposed card 9 |
 | Quest items riding moving dungeon pieces | Only reachable | proposed card 5 |
@@ -35,9 +35,9 @@ lists what they left out. Table of every quest command and its status: `work/not
 
 - Outdoor ambushes (`create foe` outdoors): a planned pack near the player since `outdoorpacks` 01 (was one Imp); ignores Daggerfall's chosen
   spot; can be lost on fast travel and is not asked for again (22 quests need such a kill).
-- Item given to an outdoor ambush foe: it goes straight to the player's inventory with "You take X." when the Imp dies
-  (no drop piles outdoors). 10 quests: K0C00Y07, K0C30Y03, Q0C4XY04, R0C11Y19, R0C30Y25, R0C4XY23, R0C60Y24,
-  S0000007, S0000009, S0000012. Each ambush wave carries a clone, so several copies can arrive.
+- Item given to an outdoor ambush foe: since `questsbasic` 05 (batch 23) the first leader drops it once as a pile
+  Doom shows, and later waves carry no copy. 10 quests: K0C00Y07, K0C30Y03, Q0C4XY04, R0C11Y19, R0C30Y25, R0C4XY23,
+  R0C60Y24, S0000007, S0000009, S0000012.
 - `_BRISIEN` was played in parts, not in one game (`work/notes/20261201-195509.md`): New Game start-up, Lady Brisienna
   placed and met by Use (`_S.06_` set), and the letter's town gate. Not seen: the letter text itself, and the trip to the
   real tavern. The cure quests were not played.

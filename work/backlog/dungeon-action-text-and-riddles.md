@@ -1,6 +1,6 @@
 # Dungeon actions: show text and riddles (types 11, 12)
 
-**Waiting on:** owner approval to move to todo. Shares the trigger route described below with the other dungeon action items.
+**In todo (owner approved 2026-12-02):** `mainquest 01`. Kept as reference for that card and for the other dungeon action items, which share its trigger route.
 
 Source: the record survey, `work/notes/20261124-104520-record-types.md` (branch `overnight/records`), and its proposed
 card `work/notes/20261124-104520-record-cards/02.opus.action-messages-and-quest-state.md`.

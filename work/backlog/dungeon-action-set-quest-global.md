@@ -1,6 +1,6 @@
 # Dungeon actions: set quest global (type 31)
 
-**Waiting on:** owner approval to move to todo. Uses the shared trigger route (see `dungeon-action-text-and-riddles.md`). Related: *Support main quest dungeon quest steps*.
+**In todo (owner approved 2026-12-02):** `mainquest 01`. Kept as reference for that card.
 
 Source: the record survey, `work/notes/20261124-104520-record-types.md` (branch `overnight/records`).
 

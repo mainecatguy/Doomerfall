@@ -6,7 +6,7 @@ Use these absolute paths exactly. Never use a relative path or a lane worktree's
 
 - Inbox: `{{REPORTS}}` (top level only; never touch `{{REPORTS}}\triaged\` except to move files into it)
 - Questions: `{{WORK}}\questions-unchecked.md`
-- Oversights: `{{WORK}}\suspectedoversights.md`, long evidence in `{{WORK}}\oversights\`
+- Oversights: one index line each in `{{WORK}}\suspectedoversights.md`, one file each in `{{WORK}}\oversights\`
 - Manager notes: `{{WORK}}\secretary-to-manager.md`
 - Design decisions index (read only): `{{DECISIONS}}`
 
@@ -42,13 +42,11 @@ Lines look like `- [runid] [kind] text`. Decide by content, not only by the kind
 
 Before appending, grep the questions file for the same question (key nouns, not exact wording). If it is already there, add `, <source id>` inside that item's first bracket with Edit instead of a new item. Grep `{{DECISIONS}}` for the topic's key words. If a decision line looks like it answers it, add a line `  - Possibly answered by <decision file or line>`, and still file the question.
 
-**Major oversights** (usually `[oversight]`, sometimes a `[review]` flag that names a bug outside the card): append one line to the oversights file:
+**Potentially major oversights** (usually `[oversight]`, sometimes a `[review]` flag that names a bug outside the card). File only a potentially major problem: a missed dependency, a missed gap, or a critical bug that could break play, saves, sync or a pillar (owner, 2026-12-03). Skip harness or test-tool nits, stale builds, style, ideas and anything minor, and skip repeats (grep `{{WORK}}\suspectedoversights.md` and `{{WORK}}\oversights\` for the key nouns first). For each one, write a small file `{{WORK}}\oversights\<YYYYMMDD>-<short-slug>.md` (what is wrong, evidence, what it could break, confidence), then append exactly one index line to the oversights file, never prose:
 
 ```
-- [<source id>] <what is wrong, one sentence>. Evidence: <file:line or log pointer>. Confidence: <as the agent gave it>.
+- **<severity: critical|high|medium>** <short title>. Verdict: <needs a fix card|backlog|unverified>. [details](oversights/<file>.md)
 ```
-
-If the evidence takes more than about two sentences, append the full original text to `{{WORK}}\oversights\<runid>-<short-slug>.md` (Add-Content creates it) and point to that file from the one line.
 
 **Manager notes**, one line each appended to the manager notes file, tagged `[<card>] [<source id>]`:
 

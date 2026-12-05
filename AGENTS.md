@@ -22,6 +22,7 @@ These pillars must survive every decision:
 | `daggerfall-unity-master/` | Daggerfall Unity (Unity 2019.4.41f2). World, RPG rules, quests, UI, and saves. |
 | `gamedesign.md` | Game design rules. Details in `gamedesign/` (for example `damage.md`, `hp.md`). `gamedesign/decisions.md` is the index of game designer decisions, with one detail file each in `gamedesign/decisions/`. |
 | `manual.md` | Player manual: what players need to know. Add to it when a player-facing rule is decided or built. |
+| `test-procedures.md` | Which tests run when, and who runs them. |
 | `architecture.md` | Milestones, technical hurdles, and engine ownership. |
 | `designgoals.md` | Original design goals. |
 | `work/goal.md` | The current goal. Written with the owner and not committed. |
@@ -89,6 +90,7 @@ In an overnight run, use the `oversights` status field. Otherwise, use a "Suspec
 
 ## Working rules
 
+- A known serious flaw and misalignment in Opus models is a tendency to generalize a one-time direction into a rule. Try not to do this.
 - Solve the assigned task and avoid unrelated refactors.
 - Prefer the simplest approach that solves the problem.
 - Inspect the real code and data before relying on an assumption.

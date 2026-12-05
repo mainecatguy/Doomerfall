@@ -67,9 +67,7 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 - [Advanced climbing](backlog/advanced-climbing.md): Daggerfall Unity's advanced climbing in Doom (owner, 2026-11-26).
 - [Climbing, levitation, and steep surfaces](backlog/climbing-levitation-and-steep-surfaces.md): Match DF slope limits, climbing, and levitation.
 - [Exhaustion rework](backlog/exhaustion-rework.md): Slow and collapse instead of passing out or dying.
-- [Dungeon actions: text and riddles](backlog/dungeon-action-text-and-riddles.md): Types 11 and 12 only log today. Defines the shared trigger route.
 - [Dungeon actions: dialogue](backlog/dungeon-action-dialogue.md): Type 29 on 79 NPC flats only logs today.
-- [Dungeon actions: set quest global](backlog/dungeon-action-set-quest-global.md): Type 31, two main quest steps, only logs today.
 - [Dungeon actions: door info text](backlog/dungeon-action-door-text.md): Type 99 on 120 castle doors. Needs an owner answer on angering guards.
 - [Dungeon actions: traps](backlog/dungeon-action-traps.md): Types 21-27 hurt and poison only log today.
 - [Dungeon actions: cast spell](backlog/dungeon-action-cast-spell.md): Type 9 only logs today.
@@ -118,12 +116,11 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 
 ## Magic
 
-- [Casting and self spells](backlog/magic-casting-and-self-spells.md): Cast key, Daggerfall-run self effects, Doom mirrors flight, invisibility, light, and so on. First slice.
-- [Effects on enemies](backlog/magic-effects-on-enemies.md): Generic Pacify and Charm, Paralyze, Soul Trap, Ranged Attack Suppression, Detect.
+- [Soul Bound guns: forced enchantments (very low priority)](backlog/soulbound-gun-forced-enchantments.md): Some souls force Potent Vs or Low Damage Vs onto a gun, where they do nothing; propose same-quality replacements. Needs the owner's yes.
 - [Open and Lock](backlog/magic-open-and-lock.md): After the lockpicking work is finished; check first.
-- [Mark and Recall](backlog/magic-mark-and-recall.md): Recall plus a new Mark with up to 12 places.
+- [Mark and Recall](backlog/magic-mark-and-recall.md): Daggerfall's own Mark and Recall for initial release (card in refinement: `work/refinement/magic-02-mark-and-recall.md`); 12 places are a future idea (owner, 2026-12-04).
 - [Fractional magicka](backlog/fractional-magicka.md): Costs under one point for big packs; fraction carry for now.
-- [Damage magic rework](backlog/damage-magic-rework.md): Stock damage spells cannot compete with DRLA guns; needs owner design.
+- [Damage magic rework](backlog/damage-magic-rework.md): designed (Schism and Walpurgis spells, formula decided); not a high priority. Mapping proposal card: `work/refinement/magic-04-damage-spells-proposal.md` (owner, 2026-12-04).
 - [Enemy-class enchantments](backlog/magic-enemy-class-enchantments.md): Potent Vs, Low Damage Vs, Health Leech, Vampiric, Ring of Namira; waits on enemy tagging.
 - [Strike artifacts](backlog/magic-strike-artifacts.md): Mace of Molag Bal, Mehrunes' Razor, Wabbajack; waits on Cast When Strikes.
 - [Lycanthropy and vampirism](backlog/lycanthropy-and-vampirism.md): Whole conditions and beast forms; needs owner design.
@@ -164,6 +161,9 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 
 ## After initial release
 
+- [Magic effects on enemies](backlog/magic-effects-on-enemies.md): Pacify and Charm, Paralyze, Soul Trap, Ranged Attack Suppression, Detect; not an initial release target (owner, 2026-12-04).
+- [Artifacts that spawn friendly monsters](backlog/friendly-monster-artifacts.md): Sanguine Rose and Skull of Corruption; no friendly monster system exists. Not soon (owner, 2026-12-04).
+
 - [Revisit damage and resistances](backlog/revisit-damage-and-resistances.md): Rework how DRLA, Schism and DF damage rules combine; map damage types (Schism freeze, lightning) to DF elements; generic freezing.
 - [Greater NPC bot variety](backlog/greater-npc-bot-variety.md): Add bot types for guards and classes.
 - [Status effects on mooks](backlog/status-effects-on-mooks.md): Extend DF status effects to Doom mooks.
@@ -187,4 +187,11 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 - [Remove the Agitating Revenant from spawns](backlog/remove-agitating-revenant.md): medium priority, Sonnet (owner, 2026-11-28).
 - [Bug: sleeping enemies](backlog/sleeping-enemies-bug.md): medium priority; save backed up (owner, 2026-11-28).
 - [Every door leaves the dungeon or building](backlog/every-door-exits.md): medium priority; Sonnet investigates and fixes, Opus reviews the code (owner, 2026-11-28).
-- [Shotguns 25 reload bonus](backlog/shotgun-25-reload-bonus.md): replace the 25 perk's reload bonus with another bonus; owner picks it.
+- [Exact collision: player and monster effects](backlog/exact-collision-gameplay-effects.md): slopes and limits once collision matches the models; separate from the converter. (owner, 2026-12-02)
+- [Support all Walpurgis and Schism weapons](backlog/walpurgis-schism-weapons.md): every weapon from both mods, later; Schism wins where graphics are shared.
+- [Aeons of Death support](backlog/aeons-of-death-support.md): add Aeons of Death support; scope (weapons, monsters or both) open. (owner, 2026-12-04)
+- [Spell Resistance and Absorption vs monster attacks](backlog/magic-vs-monster-attacks.md): not for now; double-counting and magicka restore concerns.
+- [Schism and Walpurgis monsters in armies](backlog/schism-walpurgis-monsters.md): later; armies keep today's monsters for now.
+- [Remove all sources of Doom armor](backlog/remove-doom-armor.md): Doom armor is non-functional; remove pickups, drops, stock and kit.
+- [Town cache version key](backlog/town-cache-version-key.md): pre-release; rebuild cached places when the converter changes.
+- [Sinking-floor traps recheck](backlog/sinking-floor-traps.md): check with the exact-shape converter.

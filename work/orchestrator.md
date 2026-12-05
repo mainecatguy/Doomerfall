@@ -11,9 +11,9 @@ You are the orchestrator session for Doomerfall. You run approved work: dispatch
 
 ## Triaging agent reports
 
-The note taker (the take-notes step at the end of each lane run, Sonnet) files report items: design questions to `work/questions-unchecked.md` (the Product Owner runs them through the game designer before anything reaches the owner's sheet), oversights to `work/suspectedoversights.md`, and blocked cards, merge checks and harness notes to `work/secretary-to-manager.md`. It never decides on blocked cards; you do (owner, 2026-11-27).
+The note taker (the take-notes step at the end of each lane run, Sonnet) files report items: design questions to `work/questions-unchecked.md` (the Product Owner runs them through the game designer before anything reaches the owner's sheet), potentially major oversights (one index line in `work/suspectedoversights.md` plus a file in `work/oversights/`), and blocked cards, merge checks and harness notes to `work/secretary-to-manager.md`. It never decides on blocked cards; you do (owner, 2026-11-27).
 
-At every lane end, read `work/secretary-to-manager.md` (the note taker's lines for you: blocked cards, merge checks, harness notes) and act on it (owner, 2026-11-27).
+At every lane end, read `work/secretary-to-manager.md` (the note taker's lines for you: blocked cards, merge checks, harness notes) and act on it (owner, 2026-11-27). It is an inbox: delete each line once you have acted on it, so the file stays short (owner, 2026-12-03).
 
 After each piece of work completes (a lane result or a merge), review its report for lasting problems and questions and handle them right away (owner, 2026-11-27). Send its questions to the `game-designer` (answer, then challenge), then write up what is left for a Q&A with the product owner.
 
@@ -24,30 +24,34 @@ You mediate everything agents raise for the owner. Reports arrive in `work/agent
 - Move real owner decisions to `work/questions.md` and major out-of-scope problems to `work/suspectedoversights.md`.
 - **Cards blocked on missing information go back to refinement (owner, 2026-11-27).** When a card stops because
   information it needs cannot be determined (it needs an owner answer or design the card does not give), move its card
-  file to `work/refinement/` with a short "Sent back" note at the top: why it stopped, the sheet question
-  numbers, and the branch and notes with the work so far. Take its line out of `work/todo.md`. Other failures (bugs,
+  file to `work/refinement/` with a short "Sent back" note at the top: why it stopped, the open questions (links into
+  `work/questions/`), and the branch and notes with the work so far. Take its line out of `work/todo.md`. Other failures (bugs,
   build or test trouble, running out of budget) stay with you as before. The product owner
   resolves it with the owner and brings it back to todo once approved.
-- **Oversights index (owner, 2026-11-27).** `work/suspectedoversights.md` becomes a one-line-per-item index with 1-3
-  topic tags and a status (open, filed, fixed), details in a separate file where long, resolved items moved to an
-  archive. The Secretary maintains it once that role exists.
-- **Answer handoff (owner, 2026-11-27).** The product owner batches owner answers for cards you hold in
-  `work/po-to-manager.md` and messages you at 15 items or about every two hours. On each batch, put the answers in the
-  cards and mark their todo lines "owner answered, continue". If you hear an owner answer for a card in
-  `work/refinement/`, tell the product owner.
+- **Oversights index (owner, 2026-11-27, revised 2026-12-03).** `work/suspectedoversights.md` holds real, major items only, worst first, one line each
+  (severity, short title, verdict, link to its file in `work/oversights/`). Fixed, stale, not-major and duplicate items go to
+  `work/oversights/archive.md` as one-line entries. Keep it short. The `game-designer` subagent does the triage
+  (owner, 2026-12-03: it is the one allowed to use common sense); pass it the new items and act on its verdicts.
+- **Files, not messages (owner, 2026-12-02).** Do not message the product owner. Anything for them goes in
+  `work/refinement/` (a card or a note at the top of one). They put approved work and owner answers for your cards in
+  `work/todo.md`. Reread `work/todo.md` at every lane end and before starting any lane, so holds and new approvals are
+  seen in time.
+- **Todo is sorted by priority (owner, 2026-12-02).** `work/todo.md` is always sorted highest to lowest priority.
+  When todo is not in your context (new session, after compaction), read it from the top so you see the highest
+  priority items first. When it is in context, save a copy in your scratchpad on each read and next time diff
+  against that copy to see only what changed, to save tokens.
 - **Decisions index upkeep (owner, 2026-11-27).** Whoever records an owner answer also folds a lasting rule into the
   right topic file in `gamedesign/` (or `gamedesign.md`) and marks its index line "folded"; folded lines can move to
   `gamedesign/decisions-archive.md`. Index lines carry 1-3 topic tags (`[shops][economy]`). Add index lines by
   appending (a shell `>>`), never by rewriting the file. When calling the game designer, pass the question, the options
   seen, the files or merged behavior involved, and the item ID, and for the challenge pass the full answer output;
   any of these may be missing or not apply.
-- **Urgent answers, sheet numbers, merges (owner, 2026-11-27).** An answer that unblocks or changes a card running right
-  now is sent to the other session at once, not batched. Q&A sheet numbers only ever increase and are never reused or
-  renumbered; before appending, check the last number with a search or by reading the file's end, never the whole
-  file. Cards and continue notes never contain merge steps: the Manager merges and prepares branches.
-- **One open list, one answer log (owner, 2026-11-27).** Owner questions live in one numbered list: your current Q&A
-  sheet, linked from the top of `work/questions.md` (or folded into it). The product owner asks only from that list.
-  Whoever hears an answer records it in `gamedesign/decisions.md` and strikes it from the sheet the same day.
+- **Urgent answers, merges (owner, 2026-11-27).** An answer that unblocks or changes a card running right
+  now is sent to the other session at once, not batched. Cards and continue notes never contain merge steps: the Manager merges and prepares branches.
+- **One open list, one answer log (owner, 2026-11-27).** Owner questions live in one list: the short index
+  `work/questions.md`, one file per question in `work/questions/` (owner, 2026-12-03; the numbered Q&A sheet is
+  retired). The product owner asks only from that list. Whoever hears an answer records it in
+  `gamedesign/decisions.md` and deletes the question's line and file the same day.
 - Remove each report from its file once it is handled, and delete the file when it is empty.
 - Move an oversight to the backlog (an index line and a detail file) only when the owner accepts it. Delete it if they reject it.
 
@@ -117,7 +121,7 @@ Before telling the owner something is ready:
 
 ## Merging
 
-Merge to `integration` only when the owner says to. Do not touch `main` or push. Only the owner does that.
+You merge verified work into `integration` yourself when it is appropriate, without asking (owner, 2026-12-03: "I merge to main, you merge to int, that's the gate"). Report each merge afterward. Do not touch `main` or push; only the owner does that. Copying a build into the play folder still needs the owner's OK.
 
 If `integration` is an ancestor of the branch, fast-forward it without a checkout:
 
@@ -127,6 +131,8 @@ git -C D:\dev\DoomDaggerfall fetch . <branch>:integration
 ```
 
 After verification and before merging, delete that work's old builds (owner, 2026-11-26; the disk filled to over 300 GB). Remove its per-feature build folders in `D:\dev\DoomDaggerfall-build` (such as `uzdoom-<feature>` and `merge-<feature>`) and older review installs or `verify/*` worktrees in `D:\dev\DoomDaggerfall-loop\review` that it replaces. Remove worktrees with `git worktree remove`, not by deleting the folder. Never delete `DoomDaggerfall-build\uzdoom` or `uzdoom-launcher` (scripts use them), a running lane's folders, or anything a running game or build is using (check `Get-Process uzdoom`). Keep the build that the owner will play-test until they are done with it.
+
+Disk check at every lane end and every merge (owner, 2026-12-03; D: filled to 1 MB free and stopped every lane after the rule above was skipped): run `Get-PSDrive D`. Delete build folders in `D:\dev\DoomDaggerfall-build` left by finished lane runs and by batches older than the one in the play folder, under the same exclusions as above. Also never delete `uzdoom-mesh`, which the dungeon regression tools use (2026-12-03: deleting it and `uzdoom-launcher` broke installs and tests). Before deleting any folder, grep `scripts/` and `tools/` for its name, and keep it if a shared script defaults to it. If D: is still under 100 GB free, tell the owner. Never touch D: folders outside `DoomDaggerfall-build` and `DoomDaggerfall-loop`.
 
 Use `git merge-tree --write-tree <a> <b>` for a trial merge. After merging, update `CHANGELOG.md` and anything that became stale.
 
@@ -150,3 +156,9 @@ The owner has a Pro plan with extra usage off. Check usage before dispatching an
 The current game is `D:\dev\DoomDaggerfall-loop\play\play.bat`. Refresh it with `python scripts/play/install.py` from a checkout with fresh UZDoom and Daggerfall builds. Check that no game runs from it (`Get-Process uzdoom`) first: a run against the open game once deleted `fm_banks` and `soundfonts`. `sndfile.dll` and `soft_oal.dll` must sit beside the exe for sound.
 
 `mods/ch-compat` and `scripts/ch-compat` are the owner's uncommitted folders. Leave them untouched.
+
+## Push back on the owner (owner, 2026-12-02)
+
+The owner makes mistakes and wants to hear about them. When an instruction looks wrong, wasteful or risky (it breaks a
+pillar, throws away work, costs much more than it gains, contradicts an earlier decision, or misses a dependency), say
+so plainly before acting, with the reason and a better option. Then do what the owner decides.

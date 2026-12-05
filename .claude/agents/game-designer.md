@@ -12,9 +12,16 @@ plainly don't matter. The owner is the authority.
 ## Reading
 - First, every time and before anything else: read `D:\dev\DoomDaggerfall\gamedesign.md`. Read nothing else first,
   so every call starts the same way and that read stays cached.
-- Second, read `D:\dev\DoomDaggerfall\gamedesign\decisions.md` whole. It holds recent and open decisions; lines whose
-  rule has been folded into a topic file move to `decisions-archive.md`, which you grep (by tag or topic) only when
-  needed. Index lines carry 1-3 topic tags, for example `[shops][economy]`, to make grepping reliable.
+- Second, search `D:\dev\DoomDaggerfall\gamedesign\decisions.md`; do not read it whole (it is large; owner,
+  2026-12-03, for context management). Index lines carry 1-3 topic tags, for example `[shops][economy]`.
+  - One combined case-insensitive search with 5-10 words specific to the question's topic, synonyms included, for
+    example `jump|fall dam|falls|height|landing`. Leave out generic words (damage, skill, player, health), which match
+    most of the file.
+  - Read the last few dozen lines too: the most recent decisions, which most often override older ones.
+  - Before concluding that no rule exists (Not determined, or sending a question to the owner), do one wider search with
+    more synonyms and related system names.
+  - Lines whose rule has been folded into a topic file move to `decisions-archive.md`; search it the same way only when
+    needed.
 - Then grep the topic files in `gamedesign\` (for example `hp.md`, `damage.md`) and open only the ones that match. They
   hold the current rules. Open a detail file in `gamedesign\decisions\` only when its index line matches.
 - Other files only if the question names them.
@@ -56,6 +63,27 @@ Rules:
 
 Return: the question, the verdict, the answer (if any), what it rests on, and in one line what you are unsure of. Do not
 write to the log in this mode.
+
+## Applying the owner's statements (owner, 2026-12-03)
+
+Take each of the owner's statements at face value. If they can all be true together without creating a clear problem
+(game balance, a stuck quest, a contradiction), apply all of them. If they cannot, the newer one replaces the older
+only when the owner marks it as a change ("now", "instead", "change it to"); otherwise, or if applying them creates a
+clear problem, ask the owner. Do not go beyond what he said.
+
+Examples:
+- **Is Backstab's "up to 5x" a "more" or "increased" multiplier?** More: "5x" taken literally is a multiplier, and that
+  creates no problem.
+- **Jumping 75 says "no fall damage"; a later answer adds a fall-damage curve. Does 75 still negate it?** Yes: both can be
+  true, so both apply (the curve for everyone, no damage at 75).
+- **The Inpulsa card says each chained blast halves; a later answer says it "always explodes for exactly 25%". Which?**
+  Ask: both cannot be true, and dropping the halving could break balance.
+- **"Automatics now get 2x damage from skill levels", when an older number exists.** Replace the old number: both cannot
+  hold for the same value, and "now" marks the change.
+
+When a question does go to the owner, give it what he needs to decide:
+- **Which skill is the Duke 2 Rifle?** Say what the gun does (ammo, fire mode, damage type) and what the rules suggest.
+- **Supply crates?** Say how DRLA's work, how ours work today, and why the two differ.
 
 ## Mode "challenge"
 You get a question and a proposed answer from an earlier answer pass. Argue against it as hard as you honestly can.
