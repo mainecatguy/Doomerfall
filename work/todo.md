@@ -21,17 +21,17 @@ to `work/refinement/` with a "Sent back" note.
 - Play runs integration 38505dad (batch 39, copied 2026-12-06 06:33 with the owner's OK). Integration is 01777331; everything after 38505dad is test tools and docs only, so play is current.
 - Keep 4 lanes going (owner, 2026-12-01).
 - No high or critical card can start (2026-12-06): questsfull 02 was blocked on an owner question, answered 2026-12-06 (leaders in houses: smaller monsters, see the card); crowd spells through walls (high, owner: "Doom rules") is with the PO in `work/refinement/magic-06b-crowd-spell-followups.md`.
-- Priority not set by the owner yet: `bugfix` b7 look reach +30% (`work/queue/bugfix/b7.sonnet.look-reach-30-percent.md`) and `materials` 01 world-placed guns get a material (`work/queue/materials/01.opus.weapon-material-tints.md`; tint part removed, runs after `materialtint` 02).
 - Open owner questions from merged work: Doomguy borrows the Warrior's attributes, biography and broadsword; picking a self spell casts it at once.
 
 ## Ready, highest priority first
-00b5. `oversightfix` 06 (`work/queue/oversightfix/held/06.sonnet.overnight-commits-only-work.md`), approved by the owner, 2026-12-10, **critical priority**: the script part is merged (2026-12-12). Left: rewrite local branch `agent/questrewards-20261204-233432` so it no longer holds commit 13c715ee's build log. The Manager does this; asked the owner for a go-ahead first.
 0d. `testsaves` 01 (`work/queue/testsaves/held/01.opus.gun-test.md`), approved by the owner, 2026-12-09, **high priority**: both generators are merged (2026-12-12). Left, once the play folder has a current build: run `python tools/test_saves/gun_test.py` (about 45 minutes) and `python tools/test_saves/magic_test.py` so the saves land in the play save folder.
 0j. `townspeople` 04 (`work/queue/townspeople/04.opus.hangouts-by-size.md`), approved by the owner, 2026-12-10, **high priority**, running: the owner answered the open question (2026-12-12), so workers may be based at houses.
 0f. `heat` 02 (`work/queue/heat/02.opus.per-gun-heat-test-batch.md`, **high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`.
 
 ##Medium 
-15j. `bugfix` b9 (`work/queue/bugfix/b9.opus.drla-assembly-keeps-material.md`), approved by the owner, 2026-12-06, **medium priority**: DRLA assemblies keep the source weapon's material.
+15j. `bugfix` b9 (`work/queue/bugfixb/b9.opus.drla-assembly-keeps-material.md`), approved by the owner, 2026-12-06, **medium priority**, running (owner, 2026-12-12: can be done now): DRLA assemblies keep the source weapon's material.
+15k. `materials` 01 (`work/queue/materials/01.opus.weapon-material-tints.md`), approved by the owner, 2026-12-06, **medium priority**, running (owner, 2026-12-12: can be done now): guns lying in dungeons get a material.
+15l. `bugfix` b7 (`work/queue/bugfixb/c1.opus.look-reach-30-percent.md`), approved by the owner, 2026-12-06, **medium priority** (owner, 2026-12-12), runs after b9: look labels reach 30% farther.
 
 
 
