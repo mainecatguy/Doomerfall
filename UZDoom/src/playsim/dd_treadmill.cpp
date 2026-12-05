@@ -1998,7 +1998,7 @@ namespace
 	int dungeonRequest = -1;
 	bool dungeonRequestHasStart = false;
 	double dungeonRequestStart[4];
-	struct BuildingRequest { bool pending = false, giveUp = false; double x = 0, y = 0, tolerance = 0, start[4] = {}; } buildingRequest;	// [Doomerfall]
+	struct BuildingRequest { bool pending = false, giveUp = false, hasStart = false; double x = 0, y = 0, tolerance = 0, start[4] = {}; } buildingRequest;	// [Doomerfall]
 
 	void BeginTravel(FLevelLocals *Level, AActor *pmo)
 	{
@@ -3306,7 +3306,7 @@ void DDTreadmill_Tick(FLevelLocals *Level)
 			// the conversion limit. A plain load keeps its old wait.
 			const bool giveUp = buildingRequest.giveUp;
 			const bool failed = giveUp && runtimeTowns && (DDTownCache::Status(DoorGroup(*best)) == DDTownCache::State::Failed || DD_QuestMoveTestConvertFailed(DoorGroup(*best)));
-			if (!failed && EnterDoor(Level, pmo, *best, buildingRequest.start)) return;
+			if (!failed && EnterDoor(Level, pmo, *best, buildingRequest.hasStart ? buildingRequest.start : nullptr)) return;
 			if (failed || (giveUp && DDTownCache::Status(DoorGroup(*best)) == DDTownCache::State::Ready))
 				DD_DebugPrintf("DDPLAINLOAD building %d cannot be entered (conversion %s), giving up\n", best->target, failed ? "failed" : "ready");
 			else
@@ -3429,7 +3429,8 @@ void DDTreadmill_RequestBuilding(double doorX, double doorY, double tolerance, c
 	buildingRequest.x = doorX;
 	buildingRequest.y = doorY;
 	buildingRequest.tolerance = tolerance;
-	memcpy(buildingRequest.start, start, sizeof(buildingRequest.start));
+	buildingRequest.hasStart = start != nullptr;	// None: the door's own landing inside, as a Use on it.
+	if (start) memcpy(buildingRequest.start, start, sizeof(buildingRequest.start));
 }
 
 bool DDTreadmill_RequestPending() { return travel.pending || dungeonRequest >= 0 || buildingRequest.pending; }	// [Doomerfall]

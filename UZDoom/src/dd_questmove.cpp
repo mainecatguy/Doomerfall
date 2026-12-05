@@ -151,15 +151,12 @@ void DD_QuestMovePump(int64_t now)
 			Log("quest move: at the entrance in %s, going inside dungeon %d", primaryLevel->MapName.GetChars(), move.dungeon_map_id);
 			DDTreadmill_RequestDungeon(move.dungeon_map_id, haveStart ? start : nullptr);
 		}
-		else if (haveStart)
-		{
-			Log("quest move: in %s, going into the building whose door is at %.1f,%.1f", primaryLevel->MapName.GetChars(), move.world_x, move.world_z);
-			DDTreadmill_RequestBuilding(move.world_x, move.world_z, 256, start, true);
-		}
 		else
 		{
-			End(false, "no start point inside the building, staying outside its door", now);
-			return;
+			// No start point: in through the door as a Use on it would go (towndoor's landing and fade).
+			Log("quest move: in %s, going into the building whose door is at %.1f,%.1f, %s", primaryLevel->MapName.GetChars(), move.world_x, move.world_z,
+				haveStart ? "to Daggerfall's spot" : "no start point, to the door's landing");
+			DDTreadmill_RequestBuilding(move.world_x, move.world_z, 256, haveStart ? start : nullptr, true);
 		}
 		state = QmDoor;
 		quietSince = 0;

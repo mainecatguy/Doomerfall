@@ -207,13 +207,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 sendIn = -1;
                 string where;
-                place = DoomerfallPlainLoad.Place(out where);
-                offTravelMap = OffTravelMap(place.worldX, place.worldZ);
-                var e = new DfbEvent { kind = Dfb.KIND_QUEST_MOVE, tic = (uint)Time.frameCount, plainLoad = place };
-                bridge.Send(ref e);
-                bridge.LogLine(string.Format("quest move: {0} put the player in {1}, world {2},{3} yaw {4:F0}, space start {5:F1},{6:F1},{7:F1} yaw {8:F0}{9}; Doom follows",
-                    movingQuest != null ? movingQuest.QuestName : "a quest", where, place.worldX, place.worldZ, place.yawDegrees, place.startX, place.startY, place.startZ, place.startYaw,
-                    offTravelMap ? ", off the travel map" : ""));
+                DfbPlainLoad now = DoomerfallPlainLoad.Place(out where);
+                Follow(now, where);
                 return;
             }
             DfbUzState peer;
@@ -230,6 +225,21 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 bool atLocation = peer.mapPixelX == pixel.X && peer.mapPixelY == pixel.Y;
                 Failed(atLocation ? 2u : 1u, "error: Doom did not reach the quest's place in " + HoldSeconds + " s, following Doom again");
             }
+        }
+
+        // Sends Doom the place a quest moved the player to and holds the position sync until Doom reports it.
+        internal void Follow(DfbPlainLoad target, string where)
+        {
+            sync.QuestMoveHold = true;
+            holdUntil = Time.unscaledTime + HoldSeconds;
+            sendIn = -1;
+            place = target;
+            offTravelMap = OffTravelMap(place.worldX, place.worldZ);
+            var e = new DfbEvent { kind = Dfb.KIND_QUEST_MOVE, tic = (uint)Time.frameCount, plainLoad = place };
+            bridge.Send(ref e);
+            bridge.LogLine(string.Format("quest move: {0} put the player in {1}, world {2},{3} yaw {4:F0}, space start {5:F1},{6:F1},{7:F1} yaw {8:F0}{9}; Doom follows",
+                movingQuest != null ? movingQuest.QuestName : "a quest", where, place.worldX, place.worldZ, place.yawDegrees, place.startX, place.startY, place.startZ, place.startYaw,
+                offTravelMap ? ", off the travel map" : ""));
         }
 
         // Doom finished following the move. Ends the hold at once; a failure tells the player, and the sync follows Doom
