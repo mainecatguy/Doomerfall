@@ -1,11 +1,13 @@
 // Doomerfall test only (-dfdoomguytest <file>, with -dfsynctest): checks the Doomguy preset class (DoomerfallClassCards,
 // CreateCharClassSelect) in a paired run and writes "ok"/"FAIL" lines to <file>, ending with "RESULT PASS" or
 // "RESULT FAIL (n)". Checks: the class list offers Doomguy after the 18 and before Custom in guns mode, and not with
-// guns mode off; picking it gives the Doomguy class with the Warrior's index; the class has the owner's skills at the
-// right tiers, 25 hit points per level, the lowest spell point multiplier, the advancement multiplier the class maker
-// computes for those, and no advantages or disadvantages; a new Doomguy's character sheet lists those skills and has the
-// matching Endurance bonus, max HP and max spell points (a screenshot of the sheet goes next to <file>); the starting
-// gun follows the starting gun rules; the 18 classic classes still get their cards; and a save and load keep the class.
+// guns mode off; picking it gives the Doomguy class with the Warrior's index, and the description popup shows its values
+// and disadvantages; the class has the owner's skills at the right tiers, 19 hit points per level, the lowest spell point
+// multiplier, the hand-set advancement multiplier 0.77, Forbidden material: Elven and Mithril, and no other advantages or
+// disadvantages; a new Doomguy's character sheet lists those skills and disadvantages and has the matching Endurance
+// bonus, max HP and max spell points; the starting gun follows the starting gun rules; the 18 classic classes still get
+// their cards; and a save and load keep the class, its numbers and the uses needed to advance a skill. Screenshots of the
+// popup, the sheet and the sheet's class advantages go next to <file>.
 // Saves go to the portable install's private folder. Starts itself from the flag.
 
 using System;
@@ -33,13 +35,21 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         static readonly S[] Minor = { S.Rifles, S.Running, S.Jumping, S.Climbing, S.Swimming, S.HandToHand };
         static readonly S[] StartingGunSkills = { S.Pistols, S.Rifles, S.Automatics, S.Shotguns, S.Explosives, S.Melee };
 
-        // 25 hit points per level and nothing else: 17 difficulty points, 0.3 + 2.7 x 29 / 52.
-        const int HpPerLevel = 25;
-        const float Advancement = 1.805769f;
+        // The owner's numbers (2026-12-04): the advancement multiplier is set by hand, not computed.
+        const int HpPerLevel = 19;
+        const int EnduranceBonus = 11;
+        const float Advancement = 0.77f;
+        const DFCareer.MaterialFlags Forbidden = DFCareer.MaterialFlags.Elven | DFCareer.MaterialFlags.Mithril;
+        static readonly string[] DescriptionRows =
+        {
+            "Endurance bonus: +11", "Advancement rate: 0.77", "Magicka: 0.5 x Intelligence",
+            "Forbidden material: Elven", "Forbidden material: Mithril",
+        };
 
         string path;
         int failures;
         bool loaded;
+        int usesBeforeSave;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void StartIfRequested()
@@ -82,6 +92,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 yield return null;
             }
             yield return new WaitForSecondsRealtime(3f);
+            yield return Description();
             Exception error = null;
             try
             {
@@ -118,6 +129,29 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return new ClassFile(cfg).Career;
         }
 
+        // The confirmation popup a player reads when picking Doomguy.
+        IEnumerator Description()
+        {
+            var window = SetUpClassSelect();
+            typeof(CreateCharClassSelect).GetMethod("DaggerfallClassSelectWindow_OnItemPicked", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(window, new object[] { 18, "Doomguy" });
+            string[] rows = DoomerfallClassCards.DoomguyDescription;
+            foreach (string want in DescriptionRows)
+                Check(Array.IndexOf(rows, want) >= 0, "class description has the line: " + want);
+            Check(DaggerfallUI.UIManager.TopWindow is DaggerfallMessageBox, "picking Doomguy shows the description popup");
+            yield return Screenshot("-class");
+            if (DaggerfallUI.UIManager.TopWindow is DaggerfallMessageBox)
+                DaggerfallUI.UIManager.PopWindow();
+            GameManager.Instance.PauseGame(false);
+        }
+
+        IEnumerator Screenshot(string suffix)
+        {
+            yield return new WaitForSecondsRealtime(2f);
+            ScreenCapture.CaptureScreenshot(Path.ChangeExtension(path, null) + suffix + ".png");
+            yield return new WaitForSecondsRealtime(2f);
+        }
+
         void ClassList()
         {
             var window = SetUpClassSelect();
@@ -151,7 +185,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Write(string.Format("warrior for comparison: hit points per level {0}, advancement {1}, spell points x{2}",
                 warrior.HitPointsPerLevel, warrior.AdvancementMultiplier, warrior.SpellPointMultiplierValue));
             CheckNumbers(d, "Doomguy class");
-            ClassMaker(d);
+            ClassMaker();
             bool none = d.Paralysis == DFCareer.Tolerance.Normal && d.Magic == DFCareer.Tolerance.Normal && d.Poison == DFCareer.Tolerance.Normal
                 && d.Fire == DFCareer.Tolerance.Normal && d.Frost == DFCareer.Tolerance.Normal && d.Shock == DFCareer.Tolerance.Normal
                 && d.Disease == DFCareer.Tolerance.Normal && d.ShortBlades == DFCareer.Proficiency.Normal && d.LongBlades == DFCareer.Proficiency.Normal
@@ -159,12 +193,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 && d.MissileWeapons == DFCareer.Proficiency.Normal && d.UndeadAttackModifier == DFCareer.AttackModifier.Normal
                 && d.DaedraAttackModifier == DFCareer.AttackModifier.Normal && d.HumanoidAttackModifier == DFCareer.AttackModifier.Normal
                 && d.AnimalsAttackModifier == DFCareer.AttackModifier.Normal && d.DarknessPoweredMagery == DFCareer.DarknessMageryFlags.Normal
-                && d.LightPoweredMagery == DFCareer.LightMageryFlags.Normal && d.ForbiddenMaterials == 0 && d.ForbiddenShields == 0
+                && d.LightPoweredMagery == DFCareer.LightMageryFlags.Normal && d.ForbiddenMaterials == Forbidden && d.ForbiddenShields == 0
                 && d.ForbiddenArmors == 0 && d.ForbiddenProficiencies == 0 && d.ExpertProficiencies == 0
                 && d.SpellPointMultiplier == DFCareer.SpellPointMultipliers.Times_0_50 && d.SpellAbsorption == DFCareer.SpellAbsorptionFlags.None
                 && !d.NoRegenSpellPoints && !d.AcuteHearing && !d.Athleticism && !d.AdrenalineRush && d.Regeneration == DFCareer.RegenerationFlags.None
                 && d.RapidHealing == DFCareer.RapidHealingFlags.None && !d.DamageFromSunlight && !d.DamageFromHolyPlaces;
-            Check(none, "Doomguy has no advantages or disadvantages");
+            Check(none, "Doomguy has no advantages, and no disadvantages beyond the two forbidden materials");
         }
 
         void CheckNumbers(DFCareer c, string label)
@@ -173,19 +207,23 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Check(c.SpellPointMultiplier == DFCareer.SpellPointMultipliers.Times_0_50 && c.SpellPointMultiplierValue == 0.5f,
                 label + ": spell point multiplier " + c.SpellPointMultiplierValue);
             Check(Mathf.Abs(c.AdvancementMultiplier - Advancement) < 0.0001f, label + ": advancement multiplier " + c.AdvancementMultiplier);
+            Check(c.ForbiddenMaterials == Forbidden, label + ": forbidden materials " + c.ForbiddenMaterials);
         }
 
-        // The real custom class maker, set to 25 hit points per level, computes Doomguy's numbers.
-        void ClassMaker(DFCareer doomguy)
+        static int Uses(float advancement) { return FormulaHelper.CalculateSkillUsesForAdvancement(50, 2, advancement, 1); }
+
+        // For comparison only (Doomguy's rate is set by hand): what the real custom class maker computes for 19 hit points
+        // per level and these two disadvantages, which it scores -9 (Elven) and -6 (Mithril).
+        void ClassMaker()
         {
             var window = new CreateCharCustomClass(DaggerfallUI.UIManager);
             typeof(CreateCharCustomClass).GetMethod("Setup", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(window, null);
+            window.DisadvantageAdjust = -15;
             DFCareer made = window.CreatedClass;
             while (made.HitPointsPerLevel < HpPerLevel)
                 window.HitPointsUpButton_OnMouseClick(null, Vector2.zero);
-            Check(made.AdvancementMultiplier == doomguy.AdvancementMultiplier && made.SpellPointMultiplierValue == doomguy.SpellPointMultiplierValue,
-                string.Format("class maker at {0} hit points per level: advancement {1}, spell points x{2}", made.HitPointsPerLevel,
-                    made.AdvancementMultiplier, made.SpellPointMultiplierValue));
+            Write(string.Format("for comparison, the class maker at {0} hit points per level with those disadvantages: advancement {1}",
+                made.HitPointsPerLevel, made.AdvancementMultiplier));
         }
 
         // What the new character shows, a few frames after assignment so the per-frame HP rule has run.
@@ -194,25 +232,42 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             yield return new WaitForSecondsRealtime(1f);
             PlayerEntity player = GameManager.Instance.PlayerEntity;
             CheckNumbers(player.Career, "new Doomguy");
-            int endurance = Warrior().Endurance + HpPerLevel - 8;
-            Check(player.Stats.PermanentEndurance == endurance && player.Stats.DoomerfallEnduranceMaxBonus == HpPerLevel - 8,
+            int endurance = Warrior().Endurance + EnduranceBonus;
+            Check(player.Stats.PermanentEndurance == endurance && player.Stats.DoomerfallEnduranceMaxBonus == EnduranceBonus,
                 string.Format("new Doomguy: endurance {0} (want {1}), endurance max bonus {2}", player.Stats.PermanentEndurance, endurance,
                     player.Stats.DoomerfallEnduranceMaxBonus));
             int hp = DoomerfallEndurance.MaxHealth(player.Level, player.Stats.LiveEndurance);
             Check(player.RawMaxHealth == hp, string.Format("new Doomguy: max HP {0} (want {1})", player.RawMaxHealth, hp));
             Check(player.RawMaxMagicka == player.Stats.LiveIntelligence / 2,
                 string.Format("new Doomguy: max spell points {0} at intelligence {1}", player.RawMaxMagicka, player.Stats.LiveIntelligence));
+            usesBeforeSave = Uses(player.Career.AdvancementMultiplier);
             Write(string.Format("skill uses to advance a value-50 skill (multiplier 2, level 1): Doomguy {0}, Warrior {1}",
-                FormulaHelper.CalculateSkillUsesForAdvancement(50, 2, player.Career.AdvancementMultiplier, 1),
-                FormulaHelper.CalculateSkillUsesForAdvancement(50, 2, Warrior().AdvancementMultiplier, 1)));
+                usesBeforeSave, Uses(Warrior().AdvancementMultiplier)));
             var sheet = new DaggerfallCharacterSheetWindow(DaggerfallUI.UIManager);
             DaggerfallUI.UIManager.PushWindow(sheet);
             yield return new WaitForSecondsRealtime(2f);
             ScreenCapture.CaptureScreenshot(Path.ChangeExtension(path, ".png"));
             yield return new WaitForSecondsRealtime(2f);
+            CheckSpecials(sheet, "new Doomguy");
+            typeof(DaggerfallCharacterSheetWindow).GetMethod("HistoryButton_OnMouseClick", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(sheet, new object[] { null, Vector2.zero });
+            yield return Screenshot("-specials");
+            if (DaggerfallUI.UIManager.TopWindow is DaggerfallMessageBox)
+                DaggerfallUI.UIManager.PopWindow();
             sheet.CloseWindow();
             yield return new WaitForSecondsRealtime(1f);
             GameManager.Instance.PauseGame(false);
+        }
+
+        // The sheet's class advantages list (its class button), which reads the player's career.
+        void CheckSpecials(DaggerfallCharacterSheetWindow sheet, string label)
+        {
+            var specials = (string[])typeof(DaggerfallCharacterSheetWindow).GetMethod("GetClassSpecials", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(sheet, null);
+            string forbidden = TextManager.Instance.GetLocalizedText(HardStrings.forbiddenMaterial) + " ";
+            Check(Array.IndexOf(specials, forbidden + TextManager.Instance.GetLocalizedText(HardStrings.elven)) >= 0
+                && Array.IndexOf(specials, forbidden + TextManager.Instance.GetLocalizedText(HardStrings.mithril)) >= 0,
+                label + ": sheet class advantages list both forbidden materials: " + string.Join(" | ", specials));
         }
 
         void OtherClasses()
@@ -305,6 +360,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Check(loaded, "the save loads");
             CheckSheet(GameManager.Instance.PlayerEntity, "after save and load");
             CheckNumbers(GameManager.Instance.PlayerEntity.Career, "after save and load");
+            CheckSpecials(new DaggerfallCharacterSheetWindow(DaggerfallUI.UIManager), "after save and load");
+            int uses = Uses(GameManager.Instance.PlayerEntity.Career.AdvancementMultiplier);
+            Check(uses == usesBeforeSave, "after save and load: " + uses + " uses to advance a value-50 skill (multiplier 2, level 1)");
         }
 
         void OnLoaded(SaveData_v1 data) { loaded = true; }

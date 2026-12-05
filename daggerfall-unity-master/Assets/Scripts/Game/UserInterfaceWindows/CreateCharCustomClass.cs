@@ -483,7 +483,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             const int maxDaggerY = 186;    // Visually clamp to gauge size
 
             // hp adjustment
-            difficultyPoints = DFCareer.ClassMakerHitPointDifficulty(createdClass.HitPointsPerLevel); // Doomerfall: shared with Doomguy
+            difficultyPoints = DFCareer.ClassMakerHitPointDifficulty(createdClass.HitPointsPerLevel); // Doomerfall: the rule lives in DFCareer
 
             // adjustments for special advantages/disadvantages
             difficultyPoints += advantageAdjust + disadvantageAdjust;

@@ -3,11 +3,11 @@
 usage: python tools/doomguy/doomguy_test.py [--no-copy]
 
 Copies this checkout's Daggerfall Unity build (daggerfall-unity-master/Builds/Windows64) over the demo's dfu folder
-(review/doomguy25hp, keeping its bridge DLL and portable settings), then launches both games once through the launcher and
+(review/doomguy19end, keeping its bridge DLL and portable settings), then launches both games once through the launcher and
 quiet_run.py: UZDoom on DOOM.WAD E1M1 with the DRLA set and the demo's doomerfall pk3s, Daggerfall Unity with
 -dfsynctest and -dfdoomguytest. The Daggerfall side checks the class list (guns mode on and off), picking Doomguy, its
-skills, hit points per level, spell point and advancement multipliers (also against the custom class maker) and lack of
-advantages, a new Doomguy's character sheet (with a screenshot), the starting gun rule, that the 18 classic classes keep
+description popup, skills, hit points per level, spell point and advancement multipliers, forbidden materials and lack of
+other advantages, a new Doomguy's character sheet (with a screenshot), the starting gun rule, that the 18 classic classes keep
 their cards, and a save and load. It writes ok/FAIL lines and a RESULT line, which this prints.
 """
 import shutil
@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-DEMO = Path(r"D:\dev\DoomDaggerfall-loop\review\doomguy25hp")
+DEMO = Path(r"D:\dev\DoomDaggerfall-loop\review\doomguy19end")
 BUILD = REPO / "daggerfall-unity-master" / "Builds" / "Windows64"
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 IWAD = r"D:\dev\DoomDaggerfall\GameResources\wads\DOOM.WAD"

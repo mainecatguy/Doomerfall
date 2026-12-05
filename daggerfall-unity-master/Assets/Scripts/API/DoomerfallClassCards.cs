@@ -87,12 +87,14 @@ namespace DaggerfallConnect
         public static int PresetCount { get { return GunsCards.Length; } }
 
         // Doomguy (owner, 2026-12-02): a preset class beside the 18, offered only in guns mode. Skills by the owner and
-        // product owner. 25 hit points per level, the class maker's lowest spell point multiplier, and the advancement
-        // multiplier the class maker computes from those (owner, 2026-12-03); no advantages or disadvantages. It has no
+        // product owner. 19 hit points per level (an Endurance bonus of +11), the class maker's lowest spell point
+        // multiplier, the disadvantages Forbidden material: Elven and Mithril, and an advancement multiplier set by hand,
+        // as the classic classes' are, not computed by the class maker's formula (owner, 2026-12-04). It has no
         // CLASS*.CFG of its own: it takes the Warrior's attributes and the Warrior's index for the new-game steps that
         // read classic per-class data (biography questions, starting items, starting spells).
         public const string DoomguyName = "Doomguy";
-        public const int DoomguyHitPointsPerLevel = 25;
+        public const int DoomguyHitPointsPerLevel = 19;
+        public const float DoomguyAdvancementMultiplier = 0.77f;
         public const int DoomguyBaseIndex = 16; // Warrior
         static readonly S[] DoomguyCard =
         {
@@ -103,6 +105,12 @@ namespace DaggerfallConnect
         public static readonly string[] DoomguyDescription =
         {
             "Doomguys are soldiers who carry a whole arsenal.", // one line (owner card): fits the popup's width
+            "",
+            "Endurance bonus: +11",
+            "Advancement rate: 0.77",
+            "Magicka: 0.5 x Intelligence",
+            "Forbidden material: Elven",
+            "Forbidden material: Mithril",
         };
 
         /// <summary>True when the class list offers Doomguy: guns mode only.</summary>
@@ -112,14 +120,14 @@ namespace DaggerfallConnect
         public static S[] DoomguyCardOf() { return (S[])DoomguyCard.Clone(); }
 
         /// <summary>The Doomguy class: the Warrior's attributes (CLASS16.CFG), Doomguy's name, card, hit points per level,
-        /// low magicka and computed advancement multiplier, and no advantages or disadvantages.</summary>
+        /// low magicka, advancement multiplier and two forbidden materials; no other advantages or disadvantages.</summary>
         public static DFCareer MakeDoomguy(DFCareer warrior)
         {
             var c = new DFCareer();
             c.Name = DoomguyName;
             c.HitPointsPerLevel = DoomguyHitPointsPerLevel;
-            c.AdvancementMultiplier = DFCareer.ClassMakerAdvancementMultiplier( // no advantages or disadvantages to add
-                DFCareer.ClassMakerHitPointDifficulty(DoomguyHitPointsPerLevel));
+            c.AdvancementMultiplier = DoomguyAdvancementMultiplier;
+            c.ForbiddenMaterials = DFCareer.MaterialFlags.Elven | DFCareer.MaterialFlags.Mithril;
             c.Strength = warrior.Strength; c.Intelligence = warrior.Intelligence; c.Willpower = warrior.Willpower;
             c.Agility = warrior.Agility; c.Endurance = warrior.Endurance; c.Personality = warrior.Personality;
             c.Speed = warrior.Speed; c.Luck = warrior.Luck;
