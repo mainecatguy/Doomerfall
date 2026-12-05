@@ -97,8 +97,8 @@ def write_demo():
         newline="")
 
 
-def run():
-    d = REVIEW / "run"
+def run(fail=False):
+    d = REVIEW / ("run-fail" if fail else "run")
     if d.exists():
         shutil.rmtree(d)
     d.mkdir(parents=True)
@@ -108,8 +108,8 @@ def run():
     uz = ["-noactivate", "-config", str(d / "uz.ini"), "-savedir", str(d / "saves"), "-dfbridgelog", str(uz_log), "-nosound", "-noautoload", "-skill", "3",
           "-ddtowncache", str(REVIEW / "data" / "cache"), "-ddconverter", str(REVIEW / "data" / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
           "-ddqa", str(qa), "+logfile", "recall", "+vid_fullscreen", "0", "+wipetype", "0", "+god",
-          "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+map", f"DDT{GROUP:05d}"]
-    df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfrecalltest", str(views), str(qa), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "400"]
+          "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+map", f"DDT{GROUP:05d}"] + (["-dfquestmovefail", "travelonce"] if fail else [])
+    df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfrecalltest", str(views), str(qa)] + (["fail"] if fail else []) + ["-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "400"]
     command = [sys.executable, QUIET, "--timeout", "900", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
                "--uzdoom-cwd", str(d), "--log", str(launcher)]
@@ -132,7 +132,44 @@ def run():
         if proc.poll() is None:
             subprocess.call(["taskkill", "/F", "/T", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             proc.wait()
-    report()
+    report_fail() if fail else report()
+
+
+def holds(dflog, case):
+    """Every move hold must end on Doom's own end of move, and none of Doom's end reports may be ignored."""
+    released = re.findall(r"quest move: position sync released, (.*)", dflog)
+    early = [r for r in released if not r.startswith(("Doom arrived (reported at stage", "error: Doom could not reach"))]
+    ignored = re.findall(r"ignored Doom's end of a move.*", dflog)
+    case(released and not early and not ignored, f"every hold ended on Doom's end of move ({len(released)} releases, {len(early)} early: {early[:2]}, {len(ignored)} ignored ends)")
+
+
+def report_fail():
+    d = REVIEW / "run-fail"
+    v, dflog = read(d / "recall.log"), read(d / "df.log")
+    results = []
+
+    def case(ok, what):
+        results.append(bool(ok))
+        print("CASE", "pass" if ok else "FAIL", what)
+
+    walk = re.search(r"walk failstart: Doom moved (\d+) units", v)
+    case(walk and int(walk.group(1)) >= 300, f"walked away from the mark in the same pixel ({walk and walk.group(0)})")
+    before = re.search(r"recall fail: before RESULT kind (\w+) pixel (\w+) df_off ([\d.]+)", v)
+    case(before and before.group(2) == "True" and float(before.group(3)) > 200, f"the failing Recall starts in the anchor's pixel, away from it ({before and before.group(0)})")
+    case("quest move test:" in read(d / "uz.log") and re.search(r"quest move: FAILED at stage 1", read(d / "uz.log")), "Doom's first move failed (travel refused)")
+    told = re.search(r'quest move: told the player "The teleport fails\. You remain where you were\."', dflog)
+    case(told, "the player is told the teleport failed")
+    case("spell move: Doom could not follow, the anchor is kept" in dflog, "Daggerfall logs that the anchor is kept")
+    res = re.search(r"recall fail: target .*RESULT kind \w+ pixel \w+ df_off ([\d.]+) uz_area (\w+) uz_off ([\d.]+), anchor now (\S+)", v)
+    case(res and res.group(4) != "none" and float(res.group(1)) > 200 and float(res.group(3)) < 64, f"after the failure the anchor is kept and the player stays where Doom is ({res and res.group(0)[-170:]})")
+    ok = re.search(r"recall afterfail: target .*RESULT kind (\w+) pixel (\w+) df_off ([\d.]+) uz_area (\w+) uz_off ([\d.]+), anchor now (\S+)", v)
+    case(ok and ok.group(1) == ok.group(2) == ok.group(4) == "True" and float(ok.group(3)) < 64 and float(ok.group(5)) < 64 and ok.group(6) == "none",
+         f"the retry Recall in the same pixel arrives at the anchor in both games ({ok and ok.group(0)[-170:]})")
+    holds(dflog, case)
+    for line in v.splitlines():
+        if "error" in line:
+            print("test", line[:300])
+    print(f"RESULT recall-fail: {sum(results)} passed, {len(results) - sum(results)} failed")
 
 
 def report():
@@ -145,7 +182,7 @@ def report():
         print("CASE", "pass" if ok else "FAIL", what)
 
     case(re.search(r"prepared: classic spell \d+ '[^']*', target CasterOnly", v), "the classic Teleport spell is in the spellbook, cast on yourself")
-    for place, dungeon in (("dungeon", True), ("samedungeon", True), ("wilderness", False), ("town", False)):
+    for place, dungeon in (("dungeon", True), ("samedungeon", True), ("wilderness", False), ("sametown", False), ("town", False)):
         mark = re.search(rf"mark {place}: anchor \[pixel (\d+),(\d+) [^]]*dungeon (\w+) building (\w+)", v)
         case(mark and (mark.group(3) == "True") == dungeon and mark.group(4) == "False", f"Mark in the {place} sets the anchor ({mark and mark.group(0)})")
         prompt = re.search(rf"mark {place}: Doom showing the prompt (\w+)", v)
@@ -153,9 +190,15 @@ def report():
         res = re.search(rf"recall {place}: target .*RESULT kind (\w+) pixel (\w+) df_off ([\d.]+) uz_area (\w+) uz_off ([\d.]+), anchor now (\S+)", v)
         ok = res and res.group(1) == "True" and res.group(2) == "True" and float(res.group(3)) < 64 and res.group(4) == "True" and float(res.group(5)) < 64
         case(ok, f"Recall to the {place}: both games at the anchor ({res and res.group(0)[-160:]})")
+        if place.startswith("same"):
+            walk = re.search(rf"walk {place}: Doom moved (\d+) units", v)
+            before = re.search(rf"recall {place}: before RESULT kind \w+ pixel (\w+) df_off ([\d.]+)", v)
+            case(walk and int(walk.group(1)) >= 300 and before and before.group(1) == "True" and float(before.group(2)) > 200,
+                 f"  {place}: walked away within the same area before the Recall ({walk and walk.group(0)}; {before and before.group(0)})")
         arrived = re.search(rf"recall {place} arrived: (.*)", v)
         if arrived:
             print("   ", arrived.group(1)[:300])
+    holds(dflog, case)
     case("anchor cleared before load: True" in v, "the anchor was cleared before the load")
     after = re.search(r"after load: loaded (\w+) anchor (.*) same (\w+) player", v)
     case(after and after.group(1) == "True" and after.group(3) == "True", f"the loaded game has the saved town anchor ({after and after.group(0)[:200]})")
@@ -196,5 +239,11 @@ def check():
 
 ap = argparse.ArgumentParser()
 ap.add_argument("command", choices=("assemble", "run", "check", "report"))
+ap.add_argument("--fail", action="store_true", help="run/report: Doom's first move fails (-dfquestmovefail travelonce); a same-pixel Recall fails, then is retried")
 args = ap.parse_args()
-{"assemble": assemble, "run": run, "check": check, "report": report}[args.command]()
+if args.command == "run":
+    run(args.fail)
+elif args.command == "report":
+    report_fail() if args.fail else report()
+else:
+    {"assemble": assemble, "check": check}[args.command]()

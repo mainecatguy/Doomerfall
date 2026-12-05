@@ -13,8 +13,8 @@
 // - The teleport ends with "You are transported." once Doom has arrived.
 // - Quest items given to an outdoor ambush foe drop from the first leader that dies (DropOutdoorFoeItems).
 // - Recall (Daggerfall's Teleport effect, goal magic 2) moves the player the same way: Teleport.cs calls SpellMoving and
-//   SpellMoved around Daggerfall's own move to the anchor, and Doom follows as for a quest teleport. Arrival says
-//   nothing, as in Daggerfall. A move Doom cannot finish tells the player and gives the anchor back, since the sync
+//   SpellMoved around Daggerfall's own move to the anchor, and Doom follows as for a quest teleport. The hold ends only
+//   on Doom's QUEST_MOVE_END, since Doom is often already in the anchor's area. Arrival says nothing, as in Daggerfall. A move Doom cannot finish tells the player and gives the anchor back, since the sync
 //   returns the player to where Doom is (Daggerfall clears the anchor when it teleports).
 //
 // The static hooks are null outside a bridge session, so plain Daggerfall Unity is unchanged.
@@ -254,7 +254,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             DfbUzState peer;
             bridge.ReadPeerState(out peer);
-            if (place.context != Dfb.WORLD_NONE && Arrived(ref peer))
+            // A Recall often goes to the area Doom is already in (the same dungeon, building or pixel), where the area
+            // matches before Doom has moved, so it ends only on Doom's QUEST_MOVE_END (or the time limit).
+            if (!spellMove && place.context != Dfb.WORLD_NONE && Arrived(ref peer))
             {
                 Release(string.Format("Doom arrived (area {0}, target {1}, pixel {2},{3})", peer.worldContext, peer.spaceTarget, peer.mapPixelX, peer.mapPixelY));
                 return;
@@ -290,7 +292,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         void Failed(uint stage, string why)
         {
             if (movingQuest != null || spellMove)
+            {
                 DaggerfallUI.AddHUDText(stage <= 1 ? TeleportFailedText : TeleportShortText);
+                bridge.LogLine("quest move: told the player \"" + (stage <= 1 ? TeleportFailedText : TeleportShortText) + "\"");
+            }
             if (spellMove && spellAnchor != null && GameManager.Instance.PlayerEntity.AnchorPosition == null)
             {
                 GameManager.Instance.PlayerEntity.AnchorPosition = spellAnchor;

@@ -38,7 +38,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         DoomerfallPositionSync sync;
         DoomerfallBridge bridge;
         EffectBundleSettings spell;
-        bool loaded, demo;
+        bool loaded, demo, fail;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void StartIfRequested()
@@ -53,6 +53,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             test.path = args[at + 1];
             test.qaDir = args[at + 2];
             test.demo = at + 3 < args.Length && args[at + 3] == "demo";
+            test.fail = at + 3 < args.Length && args[at + 3] == "fail";
             File.WriteAllText(test.path, "recall test: started\n");
             test.StartCoroutine(test.Run());
         }
@@ -89,6 +90,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Prepare();
             if (demo)
                 yield break;
+            if (fail)
+            {
+                // Doom has -dfquestmovefail travelonce: its first move fails, later ones are left alone. Mark outdoors, walk
+                // away within the same pixel, Recall (fails: message, anchor kept, player stays), Recall again (arrives).
+                yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Anchor, "mark failstart");
+                yield return Walk("failstart");
+                yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Teleport, "recall fail");
+                yield return Wait(2f);
+                yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Teleport, "recall afterfail");
+                yield break;
+            }
             DFPosition home = GameManager.Instance.PlayerGPS.CurrentMapPixel;
             DFPosition wild = FindWild(home), town = FindTown(home);
             ContentReader.MapSummary townSummary;
@@ -105,6 +117,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             // Same dungeon: Daggerfall only moves its player (its same-interior branch); Doom still follows.
             yield return Wait(2f);
             yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Anchor, "mark samedungeon");
+            yield return Walk("samedungeon");
             yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Teleport, "recall samedungeon");
 
             // Wilderness: mark there, recall from the town.
@@ -114,8 +127,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             yield return Go("town", town, startMarker: true);
             yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Teleport, "recall wilderness");
 
-            // Town: mark there, go to the wilderness, save, clear the anchor, load it back, recall.
+            // Same town pixel: mark, walk across, recall.
             yield return Go("town", town, startMarker: true);
+            yield return Wait(2f);
+            yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Anchor, "mark sametown");
+            yield return Walk("sametown");
+            yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Teleport, "recall sametown");
+
+            // Town: mark there, go to the wilderness, save, clear the anchor, load it back, recall.
             yield return Wait(2f);
             yield return Cast(DaggerfallMessageBox.MessageBoxButtons.Anchor, "mark town");
             yield return Go("wilderness", wild);
@@ -241,6 +260,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             LastSpell.SetValue(GameManager.Instance.PlayerEffectManager, new EntityEffectBundle(spell, GameManager.Instance.PlayerEntityBehaviour));
             PlayerPositionData_v1 anchor = player.AnchorPosition;
             Write(label + ": casting, magicka " + player.CurrentMagicka + ", anchor " + Describe(anchor) + ", " + Here());
+            if (button == DaggerfallMessageBox.MessageBoxButtons.Teleport)
+                Write(label + ": before " + Compare(anchor));
             DoomerfallMagic.OnEvent(bridge, Dfb.MAGIC_CAST);
             float until = Time.realtimeSinceStartup + 10f;
             DaggerfallMessageBox box = null;
@@ -315,6 +336,57 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             bool uzArea = peer.worldContext == place.context && peer.mapPixelX == pixel.X && peer.mapPixelY == pixel.Y &&
                 (place.context != Dfb.WORLD_DUNGEON || peer.spaceTarget == place.dungeonMapId);
             return string.Format("RESULT kind {0} pixel {1} df_off {2:F1} uz_area {3} uz_off {4:F1}", sameKind, samePixel, dfOff, uzArea, uzOff);
+        }
+
+        // Walks Doom's player away through its real input (QA move_to), trying up to twelve directions, each from where it stopped, until it is 300 units from the start.
+        IEnumerator Walk(string label)
+        {
+            double[] start = null, now = null;
+            yield return Pos(r => start = r);
+            if (start == null)
+            {
+                Write("walk " + label + ": error, no position from Doom");
+                yield break;
+            }
+            int[,] dirs = { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 }, { 1, 1 }, { -1, 1 }, { -1, -1 }, { 1, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 } };
+            double moved = 0;
+            for (int i = 0; i < dirs.GetLength(0) && moved < 300; i++)
+            {
+                double[] from = now ?? start;
+                Qa(string.Format(System.Globalization.CultureInfo.InvariantCulture, "move_to {0:F1} {1:F1} 24 6", from[0] + 480 * dirs[i, 0], from[1] + 480 * dirs[i, 1]));
+                yield return Wait(7f);
+                yield return Pos(r => now = r);
+                if (now != null)
+                    moved = Math.Sqrt((now[0] - start[0]) * (now[0] - start[0]) + (now[1] - start[1]) * (now[1] - start[1]));
+            }
+            yield return Wait(1.5f);
+            Write(string.Format("walk {0}: Doom moved {1:F0} units, {2}", label, moved, Here()));
+        }
+
+        // Asks Doom's QA channel for the player's x, y.
+        IEnumerator Pos(Action<double[]> done)
+        {
+            string id = "p" + (++qaId);
+            File.AppendAllText(Path.Combine(qaDir, "inbox.txt"), id + " pos\n");
+            float until = Time.realtimeSinceStartup + 5f;
+            string file = Path.Combine(qaDir, "outbox.jsonl");
+            while (Time.realtimeSinceStartup < until)
+            {
+                yield return Wait(0.2f);
+                if (!File.Exists(file))
+                    continue;
+                foreach (string line in File.ReadAllLines(file))
+                    if (line.Contains("\"id\":\"" + id + "\""))
+                    {
+                        var m = System.Text.RegularExpressions.Regex.Match(line, "\"x\":(-?[0-9.]+),\"y\":(-?[0-9.]+)");
+                        if (m.Success)
+                        {
+                            done(new[] { double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), double.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture) });
+                            yield break;
+                        }
+                    }
+            }
+            done(null);
         }
 
         void Qa(string command)
