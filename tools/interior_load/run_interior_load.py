@@ -2,12 +2,13 @@
 
 A run passes when Doom's level ticks after the load, Daggerfall engages in the same place (indoors: the same
 building or dungeon), its screen fade has ended and its quest machine keeps ticking (DoomerfallLoadProbeTest.cs,
--dfloadprobe). Every game window opens on quiet_run's private desktop. "--normal" launches without the launcher's
+-dfloadprobe). When the save carries the probe's test quest (saves from tools/load_freeze/make_saves.py), at least one
+of its quest clocks must also run out after the load, so a quest timer is seen to work. Every game window opens on quiet_run's private desktop. "--normal" launches without the launcher's
 --minimized.
 
 Usage:
   run_interior_load.py assemble <uzdoom build> <bridge build> <launcher build> [<data stage>]
-  run_interior_load.py run <case[xN]> ... [--normal] [--tag name] [--slowboot ms]
+  run_interior_load.py run <case[xN]> ... [--normal] [--tag name] [--slowboot ms] [--quest]
 Cases: bugged, building, dungeon, outdoor (a -loadgame at startup, which races Daggerfall's start), and
 chain (an outdoor load at startup, then building, dungeon and building loads from Doom's console).
 Menu cases load through Doom's own Load Game menu (harness menuload.zs presses Enter on the save): menu<save> at the
@@ -51,6 +52,7 @@ FATAL = ("VM execution aborted", "DIED WITH FATAL", "Execution could not continu
 SKIP = shutil.ignore_patterns("*.pdb", "*.ilk", "*.exp", "*.lib", "*.log", "CMakeFiles", "*.vcxproj*", "*.cmake")
 TIMEOUT = 45
 PROBE_PASS_TICKS = 30  # Daggerfall's quest machine ticks ten times a second.
+REQUIRE_QUEST = "--quest" in sys.argv  # The saves must carry the probe's test quest, and its timers must run.
 
 
 def assemble(uz_build, bridge_build, launcher_build, stage):
@@ -110,6 +112,14 @@ def judge(place, uz, df):
             missing.append(f"Daggerfall is {inside}, wanted {place}")
         if int(ticks) < PROBE_PASS_TICKS:
             missing.append(f"only {ticks} quest ticks since the load")
+    # A save with the probe's test quest: one of its clocks must run out after the load (a clock runs 15 s real).
+    restored = re.findall(r"loadprobe: restored timers_fired=(\w+)", df_tail)
+    if REQUIRE_QUEST and (not restored or restored[-1] == "none"):
+        missing.append("the save has no test quest (make it with tools/load_freeze/make_saves.py)")
+    elif restored and restored[-1] != "none":
+        fired = re.findall(r"loadprobe: .* timers_fired=(\d+)", df_tail)
+        if not fired or int(fired[-1]) <= int(restored[-1]):
+            missing.append(f"no quest timer ran out since the load (restored {restored[-1]}, now {fired[-1:] or '?'})")
     return missing
 
 
@@ -215,6 +225,8 @@ def main():
         sys.exit(__doc__)
     args = args[1:]
     normal = "--normal" in args
+    if REQUIRE_QUEST:
+        args.remove("--quest")
     if normal:
         args.remove("--normal")
     tag = ""
