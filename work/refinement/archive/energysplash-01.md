@@ -4,7 +4,8 @@
 
 # Energy splash by spread: owner choices
 
-1. **One splash per enemy per shot, across tics?** One shot's hits on the same enemy can land on different tics. A BFG
+1. **Answered (owner, 2026-12-01): "multi hits can all splash."** Keep it as built; each hit splashes, and the rule is
+   reworded to match. Was: **One splash per enemy per shot, across tics?** One shot's hits on the same enemy can land on different tics. A BFG
    ball's impact and its rays land about 13 tics apart, so a directly hit enemy splashes twice. Energy shotguns (Mk II,
    Tristar) splash once per arrival tic.
    - (a) Hold each splash until the shot's later hits are in: about 1.4 s after firing for the BFG, 0.6 s for the

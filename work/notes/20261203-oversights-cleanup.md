@@ -1,0 +1,228 @@
+# Oversights cleanup, 2026-12-03
+
+Cheap checks only (CHANGELOG, git log, grep, file existence). 209 bullet items in the old `work/suspectedoversights.md` (line numbers L# refer to that file before this cleanup). Counts: Fixed already 21, Stale 30, Not major 75, Duplicate 47, Real and major 36.
+
+## Fixed already (21)
+
+- L11 A detected theft spawns hidden Daggerfall guards. [fixed: outdoor crime guards (CHANGELOG outdoorguards 01)]
+- L41 Attribute help text is a second hard-coded copy of the Doom-side attribute formulas (`DoomerfallAttributeHelp.cs:102-163 [fixed: attribute help drift check (f8980c70)]
+- L48 Outdoor crimes (murdering a townsperson, failed pickpocket, illegal rest in town) register in Daggerfall and spawn inert [fixed: outdoorguards 01]
+- L49 Doom's close key can leave the Daggerfall character sheet stuck in a level-up with attribute points unassigned, and a la [fixed: level-up close key (10577667)]
+- L50 Repeat: so players can commit crimes in town without consequence [fixed: outdoorguards 01]
+- L51 Outdoor City Watch guards exist only as unseen Daggerfall copies (murder already reached this path), and FoeSpawner-plac [fixed: outdoorguards 01]
+- L52 Pending level-up state lives only in the character sheet window, so closing it with Doom's close key and then loading an [fixed: level-up close key (10577667)]
+- L53 The verify/batch8 attribute popups (DoomerfallAttributeHelp.cs) say Personality works as in Daggerfall, which will contr [fixed: attribute help (f8980c70)]
+- L54 Dungeon water does not use Daggerfall's Swimming skill or breath rules, so Swimming is never practised there, swim speed [fixed: outdoorwater 01 and swimmable dungeon water (CHANGELOG)]
+- L55 Doom's close key (or Escape all the way out) on Daggerfall's level-up character sheet may throw away the unspent bonus p [fixed: level-up close key (926e6609)]
+- L97 The new-perk popup (and per r4 skill gain detection) probably never works in real play, because DoomerfallPerks.Update r [fixed: skillxpcheck 01 (CHANGELOG)]
+- L102 `DoomerfallPerks.Update` (daggerfall-unity-master/Assets/Scripts/Doomerfall/DoomerfallPerks.cs:125) still checks `Doomer [fixed: skillxpcheck 01 (CHANGELOG)]
+- L107 Town guard bots (city watch) never get Daggerfall's murder crime when the player kills them, so killing guards inside bu [fixed: passiveguards (CHANGELOG): killing city watch is Murder]
+- L116 Doomerfall town guard bots probably never apply Daggerfall's crime reputation path, so crimes in towns may never cost le [fixed: passiveguards (CHANGELOG)]
+- L144 CrashReport.zip (3 MB UZDoom crash report from a run with game data and mods loaded) was committed at the repo root by t [fixed: b6f07f50 CrashReport.zip handled]
+- L154 Outdoors in every bridge session PreventEnemySpawns is set every frame, so PlayerEntity.cs:500-536 never runs outdoors;  [fixed: outdoorguards 01]
+- L158 Repeat: PreventEnemySpawns is set every frame outdoors, so reputation and banishment guard spawns never run outdoors [fixed: outdoorguards 01]
+- L160 Outdoors in every bridge session PreventEnemySpawns is set every frame (DoomerfallHiddenWorld.cs:59-60, DoomerfallPositi [fixed: outdoorguards 01]
+- L202 test-procedures.md exists only as an untracked file in the main checkout, not in git, so worktree agents cannot see or u [fixed: 5c1ed3cd test-procedures.md committed]
+- L211 Doom's hits on the player reached Daggerfall through SetHealth (DoomerfallHp.OnEvent), skipping Daggerfall's damage path [fixed: magic 1 uses DecreaseHealth]
+- L213 Repeat: Doom hits on the player skipped Shield via SetHealth in DoomerfallHp.OnEvent, changed to DecreaseHealth by magic [fixed: magic 1 uses DecreaseHealth]
+
+## Stale (30)
+
+- L5 Dungeon maps are blank. [premise "recheck after sync lands"; sync and automap since built]
+- L9 The in-dungeon test harness never runs. [cause found (item 13); harness]
+- L20 The HP change stores the class Endurance bonus as a yes/no flag, not the amount. [owner decided no old-save compatibility (20261202)]
+- L30 Schism floor weapon pickups are CustomInventory 'givers', not Weapon actors [tracked in backlog walpurgis-schism-weapons]
+- L44 Branch agent/shoplevels-20261127-143351 is 719 commits behind integration and lacks DoomerfallWeaponValues (weaponvalues [branch merged or harness since rewritten]
+- L45 Skillmenu card 01 (Skill XP and the Skills menu, branch agent/skillmenu-20261127-140808, commits 4911ec18..30dbd84f) is  [branch merged or harness since rewritten]
+- L46 Repeat: GunsMode, Doom gun materials and the starter-set message, so Shops 7 works around them and a merge will likely c [branch merged or harness since rewritten]
+- L56 Daggerfall's StreamingWorld.CurrentPlayerLocationObject appears to hold no DaggerfallStaticBuildings or DaggerfallStatic [branch merged or harness since rewritten]
+- L68 The standalone --city mesh package (City.Run without --group) writes a zscript that no longer compiles on the current UZ [old standalone --city package]
+- L71 The standalone --city mesh package (City.Run without --group) writes a zscript that no longer compiles against the curre [old standalone --city package]
+- L106 Finer collision grids (--cell 8, --grid quad, --grid tetra) cut off the route from the entrance on some dungeons, which  [finer grids not adopted]
+- L121 Converted quad 12/6 dungeon maps from agent/collisionshape-20261128-074035 appear not to load in the current engine (rev [quad grid not adopted]
+- L126 UZDoom's MapLoader::FloodZone recurses once per adjacent sector, so a converted dungeon with about 48,000 sectors (Scour [quad grid not adopted]
+- L132 Repeat: MapLoader::FloodZone recursion overflows the 1 MB main-thread stack on Scourg Barrow 701948302 at quad 12/6 (48, [quad grid not adopted]
+- L138 Merge conflict waiting: branch agent/mapgen-20261128-113243 (and the one built on it) adds work/notes/20261128-113243.md [branch merged or harness since rewritten]
+- L139 Repeat: with newer state: this run's branch now also holds an identical copy at work/notes/20261128-113243-mapgen.md, bu [branch merged or harness since rewritten]
+- L169 Bridge define collision between batch-21 branches: DFB_MONSTER_GONE is 3u on agent/questsbasic-20261201-172057 and DFB_M [branch merged or harness since rewritten]
+- L170 agent/outdoorpacks was started from questsbasic, which lacks integration randomencounters 01 dungeon rest ambushes that  [branch merged or harness since rewritten]
+- L174 The gunenchantments review folder (DoomDaggerfall-loop/review/gunenchantments) and tools/gunenchant/gunenchant.py take U [branch merged or harness since rewritten]
+- L175 The loop dispatched the badmesh 01 card (and possibly loopingaudio 01) at 2026-12-01 23:21 although both cards are held  [branch merged or harness since rewritten]
+- L176 The shared UZDoom build D:\dev\DoomDaggerfall-build\uzdoom\Release\uzdoom.exe is older than the current door script, so  [branch merged or harness since rewritten]
+- L180 Repeat: the shared UZDoom build D:\dev\DoomDaggerfall-build\uzdoom\Release\uzdoom.exe is older than the current door scr [branch merged or harness since rewritten]
+- L182 Repeat: the shared UZDoom build D:\dev\DoomDaggerfall-build\uzdoom\Release\uzdoom.exe is older than the integration-bran [branch merged or harness since rewritten]
+- L197 scripts/play/install.py copies sndfile.dll and soft_oal.dll (SOUND_DLLS) from D:\dev\DoomDaggerfall-build\uzdoom-launche [uzdoom-launcher\Release exists now]
+- L198 scripts/play/install.py copies sound DLLs from D:\dev\DoomDaggerfall-build\uzdoom-launcher\Release (SOUND_DLLS), which d [uzdoom-launcher\Release exists now]
+- L201 scripts/play/install.py copies sndfile.dll and soft_oal.dll (SOUND_DLLS) from D:\dev\DoomDaggerfall-build\uzdoom-launche [uzdoom-launcher\Release exists now]
+- L215 action_regress.py and the Privateer's Hold door check had never been run on exact-shape maps although exact shape is wir [door fixes 8fbfd24a, 602b20cd]
+- L217 The installed exact-shape demo (review\exact-shape-paired-20261203) predates the hole-face fix 8fbfd24a: Privateer's Hol [door fixes 8fbfd24a, 602b20cd]
+- L219 Update on the exact-shape demo item: review\exact-shape-paired-20261203 predates door fixes 8fbfd24a and 602b20cd, so Pr [door fixes 8fbfd24a, 602b20cd]
+- L220 Repeat: the installed demo predates 8fbfd24a and 602b20cd, so Privateer's Hold doors 8, 26, 36, 46 and 51 are sealed in  [door fixes 8fbfd24a, 602b20cd]
+
+## Not major (75)
+
+- L6 Loading while Daggerfall streams terrain can throw a NullReferenceException
+- L7 `DaggerfallUI.SetupSingleton` throws a NullReferenceException in bridge test launches
+- L12 Agents run scripts from the main checkout, which lacks merged tooling.
+- L15 The town cache trim can delete a copied cache's needed town.
+- L17 `tools/dungeon_converter/check_map.py` is obsolete.
+- L18 Test games outlive their `quiet_run.py` timeout.
+- L19 `tools/encounter_planner/run_budget_test.py` has a fixed 60 s timeout
+- L22 `SkillSlotOf` (mods/doomerfall/src/zscript/DoomerfallWeaponCategory.zs:88-115) is reliable only for the held gun: DRLA g
+- L26 Paired test harnesses that load DRLA but not `doomerfall-drla.pk3` get a random DRLA class each launch (e.g
+- L28 Private-desktop tests that drive Daggerfall menus give false failures while the owner's session is active: Daggerfall Un
+- L33 On the private desktop in daytime, Daggerfall's UI render target reads back fully transparent in the menu_text / backdro
+- L37 Energy Weapons splash has no per-tic cap (`DoomerfallEnergy.zs:94-125`): every non-explosion energy hit does a blockmap 
+- L40 Shop ledger catch-up can hitch: `DoomerfallShopLedger.cs:61-66` replays every missed day (up to 120) synchronously when 
+- L43 DoomerfallBurn.Find looks up a monster's burn record with a linear scan over every burning monster, so fast plasma fire 
+- L58 Several review demos depend on data junctions pointing at other review folders that get deleted, so earlier demos' play.
+- L61 tools/attributes/attributes_paired has failed one check on integration since the Energy Weapons perks landed (f4d7d17a),
+- L62 DRLA gives the player a random class whose damage traits (such as the Demolitionist taking no splash damage) can make DR
+- L64 Overnight lanes share one worktree path and the same named build folders, so one lane's build silently replaces another'
+- L72 bridge/generate_bindings.py --check accepts two DFB_KIND_* constants with the same value (questnpcs and townscorpse both
+- L73 The quest NPC paired test no longer reaches the turn-in message with the Bugged save18 ('activating ..
+- L75 fidelity.py defaults --bin and --cache to shared folders under D:\dev\DoomDaggerfall-build\fidelity, so parallel overnig
+- L78 Review demo folders reference a missing data folder, so demo play.bat files will fail to find ddruntime.pk3 and the town
+- L82 Paired builds and review folders go stale against the bridge without failing loudly, so a paired test can report PASS fr
+- L84 Test launches through quiet_run.py can leave stray windowed processes when the script uses `start` (as review play.bat f
+- L86 Lightparity: monsters at about 450 units are near-black against lit walls (sprite 5.6 vs walls 16 mean brightness, Priva
+- L87 `install.py` writes stale "what to try" lines into play.bat (still says integration 399b9c24)
+- L88 Test tools use shared folders: `tools/rest_enemies/rest_enemies.py` assembles from hard-coded lane build folders (uzdoom
+- L89 The town mesh and billboard season reload costs about 0.6 s at every paired town start (DFMesh 609.6 ms, City of Daggerf
+- L91 The world-level test (the main check that the world ignores the player level) could not be assembled on integration beca
+- L92 The world-level test (tools/world_level/world_level.py with -dfsynctest) starts at whatever map pixel the previous run s
+- L94 tools/dungeon_converter/reach_all.py reached-by percentages count route nodes, which BuildNodes (Program.cs) places by h
+- L95 Lane run ids can collide: qafly and lockpickshops both got 20261128-043907, so their notes files clashed at merge (renam
+- L98 Parallel lanes may be killing each other's Daggerfall Unity, so paired tests can fail at random
+- L99 The New Game wizard test driver stalls on the message box after race select, so paired New Game tests may all be blocked
+- L101 Daggerfall Unity froze at startup after the startup city build in 1 of about 50 paired runs, so the run timed out
+- L104 The encounter planner rolls per-placement awareness (p.awake / p.ambush) but nothing downstream reads it, so the awarene
+- L105 The card 4 and 5 encounter test harnesses no longer run, so no paired encounter regression test (quest foes, persistence
+- L108 tools/dungeon_converter/special_door_regress.py hardcodes a UZDoom exe that does not exist and starts UZDoom directly in
+- L109 Paired test harnesses that use -dfsynctest (tools/town_corpses launch_args and everything built on it) never run PlayerE
+- L119 The shared loop build is out of sync (uzdoom.exe from another branch, older bridge DLL), so fake-peer tests fail to atta
+- L120 Paired-test cleanup in tools/synchronized_load/run_load.py stop() kills every bridge-loaded Daggerfall Unity on the mach
+- L125 CONFIRMED cause of the owner's play-folder crash (09:52) and of random "Daggerfall Unity exited with code 1" in paired t
+- L128 The paired shop and building walk harness (tools/shop_menu/harness.zs) never gets the player through a door, breaking ev
+- L129 The quiet_run private desktop had no GPU around 12:00 on 2026-11-28, breaking paired test runs there for all lanes (UZDo
+- L130 tools/shop_menu/harness.zs no longer gets the player through a door, even in a full-speed paired run, so every paired sh
+- L131 The quiet_run private desktop sometimes has no GPU (seen around 11:45-12:05 on 2026-11-28), making paired tests unreliab
+- L134 Vulkan intermittently cannot create a device on quiet_run's private desktop, and with OpenGL plus DRLA also crashing, ev
+- L135 `bands_test` (Automatics) fails 8 checks when DRLA randomly gives the player the Marine class; same family as the random
+- L136 Rest ambush packs in Privateer's Hold are rigged as Civil War army A ("army A 2 mooks, army B 0"); possibly unintended
+- L137 `DoomerfallGizmos.cs` comment says weapon mods "are not in any loot yet", now out of date; `install.py`'s TRY list still
+- L140 Since about 12:30 on 2026-11-28 every UZDoom launch on quiet_run's private desktop fails at video startup, blocking game
+- L147 Right after New Game the HUD showed the starting pistol magazine at 0 with 60 bullets; not checked against older builds.
+- L148 Dungeon water surfaces are not drawn when seen from underneath
+- L149 UZDoom crashed with 'Could not submit command buffer: device lost' (exit code -1) at least twice in paired dungeon-entry
+- L151 `gamedesign/decisions/20261127-triage-q14-picking-crime.md` assumes vanilla records breaking-and-entering on a successfu
+- L152 manual.md about line 674 says stealing from shop shelves uses Pickpocket; taking from a closed shop's shelves has no che
+- L155 The game-designer subagent run from a worktree lane wrote its decision file into the main checkout (gamedesign/decisions
+- L159 Repeat: game-designer subagent in a worktree lane wrote its decision file into the main checkout and cannot append to de
+- L161 The game-designer subagent, run from a lane worktree, wrote its decision file into the main checkout instead of the work
+- L162 Daggerfall Unity addressables_content_state.bin changes on every CLI build, so agents may commit Unity build output by a
+- L167 Build folders configured from the shared lane-items worktree (DoomDaggerfall-build uzdoom-questsbasic, bridge-questsbasi
+- L184 Unity command-line builds sometimes hang while closing after a successful build, so quiet_run times out and any lane's U
+- L186 Unity CLI builds sometimes hang on exit after 'CliBuild result: Succeeded' (quiet_run exit 124 after 1800 s); an editor 
+- L188 tools/pistols/pistols_paired.py fails 3 perk-math checks against the batch23 build (carry-through amount, C's 33% fork s
+- L189 tools/damage_numbers/damage_numbers.py (and any test that starts uzdoom.exe directly under quiet_run.py and asks for a w
+- L190 Any paired test harness that relies on CF_BUDDHA to keep the player alive is unprotected, because Daggerfall owns HP: th
+- L191 In the real start through Daggerfall's title and Load Game (-dfflow), Daggerfall is believed to send sky lines for its c
+- L199 Converter test scripts (smoke_load.py, trapdoor_regress.py, water_check.py) default to D:\dev\DoomDaggerfall-build\uzdoo
+- L200 trapdoor_regress.py and smoke_load.py start UZDoom directly with subprocess.Popen instead of through quiet_run.py, so wi
+- L203 scripts/play/install.py copies daggerfall-unity-master/Builds/Windows64 without checking that its bridge schema matches 
+- L204 Quest harness town-start launches (tools/quest_foes/quest_foes.py full and run --town, possibly other tools passing Doom
+- L212 The in-engine dungeon check opens no doors on any converted map, so traverse_all "reachable-engine" numbers do not measu
+- L222 traverse_all.py's closed-door reach cannot measure door blocking honestly: its door phase opens no doors on any map, so 
+- L224 The bridge layout hash changes whenever bridge/doomerfall_bridge.h gets a new struct, while lane test scripts point at f
+- L225 The older engine build D:/dev/DoomDaggerfall-build/uzdoom/Release/uzdoom.exe fails to compile the current mod ('doomerfa
+
+## Duplicate (47)
+
+- L47 duplicate of "double-damage-bonus": Target-side multipliers (sv_damagefactormobj, target passive modifiers, damage factor) apply twice to burn and converted
+- L60 duplicate of "joined-town-maps": Repeat: Doom's town maps can join neighbouring Daggerfall locations while PlayerGPS.CurrentLocation is only the nearest 
+- L63 duplicate of "paired-load-freeze": Paired runs that load a save with -loadgame sometimes stall right after the load (4 of 12 runs; both logs say resumed, b
+- L66 duplicate of L64: Repeat: overnight lanes share one worktree path and named build folders, so verifiers or later lanes may test stale bina
+- L70 duplicate of "town-cache-no-converter-version": Repeat: the town cache has no converter version or hash check, so cached .ddt files are reused until evicted by age or s
+- L76 duplicate of "unequip-keeps-enchantments": DoomerfallHotkeys.cs:559 unequips with ItemEquipTable.UnequipItem(item), which in Daggerfall Unity returns before stoppi
+- L77 duplicate of L75: Repeat: fidelity.py's shared default --bin and --cache folders let parallel lanes overwrite each other's converter build
+- L81 duplicate of L78: Repeat: review\pistols-perks\data is a junction to the nonexistent review\shotguns-sharedtag\data, so that demo play.bat
+- L83 duplicate of L82: Repeat: paired builds and review folders go stale against the bridge without failing loudly, so a paired test can pass o
+- L85 duplicate of "town-cache-no-converter-version": Town caches have no converter version check (`dd_towncache.cpp`), so towns converted before batch 13, including the play
+- L90 duplicate of "converted-dungeon-spawn-in-slab": The converted Mantellan Crux (1001), loaded standalone in UZDoom, spawns the player at z -384 on the floor beneath the e
+- L93 duplicate of L92: Repeat: the world-level test (tools/world_level/world_level.py with -dfsynctest) starts at whatever map pixel the previo
+- L96 duplicate of L94: tools/dungeon_converter/reach_all.py reached-by percentages count route nodes, which BuildNodes places by headroom witho
+- L103 duplicate of L98: Paired runs from concurrent lanes may kill each other's Daggerfall Unity (exit 1 at the same second another lane started
+- L111 duplicate of "load-in-building-quest-machine-stuck": Loading a save inside a building is flaky in paired minimized runs (Doom's level never ticks after the load and Daggerfa
+- L114 duplicate of "paired-door-entry-wrong-dungeon": Repeat: paired door entry can put Daggerfall in a different dungeon from Doom, desyncing quests, loot, the monster ledge
+- L117 duplicate of "paired-door-entry-wrong-dungeon": Paired door entry can put Daggerfall in a different dungeon from Doom, which would break quests, loot, the monster ledge
+- L122 duplicate of "daggerfall-window-ignored-by-doom": Entering a residence freezes the paired game because Daggerfall's house-entry popup pauses it (time scale 0), Doom waits
+- L123 duplicate of L120: The netcommand lane's test launcher kills every running Daggerfall Unity when it starts, including other lanes' games, g
+- L124 duplicate of "paired-load-freeze": Paired loads of a save sometimes never start: UZDoom is live arrives before Daggerfall reaches its title screen, then Da
+- L127 duplicate of "opengl-drla-startup-crash": A UZDoom Release build of HEAD 76604e1c made with /Zi /DEBUG crashes at OpenGL startup (3 of 3 tries on stock DOOM.WAD E
+- L142 duplicate of "double-damage-bonus": Automatics penetration likely applies some damage bonuses twice, because DoomerfallAutomatics.Penetrate deals already-bo
+- L145 duplicate of "paired-load-freeze": Loading with `-loadgame` together with `-dfflow` does not fully connect the games (log says both resumed, but df.log sta
+- L150 duplicate of "paired-load-freeze": Paired games can freeze right after loading a save: both report 'resuming', but Doom's playsim never advances (maptime s
+- L153 duplicate of "paired-load-freeze": Repeat: paired games can freeze right after loading a save, both reporting resuming while Doom maptime never advances (s
+- L156 duplicate of "daggerfall-window-ignored-by-doom": Doom may silently ignore Daggerfall request to show a window Daggerfall opened by itself (e.g
+- L163 duplicate of "enchanted-gun-drop-loses-enchants": Dropping a gun on Doom's floor and picking it up again loses its enchantments and resets condition to full (a free repai
+- L164 duplicate of L7: Every startup of the current Daggerfall build logs a NullReferenceException in DaggerfallUI.SetupSingleton/Awake to Play
+- L165 duplicate of "enchanted-gun-drop-loses-enchants": Dropping a gun on Doom's floor and taking it again loses its enchantments and resets its condition (a free repair): Doom
+- L166 duplicate of L7: Every Daggerfall startup logs a NullReferenceException in DaggerfallUI.SetupSingleton/Awake to Player.log before any Doo
+- L173 duplicate of "outdoor-monster-death-context": Doom reports outdoor monster deaths with context DFB_WORLD_NONE, never DFB_WORLD_EXTERIOR (UZDoom/src/dd_monsters.cpp:91
+- L177 duplicate of "town-cache-no-converter-version": The runtime town/dungeon cache (dd_towncache.cpp) has no converter-version key, so a dungeon converted by an older conve
+- L179 duplicate of "runtime-sounds-not-in-name-hash": Repeat: runtime sounds added with SoundEngine::AddSoundLump are not in the sound name hash, so one saved while playing c
+- L181 duplicate of "town-cache-no-converter-version": Repeat: the runtime town and dungeon cache has no converter-version key, so converter fixes do not reach places already 
+- L185 duplicate of "runtime-sounds-not-in-name-hash": Sounds added at runtime with SoundEngine::AddSoundLump are never added to the sound name hash, so a saved sound of that 
+- L187 duplicate of "runtime-sounds-not-in-name-hash": Sounds added at runtime with SoundEngine::AddSoundLump (UZDoom/src/common/audio/sound/s_sound.cpp:1548) are not in the s
+- L193 duplicate of "converted-dungeon-spawn-in-slab": Scourg Barrow starts the player stuck inside a 3D-floor slab (today's grid converter too)
+- L195 duplicate of "monster-gone-marker": Treadmill cannot record a Daggerfall monster as gone
+- L205 duplicate of L203: scripts/play/install.py copies daggerfall-unity-master/Builds/Windows64 without checking its bridge schema against the b
+- L206 duplicate of L204: Repeat: quest_foes town-start launches leave Doom flowHold set, so Daggerfall windows are silently ignored; adds that ru
+- L207 duplicate of L204: Repeat: quest_foes town-start launches leave Doom flowHold set, so Daggerfall windows are silently ignored
+- L209 duplicate of L204: Repeat: quest_foes town-start launches leave Doom flowHold set, so Daggerfall windows are silently ignored
+- L210 duplicate of "quest-c0b00y03-parse-failure": Repeat: shipped quest C0B00Y03 fails to parse on the "remote dungeon4,dungeon7" line
+- L214 duplicate of L212: The in-engine dungeon check opens no doors on any converted map (grid and exact), so traverse_all reachable-engine figur
+- L216 duplicate of L212: Repeat: the in-engine dungeon check opens no doors on any converted map
+- L218 duplicate of L212: Repeat: the in-engine dungeon check opens no doors on any converted map
+- L223 duplicate of "quest-move-hold-180s": When Doom gets stuck partway through a quest move (e.g
+
+## Real and major (36)
+
+- L8 [critical] Loading a save can leave paired games frozen (Doom maptime stuck) -> needs a fix card (unverified)
+- L10 [medium] Daggerfall's hidden wanderer pool still runs in bridge sessions -> backlog (unverified)
+- L13 [medium] Constant-false if with break inside a ZScript switch can silently stop or hang UZDoom -> backlog (unverified)
+- L14 [medium] Sinking-floor traps may never fire (coarse 16-unit collision grid) -> backlog (unverified)
+- L16 [medium] Actors spawned from DD_BridgeFrame may be destroyed by prediction rollback -> backlog (unverified)
+- L24 [high] Doom armor may not protect Daggerfall HP (AbsorbDamage runs before the HP hit) -> needs a fix card or owner check (unverified)
+- L36 [medium] Ammo tier level can be stale after a map change -> backlog (unverified)
+- L57 [medium] First visit to a city in a new season may stall on the loading hold -> backlog (unverified)
+- L59 [medium] Joined town maps: PlayerGPS.CurrentLocation is only the nearest location -> backlog
+- L65 [medium] Energy splash, shotgun follow-up and Automatics penetration may apply the Daggerfall damage bonus twice -> needs a fix card (Burn and Pistols already fixed; others unverified)
+- L67 [medium] Town and dungeon cache has no converter version key, so fixes never reach cached places -> needs a fix card (confirmed: no version key in dd_towncache.cpp)
+- L69 [medium] Fast travel to an unconverted town can outlast Daggerfall's 30 s arrival wait -> backlog (unverified)
+- L74 [medium] Hotkey unequip leaves a gun's held enchantments running -> needs a fix card (unverified)
+- L79 [medium] Fast-travel enemies-nearby check reads hidden Daggerfall enemies, not live Doom monsters -> backlog (unverified)
+- L80 [medium] Guards alive at a save are probably not restored into Doom after load -> backlog (unverified)
+- L100 [medium] Doom net command stream misparses on load after a long frozen save -> backlog (unverified)
+- L110 [critical] Paired door entry can put Daggerfall in a different dungeon than Doom -> needs a fix card (unverified; 2 of 10 runs)
+- L112 [high] Loading a save inside a building leaves fade stuck and quest machine stopped -> needs a fix card (unverified)
+- L113 [medium] ClosePopups can swallow quest kill messages after a quest foe leader dies -> backlog (unverified)
+- L115 [medium] Shops may sell no guns after a save load in a fresh session (GunSet) -> backlog (unverified)
+- L118 [medium] Doom item used from Daggerfall inventory may be lost if Doom inventory is not restored after load -> backlog (unverified)
+- L133 [medium] UZDoom OpenGL backend crashes at startup with DRLA loaded -> backlog (unverified)
+- L141 [medium] Doom guard bots occupy player slots and set off Daggerfall action records -> backlog (unverified)
+- L143 [medium] Parked or restored monster loses its Rifles cripple and Automatics sunder -> needs a fix card
+- L146 [medium] install.py on the play folder may delete dfu\PortableAppdata (settings and binds) -> needs a fix card (from code reading, not run)
+- L157 [high] Daggerfall-opened windows or house-entry popups can freeze play behind an invisible window -> needs a fix card (unverified)
+- L168 [medium] DRLA at area level 30 (2020 mooks) leaves UZDoom at about 0.5 tics per second -> backlog (unverified)
+- L171 [high] Dropping and retaking an enchanted gun loses enchantments and fully repairs it -> needs a fix card (CHANGELOG line 43 says owner choice pending)
+- L172 [medium] Outdoor monster deaths are reported with DFB_WORLD_NONE, never EXTERIOR -> backlog (unverified)
+- L178 [medium] Sounds added by AddSoundLump are not in the name hash, so saved ones come back silent -> needs a fix card (unverified)
+- L183 [medium] Daggerfall object culling moves outdoor loot, enemies and NPCs away -> backlog (unverified)
+- L192 [medium] Converted dungeon starts the player inside a 3D-floor slab (Scourg Barrow) or beneath the entrance (Mantellan Crux) -> needs a fix card (dungeonshape work may already cover it)
+- L194 [medium] Treadmill cannot record a Daggerfall monster as gone (bit 63 id erased as dynamic) -> needs a fix card
+- L196 [medium] Privateer's Hold cannot load any quest with a local Place -> backlog (unverified)
+- L208 [medium] Shipped quest C0B00Y03 fails to parse on its comma dungeon list; other quests may too -> needs a fix card (unverified)
+- L221 [high] Stuck quest move keeps both holds 180 s and silently drops saves -> needs a fix card (unverified)
+

@@ -6,3 +6,6 @@ Owner (2026-11-27): a "Convert Daggerfall Save" menu entry. It only loads the Da
 not truly a conversion, but to the player it is and must be explained that way. Conversion comes "for free" since a
 plain load already works (today only through `dd_load_daggerfall` at Doom's title). Make sure the player can use their
 first weapon, and give them a pistol and some ammo. Also useful for testing.
+
+
+Open details (2026-12-04, ask when scheduled): should every unhotkeyed Doom gun get its slot key on a plain load, only the drawn gun, or as now; and should a plain load ask for a Doom difficulty or use a fixed one.

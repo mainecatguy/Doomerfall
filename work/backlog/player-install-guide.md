@@ -18,3 +18,9 @@ Arsenal, DRLA Monsters, DRLA X, Doomerfall's data and pk3s, `modcompat.pk3`. The
 
 Done when: following the guide on a clean folder gives a working game (checked by setting up a fresh folder from it),
 and every mod Doomerfall loads is listed.
+
+Must note (owner, 2026-12-02):
+- **Walpurgis is required for lycanthropy** (werewolf and wereboar forms use its Druid attack set). Without it,
+  lycanthropy is deactivated.
+- **Schism is required for destruction (damage) magic**, which uses Schism's spellcaster elemental spells. Without it,
+  damage magic is deactivated.

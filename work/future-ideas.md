@@ -26,3 +26,22 @@ Ideas for after the initial release. These are not planned or approved work. If 
 - **Daggerfall Unity test bot** (owner, 2026-11-27, sheet item 70): a QA bot for Daggerfall Unity too, perhaps largely
   sharing code with the Doom QA bot, so the same places can be compared in both games (for example whether Greensmith
   Tower's dungeon entrance is reachable in Daggerfall itself).
+- **Font pack full support** (owner, 2026-12-02): when font packs are supported, a replacement Daggerfall font also
+  changes Doom's top-of-screen messages, and whatever else that work turns up. Too small for this stage. Draft was
+  `work/refinement/fontpack-messages-01.md` (in git history if ever committed).
+- **Demons through open doorways** (owner, 2026-12-02: moved out, too small for this stage): in Privateer's Hold a
+  Demon fits 0 of 46 open doorways (Zombieman and Imp 45). Options were keep as is, a narrower squeeze for large
+  monsters, or letting monsters pass the open door leaf; each covers about half. Found by `hitboxcheck` 01
+  (`work/notes/20261128-050238.md`).
+- **Daggerfall items on moving dungeon parts** (owner, 2026-12-02: post-release): any Daggerfall item (quest items, loot)
+  whose marker sits on a moving dungeon piece should ride it, as Daggerfall parents it to the mover
+  (`GameObjectHelper.cs`, "Parent to scene marker"). Doom places items at the start position only.
+- **Make the inert gun enchantments work** (owner, 2026-12-03: post-release, maybe): Potent Vs, Low Damage Vs, Vampiric's
+  strike part and non-damage Cast When Strikes on guns. Until then they are hidden from guns in the item maker.
+- **Townspeople react to combat** (owner, 2026-12-03: "Having NPCs react in the future would be cool"): walking
+  townspeople flee or take cover near fighting. Daggerfall Unity's walkers do not react today.
+- **Fast travel interruptions** (owner, 2026-12-04: post-release): random encounters that can interrupt fast travel. Neither
+  Daggerfall Unity nor our build does this today (the Travel Options mod does). If built, the pack met would come from the
+  outdoor grid at that place and game time. Open: how often, and where travel stops.
+- **Mark with up to 12 places** (owner, 2026-12-04: post-release): the 12-slot Mark and Recall menu designed 2026-11-25
+  (`work/backlog/magic-mark-and-recall.md`). The initial release uses Daggerfall's own single anchor.

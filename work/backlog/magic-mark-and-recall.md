@@ -1,5 +1,7 @@
 # Magic: Mark and Recall
 
+**Owner, 2026-12-04:** for the initial release, Mark and Recall work exactly as in Daggerfall (one anchor). The 12-slot design below is a post-release idea (`work/future-ideas.md`). Card: `work/refinement/magic-02-mark-and-recall.md`.
+
 **Waiting on:** "Magic: casting and self spells" and owner approval. Owner wants this (2026-11-25).
 
 - **Recall** is Daggerfall's Teleport effect: return to a marked place. Daggerfall owns the position and saves; Doom loads that area and places the player, through the existing area loading and transition path.

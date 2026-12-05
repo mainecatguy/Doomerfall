@@ -1,5 +1,7 @@
 # Magic: effects on enemies
 
+**Owner, 2026-12-04:** not an initial release target; stays in the backlog.
+
 **Waiting on:** "Magic: casting and self spells" (cast plumbing) and owner approval.
 
 Doom monsters are Doom actors, not Daggerfall entities, so effects on them need Doom-side versions. Doom's spell projectile or area carries an effect id and Daggerfall's rolled magnitude and duration; Doom applies it. Owner decisions, 2026-11-25:

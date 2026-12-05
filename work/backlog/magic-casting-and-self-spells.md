@@ -1,6 +1,6 @@
 # Magic: casting and self spells
 
-**Waiting on:** owner approval to move to todo. This is the first magic slice (owner, 2026-11-25: self spells first).
+**In todo (owner approved 2026-12-02):** `magic 01`. Kept as reference for that card.
 
 Doom has no spell casting today. Daggerfall runs effects on its own entities; self-delivered effects therefore run in Daggerfall unchanged, and Doom only mirrors what changes play.
 
