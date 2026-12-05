@@ -270,10 +270,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         // Doom's paused view is the world behind a menu, as Daggerfall's 3D world is in Daggerfall Unity. Windows that
         // paint their whole background black (the base window default for a popup with no parent, rest's "hide world",
-        // the travel map) leave it open instead, for the window shown and the parents it draws. Videos stay black.
+        // the travel map) leave it open instead, for the window shown and the parents it draws. Cutscenes (videos and
+        // the Daedra summoning animation) stay black.
         static void OpenBackdrop(IUserInterfaceWindow window)
         {
-            for (int i = 0; i < 8 && window is DaggerfallBaseWindow shown && !(shown is DaggerfallVidPlayerWindow); i++)
+            for (int i = 0; i < 8 && window is DaggerfallBaseWindow shown && !(shown is DaggerfallVidPlayerWindow)
+                && !(shown is DaggerfallDaedraSummonedWindow); i++)
             {
                 if (shown.ParentPanel.BackgroundColor == Color.black)
                     shown.ParentPanel.BackgroundColor = Color.clear;

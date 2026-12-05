@@ -44,9 +44,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             stand.transform.SetParent(transform, false);
             merchant = stand.AddComponent<StaticNPC>();
             while (GameObject.FindWithTag("Player") == null || DaggerfallUI.Instance == null || DaggerfallUI.UIManager == null
-                || !(DaggerfallUI.UIManager.TopWindow is DaggerfallInventoryWindow))
+                || !(DaggerfallUI.UIManager.TopWindow is DaggerfallInventoryWindow || DaggerfallUI.UIManager.TopWindow is DaggerfallAutomapWindow))
                 yield return null;
             IUserInterfaceManager ui = DaggerfallUI.UIManager;
+            if (ui.TopWindow is DaggerfallAutomapWindow) // tools/menu_text/interior_run.py: Doom opened the map inside
+            {
+                yield return new WaitForSecondsRealtime(2f);
+                yield return new WaitForEndOfFrame();
+                Step(string.Format("automap-interior {0:HH:mm:ss.fff} top {1} {2}", DateTime.Now, ui.TopWindow.GetType().Name, Save("automap-interior")));
+                Step("done");
+                yield break;
+            }
             inventory = ui.TopWindow;
             yield return Show("inventory", null);
             yield return Show("merchant", () => ui.PushWindow(new DaggerfallMerchantServicePopupWindow(ui, merchant, DaggerfallMerchantServicePopupWindow.Services.Sell)));
@@ -70,8 +78,24 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             yield return Show("journal", () => ui.PushWindow(new DaggerfallQuestJournalWindow(ui)));
             yield return Show("useitem", () => ui.PushWindow(new DaggerfallUseMagicItemWindow(ui)));
             yield return Show("entrybox", () => ui.PushWindow(EntryBox(ui))); // as PlayerEnterExit's town entry text
+            // Building entry popups as PlayerActivate opens them: shop quality text on entry (266) and the house
+            // private property prompt (37), both HUD-parented in play.
+            yield return Show("entry-shopquality", () => ui.PushWindow(TextBox(ui, 266, DaggerfallMessageBox.CommonMessageBoxButtons.Nothing)));
+            yield return Show("entry-privateproperty", () => ui.PushWindow(TextBox(ui, 37, DaggerfallMessageBox.CommonMessageBoxButtons.YesNo)));
+            yield return Show("spellmaker", () => ui.PushWindow(new DaggerfallSpellMakerWindow(ui)));
+            yield return Show("potionmaker", () => ui.PushWindow(new DaggerfallPotionMakerWindow(ui)));
+            yield return Show("itemmaker", () => ui.PushWindow(new DaggerfallItemMakerWindow(ui)));
+            yield return Show("saveload-save", () => ui.PushWindow(new DaggerfallUnitySaveGameWindow(ui, DaggerfallUnitySaveGameWindow.Modes.SaveGame)));
+            yield return Show("saveload-load", () => ui.PushWindow(new DaggerfallUnitySaveGameWindow(ui, DaggerfallUnitySaveGameWindow.Modes.LoadGame)));
+            yield return Show("bookreader", () => { var book = new DaggerfallBookReaderWindow(ui); book.OpenBook(1); ui.PushWindow(book); });
             yield return Show("automap", () => DaggerfallUI.PostMessage(DaggerfallUIMessages.dfuiOpenAutomap));
             yield return Show("travelmap", () => DaggerfallUI.PostMessage(DaggerfallUIMessages.dfuiOpenTravelMapWindow));
+            // A cutscene, like videos: expected to stay on black.
+            yield return Show("video-daedra", () => ui.PushWindow(new DaggerfallDaedraSummonedWindow(ui, DaggerfallQuestPopupWindow.daedraData[1], 266, null)));
+            // Last: the court sets its own punishment state.
+            GameManager.Instance.PlayerEntity.CrimeCommitted = Entity.PlayerEntity.Crimes.Breaking_And_Entering;
+            yield return Show("court", () => ui.PushWindow(new DaggerfallCourtWindow(ui)));
+            GameManager.Instance.PlayerEntity.CrimeCommitted = Entity.PlayerEntity.Crimes.None;
             Step("done");
         }
 
@@ -81,6 +105,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             box.SetText("The Doom view should show around this box.");
             box.ClickAnywhereToClose = true;
             return box;
+        }
+
+        static DaggerfallMessageBox TextBox(IUserInterfaceManager ui, int textId, DaggerfallMessageBox.CommonMessageBoxButtons buttons)
+        {
+            return new DaggerfallMessageBox(ui, buttons, textId, DaggerfallUI.Instance.DaggerfallHUD);
         }
 
         static DaggerfallMessageBox EntryBox(IUserInterfaceManager ui)
