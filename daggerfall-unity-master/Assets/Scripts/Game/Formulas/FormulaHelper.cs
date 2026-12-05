@@ -206,6 +206,7 @@ namespace DaggerfallWorkshop.Game.Formulas
         }
 
         // Doomerfall: HP restoration is 3x Daggerfall's in a bridge session (gamedesign/hp.md); 1 in normal Daggerfall Unity.
+        // Resting uses it here; every other partial heal goes through Doomerfall.DoomerfallHealing.Amount.
         internal static int DoomerfallHealthRecoveryScale = 1;
 
         // Calculate how much fatigue the player should recover per hour of rest
