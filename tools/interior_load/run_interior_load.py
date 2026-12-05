@@ -10,6 +10,9 @@ Usage:
   run_interior_load.py run <case[xN]> ... [--normal] [--tag name] [--slowboot ms]
 Cases: bugged, building, dungeon, outdoor (a -loadgame at startup, which races Daggerfall's start), and
 chain (an outdoor load at startup, then building, dungeon and building loads from Doom's console).
+Menu cases load through Doom's own Load Game menu (harness menuload.zs presses Enter on the save): menu<save> at the
+title (INTERIORLOAD_MENU_WAIT: tics before the menu opens), menuin<save> in play after a -loadgame of another save,
+menudeath<save> over the death menu after a -loadgame of another save and the player's death.
 INTERIORLOAD_REVIEW overrides the copy that is run; INTERIORLOAD_SAVES names a folder of fresh saves (building.zds,
 dungeon.zds, outdoor.zds from tools/load_freeze/make_saves.py; "bugged" then uses building.zds). Results go to <review>/test/results.txt.
 """
@@ -19,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 WORKTREE = Path(__file__).resolve().parents[2]
@@ -41,6 +45,8 @@ if os.environ.get("INTERIORLOAD_SAVES"):  # Fresh saves from tools/load_freeze/m
     SAVES = {name: (FRESH / f"{'building' if name == 'bugged' else name}.zds", place) for name, (_, place) in SAVES.items()}
 CHAIN = ["outdoor", "bugged", "dungeon", "building"]
 CHAIN_GAP_TICS = int(os.environ.get("INTERIORLOAD_CHAIN_GAP", 35 * 9))  # Between one console load and the next.
+MENU_FIRST = {"building": "outdoor", "bugged": "outdoor", "outdoor": "dungeon", "dungeon": "building"}  # menuin: the save loaded before the menu load.
+MENU_WAIT_TICS = {"menu": int(os.environ.get("INTERIORLOAD_MENU_WAIT", 35 * 3)), "menuin": 35 * 12, "menudeath": 35 * 6}  # Start-up (menudeath: the death) to opening the Load menu.
 FATAL = ("VM execution aborted", "DIED WITH FATAL", "Execution could not continue", "Unable to open map")
 SKIP = shutil.ignore_patterns("*.pdb", "*.ilk", "*.exp", "*.lib", "*.log", "CMakeFiles", "*.vcxproj*", "*.cmake")
 TIMEOUT = 45
@@ -107,18 +113,40 @@ def judge(place, uz, df):
     return missing
 
 
+def menu_harness(run, target):
+    """A pk3 with menuload.zs: Doom's Load Game menu that picks <target>.zds and presses Enter by itself."""
+    harness = run / "lfmenu.pk3"
+    with zipfile.ZipFile(harness, "w") as z:
+        z.writestr("zscript.zs", (Path(__file__).with_name("menuload.zs")).read_text().replace("@TARGET@", f"{target}.zds"))
+        z.writestr("menudef.txt", 'ListMenu "LFLoadMenu"\n{\n\tCaptionItem "$MNU_LOADGAME"\n\tPosition 80,40\n\tClass "LFLoadMenu"\n\tSize Clean\n}\n')
+    return harness
+
+
 def play(case, run, normal, slow):
     shutil.rmtree(run, ignore_errors=True)
     (run / "saves").mkdir(parents=True)
     for name, (source, _) in SAVES.items():
         shutil.copy2(source, run / "saves" / f"{name}.zds")
     uz_log, df_log, console = run / "uz.log", run / "df.log", run / "log-console.txt"
+    # Menu cases: "menu<save>" loads from Doom's Load Game menu at the title; "menuin<save>" first -loadgames another
+    # save, then loads <save> from the same menu in play; "menudeath<save>" does the same after the player dies, over
+    # the death menu.
+    menu = next((m for m in ("menudeath", "menuin", "menu") if case.startswith(m)), "")
+    case = case[len(menu):]
     chain = case == "chain"
-    first = CHAIN[0] if chain else case
+    first = CHAIN[0] if chain else MENU_FIRST[case] if menu in ("menuin", "menudeath") else case
     uz = ["-noactivate", "-nosound", "-dfflow", "-config", str(run / "uz.ini"), "-savedir", str(run / "saves"), "-dfbridgelog", str(uz_log),
           "-ddtowncache", str(REVIEW / "data" / "cache"), "-ddconverter", str(REVIEW / "data" / "converter" / "DungeonConverter.exe"),
           "-ddarena2", str(GAME / "DAGGER" / "ARENA2"), "+logfile", "console", "+vid_fullscreen", "0", "+wipetype", "0",
-          "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "-loadgame", f"{first}.zds"]
+          "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0"]
+    if menu != "menu":
+        uz += ["-loadgame", f"{first}.zds"]
+    harness = []
+    if menu:
+        harness = [menu_harness(run, case)]
+        die = f"wait {MENU_WAIT_TICS['menuin']}; kill; " if menu == "menudeath" else ""
+        (run / "menu.cfg").write_text(f"{die}wait {MENU_WAIT_TICS[menu]}; openmenu LFLoadMenu\n")
+        uz += ["+exec", str(run / "menu.cfg")]
     if chain:
         # Each wait counts from the previous load's command; a load takes a few seconds of its own.
         (run / "chain.cfg").write_text("; ".join(f"wait {CHAIN_GAP_TICS}; load {name}" for name in CHAIN[1:]) + "\n")
@@ -133,14 +161,14 @@ def play(case, run, normal, slow):
         command.append("--minimized")
     command += ["--nodraw", "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"),
                 "--iwad", str(GAME / "wads" / "DOOM2.WAD"), "--uzdoom-cwd", str(run), "--log", str(run / "launcher.log")]
-    for mod in [MODS / n for n in DRLA] + [REVIEW / "data" / n for n in DATA] + [REVIEW / n for n in ("dfitems.pk3", "doomerfall.pk3", "doomerfall-drla.pk3")]:
+    for mod in [MODS / n for n in DRLA] + [REVIEW / "data" / n for n in DATA] + [REVIEW / n for n in ("dfitems.pk3", "doomerfall.pk3", "doomerfall-drla.pk3")] + harness:
         command += ["--mod", str(mod)]
     for arg in uz:
         command += ["--uzdoom-arg", arg]
     for arg in df:
         command += ["--dfu-arg", arg]
     proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    places = [SAVES[n][1] for n in CHAIN] if chain else [SAVES[case][1]]
+    places = [SAVES[n][1] for n in CHAIN] if chain else [SAVES[first][1], SAVES[case][1]] if menu in ("menuin", "menudeath") else [SAVES[case][1]]
     end, passed_at = time.time() + limit + 3, None
     while time.time() < end and proc.poll() is None:
         time.sleep(0.5)
@@ -156,6 +184,12 @@ def play(case, run, normal, slow):
     missing = judge(places[-1], uz_text, df_text)
     if any(k in read(console) for k in FATAL):
         missing.append("fatal error")
+    if menu:
+        if "LFMENU pressing Enter" not in read(console):
+            missing.append("the Load menu never pressed Enter")
+        resumed = len(re.findall(r"load \d+: both games resumed", uz_text))
+        if resumed < len(places):
+            missing.append(f"only {resumed} of {len(places)} loads resumed")
     if chain:
         resumed = len(re.findall(r"load \d+: both games resumed", uz_text))
         if resumed < len(places):
