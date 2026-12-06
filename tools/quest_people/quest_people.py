@@ -211,9 +211,23 @@ def route(name):
         df += ["-dfquestturnin", args.turnin]
     if args.prompt:
         df += ["-dfquestprompt"]
+    if args.night:  # DoomerfallNpcs' test hook: the clock is set to 23:00 (shops and houses closed)
+        df += ["-dfnpcreport", "-dfnpcnight"]
     if "T" in args.steps.split():
         df += ["-dftraveltest", args.home + "/day"]
     launch(name, ops, doors, [], df, args.timeout, Path(args.load))
+
+
+def guild(name):
+    """A guild quest from the guild's real offer to the reward: quest_foes.py full (N0C00Y12 from the Mages Guild of the
+    town next to Privateer's Hold, Doom space 8325824: index 128, the GuildHall the offer test logs), run on this folder's build."""
+    out = REVIEW / "run" / f"{name}-out.txt"
+    with open(out, "w") as f:
+        subprocess.call([sys.executable, str(REPO / "tools" / "quest_foes" / "quest_foes.py"), "full", name, "--guild", "8325824"],
+                        env=dict(os.environ, QF_REVIEW=str(REVIEW)), stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    for line in read(out).splitlines():
+        if re.search(r"QFDONE|QFFAIL|stopped|questfoetest: (started|turn|could|\S+ complete)|offer|guild window|Guild|xception", line):
+            print(line[:260])
 
 
 def check():
@@ -232,7 +246,7 @@ def check():
 
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument("command", choices=("assemble", "plan", "route", "check"))
+ap.add_argument("command", choices=("assemble", "plan", "route", "guild", "check"))
 ap.add_argument("name", nargs="?", default="p")
 ap.add_argument("--quest", default="A0C01Y09")
 ap.add_argument("--go", help="with plan: a Place whose town to travel to after leaving the house")
@@ -241,6 +255,7 @@ ap.add_argument("--load", help="with route: the save to load")
 ap.add_argument("--steps", default="")
 ap.add_argument("--town", help="with route: the town map P: doors are on (default the home town DDT08733)")
 ap.add_argument("--place-line", help='Daggerfall gets -dfquestplace: e.g. "_store_ local house2" for a town without the building type')
+ap.add_argument("--night", action="store_true", help="with route: Daggerfall's clock goes to 23:00 at the start")
 ap.add_argument("--use")
 ap.add_argument("--turnin")
 ap.add_argument("--prompt", action="store_true")
@@ -248,6 +263,8 @@ ap.add_argument("--home", default="259,198", help="the home town's map pixel, fo
 ap.add_argument("--timeout", type=int, default=300)
 args = ap.parse_args()
 {"assemble": assemble, "check": check}.get(args.command, lambda: None)()
+if args.command == "guild":
+    guild(args.name)
 if args.command == "plan":
     plan(args.name)
 elif args.command == "route":

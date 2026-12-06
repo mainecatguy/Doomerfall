@@ -904,6 +904,12 @@ When a quest tells you to meet someone in a building or a dungeon, that person s
 Daggerfall. Press **Use (E)** on them to talk, hand over quest items, or collect your reward. When the quest is done with
 them, or sends them somewhere else, they disappear from that spot.
 
+Someone a quest sends you to at their home (a friend to ask, an innkeeper in another town's tavern) is there when you
+walk in, as in Daggerfall. A person you have rescued follows you as a face at the top left of the screen.
+
+Quest givers stay at their spot day and night. Other people leave a shop or house when it closes, but the person who
+gave you a quest is still there, so you can always hand it in.
+
 Items a quest leaves lying in a building or a dungeon show where the quest put them. Stand close, look at the item and
 press **Use (E)** to take it. It goes into your inventory, and it stays gone.
 
@@ -964,6 +970,8 @@ the same gun. Artifacts and arrows stay as they are, and in a game without guns 
   If that enemy was carrying a quest item (for example, thieves who took what you were delivering), the first leader
   of it to die drops the item in a loot pile where it fell; press Use on the pile to take it. Later waves of the same
   enemy carry no copy.
+- The same goes indoors and in dungeons: of all the packs and waves of one quest enemy, only the first leader whose
+  loot you see carries the quest item. The others carry no copy.
 - Hurting a quest leader for the first time counts too, for quests that react to it. When a quest takes an enemy away,
   its whole pack leaves.
 - When a quest teleports you, "You are transported." appears once you arrive.
