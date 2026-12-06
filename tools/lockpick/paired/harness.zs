@@ -384,7 +384,8 @@ class DLHarness : EventHandler
 			if (g) started = true;
 			if (timer == 35 * 4)
 			{
-				Report(!started && Shut() && door.lockValue == 25, "a magically held door stays shut and Use starts no minigame");
+				if (@HELDOPENS@) Report(!started && !Shut() && door.lockValue == 0, "with -dfheldopenstest Daggerfall's open answer unlocks and opens the held door (foyer rule)");
+				else Report(!started && Shut() && door.lockValue == 25, "a magically held door stays shut and Use starts no minigame");
 				door.lockValue = EndLock(); // the door as the save holds it, for the trip
 				let trip = DLTrip(StaticEventHandler.Find("DLTrip"));
 				if (trip) trip.Begin(arrival, arrivalAngle, passed, failed, lockedId, EndLock());

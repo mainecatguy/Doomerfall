@@ -9,6 +9,7 @@ using System.Reflection;
 using DaggerfallWorkshop.Game.Items;
 using DaggerfallWorkshop.Game.UserInterface;
 using DaggerfallWorkshop.Game.UserInterfaceWindows;
+using DaggerfallWorkshop.Utility;
 using UnityEngine;
 
 namespace DaggerfallWorkshop.Game.Doomerfall
@@ -34,8 +35,55 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             bridge = owner;
         }
 
+        // -dfextrapiles N: N more treasure piles in each dungeon, so a small converted dungeon can stand in for one with
+        // 25+ piles (bugfix 22 follow-up, 2026-12-06). They are ordinary scene piles (customDrop off, fixed LoadIDs and
+        // positions), so DoomerfallItems lists them and its ledger keeps what is taken across re-entry and load.
+        // -dflootall: empties the opened loot window one item per step instead of the -dflootcycles round trips.
+        static readonly bool LootAll = Array.IndexOf(Environment.GetCommandLineArgs(), "-dflootall") >= 0;
+        const ulong ExtraLoadId = 4000000000UL;   // Below 2^63: Daggerfall saves LoadIDs as Int64.
+        int extraDungeon;
+
+        void SpawnExtraPiles()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int at = Array.IndexOf(args, "-dfextrapiles");
+            PlayerEnterExit enter = GameManager.Instance.PlayerEnterExit;
+            if (at < 0 || at + 1 >= args.Length || !enter.IsPlayerInsideDungeon || !enter.Dungeon)
+                return;
+            Transform dungeon = enter.Dungeon.transform;
+            if (dungeon.GetInstanceID() == extraDungeon)
+                return;
+            System.Collections.Generic.List<DaggerfallLoot> bases = new System.Collections.Generic.List<DaggerfallLoot>();
+            foreach (DaggerfallLoot loot in dungeon.GetComponentsInChildren<DaggerfallLoot>(true))
+            {
+                if (loot.LoadID >= ExtraLoadId && loot.LoadID < ExtraLoadId + 1000)
+                    return;   // Already placed in this dungeon object.
+                if (loot.ContainerType == LootContainerTypes.RandomTreasure || loot.ContainerType == LootContainerTypes.CorpseMarker)
+                    bases.Add(loot);
+            }
+            if (bases.Count == 0)
+                return;   // The dungeon's own piles are not built yet.
+            extraDungeon = dungeon.GetInstanceID();
+            bases.Sort((a, b) => a.LoadID.CompareTo(b.LoadID));
+            int count = int.Parse(args[at + 1]);
+            for (int i = 0; i < count; i++)
+            {
+                DaggerfallLoot near = bases[i % bases.Count];
+                float angle = i * 2.4f, radius = 0.7f + 0.25f * (i / bases.Count);   // Spread around the dungeon's own piles.
+                Vector3 position = near.transform.position + new Vector3(Mathf.Cos(angle) * radius, 0, Mathf.Sin(angle) * radius);
+                DaggerfallLoot pile = GameObjectHelper.CreateLootContainer(LootContainerTypes.RandomTreasure, InventoryContainerImages.Chest, position, dungeon,
+                    DaggerfallLootDataTables.randomTreasureArchive, DaggerfallLootDataTables.randomTreasureIconIndices[i % DaggerfallLootDataTables.randomTreasureIconIndices.Length],
+                    ExtraLoadId + (ulong)i, null, false);
+                pile.Items.AddItem(ItemBuilder.CreateGoldPieces(5 + i));
+                for (int k = 0; k < 5; k++)
+                    pile.Items.AddItem(ItemBuilder.CreateRandomIngredient());
+            }
+            bridge.LogLine(string.Format("loottest: placed {0} extra piles beside {1} dungeon piles", count, bases.Count));
+        }
+
         void Update()
         {
+            SpawnExtraPiles();
             if (!DaggerfallUI.Instance || !DoomerfallInput.Active)
             {
                 seen = null;
@@ -102,6 +150,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // One take or put-back step of -dflootcycles. True while steps remain.
         bool Cycle(DaggerfallInventoryWindow inventory)
         {
+            if (LootAll)
+            {
+                ItemCollection pile = inventory.LootTarget.Items;
+                if (pile.Count == 0)
+                    return false;
+                DaggerfallUnityItem item = pile.GetItem(0);
+                typeof(DaggerfallInventoryWindow).GetMethod("TransferItem", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(inventory, new object[] { item, pile, GameManager.Instance.PlayerEntity.Items, null, false, false, true });
+                bridge.LogLine(string.Format("loottest: took one item, {0} items left in the pile", pile.Count));
+                actAt = Time.unscaledTime + CycleSeconds;
+                return true;
+            }
             if (cyclesLeft == 0 && held == null)
             {
                 int at = Array.IndexOf(Environment.GetCommandLineArgs(), "-dflootcycles");

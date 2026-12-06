@@ -67,6 +67,16 @@ class CTHarness : EventHandler
 	// The nearest target after skipping the @PICK@ nearer ones.
 	Actor Nearest(Actor p)
 	{
+		if ("@TARGETID@" != "") return Find("@TARGETID@"); // --target-id: this pile, wherever it is.
+		if (@PICK@ < 0) // --pick -1: the pile with the most items.
+		{
+			Actor most = null;
+			ThinkerIterator it = ThinkerIterator.Create("DoomerfallWorldItem");
+			DoomerfallWorldItem pile;
+			while (pile = DoomerfallWorldItem(it.Next()))
+				if (!most || pile.dfCount > DoomerfallWorldItem(most).dfCount) most = pile;
+			return most;
+		}
 		Actor best = null;
 		double floorRange = -1;
 		for (int skip = 0; skip <= @PICK@; skip++)
@@ -123,6 +133,7 @@ class CTHarness : EventHandler
 		bool present;
 		int count;
 		st.timer++;
+		if (st.timer % 350 == 0) Console.Printf("CTPHASE %d timer %d map %s inside %d df_phase %d hold %d", st.phase, st.timer, level.MapName, inside, CVar.FindCVar("dd_sync_df_phase").GetInt(), CVar.FindCVar("dd_ui_test_hold").GetInt());
 		switch (st.phase)
 		{
 		case 0: // Outside: stand at the door and use it once Daggerfall is in play.
@@ -151,6 +162,7 @@ class CTHarness : EventHandler
 			st.before = Targets("", present, count);
 			if (st.before == 0) break;
 			let mo = Nearest(p);
+			if (!mo) break; // --target-id: wait until that pile is listed.
 			st.target = DoomerfallWorldItem(mo) ? DoomerfallWorldItem(mo).dfId : DoomerfallWorldContainer(mo).dfId;
 			Targets(st.target, present, st.count);
 			vector3 aim = AimPoint(mo);
