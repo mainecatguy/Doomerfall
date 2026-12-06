@@ -2,15 +2,15 @@
 //
 // Daggerfall still rolls its random encounters itself (PlayerEntity.IntermittentEnemySpawn: when one happens, and
 // RandomEncounters.ChooseRandomEnemy: which enemy, at the area level through WorldLevel.Danger, never the player's).
-// Instead of making a FoeSpawner, PlayerEntity hands each roll to Rolled. In a dungeon this finds a spot the way
-// FoeSpawner does (a random direction from the player, in Daggerfall's hidden copy of the dungeon) and adds an ambush
+// Instead of making a FoeSpawner, PlayerEntity hands each roll to Rolled. In a dungeon this finds a spot around the
+// player's cell of the dungeon (DoomerfallEncounterSeeds, in Daggerfall's hidden copy of the dungeon) and adds an ambush
 // to the dungeon's monster list (DoomerfallMonsters). Doom's mook planner turns it into a pack sized by the area level,
 // seeded by the ambush's id like a dungeon placement, and every death is kept like any other mook's. Daggerfall then
 // hears of the encounter as it always does (GameManager.RaiseOnEncounterEvent), which wakes a resting player.
 //
-// The enemy, the spot and the id all come from one seed: the dungeon and the game minute of the roll. The same rest in
-// the same dungeon at the same time is the same pack (gamedesign.md, randomness). Whether an encounter happens stays
-// Daggerfall's own roll.
+// The enemy, the spot and the id all come from one seed: the dungeon, the 4 m cell and the game minute of the roll. The
+// same rest in the same place at the same time is the same pack (gamedesign.md, randomness). Whether an encounter
+// happens stays Daggerfall's own roll, with its odds, seeded from the dungeon and the minute (SeededRoll).
 //
 // Daggerfall rolls a dungeon rest ambush only while its enemy alert is up (FormulaHelper.RollRandomSpawn_Dungeon), and
 // EnemySenses, which raises it, never runs in a bridge session. Doom stands in for it: while a monster hunts the player
@@ -30,12 +30,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     internal sealed class DoomerfallEncounters : MonoBehaviour
     {
         const float DoomPerDaggerfall = 0.75f;
-        const float MaxDistance = 20f;          // FoeSpawner's default
-        const int SpotTries = 64;
 
         /// <summary>Set only in a bridge session. PlayerEntity calls it for each random encounter Daggerfall rolls, with
         /// FoeSpawner's line of sight rule and minimum distance and the game minute of the roll.</summary>
         public static Action<bool, float, uint> Rolled;
+
+        /// <summary>Set only in a bridge session. PlayerEntity runs its encounter roll for a game minute through it, so
+        /// a dungeon's roll is seeded from the dungeon and the minute (DoomerfallEncounterSeeds.Roll).</summary>
+        public static Func<uint, Func<uint, bool>, bool> SeededRoll;
 
         DoomerfallBridge bridge;
         DoomerfallPositionSync sync;
@@ -51,11 +53,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             outdoor = GetComponent<DoomerfallOutdoorPacks>();
             log = owner;
             Rolled = OnRolled;
+            SeededRoll = DoomerfallEncounterSeeds.Roll;
         }
 
         void OnDestroy()
         {
             Rolled = null;
+            SeededRoll = null;
             log = null;
         }
 
@@ -104,26 +108,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return;
             }
             int map = peer.spaceTarget;
-            ulong seed = Seed(map, minute);
-
-            // Daggerfall's own pick and spot, made from the seed. Unity's shared generator is put back afterwards.
-            UnityEngine.Random.State saved = UnityEngine.Random.state;
-            UnityEngine.Random.InitState(unchecked((int)(seed ^ (seed >> 32))));
-            MobileTypes enemy;
-            Vector3 spot;
-            bool found;
-            try
+            DoomerfallEncounterSeeds.DungeonAmbush ambush = DoomerfallEncounterSeeds.DungeonEncounter(space, game.PlayerObject.transform.position, map, minDistance, minute);
+            ulong seed = ambush.seed;
+            MobileTypes enemy = ambush.enemy;
+            Vector3 spot = ambush.spot;
+            if (enemy == MobileTypes.None || !ambush.found)
             {
-                enemy = RandomEncounters.ChooseRandomEnemy(false);
-                found = FindSpot(game.PlayerObject.transform, lineOfSightCheck, minDistance, out spot);
-            }
-            finally
-            {
-                UnityEngine.Random.state = saved;
-            }
-            if (enemy == MobileTypes.None || !found)
-            {
-                bridge.LogLine(string.Format("encounters: rolled at minute {0} in map {1}, enemy {2}, no spot found {3}; nothing spawned", minute, map, enemy, !found));
+                bridge.LogLine(string.Format("encounters: rolled at minute {0} in map {1} cell {2},{3},{4}, enemy {5}, no spot found (no anchor {6}, no floor {7}, blocked {8}, not joined {9}); nothing spawned",
+                    minute, map, ambush.cx, ambush.cy, ambush.cz, enemy, ambush.noAnchor, ambush.noFloor, ambush.blocked, ambush.unjoined));
                 return;
             }
 
@@ -135,65 +127,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 seed, enemy, local.x * units, local.z * units, local.y * units, map, minute, WorldLevel.Danger, game.PlayerEntity.IsResting,
                 added ? string.Empty : " (already known)"));
             game.RaiseOnEncounterEvent();
-        }
-
-        // The ambush's placement hash: the dungeon and the game minute of the roll.
-        static ulong Seed(int map, uint minute)
-        {
-            ulong h = 14695981039346656037UL;
-            foreach (long v in new long[] { 0x616d627573680000L, map, minute })
-                for (int k = 0; k < 8; k++)
-                {
-                    h ^= (byte)(v >> (8 * k));
-                    h *= 1099511628211UL;
-                }
-            h ^= h >> 32;
-            h *= 0x9E3779B97F4A7C15UL;
-            return h ^ (h >> 29);
-        }
-
-        // FoeSpawner.PlaceFoeFreely's test, tried in several directions at once: a ray from the player, a step back
-        // from what it hits, floor below, and nothing in the way there.
-        static bool FindSpot(Transform player, bool lineOfSightCheck, float minDistance, out Vector3 spot)
-        {
-            const float overlapSphereRadius = 0.65f;
-            const float separationDistance = 1.25f;
-            const float maxFloorDistance = 4f;
-            for (int i = 0; i < SpotTries; i++)
-            {
-                float yaw = UnityEngine.Random.Range(0f, 360f);
-                if (lineOfSightCheck)
-                {
-                    float angle = GameManager.Instance.MainCamera.fieldOfView + UnityEngine.Random.Range(0f, 4f);
-                    yaw = UnityEngine.Random.Range(0f, 1f) > 0.5f ? -angle : angle;
-                }
-                Vector3 direction = player.TransformDirection(Quaternion.Euler(0, yaw, 0) * Vector3.forward).normalized;
-                Vector3 point;
-                RaycastHit hit;
-                if (Physics.Raycast(new Ray(player.position, direction), out hit, MaxDistance))
-                {
-                    float cosNormal = Vector3.Dot(-direction, hit.normal.normalized);
-                    if (cosNormal < 1e-6)
-                        continue;
-                    float separationForward = separationDistance / cosNormal;
-                    float slack = hit.distance - separationForward - minDistance;
-                    if (slack < 0f)
-                        continue;
-                    point = hit.point - direction * (separationForward + UnityEngine.Random.Range(0f, Mathf.Min(2f, slack)));
-                }
-                else
-                    point = player.position + direction * UnityEngine.Random.Range(minDistance, MaxDistance);
-
-                RaycastHit floor;
-                if (!Physics.Raycast(new Ray(point, Vector3.down), out floor, maxFloorDistance))
-                    continue;
-                if (Physics.OverlapSphere(floor.point + Vector3.up * separationDistance, overlapSphereRadius).Length > 0)
-                    continue;
-                spot = floor.point;
-                return true;
-            }
-            spot = Vector3.zero;
-            return false;
         }
     }
 }

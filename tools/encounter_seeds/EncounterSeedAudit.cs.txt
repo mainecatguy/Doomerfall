@@ -1,0 +1,411 @@
+// Audit build only. encounter_seeds.py copies this into the Unity project, builds a separate audit game, and removes
+// it, so the shipped game has no audit code. Started with -dfencounterseedaudit <output file> <arena2 folder>.
+//
+// It starts Daggerfall Unity with no bridge, scrambles Unity's random state from the clock, and writes:
+//  TRIG   Daggerfall's own dungeon rest roll (FormulaHelper.RollRandomSpawn_Dungeon) seeded from fixed dungeons and game
+//         minutes, over a year of spawn windows, with the hit rate against Daggerfall's odds and an unseeded control.
+//  CHECK  outside a dungeon the hook leaves Daggerfall's roll as it was (outdoor encounters are not this card's).
+//  LIVEROLL / DSPOT  the real path in Privateer's Hold: rolls through the hook (DoomerfallEncounterSeeds.Roll), and
+//         DungeonEncounter for the player's cell and the 8 around it from 3 positions in each cell; again after
+//         rebuilding the dungeon and after a real save and load.
+// Two runs of this build must write the same TRIG, LIVEROLL and DSPOT lines.
+
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using DaggerfallConnect;
+using DaggerfallConnect.Arena2;
+using DaggerfallConnect.Utility;
+using DaggerfallWorkshop.Game.Formulas;
+using DaggerfallWorkshop.Game.Serialization;
+using DaggerfallWorkshop.Game.Utility;
+using DaggerfallWorkshop.Utility;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace DaggerfallWorkshop.Game.Doomerfall
+{
+    internal sealed class EncounterSeedAudit : MonoBehaviour
+    {
+        const string DungeonName = "Privateer's Hold";
+        const uint StartMinute = 1440 * 400 + 360;  // an arbitrary fixed day
+        string path, daggerfallPath;
+        readonly StringBuilder output = new StringBuilder();
+        int failures;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int at = Array.IndexOf(args, "-dfencounterseedaudit");
+            if (at < 0 || at + 2 >= args.Length)
+                return;
+            if (!DaggerfallUnityApplication.IsPortableInstall)
+            {
+                Debug.LogError("ENCSEED refused: needs a portable install.");
+                Application.Quit(2);
+                return;
+            }
+            GameObject go = new GameObject("Encounter seed audit");
+            DontDestroyOnLoad(go);
+            EncounterSeedAudit audit = go.AddComponent<EncounterSeedAudit>();
+            audit.path = args[at + 1];
+            audit.daggerfallPath = args[at + 2];
+        }
+
+        void Line(string text) { output.Append(text).Append('\n'); }
+        void Fail(string text) { failures++; Line("FAIL " + text); }
+
+        IEnumerator Start()
+        {
+            var settings = DaggerfallUnity.Settings;
+            settings.MyDaggerfallPath = daggerfallPath;
+            settings.Fullscreen = false;
+            settings.ExclusiveFullscreen = false;
+            settings.ResolutionWidth = 640;
+            settings.ResolutionHeight = 480;
+            settings.RunInBackground = true;
+            settings.SoundVolume = 0;
+            settings.MusicVolume = 0;
+            Application.runInBackground = true;
+
+            yield return SceneManager.LoadSceneAsync(1);
+            while (!DaggerfallUnity.Instance.IsReady || !GameManager.Instance.IsReady)
+                yield return null;
+            var start = FindObjectOfType<StartGameBehaviour>();
+            start.EnableVideos = false;
+            start.StartMethod = StartGameBehaviour.StartMethods.Void;
+            for (int i = 0; i < 5; i++)
+                yield return null;
+            DaggerfallUI.Instance.PopToHUD();
+
+            bool ok = true;
+            try
+            {
+                int clock = Environment.TickCount;
+                UnityEngine.Random.InitState(clock);
+                Line("INFO ambient seed " + clock);
+                Triggers();
+                Passthrough();
+            }
+            catch (Exception e)
+            {
+                Fail("exception " + e);
+                ok = false;
+            }
+
+            DFLocation location = new DFLocation();
+            if (ok && !FindDungeon(out location))
+                Fail("dungeon not found: " + DungeonName);
+            else if (ok)
+            {
+                var enterExit = GameManager.Instance.PlayerEnterExit;
+                List<string> first = null;
+                for (int pass = 1; pass <= 3; pass++)
+                {
+                    UnityEngine.Random.InitState(Environment.TickCount + pass * 7777);
+                    if (pass == 3)
+                    {
+                        yield return SaveAndLoad("dungeon");
+                        Line("INFO after load: inside dungeon " + enterExit.IsPlayerInsideDungeon + ", dungeon " + (enterExit.Dungeon ? enterExit.Dungeon.name : "none"));
+                        if (!enterExit.Dungeon)
+                        {
+                            Fail("no dungeon after the save was loaded");
+                            break;
+                        }
+                    }
+                    else
+                    {
+                        if (enterExit.Dungeon)
+                        {
+                            Destroy(enterExit.Dungeon.gameObject);
+                            yield return null;
+                        }
+                        enterExit.StartDungeonInterior(location, false, true);
+                        for (int i = 0; i < 10; i++)
+                            yield return null;
+                    }
+                    DFLocation at = location;
+                    List<string> lines = Safe(() => LiveDungeon(enterExit.Dungeon.transform, at));
+                    if (lines == null)
+                        break;
+                    if (first == null)
+                    {
+                        first = lines;
+                        foreach (string l in lines)
+                            Line(l);
+                    }
+                    else
+                        Same(first, lines, "dungeon rolls and ambushes", pass == 3 ? "after a save and load" : "when the dungeon was built again");
+                }
+            }
+
+            Line(failures == 0 ? "AUDIT PASS" : "AUDIT FAIL " + failures);
+            File.WriteAllText(path, output.ToString());
+            Application.Quit(failures == 0 ? 0 : 1);
+        }
+
+        static string State() { return JsonUtility.ToJson(UnityEngine.Random.state); }
+
+        // Outside a dungeon (the audit starts in the void, outdoors) the hook must run Daggerfall's roll unseeded: the
+        // same draws as calling the roll straight from the same shared random state.
+        void Passthrough()
+        {
+            if (GameManager.Instance.PlayerEnterExit.IsPlayerInside)
+            {
+                Fail("the player is inside at the start");
+                return;
+            }
+            int differ = 0, n = 0;
+            for (uint m = StartMinute; m < StartMinute + 1440 * 3; m++)
+            {
+                if ((m / 12) % 12 != 0)
+                    continue;
+                UnityEngine.Random.InitState((int)m * 31 + 7);
+                int v = -1;
+                DoomerfallEncounterSeeds.Roll(m, mm => (v = FormulaHelper.RollRandomSpawn_WildernessNight()) == 0);
+                UnityEngine.Random.InitState((int)m * 31 + 7);
+                if (v != FormulaHelper.RollRandomSpawn_WildernessNight())
+                    differ++;
+                n++;
+            }
+            if (differ > 0)
+                Fail(differ + " of " + n + " outdoor rolls through the hook were changed");
+            else
+                Line("CHECK " + n + " outdoor rolls through the hook are Daggerfall's own, unseeded");
+            UnityEngine.Random.InitState(Environment.TickCount);
+        }
+
+        // Daggerfall's rolls at fixed places over a year of spawn windows. Each window is 12 minutes every 144.
+        void Triggers()
+        {
+            GameManager.Instance.PlayerEntity.SetEnemyAlert(true);  // the dungeon roll is drawn only under the alert
+            var rolls = new[]
+            {
+                new { name = "Dungeon", odds = 36, roll = (Func<int>)FormulaHelper.RollRandomSpawn_Dungeon },
+            };
+            // Fixed dungeon map ids (any fixed ids work).
+            int[][] places = { new[] { 4242, 0, 0 }, new[] { 17, 0, 0 }, new[] { 123456, 0, 0 }, new[] { 900001, 0, 0 } };
+            string before = State();
+            foreach (var r in rolls)
+            {
+                long seededHits = 0, controlHits = 0, total = 0;
+                foreach (int[] p in places)
+                {
+                    ulong digest = 14695981039346656037UL;
+                    long hits = 0, n = 0;
+                    var firstHits = new List<uint>();
+                    for (uint m = StartMinute; m < StartMinute + 1440 * 365; m++)
+                    {
+                        if ((m / 12) % 12 != 0)
+                            continue;
+                        ulong seed = DoomerfallEncounterSeeds.DungeonRollSeed(p[0], m);
+                        int v = DoomerfallEncounterSeeds.Seeded(seed, r.roll);
+                        digest = (digest ^ (uint)v) * 1099511628211UL;
+                        n++;
+                        if (v == 0)
+                        {
+                            hits++;
+                            if (firstHits.Count < 6)
+                                firstHits.Add(m);
+                        }
+                        if (r.roll() == 0)
+                            controlHits++;
+                    }
+                    Line(string.Format("TRIG {0} map {1}: {2} of {3} rolls hit, digest {4:x16}, first hits at {5}", r.name, p[0], hits, n, digest,
+                        string.Join(",", firstHits.Select(x => x.ToString()).ToArray())));
+                    seededHits += hits;
+                    total += n;
+                }
+                Line(string.Format("RATE {0}: seeded {1:F5} ({2}/{3}), unseeded control {4:F5}, Daggerfall's odds 1/{5} = {6:F5}", r.name,
+                    (double)seededHits / total, seededHits, total, (double)controlHits / total, r.odds, 1.0 / r.odds));
+                double expected = (double)total / r.odds, sigma = Math.Sqrt(expected * (1 - 1.0 / r.odds));
+                if (Math.Abs(seededHits - expected) > 4 * sigma)
+                    Fail(r.name + " seeded rate is more than 4 sigma from Daggerfall's odds");
+            }
+            // The control rolls above move the shared generator; the seeded rolls alone must not.
+            UnityEngine.Random.InitState(99);
+            string s0 = State();
+            DoomerfallEncounterSeeds.Seeded(DoomerfallEncounterSeeds.DungeonRollSeed(1, StartMinute), FormulaHelper.RollRandomSpawn_Dungeon);
+            if (State() != s0)
+                Fail("a seeded roll changed the shared random state");
+            else
+                Line("CHECK a seeded roll leaves the shared random state as it was");
+            Line("INFO generator moved by the control rolls: " + (State() != before));
+        }
+
+        List<string> Safe(Func<List<string>> f)
+        {
+            try
+            {
+                return f();
+            }
+            catch (Exception e)
+            {
+                Fail("exception " + e);
+                return null;
+            }
+        }
+
+        void Same(List<string> a, List<string> b, string what, string when)
+        {
+            if (b == null)
+                return;
+            if (a.SequenceEqual(b))
+            {
+                Line("CHECK all " + a.Count + " lines of " + what + " identical " + when);
+                return;
+            }
+            Fail(what + " changed " + when);
+            foreach (string l in b.Except(a))
+                Line("AFTER " + l);
+        }
+
+        // A real save, then time and the shared generator move on, then the save is loaded.
+        IEnumerator SaveAndLoad(string name)
+        {
+            SaveLoadManager.Instance.Save("EncAudit", name);
+            for (int i = 0; i < 30; i++)
+                yield return null;
+            DaggerfallUnity.Instance.WorldTime.Now.RaiseTime(3 * 3600);
+            UnityEngine.Random.InitState(Environment.TickCount);
+            SaveLoadManager.Instance.Load("EncAudit", name);
+            float until = Time.realtimeSinceStartup + 30;
+            for (int i = 0; i < 10; i++)
+                yield return null;
+            while (SaveLoadManager.Instance.LoadInProgress && Time.realtimeSinceStartup < until)
+                yield return null;
+            for (int i = 0; i < 20; i++)
+                yield return null;
+            Line("INFO loaded save " + name + ", load in progress " + SaveLoadManager.Instance.LoadInProgress);
+        }
+
+        // Puts Daggerfall's position at the centre of a map pixel, in this frame (PlayerGPS moves it back next frame).
+        static void At(int pixelX, int pixelY)
+        {
+            PlayerGPS gps = GameManager.Instance.PlayerGPS;
+            DFPosition world = MapsFile.MapPixelToWorldCoord(pixelX, pixelY);
+            gps.WorldX = world.X + 16384;
+            gps.WorldZ = world.Y + 16384;
+            gps.UpdateWorldInfo();
+            // PlayerGPS's own location rectangle test, which it otherwise runs in its next Update.
+            typeof(PlayerGPS).GetMethod("PlayerLocationRectCheck", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(gps, null);
+            DFPosition now = gps.CurrentMapPixel;
+            if (now.X != pixelX || now.Y != pixelY)
+                throw new Exception("placed at pixel " + now.X + "," + now.Y + " instead of " + pixelX + "," + pixelY);
+        }
+
+        // Daggerfall's roll through the real hook for 30 days of spawn windows, as PlayerEntity picks it.
+        static string LiveRolls(string label, Func<int> pick)
+        {
+            ulong digest = 14695981039346656037UL;
+            int hits = 0, n = 0;
+            var firstHits = new List<uint>();
+            for (uint m = StartMinute; m < StartMinute + 1440 * 30; m++)
+            {
+                if ((m / 12) % 12 != 0)
+                    continue;
+                int v = -1;
+                DoomerfallEncounterSeeds.Roll(m, mm => (v = pick()) == 0);
+                digest = (digest ^ (uint)v) * 1099511628211UL;
+                n++;
+                if (v == 0 && hits++ < 6)
+                    firstHits.Add(m);
+            }
+            return string.Format("LIVEROLL {0}: {1} of {2} rolls hit, digest {3:x16}, first hits at {4}", label, hits, n, digest,
+                string.Join(",", firstHits.Select(x => x.ToString()).ToArray()));
+        }
+
+        // In the dungeon: the rolls through the real hook, and ambushes from the real DungeonEncounter for the player's
+        // cell and the 8 around it over 24 minutes, each from 3 positions in the cell.
+        List<string> LiveDungeon(Transform space, DFLocation location)
+        {
+            var lines = new List<string>();
+            DFPosition pixel = MapsFile.LongitudeLatitudeToMapPixel(location.MapTableData.Longitude, location.MapTableData.Latitude);
+            At(pixel.X, pixel.Y);
+            int map = location.MapTableData.MapId;
+            PlayerGPS gps = GameManager.Instance.PlayerGPS;
+            if (!GameManager.Instance.PlayerEnterExit.IsPlayerInsideDungeon || !gps.HasCurrentLocation || gps.CurrentLocation.MapTableData.MapId != map)
+                Fail("Daggerfall is not in " + DungeonName + " for the dungeon check");
+            GameManager.Instance.PlayerEntity.SetEnemyAlert(true);
+            lines.Add(LiveRolls("dungeon map " + map, FormulaHelper.RollRandomSpawn_Dungeon));
+            // The hook must have used the dungeon's seed: the same rolls drawn straight from DungeonRollSeed.
+            int mismatch = 0;
+            for (uint m = StartMinute; m < StartMinute + 1440; m += 1)
+            {
+                if ((m / 12) % 12 != 0)
+                    continue;
+                int v = -1;
+                DoomerfallEncounterSeeds.Roll(m, mm => (v = FormulaHelper.RollRandomSpawn_Dungeon()) == 0);
+                if (v != DoomerfallEncounterSeeds.Seeded(DoomerfallEncounterSeeds.DungeonRollSeed(map, m), FormulaHelper.RollRandomSpawn_Dungeon))
+                    mismatch++;
+            }
+            if (mismatch > 0)
+                Fail(mismatch + " dungeon rolls through the hook were not seeded from the dungeon and minute");
+
+            Transform player = GameManager.Instance.PlayerObject.transform;
+            Vector3 start = space.InverseTransformPoint(player.position);
+            float cell = DoomerfallEncounterSeeds.CellMeters;
+            int found = 0, total = 0, seesPlayer = 0;
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dz = -1; dz <= 1; dz++)
+                    for (uint m = StartMinute; m < StartMinute + 24; m++)
+                    {
+                        long cx = (long)Mathf.Floor(start.x / cell) + dx, cz = (long)Mathf.Floor(start.z / cell) + dz;
+                        string first = null;
+                        for (int trial = 0; trial < 3; trial++)
+                        {
+                            Vector3 local = new Vector3((cx + UnityEngine.Random.value * 0.999f) * cell, start.y, (cz + UnityEngine.Random.value * 0.999f) * cell);
+                            Vector3 world = space.TransformPoint(local);
+                            DoomerfallEncounterSeeds.DungeonAmbush a = DoomerfallEncounterSeeds.DungeonEncounter(space, world, map, 8f, m);
+                            Vector3 at = space.InverseTransformPoint(a.spot);
+                            string text = string.Format(System.Globalization.CultureInfo.InvariantCulture, "DSPOT cell {0},{1},{2} minute {3} id {4:x16}: {5} {6}",
+                                a.cx, a.cy, a.cz, m, a.seed, a.enemy, a.found ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "at {0:F2},{1:F2},{2:F2}", at.x, at.y, at.z)
+                                : string.Format("no spot (anchor {0}, no floor {1}, blocked {2}, not joined {3})", a.noAnchor == 0, a.noFloor, a.blocked, a.unjoined));
+                            if (first == null)
+                            {
+                                lines.Add(first = text);
+                                total++;
+                                found += a.found ? 1 : 0;
+                            }
+                            else if (text != first)
+                                Fail("dungeon ambush changed with the player's position in the cell: " + text + " vs " + first);
+                            if (!a.found)
+                                continue;
+                            float flat = new Vector2(at.x - local.x, at.z - local.z).magnitude;
+                            if (flat < 8 - 0.01f || flat > 20 + 0.01f)
+                                Fail(string.Format("dungeon spot {0:F2} m (level) from a player in its cell (Daggerfall: 8-20 m)", flat));
+                            // Independent of the anchor: is the spot also in straight sight of this player position?
+                            Vector3 eye = world, foot = a.spot + space.up * 1f;
+                            if (!Physics.RaycastAll(new Ray(eye, (foot - eye).normalized), (foot - eye).magnitude).Any(h => !h.collider.transform.IsChildOf(player)))
+                                seesPlayer++;
+                        }
+                    }
+            lines.Add("DSPOT found a spot for " + found + " of " + total + " cell-minutes, all 8-20 m (level) from every player position tried in the cell");
+            Line("INFO " + seesPlayer + " dungeon spot checks were also in straight sight of the player position tried (the rule only asks it of the cell's anchor)");
+            return lines;
+        }
+
+        static bool FindDungeon(out DFLocation location)
+        {
+            MapsFile maps = DaggerfallUnity.Instance.ContentReader.MapFileReader;
+            for (int r = 0; r < maps.RegionCount; r++)
+            {
+                DFRegion region = maps.GetRegion(r);
+                if (region.MapNames == null)
+                    continue;
+                int index = Array.IndexOf(region.MapNames, DungeonName);
+                if (index < 0)
+                    continue;
+                location = maps.GetLocation(r, index);
+                if (location.HasDungeon)
+                    return true;
+            }
+            location = new DFLocation();
+            return false;
+        }
+    }
+}
