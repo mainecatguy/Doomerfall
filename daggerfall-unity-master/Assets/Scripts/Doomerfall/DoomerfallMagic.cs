@@ -3,12 +3,17 @@
 // player, as it does without Doom. Doom sends the cast key (DFB_KIND_MAGIC, DFB_MAGIC_CAST) and the hits that end
 // Normal concealment (DFB_MAGIC_HIT); it reads what it mirrors from the sheet (DFB_SHEET_SPELL_* and _MAGIC_*, filled
 // here each frame) and plays the cast when DFB_SHEET_SPELL_CASTS rises (DoomerfallMagic.zs).
-// Only spells cast on the caster work from Doom for now: touch, target and area spells (effects on enemies) are a later
-// card, so they are refused with a message and cost nothing. Teleport (Mark and Recall) is Daggerfall's own: it asks
+// Spells cast on the caster work from Doom, and so do Paralyze, Silence, Pacify and Charm on enemies (goal magic 6): those
+// never reach Daggerfall's own cast (its missiles and touch rays need its 3D world). CastCrowd spends their fractional
+// magicka (DoomerfallCrowdSpells), tallies the school skills and puts the cast on the sheet (DFB_SHEET_CROWD_*); Doom
+// picks the monsters. Other touch, target and area spells are a later card, so they are refused with a message and cost
+// nothing. Teleport (Mark and Recall) is Daggerfall's own: it asks
 // Set Anchor or Teleport, and Doom follows a teleport as it follows a quest's (DoomerfallQuestStandIns, goal magic 2).
 // Nothing here runs outside a bridge session.
 
+using System;
 using System.Reflection;
+using DaggerfallConnect;
 using DaggerfallConnect.Save;
 using DaggerfallWorkshop.Game.Entity;
 using DaggerfallWorkshop.Game.Items;
@@ -26,14 +31,20 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         static DoomerfallBridge bridge;
         static EntityEffectManager watched;
         static LevitateMotor levitateMotor;
-        static int casts, lastElement;
+        static int casts, lastElement, crowdCasts, crowdAtRange;
+        static readonly int[] crowd = new int[Dfb.CROWD_COUNT * 3];
+        static EffectBundleSettings lastCrowd;
+        static bool lastWasCrowd;
 
         /// <summary>True when this bundle can be cast from Doom; otherwise reason is the line to show.</summary>
         internal static bool CanCast(EffectBundleSettings settings, out string reason)
         {
             reason = null;
-            if (settings.TargetType != TargetTypes.CasterOnly)
-                reason = "Only spells cast on yourself work for now.";
+            int n = DoomerfallCrowdSpells.CrowdCount(settings.Effects);
+            if (n > 0 && n < settings.Effects.Length)
+                reason = "Spells that mix Paralyze, Silence, Pacify or Charm with other effects do not work yet.";
+            else if (n == 0 && settings.TargetType != TargetTypes.CasterOnly)
+                reason = "Only spells cast on yourself, and Paralyze, Silence, Pacify and Charm, work for now.";
             return reason == null;
         }
 
@@ -67,8 +78,26 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     owner.LogLine("magic: cast key refused the ready spell: " + reason);
                     return;
                 }
+                if (DoomerfallCrowdSpells.CrowdCount(manager.ReadySpell.Settings.Effects) > 0)
+                {
+                    // From a Cast When Used item: free, as Daggerfall's item casts are.
+                    EffectBundleSettings item = manager.ReadySpell.Settings;
+                    manager.AbortReadySpell();
+                    CastCrowd(item, true);
+                    return;
+                }
                 manager.CastReadySpell();
                 owner.LogLine("magic: cast key cast the ready spell " + manager.ReadySpell.Settings.Name);
+                return;
+            }
+            if (lastWasCrowd)
+            {
+                if (!GameManager.Instance.PlayerEntity.Items.Contains(ItemGroups.MiscItems, (int)MiscItems.Spellbook))
+                {
+                    DaggerfallUI.AddHUDText(TextManager.Instance.GetLocalizedText("noSpellbook"));
+                    return;
+                }
+                CastCrowd(lastCrowd, false);
                 return;
             }
             // Daggerfall's Recast: ready the last spell again; a caster-only spell is then cast at once by Daggerfall.
@@ -100,8 +129,67 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 GameManager.Instance.PlayerEntity.CurrentMagicka));
         }
 
+        /// <summary>The spellbook's choice (DoomerfallUi.HoldsSpellChoice): a spell on enemies is cast at once, as Daggerfall
+        /// casts self spells, and the cast key casts it again. True when the choice was one.</summary>
+        internal static bool TakesSpellChoice(EffectBundleSettings spell)
+        {
+            string reason;
+            if (DoomerfallCrowdSpells.CrowdCount(spell.Effects) == 0 || !CanCast(spell, out reason))
+                return false;
+            CastCrowd(spell, false);
+            DaggerfallUI.Instance.PopToHUD();
+            return true;
+        }
+
+        /// <summary>Casts a spell of crowd effects: magicka (fractional, no minimum), school uses, the flash, and the cast on
+        /// the sheet for Doom. Range spells center where they hit; caster and touch spells on the caster.</summary>
+        internal static bool CastCrowd(EffectBundleSettings spell, bool free)
+        {
+            PlayerEntity player = GameManager.Instance.PlayerEntity;
+            double cost = free ? 0 : DoomerfallCrowdSpells.BundleCost(spell.Effects, spell.TargetType);
+            if (!free && DoomerfallCrowdSpells.Pool(player) < cost - 1e-9)
+            {
+                DaggerfallUI.AddHUDText(TextManager.Instance.GetLocalizedText("youDontHaveTheSpellPoints"));
+                Log(string.Format("magic: crowd spell {0} refused, cost {1:0.000} over magicka {2:0.000}", spell.Name, cost, DoomerfallCrowdSpells.Pool(player)));
+                return false;
+            }
+            DoomerfallCrowdSpells.Spend(player, cost);
+            Array.Clear(crowd, 0, crowd.Length);
+            var text = new System.Text.StringBuilder();
+            foreach (EffectEntry e in spell.Effects)
+            {
+                int index = DoomerfallCrowdSpells.Index(e.Key);
+                if (index < 0)
+                    continue;
+                DoomerfallCrowdSpells.Size size = DoomerfallCrowdSpells.SizeAt(e.Settings, index, player.Level);
+                crowd[index * 3] = size.Enemies;
+                crowd[index * 3 + 1] = size.Seconds;
+                crowd[index * 3 + 2] = size.Radius;
+                IEntityEffect template = GameManager.Instance.EntityEffectBroker.GetEffectTemplate(e.Key);
+                if (template != null)
+                    player.TallySkill((DFCareer.Skills)template.Properties.MagicSkill, 1);
+                text.AppendFormat(" {0} {1} enemies {2} s {3} m", DoomerfallCrowdSpells.Name(index), size.Enemies, size.Seconds, size.Radius);
+            }
+            crowdAtRange = spell.TargetType == TargetTypes.SingleTargetAtRange || spell.TargetType == TargetTypes.AreaAtRange ? 1 : 0;
+            crowdCasts++;
+            casts++;
+            lastElement = (int)spell.ElementType;
+            lastCrowd = spell;
+            lastWasCrowd = true;
+            Log(string.Format("magic: crowd cast {0} '{1}'{2}, {3}, cost {4:0.000}, magicka {5:0.000}", crowdCasts, spell.Name, text,
+                crowdAtRange == 1 ? "at range" : "around the caster", cost, DoomerfallCrowdSpells.Pool(player)));
+            return true;
+        }
+
+        static void Log(string line)
+        {
+            if (bridge != null)
+                bridge.LogLine(line);
+        }
+
         static void OnCast(EntityEffectBundle spell)
         {
+            lastWasCrowd = false;
             casts++;
             lastElement = spell != null ? (int)spell.Settings.ElementType : 0;
             if (bridge != null)
@@ -122,6 +210,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             values[Dfb.SHEET_SPELL_CASTS] = casts;
             values[Dfb.SHEET_SPELL_ELEMENT] = lastElement;
+            values[Dfb.SHEET_CROWD_CASTS] = crowdCasts;
+            values[Dfb.SHEET_CROWD_AT_RANGE] = crowdAtRange;
+            Array.Copy(crowd, 0, values, Dfb.SHEET_CROWD_EFFECTS, crowd.Length);
             if (manager == null)
                 return;
 
@@ -140,6 +231,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (player.IsImmuneToParalysis) flags |= Dfb.MAGIC_F_FREE_ACTION;
             if (player.IsWaterBreathing) flags |= Dfb.MAGIC_F_WATER_BREATHING;
             if (player.IsWaterWalking) flags |= Dfb.MAGIC_F_WATER_WALKING;
+            if (manager.FindIncumbentEffect<DetectEnemy>() != null) flags |= Dfb.MAGIC_F_DETECT_ENEMY;
+            if (manager.FindIncumbentEffect<DetectTreasure>() != null) flags |= Dfb.MAGIC_F_DETECT_TREASURE;
+            if (manager.FindIncumbentEffect<DetectMagic>() != null) flags |= Dfb.MAGIC_F_DETECT_MAGIC;
             values[Dfb.SHEET_MAGIC_FLAGS] = flags;
 
             // Daggerfall flies at LevitateMoveSpeed whatever the player's speed; Doom keeps that share of its own speed.

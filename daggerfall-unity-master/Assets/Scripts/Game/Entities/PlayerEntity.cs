@@ -564,6 +564,12 @@ namespace DaggerfallWorkshop.Game.Entity
 
         public bool IntermittentEnemySpawn(uint Minutes)
         {
+            // Doomerfall: in a bridge session a dungeon's roll is seeded from the dungeon and the game minute (DoomerfallEncounterSeeds).
+            return Doomerfall.DoomerfallEncounters.SeededRoll != null ? Doomerfall.DoomerfallEncounters.SeededRoll(Minutes, RollEnemySpawn) : RollEnemySpawn(Minutes);
+        }
+
+        bool RollEnemySpawn(uint Minutes)
+        {
             // Define minimum distance from player based on spawn locations
             const int minDungeonDistance = 8;
             const int minLocationDistance = 10;

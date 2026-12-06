@@ -940,6 +940,7 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects
                 effectTemplate.Properties.SupportChance,
                 effectTemplate.Properties.SupportMagnitude);
             effectEntryOut = new EffectEntry(effectTemplate.Key, effectSettings);
+            Doomerfall.DoomerfallCrowdSpells.ConvertClassic(ref effectEntryOut); // Doomerfall: crowd spells get the standard settings
 
             return true;
         }

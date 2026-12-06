@@ -11,6 +11,9 @@ struct FLevelLocals;
 
 struct DDEncPlacementIn { uint64_t placement; DVector3 pos; int enemyType; bool quest; };
 // side: -1 in a united dungeon, else the Civil War army (0 or 1); stance: Thing_Hate's type toward the player (card 6).
+// Magic 6 (dd_spellrank.cpp): a placement's kind for spells on enemies, from any member's id; 2 titan, 3 quest foe.
+void DD_SpellRankSet(uint64_t memberId, int kind);
+
 struct DDEncMookOut { uint64_t id; PClassActor *cls; DVector3 pos; int placement; int member; int side = -1; int stance = 0; };
 
 // Plans the request (header = the area, location and region lines) and finds a spot for every mook. Member 0 of each

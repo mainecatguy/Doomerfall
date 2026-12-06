@@ -312,6 +312,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
                 magnitudePlusMaxSpinner.Enabled = false;
                 magnitudePerLevelSpinner.Enabled = false;
             }
+            Doomerfall.DoomerfallCrowdSpells.EditorShown(EffectTemplate, NativePanel, new[] { durationBaseSpinner, durationPlusSpinner, durationPerLevelSpinner, chanceBaseSpinner, chancePlusSpinner, chancePerLevelSpinner, magnitudeBaseMinSpinner, magnitudeBaseMaxSpinner, magnitudePlusMinSpinner, magnitudePlusMaxSpinner, magnitudePerLevelSpinner }); // Doomerfall: crowd spells
         }
 
         protected virtual EffectEntry GetEffectEntry()
@@ -372,12 +373,13 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
 
         protected virtual void UpdateCosts()
         {
+            if (!IsSetup) return; // Doomerfall: crowd spell ranges are set during Setup, before the spinners hold values
             if (OnSettingsChanged != null)
                 OnSettingsChanged();
 
             // Get spell cost
             (int _, int spellPointCost) = FormulaHelper.CalculateEffectCosts(EffectEntry);
-            spellCostLabel.Text = spellPointCost.ToString();
+            spellCostLabel.Text = Doomerfall.DoomerfallCrowdSpells.CostText(EffectEntry, spellPointCost); // Doomerfall: fractional crowd costs
         }
 
         protected virtual void SetSpinners(EffectSettings settings)
