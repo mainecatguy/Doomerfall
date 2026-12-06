@@ -49,6 +49,7 @@ uint32_t acceptedGeneration;
 double acceptedOx, acceptedOz, originX, originZ;
 int listTic;
 bool listPending, everListed, wantList, scalesLoaded, acceptedIndoors, indoors;
+bool acceptedPartial, skipUpdate;	// the list being received is a DFB_TOWNSFOLK_UPDATE; ignore the update being received
 bool snapList; // The pending list comes after a menu ran the clock (dd_resync.cpp): place everyone at once.
 uint32_t currentContext;
 
@@ -335,13 +336,28 @@ void DD_TownsfolkTick(FLevelLocals *Level)
 		listPending = false;
 		snap = snapList;
 		snapList = false;
-		rows.swap(accepted);
-		accepted.clear();
-		corpseRows.swap(acceptedCorpses);
-		acceptedCorpses.clear();
-		originX = acceptedOx;
-		originZ = acceptedOz;
-		indoors = acceptedIndoors;
+		if (acceptedPartial)
+		{
+			// Only what changed: bring everyone else to this moment, then apply the changes.
+			const double dt = (Level->maptime - listTic) / double(TICRATE);
+			for (auto &[id, r] : rows) { r.x += r.vx * dt; r.y += r.vy * dt; }
+			for (auto &[id, r] : accepted)
+			{
+				if (r.flags & DFB_TOWNSPERSON_GONE) rows.erase(id);
+				else rows[id] = r;
+			}
+			accepted.clear();
+		}
+		else
+		{
+			rows.swap(accepted);
+			accepted.clear();
+			corpseRows.swap(acceptedCorpses);
+			acceptedCorpses.clear();
+			originX = acceptedOx;
+			originZ = acceptedOz;
+			indoors = acceptedIndoors;
+		}
 		listTic = Level->maptime;
 	}
 	PClassActor *cls = PClass::FindActor("DFTownsperson");
@@ -380,6 +396,8 @@ void DD_TownsfolkTick(FLevelLocals *Level)
 		spawned++;
 	}
 	if (spawned) DD_DebugPrintf("DDTOWNSFOLK spawned %d, listed %d\n", spawned, int(rows.size()));
+	static int reported = -1;	// a line in the log whenever the number of people shown changes
+	if (int(present.size()) + spawned != reported) DD_DebugPrintf("DDTOWNSFOLK showing %d, listed %d\n", reported = int(present.size()) + spawned, int(rows.size()));
 	TickCorpses(Level);
 }
 
@@ -401,6 +419,16 @@ bool DD_TownsfolkEvent(const dfb_event &e)
 	{
 		dfb_townsfolk b;
 		memcpy(&b, e.payload, sizeof(b));
+		if (b.space == DFB_TOWNSFOLK_UPDATE)
+		{
+			// Changes to the list Doom has. With no list yet, or one on its way, they mean nothing: the whole list follows.
+			skipUpdate = wantList || !everListed || indoors;
+			acceptedGeneration = b.generation;
+			if (!skipUpdate && !listPending) { accepted.clear(); acceptedPartial = true; }
+			return true;
+		}
+		skipUpdate = false;
+		acceptedPartial = false;
 		acceptedGeneration = b.generation;
 		acceptedOx = b.origin_x;
 		acceptedOz = b.origin_z;
@@ -413,7 +441,10 @@ bool DD_TownsfolkEvent(const dfb_event &e)
 	{
 		dfb_townsperson p;
 		memcpy(&p, e.payload, sizeof(p));
-		if (p.generation == acceptedGeneration) accepted[p.id] = { p.archive, p.flags, p.x, p.y, p.vx, p.vy, p.facing, p.z };
+		if (skipUpdate) return true;
+		if (p.generation != acceptedGeneration) return true;
+		if ((p.flags & DFB_TOWNSPERSON_GONE) && !acceptedPartial) accepted.erase(p.id);
+		else accepted[p.id] = { p.archive, p.flags, p.x, p.y, p.vx, p.vy, p.facing, p.z };
 		return true;
 	}
 	case DFB_KIND_TOWNSFOLK_CORPSE:
@@ -427,6 +458,11 @@ bool DD_TownsfolkEvent(const dfb_event &e)
 	{
 		dfb_townsfolk b;
 		memcpy(&b, e.payload, sizeof(b));
+		if (b.space == DFB_TOWNSFOLK_UPDATE)
+		{
+			if (!skipUpdate && b.generation == acceptedGeneration && currentContext == DFB_WORLD_EXTERIOR) listPending = true;
+			return true;
+		}
 		// A list for the other side of a door is stale: the street list must not land in a house, nor the reverse.
 		const uint32_t want = acceptedIndoors ? DFB_WORLD_INTERIOR : DFB_WORLD_EXTERIOR;
 		if (b.generation == acceptedGeneration && (currentContext == want || b.count == 0)) { listPending = true; everListed = true; }

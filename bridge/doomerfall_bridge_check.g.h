@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0x8ebb0917ef45ec45ULL
+#define DFB_SCHEMA_HASH 0xfe95e37d11af5450ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -190,6 +190,7 @@ static_assert((DFB_NPC_TAG) == (6u), DFB_STALE);
 static_assert((DFB_NPC_TAG_SHIFT) == (61u), DFB_STALE);
 static_assert((DFB_TOWNSPERSON_TAG) == (7u), DFB_STALE);
 static_assert((DFB_TOWNSPERSON_GUARD) == (1u), DFB_STALE);
+static_assert((DFB_TOWNSPERSON_GONE) == (2u), DFB_STALE);
 static_assert((DFB_MONSTER_TAG) == (5u), DFB_STALE);
 static_assert((DFB_MONSTER_TAG_SHIFT) == (61u), DFB_STALE);
 static_assert((DFB_MONSTER_MEMBER_BITS) == (12u), DFB_STALE);
@@ -448,6 +449,7 @@ static_assert((DFB_FACT_SESSION) == (2u), DFB_STALE);
 static_assert((DFB_PLACE_NO_NAME) == (65535u), DFB_STALE);
 static_assert((DFB_TOWNSFOLK_STREETS) == (0u), DFB_STALE);
 static_assert((DFB_TOWNSFOLK_INTERIOR) == (1u), DFB_STALE);
+static_assert((DFB_TOWNSFOLK_UPDATE) == (2u), DFB_STALE);
 
 static_assert(sizeof(dfb_hud_art) == 8, DFB_STALE);
 static_assert(offsetof(dfb_hud_art, format) == 0, DFB_STALE);

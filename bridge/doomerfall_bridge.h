@@ -310,6 +310,7 @@ extern "C" {
 #define DFB_NPC_TAG_SHIFT       61u
 #define DFB_TOWNSPERSON_TAG     7u
 #define DFB_TOWNSPERSON_GUARD   1u  /* dfb_townsperson.flags: idles with the guard record */
+#define DFB_TOWNSPERSON_GONE    2u  /* dfb_townsperson.flags, in a DFB_TOWNSFOLK_UPDATE list: this person is no longer listed */
 
 #define DFB_MONSTER_TAG         5u
 #define DFB_MONSTER_TAG_SHIFT   61u
@@ -1097,9 +1098,14 @@ typedef struct dfb_npc
 
 /* One townsfolk list. Rows are Daggerfall world units relative to origin, so floats keep their precision.
    An interior list (space DFB_TOWNSFOLK_INTERIOR) holds the people at home in the building the player is in; its rows
-   are Doom map units in that interior's map, and the origin is unused. */
+   are Doom map units in that interior's map, and the origin is unused.
+   A DFB_TOWNSFOLK_UPDATE list is a streets list that holds only what changed since the last list: each row replaces that
+   person's row (Doom advances every older row to the moment the update lands first), a row with DFB_TOWNSPERSON_GONE
+   removes the person, and nobody else is touched. It carries no corpses. Daggerfall sends a whole streets list when Doom
+   asks for one, after a hold, and every few seconds. */
 #define DFB_TOWNSFOLK_STREETS  0u
 #define DFB_TOWNSFOLK_INTERIOR 1u
+#define DFB_TOWNSFOLK_UPDATE   2u
 typedef struct dfb_townsfolk
 {
 	uint32_t generation;

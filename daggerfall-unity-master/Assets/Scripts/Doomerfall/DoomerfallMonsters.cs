@@ -240,6 +240,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         void Update()
         {
+            if (bridge.DoomLoading) // Doom is not reading the bridge; the poll carries on after the hold
+                return;
             if (Time.unscaledTime < nextPoll && !resend)
                 return;
             nextPoll = Time.unscaledTime + PollSeconds;
