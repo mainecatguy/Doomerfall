@@ -31,10 +31,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [fsObject("v1")]
         public sealed class LedgerData
         {
+            // In play, each pile's items. A save written before compact records keeps them here too.
             public Dictionary<string, ItemData_v1[]> piles = new Dictionary<string, ItemData_v1[]>();
             // Shop shelves and house containers restock by date, so their stocked date is kept with their contents.
             public Dictionary<string, int> stocked = new Dictionary<string, int>();
+            // In the save file: each pile's items in DoomerfallItemCodec's compact form ("" when emptied). Read into piles on load.
+            public Dictionary<string, string> packed;
         }
+
+        // Compact pile records that could not be read back: kept as they are and written again, so nothing is lost.
+        readonly Dictionary<string, string> unreadable = new Dictionary<string, string>();
 
         struct Pile
         {
@@ -90,6 +96,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (SaveLoadManager.Instance != null && SaveLoadManager.Instance.LoadInProgress)
                 return;
             ledger = new LedgerData();
+            unreadable.Clear();
             ForgetSpace();
         }
 
@@ -97,6 +104,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal void ForgetWorld()
         {
             ledger = new LedgerData();
+            unreadable.Clear();
             ForgetSpace();
         }
 
@@ -492,18 +500,53 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // Called with the staged save, before the bundle's file count is taken.
         internal void WriteLedger(string folder)
         {
-            File.WriteAllText(Path.Combine(folder, LedgerFile), SaveLoadManager.Serialize(typeof(LedgerData), ledger, false), new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(folder, LedgerFile), SaveLoadManager.Serialize(typeof(LedgerData), Packed(ledger, unreadable), false), new UTF8Encoding(false));
+            bridge.LogLine(string.Format("items: ledger written with {0} piles, {1}", ledger.piles.Count, DoomerfallItemCodec.Form));
+        }
+
+        /// <summary>The save file's form of a ledger: every pile's items compact, none in full item JSON.</summary>
+        internal static LedgerData Packed(LedgerData data, Dictionary<string, string> unreadable)
+        {
+            LedgerData saved = new LedgerData { piles = null, stocked = data.stocked, packed = new Dictionary<string, string>(data.piles.Count) };
+            foreach (KeyValuePair<string, string> entry in unreadable)
+                if (!data.piles.ContainsKey(entry.Key))
+                    saved.packed[entry.Key] = entry.Value;
+            foreach (KeyValuePair<string, ItemData_v1[]> entry in data.piles)
+                saved.packed[entry.Key] = DoomerfallItemCodec.Pack(entry.Value);
+            return saved;
+        }
+
+        /// <summary>Reads a ledger file's text, old full-JSON piles or compact ones, into the in-play form.</summary>
+        internal static LedgerData Unpacked(string text, Dictionary<string, string> unreadable, Action<string> log)
+        {
+            LedgerData data = (text != null ? (LedgerData)SaveLoadManager.Deserialize(typeof(LedgerData), text) : null) ?? new LedgerData();
+            if (data.piles == null)
+                data.piles = new Dictionary<string, ItemData_v1[]>();
+            if (data.stocked == null)
+                data.stocked = new Dictionary<string, int>();
+            if (data.packed != null)
+                foreach (KeyValuePair<string, string> entry in data.packed)
+                {
+                    try
+                    {
+                        data.piles[entry.Key] = DoomerfallItemCodec.Unpack(entry.Value);
+                    }
+                    catch (Exception e)
+                    {
+                        unreadable[entry.Key] = entry.Value;
+                        log("items: ERROR pile " + entry.Key + " record unreadable, kept as it was for the next save: " + e.Message);
+                    }
+                }
+            data.packed = null;
+            return data;
         }
 
         // A save without the file comes from before this feature, so nothing in it has been picked up through Doom.
         internal void ReadLedger(string folder)
         {
             string path = Path.Combine(folder, LedgerFile);
-            ledger = File.Exists(path) ? (LedgerData)SaveLoadManager.Deserialize(typeof(LedgerData), File.ReadAllText(path)) ?? new LedgerData() : new LedgerData();
-            if (ledger.piles == null)
-                ledger.piles = new Dictionary<string, ItemData_v1[]>();
-            if (ledger.stocked == null)
-                ledger.stocked = new Dictionary<string, int>();
+            unreadable.Clear();
+            ledger = Unpacked(File.Exists(path) ? File.ReadAllText(path) : null, unreadable, bridge.LogLine);
             ForgetSpace();
             bridge.LogLine("items: ledger restored with " + ledger.piles.Count + " piles");
         }

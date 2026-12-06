@@ -52,9 +52,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             public int mapId;
             public int x, y, z;          // Daggerfall units within the dungeon, whole so a rebuilt pile keeps its identity.
             public bool rolled;
-            public ItemData_v1[] drop;
+            public ItemData_v1[] drop;   // in play; in a save written before compact records, also there
             public int building;         // the building key when it died in a town building (interior is true), else 0
             public bool interior;
+            // In the save file: drop in DoomerfallItemCodec's compact form. Read into drop on load; null in play,
+            // unless that record could not be read, when it is kept as it was for the next save.
+            public string items;
         }
 
         // One 'create foe' member Daggerfall placed: a quest placement until its leader dies or its quest ends.
@@ -1060,7 +1063,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     left++;
                     continue;
                 }
-                saved.deaths[entry.Key] = entry.Value;
+                saved.deaths[entry.Key] = Packed(entry.Value);
             }
             // An ambush whose leader is dead and rolled is over: Doom keeps its living followers, the ledger its dead.
             foreach (Ambush ambush in ledger.ambushes)
@@ -1074,7 +1077,36 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (entry.Value.random || QuestMachine.Instance.GetQuest(entry.Value.questUid) != null)
                     saved.questAmbushes[entry.Key] = entry.Value;
             File.WriteAllText(Path.Combine(folder, LedgerFile), SaveLoadManager.Serialize(typeof(LedgerData), saved, false), new UTF8Encoding(false));
-            bridge.LogLine(string.Format("monsters: ledger written with {0} deaths, {1} ambushes, {2} quest ambushes, {3} followers left to the location record", saved.deaths.Count, saved.ambushes.Count, saved.questAmbushes.Count, left));
+            bridge.LogLine(string.Format("monsters: ledger written with {0} deaths, {1} ambushes, {2} quest ambushes, {3} followers left to the location record, drops {4}",
+                saved.deaths.Count, saved.ambushes.Count, saved.questAmbushes.Count, left, DoomerfallItemCodec.Form));
+        }
+
+        /// <summary>The save file's form of a death: its drop compact, not in full item JSON.</summary>
+        internal static Death Packed(Death d)
+        {
+            if (d.drop == null)
+                return d;   // no drop, or an unreadable record kept in items
+            return new Death { mapId = d.mapId, x = d.x, y = d.y, z = d.z, rolled = d.rolled, building = d.building, interior = d.interior, items = DoomerfallItemCodec.Pack(d.drop) };
+        }
+
+        /// <summary>Reads compact drops back into each death's drop. A save from before compact records has them in drop already.</summary>
+        internal static void UnpackDrops(LedgerData data, Action<string> log)
+        {
+            foreach (KeyValuePair<string, Death> entry in data.deaths)
+            {
+                Death d = entry.Value;
+                if (d == null || d.items == null)
+                    continue;
+                try
+                {
+                    d.drop = DoomerfallItemCodec.Unpack(d.items);
+                    d.items = null;
+                }
+                catch (Exception e)
+                {
+                    log("monsters: ERROR death " + entry.Key + " drop record unreadable, kept as it was for the next save: " + e.Message);
+                }
+            }
         }
 
         // A follower whose death the location record kept (WriteLedger left it out of this file).
@@ -1100,6 +1132,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 ledger.questAmbushes = new Dictionary<string, QuestAmbush>();
             if (ledger.questItemsDropped == null)
                 ledger.questItemsDropped = new Dictionary<string, int>();
+            UnpackDrops(ledger, bridge.LogLine);
             IndexDeaths();
             LoadCount++;
             listed.Clear();
