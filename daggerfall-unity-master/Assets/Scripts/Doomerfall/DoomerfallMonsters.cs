@@ -148,6 +148,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (SaveLoadManager.Instance != null && SaveLoadManager.Instance.LoadInProgress)
                 return;
             ledger = new LedgerData();
+            LoadCount++;
             listed.Clear();
             outdoorNew.Clear();
             outdoorGone.Clear();
@@ -542,28 +543,53 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             pendingAmbushes.Clear();
         }
 
-        // A random outdoor encounter's id: the place's genome and the game minute, so the same roll is the same pack.
-        internal static ulong OutdoorSeed(int genome, uint minute)
+        /// <summary>Counts loads and new games: Doom forgets its outdoor list on each (DoomerfallOutdoorPacks).</summary>
+        internal int LoadCount { get; private set; }
+
+        // A grid pack's id (DoomerfallOutdoorPacks) names its home cell: placement bit 48 marks a grid pack, bit 47 a town
+        // pack (Doom holds a town pack's living records back while it is not listed: dd_monsters.cpp IsTownPack), the
+        // cell in bits 24-35 (x) and 12-22 (z), and a fixed mark in bits 0-11. Members are member 0..N-1 of Doom's plan.
+        const ulong GridBit = 1UL << 48, GridTownBit = 1UL << 47, GridMark = 0xA5C;
+        const ulong GridCellBits = (0xFFFUL << 24) | (0x7FFUL << 12);
+
+        internal static bool GridPackId(long cx, long cz, bool town, out ulong id)
         {
-            return FoeMemberHash(Mix(Mix(14695981039346656037UL, 0x52000000L + genome), minute), 0);
+            id = 0;
+            if (cx < 0 || cx > 0xFFF || cz < 0 || cz > 0x7FF)
+                return false;
+            id = MakeId(GridBit | (town ? GridTownBit : 0) | (ulong)cx << 24 | (ulong)cz << 12 | GridMark, 0);
+            return true;
         }
 
-        /// <summary>Adds a random outdoor encounter Daggerfall rolled. False when the same roll is already recorded.</summary>
-        internal bool AddOutdoorEncounter(QuestAmbush place, MobileTypes enemy, ulong seed, uint minute)
+        internal static bool IsGridPack(ulong id)
         {
-            string key = Key(MakeId(seed, 0));
-            if (ledger.questAmbushes.ContainsKey(key))
-                return false;
-            place.random = true;
-            place.outdoor = true;
-            place.enemy = (int)enemy;
-            place.foe = enemy.ToString();
-            ledger.questAmbushes[key] = place;
-            outdoorNew.Add(Convert.ToUInt64(key, 16));
+            ulong placement = (id >> (int)Dfb.MONSTER_MEMBER_BITS) & PlacementMask;
+            return (id >> (int)Dfb.MONSTER_TAG_SHIFT) == Dfb.MONSTER_TAG && (placement & ~(GridTownBit | GridCellBits)) == (GridBit | GridMark);
+        }
+
+        /// <summary>Sends a grid pack with its home's facts and its spot of the moment (Daggerfall world units). Nothing is
+        /// recorded here: the pack is a function of its cell and the game time.</summary>
+        internal void SendGridPack(ulong id, MobileTypes enemy, QuestAmbush facts, double spotX, double spotZ)
+        {
+            SendOutdoorFacts(facts);
+            DfbEvent e = default(DfbEvent);
+            e.kind = Dfb.KIND_OUTDOOR_FOE;
+            e.tic = (uint)Time.frameCount;
+            e.monster = new DfbMonster { id = id, state = Dfb.MONSTER_AMBUSH, enemyType = (int)enemy, x = (float)spotX, y = (float)spotZ };
+            bridge.Send(ref e);
             bridge.LogLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "encounters: outdoor {0} {1} minute {2} in {3} '{4}' region {5} '{6}' pixel {7},{8} area level {9} genome {10}",
-                key, enemy, minute, place.place, place.placeName, place.region, place.regionName, place.pixelX, place.pixelY, place.areaLevel, place.genome));
-            return true;
+                "encounters: outdoor {0:x16} {1} sent at {2:F0},{3:F0} ({4} '{5}' area level {6})", id, enemy, spotX, spotZ, facts.place, facts.placeName, facts.areaLevel));
+        }
+
+        /// <summary>A grid pack left Daggerfall's reach, or a town pack phased out at dawn.</summary>
+        internal void ExpireGridPack(ulong id)
+        {
+            DfbEvent e = default(DfbEvent);
+            e.kind = Dfb.KIND_OUTDOOR_FOE;
+            e.tic = (uint)Time.frameCount;
+            e.monster = new DfbMonster { id = id, state = Dfb.MONSTER_EXPIRED };
+            bridge.Send(ref e);
+            bridge.LogLine(string.Format("encounters: outdoor {0:x16} expired", id));
         }
 
         // A random outdoor pack is left behind when the player goes inside or more than one map pixel away from where it
@@ -816,6 +842,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 bridge.LogLine("monsters: repeat death ignored " + key);
                 return;
             }
+            // A grid pack's dead are Doom's monster records (the world table, saved in the chunk records), not ledger deaths.
+            if (IsGridPack(id))
+            {
+                bridge.LogLine(string.Format("monsters: death {0}, outdoor grid pack member {1}", key, id & MemberMask));
+                return;
+            }
             // A random outdoor pack's dead are not kept: the pack is forgotten once the player leaves it. Its leader
             // drops nothing from Daggerfall's tables yet, as outdoor piles cannot be shown in Doom.
             QuestAmbush pack;
@@ -993,6 +1025,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 ledger.questAmbushes = new Dictionary<string, QuestAmbush>();
             if (ledger.questItemsDropped == null)
                 ledger.questItemsDropped = new Dictionary<string, int>();
+            LoadCount++;
             listed.Clear();
             outdoorNew.Clear();     // a loaded outdoor pack is in Doom's own save
             outdoorGone.Clear();
