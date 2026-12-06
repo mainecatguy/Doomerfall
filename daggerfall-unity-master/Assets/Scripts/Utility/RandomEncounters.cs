@@ -1364,13 +1364,26 @@ namespace DaggerfallWorkshop.Utility
             }
             else
             {
-                int climate = playerGPS.CurrentClimateIndex;
-                bool isDay = DaggerfallUnity.Instance.WorldTime.Now.IsDay;
+                // Doomerfall: the outdoor tables are chosen by OutdoorEncounterTableIndex, which outdoor packs also call
+                // with a place's own climate, rectangle and time.
+                encounterTableIndex = OutdoorEncounterTableIndex(playerGPS.CurrentClimateIndex, playerGPS.IsPlayerInLocationRect,
+                    DaggerfallUnity.Instance.WorldTime.Now.IsDay);
+                if (encounterTableIndex < 0)
+                    return MobileTypes.None;
+            }
 
-                if (playerGPS.IsPlayerInLocationRect)
+            return ChooseEnemyFromTable(encounterTableIndex, Game.WorldLevel.Danger);   // Doomerfall: area level in a bridge session
+        }
+
+        /// <summary>Doomerfall: the outdoor encounter table for a climate, inside a location rectangle or not, by day or
+        /// night, as ChooseRandomEnemy picks it; -1 for none.</summary>
+        public static int OutdoorEncounterTableIndex(int climate, bool inLocationRect, bool isDay)
+        {
+            int encounterTableIndex;
+            if (inLocationRect)
                 {
                     if (isDay)
-                        return MobileTypes.None;
+                        return -1;
 
                     // Player in location rectangle, night
                     switch (climate)
@@ -1398,7 +1411,7 @@ namespace DaggerfallWorkshop.Utility
                             break;
 
                         default:
-                            return MobileTypes.None;
+                            return -1;
                     }
                 }
                 else
@@ -1431,7 +1444,7 @@ namespace DaggerfallWorkshop.Utility
                                 break;
 
                             default:
-                                return MobileTypes.None;
+                                return -1;
                         }
                     }
                     else
@@ -1462,14 +1475,17 @@ namespace DaggerfallWorkshop.Utility
                                 break;
 
                             default:
-                                return MobileTypes.None;
+                                return -1;
                         }
                     }
                 }
-            }
+            return encounterTableIndex;
+        }
 
+        /// <summary>Doomerfall: an enemy from this table at this level, as ChooseRandomEnemy picks it (UnityEngine.Random).</summary>
+        public static MobileTypes ChooseEnemyFromTable(int encounterTableIndex, int playerLevel)
+        {
             int roll = Dice100.Roll();
-            int playerLevel = Game.WorldLevel.Danger;   // Doomerfall: area level in a bridge session
             int min;
             int max;
 

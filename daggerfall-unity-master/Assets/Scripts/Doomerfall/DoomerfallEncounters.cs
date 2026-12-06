@@ -18,7 +18,7 @@
 // alert, as EnemyDeath does. Daggerfall's own rules (raised, lowered, eight hours to fade) are unchanged.
 //
 // Outdoors (a town street or the wilderness) DoomerfallHiddenWorld keeps Daggerfall's own spawn loop suppressed
-// (RelaysHere); DoomerfallOutdoorPacks runs Daggerfall's rolls itself and each outdoor roll is handed to it here. A roll
+// (RelaysHere); DoomerfallOutdoorPacks makes outdoor packs from the place and game time instead. A roll
 // that arrives from anywhere else (a building) is logged and dropped.
 
 using System;
@@ -92,7 +92,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             GameManager game = GameManager.Instance;
             if (outdoor && !game.PlayerEnterExit.IsPlayerInside)
             {
-                outdoor.OnRolled(lineOfSightCheck, minDistance, minute);
+                bridge.LogLine("encounters: an outdoor roll at minute " + minute + " is not used; outdoor packs come from the place and game time");
                 return;
             }
             DfbUzState peer;

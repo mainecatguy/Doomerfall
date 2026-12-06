@@ -256,7 +256,7 @@ extern "C" {
 #define DFB_KIND_MONSTERS_END      53  /* DF to UZ; the list is complete; payload: dfb_world_items */
 #define DFB_KIND_MONSTER_HURT      59  /* UZ to DF; a quest leader was first damaged; payload: dfb_monster_death */
 #define DFB_KIND_FOE_CALM          72  /* DF to UZ; a quest foe's pack is calmed ('restrain foe') or no longer calmed; sent when it changes and with every monster list or outdoor pack; Doom freezes the pack, labels it, makes it pass-through and lets only the player's punch hurt it; payload: dfb_foe_calm */
-#define DFB_KIND_OUTDOOR_FOE       58  /* DF to UZ; one outdoor pack (a quest ambush, DFB_MONSTER_PLACE, or a random encounter, DFB_MONSTER_AMBUSH): Doom plans and spawns it once near the player from the outdoor facts sent just before it (DFB_KIND_ENCOUNTER_AREA and _TEXT with generation 0), or removes it (DFB_MONSTER_GONE); payload: dfb_monster, generation and position unused */
+#define DFB_KIND_OUTDOOR_FOE       58  /* DF to UZ; one outdoor pack (a quest ambush, DFB_MONSTER_PLACE, or a random encounter, DFB_MONSTER_AMBUSH): Doom plans and spawns it once near the player from the outdoor facts sent just before it (DFB_KIND_ENCOUNTER_AREA and _TEXT with generation 0), or removes it (DFB_MONSTER_GONE). A grid pack (DoomerfallOutdoorPacks, DFB_MONSTER_AMBUSH) carries its spot in Daggerfall world units in x,y and is shown there; DFB_MONSTER_EXPIRED drops it from Doom's list. UZ to DF: a grid pack whose members are all dead (DFB_MONSTER_DEAD, id its leader); payload: dfb_monster, generation unused */
 #define DFB_KIND_MONSTERS_REQUEST  54  /* UZ to DF; send the current list again; payload: dfb_world_items */
 /* Encounters: the area facts the encounter planner needs, sent inside each monster list (between BEGIN and END).
    Each Daggerfall enemy is one encounter whose leader is member 0; only the leader's death counts for drops and quests. */
@@ -318,6 +318,7 @@ extern "C" {
 #define DFB_MONSTER_DEAD   2u  /* Daggerfall has this id as dead */
 #define DFB_MONSTER_AMBUSH 3u  /* a living random encounter's pack (a rest ambush in a dungeon, or outdoors through DFB_KIND_OUTDOOR_FOE); the id is its leader (member 0) */
 #define DFB_MONSTER_GONE   4u  /* the quest removed this foe: its whole pack leaves, with no deaths */
+#define DFB_MONSTER_EXPIRED 5u /* a grid pack left Daggerfall's reach, or a town pack phased out at dawn (DFB_KIND_OUTDOOR_FOE) */
 
 #define DFB_ITEM_TAKEN     0u  /* everything in the pile moved to the player */
 #define DFB_ITEM_PARTIAL   1u  /* some moved; the rest stays in the pile */
@@ -964,7 +965,7 @@ typedef struct dfb_monster
 {
 	uint64_t id;
 	uint32_t generation;
-	uint32_t state;       /* DFB_MONSTER_PLACE, DFB_MONSTER_AMBUSH, DFB_MONSTER_DEAD or DFB_MONSTER_GONE */
+	uint32_t state;       /* DFB_MONSTER_PLACE, DFB_MONSTER_AMBUSH, DFB_MONSTER_DEAD, DFB_MONSTER_GONE or DFB_MONSTER_EXPIRED */
 	float x;
 	float y;
 	float z;

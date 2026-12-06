@@ -85,6 +85,7 @@ void DD_MonstersTick(FLevelLocals *Level);
 void DD_MonstersEnterInterior(FLevelLocals *Level, int spaceId);	// dd_monsters.cpp: quest foe packs in a town building
 void DD_MonstersTickInterior(FLevelLocals *Level);
 void DD_MonstersTickOutdoor(FLevelLocals *Level);
+bool DD_OutdoorRowHeld(uint64_t id);	// dd_monsters.cpp: a town pack's living row waits while the pack is not listed
 void DD_NpcSetup(AActor *mo, uint64_t id, bool awaitList);
 void DD_NpcsTick(FLevelLocals *Level);
 void DD_TownsfolkTick(FLevelLocals *Level);
@@ -970,6 +971,7 @@ namespace
 
 	void Restore(FLevelLocals *Level, const Record &r)
 	{
+		if (r.kind == KMonster && DD_OutdoorRowHeld(r.id)) return;	// [Doomerfall] a town pack by day (dd_monsters.cpp)
 		PClassActor *cls = PClass::FindActor(r.cls);
 		if (!cls)
 		{
@@ -3534,6 +3536,44 @@ bool DDTreadmill_WorldToLocal(double x, double y, double &doomX, double &doomY)
 	doomX = local.X;
 	doomY = local.Y;
 	return true;
+}
+
+// [Doomerfall] Outdoor grid packs (dd_monsters.cpp).
+bool DDTreadmill_OutdoorSpotLive(double x, double y)
+{
+	if (!primaryLevel || handoff.pending) return false;
+	Record r;
+	r.x = x;
+	r.y = y;
+	return LiveAt(r);
+}
+
+bool DDTreadmill_HasRow(uint64_t id) { return table.count(id) != 0; }
+
+bool DDTreadmill_RowDead(uint64_t id)
+{
+	auto it = table.find(id);
+	return it != table.end() && (it->second.kind == KCorpse || it->second.kind == KGone);
+}
+
+int DDTreadmill_RestoreMonsterRowAt(uint64_t id, double x, double y, double z)
+{
+	auto it = table.find(id);
+	if (!primaryLevel || it == table.end() || it->second.kind != KMonster || expected.count(id)) return 0;
+	Record r = it->second;
+	const DVector3 world = ToWorld(DVector3(x, y, z), originX, originY);
+	r.x = world.X;
+	r.y = world.Y;
+	r.z = world.Z;
+	Store(r);
+	if (!LiveAt(r)) return 0;
+	Restore(primaryLevel, r);
+	return expected.count(id) ? 1 : 0;
+}
+
+void DDTreadmill_ParkMonster(AActor *mo)
+{
+	if (DDTreadmill_Active || townActive) Park(mo, originX, originY);
 }
 
 bool DDTreadmill_PlayerSpace(double &x, double &y, double &z, double &yawDegrees, int &target)
