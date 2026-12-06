@@ -4,8 +4,8 @@ Draft for owner approval. Not in `work/todo.md`.
 
 Tint DRLA guns by their Daggerfall material at runtime, in UZDoom: world pickups, inventory icons, and every
 first-person frame. The tinted materials are Silver, Elven, Dwarven, Mithril, Adamantium, Ebony, Orcish and Daedric;
-Iron and Steel stay untinted. The output must match `tools/material_tint/material_tint_F14.py` pixel for pixel. The
-look is decided and must not change.
+Iron and Steel stay untinted. The output must look identical to `tools/material_tint/material_tint_F14.py`, within
+the tolerance below. The look is decided and must not change.
 
 Owner's words (2026-12-06):
 - Runtime conversion, not pre-converted packs.
@@ -16,6 +16,7 @@ Owner's words (2026-12-06):
 - "Simple multithreading i.e. background worker is okay. Gui needs to block until worker is done. … the solution must
   not be overcomplicated or have many edge cases."
 - "Speed it up as much as possible … Go ahead and work on that for part of the implementation."
+- "If they look nearly identical, if the difference is completely miniscule, take the speed up."
 - "Do the conversions as infrequently as possible, don't do them over and over … keep them in memory at least."
 
 ## Design (settled)
@@ -38,15 +39,22 @@ Owner's words (2026-12-06):
 ## Speed work (part of this card)
 
 Start from `tools/material_tint/tint_fused.cpp`, which is exact. One thread on a free core of this machine: Pistol
-7 ms, BFG 35 ms, Storm Uzi (worst) 196 ms. Make it as fast as possible while staying bit-exact. Suggestions only:
+7 ms, BFG 35 ms, Storm Uzi (worst) 196 ms. Make it as fast as possible. Exact output is not required; the tolerance
+below is. Suggestions only:
 - lookup tables for sRGB↔linear;
 - a fast cbrt, or a LUT for OKLab;
-- fewer full-frame passes;
-- float or smaller scratch where the result stays identical (scratch is about 320 B per pixel now);
-- SIMD the compiler can do simply;
+- 32-bit floats and SIMD-friendly summation order;
+- fewer full-frame passes and smaller scratch (about 320 B per pixel now);
 - no allocation per frame.
 
-Any deviation from 0 differing pixels goes to the owner before it is kept.
+**Tolerance (proposed numbers, owner to confirm):** compared with `pyref.py` output, per set:
+- alpha is identical;
+- at least 99.9% of opaque pixels are within 2/255 on every RGB channel;
+- the pixels off by more than 2/255 form no 8-connected group larger than 4 pixels. This catches a whole region
+  flipping class (metal, wood, light, light/dark split), which would change the look.
+
+Keep the exact port in `tools/material_tint/` as the check. Over tolerance means slower but closer, not a judgement
+call.
 
 **Targets on an imitated slow machine:** the worker is pinned to one core, with a CPU-burning thread pinned to the same
 core at the same priority. Measured in-engine, from queue to done:
@@ -59,8 +67,9 @@ numbers and propose a disk cache to the owner. Do not build it.
 Done when:
 - A `-ddtinttest` flag (test code in its own file) dumps the tinted frames of the 7 reference sets in
   `work/notes/20261206-material-tint-runtime.md` (BFG Adamantium, Laser Rifle Daedric, Minigun Ebony, Pistol Orcish,
-  Storm Uzi Elven, Nanomachic Mithril, Storm Uzi Silver). The dump shows 0 differing opaque pixels against
-  `tools/material_tint/pyref.py` output.
+  Storm Uzi Elven, Nanomachic Mithril, Storm Uzi Silver). All 7 are within the tolerance above against
+  `tools/material_tint/pyref.py` output. The notes include the counts, plus one reference / new / 16× amplified
+  difference image per set for the owner to view.
 - The slow-machine timings above are reported for both target sets, pass or fail, along with free-core timings.
 - In a paired run:
   - a monster drop of a tinted material appears only once tinted, never flashing untinted;
