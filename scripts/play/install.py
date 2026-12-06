@@ -39,7 +39,7 @@ TRY = [
     "What to try in this build (integration at 399b9c24). If a key does nothing, bind it in Options, Customize Controls, Doomerfall Controls.",
     " 1. Dungeons: walk to the dungeon door of any town; the Loading... screen shows for up to ~10 s on the first visit, then you are inside. Try a crypt, and Privateer's Hold. Tilted-door dungeons and loading a save inside a freshly converted dungeon are unverified.",
     " 2. New Game has no DRLA class menu and no class kit; the fist is on hotkey 1.",
-    " 3. The Light Carbine (a semi-automatic Battle Rifle, +20% damage) drops from Battle Rifle monsters about half the time.",
+    " 3. The new rifles (Bolt-Action, Infantry, Lever-Action, Hunting) fire one shot per pull and reload from bullets.",
     " 4. Drop a pile of one ammo type: it shows Doom's clip, shells, rocket or cell sprite, and stays that way after leaving and coming back.",
     " 5. A gun's Info text lists its weapon types (Automatics for the chaingun, minigun, autocannon, assault rifle chaingun).",
     " 6. The travel map shows a danger word only for dungeons.",
@@ -213,6 +213,7 @@ def main():
     subprocess.check_call([sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py"), str(target / "doomerfall.pk3")])
     subprocess.check_call([sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py"), "--drla", str(target / "doomerfall-drla.pk3")])  # DRLA is always loaded here.
     shutil.copy2(launcher / "doomerfall-launcher.exe", target / "doomerfall-launcher.exe")
+    shutil.copy2(REPO / "credits.txt", target / "credits.txt")  # Every distribution carries the credits (rifles 02).
     first, last = install_mod_compat(target)
 
     play = PLAY.replace("@DAGGER@", str(GAME / "DAGGER")).replace("@IWAD@", str(GAME / "wads" / "DOOM2.WAD")).replace("@MODS@", str(GAME.parent / "GameMods"))

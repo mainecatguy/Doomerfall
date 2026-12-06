@@ -12,7 +12,7 @@ class DoomerfallWeaponCategoryTest : StaticEventHandler
 		"RLCombatPistol", "RLMarksmanPistol", "RLHandcannon", "RLHuntingRevolver", "RLSilencedPistol", "RLPP7",
 		"RLStormPistol", "RLMarksmanRifle", "RLBattleRifle", "RLVanguardRifle", "RLSniperRifle", "RLElephantGun",
 		"RLGaussRifle", "RLAntiMaterielRifle", "RLHighPowerMarksmanRifle", "RLAssaultRifleBattleRifle",
-		"DoomerfallLightCarbine",
+		"DoomerfallBoltActionRifle", "DoomerfallInfantryRifle", "DoomerfallLeverActionRifle", "DoomerfallHuntingRifle",
 		"RLAssaultRifleChaingun", "RLAssaultRifleMinigun", "RLAutocannon",
 		"RLFist", "RLDoubleChainsaw", "RLPiercingChainsaw", "RLEnergysaw", "RLRipper",
 		"RLNuclearPlasmaRifle", "RLNuclearBFG9000", "RLBFGInfinity", "RLNanoManufactureAmmoLaserRifle",

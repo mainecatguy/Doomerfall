@@ -1,0 +1,86 @@
+Doomerfall credits
+==================
+
+Doomerfall joins Daggerfall Unity and UZDoom. It is a free, noncommercial fan project. The people below made the
+resources and mods it uses; they keep all credit for their work. Thank you.
+
+
+Resources included in the Doomerfall modpack
+--------------------------------------------
+
+Weapons from Realm667 (https://www.realm667.com), whose resources are offered for free, noncommercial mods. Code,
+sprites and sounds are included, renamed for Doomerfall and rebalanced as Doomerfall rifles. Credits are copied from
+each download's credits file.
+
+Bolt-Action Rifle - Realm667 armory #1356, "Springfield Rifle"
+  Submitted by: Doomperson 999
+  Code: lolo_is_cool
+  Sounds: Wild Weasel, EA Games
+  Sprites: lolo_is_cool, Blood, Gothic (ammo), Jaclyn Nash (pickup)
+  Sprite edit: Gothic
+  Idea base: the Kar98 by lolo_is_cool, inspired by the Kar98 from Call of Duty
+
+Infantry Rifle - Realm667 armory #1328, "Infantry Rifle"
+  Submitted by: Joblez
+  Code: Joblez
+  Sounds: Joblez, Cauldron, Infinity Ward
+  Sprites: Tripwire, Joblez, Cardboard Marty, Fahran, id Software
+  Sprite edit: Joblez
+  Idea base: the M1 Garand from Call of Duty 2
+
+Lever-Action Rifle - Realm667 armory #765, "Winchester Yellowboy"
+  Submitted by: Batandy
+  Decorate: Shotgun edit
+  Sounds: reload from FindSounds.com; firing sound from Ubisoft's Call of Juarez: Bound in Blood
+  Sprites: Doom (id Software); made by joining parts of the double-barrel shotgun with parts of the shotgun;
+           pickup sprites by That_One_Doom_Mod
+  Idea base: Western movies
+
+Hunting Rifle - Realm667 armory #719, "Hunting Rifle"
+  The download (Hunting Rifle.wad) has no credits file. Its sprites (LDHR), sounds (HUNTRIF1, HUNTRIF2) and code are
+  credited to their authors as listed on its Realm667 page: https://www.realm667.com/get/armory/719-hunting-rifle
+
+DRLA Battle Rifle art and sounds used elsewhere in Doomerfall: see Doom Roguelike Arsenal below.
+Other original Doomerfall art is listed in art/README.md of the project.
+
+
+Resources used from mods the player installs (not included)
+-----------------------------------------------------------
+
+Heavy Rifle - Schism's "anti-material Heavy Assault Rifle" (Schism 0.97D, Schism_HeavyRifle). Doomerfall's own code
+  (modcompat.pk3) uses the sprites, sounds and hit flame of the player's installed Schism. Contributors are listed in
+  Schism's Info/DetailedCredits.txt.
+
+
+Mods players download to play Doomerfall
+----------------------------------------
+
+Doom Roguelike Arsenal (DoomRL_Arsenal_1.1.5.pk3) and Doom Roguelike Arsenal Monsters (DoomRL_Monsters_Beta_7.3.pk3)
+  by Yholl and the DRLA team. https://forum.zdoom.org/viewtopic.php?t=37044
+
+Doom Roguelike Arsenal Extended (drlax_1.2b.pk3)
+  by Cutmanmike, building on the original DRLA authors' mod; its CREDITS.txt lists every contributor.
+  https://forum.zdoom.org/viewtopic.php?t=70549
+
+Schism 0.97D (Schism_097D.pk3) and its patch 0.1 (Schism_097D_Patch.0.1_Public.pk3)
+  by the Schism authors, with resources from Sergeant_Mark_IV and many others named in its Info/DetailedCredits.txt.
+
+Walpurgis JT 1.0-A (+Walpurgis-JT-1.0-A.pk3)
+  by its author, with code and sprites by 4Page, DenisBelmondo, DEAD_FiSH, Rip and Tear, Neoworm,
+  SallazarSpellcaster, Craneo and others named in its CREDITS.txt.
+
+Colourful Hell 1.04 (ColourfulHell_1_04.pk3)
+  by its author, with sprites and sounds by David G, Comic White, Random Talking Bush, daemoth, smithycgn,
+  crimsonpenguin, assmaster, scalliano, Enjay, DavidRaven, Scroton, Blizzard, Raven Software and others named in its
+  CREDITS lump.
+
+Expanded Inventory (a Daggerfall Unity mod, Nexus Mods file 1184), by its author.
+
+Skyrim UI (SkyrimUi-60FPS), whose menu layouts Doomerfall's menus are converted from, by its authors.
+
+
+Games and engines
+-----------------
+
+Daggerfall Unity by Gavin Clayton (Interkarma) and the Daggerfall Unity contributors; The Elder Scrolls II: Daggerfall
+by Bethesda Softworks. UZDoom by the UZDoom, GZDoom and ZDoom teams; Doom by id Software.

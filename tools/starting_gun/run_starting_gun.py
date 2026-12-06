@@ -21,7 +21,7 @@ QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 ORDER = ["Pistols", "Rifles", "Automatics", "Shotguns", "Explosives", "Melee"]
 GUNS = {  # The owner's table: (DRLA gun, stock gun, ammo type 0-3 or None, divisor of N)
     "Pistols": ("RLPistolPickup", "Pistol", 0, 1),
-    "Rifles": ("DoomerfallLightCarbine", "DoomerfallLightCarbine", 0, 1),
+    "Rifles": ("DoomerfallBoltActionRifle", "DoomerfallBoltActionRifle", 0, 1),
     "Automatics": ("RLChaingunPickup", "Chaingun", 0, 1),
     "Shotguns": ("RLShotgunPickup", "Shotgun", 1, 3),
     "Explosives": ("RLRocketLauncherPickup", "RocketLauncher", 2, 5),

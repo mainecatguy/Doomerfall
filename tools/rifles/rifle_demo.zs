@@ -18,7 +18,7 @@ class RifleDemo : EventHandler
 		let mo = players[consoleplayer].mo;
 		if (given || !mo || level.maptime < 10) return;
 		given = true;
-		static const String guns[] = { "DoomerfallLightCarbine", "RLMarksmanRifle", "RLSniperRifle", "RLAntiMaterielRifle", "RLGaussRifle" };
+		static const String guns[] = { "DoomerfallBoltActionRifle", "RLMarksmanRifle", "RLSniperRifle", "RLAntiMaterielRifle", "RLGaussRifle" };
 		for (int i = 0; i < guns.Size(); i++)
 		{
 			class<Actor> k = guns[i];

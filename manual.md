@@ -218,22 +218,22 @@ pistol. The pistol's usual starting bullets (60 with the Doom Roguelike Arsenal,
 | Highest skill | Starting gun | Starting ammo |
 |---|---|---|
 | Pistols | Pistol | 60 bullets (50) |
-| Rifles | Light Carbine | 60 bullets (50) |
+| Rifles | Bolt-Action Rifle | 60 bullets (50) |
 | Automatics | Chaingun | 60 bullets (50) |
 | Shotguns | Shotgun | 20 shells (16) |
 | Explosives | Rocket launcher | 12 rockets (10) |
 | Melee | Chainsaw | none |
 
-- With the Doom Roguelike Arsenal you get its version of the gun; without it, stock Doom's. The Light Carbine is the
+- With the Doom Roguelike Arsenal you get its version of the gun; without it, stock Doom's. The Bolt-Action Rifle is the
   same either way.
 - Only these six skills count. Hand-to-Hand, Energy Weapons and Daggerfall's old weapon skills don't. Energy weapons
   as starting guns come later.
 - Your skill values decide, whether or not the skill is one of your class skills. A class with none of the six as a
   class skill gets the gun of whichever of them rolled highest.
 - **A tie gives you every tied gun.** Ammo of one kind is not doubled: Pistols and Rifles tied at 30 give a pistol, a
-  Light Carbine and 60 bullets. The first gun in the table's order is in your hands; the others are on their number
+  Bolt-Action Rifle and 60 bullets. The first gun in the table's order is in your hands; the others are on their number
   keys.
-- Each starting gun goes on its usual number key (pistol 2, shotgun 3, chaingun and Light Carbine 4, rocket launcher
+- Each starting gun goes on its usual number key (pistol 2, shotgun 3, chaingun and Bolt-Action Rifle 4, rocket launcher
   5, chainsaw on 1 after your fists).
 
 ## Skill XP and the Skills menu
@@ -410,7 +410,7 @@ Pistols covers pistols, such as the stock pistol, the Pistol, the Handcannon and
 
 ### Rifles
 
-Rifles covers ballistic semi-automatic and single-shot rifles, such as the Light Carbine and the Doom Roguelike
+Rifles covers ballistic semi-automatic and single-shot rifles, such as the Bolt-Action, Infantry, Lever-Action and Hunting rifles and the Doom Roguelike
 Arsenal's Marksman, Sniper and Anti-Materiel rifles.
 
 - Rifle damage rises with your Rifles skill: up to 60% more at 100.
@@ -634,12 +634,24 @@ takes it off. A shield on a hotkey only shows the same message.
 Two quest rewards are still shields for now, so their quests keep working: Auriel's Shield and Spell Breaker. You can
 get and carry them, but not equip them.
 
-## Light Carbine
+## Rifles
 
-The Light Carbine is a semi-automatic rifle: one shot per trigger pull, with a little more damage per shot than the
-Battle Rifle (+20%). Otherwise it handles like the Battle Rifle: same accuracy, 20-round magazine, bullets and reload.
-It is always in the game. Former Humans, Former Commandos, Elite Former Humans and Former Cyborgs that carry a battle
-rifle drop a Light Carbine about half the time instead of a Battle Rifle.
+Doomerfall's own rifles are always in the game, fire one shot per trigger pull, load from bullets and reload with the
+reload key (or by pulling the trigger on an empty magazine). They count for the Rifles skill.
+
+| Rifle | Rarity | Magazine | Handling |
+|---|---|---|---|
+| Bolt-Action Rifle | common | 5 | Slowest shot, hardest hit, the most damage per bullet. Perfectly accurate. |
+| Lever-Action Rifle | common | 10 | Between the two; reloads one round at a time. |
+| Infantry Rifle | common | 8 | Fastest shot, lightest hit; reloads by itself after the last round. |
+| Hunting Rifle | uncommon | 10 | 50% more damage than the common rifles. Alt fire (or zoom) toggles a 4x scope. |
+
+The three common rifles deal about the same damage over time as the Doom Roguelike Arsenal's Battle Rifle, reloads
+included. A character whose best gun skill is Rifles starts with the Bolt-Action Rifle.
+
+With Schism installed, the rare **Heavy Rifle** can also appear in place of about a third of the Marksman Rifles: an
+extremely powerful 11-round rifle whose rounds burst into flame and set monsters burning. Alt fire aims down the
+sights (exact shots).
 
 ## Ammo pickups
 
