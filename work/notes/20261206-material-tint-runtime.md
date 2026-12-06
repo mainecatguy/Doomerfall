@@ -88,6 +88,29 @@ Result: **2× faster, and still 0 of 2.41 M pixels differ** from the Python refe
 | Storm Uzi (worst) | 314 ms (617) | 54 ms | 4.4 / 11.7 ms |
 | Nanomachic (121 frames) | 290 ms (620) | 36 ms | 1.9 / 7.9 ms |
 
+#### Second pass: fused steps (`tint_fused.cpp`)
+
+The tint is a chain of per-pixel steps cut by barriers: the two region labellings, the neighbourhood passes, the
+percentiles and Otsu split, the smooth-surface union, and the brightness mean. Per-pixel steps between two barriers now
+run as one loop over the opaque pixels only. The 3×3 and 5×5 metal means share one sweep, each summed in numpy's
+order. The feather passes are skipped when there is no wood core, and buffers are reused per thread.
+
+The arithmetic is unchanged: **still 0 of 2.41 M pixels differ** on all 7 sets.
+
+The harness now uses a persistent pool, as the game would. Starting new threads per run had made the multi-thread
+times look worse than they are. This machine is a Ryzen 7 9800X3D (8 cores, 16 threads).
+
+| Set | 1 thread: straight → pass 1 → fused | 8-thread pool | Per frame, median / max |
+|---|---|---|---|
+| Pistol | 25 → 12 → 7 ms | 1.6 ms | 0.6 / 1.0 ms |
+| BFG 9000 | 90 → 50 → 35 ms | 5.7 ms | 2.8 / 3.0 ms |
+| Laser Rifle | 109 → 55 → 36 ms | 5.8 ms | 1.9 / 2.1 ms |
+| Storm Uzi (worst) | 617 → 314 → 196 ms | 36 ms (16 threads: 35) | 2.8 / 5.9 ms |
+| Nanomachic | 620 → 290 → 199 ms | 35 ms | 1.3 / 4.6 ms |
+
+The Storm Uzi on 8 threads (36 ms against an ideal of about 25) is limited by the allocations still left in the
+labelling and window helpers, which share the heap lock. A Phase 2 version would preallocate them too.
+
 **Frames are independent.** `tint()` uses only one image, so the unit of work can be one frame rather than one gun.
 
 About 60% of the work (colour in through the smooth surfaces) does not depend on the material. Two materials of one
@@ -195,6 +218,22 @@ workable. So the designs differ only in **where the tinted pixels come from**.
   - A small worker pool (2 to 4 threads) converts them in the background, so switching never waits.
   - If a switch beats the prefetch, the weapon sprite stays hidden until its set is ready. That is a few tics at
     worst, and it is never untinted.
+- **Owner rules (2026-12-06):**
+  - **A drop starts the conversion.**
+    - When a gun appears on the floor, a worker thread starts converting it at once.
+    - The floor sprite comes first, then the first-person set, so it is normally done before the player can reach it.
+  - **Pickup blocks until done.** If the player picks up a gun whose set is still converting, the game loop waits
+    until it is finished. The worst case on this machine is a Storm Uzi picked up at once: about 36 ms, about one tic.
+  - **Convert once ever: a disk cache.**
+    - Tinted sets are kept in a cache folder on the user's drive, never in the repo, because they are derived from
+      DRLA.
+    - Each entry is keyed by a hash of the source sprite's pixels and offsets, plus the material and the tint
+      version. A mod or texture pack that changes a sprite therefore misses the cache and is converted again. This
+      avoids the staleness problem of option (a) with no checklist.
+    - Proposed storage: zlib-compressed RGBA (UZDoom already links zlib).
+      - Hashing a 24 k pixel sprite is about 10 µs (estimate); decompression is well under a millisecond.
+      - Everything × every material would be at most 1.4 GB raw, likely about 250 MB compressed (estimate). In
+        practice only the guns the player meets are stored.
 - **Whole sets only (owner, 2026-12-06):**
   - A (gun, material) set is shown only when every one of its sprites is converted, never partly.
   - The game thread never converts.
