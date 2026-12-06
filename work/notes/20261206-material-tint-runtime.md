@@ -195,12 +195,13 @@ workable. So the designs differ only in **where the tinted pixels come from**.
   - A small worker pool (2 to 4 threads) converts them in the background, so switching never waits.
   - If a switch beats the prefetch, the weapon sprite stays hidden until its set is ready. That is a few tics at
     worst, and it is never untinted.
-- **Per frame, not per gun (added after profiling):**
-  - The cache is keyed per (texture, material). A frame not yet converted when it is first drawn is converted right
-    then, on the spot: 1 to 4 ms typical, 12 ms at worst (Storm Uzi).
-  - The first frames of a raise come first; workers fill in the rest of the gun.
-  - So no stall is ever as long as a whole gun's conversion, even without prefetch. Prefetch only removes these
-    few-ms one-offs.
+- **Whole sets only (owner, 2026-12-06):**
+  - A (gun, material) set is shown only when every one of its sprites is converted, never partly.
+  - The game thread never converts.
+  - If a switch beats the prefetch, the raise waits for the complete set: 4 to 12 ms for most guns, 54 ms for the
+    Storm Uzi (16 threads, this machine).
+  - An earlier idea, converting a sprite on first draw or showing a gun while its other sprites were still
+    converting, was rejected: it would be glitchy and would stall the game thread.
 - **Inventory icon:** the art request carries the material. Doom tints the pickup sprite before sending it, and
   Daggerfall caches per (class, material).
 - **Eviction:** reference-counted by "in inventory or on the floor in a loaded area". A set is freed with
