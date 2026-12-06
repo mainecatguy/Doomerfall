@@ -8578,6 +8578,7 @@ void AActor::Revive()
 {
 	AActor *info = GetDefault();
 	FLinkContext ctx;
+	DD_LookRegister(this); // [Doomerfall] a dead monster left the look registry; it counts again
 	ddLootRng = ddAiRng = 0; ddNoDrops = 0; // [Doomerfall] alive again: its live state is seeded again from its id; ddDied stays, so it drops nothing again
 
 	bool flagchange = (flags & (MF_NOBLOCKMAP | MF_NOSECTOR)) != (info->flags & (MF_NOBLOCKMAP | MF_NOSECTOR));

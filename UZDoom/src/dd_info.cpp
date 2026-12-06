@@ -171,7 +171,12 @@ AActor *Pick(player_t *player, bool &bestNpc, double &bestDistance, bool &wall, 
 		if (!mo) continue;
 		bool centered;
 		const bool npc = IsNpc(mo, centered) || IsTownsperson(mo);
-		if (!npc && (!(mo->flags3 & MF3_ISMONSTER) || mo->health <= 0 || mo == pmo)) continue;
+		if (!npc && (!(mo->flags3 & MF3_ISMONSTER) || mo->health <= 0 || mo == pmo))
+		{
+			// A dead monster is never picked; it leaves the registry until Revive puts it back.
+			if ((mo->flags3 & MF3_ISMONSTER) && mo->health <= 0 && !(mo->flags & MF_SPECIAL) && mo != pmo) DD_LookUnregister(mo);
+			continue;
+		}
 		const double t = RayHit(eye, dir, mo, npc, centered);
 		if (t >= 0 && t < bestDistance)
 		{

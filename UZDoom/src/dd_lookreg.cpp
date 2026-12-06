@@ -35,7 +35,7 @@ bool PickableClass(PClass *cls)
 void DD_LookRegister(AActor *mo)
 {
 	// Flags can differ from the class's, so a monster or a special actor counts by its own flags.
-	if (!mo->Level || !(PickableClass(mo->GetClass()) || (mo->flags3 & MF3_ISMONSTER) || (mo->flags & MF_SPECIAL))) return;
+	if (mo->ddLookSlot >= 0 || !mo->Level || !(PickableClass(mo->GetClass()) || (mo->flags3 & MF3_ISMONSTER) || (mo->flags & MF_SPECIAL))) return;
 	Registry &r = registries[mo->Level];
 	mo->ddLookSlot = int(r.actors.size());
 	r.actors.push_back(mo);
@@ -52,14 +52,13 @@ void DD_LookUnregister(AActor *mo)
 		r.actors[mo->ddLookSlot] = nullptr;
 		r.gaps++;
 	}
-	mo->ddLookSlot = -1;
-	if (r.gaps == r.actors.size()) { r.actors.clear(); r.gaps = 0; }
+	mo->ddLookSlot = -1;	// Never shrinks the list here: a caller may be walking it.
 }
 
 const std::vector<AActor *> &DD_LookCandidates(FLevelLocals *level)
 {
 	Registry &r = registries[level];
-	if (r.gaps > 64 && r.gaps * 4 > r.actors.size())
+	if (r.gaps > 16 && r.gaps * 4 > r.actors.size())
 	{
 		size_t out = 0;
 		for (AActor *mo : r.actors)

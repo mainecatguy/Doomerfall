@@ -208,9 +208,12 @@ AActor *ItemInView(player_t *player, bool doomItems, bool touchToo = false, bool
 	{
 		if (!mo) continue;
 		const bool pile = IsWorldPile(mo);
-		if (!pile && (!doomItems || !(mo->flags & MF_SPECIAL) || !(touchToo ? DD_PickupVisible(mo) : DD_PickupNeedsUse(mo)))) continue;
+		if (!pile && (!doomItems || !(mo->flags & MF_SPECIAL))) continue;
+		// The aim test is cheap and most items are out of reach, so it comes before the class checks.
 		const double score = AimScore(pmo, player, mo);
-		if (score > bestScore && P_CheckSight(pmo, mo, SF_IGNOREVISIBILITY) && !(look && OtherStorey(player, mo)))
+		if (score <= bestScore) continue;
+		if (!pile && !(touchToo ? DD_PickupVisible(mo) : DD_PickupNeedsUse(mo))) continue;
+		if (P_CheckSight(pmo, mo, SF_IGNOREVISIBILITY) && !(look && OtherStorey(player, mo)))
 		{
 			bestScore = score;
 			best = mo;

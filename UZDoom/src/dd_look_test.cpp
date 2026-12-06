@@ -38,8 +38,8 @@ DDLookProbe::DDLookProbe()
 {
 	if (wanted < 0)
 	{
-		const int at = Args->CheckParm("-ddlooktest");
-		wanted = at > 0 && at + 1 < Args->NumArgs() ? atoi(Args->GetArg(at + 1)) : 0;
+		const char *count = Args->CheckValue(FArg_ddlooktest);
+		wanted = count ? atoi(count) : 0;
 	}
 	on = wanted > 0 && consoleplayer >= 0 && players[consoleplayer].mo;
 	if (!on) return;
