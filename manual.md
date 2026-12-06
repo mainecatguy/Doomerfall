@@ -848,6 +848,15 @@ A door you have picked open reads **Door**.
 - A door you picked open **stays unlocked**: after saving and loading, and after you leave the dungeon and come back.
 - Levers and other switches in a dungeon can still lock, unlock, open and close doors, as in Daggerfall.
 
+## Monsters in doorways
+
+Monsters do not hold a doorway against you.
+
+- A monster that stands in an open doorway while you are close is shoved out of it, away from you, after about half a
+  second. If there is no room on the far side, it is shoved out on your side instead.
+- A door that swings into a monster shoves it out of the way and keeps moving. A door that swings into you still waits
+  for you to step clear. You are never shoved.
+
 ## Dungeon messages and riddles
 
 - Some objects in the main quest's dungeons show a message when you touch or use them. Click to close it.

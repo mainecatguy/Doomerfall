@@ -1,9 +1,9 @@
 """Monsters in doorways get shoved clear (goal 20261206-004929). See harness.zs for the cases.
 
-usage: run_door_push.py paired | solo | check   [--root DIR] [--data SUBDIR] [--tag NAME] [--kinds A,B,C] [--ch]
+usage: run_door_push.py paired | solo | check   [--root DIR] [--data SUBDIR] [--tag NAME] [--kinds A,B,C] [--ch] [--visible]
 paired: both real games through the launcher, minimized: enters Privateer's Hold from its town and runs the cases with
         the DRLA set (the monsters are spawned by stock name, so DRLA's replacements come).
-solo:   UZDoom alone on the converted Privateer's Hold (MAP01), no Daggerfall. --ch adds Colourful Hell (DOOM2.WAD, CH, DRLA, ch-compat).
+solo:   UZDoom alone on the converted Privateer's Hold (MAP01), no Daggerfall. --visible (paired) shows both windows, for watching. --ch adds Colourful Hell (DOOM2.WAD, CH, DRLA, ch-compat).
 check:  DOOM.WAD E1M1 with the door runtime, stock and with the DRLA set: loads with no script errors.
 --root is a folder made by scripts/play/install.py whose data/ddruntime.pk3 holds the door runtime to test
 (tools/lockpick/patch_runtime_doors.py puts this checkout's door_objects.zs in it). Logs go to <root>/test.
@@ -107,7 +107,7 @@ def paired():
                            "+map", f"DDT{GROUP:05d}"]
     df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
     timeout = 240
-    command = [str(ROOT / "doomerfall-launcher.exe"), "--minimized", "--nodraw", "--uzdoom", str(ROOT / "uzdoom" / "uzdoom.exe"),
+    command = [str(ROOT / "doomerfall-launcher.exe"), *([] if "--visible" in ARGS else ["--minimized", "--nodraw"]), "--uzdoom", str(ROOT / "uzdoom" / "uzdoom.exe"),
                "--dfu", str(ROOT / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"), "--uzdoom-cwd", str(RUNS), "--log", str(launcher)]
     for mod in DRLA + [RUNTIME if n == "ddruntime.pk3" else DATADIR / n for n in DATA] + [ROOT / "dfitems.pk3", ROOT / "doomerfall.pk3", ROOT / "doomerfall-drla.pk3", harness(town_door())]:
         command += ["--mod", str(mod)]
