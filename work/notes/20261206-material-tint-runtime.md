@@ -215,7 +215,7 @@ workable. So the designs differ only in **where the tinted pixels come from**.
   drops is a few MB.
 - **First-person frames are needed only for guns the player owns.** Daggerfall knows that list:
   - It tells Doom which (class, material) pairs to prefetch: at load, and when a gun enters the inventory.
-  - A small worker pool (2 to 4 threads) converts them in the background, so switching never waits.
+  - A background worker converts them, so switching rarely waits. (Superseded: one worker thread, see "Chosen mechanism".)
   - If a switch beats the prefetch, the weapon sprite stays hidden until its set is ready. That is a few tics at
     worst, and it is never untinted.
 - **Chosen mechanism (engineering call, owner asked for one, 2026-12-06): conversion is a texture load.**
@@ -225,10 +225,8 @@ workable. So the designs differ only in **where the tinted pixels come from**.
     - `hw_precache.cpp` does it at map load for actors present.
     - A PNG in a PK3 is decoded at exactly that point today.
   - Each tinted sprite is registered at once as a `DDTintTexture`, an `FTexture` with the source's cropped size and
-    offsets. Its `GetBgraBitmap` returns the converted pixels, and if its (gun, material) set is not done yet:
-    - it waits for the set;
-    - if no worker has started the set, the calling thread converts it itself, so the wait is never longer than the
-      work.
+    offsets. Its `GetBgraBitmap` returns the converted pixels. If its (gun, material) set is not done yet, it moves
+    the set to the front of the worker's queue and blocks until the worker finishes it.
   - So equipping, the raise, Daggerfall's inventory icon (`SendArt` reads the bitmap), and map-load precache all wait
     in the place a slow disk read would. No special equip logic is needed.
   - A gun picked up and never equipped never waits at all.
@@ -236,10 +234,16 @@ workable. So the designs differ only in **where the tinted pixels come from**.
     1. its material is known (bridge reply);
     2. its floor sprite is converted.
 
-    Its first-person set keeps converting on the workers. This keeps big monster packs dying in combat free of
+    Its first-person set keeps converting on the worker. This keeps big monster packs dying in combat free of
     hitches.
-  - **The worker pool is small: 2 or 3 threads**, at low priority, so Doom's main thread and the Daggerfall Unity
-    process keep their cores. The 8-thread numbers above are a best case:
+  - **Threading is kept simple (owner, 2026-12-06): one background worker thread** with a plain FIFO queue of
+    (gun, material) sets, guarded by one mutex and one condition variable. There is no pool and no conversion on the
+    calling thread. The only extra operation is "move this set to the front, then wait for it".
+    - On one worker the Storm Uzi takes about 0.2 s idle, and likely 0.3 to 0.6 s in a real paired run. The owner
+      accepts that as a GUI block. Most guns are far smaller (median bbox 0.14 Mpx against the Storm Uzi's 1.81).
+    - A pool needs owner approval, backed by numbers. The notes below on pools and cache are kept only as the
+      measurement record.
+  - The multi-thread numbers above are a best case:
     - an idle machine;
     - 8 free cores;
     - a 96 MB L3 (9800X3D) that holds every worker's buffers. The current scratch is about 320 B per pixel in doubles,
@@ -268,7 +272,7 @@ workable. So the designs differ only in **where the tinted pixels come from**.
   - A (gun, material) set is shown only when every one of its sprites is converted, never partly.
   - The game thread never converts.
   - If a switch beats the prefetch, the raise waits for the complete set: 4 to 12 ms for most guns, 54 ms for the
-    Storm Uzi (16 threads, this machine).
+    Storm Uzi (16 threads, this machine). With the chosen single worker, about 0.2 s idle for the Storm Uzi.
   - An earlier idea, converting a sprite on first draw or showing a gun while its other sprites were still
     converting, was rejected: it would be glitchy and would stall the game thread.
 - **Inventory icon:** the art request carries the material. Doom tints the pickup sprite before sending it, and
@@ -303,7 +307,7 @@ result is the same unless `WorldLevel.Current` changes while the gun lies there.
 
 ## Phase 2 sketch (option c)
 
-- `UZDoom/src/dd_tint.cpp`/`.h` (new): the port, the cache, and a worker pool.
+- `UZDoom/src/dd_tint.cpp`/`.h` (new): the port, the cache, and one background worker thread with a FIFO queue.
 - Small hooks:
   - `hw_sprites.cpp` and `hw_weapon.cpp`: substitute the texture.
   - `dd_items.cpp`: `SendArt` with a material; pending floor guns.
