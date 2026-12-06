@@ -83,6 +83,28 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         /// so a later wave brings none (owner, 2026-12-01). worldX/Z: Doom's spot in world units, 0 if it sent none.
         /// Returns true (the death's drop is settled; outdoor leaders roll no table loot yet).
         /// </summary>
+        /// <summary>
+        /// Indoors and in dungeons the same rule: of all the waves and members of a quest foe, only the first leader whose
+        /// drop is rolled carries the quest items Daggerfall gave the foe; later ones carry no copy (owner, 2026-12-03).
+        /// Shares the outdoor count, so one copy drops wherever the foe dies. Returns the items this leader carries, or null.
+        /// </summary>
+        internal static DaggerfallUnityItem[] QuestItemsOnce(Foe foe, DaggerfallUnityItem[] items, Dictionary<string, int> dropped)
+        {
+            if (items == null || items.Length == 0 || foe.ParentQuest == null)
+                return items;
+            string key = foe.ParentQuest.UID + ":" + foe.Symbol.Name;
+            int already;
+            dropped.TryGetValue(key, out already);
+            if (already >= items.Length)
+                return null;
+            dropped[key] = items.Length;
+            if (already == 0)
+                return items;
+            DaggerfallUnityItem[] rest = new DaggerfallUnityItem[items.Length - already];
+            Array.Copy(items, already, rest, 0, rest.Length);
+            return rest;
+        }
+
         internal static bool DropOutdoorFoeItems(DoomerfallBridge bridge, Foe foe, Dictionary<string, int> dropped, double worldX, double worldZ)
         {
             DaggerfallUnityItem[] items = foe.GetClonedItemQueue();

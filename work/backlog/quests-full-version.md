@@ -11,8 +11,8 @@ detailed cards for the proper versions are in `work/queue/quests/proposed/`; reu
 | Player casting for named-spell quests | A hit or Use counts, if easy; else not done yet | needs `magic-casting-and-self-spells` |
 | Foe teams, infighting, spells cast on foes | Ignored | proposed card 9 |
 | Quest items riding moving dungeon pieces | Only reachable | proposed card 5 |
-| Rescue polish, follower faces checked | Sweep only | proposed card 6 |
-| Talk and deliver cases questnpcs never ran | Sweep only | proposed card 3 |
+| ~~Rescue polish, follower faces checked~~ | Done by questsfull 1: C0B00Y03 played to reward, face on HUD (`work/notes/20261205-233006.md`) | proposed card 6 |
+| ~~Talk and deliver cases questnpcs never ran~~ | Done by questsfull 1: home placement, place npc, create npc; F0B00Y00, A0C01Y09, A0C00Y16 to reward | proposed card 3 |
 | Cure quests and how the diseases play | Sweep only | proposed card 10; `lycanthropy-and-vampirism` |
 | Main quest: every step and dungeon mechanisms | Sweep only | proposed card 11; `support-main-quest-dungeon-quest-steps` |
 
@@ -49,11 +49,17 @@ lists what they left out. Table of every quest command and its status: `work/not
   building, all go to dungeons). Arrival already says "You are transported." after the loading screen.
 - Quest item on a moving dungeon piece does not ride it.
 - Living followers of a dead quest leader vanish on leave and return.
-- Guild quest turn-in: in a harness run Doom did not show the guild window that Use on a guild quest giver opens
-  (`work/notes/20261201-161356-questsbasic.md`); not reproduced in normal play yet.
+- ~~Guild quest turn-in~~: questsfull 1 played N0C00Y12 from the Mages Guild's Quests window to the reward; on turn-in
+  Doom showed the guild window (menu 7). quest_foes.py full walks into a House2 (its scout building, 8325798) unless
+  --guild names the guild (8325824); a plausible cause of the old report (`work/notes/20261205-233006.md`).
 
 ### Not run (believed to work, never exercised in a paired run)
 
-- `dropped item at place` (5 quests), `use item do` (52), `prompt multi` (16, main quest), `play video` (3),
-  disease and cure quests ($CUREVAM, $CUREWER), travel to a real remote town for a quest. (A real remote dungeon was
+- Disease and cure quests ($CUREVAM, $CUREWER), travel to a real remote town for a quest.
+- ~~`dropped item at place`, `use item do`, `prompt multi`, `play video`~~: questsfull 4 (`work/notes/20261206-011831.md`)
+  played each in a paired run, with Daggerfall's windows shown in Doom: Q0C00Y04 (Use the potion in the inventory,
+  `_S.03_`), O0B00Y12 (courier letter, Use reads it, `_readnote_`), K0C00Y00 (letter dropped at the storehouse, `_S.02_`;
+  Doom got the pile), S0000003 (named-message Yes/No prompt, `yes`), S0000022 (cutscene played to its end, quest done).
+  The sweep's "prompt multi" row was really `prompt QuestorOffer yes … no …` (a Yes/No prompt with a named
+  message); no shipped quest uses Daggerfall's multi-button `promptmulti`. No code fix was needed. (A real remote dungeon was
   played to the reward in questsfull 02: L0B10Y01, `tools/quest_travel/`.)
