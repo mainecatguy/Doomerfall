@@ -7,7 +7,7 @@ class LLHarness : StaticEventHandler
 {
 	static const double DOORDATA[] = { @DOOR@ };
 	const HOLD = 30;
-	static const int ORDER[] = { 0, 3, 4, 5, 6, 1, 2 }; // outdoors first, then into the store for the pile and the NPC
+	static const int ORDER[] = { 0, 3, 4, 7, 5, 6, 1, 2 }; // outdoors first, then into the store for the pile and the NPC
 	const LIMIT = 35 * 40;
 
 	int phase, timer;
@@ -16,6 +16,16 @@ class LLHarness : StaticEventHandler
 	vector3 at;
 	double holdAngle, holdPitch;
 	Actor target, npc;
+
+	// Entering the store opens Daggerfall's greeting box as a Doom menu, which pauses Doom: press Back after a second.
+	ui int menuTics;
+	override void OnRegister() { IsUiProcessor = true; }
+	override void UiTick()
+	{
+		let m = Menu.GetCurrentMenu();
+		if (!m) { menuTics = 0; return; }
+		if (++menuTics == 35) { Console.Printf("LLNOTE closed menu %s", m.GetClassName()); m.MenuEvent(Menu.MKEY_Back, false); menuTics = 0; }
+	}
 
 	void Finish(String why) { Console.Printf("LLDONE %s", why); done = true; }
 	void Next() { phase++; timer = 0; }
@@ -138,6 +148,22 @@ class LLHarness : StaticEventHandler
 			if (timer == HOLD) { End("gun", target.GetTag("")); Console.Printf("LLSHOT gun"); }
 			if (timer == HOLD + 110) Face(p, Street(330), (target.pos.x, target.pos.y, target.pos.z));
 			if (timer == 2 * HOLD + 110) { End("gun-far", ""); target.Destroy(); Next(); }
+			break;
+		case 7: // Flags and health changed by script after spawn, which no spawn hook sees: a decoration made a monster, and a
+				// dead monster brought back by setting its health. Both must be labelled within the label's one-second lag.
+			if (timer == 1)
+			{
+				target = Actor.Spawn("DeadMarine", Street(130), NO_REPLACE);
+				target.bISMONSTER = true;
+				target.bDORMANT = true;
+				target.bNOTARGET = true;
+				target.health = 20;
+				Face(p, Street(194), Street(130) + (0, 0, 8));
+			}
+			if (target) { target.SetOrigin(Street(130), false); target.vel = (0, 0, 0); }
+			if (timer == 75) { End("late-monster", "+"); target.Destroy(); target = Actor.Spawn("Zombieman", Street(130), NO_REPLACE); target.bDORMANT = true; target.bNOTARGET = true; target.health = 0; }
+			if (timer == 75 + HOLD) { End("dead-monster", ""); target.health = 20; }
+			if (timer == 75 + HOLD + 75) { End("revived-monster", target.GetTag("Monster")); target.Destroy(); Next(); }
 			break;
 		case 5: // The store's door, then the same door from outside Use reach, then a bare stretch of the store's wall.
 			if (timer == 1) Face(p, Street(48), Street(0) + (0, 0, 40));

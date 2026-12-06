@@ -36,7 +36,8 @@ MODS = GAME.parent / "GameMods"
 DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3"]
 DATA = ["ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_mesh.pk3", "privateershold_doors.pk3"]
 GROUP = 7154
-CLIP = 32  # SoundClips.ArenaFanfareLevelUp (DoomerfallPerks.SkillPointClip)
+CLIP = 32  # SoundClips.ArenaFanfareLevelUp: the mastery fanfare, which an ordinary skill point must not play
+DOOM_SOUND = "misc/p_pkup"  # Doom's powerup pickup (DSGETPOW): DoomerfallPerks.SkillPointDoomSound
 FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
 
 
@@ -161,7 +162,7 @@ class Run:
     def drive(self):
         if self.mode:
             return self.drive_real()
-        sound = r"ui sound %d from Daggerfall" % CLIP
+        sound = r"ui sound %s from Daggerfall" % re.escape(DOOM_SOUND)
         for n, skills in ((1, ["Climbing"]), (2, ["Climbing", "Running"])):
             if not self.wait(self.views, r"round %d: skill check ran" % n, 150 if n == 1 else 30):
                 self.case(False, f"round {n}: the test never ran Daggerfall's skill check (game not ready)")
@@ -174,15 +175,15 @@ class Run:
             heard = self.wait(self.uz_log, r"(?s)(%s.*){%d}" % (re.escape(sound), n), 10)
             time.sleep(1.5)  # Nothing more may arrive for this check.
             count = len(re.findall(re.escape(sound), read(self.uz_log)))
-            sent = len(re.findall(r"skill point: sound %d sent to Doom" % CLIP, read(self.df_log)))
+            sent = len(re.findall(r"skill point: sound %s sent to Doom" % re.escape(DOOM_SOUND), read(self.df_log)))
             self.case(rose, f"round {n}: Daggerfall's skill check raised {', '.join(skills)} by one ({line})")
             self.case(messages, f"round {n}: Doom's HUD showed Daggerfall's message for each: " + ", ".join(f"'Your {s} skill has improved.'" for s in skills))
-            self.case(heard and count == n and sent == n and "no such clip" not in read(self.uz_log),
-                      f"round {n}: Doom played Daggerfall's skill point sound (clip {CLIP}) once for the check: {count} played, {sent} sent so far")
+            self.case(heard and count == n and sent == n and "no such sound" not in read(self.uz_log) and not re.search(r"ui sound %d from" % CLIP, read(self.uz_log)),
+                      f"round {n}: Doom played its own powerup sound ({DOOM_SOUND}, not clip {CLIP}) once for the check: {count} played, {sent} sent so far")
 
     def drive_real(self):
         """A real rest (Rest Until Healed) or fast travel (row 3 of the region's list, as tools/levelup) runs the check."""
-        sound = r"ui sound %d from Daggerfall" % CLIP
+        sound = r"ui sound %s from Daggerfall" % re.escape(DOOM_SOUND)
         if not self.wait(self.views, r"primed:", 150):
             self.case(False, "the test never primed Climbing (game not ready)")
             return

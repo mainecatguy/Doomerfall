@@ -37,7 +37,8 @@ extern "C" {
 #define DFB_PROTOCOL_VERSION 7u
 
 #define DFB_RING_SLOTS     4096u   /* power of two */
-#define DFB_OUTBOX_SLOTS   16384u  /* local, per process; hard cap before a bridge fault */
+#define DFB_OUTBOX_SLOTS   16384u  /* local, per process: the outbox's starting size; it doubles as needed */
+#define DFB_OUTBOX_MAX_SLOTS 1048576u /* the outbox's limit (64 MiB): past it the peer is gone or stuck, a bridge fault */
 #define DFB_BULK_SLOTS     8u      /* 0-3 written by DF, 4-7 written by UZ */
 #define DFB_BULK_BYTES     65536u
 #define DFB_STATE_BYTES    256u    /* each state half; may grow to 4 KiB with a protocol bump */
@@ -59,7 +60,7 @@ extern "C" {
 #define DFB_ERR_VERSION    -4
 #define DFB_ERR_LAYOUT     -5
 #define DFB_ERR_OS         -6
-#define DFB_ERR_OUTBOX_FULL -7   /* reliable event refused: caller must treat as a bridge fault */
+#define DFB_ERR_OUTBOX_FULL -7   /* event refused (outbox at DFB_OUTBOX_MAX_SLOTS or out of memory): a bridge fault, counted in dfb_stats.refused; its seq is skipped, so the peer sees a gap */
 #define DFB_ERR_BUSY       -8    /* bulk slot being written, try again later */
 #define DFB_ERR_SIDE       -9    /* this side is not the writer of that lane or slot */
 #define DFB_ERR_SIZE       -10
@@ -257,6 +258,7 @@ extern "C" {
 #define DFB_KIND_MONSTERS_BEGIN    51  /* DF to UZ; starts one full list for a dungeon; payload: dfb_world_items */
 #define DFB_KIND_MONSTER           52  /* DF to UZ; one quest foe to place, or one dead id; payload: dfb_monster */
 #define DFB_KIND_MONSTERS_END      53  /* DF to UZ; the list is complete; payload: dfb_world_items */
+#define DFB_KIND_MONSTERS_CHANGES  73  /* DF to UZ; ends a list that BEGIN started but holds only changes since the last list for this space (new or changed living rows; no area facts, no dead ids Doom reported itself); Doom adds it to what it has; payload: dfb_world_items */
 #define DFB_KIND_MONSTER_HURT      59  /* UZ to DF; a quest leader was first damaged; payload: dfb_monster_death */
 #define DFB_KIND_FOE_CALM          72  /* DF to UZ; a quest foe's pack is calmed ('restrain foe') or no longer calmed; sent when it changes and with every monster list or outdoor pack; Doom freezes the pack, labels it, makes it pass-through and lets only the player's punch hurt it; payload: dfb_foe_calm */
 #define DFB_KIND_OUTDOOR_FOE       58  /* DF to UZ; one outdoor pack (a quest ambush, DFB_MONSTER_PLACE, or a random encounter, DFB_MONSTER_AMBUSH): Doom plans and spawns it once near the player from the outdoor facts sent just before it (DFB_KIND_ENCOUNTER_AREA and _TEXT with generation 0), or removes it (DFB_MONSTER_GONE). A grid pack (DoomerfallOutdoorPacks, DFB_MONSTER_AMBUSH) carries its spot in Daggerfall world units in x,y and is shown there; DFB_MONSTER_EXPIRED drops it from Doom's list. UZ to DF: a grid pack whose members are all dead (DFB_MONSTER_DEAD, id its leader); payload: dfb_monster, generation unused */
@@ -313,6 +315,7 @@ extern "C" {
 #define DFB_NPC_TAG_SHIFT       61u
 #define DFB_TOWNSPERSON_TAG     7u
 #define DFB_TOWNSPERSON_GUARD   1u  /* dfb_townsperson.flags: idles with the guard record */
+#define DFB_TOWNSPERSON_GONE    2u  /* dfb_townsperson.flags, in a DFB_TOWNSFOLK_UPDATE list: this person is no longer listed */
 
 #define DFB_MONSTER_TAG         5u
 #define DFB_MONSTER_TAG_SHIFT   61u
@@ -454,7 +457,7 @@ typedef struct dfb_hotkey_entry
 
 #define DFB_SHEET_SLOT   0u
 #define DFB_SHEET_FORMAT_VERSION 14 /* 14: magic fields 203-209; 3: skill slots 4-6 are the gun skills, 7-12 unused; 4: slot 7 is Pistols; 5: slot 8 is Rifles; 6: slots 9-10 are Energy Weapons and Melee; 7: Automatics perk rules; 8: Explosives perk rules; 9: Shotguns perk rules; 10: Energy Weapons perk rules; 11: Energy Weapons burn rules; 12: Pistols perk rules; 13: Automatics bands, free shot, suppression */
-#define DFB_SHEET_INTS   210
+#define DFB_SHEET_INTS   224
 #define DFB_SHEET_FORMAT 0    /* DFB_SHEET_FORMAT_VERSION */
 #define DFB_SHEET_EPOCH  1
 #define DFB_SHEET_VALID  2    /* 1 when this describes the current, fully loaded character */
@@ -573,6 +576,15 @@ typedef struct dfb_hotkey_entry
 #define DFB_SHEET_JUMP_BONUS_BP        207  /* while Jumping is active: added jump force, in 1/10000ths (6000: +60%) */
 #define DFB_SHEET_SHIELD_LEFT          208  /* Shield's absorb pool left, in HP; 0 for no shield */
 #define DFB_SHEET_SHIELD_MAX           209  /* the pool it started with */
+/* Spells on enemies (goal magic 6): Daggerfall spends the magicka and fills one cast here; Doom picks the monsters. */
+#define DFB_SHEET_CROWD_CASTS          210  /* crowd-control casts released since Daggerfall started; Doom applies the one below when it rises */
+#define DFB_SHEET_CROWD_AT_RANGE       211  /* 1: the cast flies from the player and centers where it hits; 0: it centers on the caster */
+#define DFB_SHEET_CROWD_EFFECTS        212  /* DFB_CROWD_COUNT groups of 3 in DFB_CROWD_* order: enemies, seconds, radius in metres; enemies 0 when that effect is not in the cast */
+#define DFB_CROWD_PARALYZE   0
+#define DFB_CROWD_SILENCE    1  /* Ranged Attack Suppression */
+#define DFB_CROWD_PACIFY     2
+#define DFB_CROWD_CHARM      3  /* Turncoat */
+#define DFB_CROWD_COUNT      4
 #define DFB_MAGIC_F_LEVITATE        0x1
 #define DFB_MAGIC_F_SLOWFALL        0x2
 #define DFB_MAGIC_F_CONCEAL_NORMAL  0x4    /* invisibility, chameleon or shadow, Normal: monsters aim badly */
@@ -583,6 +595,9 @@ typedef struct dfb_hotkey_entry
 #define DFB_MAGIC_F_WATER_BREATHING 0x80
 #define DFB_MAGIC_F_WATER_WALKING   0x100
 #define DFB_MAGIC_F_INVISIBLE       0x200  /* the concealment is invisibility (not chameleon or shadow) */
+#define DFB_MAGIC_F_DETECT_ENEMY    0x400  /* Detect Enemy: the automap marks monsters within 40 m */
+#define DFB_MAGIC_F_DETECT_TREASURE 0x800  /* Detect Treasure: the automap marks items within 40 m */
+#define DFB_MAGIC_F_DETECT_MAGIC    0x1000 /* Detect Magic: the automap marks magic items within 40 m */
 
 /* Daggerfall screens Doom can ask for. Add new menus here. */
 #define DFB_UI_NONE        0u
@@ -1075,7 +1090,7 @@ typedef struct dfb_place_fact
 	uint16_t angle;         /* 65536 per turn */
 	uint8_t kind;           /* DFB_FACT_* */
 	uint8_t flags;          /* DFB_FACT_DROPPED, DFB_FACT_SESSION */
-	uint32_t pad;
+	uint32_t died;          /* a corpse's time of death in Daggerfall game minutes (dfb_df_state.game_minutes), 0 unknown */
 } dfb_place_fact;
 
 /* header 1: value is the planned mook count. header 0: one quest placement of the first request (Doom units). */
@@ -1100,9 +1115,14 @@ typedef struct dfb_npc
 
 /* One townsfolk list. Rows are Daggerfall world units relative to origin, so floats keep their precision.
    An interior list (space DFB_TOWNSFOLK_INTERIOR) holds the people at home in the building the player is in; its rows
-   are Doom map units in that interior's map, and the origin is unused. */
+   are Doom map units in that interior's map, and the origin is unused.
+   A DFB_TOWNSFOLK_UPDATE list is a streets list that holds only what changed since the last list: each row replaces that
+   person's row (Doom advances every older row to the moment the update lands first), a row with DFB_TOWNSPERSON_GONE
+   removes the person, and nobody else is touched. It carries no corpses. Daggerfall sends a whole streets list when Doom
+   asks for one, after a hold, and every few seconds. */
 #define DFB_TOWNSFOLK_STREETS  0u
 #define DFB_TOWNSFOLK_INTERIOR 1u
+#define DFB_TOWNSFOLK_UPDATE   2u
 typedef struct dfb_townsfolk
 {
 	uint32_t generation;
@@ -1295,7 +1315,10 @@ typedef struct dfb_df_state
 	   0 / DFB_BUSY_NONE when idle. */
 	uint32_t df_busy_reason;
 	int64_t df_busy_until_ns;
-	uint8_t reserved[DFB_STATE_BYTES - 72];
+	/* Daggerfall's clock in game minutes (DaggerfallDateTime.ToClassicDaggerfallTime). Doom stamps corpses with it and
+	   lets them decay by it (dd_corpsedecay.cpp). 0 before Daggerfall publishes it. */
+	uint32_t game_minutes;
+	uint8_t reserved[DFB_STATE_BYTES - 76];
 } dfb_df_state;
 
 /* State half written by UZDoom (S-UZ). */
@@ -1341,6 +1364,9 @@ typedef struct dfb_stats
 	uint32_t ring_used_in;    /* events in our incoming ring not yet read by us */
 	uint32_t peer_pid;        /* pid of the attached peer, 0 if none or it closed cleanly */
 	uint32_t peer_attach_count;
+	uint64_t refused;         /* events dfb_send refused (DFB_ERR_OUTBOX_FULL): lost, a bridge fault */
+	uint32_t outbox_capacity; /* the outbox's current size in events */
+	uint32_t pad;
 } dfb_stats;
 
 typedef struct dfb_session dfb_session;
@@ -1361,8 +1387,11 @@ DFB_API int dfb_create(const char *session_id, dfb_session **out);
 DFB_API int dfb_attach(const char *session_id, int side, dfb_session **out);
 DFB_API void dfb_close(dfb_session *session);
 
-/* Events. dfb_send never blocks. If the ring is full the event goes to the local outbox and
-   DFB_QUEUED is returned. If the outbox is also full, DFB_ERR_OUTBOX_FULL: a bridge fault. */
+/* Events. dfb_send never blocks and never drops an event it accepts. If the ring is full the event goes to the local
+   outbox, which grows as needed, and DFB_QUEUED is returned; dfb_flush (every frame) moves it on in order. Only if the
+   outbox has reached DFB_OUTBOX_MAX_SLOTS (the peer stopped reading long ago) or memory runs out is the event refused
+   with DFB_ERR_OUTBOX_FULL: a bridge fault, written to stderr and counted in dfb_stats.refused, and the event's seq is
+   skipped so the receiver counts a gap (dfb_stats.seq_gaps). Callers never resend. */
 DFB_API int dfb_send(dfb_session *session, const dfb_event *event);
 /* Moves outbox events into the ring. Returns how many remain in the outbox. */
 DFB_API int dfb_flush(dfb_session *session);

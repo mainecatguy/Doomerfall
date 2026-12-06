@@ -58,8 +58,8 @@ Your level comes from your skills, as in Daggerfall. Not every skill can be trai
 - You can also **buy** skill points with **Skill XP** (see "Skill XP and the Skills menu"). Bought points count
   towards your level just like trained ones, and a level earned that way is granted straight away.
 
-**Running** improves the more time you spend running, as in Daggerfall but one and a half times as fast: about
-5 practice uses per second of running. Running means holding **Run** (or having **Always Run** on) while you actually
+**Running** improves the more time you spend running, at half the rate it does in Daggerfall: about
+1.5 practice uses per second of running. Running means holding **Run** (or having **Always Run** on) while you actually
 move. Walking, standing still, holding Run without moving, or running straight into a wall does not count (sliding
 along a wall does, because you are still moving). Time with the game paused never counts, and neither does time spent
 with **Horse** or **Cart** chosen in the transport menu. Running does not make you faster in Doom yet.
@@ -218,22 +218,22 @@ pistol. The pistol's usual starting bullets (60 with the Doom Roguelike Arsenal,
 | Highest skill | Starting gun | Starting ammo |
 |---|---|---|
 | Pistols | Pistol | 60 bullets (50) |
-| Rifles | Light Carbine | 60 bullets (50) |
+| Rifles | Bolt-Action Rifle | 60 bullets (50) |
 | Automatics | Chaingun | 60 bullets (50) |
 | Shotguns | Shotgun | 20 shells (16) |
 | Explosives | Rocket launcher | 12 rockets (10) |
 | Melee | Chainsaw | none |
 
-- With the Doom Roguelike Arsenal you get its version of the gun; without it, stock Doom's. The Light Carbine is the
+- With the Doom Roguelike Arsenal you get its version of the gun; without it, stock Doom's. The Bolt-Action Rifle is the
   same either way.
 - Only these six skills count. Hand-to-Hand, Energy Weapons and Daggerfall's old weapon skills don't. Energy weapons
   as starting guns come later.
 - Your skill values decide, whether or not the skill is one of your class skills. A class with none of the six as a
   class skill gets the gun of whichever of them rolled highest.
 - **A tie gives you every tied gun.** Ammo of one kind is not doubled: Pistols and Rifles tied at 30 give a pistol, a
-  Light Carbine and 60 bullets. The first gun in the table's order is in your hands; the others are on their number
+  Bolt-Action Rifle and 60 bullets. The first gun in the table's order is in your hands; the others are on their number
   keys.
-- Each starting gun goes on its usual number key (pistol 2, shotgun 3, chaingun and Light Carbine 4, rocket launcher
+- Each starting gun goes on its usual number key (pistol 2, shotgun 3, chaingun and Bolt-Action Rifle 4, rocket launcher
   5, chainsaw on 1 after your fists).
 
 ## Skill XP and the Skills menu
@@ -410,7 +410,7 @@ Pistols covers pistols, such as the stock pistol, the Pistol, the Handcannon and
 
 ### Rifles
 
-Rifles covers ballistic semi-automatic and single-shot rifles, such as the Light Carbine and the Doom Roguelike
+Rifles covers ballistic semi-automatic and single-shot rifles, such as the Bolt-Action, Infantry, Lever-Action and Hunting rifles and the Doom Roguelike
 Arsenal's Marksman, Sniper and Anti-Materiel rifles.
 
 - Rifle damage rises with your Rifles skill: up to 60% more at 100.
@@ -466,8 +466,26 @@ school skills.
 - **Casting:** pick a spell in the spellbook. A spell cast on yourself is cast at once, as in Daggerfall. Press
   **X** (Cast Spell, in Options, Customize Controls, Doomerfall Controls) to cast your last spell again. Each cast
   spends magicka and counts as a use of the spell's school, as in Daggerfall, and plays a flash and a sound.
-- **Only spells cast on yourself work for now.** Touch, target and area spells are refused with a message and cost
-  nothing.
+- **Only spells cast on yourself, and the spells on enemies below, work for now.** Other touch, target and area spells
+  are refused with a message and cost nothing.
+- **Spells on enemies: Paralyze, Ranged Attack Suppression (Silence), Pacify and Charm.** Each one hits the **nearest
+  monsters within a radius for some seconds**. There is no chance to fail and no saving throw. A spell cast on
+  yourself or by touch centers on you. A target (range) spell flies ahead and centers where it lands.
+  - In the spellmaker, the three rows are **Seconds**, **Enemies** (how many monsters) and **Radius** (in metres).
+    Each is "base + plus per N levels", like Daggerfall's numbers. The most you can set is 100 enemies, a 20 m radius,
+    and 60 seconds for Paralyze or 120 seconds for the others.
+  - **Cost:** spells on enemies cost fractions of a point of magicka (such as 0.15), so your magicka can hold
+    fractions. More enemies and more seconds cost more, but the price grows more slowly past 10 of each. Your skill in
+    the spell's school (up to 100) cuts the cost by up to half. Daggerfall's 5-point minimum does not apply.
+  - Pack leaders and bosses get half the seconds. Titans and Daggerfall's quest monsters are immune, and they do not
+    use up one of your enemies.
+  - **Paralyze:** the monster cannot move or attack. Hitting it does not end the spell.
+  - **Silence:** the monster cannot use ranged attacks.
+  - **Pacify:** the monster stands idle. It wakes only when you hit it, and the others stay calm.
+  - **Charm:** the monster fights its own pack and never you. It ends when you hurt it.
+  - Spells you already had (from an older save) and the guild's spells get standard settings for their effect,
+    because Daggerfall's old Chance and Duration numbers do not translate.
+- **Detect Enemy, Treasure and Magic** put marks on your automap for things within 40 m of you while the spell lasts.
 - **Mark and Recall (Teleport)** work as in Daggerfall. Casting a Teleport spell asks **Set Anchor** or **Teleport**.
   Set Anchor marks where you stand: in a town, the wilderness, a building or a dungeon. You have one anchor, and a new
   one replaces it. Teleport takes you back to the anchor from anywhere, and the anchor is used up, as in Daggerfall.
@@ -616,12 +634,24 @@ takes it off. A shield on a hotkey only shows the same message.
 Two quest rewards are still shields for now, so their quests keep working: Auriel's Shield and Spell Breaker. You can
 get and carry them, but not equip them.
 
-## Light Carbine
+## Rifles
 
-The Light Carbine is a semi-automatic rifle: one shot per trigger pull, with a little more damage per shot than the
-Battle Rifle (+20%). Otherwise it handles like the Battle Rifle: same accuracy, 20-round magazine, bullets and reload.
-It is always in the game. Former Humans, Former Commandos, Elite Former Humans and Former Cyborgs that carry a battle
-rifle drop a Light Carbine about half the time instead of a Battle Rifle.
+Doomerfall's own rifles are always in the game, fire one shot per trigger pull, load from bullets and reload with the
+reload key (or by pulling the trigger on an empty magazine). They count for the Rifles skill.
+
+| Rifle | Rarity | Magazine | Handling |
+|---|---|---|---|
+| Bolt-Action Rifle | common | 5 | Slowest shot, hardest hit, the most damage per bullet. Perfectly accurate. |
+| Lever-Action Rifle | common | 10 | Between the two; reloads one round at a time. |
+| Infantry Rifle | common | 8 | Fastest shot, lightest hit; reloads by itself after the last round. |
+| Hunting Rifle | uncommon | 10 | 50% more damage than the common rifles. Alt fire (or zoom) toggles a 4x scope. |
+
+The three common rifles deal about the same damage over time as the Doom Roguelike Arsenal's Battle Rifle, reloads
+included. A character whose best gun skill is Rifles starts with the Bolt-Action Rifle.
+
+With Schism installed, the rare **Heavy Rifle** can also appear in place of about a third of the Marksman Rifles: an
+extremely powerful 11-round rifle whose rounds burst into flame and set monsters burning. Alt fire aims down the
+sights (exact shots).
 
 ## Ammo pickups
 
@@ -756,6 +786,8 @@ It works as in Daggerfall:
   monsters are on your trail (you were seen by a hunting monster, or tried to rest beside one, in the last 8 hours, and
   you have not killed one that was chasing you since). Daggerfall picks the enemy for the dungeon and its area level,
   and it arrives as a whole Doom pack near you. Its dead stay dead and its leader drops loot like any other.
+  Ambushes are part of the world, not luck: resting in the same spot of the same dungeon at the same hour brings the
+  same ambush, from the same place, even after you load a save.
   Outdoors there are no ambushes yet.
 
 You cannot rest:
@@ -848,6 +880,15 @@ A door you have picked open reads **Door**.
 - A door you picked open **stays unlocked**: after saving and loading, and after you leave the dungeon and come back.
 - Levers and other switches in a dungeon can still lock, unlock, open and close doors, as in Daggerfall.
 
+## Monsters in doorways
+
+Monsters do not hold a doorway against you.
+
+- A monster that stands in an open doorway while you are close is shoved out of it, away from you, after about half a
+  second. If there is no room on the far side, it is shoved out on your side instead.
+- A door that swings into a monster shoves it out of the way and keeps moving. A door that swings into you still waits
+  for you to step clear. You are never shoved.
+
 ## Dungeon messages and riddles
 
 - Some objects in the main quest's dungeons show a message when you touch or use them. Click to close it.
@@ -903,6 +944,12 @@ Like every skill, these go up the moment you have practised them enough (see Lev
 When a quest tells you to meet someone in a building or a dungeon, that person stands where the quest put them, as in
 Daggerfall. Press **Use (E)** on them to talk, hand over quest items, or collect your reward. When the quest is done with
 them, or sends them somewhere else, they disappear from that spot.
+
+Someone a quest sends you to at their home (a friend to ask, an innkeeper in another town's tavern) is there when you
+walk in, as in Daggerfall. A person you have rescued follows you as a face at the top left of the screen.
+
+Quest givers stay at their spot day and night. Other people leave a shop or house when it closes, but the person who
+gave you a quest is still there, so you can always hand it in.
 
 Items a quest leaves lying in a building or a dungeon show where the quest put them. Stand close, look at the item and
 press **Use (E)** to take it. It goes into your inventory, and it stays gone.
@@ -964,6 +1011,8 @@ the same gun. Artifacts and arrows stay as they are, and in a game without guns 
   If that enemy was carrying a quest item (for example, thieves who took what you were delivering), the first leader
   of it to die drops the item in a loot pile where it fell; press Use on the pile to take it. Later waves of the same
   enemy carry no copy.
+- The same goes indoors and in dungeons: of all the packs and waves of one quest enemy, only the first leader whose
+  loot you see carries the quest item. The others carry no copy.
 - Hurting a quest leader for the first time counts too, for quests that react to it. When a quest takes an enemy away,
   its whole pack leaves.
 - When a quest teleports you, "You are transported." appears once you arrive.
@@ -992,6 +1041,9 @@ the same gun. Artifacts and arrows stay as they are, and in a game without guns 
   its area level and its region's favourite monsters. A pack is the same kind of monster by day and by night.
 - Packs never leave for good. A pack you kill stays dead forever, also after a save and load, so you can clear a
   region. Dead and hurt monsters stay dead and hurt when you leave and come back.
+- **Corpses decay after 3 game days.** When you come back to a place more than 3 days after a kill, the bodies are
+  gone, but the items they dropped still lie there and the monsters stay dead. Bodies that would not rot (machines and
+  skeletons such as the Arachnotron, Spider Mastermind, Revenant, Iron Atronach and Skeletal Warrior) stay forever.
 - Towns have their own packs, out only at night. At dawn they fade away and the next night the same packs return,
   with the ones you killed still dead and the ones you hurt still hurt. By day no pack is inside a town.
 - A pack that wanders up to you wakes you if you are resting, but only if at least one of its monsters is still

@@ -27,9 +27,11 @@ EXTERN_CVAR(Int, dd_tm_use)
 #include "printf.h"
 
 FARG_ADVANCED(ddloadingtest, "Doomerfall", "", "Loading hold test only: logs whether anything moved or saved while a long operation held the game.");
-FARG_ADVANCED(ddloadingblock, "Doomerfall", "<ms>", "Loading hold test only: blocks the main thread once for <ms>, 500 ms into the first hold.");
+FARG_ADVANCED(ddloadinghold, "Doomerfall", "<ms>", "Loading hold test only: 20 s into a map, holds the game and blocks the main thread for <ms>, as a long load does.");
+FARG_ADVANCED(ddloadingblock,"Doomerfall", "<ms>", "Loading hold test only: blocks the main thread once for <ms>, 500 ms into the first hold.");
 
 void DD_BridgeLog(const char *text);
+void DD_LoadingHold(const char *name, bool on);
 bool DD_LoadingActive();
 double DD_LoadingAgeMs();
 bool DD_BridgeSaveActive();
@@ -129,6 +131,23 @@ void Finish(int64_t now)
 namespace
 {
 int blockMs = -1;	// -1 not read yet, 0 none or done
+int holdMs = -1;	// -ddloadinghold: -1 not read yet, 0 none or done
+bool holdStarted;
+
+// -ddloadinghold: starts the hold that Block() then sits in.
+void StartHold()
+{
+	if (holdMs < 0)
+	{
+		const char *ms = Args->CheckValue(FArg_ddloadinghold);
+		holdMs = ms ? atoi(ms) : 0;
+	}
+	if (holdMs <= 0 || DD_LoadingActive() || gamestate != GS_LEVEL || !primaryLevel || primaryLevel->maptime < 35 * 20) return;
+	DD_LoadingHold("loadingholdtest", true);
+	holdStarted = true;
+	blockMs = holdMs;
+	holdMs = 0;
+}
 
 // -ddloadingblock: the injected block. Logged before and after with the shared clock, so the checker can see whether
 // Daggerfall moved while Doom was blocked.
@@ -144,12 +163,14 @@ void Block()
 	std::this_thread::sleep_for(std::chrono::milliseconds(blockMs));
 	Log(FStringf("block ended, hold active %d", int(DD_LoadingActive())));
 	blockMs = 0;
+	if (holdStarted) { holdStarted = false; DD_LoadingHold("loadingholdtest", false); }
 }
 }
 
 // From DD_BridgeTestFrame, once per bridge frame between tics.
 void DD_LoadingTestFrame(int64_t now)
 {
+	StartHold();
 	Block();
 	if (enabled < 0) enabled = Args->CheckParm(FArg_ddloadingtest) > 0;
 	if (!enabled) return;

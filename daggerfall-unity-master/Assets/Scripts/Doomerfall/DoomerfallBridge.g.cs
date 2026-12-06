@@ -8,12 +8,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x8ebb0917ef45ec45UL;
+        public const ulong SchemaHash = 0x9a2e11ad8a3715d0UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
         public const uint RING_SLOTS = 4096;  // power of two
-        public const uint OUTBOX_SLOTS = 16384;  // local, per process; hard cap before a bridge fault
+        public const uint OUTBOX_SLOTS = 16384;  // local, per process: the outbox's starting size; it doubles as needed
+        public const uint OUTBOX_MAX_SLOTS = 1048576;  // the outbox's limit (64 MiB): past it the peer is gone or stuck, a bridge fault
         public const uint BULK_SLOTS = 8;  // 0-3 written by DF, 4-7 written by UZ
         public const uint BULK_BYTES = 65536;
         public const uint STATE_BYTES = 256;  // each state half; may grow to 4 KiB with a protocol bump
@@ -31,7 +32,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const int ERR_VERSION = -4;
         public const int ERR_LAYOUT = -5;
         public const int ERR_OS = -6;
-        public const int ERR_OUTBOX_FULL = -7;  // reliable event refused: caller must treat as a bridge fault
+        public const int ERR_OUTBOX_FULL = -7;  // event refused (outbox at DFB_OUTBOX_MAX_SLOTS or out of memory): a bridge fault, counted in dfb_stats.refused; its seq is skipped, so the peer sees a gap
         public const int ERR_BUSY = -8;  // bulk slot being written, try again later
         public const int ERR_SIDE = -9;  // this side is not the writer of that lane or slot
         public const int ERR_SIZE = -10;
@@ -158,6 +159,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_MONSTERS_BEGIN = 51;  // DF to UZ; starts one full list for a dungeon; payload: dfb_world_items
         public const ushort KIND_MONSTER = 52;  // DF to UZ; one quest foe to place, or one dead id; payload: dfb_monster
         public const ushort KIND_MONSTERS_END = 53;  // DF to UZ; the list is complete; payload: dfb_world_items
+        public const ushort KIND_MONSTERS_CHANGES = 73;  // DF to UZ; ends a list that BEGIN started but holds only changes since the last list for this space (new or changed living rows; no area facts, no dead ids Doom reported itself); Doom adds it to what it has; payload: dfb_world_items
         public const ushort KIND_MONSTER_HURT = 59;  // UZ to DF; a quest leader was first damaged; payload: dfb_monster_death
         public const ushort KIND_FOE_CALM = 72;  // DF to UZ; a quest foe's pack is calmed ('restrain foe') or no longer calmed; sent when it changes and with every monster list or outdoor pack; Doom freezes the pack, labels it, makes it pass-through and lets only the player's punch hurt it; payload: dfb_foe_calm
         public const ushort KIND_OUTDOOR_FOE = 58;  // DF to UZ; one outdoor pack (a quest ambush, DFB_MONSTER_PLACE, or a random encounter, DFB_MONSTER_AMBUSH): Doom plans and spawns it once near the player from the outdoor facts sent just before it (DFB_KIND_ENCOUNTER_AREA and _TEXT with generation 0), or removes it (DFB_MONSTER_GONE). A grid pack (DoomerfallOutdoorPacks, DFB_MONSTER_AMBUSH) carries its spot in Daggerfall world units in x,y and is shown there; DFB_MONSTER_EXPIRED drops it from Doom's list. UZ to DF: a grid pack whose members are all dead (DFB_MONSTER_DEAD, id its leader); payload: dfb_monster, generation unused
@@ -190,6 +192,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint NPC_TAG_SHIFT = 61;
         public const uint TOWNSPERSON_TAG = 7;
         public const uint TOWNSPERSON_GUARD = 1;  // dfb_townsperson.flags: idles with the guard record
+        public const uint TOWNSPERSON_GONE = 2;  // dfb_townsperson.flags, in a DFB_TOWNSFOLK_UPDATE list: this person is no longer listed
         public const uint MONSTER_TAG = 5;
         public const uint MONSTER_TAG_SHIFT = 61;
         public const uint MONSTER_MEMBER_BITS = 12;
@@ -259,7 +262,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint HOTKEY_HAND = 2;  // the item in hand: the gun Doom holds (or the fist) came from this square
         public const uint SHEET_SLOT = 0;
         public const int SHEET_FORMAT_VERSION = 14;  // 14: magic fields 203-209; 3: skill slots 4-6 are the gun skills, 7-12 unused; 4: slot 7 is Pistols; 5: slot 8 is Rifles; 6: slots 9-10 are Energy Weapons and Melee; 7: Automatics perk rules; 8: Explosives perk rules; 9: Shotguns perk rules; 10: Energy Weapons perk rules; 11: Energy Weapons burn rules; 12: Pistols perk rules; 13: Automatics bands, free shot, suppression
-        public const int SHEET_INTS = 210;
+        public const int SHEET_INTS = 224;
         public const int SHEET_FORMAT = 0;  // DFB_SHEET_FORMAT_VERSION
         public const int SHEET_EPOCH = 1;
         public const int SHEET_VALID = 2;  // 1 when this describes the current, fully loaded character
@@ -357,6 +360,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const int SHEET_JUMP_BONUS_BP = 207;  // while Jumping is active: added jump force, in 1/10000ths (6000: +60%)
         public const int SHEET_SHIELD_LEFT = 208;  // Shield's absorb pool left, in HP; 0 for no shield
         public const int SHEET_SHIELD_MAX = 209;  // the pool it started with
+        public const int SHEET_CROWD_CASTS = 210;  // crowd-control casts released since Daggerfall started; Doom applies the one below when it rises
+        public const int SHEET_CROWD_AT_RANGE = 211;  // 1: the cast flies from the player and centers where it hits; 0: it centers on the caster
+        public const int SHEET_CROWD_EFFECTS = 212;  // DFB_CROWD_COUNT groups of 3 in DFB_CROWD_* order: enemies, seconds, radius in metres; enemies 0 when that effect is not in the cast
+        public const int CROWD_PARALYZE = 0;
+        public const int CROWD_SILENCE = 1;  // Ranged Attack Suppression
+        public const int CROWD_PACIFY = 2;
+        public const int CROWD_CHARM = 3;  // Turncoat
+        public const int CROWD_COUNT = 4;
         public const int MAGIC_F_LEVITATE = 0x1;
         public const int MAGIC_F_SLOWFALL = 0x2;
         public const int MAGIC_F_CONCEAL_NORMAL = 0x4;  // invisibility, chameleon or shadow, Normal: monsters aim badly
@@ -367,6 +378,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const int MAGIC_F_WATER_BREATHING = 0x80;
         public const int MAGIC_F_WATER_WALKING = 0x100;
         public const int MAGIC_F_INVISIBLE = 0x200;  // the concealment is invisibility (not chameleon or shadow)
+        public const int MAGIC_F_DETECT_ENEMY = 0x400;  // Detect Enemy: the automap marks monsters within 40 m
+        public const int MAGIC_F_DETECT_TREASURE = 0x800;  // Detect Treasure: the automap marks items within 40 m
+        public const int MAGIC_F_DETECT_MAGIC = 0x1000;  // Detect Magic: the automap marks magic items within 40 m
         public const uint UI_NONE = 0;
         public const uint UI_TRAVEL_MAP = 1;
         public const uint UI_INVENTORY = 2;
@@ -448,10 +462,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint PLACE_NO_NAME = 65535;
         public const uint TOWNSFOLK_STREETS = 0;
         public const uint TOWNSFOLK_INTERIOR = 1;
+        public const uint TOWNSFOLK_UPDATE = 2;
 
         // Native size of every generated struct, for the attach check.
         public static readonly Type[] StructTypes = { typeof(DfbHudArt), typeof(DfbHudPicture), typeof(DfbFaces), typeof(DfbFace), typeof(DfbHotkeyRow), typeof(DfbHotkeyEntry), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbQuestMoveEnd), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbFistStamina), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbFoeCalm), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbDoorWarning), typeof(DfbDungeonAction), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };
-        public static readonly int[] StructSizes = { 8, 12, 8, 16, 20, 60, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 8, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 8, 24, 16, 48, 32, 48, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 16, 24, 24, 40, 24, 16, 40, 32, 8, 16, 256, 256, 56 };
+        public static readonly int[] StructSizes = { 8, 12, 8, 16, 20, 60, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 8, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 8, 24, 16, 48, 32, 48, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 16, 24, 24, 40, 24, 16, 40, 32, 8, 16, 256, 256, 72 };
     }
 
     static class DfbBytes
@@ -615,7 +630,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(16)] public DfbTravel travel;  // TRAVEL
         [FieldOffset(16)] public DfbTransition transition;  // TRANSITION
         [FieldOffset(16)] public DfbNewGame newGame;  // NEWGAME
-        [FieldOffset(16)] public DfbWorldItems worldItems;  // ITEMS_BEGIN, ITEMS_END, ITEMS_REQUEST, MONSTERS_BEGIN, MONSTERS_END, MONSTERS_REQUEST, NPCS_BEGIN, NPCS_END, NPCS_REQUEST
+        [FieldOffset(16)] public DfbWorldItems worldItems;  // ITEMS_BEGIN, ITEMS_END, ITEMS_REQUEST, MONSTERS_BEGIN, MONSTERS_END, MONSTERS_CHANGES, MONSTERS_REQUEST, NPCS_BEGIN, NPCS_END, NPCS_REQUEST
         [FieldOffset(16)] public DfbWorldItem worldItem;  // ITEM, NPC_PLACED
         [FieldOffset(16)] public DfbItemTake itemTake;  // ITEM_TAKE, DOOM_ITEM_ID
         [FieldOffset(16)] public DfbItemResult itemResult;  // ITEM_RESULT
@@ -1422,7 +1437,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(40)] public ushort angle;  // 65536 per turn
         [FieldOffset(42)] public byte kind;  // DFB_FACT_*
         [FieldOffset(43)] public byte flags;  // DFB_FACT_DROPPED, DFB_FACT_SESSION
-        [FieldOffset(44)] public uint pad;
+        [FieldOffset(44)] public uint died;  // a corpse's time of death in Daggerfall game minutes (dfb_df_state.game_minutes), 0 unknown
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 32)]
@@ -1635,7 +1650,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(56)] public int backstabBonusBp;
         [FieldOffset(60)] public uint dfBusyReason;
         [FieldOffset(64)] public long dfBusyUntilNs;
-        // 184 reserved bytes at offset 72
+        [FieldOffset(72)] public uint gameMinutes;
+        // 180 reserved bytes at offset 76
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 256)]
@@ -1667,7 +1683,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // 132 reserved bytes at offset 124
     }
 
-    [StructLayout(LayoutKind.Explicit, Size = 56)]
+    [StructLayout(LayoutKind.Explicit, Size = 72)]
     struct DfbStats
     {
         [FieldOffset(0)] public ulong sent;  // events accepted by dfb_send
@@ -1680,6 +1696,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(44)] public uint ringUsedIn;  // events in our incoming ring not yet read by us
         [FieldOffset(48)] public uint peerPid;  // pid of the attached peer, 0 if none or it closed cleanly
         [FieldOffset(52)] public uint peerAttachCount;
+        [FieldOffset(56)] public ulong refused;  // events dfb_send refused (DFB_ERR_OUTBOX_FULL): lost, a bridge fault
+        [FieldOffset(64)] public uint outboxCapacity;  // the outbox's current size in events
+        [FieldOffset(68)] public uint pad;
     }
 
     static class DfbNative

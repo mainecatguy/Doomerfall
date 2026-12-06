@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "dd_guards.h"
+#include "dd_lookreg.h"
 #include "../../bridge/doomerfall_bridge.h"
 #include "actor.h"
 #include "actorinlines.h"
@@ -154,7 +155,7 @@ void SendRequest(dfb_session *session, uint32_t target, uint64_t id, double x, d
 }
 
 // The NPC or living monster the view ray meets first, before a wall. wall and trace tell what the ray hit instead.
-AActor *Pick(player_t *player, bool &bestNpc, double &bestDistance, bool &wall, FLineTraceData &trace)
+AActor *Pick(player_t *player, bool &bestNpc, double &bestDistance, bool &wall, FLineTraceData &trace, bool fresh = true)
 {
 	AActor *pmo = player->mo;
 	const DAngle pitch = pmo->Angles.Pitch;
@@ -165,12 +166,17 @@ AActor *Pick(player_t *player, bool &bestNpc, double &bestDistance, bool &wall, 
 	AActor *best = nullptr;
 	bestDistance = wall ? trace.Distance : InfoReach;
 	bestNpc = false;
-	TThinkerIterator<AActor> it(pmo->Level);
-	while (AActor *mo = it.Next())
+	for (AActor *mo : DD_LookCandidates(pmo->Level, fresh))
 	{
+		if (!mo) continue;
 		bool centered;
 		const bool npc = IsNpc(mo, centered) || IsTownsperson(mo);
-		if (!npc && (!(mo->flags3 & MF3_ISMONSTER) || mo->health <= 0 || mo == pmo)) continue;
+		if (!npc && (!(mo->flags3 & MF3_ISMONSTER) || mo->health <= 0 || mo == pmo))
+		{
+			// A dead monster is never picked; it leaves the registry until Revive puts it back.
+			if ((mo->flags3 & MF3_ISMONSTER) && mo->health <= 0 && !(mo->flags & MF_SPECIAL) && mo != pmo) DD_LookUnregister(mo);
+			continue;
+		}
 		const double t = RayHit(eye, dir, mo, npc, centered);
 		if (t >= 0 && t < bestDistance)
 		{
@@ -277,7 +283,7 @@ AActor *DD_InfoLookPick(player_t *player, double &distance, int &kind, uint64_t 
 {
 	bool npc, wall;
 	FLineTraceData trace;
-	AActor *best = Pick(player, npc, distance, wall, trace);
+	AActor *best = Pick(player, npc, distance, wall, trace, false);
 	if (!best) return nullptr;
 	kind = IsTownsperson(best) ? 2 : npc ? 1 : 3;
 	id = NpcId(best);

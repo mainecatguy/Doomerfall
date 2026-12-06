@@ -7,6 +7,7 @@ user bool dd_hud_dffont = true;
 // Test hook: the HUD's weapon and ammo names replaced by long ones (zscript/DoomerfallHudTest.zs, tools/hud/).
 server noarchive int dd_hudlongnames = 0;
 server noarchive int dd_magictest = 0; // test only: tools/magic (DoomerfallMagicTest.zs)
+server noarchive int dd_crowdtest = 0; // test only: tools/magic/crowd.py (DoomerfallCrowdTest.zs)
 // Test hook: log the rectangle of everything the HUD draws (zscript/DoomerfallHudTest.zs, tools/hud/).
 server noarchive bool dd_hudrects = false;
 // Size of Doomerfall's own on-screen labels, in whole steps above Doom's CleanXfac_1 (zscript/DoomerfallText.zs).
@@ -35,9 +36,8 @@ server noarchive bool dd_weaponcat_test = false;
 server noarchive bool dd_rifletag_test = false;
 // Test hook: weapon types for Daggerfall's item description (zscript/DoomerfallWeaponTypesTest.zs).
 server noarchive bool dd_weapontypes_test = false;
-// Test hook: Light Carbine checks (zscript/DoomerfallLightCarbineTest.zs). 1 fires and reloads it; 2 kills Battle
-// Rifle monsters and counts their drops.
-server noarchive int dd_carbine_test = 0;
+// Test hook: rifle checks (zscript/DoomerfallRiflesTest.zs). 1 fires and reloads each rifle at a still target.
+server noarchive int dd_rifles_test = 0;
 // Log every gun perk event instead of the first 200 of each (zscript/DoomerfallAutomatics.zs, DoomerfallEnergy.zs,
 // zscript/DoomerfallExplosives.zs). Logging only.
 server noarchive bool dd_perklog = false;

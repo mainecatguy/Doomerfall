@@ -4,7 +4,9 @@
 // Rate: PlayerEntity.FixedUpdate tallies one use every 4 classic updates while running. A classic update comes on the
 // first FixedUpdate at or past GameManager.classicUpdateInterval (the timer restarts from 0), so its real period is a
 // whole number of fixed steps: 0.08 s at the project's 0.02 s step, one use per 0.32 s of running. Owner (2026-11-25):
-// running in Doom tallies at 1.5 times that rate, one use per 0.2133 s (about 4.7 a second).
+// running in Doom tallied at 1.5 times that rate (one use per 0.2133 s). Owner (2026-12-05): that was about 3x too fast,
+// so Doom running now tallies at one third of that: 0.5 times Daggerfall's rate, one use per 0.64 s (about 1.56 a second).
+// Hauling follows, as DoomerfallHauling.TallyFromRunning scales the same Running uses.
 
 using System;
 using DaggerfallConnect;
@@ -16,7 +18,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     {
         const double DoomTicSeconds = 1.0 / 35;
         const int ClassicUpdatesPerUse = 4;  // PlayerEntity.FixedUpdate's runningTallyCounter
-        const double RateMultiplier = 1.5;   // owner, 2026-11-25
+        const double RateMultiplier = 0.5;   // owner, 2026-11-25 was 1.5; 2026-12-05 one third of that
 
         static double pendingUses;           // the fraction of a use carried between reports
 

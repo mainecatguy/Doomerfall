@@ -7,13 +7,14 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0x8ebb0917ef45ec45ULL
+#define DFB_SCHEMA_HASH 0x9a2e11ad8a3715d0ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
 static_assert((DFB_PROTOCOL_VERSION) == (7u), DFB_STALE);
 static_assert((DFB_RING_SLOTS) == (4096u), DFB_STALE);
 static_assert((DFB_OUTBOX_SLOTS) == (16384u), DFB_STALE);
+static_assert((DFB_OUTBOX_MAX_SLOTS) == (1048576u), DFB_STALE);
 static_assert((DFB_BULK_SLOTS) == (8u), DFB_STALE);
 static_assert((DFB_BULK_BYTES) == (65536u), DFB_STALE);
 static_assert((DFB_STATE_BYTES) == (256u), DFB_STALE);
@@ -158,6 +159,7 @@ static_assert((DFB_KIND_MONSTER_DEATH) == (50), DFB_STALE);
 static_assert((DFB_KIND_MONSTERS_BEGIN) == (51), DFB_STALE);
 static_assert((DFB_KIND_MONSTER) == (52), DFB_STALE);
 static_assert((DFB_KIND_MONSTERS_END) == (53), DFB_STALE);
+static_assert((DFB_KIND_MONSTERS_CHANGES) == (73), DFB_STALE);
 static_assert((DFB_KIND_MONSTER_HURT) == (59), DFB_STALE);
 static_assert((DFB_KIND_FOE_CALM) == (72), DFB_STALE);
 static_assert((DFB_KIND_OUTDOOR_FOE) == (58), DFB_STALE);
@@ -190,6 +192,7 @@ static_assert((DFB_NPC_TAG) == (6u), DFB_STALE);
 static_assert((DFB_NPC_TAG_SHIFT) == (61u), DFB_STALE);
 static_assert((DFB_TOWNSPERSON_TAG) == (7u), DFB_STALE);
 static_assert((DFB_TOWNSPERSON_GUARD) == (1u), DFB_STALE);
+static_assert((DFB_TOWNSPERSON_GONE) == (2u), DFB_STALE);
 static_assert((DFB_MONSTER_TAG) == (5u), DFB_STALE);
 static_assert((DFB_MONSTER_TAG_SHIFT) == (61u), DFB_STALE);
 static_assert((DFB_MONSTER_MEMBER_BITS) == (12u), DFB_STALE);
@@ -259,7 +262,7 @@ static_assert((DFB_HOTKEY_FIST) == (1u), DFB_STALE);
 static_assert((DFB_HOTKEY_HAND) == (2u), DFB_STALE);
 static_assert((DFB_SHEET_SLOT) == (0u), DFB_STALE);
 static_assert((DFB_SHEET_FORMAT_VERSION) == (14), DFB_STALE);
-static_assert((DFB_SHEET_INTS) == (210), DFB_STALE);
+static_assert((DFB_SHEET_INTS) == (224), DFB_STALE);
 static_assert((DFB_SHEET_FORMAT) == (0), DFB_STALE);
 static_assert((DFB_SHEET_EPOCH) == (1), DFB_STALE);
 static_assert((DFB_SHEET_VALID) == (2), DFB_STALE);
@@ -357,6 +360,14 @@ static_assert((DFB_SHEET_LEVITATE_SPEED_BP) == (206), DFB_STALE);
 static_assert((DFB_SHEET_JUMP_BONUS_BP) == (207), DFB_STALE);
 static_assert((DFB_SHEET_SHIELD_LEFT) == (208), DFB_STALE);
 static_assert((DFB_SHEET_SHIELD_MAX) == (209), DFB_STALE);
+static_assert((DFB_SHEET_CROWD_CASTS) == (210), DFB_STALE);
+static_assert((DFB_SHEET_CROWD_AT_RANGE) == (211), DFB_STALE);
+static_assert((DFB_SHEET_CROWD_EFFECTS) == (212), DFB_STALE);
+static_assert((DFB_CROWD_PARALYZE) == (0), DFB_STALE);
+static_assert((DFB_CROWD_SILENCE) == (1), DFB_STALE);
+static_assert((DFB_CROWD_PACIFY) == (2), DFB_STALE);
+static_assert((DFB_CROWD_CHARM) == (3), DFB_STALE);
+static_assert((DFB_CROWD_COUNT) == (4), DFB_STALE);
 static_assert((DFB_MAGIC_F_LEVITATE) == (0x1), DFB_STALE);
 static_assert((DFB_MAGIC_F_SLOWFALL) == (0x2), DFB_STALE);
 static_assert((DFB_MAGIC_F_CONCEAL_NORMAL) == (0x4), DFB_STALE);
@@ -367,6 +378,9 @@ static_assert((DFB_MAGIC_F_FREE_ACTION) == (0x40), DFB_STALE);
 static_assert((DFB_MAGIC_F_WATER_BREATHING) == (0x80), DFB_STALE);
 static_assert((DFB_MAGIC_F_WATER_WALKING) == (0x100), DFB_STALE);
 static_assert((DFB_MAGIC_F_INVISIBLE) == (0x200), DFB_STALE);
+static_assert((DFB_MAGIC_F_DETECT_ENEMY) == (0x400), DFB_STALE);
+static_assert((DFB_MAGIC_F_DETECT_TREASURE) == (0x800), DFB_STALE);
+static_assert((DFB_MAGIC_F_DETECT_MAGIC) == (0x1000), DFB_STALE);
 static_assert((DFB_UI_NONE) == (0u), DFB_STALE);
 static_assert((DFB_UI_TRAVEL_MAP) == (1u), DFB_STALE);
 static_assert((DFB_UI_INVENTORY) == (2u), DFB_STALE);
@@ -448,6 +462,7 @@ static_assert((DFB_FACT_SESSION) == (2u), DFB_STALE);
 static_assert((DFB_PLACE_NO_NAME) == (65535u), DFB_STALE);
 static_assert((DFB_TOWNSFOLK_STREETS) == (0u), DFB_STALE);
 static_assert((DFB_TOWNSFOLK_INTERIOR) == (1u), DFB_STALE);
+static_assert((DFB_TOWNSFOLK_UPDATE) == (2u), DFB_STALE);
 
 static_assert(sizeof(dfb_hud_art) == 8, DFB_STALE);
 static_assert(offsetof(dfb_hud_art, format) == 0, DFB_STALE);
@@ -990,8 +1005,8 @@ static_assert(offsetof(dfb_place_fact, kind) == 42, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_place_fact::kind), uint8_t>::value, DFB_STALE);
 static_assert(offsetof(dfb_place_fact, flags) == 43, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_place_fact::flags), uint8_t>::value, DFB_STALE);
-static_assert(offsetof(dfb_place_fact, pad) == 44, DFB_STALE);
-static_assert(std::is_same<decltype(dfb_place_fact::pad), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_place_fact, died) == 44, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_place_fact::died), uint32_t>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_place_plan) == 32, DFB_STALE);
 static_assert(offsetof(dfb_place_plan, placement) == 0, DFB_STALE);
@@ -1264,8 +1279,10 @@ static_assert(offsetof(dfb_df_state, df_busy_reason) == 60, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_df_state::df_busy_reason), uint32_t>::value, DFB_STALE);
 static_assert(offsetof(dfb_df_state, df_busy_until_ns) == 64, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_df_state::df_busy_until_ns), int64_t>::value, DFB_STALE);
-static_assert(offsetof(dfb_df_state, reserved) == 72, DFB_STALE);
-static_assert(std::is_same<decltype(dfb_df_state::reserved), uint8_t[184]>::value, DFB_STALE);
+static_assert(offsetof(dfb_df_state, game_minutes) == 72, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_df_state::game_minutes), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_df_state, reserved) == 76, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_df_state::reserved), uint8_t[180]>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_uz_state) == 256, DFB_STALE);
 static_assert(offsetof(dfb_uz_state, publish_seq) == 0, DFB_STALE);
@@ -1317,7 +1334,7 @@ static_assert(std::is_same<decltype(dfb_uz_state::player_motion), uint32_t>::val
 static_assert(offsetof(dfb_uz_state, reserved) == 124, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_uz_state::reserved), uint8_t[132]>::value, DFB_STALE);
 
-static_assert(sizeof(dfb_stats) == 56, DFB_STALE);
+static_assert(sizeof(dfb_stats) == 72, DFB_STALE);
 static_assert(offsetof(dfb_stats, sent) == 0, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_stats::sent), uint64_t>::value, DFB_STALE);
 static_assert(offsetof(dfb_stats, received) == 8, DFB_STALE);
@@ -1338,6 +1355,12 @@ static_assert(offsetof(dfb_stats, peer_pid) == 48, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_stats::peer_pid), uint32_t>::value, DFB_STALE);
 static_assert(offsetof(dfb_stats, peer_attach_count) == 52, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_stats::peer_attach_count), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_stats, refused) == 56, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_stats::refused), uint64_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_stats, outbox_capacity) == 64, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_stats::outbox_capacity), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_stats, pad) == 68, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_stats::pad), uint32_t>::value, DFB_STALE);
 
 #undef DFB_STALE
 

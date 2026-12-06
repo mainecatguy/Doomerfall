@@ -268,7 +268,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
 
                 // Display spell name and cost
                 ListBox.ListItem listItem;
-                spellsListBox.AddItem(string.Format("{0} - {1}", spellPointCost, spell.Name), out listItem);
+                spellsListBox.AddItem(string.Format("{0} - {1}", Doomerfall.DoomerfallCrowdSpells.CostText(spell.Effects, spell.TargetType, spellPointCost), spell.Name), out listItem); // Doomerfall: fractional crowd costs
                 if (availableSpellPoints != null && availableSpellPoints < spellPointCost)
                 {
                     // Desaturate unavailable spells

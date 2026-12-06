@@ -89,6 +89,16 @@ class DoomerfallEncounterLeaders play
 	// A local war surprise room (side 2, only in united dungeons) is a small Civil War of its own (LocalWar.zs): its
 	// mook `member` is half 0 when its kind is in the dungeon's army, else half 1, with the hunt stance and the room's
 	// war key (from the placement hash, never 0) above the stance: half | (stance | key << 4) << 4.
+	// Magic 6 (UZDoom/src/dd_spellrank.cpp): 2 for a titan's placement (every member immune to spells on enemies),
+	// 3 for a quest's foe or a Dragon's Den titan (its leader immune), else 0.
+	static int SpellRank(DoomerfallEncounterPlan plan, int index, int member)
+	{
+		if (index < 0 || index >= plan.placements.Size()) return 0;
+		if (plan.placements[index].role == "titan") return 2;
+		if (index == plan.titanPlacement) return 3;	// a Dragon's Den titan leads the boss pack it replaced: only it is immune
+		return index < plan.request.placements.Size() && plan.request.placements[index].quest ? 3 : 0;
+	}
+
 	static int Faction(DoomerfallEncounterPlan plan, int index, int member)
 	{
 		if (index < 0 || index >= plan.placements.Size()) return -1;

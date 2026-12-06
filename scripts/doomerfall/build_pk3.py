@@ -19,4 +19,6 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
             z.write(p, p.relative_to(src).as_posix())
     for name, data in sorted(generated.items()):
         z.writestr(name, data)
+    if folder != "smoke-src":
+        z.write(repo / "credits.txt", "credits.txt")  # Every distribution carries the credits (rifles 02, owner).
 print("wrote", out)

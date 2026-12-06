@@ -29,7 +29,7 @@ DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.
 SECONDS = 150
 HP_PER_USE = 250
 RIFLES, SHOTGUNS, AUTOMATICS = 8, 4, 5
-EXPECT = {"DoomerfallLightCarbine": RIFLES, "RLMarksmanRifle": RIFLES, "RLGaussRifle": RIFLES,
+EXPECT = {"DoomerfallBoltActionRifle": RIFLES, "RLMarksmanRifle": RIFLES, "RLGaussRifle": RIFLES,
           "RLShotgun": SHOTGUNS, "RLChaingun": AUTOMATICS}
 PHASE = re.compile(r"RIFLEP phase (\w+) hp=(\d+) uses=(-?\d+) shots=(\d+)")
 TALLY = re.compile(r"skillxp: \+\d+ XP, pool \d+; (\d+) uses of skill (-?\d+), tally (\d+)")

@@ -57,6 +57,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         uint generation;
         bool listedEmpty = true;
         float nextPoll;
+        readonly DoomerfallTownDelta delta = new DoomerfallTownDelta();
+        readonly List<DoomerfallTownDelta.Row> sendRows = new List<DoomerfallTownDelta.Row>();
+        readonly List<string> sendCorpses = new List<string>();
+        readonly List<DoomerfallTownDelta.Row> changedRows = new List<DoomerfallTownDelta.Row>();
+        readonly List<ulong> goneIds = new List<ulong>();
+        bool wasHeld;
+        int toldCount;
         DoomerfallTownspeopleTest test;
 
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync)
@@ -85,15 +92,22 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             dead.Clear();
         }
 
-        internal void OnRequest()
+        // Lists again at the next poll, whether or not anything seems to have changed.
+        void Wake()
         {
             nextPoll = 0;
+            delta.Force = true;
+        }
+
+        internal void OnRequest()
+        {
+            Wake();
         }
 
         // A menu that ran the clock is closing (DoomerfallUi): list everyone where the new time puts them, now.
         internal void PublishNow()
         {
-            nextPoll = 0;
+            Wake();
             Update();
         }
 
@@ -112,8 +126,25 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         void Update()
         {
+            // Doom does not read the bridge while it holds the game behind a loading message, so nothing is sent then;
+            // the list goes out once the hold ends, as Doom may have dropped its own.
+            if (bridge.DoomLoading)
+            {
+                wasHeld = true;
+                return;
+            }
+            if (wasHeld)
+            {
+                wasHeld = false;
+                Wake();
+            }
             if (Time.unscaledTime < nextPoll)
                 return;
+            string traffic = delta.Report(Time.unscaledTime);
+            if (traffic != null)
+                bridge.LogLine(traffic);
+            if (delta.Count != toldCount)   // for comparing with the number Doom shows (DDTOWNSFOLK showing, in UZDoom's log)
+                bridge.LogLine("town: Doom is told of " + (toldCount = delta.Count) + " people");
             nextPoll = Time.unscaledTime + PollSeconds;
             if (sync.LoadRunning || !GameManager.HasInstance || !sync.InGame)
                 return;
@@ -327,6 +358,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         void PublishHome(int building)
         {
             DoomerfallCorpses.Select(ledger.corpses, roster.MapId, building, 0, 0, 0, 0, 0, shownCorpses);
+            sendRows.Clear();
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                TownPerson p = candidates[i].person;
+                sendRows.Add(new DoomerfallTownDelta.Row
+                {
+                    id = p.id, archive = (ushort)p.archive, flags = (ushort)(p.guard ? Dfb.TOWNSPERSON_GUARD : 0),
+                    x = homeRows[i].x, y = homeRows[i].y, z = homeRows[i].z, facing = (float)((p.seed >> 40) % 360),
+                });
+            }
+            if (Decide(true) == DoomerfallTownDelta.Plan.Skip)
+                return;
             generation++;
             DfbEvent e = default(DfbEvent);
             e.kind = Dfb.KIND_TOWNSFOLK_BEGIN;
@@ -363,6 +406,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             e.kind = Dfb.KIND_TOWNSFOLK_END;
             bridge.Send(ref e);
             listedEmpty = candidates.Count + shownCorpses.Count == 0;
+            delta.SentFull(sendRows, sendCorpses, roster.MapId, true, Time.unscaledTime);
             string text = string.Format("town: at home in building {0}: {1}{2}", building, candidates.Count, line);
             if (text != lastHomeLine)
             {
@@ -402,6 +446,21 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             float scale = DaggerfallUnity.Instance.WorldTime.TimeScale;
             if (GameManager.IsGamePaused)
                 scale = 0;
+            sendRows.Clear();
+            foreach (Candidate c in candidates)
+                sendRows.Add(new DoomerfallTownDelta.Row
+                {
+                    id = c.person.id, archive = (ushort)c.person.archive, flags = (ushort)(c.person.guard ? Dfb.TOWNSPERSON_GUARD : 0),
+                    x = (float)c.pose.x, y = (float)c.pose.z, vx = (float)(c.pose.vx * scale), vy = (float)(c.pose.vz * scale), facing = c.pose.facing,
+                });
+            DoomerfallTownDelta.Plan plan = Decide(false);
+            if (plan == DoomerfallTownDelta.Plan.Skip)
+                return;
+            if (plan == DoomerfallTownDelta.Plan.Update)
+            {
+                SendUpdate();
+                return;
+            }
             generation++;
             DfbEvent e = default(DfbEvent);
             e.kind = Dfb.KIND_TOWNSFOLK_BEGIN;
@@ -433,6 +492,61 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             e.kind = Dfb.KIND_TOWNSFOLK_END;
             bridge.Send(ref e);
             listedEmpty = candidates.Count + shownCorpses.Count == 0;
+            delta.SentFull(sendRows, sendCorpses, roster.MapId, false, Time.unscaledTime);
+        }
+
+        // What Doom needs against the list it has (DoomerfallTownDelta). sendRows holds the new rows.
+        DoomerfallTownDelta.Plan Decide(bool indoors)
+        {
+            sendCorpses.Clear();
+            foreach (DoomerfallCorpse c in shownCorpses)
+                sendCorpses.Add(string.Format("{0}@{1:F0},{2:F0},{3:F0}", c.id, c.x, c.y, c.z));
+            return delta.Decide(sendRows, sendCorpses, roster.MapId, indoors, Time.unscaledTime, changedRows, goneIds);
+        }
+
+        // A streets list with only the people who changed, and a row flagged gone for each who left.
+        void SendUpdate()
+        {
+            generation++;
+            DfbEvent e = default(DfbEvent);
+            e.kind = Dfb.KIND_TOWNSFOLK_BEGIN;
+            e.tic = (uint)Time.frameCount;
+            e.townsfolk.generation = generation;
+            e.townsfolk.count = (uint)(changedRows.Count + goneIds.Count);
+            e.townsfolk.mapId = roster.MapId;
+            e.townsfolk.space = Dfb.TOWNSFOLK_UPDATE;
+            e.townsfolk.originX = roster.OriginX;
+            e.townsfolk.originZ = roster.OriginZ;
+            bridge.Send(ref e);
+            foreach (DoomerfallTownDelta.Row r in changedRows)
+            {
+                DfbEvent row = default(DfbEvent);
+                row.kind = Dfb.KIND_TOWNSPERSON;
+                row.tic = (uint)Time.frameCount;
+                row.townsperson.id = r.id;
+                row.townsperson.generation = generation;
+                row.townsperson.archive = r.archive;
+                row.townsperson.flags = r.flags;
+                row.townsperson.x = r.x;
+                row.townsperson.y = r.y;
+                row.townsperson.vx = r.vx;
+                row.townsperson.vy = r.vy;
+                row.townsperson.facing = r.facing;
+                bridge.Send(ref row);
+            }
+            foreach (ulong id in goneIds)
+            {
+                DfbEvent row = default(DfbEvent);
+                row.kind = Dfb.KIND_TOWNSPERSON;
+                row.tic = (uint)Time.frameCount;
+                row.townsperson.id = id;
+                row.townsperson.generation = generation;
+                row.townsperson.flags = (ushort)Dfb.TOWNSPERSON_GONE;
+                bridge.Send(ref row);
+            }
+            e.kind = Dfb.KIND_TOWNSFOLK_END;
+            bridge.Send(ref e);
+            delta.SentUpdate(changedRows, goneIds, Time.unscaledTime);
         }
 
         void SendCorpse(DoomerfallCorpse c, float x, float y)
@@ -494,11 +608,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 id = key, mapId = gps.CurrentMapID, building = inside ? enter.BuildingDiscoveryData.buildingKey : 0,
                 x = x, y = y, z = z, archive = archive, record = record,
+                died = DaggerfallUnity.Instance.WorldTime.Now.ToSeconds(), mobile = creature != 0 ? (int)creature - 1 : -1,
             };
             ledger.corpses.Add(c);
             bridge.LogLine(string.Format("corpse: kept {0} in map {1} building {2} at {3:F1},{4:F1},{5:F1} as {6}-{7}; {8} corpses in all",
                 key, c.mapId, c.building, x, y, z, archive, record, ledger.corpses.Count));
-            nextPoll = 0;
+            Wake();
         }
 
         void PublishEmpty()
@@ -515,6 +630,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             e.kind = Dfb.KIND_TOWNSFOLK_END;
             bridge.Send(ref e);
             listedEmpty = true;
+            delta.Reset();
         }
 
         static Races PopulationRace(PlayerGPS gps)
@@ -539,7 +655,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             bridge.LogLine(string.Format("town: death {0:x16} {1} at {2:F0},{3:F0}; {4} dead in all", id, p != null ? p.Name + " (" + p.habit + ")" : "not in this town", worldX, worldZ, dead.Count));
             if (p != null && GameManager.HasInstance)
                 ApplyCrime(p, worldX, worldZ);
-            nextPoll = 0;
+            Wake();
         }
 
         // What Daggerfall does when the player's weapon hits a mobile townsperson (WeaponManager.WeaponDamage): a commoner
@@ -634,7 +750,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             dead.Clear();
             foreach (string key in ledger.dead)
                 dead.Add(Convert.ToUInt64(key, 16));
-            nextPoll = 0;
+            Wake();
             bridge.LogLine("town: ledger restored with " + dead.Count + " deaths and " + ledger.corpses.Count + " corpses");
         }
     }

@@ -40,7 +40,7 @@ class RiflePerks : EventHandler
 
 	override void OnRegister()
 	{
-		guns.Push("DoomerfallLightCarbine");
+		guns.Push("DoomerfallBoltActionRifle");
 		guns.Push("RLSniperRifle");
 		guns.Push("RLMarksmanRifle");
 		guns.Push("RLAntiMaterielRifle");
@@ -176,7 +176,7 @@ class RiflePerks : EventHandler
 			break;
 		case 20: // a walking monster, uncrippled
 			SetSkill(100);
-			Take(mo, p, "DoomerfallLightCarbine");
+			Take(mo, p, "DoomerfallBoltActionRifle");
 			MakeRow(1, "RPWalker");
 			startCalls = RPWalker(row[0]).calls; t = 0; wait = 0; phase = 21;
 			break;

@@ -922,6 +922,7 @@ static void OpenMap()
 }
 
 bool DD_BridgeHasSession() { return session != nullptr; }
+uint32_t DD_BridgeGameMinutes() { return session && peerSeen ? peerState.game_minutes : 0; }	// Daggerfall's clock (dd_corpsedecay.cpp); 0 before it is known
 
 // The map pixel Doom last published (indoors, the door's pixel), or false before one is known.
 bool DD_BridgeMapPixel(int &x, int &y)
@@ -3056,6 +3057,19 @@ void DD_BridgeFrame()
 	DD_BridgeTestFrame(now); // Test only, does nothing without a test flag (dd_bridge_test.cpp).
 	dfb_flush(session);
 
+	// The bridge never drops an event it accepted; a refusal (outbox at its limit) or a seq gap is a bridge fault.
+	static uint64_t faultGaps, faultRefused;
+	dfb_stats fault;
+	if (dfb_get_stats(session, &fault) == DFB_OK && (fault.seq_gaps != faultGaps || fault.refused != faultRefused))
+	{
+		faultGaps = fault.seq_gaps;
+		faultRefused = fault.refused;
+		Log("BRIDGE FAULT: events lost: %llu seq gaps from Daggerfall, %llu events refused to Daggerfall (outbox %u)",
+			(unsigned long long)faultGaps, (unsigned long long)faultRefused, fault.outbox_count);
+		DD_DebugPrintf(TEXTCOLOR_RED "BRIDGE FAULT: events lost: %llu seq gaps from Daggerfall, %llu events refused to Daggerfall\n",
+			(unsigned long long)faultGaps, (unsigned long long)faultRefused);
+	}
+
 	if (now >= nextLogNs)
 	{
 		nextLogNs = now + LogIntervalNs;
@@ -3066,11 +3080,11 @@ void DD_BridgeFrame()
 		oneWayOut.Format(b, sizeof(b));
 		oneWayIn.Format(c, sizeof(c));
 		stateAge.Format(d, sizeof(d));
-		Log("tic=%d maptime=%d paused=%d pauseext=%d menu=%d heartbeat=%llu df_frame=%u df_value=%u answered=%llu pongs=%llu gaps=%llu unknown=%llu outbox=%u",
+		Log("tic=%d maptime=%d paused=%d pauseext=%d menu=%d heartbeat=%llu df_frame=%u df_value=%u answered=%llu pongs=%llu gaps=%llu unknown=%llu outbox=%u peak=%u refused=%llu",
 			gametic, primaryLevel ? primaryLevel->maptime : -1, paused, (int)pauseext, (int)menuactive,
 			(unsigned long long)ownState.uz_heartbeat, peerState.df_frame, peerState.demo_value,
 			(unsigned long long)pingsAnswered, (unsigned long long)pongsReceived, (unsigned long long)stats.seq_gaps,
-			(unsigned long long)unknownKinds, stats.outbox_count);
+			(unsigned long long)unknownKinds, stats.outbox_count, stats.outbox_peak, (unsigned long long)stats.refused);
 		Log("latency rtt %s | uz->df %s | df->uz %s | df state age %s", a, b, c, d);
 		if (peerState.hp_flags & DFB_HPF_VALID)
 		{

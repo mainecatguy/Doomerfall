@@ -143,6 +143,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (hasBaseline && now > known[i])
                 {
                     Gained((DFCareer.Skills)i, known[i], now);
+                    if (now >= 100 && known[i] < 100 && player.GetPrimarySkills().Contains((DFCareer.Skills)i))
+                        masteryPending = true;
                     rose = true;
                 }
                 known[i] = now;
@@ -162,17 +164,26 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Show();
         }
 
-        // Owner: a skill point plays a Daggerfall sound. Daggerfall Unity plays none for an ordinary skill point; the only
-        // sound its skill check has is this fanfare, for a primary skill reaching 100 (PlayerEntity.RaiseSkills).
-        // Daggerfall's audio is off in a bridge session, so Doom plays it (dd_weather.cpp), once for any number of points
-        // gained together. The message is Daggerfall's own ("Your %s skill has improved."), sent by DoomerfallHudMessages.
-        const SoundClips SkillPointClip = SoundClips.ArenaFanfareLevelUp;
+        // Owner (2026-12-05): an ordinary skill point plays Doom's powerup pickup sound (DSGETPOW, "misc/p_pkup"), once for
+        // any number of points gained together. A primary skill reaching 100 keeps Daggerfall's fanfare (clip 32, its own
+        // "You are now a master of..." sound). Daggerfall's audio is off in a bridge session, so Doom plays both (dd_weather.cpp).
+        // The message is Daggerfall's own ("Your %s skill has improved."), sent by DoomerfallHudMessages.
+        const string SkillPointDoomSound = "misc/p_pkup";
+        const SoundClips MasteryClip = SoundClips.ArenaFanfareLevelUp;
+        bool masteryPending;
 
         void SkillPointSound()
         {
             soundPending = false;
-            bridge.SendText("uisnd " + (int)SkillPointClip);
-            bridge.LogLine("skill point: sound " + (int)SkillPointClip + " sent to Doom");
+            if (masteryPending)
+            {
+                masteryPending = false;
+                bridge.SendText("uisnd " + (int)MasteryClip);
+                bridge.LogLine("skill point: mastery sound " + (int)MasteryClip + " sent to Doom");
+                return;
+            }
+            bridge.SendText("uisndn " + SkillPointDoomSound);
+            bridge.LogLine("skill point: sound " + SkillPointDoomSound + " sent to Doom");
         }
 
         void Gained(DFCareer.Skills skill, int from, int to)

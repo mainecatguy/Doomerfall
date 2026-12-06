@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include "dd_lootrng.h"
+#include "dd_lookreg.h"
 #include <cinttypes>
 #include <cstdlib>
 #include <cstring>
@@ -155,10 +156,9 @@ AActor *ContainerOnRay(AActor *pmo, player_t *player, DAngle lower, double &dist
 	const DVector3 eye(pmo->X(), pmo->Y(), player->viewz);
 	AActor *best = nullptr;
 	distance = HUGE_VAL;
-	TThinkerIterator<AActor> it(pmo->Level);
-	while (AActor *mo = it.Next())
+	for (AActor *mo : DD_LookCandidates(pmo->Level))
 	{
-		if (!IsWorldContainer(mo)) continue;
+		if (!mo || !IsWorldContainer(mo)) continue;
 		const double t = BoxHit(eye, dir, mo);
 		if (t >= 0 && t < distance)
 		{
@@ -220,13 +220,16 @@ AActor *ItemInView(player_t *player, bool doomItems, bool touchToo = false, bool
 {
 	AActor *pmo = player->mo, *best = nullptr;
 	double bestScore = -HUGE_VAL;
-	TThinkerIterator<AActor> it(pmo->Level);
-	while (AActor *mo = it.Next())
+	for (AActor *mo : DD_LookCandidates(pmo->Level, !look)) // Only the label may use a list up to a second old.
 	{
+		if (!mo) continue;
 		const bool pile = IsWorldPile(mo);
-		if (!pile && (!doomItems || !(mo->flags & MF_SPECIAL) || !(touchToo ? DD_PickupVisible(mo) : DD_PickupNeedsUse(mo)))) continue;
+		if (!pile && (!doomItems || !(mo->flags & MF_SPECIAL))) continue;
+		// The aim test is cheap and most items are out of reach, so it comes before the class checks.
 		const double score = AimScore(pmo, player, mo);
-		if (score > bestScore && P_CheckSight(pmo, mo, SF_IGNOREVISIBILITY) && !(look && OtherStorey(player, mo)))
+		if (score <= bestScore) continue;
+		if (!pile && !(touchToo ? DD_PickupVisible(mo) : DD_PickupNeedsUse(mo))) continue;
+		if (P_CheckSight(pmo, mo, SF_IGNOREVISIBILITY) && !(look && OtherStorey(player, mo)))
 		{
 			bestScore = score;
 			best = mo;
@@ -518,17 +521,18 @@ void FinishTake(uint32_t request, uint32_t status)
 		if (d < best) { best = d; item = mo; }
 	}
 	FString tag = item ? ItemName(item) : CleanTag(take.cls.GetChars());
-	if (item && IsGun(item->GetClass()))
-	{
-		// Daggerfall holds the gun and a hotkey draws it. Guns never give ammo (owner, 2026-11-24, gamedesign.md).
-		S_Sound(pmo, CHAN_ITEM, 0, "misc/w_pkup", 1, ATTN_NORM);
-		item->Destroy();
-	}
-	else if (item)
-	{
-		S_Sound(pmo, CHAN_ITEM, 0, "misc/i_pkup", 1, ATTN_NORM);
-		item->Destroy();
-	}
+	// Doom's own pickup sound, started the way Inventory.PlayPickupSound starts it. Without CHANF_NOPAUSE a sound started
+	// while the sound system is paused is dropped (s_sound.cpp), so these pickups were silent whenever Daggerfall's answer
+	// came during a pause; a vanished actor lost it too. A gun gives the generic weapon sound: Daggerfall holds it, and a
+	// hotkey draws it. Guns never give ammo (owner, 2026-11-24, gamedesign.md).
+	PClassActor *pickupClass = item ? item->GetClass() : PClass::FindActor(take.cls);
+	FSoundID sound = NO_SOUND;
+	if (pickupClass && IsGun(pickupClass)) sound = S_FindSound("misc/w_pkup");
+	else if (pickupClass) sound = GetDefaultByType(pickupClass)->SoundVar(FName("PickupSound"));
+	if (sound == NO_SOUND) sound = S_FindSound("misc/i_pkup");
+	S_Sound(pmo, CHAN_ITEM, CHANF_NOPAUSE | CHANF_MAYBE_LOCAL, sound, 1, ATTN_NORM);
+	DD_DebugPrintf("doomitems: pickup sound %s for %s, started %d\n", S_GetSoundName(sound), take.cls.GetChars(), S_IsActorPlayingSomething(pmo, CHAN_ITEM, sound));
+	if (item) item->Destroy();
 	Printf(PRINT_HIGH, "You take %s.\n", tag.GetChars());
 	DD_DebugPrintf("doomitems: took %s (request %u) into Daggerfall's inventory%s\n", take.cls.GetChars(), request, item ? "" : ", actor already gone");
 }

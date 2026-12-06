@@ -184,7 +184,7 @@ DEFINE_ACTION_FUNCTION(AActor, DD_GuardSeed)
 	ACTION_RETURN_INT(int(s && !folded ? 1 : folded));
 }
 
-// [Doomerfall] An item that replaces another (the Light Carbine for a dropped Battle Rifle) takes over its loot identity.
+// [Doomerfall] An item that replaces another (the Heavy Rifle for a Marksman Rifle) takes over its loot identity.
 DEFINE_ACTION_FUNCTION(AActor, DD_TakeLootId)
 {
 	PARAM_SELF_PROLOGUE(AActor);

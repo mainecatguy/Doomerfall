@@ -1213,11 +1213,13 @@ namespace DaggerfallWorkshop
                     go.SetActive(false);
                 }
                 // Disable people if shop or building is closed (or this is TG/DB house and player is not a member)
-                else if ((RMBLayout.IsShop(buildingType) && !GameManager.Instance.PlayerEnterExit.IsPlayerInsideOpenShop) ||
+                // Doomerfall: an active quest's giver keeps its spot when the building is closed (DoomerfallQuestPeople)
+                else if (((RMBLayout.IsShop(buildingType) && !GameManager.Instance.PlayerEnterExit.IsPlayerInsideOpenShop) ||
                          (!RMBLayout.IsShop(buildingType) && buildingType <= DFLocation.BuildingTypes.House4
                             && !PlayerActivate.IsBuildingOpen(buildingType)
                             && !(buildingType == DFLocation.BuildingTypes.GuildHall && guild.HallAccessAnytime())
                             && !isTGDBHouseMember))
+                         && !Game.Doomerfall.DoomerfallQuestPeople.KeepsSpot(npc.Data, obj.FactionID))
                 {
                     go.SetActive(false);
                 }

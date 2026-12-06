@@ -56,6 +56,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         DfbDfState own;
         DfbUzState peer;
         DfbStats stats;
+        DfbStats faultStats;
+        ulong faultGaps, faultRefused;
         DoomerfallPositionSync sync;
         internal DoomerfallPositionSync PositionSync { get { return sync; } }
         DoomerfallUi ui;
@@ -202,6 +204,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 gameObject.AddComponent<DoomerfallQuestItemTest>().Init(this); // Test only
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfquestfoetest") >= 0)
                 gameObject.AddComponent<DoomerfallQuestFoeTest>().Init(this); // Test only
+            DoomerfallQuestPlacesTest.Apply(this); // Test only, does nothing without -dfquestplaces
+            DoomerfallQuestInventoryTest.Apply(this); // Test only, does nothing without -dfquestinv
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dftraveltest") >= 0)
                 gameObject.AddComponent<DoomerfallTravelTest>().Init(this); // Test only
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfbuildingmovetest") >= 0)
@@ -367,7 +371,26 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         internal IntPtr Session { get { return session; } }
+
+        // True while Doom holds the game behind a loading message and does not read the bridge, or while it has fallen
+        // far behind (half the ring unread, or events waiting in the outbox). Periodic senders stop then. The hold
+        // itself ends Daggerfall's pause after 60 s without a Doom state, but a Doom that still reads nothing then shows
+        // as a backlog, so the senders stay stopped.
+        internal bool DoomLoading { get { return loadingPause != null && loadingPause.Held || backlog; } }
+        bool backlog;
+        long nextBacklogNs;
+
+        void CheckBacklog(long now)
+        {
+            if (now < nextBacklogNs)
+                return;
+            nextBacklogNs = now + 100000000;
+            DfbNative.dfb_get_stats(session, ref stats);
+            backlog = stats.ringUsedOut >= Dfb.RING_SLOTS / 2 || stats.outboxCount > 0;
+        }
         internal void Send(ref DfbEvent e) { DfbNative.dfb_send(session, ref e); }
+        // Events seen lost on the way from Doom (seq gaps); any is a bridge fault.
+        internal ulong SeqGaps() { DfbNative.dfb_get_stats(session, ref faultStats); return faultStats.seqGaps; }
         internal bool LogEnabled { get { return log != null; } }
         internal void LogLine(string line) { Log(line); }
 
@@ -663,6 +686,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             hudArt.Publish();
             hotkeyRow.Publish();
             DoomerfallBusy.Fill(ref own, true);
+            own.gameMinutes = DaggerfallUnity.Instance.WorldTime.Now.ToClassicDaggerfallTime(); // corpse decay (dd_corpsedecay.cpp)
             DfbNative.dfb_publish_state(session, ref own, ownSize);
 
             long now = DfbNative.dfb_now_ns();
@@ -683,6 +707,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             // Doom does not publish while a hold blocks its main thread (a big dungeon spawn), so a LOADING state stays held
             // well past the 1 s heartbeat limit; only a dead Doom (no state for 60 s) releases it without a fresh phase.
             loadingPause.Tick(age >= 0 && age < 60000000000L && peer.uzPhase == Dfb.UZ_PHASE_LOADING);
+            CheckBacklog(now);
             DoomerfallLoadingPauseTest.Tick(this, loadingPause.Held);
 
             if (alive && now >= nextPingNs)
@@ -696,6 +721,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 DfbNative.dfb_send(session, ref ev);
             }
             DfbNative.dfb_flush(session);
+
+            // The bridge never drops an event it accepted; a refusal (outbox at its limit) or a seq gap is a bridge fault.
+            DfbNative.dfb_get_stats(session, ref faultStats);
+            if (faultStats.seqGaps != faultGaps || faultStats.refused != faultRefused)
+            {
+                faultGaps = faultStats.seqGaps;
+                faultRefused = faultStats.refused;
+                Log(string.Format("BRIDGE FAULT: events lost: {0} seq gaps from Doom, {1} events refused to Doom (outbox {2})", faultGaps, faultRefused, faultStats.outboxCount));
+            }
 
             // Measures the pump itself. Frames that logged text or saw a GC are not comparable.
             long memoryDelta = GC.GetTotalMemory(false) - memoryBefore;
@@ -711,9 +745,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 nextLogNs = now + LogIntervalNs;
                 peerStateChangedLog = true; // the log line below allocates; skip the next measurement too
                 DfbNative.dfb_get_stats(session, ref stats);
-                Log(string.Format("frame={0} heartbeat={1} uz_tic={2} uz_phase={3} uz_value={4} answered={5} pongs={6} gaps={7} unknown={8} outbox={9} pump_frames={10} pump_alloc_frames={11} pump_alloc_bytes={12}",
+                Log(string.Format("frame={0} heartbeat={1} uz_tic={2} uz_phase={3} uz_value={4} answered={5} pongs={6} gaps={7} unknown={8} outbox={9} pump_frames={10} pump_alloc_frames={11} pump_alloc_bytes={12} outbox_peak={13} refused={14}",
                     Time.frameCount, own.dfHeartbeat, peer.uzTic, peer.uzPhase, peer.demoValue, pingsAnswered, pongsReceived,
-                    stats.seqGaps, unknownKinds, stats.outboxCount, measuredFrames, allocatingFrames, allocatedBytes));
+                    stats.seqGaps, unknownKinds, stats.outboxCount, measuredFrames, allocatingFrames, allocatedBytes, stats.outboxPeak, stats.refused));
                 Log("latency rtt " + rtt.Summary() + " | df->uz " + oneWayOut.Summary() + " | uz->df " + oneWayIn.Summary() +
                     " | uz state age " + stateAge.Summary());
                 sync.LogStatus();

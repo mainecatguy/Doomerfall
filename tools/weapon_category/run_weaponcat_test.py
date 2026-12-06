@@ -46,10 +46,13 @@ RIFLES = {'RLMarksmanRifle': 'precision', 'RLBattleRifle': 'automatic', 'RLVangu
           'RLAntiMaterielRifle': 'precision'}
 DRLA_EXPECT.update(RIFLES)
 DRLA_EXPECT.update({'RLHighPowerMarksmanRifle': 'precision', 'RLAssaultRifleBattleRifle': 'precision',
-                    'DoomerfallLightCarbine': 'other'})
-STOCK['DoomerfallLightCarbine'] = 'other'
+                    'DoomerfallBoltActionRifle': 'other', 'DoomerfallInfantryRifle': 'other',
+                    'DoomerfallLeverActionRifle': 'other', 'DoomerfallHuntingRifle': 'other'})
+for _own in ('DoomerfallBoltActionRifle', 'DoomerfallInfantryRifle', 'DoomerfallLeverActionRifle', 'DoomerfallHuntingRifle'):
+    STOCK[_own] = 'other'
 # The guns the rifle tag marks (tools/rifle_tag/run_rifletag_test.py checks the tag itself).
-TAGGED = {'DoomerfallLightCarbine', 'RLMarksmanRifle', 'RLHighPowerMarksmanRifle', 'RLAssaultRifleBattleRifle',
+TAGGED = {'DoomerfallBoltActionRifle', 'DoomerfallInfantryRifle', 'DoomerfallLeverActionRifle', 'DoomerfallHuntingRifle',
+          'RLMarksmanRifle', 'RLHighPowerMarksmanRifle', 'RLAssaultRifleBattleRifle',
           'RLSniperRifle', 'RLElephantGun', 'RLGaussRifle', 'RLAntiMaterielRifle'}
 # Owner (backlog rifles-skill.md; 2026-11-26 "Those all sound like automatics"): these are Automatics, not rifles,
 # although they carry DRLA's single-shot rifle token. They must never get the Rifles slot.
