@@ -88,6 +88,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
         }
 
+        // The taken item in the player's inventory: itself, or the item it merged into (a stack), last match first.
+        static DaggerfallUnityItem Mine(ItemCollection own, DaggerfallUnityItem taken)
+        {
+            if (own.Contains(taken))
+                return taken;
+            for (int i = own.Count - 1; i >= 0; i--)
+                if (own.GetItem(i).ItemGroup == taken.ItemGroup && own.GetItem(i).TemplateIndex == taken.TemplateIndex)
+                    return own.GetItem(i);
+            return null;
+        }
+
         // One take or put-back step of -dflootcycles. True while steps remain.
         bool Cycle(DaggerfallInventoryWindow inventory)
         {
@@ -111,9 +122,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     return false;
                 }
                 held = remote.GetItem(0);
+                for (int i = 0; i < remote.Count; i++)   // Gold becomes gold pieces and could not go back, so another item if any.
+                    if (remote.GetItem(i).ItemGroup != ItemGroups.Currency)
+                    {
+                        held = remote.GetItem(i);
+                        break;
+                    }
                 transfer.Invoke(inventory, new object[] { held, remote, own, null, false, false, true });
             }
-            else if (own.GetItem(held.UID) != null)   // Gold, for one, becomes gold pieces and cannot go back.
+            else if (held.ItemGroup != ItemGroups.Currency && (held = Mine(own, held)) != null)   // Gold becomes gold pieces and cannot go back.
             {
                 transfer.Invoke(inventory, new object[] { held, own, remote, null, false, false, true });
                 held = null;
