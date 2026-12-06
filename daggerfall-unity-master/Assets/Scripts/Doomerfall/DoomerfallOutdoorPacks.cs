@@ -68,7 +68,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         bool haveMinute;
         float nextPoll;
         int epoch = -1;
-        readonly Dictionary<ulong, bool> listed = new Dictionary<ulong, bool>();   // sent to Doom: id, and whether near (3x3)
+        sealed class Listed { internal bool near; internal double wx, wz; }
+        readonly Dictionary<ulong, Listed> listed = new Dictionary<ulong, Listed>();   // sent to Doom: whether near (3x3), the spot last sent
+        const double ResendUnits = 256;   // a listed pack's spot is sent again once it wandered this far (Doom moves it if unseen)
         readonly HashSet<ulong> seen = new HashSet<ulong>();
         readonly List<ulong> expire = new List<ulong>();
         readonly List<Pack> found = new List<Pack>();
@@ -128,8 +130,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     continue;
                 long scx = (long)Math.Floor(p.wx / Cell), scz = (long)Math.Floor(p.wz / Cell);
                 bool near = Math.Abs(scx - pcx) <= 1 && Math.Abs(scz - pcz) <= 1;
+                Listed entry;
                 bool wasNear;
-                if (!listed.TryGetValue(id, out wasNear))
+                if (!listed.TryGetValue(id, out entry))
                 {
                     if (Math.Abs(scx - pcx) > Reach || Math.Abs(scz - pcz) > Reach)
                         continue;
@@ -140,9 +143,21 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     // Not on the poll that lists it: Doom has not yet said whether it is all dead (after a load it is
                     // listed already near). A pack ends a rest when it wanders from the window into the 3x3.
                     wasNear = near;
+                    entry = new Listed { wx = p.wx, wz = p.wz };
+                    listed[id] = entry;
+                }
+                else
+                {
+                    wasNear = entry.near;
+                    if ((p.wx - entry.wx) * (p.wx - entry.wx) + (p.wz - entry.wz) * (p.wz - entry.wz) > ResendUnits * ResendUnits)
+                    {
+                        monsters.SendGridPack(id, EnemyOf(p.cx, p.cz, p.town), PlaceAt((p.cx + 0.5) * Cell, (p.cz + 0.5) * Cell), p.wx, p.wz);
+                        entry.wx = p.wx;
+                        entry.wz = p.wz;
+                    }
                 }
                 seen.Add(id);
-                listed[id] = near;
+                entry.near = near;
                 if (near && !wasNear && watching && !cleared.Contains(id))
                 {
                     encounter = true;

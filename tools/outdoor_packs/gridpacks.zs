@@ -7,13 +7,15 @@ version "4.14"
 //         rest; A+66 cleared + autosave.
 //   load: A+3 loaded; A+55 after6; A+60 kill the rest; A+64 cleared + autosave.
 //   town: A+3 untouched; A+10 hurt one, kill one; A+14 marked; A+55 day; A+95 night2.
+//   walk: A+3 untouched; walk away and back; A+30 back (the same living pack must be here).
 //   dead: 40 s after the save is up: loaded.
 class GPHarness : StaticEventHandler
 {
 	int timer, arrived;
 	const RANGE = 2500;
 
-	override void WorldLoaded(WorldEvent e) { timer = 0; arrived = -1; }
+	override void OnRegister() { arrived = -1; }
+	override void WorldLoaded(WorldEvent e) { if (e.IsSaveGame) { timer = 0; arrived = -1; } }	// not on a stitched map change
 
 	static bool Monster(Actor mo) { return mo && mo.bISMONSTER && !mo.bFRIENDLY && !mo.player; }
 
@@ -67,6 +69,21 @@ class GPHarness : StaticEventHandler
 			let it = ThinkerIterator.Create("Actor");
 			while (mo = Actor(it.Next()))
 				if (Monster(mo) && mo.health > 0 && p.Distance2D(mo) <= RANGE) { arrived = timer; Console.Printf("GP pack here"); break; }
+		}
+		if (mode == "walk")	// walk 16,200 units east (about 2.6 chunks: the pack's chunk leaves Doom's window, its spot stays listed) and back
+		{
+			if (AtSec(3)) Report(p, "untouched");
+			int t = arrived >= 0 ? timer - arrived - 35 * 5 : -1;
+			if (t >= 0 && t < 270)
+			{
+				double nx = p.pos.x + (t < 135 ? 120 : -120);
+				p.SetOrigin((nx, p.pos.y, p.GetZAt(nx, p.pos.y, 0, GZF_ABSOLUTEPOS)), false);
+				p.vel = (0, 0, 0);
+			}
+			if (t == 135) Report(p, "away");
+			if (AtSec(30)) Report(p, "back");
+			if (AtSec(33)) Console.Printf("GPDONE");
+			return;
 		}
 		if (mode == "load")
 		{

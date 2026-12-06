@@ -220,7 +220,8 @@ std::unordered_map<uint64_t, int> leaderHealth;
 // An outdoor pack Daggerfall asked for (a quest ambush or a grid pack), with the outdoor facts sent before it. A grid pack
 // (DoomerfallOutdoorPacks.cs) also has its spot in Daggerfall world units, whether it was shown while listed, and the
 // members its plan gave (this session).
-struct OutdoorWant { uint64_t id; bool quest; int enemyType; Facts facts; bool grid = false; double wx = 0, wy = 0; bool shown = false; std::vector<uint64_t> members; };
+struct OutdoorWant { uint64_t id; bool quest; int enemyType; Facts facts; bool grid = false; double wx = 0, wy = 0; bool shown = false, moved = false, dead = false; std::vector<uint64_t> members; };
+int gridLastTime;	// the map time of the last grid check: a smaller one means a new map, where nothing was shown yet
 std::vector<uint64_t> clearedToSend;	// grid packs found all dead, reported to Daggerfall from the next DD_MonstersFrame
 std::vector<OutdoorWant> outdoorWanted;
 Facts outdoorFacts;	// the latest outdoor facts (encounter area and texts with generation 0)
@@ -653,6 +654,44 @@ bool GridLeaderSpot(FLevelLocals *Level, const DVector2 &want, DVector3 &spot)
 // there as a dungeon placement at its area level, so the same cell always gives the same members; the members neither
 // present nor dead are spawned, and those the world table keeps come back from their rows (a town pack's living rows
 // wait until it is listed: DD_OutdoorRowHeld). A pack whose members are all dead is reported. One plan per call.
+// Untouched by the player: full health, never targeted anyone, still where it was spawned (dd_treadmill.cpp IsTouched).
+bool Untouched(AActor *mo)
+{
+	return mo->health >= mo->SpawnHealth() && !mo->target && (mo->Pos().XY() - mo->SpawnPoint.XY()).LengthSquared() <= 1;
+}
+
+// Once a second, each shown grid pack is checked against the monsters that exist. None of its living members is on the
+// map any more (they left the window untouched, or the map changed): it is shown again, at its spot of the moment. Its
+// spot moved and every living member is untouched and out of the player's sight: they leave (no row: they are rebuilt)
+// and it is shown again at the new spot, so an unseen pack keeps to its herd. A pack the player has seen or touched stays
+// where Doom's AI has it.
+void RecheckGridPacks(FLevelLocals *Level)
+{
+	if (Level->maptime < gridLastTime)
+		for (OutdoorWant &pack : outdoorWanted) pack.shown = false;
+	gridLastTime = Level->maptime;
+	if (Level->maptime % TICRATE) return;
+	AActor *pmo = Level->Players[consoleplayer]->mo;
+	std::unordered_map<uint64_t, std::vector<AActor *>> living;
+	auto it = Level->GetThinkerIterator<AActor>();
+	while (AActor *mo = it.Next())
+	{
+		const uint64_t own = mo->ddRecordId ? mo->ddRecordId : mo->ddHandoffId;
+		if (mo->health > 0 && IsGridPack(own)) living[own & ~MemberMask].push_back(mo);
+	}
+	for (OutdoorWant &pack : outdoorWanted)
+	{
+		if (!pack.grid || !pack.shown || pack.dead) continue;
+		auto found = living.find(pack.id);
+		if (found == living.end()) { pack.shown = false; continue; }
+		if (!pack.moved || !pmo) continue;
+		const auto &here = found->second;
+		if (!std::all_of(here.begin(), here.end(), [&](AActor *mo) { return Untouched(mo) && !P_CheckSight(pmo, mo, SF_IGNOREVISIBILITY); })) continue;
+		for (AActor *mo : here) DDTreadmill_ParkMonster(mo);
+		pack.shown = false;
+	}
+}
+
 void SpawnGridPacks(FLevelLocals *Level)
 {
 	for (OutdoorWant &pack : outdoorWanted)
@@ -660,6 +699,7 @@ void SpawnGridPacks(FLevelLocals *Level)
 		double lx, ly;
 		if (!pack.grid || pack.shown || !DDTreadmill_OutdoorSpotLive(pack.wx, pack.wy) || !DDTreadmill_WorldToLocal(pack.wx, pack.wy, lx, ly)) continue;
 		pack.shown = true;
+		pack.moved = false;
 		const auto t0 = std::chrono::steady_clock::now();
 		std::unordered_set<uint64_t> present, deadHere;
 		ScanMonsters(Level, present, deadHere);
@@ -687,6 +727,7 @@ void SpawnGridPacks(FLevelLocals *Level)
 			else if (SpawnMook(Level, m.cls, m.id, m.pos, false)) spawned++;
 		}
 		const bool dead = AllDead(pack.members, deadHere);
+		pack.dead = dead;
 		if (dead) clearedToSend.push_back(pack.id);
 		DD_DebugPrintf("DDENC outdoor grid %016" PRIx64 " enemy %d at %.0f,%.0f: %s, %d planned, %d spawned, %d restored%s, %.1f ms\n", pack.id, pack.enemyType,
 			pack.wx, pack.wy, planned ? "planned" : "no plan", int(mooks.size()), spawned, restored, dead ? ", all dead" : "",
@@ -717,6 +758,7 @@ void PhaseOut(FLevelLocals *Level, uint64_t id)
 void SpawnOutdoor(FLevelLocals *Level)
 {
 	RunClaims(Level);
+	if (!outdoorWanted.empty()) RecheckGridPacks(Level);
 	if (outdoorWanted.empty() || Level->maptime % 5) return;
 	SpawnGridPacks(Level);
 	AActor *pmo = Level->Players[consoleplayer]->mo;
@@ -1009,7 +1051,16 @@ bool DD_MonstersEvent(const dfb_event &e)
 			outdoorWanted.erase(std::remove_if(outdoorWanted.begin(), outdoorWanted.end(), same), outdoorWanted.end());
 			RemovePack(primaryLevel, m.id);
 		}
-		else if (std::find_if(outdoorWanted.begin(), outdoorWanted.end(), same) == outdoorWanted.end())
+		else if (auto listed = std::find_if(outdoorWanted.begin(), outdoorWanted.end(), same); listed != outdoorWanted.end())
+		{
+			if (listed->grid && m.state == DFB_MONSTER_AMBUSH)	// a grid pack wandered on: its spot of the moment
+			{
+				listed->wx = m.x;
+				listed->wy = m.y;
+				listed->moved = true;
+			}
+		}
+		else
 		{
 			OutdoorWant want{ m.id, m.state != DFB_MONSTER_AMBUSH, m.enemy_type, outdoorFacts };
 			want.grid = IsGridPack(m.id);
@@ -1130,7 +1181,7 @@ void DD_MonsterDied(dfb_session *session, AActor *mo)
 	if (pack == outdoorWanted.end()) return;
 	std::unordered_set<uint64_t> present, deadHere;
 	if (!AllDead(pack->members, deadHere)) ScanMonsters(mo->Level, present, deadHere);	// corpses a load brought back have no row yet
-	if (AllDead(pack->members, deadHere)) clearedToSend.push_back(packId);
+	if (AllDead(pack->members, deadHere)) { pack->dead = true; clearedToSend.push_back(packId); }
 }
 
 // [Doomerfall] The world table holds back a town pack's living rows while Daggerfall does not list the pack (by day, or

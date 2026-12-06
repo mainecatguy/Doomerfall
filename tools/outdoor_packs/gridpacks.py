@@ -79,7 +79,7 @@ def command_for(name, mode, runs, save, demo):
         uz += ["-file", str(harness)] + (["-dfloadtest", f"resume:{save}"] if save else [])
     df = ["-dfsynctest", str(GAME / "DAGGER"), "-dfbridgelog", str(runs / f"{name}-df.log"), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
     if not demo:
-        df += ["-dfgridpacktest", "load" if mode == "dead" else mode]
+        df += ["-dfgridpacktest", {"dead": "load", "walk": "wild"}.get(mode, mode)]
     command = [str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw", "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"),
                "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"), "--uzdoom-cwd", str(runs), "--log", str(runs / f"{name}-launcher.log")]
     for mod in [MODS / n for n in DRLA] + [data / n for n in DATA] + [REVIEW / "dfitems.pk3", REVIEW / "doomerfall.pk3", REVIEW / "doomerfall-drla.pk3"]:
@@ -169,7 +169,7 @@ def check():
 ap = argparse.ArgumentParser()
 ap.add_argument("command", choices=("assemble", "run", "play", "check"))
 ap.add_argument("name", nargs="?", default="wild")
-ap.add_argument("mode", nargs="?", default="wild", choices=("wild", "town", "load", "dead"))
+ap.add_argument("mode", nargs="?", default="wild", choices=("wild", "town", "load", "dead", "walk"))
 ap.add_argument("--save", help="with load or dead: a saved file in run\\ to resume")
 args = ap.parse_args()
 if args.command == "assemble":
