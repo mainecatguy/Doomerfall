@@ -91,6 +91,8 @@ void DD_NpcSetup(AActor *mo, uint64_t id, bool awaitList);
 void DD_NpcsTick(FLevelLocals *Level);
 void DD_TownsfolkTick(FLevelLocals *Level);
 bool DD_BridgeHasSession();
+uint32_t DD_CorpseClock();	// dd_corpsedecay.cpp: Daggerfall's game minutes, 0 without a session
+bool DD_CorpseDecayed(FName cls, uint32_t died, uint32_t now);
 bool DD_BridgeArrivalFrozen();	// dd_bridge.cpp: a map change waits for its setup; Use and townspeople are held
 void DD_LoadingHold(const char *name, bool on);	// dd_loading.cpp: freezes the game behind a loading message
 double DD_LoadingAgeMs();
@@ -159,6 +161,7 @@ namespace
 		double x = 0, y = 0, z = 0, angle = 0, height = 0;
 		int health = 0, kind = KGone, amount = 0;
 		bool dropped = false;
+		uint32_t died = 0;	// A corpse's time of death, Daggerfall game minutes (dd_corpsedecay.cpp); 0 unknown.
 	};
 	constexpr int TABLE_FORMAT = 2;	// Rows carry a death label. Format 1 (a state index) is not read.
 	constexpr const char *REVIVED_LABEL = "Revived";	// A living monster's death label: it died once and was revived.
@@ -854,7 +857,7 @@ namespace
 		return "Death";	// Death, or a sequence reached some other way (a crush or a script), shown as an ordinary death.
 	}
 
-	int unchangedCount, missingClassCount;	// For the table summary in the log.
+	int unchangedCount, missingClassCount, decayedCount;	// For the table summary in the log.
 
 	// What an item lying on the ground carries as its own inventory, as "Class=amount;Class=amount", the text a gun's
 	// state uses in Daggerfall (dd_items.cpp). A DRLA modded pickup carries its gun's mods this way (+INVENTORY.TRANSFER).
@@ -923,6 +926,7 @@ namespace
 			// it is restored, so a corpse that is still settling (or burning, or looping) is kept all the same.
 			r.kind = KCorpse;
 			r.death = DeathLabel(mo, FinalFrame(mo, mo->state));
+			r.died = mo->ddDiedAt ? mo->ddDiedAt : DD_CorpseClock();	// [Doomerfall] corpse decay; a death not stamped counts from now
 		}
 		else
 		{
@@ -971,9 +975,34 @@ namespace
 		for (size_t n = 0; n < actors.size(); n++) ParkAs(actors[n], decided[n].first, decided[n].second);
 	}
 
+	std::vector<uint64_t> decayedSession;	// [Doomerfall] decayed corpses with ids nothing rebuilds: erased on the next tic
+
+	// [Doomerfall] Corpse decay (dd_corpsedecay.cpp), as a corpse row is read back into the map. A corpse older than its
+	// type's lifetime becomes a tombstone (only the body goes; the monster stays dead), and is not restored. A corpse
+	// with no time of death is stamped now. True if it decayed. The row is changed in place: callers may be iterating
+	// the table.
+	bool Decay(const Record &r)
+	{
+		const uint32_t now = DD_CorpseClock();
+		auto it = table.find(r.id);
+		if (r.kind != KCorpse || !now || it == table.end()) return false;
+		Record &row = it->second;
+		if (!row.died) { row.died = now; MarkDirty(row); return false; }
+		if (!DD_CorpseDecayed(row.cls, row.died, now)) return false;
+		DD_DebugPrintf("DDCORPSE %016" PRIx64 " %s decayed: died at minute %u, now %u\n", row.id, row.cls.GetChars(), row.died, now);
+		Unbucket(row);
+		MarkDirty(row);
+		row.kind = KGone;
+		deathSpots.erase(row.id);
+		if (!KeepsTombstone(row.id)) decayedSession.push_back(row.id);
+		decayedCount++;
+		return true;
+	}
+
 	void Restore(FLevelLocals *Level, const Record &r)
 	{
 		if (r.kind == KMonster && DD_OutdoorRowHeld(r.id)) return;	// [Doomerfall] a town pack by day (dd_monsters.cpp)
+		if (Decay(r)) return;	// [Doomerfall] corpse decay
 		PClassActor *cls = PClass::FindActor(r.cls);
 		if (!cls)
 		{
@@ -985,6 +1014,7 @@ namespace
 		AActor *mo = Spawn(Level, cls, ToLocal(r.x, r.y, r.z), NO_REPLACE);
 		if (!mo) return;
 		mo->ddRecordId = r.id;
+		if (auto row = table.find(r.id); row != table.end() && row->second.kind == KCorpse) mo->ddDiedAt = row->second.died;	// [Doomerfall] corpse decay
 		mo->Angles.Yaw = DAngle::fromDeg(r.angle);
 		mo->health = r.health;
 		if (r.dropped) mo->flags |= MF_DROPPED;
@@ -2347,7 +2377,7 @@ namespace
 			replaced = int(stale.size());
 		}
 		int restored = 0;
-		unchangedCount = missingClassCount = 0;
+		unchangedCount = missingClassCount = decayedCount = 0;
 		for (auto &kv : table)
 		{
 			const Record &r = kv.second;
@@ -2360,8 +2390,8 @@ namespace
 		if (DDPlaceKey place; t.space && DD_BridgeHasSession() && DDTreadmill_CurrentSpace(place)) DD_LocationsEntered(place);
 		if (t.space && t.spaceId >= DUNGEON_SPACE) DD_MonstersEnterDungeon(Level, t.dungeonMapId, firstVisit, DD_BridgeHasSession());
 		else if (t.space && DD_BridgeHasSession()) DD_MonstersEnterInterior(Level, t.spaceId);
-		if (t.space) DD_DebugPrintf("DDTM place %s map %s %s: map items %d, replaced by rows %d, restored %d, missing classes %d\n", t.place.GetChars(), t.map.GetChars(),
-			firstVisit ? "first visit" : "revisit", mapItems, replaced, restored, missingClassCount);
+		if (t.space) DD_DebugPrintf("DDTM place %s map %s %s: map items %d, replaced by rows %d, restored %d, decayed corpses %d, missing classes %d\n", t.place.GetChars(), t.map.GetChars(),
+			firstVisit ? "first visit" : "revisit", mapItems, replaced, restored - decayedCount, decayedCount, missingClassCount);
 		if (t.group >= 0 || (t.space && t.spaceId < DUNGEON_SPACE)) SpawnTownContents(Level, t.space);
 		SpawnTownNature(Level, t);
 		FinishHandoff(Level);
@@ -2567,6 +2597,7 @@ namespace
 		f.kind = r.kind;
 		f.amount = r.amount;
 		f.dropped = r.dropped;
+		f.died = r.kind == KCorpse ? r.died : 0;
 		f.session = IsSessionId(r.id) && !DD_LootGunKeepsId(r.id, r.cls);	// [Doomerfall] a floor gun keeps its lasting id
 		return f;
 	}
@@ -2586,6 +2617,7 @@ namespace
 		r.kind = f.kind;
 		r.amount = f.amount;
 		r.dropped = f.dropped;
+		r.died = f.died;
 		return r;
 	}
 
@@ -2595,8 +2627,8 @@ namespace
 		double turns = f.angle / 360.0;
 		turns -= floor(turns);
 		FString id = f.session ? FString("S") : FStringf("%016" PRIx64, f.id);
-		FString s = FStringf("%d %s %s %s %.2f %.2f %.2f %d %.1f %d %d %d", f.kind, id.GetChars(), f.cls.GetChars(), f.death.GetChars(),
-			double(float(f.x)), double(float(f.y)), double(float(f.z)), int(llround(turns * 65536) & 0xFFFF), double(float(f.height)), f.health, f.amount, int(f.dropped));
+		FString s = FStringf("%d %s %s %s %.2f %.2f %.2f %d %.1f %d %d %d %u", f.kind, id.GetChars(), f.cls.GetChars(), f.death.GetChars(),
+			double(float(f.x)), double(float(f.y)), double(float(f.z)), int(llround(turns * 65536) & 0xFFFF), double(float(f.height)), f.health, f.amount, int(f.dropped), f.died);
 		return s.GetChars();
 	}
 
@@ -2660,6 +2692,7 @@ bool DDTreadmill_MonsterGone(uint64_t id)
 
 void DDTreadmill_NoteDeath(AActor *mo)
 {
+	if (DDTreadmill_Active || townActive) mo->ddDiedAt = DD_CorpseClock();	// corpse decay (dd_corpsedecay.cpp)
 	if ((mo->ddRecordId >> 61) != DFB_MONSTER_TAG || (!DDTreadmill_Active && !townActive)) return;
 	deathSpots[mo->ddRecordId] = ToWorld(mo->Pos(), originX, originY);
 	expected.insert(mo->ddRecordId);	// Kept from now on: a corpse destroyed before it is ever parked still leaves a tombstone.
@@ -3258,6 +3291,8 @@ void DDTreadmill_Tick(FLevelLocals *Level)
 	DD_QaTick(Level);
 	static const bool requested = fileSystem.CheckNumForName("DDWORLD") >= 0;
 	if (!requested || Level != primaryLevel) return;
+	for (uint64_t id : decayedSession) if (auto it = table.find(id); it != table.end() && it->second.kind == KGone) EraseRow(id);	// [Doomerfall] corpse decay
+	decayedSession.clear();
 	HoldWhileConverting();
 	if (resumePending) Resume(Level);
 	else if (Level->maptime == 0) Start(Level);

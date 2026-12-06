@@ -109,6 +109,7 @@ void Build(std::vector<dfb_event> &out, const DDPlaceKey &place, uint32_t flags,
 		r.height = float(f.height);
 		r.health = f.health;
 		r.amount = f.amount;
+		r.died = f.died;
 		r.cls = NameIndex(index, names, f.cls.GetChars());
 		r.death = f.death.IsEmpty() ? uint16_t(DFB_PLACE_NO_NAME) : NameIndex(index, names, f.death);
 		double turns = f.angle / 360.0;
@@ -251,6 +252,7 @@ std::vector<DDPlaceFact> Facts(const Incoming &rec)
 		f.angle = r.angle * (360.0 / 65536);
 		f.health = r.health;
 		f.amount = r.amount;
+		f.died = r.died;
 		f.kind = r.kind;
 		f.dropped = (r.flags & DFB_FACT_DROPPED) != 0;
 		f.session = (r.flags & DFB_FACT_SESSION) != 0;

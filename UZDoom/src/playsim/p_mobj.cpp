@@ -279,6 +279,7 @@ void AActor::Serialize(FSerializer &arc)
 		A("ddairng", ddAiRng) // [Doomerfall] written only when nonzero
 		A("ddnodrops", ddNoDrops) // [Doomerfall] written only when nonzero
 		A("dddied", ddDied) // [Doomerfall] written only when nonzero
+		A("dddiedat", ddDiedAt) // [Doomerfall] written only when nonzero
 		A("ddhandoffid", ddHandoffId) // [Doomerfall] written only when nonzero
 		A("spawnpoint", SpawnPoint)
 		A("spawnangle", SpawnAngle)

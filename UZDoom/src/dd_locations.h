@@ -20,6 +20,7 @@ struct DDPlaceFact
 	double x = 0, y = 0, z = 0, angle = 0, height = 0;
 	int health = 0, kind = 3, amount = 0;
 	bool dropped = false, session = false;	// session: the id is Doom's own for this session, not Daggerfall's
+	uint32_t died = 0;	// a corpse's time of death, Daggerfall game minutes (dd_corpsedecay.cpp); 0 unknown
 };
 
 // A place in Daggerfall's terms (DFB_PLACE_*): a dungeon's map id, an interior's map id and building key, or an

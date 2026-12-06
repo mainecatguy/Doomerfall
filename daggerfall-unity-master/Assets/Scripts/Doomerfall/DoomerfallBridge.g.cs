@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x8ebb0917ef45ec45UL;
+        public const ulong SchemaHash = 0xc72db752cc96e01bUL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -1422,7 +1422,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(40)] public ushort angle;  // 65536 per turn
         [FieldOffset(42)] public byte kind;  // DFB_FACT_*
         [FieldOffset(43)] public byte flags;  // DFB_FACT_DROPPED, DFB_FACT_SESSION
-        [FieldOffset(44)] public uint pad;
+        [FieldOffset(44)] public uint died;  // a corpse's time of death in Daggerfall game minutes (dfb_df_state.game_minutes), 0 unknown
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 32)]
@@ -1635,7 +1635,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(56)] public int backstabBonusBp;
         [FieldOffset(60)] public uint dfBusyReason;
         [FieldOffset(64)] public long dfBusyUntilNs;
-        // 184 reserved bytes at offset 72
+        [FieldOffset(72)] public uint gameMinutes;
+        // 180 reserved bytes at offset 76
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 256)]

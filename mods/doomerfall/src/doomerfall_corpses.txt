@@ -1,0 +1,26 @@
+# Doomerfall corpse lifetimes, in game days (owner, 2026-12-04: corpses decay after 3 game days; types that would not
+# decay, such as those made completely of metal, last forever). Read by UZDoom/src/dd_corpsedecay.cpp.
+#
+#   default <days>            every corpse no rule below names
+#   never <pattern>           this type's corpse never decays
+#   days <pattern> <days>     this type's corpse decays after this many game days
+#
+# A pattern is a class name with optional '*' wildcards (case ignored). It matches the class or any of its ancestors.
+# First match wins. A decayed corpse's monster stays dead; only the body goes, and its dropped items stay.
+# Daggerfall's own corpses (creatures and guards) have their lifetimes in DoomerfallCorpses.cs.
+
+default 3
+
+# Machines: the Terminator is a robot, all metal.
+never RLTerminator
+# Mostly metal chassis around a small brain: what is left is the machine.
+never Arachnotron
+never RLArachnotronBase
+never *Arachnotron*
+never SpiderMastermind
+never RLSpiderMastermindBase
+never *Mastermind*
+# Bare bone in armour: a skeleton has nothing left to rot.
+never Revenant
+never RLRevenantBase
+never *Revenant*

@@ -663,6 +663,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             hudArt.Publish();
             hotkeyRow.Publish();
             DoomerfallBusy.Fill(ref own, true);
+            own.gameMinutes = DaggerfallUnity.Instance.WorldTime.Now.ToClassicDaggerfallTime(); // corpse decay (dd_corpsedecay.cpp)
             DfbNative.dfb_publish_state(session, ref own, ownSize);
 
             long now = DfbNative.dfb_now_ns();

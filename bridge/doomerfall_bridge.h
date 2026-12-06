@@ -1072,7 +1072,7 @@ typedef struct dfb_place_fact
 	uint16_t angle;         /* 65536 per turn */
 	uint8_t kind;           /* DFB_FACT_* */
 	uint8_t flags;          /* DFB_FACT_DROPPED, DFB_FACT_SESSION */
-	uint32_t pad;
+	uint32_t died;          /* a corpse's time of death in Daggerfall game minutes (dfb_df_state.game_minutes), 0 unknown */
 } dfb_place_fact;
 
 /* header 1: value is the planned mook count. header 0: one quest placement of the first request (Doom units). */
@@ -1292,7 +1292,10 @@ typedef struct dfb_df_state
 	   0 / DFB_BUSY_NONE when idle. */
 	uint32_t df_busy_reason;
 	int64_t df_busy_until_ns;
-	uint8_t reserved[DFB_STATE_BYTES - 72];
+	/* Daggerfall's clock in game minutes (DaggerfallDateTime.ToClassicDaggerfallTime). Doom stamps corpses with it and
+	   lets them decay by it (dd_corpsedecay.cpp). 0 before Daggerfall publishes it. */
+	uint32_t game_minutes;
+	uint8_t reserved[DFB_STATE_BYTES - 76];
 } dfb_df_state;
 
 /* State half written by UZDoom (S-UZ). */
