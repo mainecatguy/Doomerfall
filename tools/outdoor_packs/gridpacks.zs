@@ -17,7 +17,7 @@ class GPHarness : StaticEventHandler
 
 	static bool Monster(Actor mo) { return mo && mo.bISMONSTER && !mo.bFRIENDLY && !mo.player; }
 
-	void State(Actor p, String when)
+	void Report(Actor p, String when)
 	{
 		int living = 0, dead = 0;
 		Actor mo;
@@ -47,7 +47,7 @@ class GPHarness : StaticEventHandler
 		Console.Printf("GP acted on %d (%s)", n, all ? "killed all" : "hurt one, killed one");
 	}
 
-	bool At(int seconds) { return arrived >= 0 && timer == arrived + 35 * seconds; }
+	bool AtSec(int seconds) { return arrived >= 0 && timer == arrived + 35 * seconds; }
 
 	override void WorldTick()
 	{
@@ -58,7 +58,7 @@ class GPHarness : StaticEventHandler
 		String mode = "@MODE@";
 		if (mode == "dead")
 		{
-			if (timer == 35 * 40) { State(p, "loaded"); Console.Printf("GPDONE"); }
+			if (timer == 35 * 40) { Report(p, "loaded"); Console.Printf("GPDONE"); }
 			return;
 		}
 		if (arrived < 0 && timer > 35 * 3)
@@ -70,26 +70,26 @@ class GPHarness : StaticEventHandler
 		}
 		if (mode == "load")
 		{
-			if (At(3)) State(p, "loaded");
-			if (At(55)) State(p, "after6");
-			if (At(60)) Act(p, true);
-			if (At(64)) { State(p, "cleared"); LevelLocals.MakeAutoSave(); }
-			if (At(72)) Console.Printf("GPDONE");
+			if (AtSec(3)) Report(p, "loaded");
+			if (AtSec(55)) Report(p, "after6");
+			if (AtSec(60)) Act(p, true);
+			if (AtSec(64)) { Report(p, "cleared"); LevelLocals.MakeAutoSave(); }
+			if (AtSec(72)) Console.Printf("GPDONE");
 			return;
 		}
-		if (At(3)) { State(p, "untouched"); if (mode == "wild") LevelLocals.MakeAutoSave(); }
-		if (At(10)) Act(p, false);
-		if (At(14)) State(p, "marked");
+		if (AtSec(3)) { Report(p, "untouched"); if (mode == "wild") LevelLocals.MakeAutoSave(); }
+		if (AtSec(10)) Act(p, false);
+		if (AtSec(14)) Report(p, "marked");
 		if (mode == "town")
 		{
-			if (At(55)) State(p, "day");
-			if (At(95)) State(p, "night2");
-			if (At(98)) Console.Printf("GPDONE");
+			if (AtSec(55)) Report(p, "day");
+			if (AtSec(95)) Report(p, "night2");
+			if (AtSec(98)) Console.Printf("GPDONE");
 			return;
 		}
-		if (At(55)) { State(p, "after18"); LevelLocals.MakeAutoSave(); }
-		if (At(62)) Act(p, true);
-		if (At(66)) { State(p, "cleared"); LevelLocals.MakeAutoSave(); }
-		if (At(74)) Console.Printf("GPDONE");
+		if (AtSec(55)) { Report(p, "after18"); LevelLocals.MakeAutoSave(); }
+		if (AtSec(62)) Act(p, true);
+		if (AtSec(66)) { Report(p, "cleared"); LevelLocals.MakeAutoSave(); }
+		if (AtSec(74)) Console.Printf("GPDONE");
 	}
 }

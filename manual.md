@@ -987,14 +987,14 @@ the same gun. Artifacts and arrows stay as they are, and in a game without guns 
 
 ## Random encounters outdoors
 
-- Out in a town at night, or anywhere in the wilderness, Daggerfall's random encounters happen as in Daggerfall (the
-  same odds and times, whether you walk, wait or rest), but each one is a pack of Doom monsters instead of one
-  creature. The pack fits the place: its area level and its region's favourite monsters. It appears on open ground
-  near you, out of sight where it can, and wakes you if you are resting.
-- The same place at the same moment always brings the same pack.
-- You can rest again once the pack near you is dead or far away.
-- A pack is kept in a save. Once you go indoors or travel well away, it is gone for good: its monsters do not wait for
-  you.
+- The wilderness has roaming packs of Doom monsters. Each pack belongs to a place and wanders slowly with its herd
+  (slower than a monster walks), so packs gather in clumps with quiet stretches between. The pack fits where it lives:
+  its area level and its region's favourite monsters. A pack is the same kind of monster by day and by night.
+- Packs never leave for good. A pack you kill stays dead forever, also after a save and load, so you can clear a
+  region. Dead and hurt monsters stay dead and hurt when you leave and come back.
+- Towns have their own packs, out only at night. At dawn they fade away and the next night the same packs return,
+  with the ones you killed still dead and the ones you hurt still hurt. By day no pack is inside a town.
+- A living pack that wanders up to you wakes you if you are resting. A dead pack never does.
 
 ## Town notice boards
 

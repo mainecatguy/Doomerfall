@@ -137,7 +137,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     if (enemy == MobileTypes.None)
                         continue;
                     monsters.SendGridPack(id, enemy, PlaceAt((p.cx + 0.5) * Cell, (p.cz + 0.5) * Cell), p.wx, p.wz);
-                    wasNear = false;
+                    // Not on the poll that lists it: Doom has not yet said whether it is all dead (after a load it is
+                    // listed already near). A pack ends a rest when it wanders from the window into the 3x3.
+                    wasNear = near;
                 }
                 seen.Add(id);
                 listed[id] = near;
