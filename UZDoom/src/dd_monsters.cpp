@@ -667,15 +667,40 @@ void Rejoin(AActor *mo, const DVector3 &pos)
 	mo->SetIdle();
 }
 
+// Still fighting: in the player's sight, within GridFightRange of the player, or engaged with another living target
+// (infighting, an NPC). A target that is the player counts only through sight and range, as Doom monsters keep it.
+bool Fighting(AActor *pmo, AActor *mo)
+{
+	return P_CheckSight(pmo, mo, SF_IGNOREVISIBILITY) || (mo->Pos().XY() - pmo->Pos().XY()).LengthSquared() < GridFightRange * GridFightRange
+		|| (mo->target && mo->target != pmo && mo->target->health > 0);
+}
+
+// A rejoin moves only members that are not fighting, and only to spots that are out of the player's sight, out of
+// GridFightRange and open; each member is tried at its spot and put back.
+bool RejoinClear(AActor *pmo, const std::vector<std::pair<AActor *, DVector3>> &moves)
+{
+	for (const auto &move : moves)
+	{
+		AActor *mo = move.first;
+		if (Fighting(pmo, mo)) return false;
+		const DVector3 from = mo->Pos();
+		mo->SetOrigin(move.second, false);
+		const bool clear = !Fighting(pmo, mo) && P_TestMobjLocation(mo);
+		mo->SetOrigin(from, false);
+		if (!clear) return false;
+	}
+	return true;
+}
+
 // Once a second, each shown grid pack is checked against the monsters that exist. None of its living members is on the
-// map any more (they left the window, or the map changed): it is shown again, at its spot of the moment. A living member
-// in the player's sight or within GridFightRange keeps the pack fighting, where Doom's AI has it. Once its spot moved and
-// it has not been fighting for GridRejoinTics, it is shown again at the new spot and its living members, hurt or not,
-// rejoin their herd there (owner, 2026-12-05: 20261205-pack-rest-interrupt-living-owner.md).
+// map any more (they left the window, or the map changed): it is shown again, at its spot of the moment. A fighting
+// living member (Fighting) keeps the pack where Doom's AI has it, and calls off a rejoin still waiting for its spot.
+// Once its spot moved and it has not been fighting for GridRejoinTics, it is shown again at the new spot and its living
+// members, hurt or not, rejoin their herd there (owner, 2026-12-05: 20261205-pack-rest-interrupt-living-owner.md).
 void RecheckGridPacks(FLevelLocals *Level)
 {
 	if (Level->maptime < gridLastTime)
-		for (OutdoorWant &pack : outdoorWanted) pack.shown = false;
+		for (OutdoorWant &pack : outdoorWanted) pack.shown = pack.rejoin = false, pack.lastFight = -0x40000000;
 	gridLastTime = Level->maptime;
 	if (Level->maptime % TICRATE) return;
 	AActor *pmo = Level->Players[consoleplayer]->mo;
@@ -688,14 +713,17 @@ void RecheckGridPacks(FLevelLocals *Level)
 	}
 	for (OutdoorWant &pack : outdoorWanted)
 	{
-		if (!pack.grid || !pack.shown || pack.dead) continue;
+		if (!pack.grid || (!pack.shown && !pack.rejoin) || pack.dead) continue;
 		auto found = living.find(pack.id);
-		if (found == living.end()) { pack.shown = false; continue; }
+		if (found == living.end()) { pack.shown = pack.rejoin = false; continue; }
 		if (!pmo) continue;
 		const auto &here = found->second;
-		if (std::any_of(here.begin(), here.end(), [&](AActor *mo) { return P_CheckSight(pmo, mo, SF_IGNOREVISIBILITY) || (mo->Pos().XY() - pmo->Pos().XY()).LengthSquared() < GridFightRange * GridFightRange; }))
+		if (std::any_of(here.begin(), here.end(), [&](AActor *mo) { return Fighting(pmo, mo); }))
+		{
 			pack.lastFight = Level->maptime;
-		else if (pack.moved && Level->maptime - pack.lastFight >= GridRejoinTics)
+			if (pack.rejoin) pack.shown = true, pack.rejoin = false;	// fighting again: it stays (its spot is still "moved")
+		}
+		else if (pack.shown && pack.moved && Level->maptime - pack.lastFight >= GridRejoinTics)
 			pack.shown = false, pack.rejoin = true;
 	}
 }
@@ -725,6 +753,20 @@ void SpawnGridPacks(FLevelLocals *Level)
 			planned = PlaceMooks(Level, list, mooks, nullptr, pack.facts, true);
 		}
 		for (AActor *mo : unsolid) mo->flags |= MF_SOLID;
+		std::vector<std::pair<AActor *, DVector3>> moves;
+		if (pack.rejoin)
+			for (const DDEncMookOut &m : mooks)
+				if (AActor *here = present.count(m.id) && !deadHere.count(m.id) ? FindById(Level, m.id) : nullptr; here && here->health > 0) moves.emplace_back(here, m.pos);
+		AActor *pmo = Level->Players[consoleplayer]->mo;
+		if (pack.rejoin && (!planned || !pmo || !RejoinClear(pmo, moves)))
+		{
+			// Not now: the pack stays where it is, shown as before, and tries again in 5 s.
+			pack.moved = true;
+			pack.rejoin = false;
+			pack.lastFight = Level->maptime - GridRejoinTics + 5 * TICRATE;
+			DD_DebugPrintf("DDENC outdoor grid %016" PRIx64 " rejoin deferred (a member or its spot is in sight, near, or blocked)\n", pack.id);
+			break;
+		}
 		int spawned = 0, restored = 0, rejoined = 0;
 		pack.members.clear();
 		for (const DDEncMookOut &m : mooks)

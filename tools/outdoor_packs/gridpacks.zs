@@ -12,6 +12,9 @@ version "4.14"
 //   herd: A+3 untouched; A+6 hurt one; A+8 the player moves out of every member's sight, 2500+ units away; Daggerfall
 //         moves the pack's spot 2000 units north (1500 Doom units) at about A+24; A+45 away; A+46 the player comes
 //         back next to them; A+48 rejoined (the same members, hurt still hurt, about 1500 units north of before).
+//   fight: a real fight (the player is in god mode, not notarget, and hurts one member as the source, so the pack
+//         targets the player) while Daggerfall moves the spot north at about A+24: A+40 fighting (no rejoin while they
+//         fight in sight); A+42 the player hides south; A+75 after (where they went: chasing, or rejoined north).
 //   real: the real grid, no test pack: every 15 s a report of all monsters within 40000 units.
 class GPHarness : StaticEventHandler
 {
@@ -35,7 +38,7 @@ class GPHarness : StaticEventHandler
 			if (!Monster(mo) || p.Distance2D(mo) > reach) continue;
 			if (mo.health > 0) living++;
 			else dead++;
-			Console.Printf("GP member %s %s %s %d at %.0f,%.0f", when, mo.GetClassName(), mo.health > 0 ? "living" : "dead", max(mo.health, 0), mo.pos.x, mo.pos.y);
+			Console.Printf("GP member %s %s %s %d at %.0f,%.0f%s", when, mo.GetClassName(), mo.health > 0 ? "living" : "dead", max(mo.health, 0), mo.pos.x, mo.pos.y, mo.target ? " (has a target)" : "");
 		}
 		Console.Printf("GP state %s: %d living, %d dead", when, living, dead);
 	}
@@ -63,6 +66,15 @@ class GPHarness : StaticEventHandler
 			if (Monster(mo) && mo.health > 0 && p.Distance2D(mo) <= RANGE) { mo.DamageMobj(null, null, max(1, mo.health / 2), 'None', DMG_FORCED | DMG_NO_PAIN); Console.Printf("GP hurt one"); return; }
 	}
 
+	// The player hurts one member a little: the pack wakes up and targets the player.
+	void Provoke(Actor p)
+	{
+		Actor mo;
+		let it = ThinkerIterator.Create("Actor");
+		while (mo = Actor(it.Next()))
+			if (Monster(mo) && mo.health > 0 && p.Distance2D(mo) <= RANGE) { mo.DamageMobj(p, p, max(1, mo.health / 4), 'None', DMG_FORCED); Console.Printf("GP provoked one"); return; }
+	}
+
 	bool SeenByAny(Actor p)
 	{
 		Actor mo;
@@ -72,16 +84,18 @@ class GPHarness : StaticEventHandler
 		return false;
 	}
 
-	// The first spot 2500-9000 units from home (rings of 16) where no living monster is near or in sight.
+	// The first spot 2500-9000 units from home, south first (the herd moves north), where no living monster is near or in
+	// sight and at least 3500 units from the herd's next spot (home + 1500 north).
 	void Hide(Actor p)
 	{
 		for (double d = 2500; d <= 9000; d += 500)
 			for (int n = 0; n < 16; n++)
 			{
-				double x = home.x + d * cos(n * 22.5), y = home.y + d * sin(n * 22.5);
+				double a = 270 + ((n + 1) / 2) * 22.5 * (n % 2 ? 1 : -1);
+				double x = home.x + d * cos(a), y = home.y + d * sin(a);
 				p.SetOrigin((x, y, p.GetZAt(x, y, 0, GZF_ABSOLUTEPOS)), false);
 				p.vel = (0, 0, 0);
-				if (!SeenByAny(p)) { Console.Printf("GP hidden at %.0f,%.0f", x, y); return; }
+				if (!SeenByAny(p) && (x - home.x) ** 2 + (y - home.y - 1500) ** 2 >= 3500 ** 2) { Console.Printf("GP hidden at %.0f,%.0f", x, y); return; }
 			}
 		Console.Printf("GP found no hiding spot");
 	}
@@ -108,9 +122,10 @@ class GPHarness : StaticEventHandler
 	{
 		Actor p = players[0].mo;
 		if (!p) return;
-		players[0].cheats |= CF_NOTARGET;
-		timer++;
 		String mode = "@MODE@";
+		if (mode == "fight") players[0].cheats |= CF_GODMODE;
+		else players[0].cheats |= CF_NOTARGET;
+		timer++;
 		if (mode == "real" || mode == "realtown")
 		{
 			reach = 40000;
@@ -143,6 +158,16 @@ class GPHarness : StaticEventHandler
 			if (t == 135) Report(p, "away");
 			if (AtSec(30)) Report(p, "back");
 			if (AtSec(33)) Console.Printf("GPDONE");
+			return;
+		}
+		if (mode == "fight")
+		{
+			if (AtSec(3)) { Report(p, "untouched"); home = p.pos; }
+			if (AtSec(6)) Provoke(p);
+			if (AtSec(40)) Report(p, "fighting");
+			if (AtSec(42)) Hide(p);
+			if (AtSec(75)) Report(p, "after");
+			if (AtSec(77)) Console.Printf("GPDONE");
 			return;
 		}
 		if (mode == "herd")
