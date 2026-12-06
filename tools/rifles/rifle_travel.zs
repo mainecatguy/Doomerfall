@@ -1,7 +1,7 @@
 version "4.10"
 
 // Paired test harness for the Rifles pools across a map change (tools/rifles/rifle_perks.py --travel). Not part of the
-// game. Rifles skill 100 by dd_ruletest. Late on E1M1 it fires the Light Carbine once, changes map to E1M2 with the
+// game. Rifles skill 100 by dd_ruletest. Late on E1M1 it fires the Bolt-Action Rifle once, changes map to E1M2 with the
 // player's inventory, and early on E1M2 (an earlier maptime than that shot) fires twice. On E1M2 both pools must work:
 // the first shot gets a full bonus pool and the extra cripple.
 class RifleTravel : StaticEventHandler
@@ -26,8 +26,8 @@ class RifleTravel : StaticEventHandler
 
 		bool second = level.mapname ~== "E1M2";
 		if (second != travelled) return;
-		class<Weapon> k = "DoomerfallLightCarbine";
-		if (!mo.FindInventory(k)) { mo.GiveInventory(k, 1); mo.GiveInventory("Clip", 100); mo.GiveInventory("DoomerfallLightCarbineClip", 20); p.PendingWeapon = Weapon(mo.FindInventory(k)); }
+		class<Weapon> k = "DoomerfallBoltActionRifle";
+		if (!mo.FindInventory(k)) { mo.GiveInventory(k, 1); mo.GiveInventory("Clip", 100); mo.GiveInventory("DoomerfallBoltActionRifleClip", 5); p.PendingWeapon = Weapon(mo.FindInventory(k)); }
 		else if (!(p.ReadyWeapon is k) && p.PendingWeapon == WP_NOCHANGE) p.PendingWeapon = Weapon(mo.FindInventory(k)); // the travel can hand back another gun
 
 		int at = second ? NextShot : FirstShot;

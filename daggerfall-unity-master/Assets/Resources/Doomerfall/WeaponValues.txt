@@ -95,6 +95,12 @@ weapon RLAutoDoubleShotgun DRLA shotgun shotgun rare 3.75 1 RLAutoDoubleShotgunP
 weapon RLAutoshotgun DRLA shotgun shotgun rare 2.25 1 RLAutoshotgunPickup,RLAutoshotgunPickupModded
 weapon RLBaronBlaster DRLA pistol pistol legendary 1.5 1 RLBaronBlasterPickup,RLBaronBlasterPickupModded
 weapon RLBattleRifle DRLA rifle rifle common 6.25 1 RLBattleRiflePickup,RLBattleRiflePickupModded
+# Doomerfall's own rifles (rifles 02, owner 2026-12-04), added by hand: always loaded, sold with the DRLA set. The
+# Heavy Rifle (modcompat.pk3, only with Schism) is in the Schism set, so DRLA shops never stock a gun that may not exist.
+weapon DoomerfallBoltActionRifle DRLA rifle rifle common 4.5 1 DoomerfallBoltActionRifle
+weapon DoomerfallInfantryRifle DRLA rifle rifle common 4.5 1 DoomerfallInfantryRifle
+weapon DoomerfallLeverActionRifle DRLA rifle rifle common 4 1 DoomerfallLeverActionRifle
+weapon DoomerfallHuntingRifle DRLA rifle rifle uncommon 4.5 1 DoomerfallHuntingRifle
 weapon RLBFG10K DRLA superweapon superweapon veryrare 12 1 RLBFG10KPickup,RLBFG10KPickupModded
 weapon RLBFG9000 DRLA superweapon superweapon common 19.5 1 RLBFG9000Pickup,RLBFG9000PickupModded
 weapon RLBFGInfinity DRLA superweapon superweapon legendary 16.25 1 RLBFGInfinityPickup,RLBFGInfinityPickupModded
@@ -350,6 +356,8 @@ weapon Schism_ElectroRifle Schism energy energy uncommon 3 1 Schism_ElectroRifle
 weapon Schism_Freezethrower Schism flamethrower energy rare 5.5 1 Schism_FreezerGiver,Schism_FreezerEmptyGiver
 weapon Schism_GoldenWand Schism wand pistol common 0.5 1 Schism_GoldenWand
 weapon Schism_HeavyRifle Schism rifle rifle uncommon 6 1 Schism_HeavyRifleGiver,Schism_HeavyRifleEmptyGiver
+# Doomerfall's Heavy Rifle (rifles 02, modcompat.pk3): Schism's Heavy Rifle as a rare Doomerfall rifle. Added by hand.
+weapon DoomerfallHeavyRifle Schism rifle rifle rare 6 1 DoomerfallHeavyRifle
 weapon Schism_NecroGauntlets Schism gauntlets melee common 2 1 Schism_NecroGauntlets
 weapon Schism_Pistol Schism pistol pistol common 1 1 Schism_PistolGiver,Schism_PistolEmptyGiver
 weapon Schism_PlasmaRifle Schism energy energy rare 3.25 1 Schism_PlasmaRifleGiver,Schism_PlasmaRifleEmptyGiver

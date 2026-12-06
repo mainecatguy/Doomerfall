@@ -16,4 +16,5 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for p in sorted(SRC.rglob("*")):
         if p.is_file():
             z.write(p, p.relative_to(SRC).as_posix())
+    z.write(REPO / "credits.txt", "credits.txt")  # Every distribution carries the credits (rifles 02, owner).
 print("wrote", out)

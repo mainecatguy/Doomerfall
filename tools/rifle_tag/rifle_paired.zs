@@ -8,7 +8,7 @@ version "4.14"
 // Daggerfall's own log ("skillxp: ... uses of skill S, tally T") then shows what was tallied.
 class RiflePaired : EventHandler
 {
-	static const String guns[] = { "DoomerfallLightCarbine", "RLMarksmanRifle", "RLGaussRifle", "RLShotgun", "RLChaingun" };
+	static const String guns[] = { "DoomerfallBoltActionRifle", "RLMarksmanRifle", "RLGaussRifle", "RLShotgun", "RLChaingun" };
 	const GunCount = 5;
 	const SheetValid = 2;    // DFB_SHEET_VALID
 	const PhaseHp = 800;     // over three uses of 250

@@ -21,7 +21,7 @@ class DoomerfallWeaponMods : StaticEventHandler
 
 	int lastSeededDeath;
 	Array<Inventory> pending;
-	Array<int> rolled; // gun drop seeds already rolled on this map (a replaced drop keeps its seed: the Light Carbine)
+	Array<int> rolled; // gun drop seeds already rolled on this map (a replaced drop keeps its seed: the Heavy Rifle)
 
 	override void WorldLoaded(WorldEvent e)
 	{

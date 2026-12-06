@@ -8,7 +8,7 @@
 // because ZScript can't see which states fire a shot, and DRLA gives its type tokens only while a gun is held.
 //
 // Classes are looked up at run time and matched exactly (not subclasses, since each DRLA gun was judged on its own
-// data), so the list does nothing without DRLA, and stock Doom has no rifles.
+// data), so the DRLA part does nothing without DRLA.
 class DoomerfallRifleTag abstract
 {
 	clearscope static bool IsRifle(Weapon w)
@@ -29,8 +29,13 @@ class DoomerfallRifleTag abstract
 			"RLMarksmanRifle",
 			"RLSniperRifle",
 			// END GENERATED
-			// Doomerfall's own guns. Owner, 2026-11-26: the Light Carbine is a rifle.
-			"DoomerfallLightCarbine"
+			// Doomerfall's own rifles (rifles 02, owner 2026-12-04). The Heavy Rifle is in modcompat.pk3 and exists
+			// only when Schism is loaded.
+			"DoomerfallBoltActionRifle",
+			"DoomerfallInfantryRifle",
+			"DoomerfallLeverActionRifle",
+			"DoomerfallHuntingRifle",
+			"DoomerfallHeavyRifle"
 		};
 		for (int i = 0; i < rifles.Size(); i++)
 		{

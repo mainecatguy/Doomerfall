@@ -5,10 +5,10 @@
 // RLPistolPickup, else stock Pistol), its weapon slot, and the start amount N of its reserve ammo. The owner's table:
 //
 //   Pistols    the starter pistol   N bullets         Shotguns    shotgun          N/3 shells
-//   Rifles     Light Carbine        N bullets         Explosives  rocket launcher  N/5 rockets
+//   Rifles     Bolt-Action Rifle    N bullets         Explosives  rocket launcher  N/5 rockets
 //   Automatics chaingun             N bullets         Melee       chainsaw         no ammo
 //
-// DRLA's gun when DRLA is loaded, stock Doom's otherwise; the Light Carbine is the Doomerfall mod's either way. Only these
+// DRLA's gun when DRLA is loaded, stock Doom's otherwise; the Bolt-Action Rifle is the Doomerfall mod's either way. Only these
 // six skills count, compared by value whether trained or not (not Hand-to-Hand, Daggerfall's weapon skills, or Energy
 // Weapons, which comes later). Class skill or not makes no difference (owner, 2026-11-27): a class with none of
 // the six gets its best untrained roll's gun. The starter pistol stays only when all six are 0. Ties give every tied
@@ -48,7 +48,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         static readonly Row[] Table =
         {
             new Row(DFCareer.Skills.Pistols, null, null, -1, -1, 1),
-            new Row(DFCareer.Skills.Rifles, "DoomerfallLightCarbine", "DoomerfallLightCarbine", 4, Clip, 1),
+            new Row(DFCareer.Skills.Rifles, "DoomerfallBoltActionRifle", "DoomerfallBoltActionRifle", 4, Clip, 1),
             new Row(DFCareer.Skills.Automatics, "RLChaingunPickup", "Chaingun", 4, Clip, 1),
             new Row(DFCareer.Skills.Shotguns, "RLShotgunPickup", "Shotgun", 3, Shell, 3),
             new Row(DFCareer.Skills.Explosives, "RLRocketLauncherPickup", "RocketLauncher", 5, Rocket, 5),
