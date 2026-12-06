@@ -9,8 +9,9 @@ run:    the location ledger's dungeon route (tools/location_ledger/ledger2.zs, a
         every tenth monster, leave. Daggerfall then passes 2 game days (-dfcorpsedecaytest 2 2), the player comes back
         (signature "reentry": every corpse still there), saves, leaves, and Daggerfall passes 2 more days (4 in all);
         the player saves outside. --load loads that save, enters (signature "loaded": only the types that never decay
-        still lie there, and no killed monster is back), leaves, and comes back again (signature "return").
-report: checks a first run NAME... no: checks the load run NAME against the first run FIRST and prints PASS or FAIL lines.
+        still lie there, and no killed monster is back), leaves, comes back again (signature "return"), leaves and
+        saves outside. --load --again loads that last save, enters ("loaded") and comes back once more ("return").
+report: checks the load run NAME against the first run FIRST and prints PASS or FAIL lines.
 """
 import shutil
 import subprocess
@@ -80,22 +81,39 @@ def replace(text, old, new):
 def route(mode):
     """ledger2.zs, with a slower door (Daggerfall's clock jumps a second after each exit) and, on the load route, a
     second leave and return after the loaded check."""
-    text = (HERE.parent / "location_ledger" / "ledger2.zs").read_text().replace("@ROUTE@", mode)
+    text = (HERE.parent / "location_ledger" / "ledger2.zs").read_text().replace("@ROUTE@", "load" if mode == "again" else mode)
+    if mode == "again":   # the save carries the load route's state: start over at the door
+        text = replace(text, "if (loadRoute && st.phase == 9)", "if (st.phase == 17)")
     text = replace(text, "\t\tcase 5:\n", "\t\tcase 5:\n\t\tcase 13:\n")
     text = replace(text, "if (st.timer < 50) break;", "if (st.timer < 140) break;")
     text = replace(text, "st.phase = st.phase == 0 && !loadRoute ? 1 : 6;", "st.phase = st.phase == 13 ? 14 : st.phase == 0 && !loadRoute ? 1 : 6;")
     text = replace(text, "\t\tcase 6: // Back inside", "\t\tcase 14:\n\t\tcase 6: // Back inside")
     text = replace(text, 'Signature(loadRoute ? "loaded" : "reentry");\n\t\t\tif (loadRoute) { Finish("passed"); break; }',
                    'Signature(st.phase == 14 ? "return" : loadRoute ? "loaded" : "reentry");\n'
-                   '\t\t\tif (st.phase == 14) { Finish("passed"); break; }\n'
+                   '\t\t\tif (st.phase == 14) { st.phase = 15; st.timer = 0; break; }\n'
                    '\t\t\tif (loadRoute) { st.phase = 11; st.timer = 0; break; }')
     text = replace(text, "\t\tcase 9: // Outside: save",
                    "\t\tcase 11: // Loaded: leave again\n\t\t\tFreeze();\n\t\t\tif (st.timer < 70) break;\n\t\t\tGoToExit(p);\n\t\t\tst.phase = 12;\n\t\t\tst.timer = 0;\n\t\t\tbreak;\n"
                    "\t\tcase 12:\n\t\t\tp.vel = (0, 0, 0);\n\t\t\tif (st.timer == 5) CVar.FindCVar(\"dd_tm_use\").SetInt(1);\n"
                    "\t\t\tif (!inside) { st.phase = 13; st.timer = 0; }\n\t\t\telse if (st.timer > LIMIT) { Console.Printf(\"MDFAIL exit did not work\"); Finish(\"failed\"); }\n\t\t\tbreak;\n"
+                   # After the return: leave once more and save outside, for the "again" run to load.
+                   "\t\tcase 15:\n\t\t\tFreeze();\n\t\t\tif (st.timer < 70) break;\n\t\t\tGoToExit(p);\n\t\t\tst.phase = 16;\n\t\t\tst.timer = 0;\n\t\t\tbreak;\n"
+                   "\t\tcase 16:\n\t\t\tp.vel = (0, 0, 0);\n\t\t\tif (st.timer == 5) CVar.FindCVar(\"dd_tm_use\").SetInt(1);\n"
+                   "\t\t\tif (!inside) { st.phase = 17; st.timer = 0; }\n\t\t\telse if (st.timer > LIMIT) { Console.Printf(\"MDFAIL exit did not work\"); Finish(\"failed\"); }\n\t\t\tbreak;\n"
+                   "\t\tcase 17:\n\t\t\tif (st.timer == 35 * 2) { Console.Printf(\"MDSAVE decayed outside\"); level.MakeAutoSave(); }\n\t\t\tif (st.timer > 35 * 4) Finish(\"passed\");\n\t\t\tbreak;\n"
                    "\t\tcase 9: // Outside: save")
     text = replace(text, 'if (st.timer == 35) { Console.Printf("MDSAVE outside"); level.MakeAutoSave(); }\n\t\t\tif (st.timer > 35 * 2) Finish("passed");',
                    'if (st.timer == 35 * 4) { Console.Printf("MDSAVE outside"); level.MakeAutoSave(); }\n\t\t\tif (st.timer > 35 * 6) Finish("passed");')
+    # The pack at this level is all zombies, so the route also kills a Revenant and an Arachnotron (types that never
+    # decay) beside the player. They have no Daggerfall id: their corpses are kept as Doom's own rows.
+    text = replace(text, "\t\t\tChangeItems(p);\n",
+                   "\t\t\tChangeItems(p);\n"
+                   "\t\t\tfor (int k = 0; k < 2; k++)\n\t\t\t{\n"
+                   "\t\t\t\tlet nv = Actor.Spawn(k == 0 ? \"Revenant\" : \"Arachnotron\", p.pos + (k == 0 ? 96 : -96, 96, 0));\n"
+                   "\t\t\t\tif (nv) { nv.DamageMobj(p, p, nv.health + 1, 'None', DMG_FORCED); Console.Printf(\"CDNEVER killed %s\", nv.GetClassName()); }\n"
+                   "\t\t\t}\n")
+    if mode == "again":   # ends at the return, so it never reaches its own phase 17
+        text = replace(text, "if (st.phase == 14) { st.phase = 15; st.timer = 0; break; }", 'if (st.phase == 14) { Finish("passed"); break; }')
     folder = REVIEW / "route"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "harness.zs").write_text(text)
@@ -152,10 +170,13 @@ if __name__ == "__main__":
         subprocess.Popen = _popen_pk3
         load = "--load" in sys.argv
         md.EXTRA_DF = ["-dfarealevel", "30"] + ([] if load else ["-dfcorpsedecaytest", "2", "2"])
-        route("load" if load else "first")
-        if load:
+        route(("again" if "--again" in sys.argv else "load") if load else "first")
+        if load and "--again" not in sys.argv:   # --again: load the newest save (the load run's, made after the decay)
             ledger2.stage_first_save()
         md.run(sys.argv[2], load)
+        for line in ledger2.log(sys.argv[2]).splitlines():
+            if line.startswith("CDNEVER"):
+                print(line)
         if not load:
             ledger2.keep_first_save()
     elif command == "report":
