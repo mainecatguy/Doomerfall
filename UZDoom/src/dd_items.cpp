@@ -986,6 +986,11 @@ bool DD_ItemsEvent(const dfb_event &e)
 	{
 		WorldRow row{};
 		memcpy(&row.item, e.payload, sizeof(row.item));
+		if (row.item.item_count < 0) // A change: this pile or container left the list.
+		{
+			TakeRow(row.item.id, row.item.generation, nullptr);
+			return true;
+		}
 		if (acceptedGeneration && row.item.generation == acceptedGeneration && currentContext == DFB_WORLD_EXTERIOR && !PlaceOutdoors(row.item)) return true;
 		TakeRow(row.item.id, row.item.generation, &row);
 		return true;
@@ -996,13 +1001,6 @@ bool DD_ItemsEvent(const dfb_event &e)
 		row.box = true;
 		memcpy(&row.container, e.payload, sizeof(row.container));
 		TakeRow(row.container.id, row.container.generation, &row);
-		return true;
-	}
-	case DFB_KIND_ITEM_GONE:
-	{
-		dfb_world_item i;
-		memcpy(&i, e.payload, sizeof(i));
-		TakeRow(i.id, i.generation, nullptr);
 		return true;
 	}
 	case DFB_KIND_ITEMS_END:

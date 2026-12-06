@@ -316,7 +316,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // sends that one pile, an emptied pile one removal, a new pile one add (owner, 2026-12-05).
         void Publish(ref DfbUzState peer)
         {
-            if (fullList || generation == 0)
+            if (fullList || generation == 0 || DoomerfallLootTest.FullLists)   // Test only: -dfitemsfulllist repeats the old whole lists.
             {
                 PublishAll(ref peer);
                 return;
@@ -362,9 +362,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 sentRows.Remove(id);
                 sentBoxes.Remove(id);
                 DfbEvent gone = default(DfbEvent);
-                gone.kind = Dfb.KIND_ITEM_GONE;
+                gone.kind = Dfb.KIND_ITEM;   // item count -1: removed (doomerfall_bridge.h)
                 gone.tic = (uint)Time.frameCount;
                 gone.worldItem.id = id;
+                gone.worldItem.itemCount = -1;
                 gone.worldItem.generation = generation;
                 bridge.Send(ref gone);
                 removed++;

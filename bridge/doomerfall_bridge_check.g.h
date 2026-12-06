@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0xea619a8def066dc4ULL
+#define DFB_SCHEMA_HASH 0x8ebb0917ef45ec45ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -68,7 +68,6 @@ static_assert((DFB_KIND_ITEM_TAKE) == (43), DFB_STALE);
 static_assert((DFB_KIND_ITEM_RESULT) == (44), DFB_STALE);
 static_assert((DFB_KIND_ITEMS_REQUEST) == (45), DFB_STALE);
 static_assert((DFB_KIND_CONTAINER) == (80), DFB_STALE);
-static_assert((DFB_KIND_ITEM_GONE) == (46), DFB_STALE);
 static_assert((DFB_KIND_INFO) == (90), DFB_STALE);
 static_assert((DFB_KIND_INFO_TEXT) == (91), DFB_STALE);
 static_assert((DFB_KIND_INFO_NAME) == (92), DFB_STALE);

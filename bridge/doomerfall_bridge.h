@@ -101,8 +101,8 @@ extern "C" {
 #define DFB_KIND_ITEMS_REQUEST 45  /* UZ to DF; send the current list again; payload: dfb_world_items */
 #define DFB_KIND_CONTAINER     80  /* DF to UZ; one furniture container in an item list, between ITEMS_BEGIN and ITEMS_END; payload: dfb_world_container */
 /* After a full list, Daggerfall sends only changes, carrying that list's generation: an ITEM or CONTAINER outside
-   ITEMS_BEGIN and ITEMS_END adds or replaces that one row, and ITEM_GONE removes it. */
-#define DFB_KIND_ITEM_GONE     46  /* DF to UZ; one pile or container left the list; payload: dfb_world_item, only id and generation used */
+   ITEMS_BEGIN and ITEMS_END adds or replaces that one row, and an ITEM with item_count -1 removes the pile or
+   container with that id. */
 
 /* Info. Doom's Info control on something it can name. Daggerfall runs its own Info interaction and sends back each
    message it showed. Piles and containers do not use this: Daggerfall's Info on them is the same as Grab, so Doom sends ITEM_TAKE. */

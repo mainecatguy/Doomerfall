@@ -1,7 +1,10 @@
 // Doomerfall test only (-dfloottest): acts inside whichever container window Doom's Use opened, through the
 // window's own code, so a minimized test can prove the whole route. It takes the first item from a loot window,
 // answers Yes to the private property question, and closes a trade window after reporting it.
+// With -dflootcycles N it first moves one item out of the loot window and back N times, a step every CycleSeconds,
+// so Daggerfall publishes a pile change for each while Doom stays paused (the pile list overflow repro, 2026-12-05).
 
+using System;
 using System.Reflection;
 using DaggerfallWorkshop.Game.Items;
 using DaggerfallWorkshop.Game.UserInterface;
@@ -13,11 +16,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     internal sealed class DoomerfallLootTest : MonoBehaviour
     {
         const float ActSeconds = 1.0f;
+        const float CycleSeconds = 0.6f;
+
+        // -dfitemsfulllist: DoomerfallItems publishes the whole list on every change, as before 2026-12-05, to show what
+        // a burst of whole lists does to Doom.
+        internal static readonly bool FullLists = Array.IndexOf(Environment.GetCommandLineArgs(), "-dfitemsfulllist") >= 0;
 
         DoomerfallBridge bridge;
         IUserInterfaceWindow seen;
         float actAt;
         bool acted;
+        int cyclesLeft;
+        DaggerfallUnityItem held;
 
         internal void Init(DoomerfallBridge owner)
         {
@@ -41,9 +51,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             if (acted || top == null || Time.unscaledTime < actAt)
                 return;
+            DaggerfallInventoryWindow inventory = top as DaggerfallInventoryWindow;
+            if (inventory != null && inventory.LootTarget != null && Cycle(inventory))
+                return;
             acted = true;
 
-            DaggerfallInventoryWindow inventory = top as DaggerfallInventoryWindow;
             DaggerfallTradeWindow trade = top as DaggerfallTradeWindow;
             DaggerfallMessageBox box = top as DaggerfallMessageBox;
             if (inventory != null && inventory.LootTarget != null)
@@ -74,6 +86,44 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 ((UserInterfaceWindow)top).CloseWindow();
             }
+        }
+
+        // One take or put-back step of -dflootcycles. True while steps remain.
+        bool Cycle(DaggerfallInventoryWindow inventory)
+        {
+            if (cyclesLeft == 0 && held == null)
+            {
+                int at = Array.IndexOf(Environment.GetCommandLineArgs(), "-dflootcycles");
+                string[] args = Environment.GetCommandLineArgs();
+                cyclesLeft = at >= 0 && at + 1 < args.Length ? 2 * Math.Max(0, int.Parse(args[at + 1])) : 0;
+                if (cyclesLeft == 0)
+                    return false;
+            }
+            if (cyclesLeft <= 0)
+                return false;
+            ItemCollection remote = inventory.LootTarget.Items, own = GameManager.Instance.PlayerEntity.Items;
+            MethodInfo transfer = typeof(DaggerfallInventoryWindow).GetMethod("TransferItem", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (held == null)
+            {
+                if (remote.Count == 0)
+                {
+                    cyclesLeft = -1;
+                    return false;
+                }
+                held = remote.GetItem(0);
+                transfer.Invoke(inventory, new object[] { held, remote, own, null, false, false, true });
+            }
+            else if (own.GetItem(held.UID) != null)   // Gold, for one, becomes gold pieces and cannot go back.
+            {
+                transfer.Invoke(inventory, new object[] { held, own, remote, null, false, false, true });
+                held = null;
+            }
+            else
+                held = null;
+            cyclesLeft = --cyclesLeft == 0 ? -1 : cyclesLeft;
+            bridge.LogLine(string.Format("loottest: cycle step, {0} items in the pile, {1} steps left", remote.Count, Math.Max(0, cyclesLeft)));
+            actAt = Time.unscaledTime + CycleSeconds;
+            return true;
         }
     }
 }
