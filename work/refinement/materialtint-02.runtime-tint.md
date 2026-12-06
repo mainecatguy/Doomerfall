@@ -68,8 +68,8 @@ Done when:
 - A `-ddtinttest` flag (test code in its own file) dumps the tinted frames of the 7 reference sets in
   `work/notes/20261206-material-tint-runtime.md` (BFG Adamantium, Laser Rifle Daedric, Minigun Ebony, Pistol Orcish,
   Storm Uzi Elven, Nanomachic Mithril, Storm Uzi Silver). All 7 are within the tolerance above against
-  `tools/material_tint/pyref.py` output. The notes include the counts, plus one reference / new / 16× amplified
-  difference image per set for the owner to view.
+  `tools/material_tint/pyref.py` output. The notes give the counts and the path of one reference / new / 16×
+  amplified difference image per set, saved outside the repo (derived from game data), for the owner to view.
 - The slow-machine timings above are reported for both target sets, pass or fail, along with free-core timings.
 - In a paired run:
   - a monster drop of a tinted material appears only once tinted, never flashing untinted;
