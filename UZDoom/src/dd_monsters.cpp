@@ -219,12 +219,11 @@ std::unordered_set<uint64_t> questLeaders, hurtReported;	// listed quest leaders
 std::unordered_map<uint64_t, int> leaderHealth;
 // An outdoor pack Daggerfall asked for (a quest ambush or a grid pack), with the outdoor facts sent before it. A grid pack
 // (DoomerfallOutdoorPacks.cs) also has its spot in Daggerfall world units, whether it was shown while listed, and the
-// members its plan gave (this session), the last map time it was fighting, and whether it rejoins its herd when next shown.
-struct OutdoorWant { uint64_t id; bool quest; int enemyType; Facts facts; bool grid = false; double wx = 0, wy = 0; bool shown = false, moved = false, dead = false, rejoin = false; int lastFight = -0x40000000, retryAt = 0; std::vector<uint64_t> members; };
+// members its plan gave (this session), and whether a member left Doom's window since the last check.
+struct OutdoorWant { uint64_t id; bool quest; int enemyType; Facts facts; bool grid = false; double wx = 0, wy = 0; bool shown = false, dead = false, left = false; std::vector<uint64_t> members; };
 int gridLastTime;	// the map time of the last grid check: a smaller one means a new map, where nothing was shown yet
+bool gridLeft;	// some grid pack's member left Doom's window (DD_OutdoorMemberLeft): check those packs at the next tic
 std::vector<std::pair<uint64_t, bool>> packNews;	// grid packs and whether each has a living member, for Daggerfall at the next DD_MonstersFrame
-constexpr double GridFightRange = 1536;	// a living member this close to the player, or in its sight, is still fighting
-constexpr int GridRejoinTics = 10 * TICRATE;	// not fighting this long: the fight is over and the pack may rejoin its herd
 std::vector<OutdoorWant> outdoorWanted;
 Facts outdoorFacts;	// the latest outdoor facts (encounter area and texts with generation 0)
 int watchTime;
@@ -656,89 +655,33 @@ bool GridLeaderSpot(FLevelLocals *Level, const DVector2 &want, DVector3 &spot)
 // there as a dungeon placement at its area level, so the same cell always gives the same members; the members neither
 // present nor dead are spawned, and those the world table keeps come back from their rows (a town pack's living rows
 // wait until it is listed: DD_OutdoorRowHeld). A pack whose members are all dead is reported. One plan per call.
-// A living member back with its herd at its planned spot: it forgets the fight and stands there as if spawned there, so
-// an unhurt one is untouched again (dd_treadmill.cpp IsTouched) and a hurt one keeps its health.
-void Rejoin(AActor *mo, const DVector3 &pos)
-{
-	mo->SetOrigin(pos, false);
-	mo->ClearInterpolation();
-	mo->SpawnPoint = pos;
-	mo->target = mo->lastenemy = nullptr;
-	mo->SetIdle();
-}
-
-// Still fighting: in the player's sight, within GridFightRange of the player, or engaged with another living target
-// (infighting, an NPC). A target that is the player counts only through sight and range, as Doom monsters keep it.
-bool Fighting(AActor *pmo, AActor *mo)
-{
-	return P_CheckSight(pmo, mo, SF_IGNOREVISIBILITY) || (mo->Pos().XY() - pmo->Pos().XY()).LengthSquared() < GridFightRange * GridFightRange
-		|| (mo->target && mo->target != pmo && mo->target->health > 0);
-}
-
-// A rejoin moves only members that are not fighting, and only to spots that are out of the player's sight, out of
-// GridFightRange and open; each member is tried at its spot and put back.
-bool RejoinClear(AActor *pmo, const std::vector<std::pair<AActor *, DVector3>> &moves)
-{
-	for (const auto &move : moves)
-	{
-		AActor *mo = move.first;
-		if (Fighting(pmo, mo)) return false;
-		const DVector3 from = mo->Pos();
-		mo->SetOrigin(move.second, false);
-		const bool clear = !Fighting(pmo, mo) && P_TestMobjLocation(mo);
-		mo->SetOrigin(from, false);
-		if (!clear) return false;
-	}
-	return true;
-}
-
-// A kept living member may come back at its planned spot only out of the player's sight, out of GridFightRange and in
-// open space (a probe as in GridLeaderSpot).
-bool SpotClear(FLevelLocals *Level, AActor *pmo, const DVector3 &pos)
-{
-	PClassActor *imp = PClass::FindActor("DoomImp");
-	AActor *probe = imp ? Spawn(Level, imp, pos, NO_REPLACE) : nullptr;
-	if (!probe) return false;
-	const bool clear = !Fighting(pmo, probe) && P_TestMobjLocation(probe);
-	probe->ClearCounters();
-	probe->Destroy();
-	return clear;
-}
-
-// Once a second, each shown grid pack is checked against the monsters that exist. None of its living members is on the
-// map any more (they left the window, or the map changed): it is shown again, at its spot of the moment. A fighting
-// living member (Fighting) keeps the pack where Doom's AI has it, and calls off a rejoin still waiting for its spot.
-// Once its spot moved and it has not been fighting for GridRejoinTics, it is shown again at the new spot and its living
-// members, hurt or not, rejoin their herd there (owner, 2026-12-05: 20261205-pack-rest-interrupt-living-owner.md).
+// Grid packs are checked only on events, never per frame or per second (owner, 2026-12-05): a new map (nothing is shown
+// there yet), and a member leaving Doom's window (DD_OutdoorMemberLeft, from the world table). A shown pack with none of
+// its living members left on the map is shown again when its spot of the moment is on the map, and its kept members come
+// back there with it. While a living member is on the map, Doom's AI owns the pack like any other monster.
 void RecheckGridPacks(FLevelLocals *Level)
 {
 	if (Level->maptime < gridLastTime)
-		for (OutdoorWant &pack : outdoorWanted) pack.shown = pack.rejoin = false, pack.lastFight = -0x40000000;
+		for (OutdoorWant &pack : outdoorWanted) pack.shown = pack.left = false;
 	gridLastTime = Level->maptime;
-	if (Level->maptime % TICRATE) return;
-	AActor *pmo = Level->Players[consoleplayer]->mo;
-	std::unordered_map<uint64_t, std::vector<AActor *>> living;
+	if (!gridLeft) return;
+	gridLeft = false;
+	std::unordered_set<uint64_t> living;
 	auto it = Level->GetThinkerIterator<AActor>();
 	while (AActor *mo = it.Next())
 	{
 		const uint64_t own = mo->ddRecordId ? mo->ddRecordId : mo->ddHandoffId;
-		if (mo->health > 0 && IsGridPack(own)) living[own & ~MemberMask].push_back(mo);
+		if (mo->health > 0 && !(mo->ObjectFlags & OF_EuthanizeMe) && IsGridPack(own)) living.insert(own & ~MemberMask);
 	}
 	for (OutdoorWant &pack : outdoorWanted)
 	{
-		if (!pack.grid || (!pack.shown && !pack.rejoin) || pack.dead) continue;
-		if (pack.shown && pack.retryAt && Level->maptime >= pack.retryAt) { pack.shown = false, pack.retryAt = 0; continue; }	// kept members waited
-		auto found = living.find(pack.id);
-		if (found == living.end()) { if (!pack.retryAt) pack.shown = pack.rejoin = false; continue; }
-		if (!pmo) continue;
-		const auto &here = found->second;
-		if (std::any_of(here.begin(), here.end(), [&](AActor *mo) { return Fighting(pmo, mo); }))
+		if (!pack.left) continue;
+		pack.left = false;
+		if (pack.shown && !pack.dead && !living.count(pack.id))
 		{
-			pack.lastFight = Level->maptime;
-			if (pack.rejoin) pack.shown = true, pack.rejoin = false;	// fighting again: it stays (its spot is still "moved")
+			pack.shown = false;
+			DD_DebugPrintf("DDENC outdoor grid %016" PRIx64 " left Doom's window: shown again at its herd's spot\n", pack.id);
 		}
-		else if (pack.shown && pack.moved && Level->maptime - pack.lastFight >= GridRejoinTics)
-			pack.shown = false, pack.rejoin = true;
 	}
 }
 
@@ -749,7 +692,6 @@ void SpawnGridPacks(FLevelLocals *Level)
 		double lx, ly;
 		if (!pack.grid || pack.shown || !DDTreadmill_OutdoorSpotLive(pack.wx, pack.wy) || !DDTreadmill_WorldToLocal(pack.wx, pack.wy, lx, ly)) continue;
 		pack.shown = true;
-		pack.moved = false;
 		const auto t0 = std::chrono::steady_clock::now();
 		std::unordered_set<uint64_t> present, deadHere;
 		ScanMonsters(Level, present, deadHere);
@@ -767,50 +709,23 @@ void SpawnGridPacks(FLevelLocals *Level)
 			planned = PlaceMooks(Level, list, mooks, nullptr, pack.facts, true);
 		}
 		for (AActor *mo : unsolid) mo->flags |= MF_SOLID;
-		std::vector<std::pair<AActor *, DVector3>> moves;
-		if (pack.rejoin)
-			for (const DDEncMookOut &m : mooks)
-				if (AActor *here = present.count(m.id) && !deadHere.count(m.id) ? FindById(Level, m.id) : nullptr; here && here->health > 0) moves.emplace_back(here, m.pos);
-		AActor *pmo = Level->Players[consoleplayer]->mo;
-		if (pack.rejoin && (!planned || !pmo || !RejoinClear(pmo, moves)))
-		{
-			// Not now: the pack stays where it is, shown as before, and tries again in 5 s.
-			pack.moved = true;
-			pack.rejoin = false;
-			pack.lastFight = Level->maptime - GridRejoinTics + 5 * TICRATE;
-			DD_DebugPrintf("DDENC outdoor grid %016" PRIx64 " rejoin deferred (a member or its spot is in sight, near, or blocked)\n", pack.id);
-			break;
-		}
-		int spawned = 0, restored = 0, rejoined = 0, waiting = 0, stayed = 0;
+		int spawned = 0, restored = 0, here = 0;
 		pack.members.clear();
 		for (const DDEncMookOut &m : mooks)
 		{
 			pack.members.push_back(m.id);
 			if (reported.count(m.id) || deadHere.count(m.id)) continue;
-			if (present.count(m.id))
-			{
-				AActor *here = pack.rejoin ? FindById(Level, m.id) : nullptr;
-				if (here && here->health > 0) { Rejoin(here, m.pos); rejoined++; }
-				else if (!pack.rejoin) stayed++;	// left where it stands: still apart from its herd's spot
-			}
-			// A kept living member joins its pack at its planned spot (its row moves there), hurt still hurt, once the pack's
-			// fight is over and the spot is clear; until then its row stays where it is and the pack is shown again in 5 s.
-			else if (DDTreadmill_HasRow(m.id) && !DDTreadmill_RowDead(m.id))
-			{
-				if (pmo && Level->maptime - pack.lastFight >= GridRejoinTics && SpotClear(Level, pmo, m.pos)) restored += DDTreadmill_RestoreMonsterRowAt(m.id, m.pos.X, m.pos.Y, m.pos.Z);
-				else waiting++;
-			}
+			if (present.count(m.id)) here++;	// on the map already: Doom's AI has it where it is
+			// A kept living member comes back with its pack at its planned spot (its row moves there), hurt still hurt.
+			else if (DDTreadmill_HasRow(m.id) && !DDTreadmill_RowDead(m.id)) restored += DDTreadmill_RestoreMonsterRowAt(m.id, m.pos.X, m.pos.Y, m.pos.Z);
 			else if (DDTreadmill_HasRow(m.id)) continue;
 			else if (SpawnMook(Level, m.cls, m.id, m.pos, false)) spawned++;
 		}
-		pack.rejoin = false;
-		pack.retryAt = waiting ? Level->maptime + 5 * TICRATE : 0;
-		if (stayed) pack.moved = true;	// it rejoins once its fight is over (RecheckGridPacks)
 		const bool dead = AllDead(pack.members, deadHere);
 		pack.dead = dead;
 		if (planned) packNews.emplace_back(pack.id, !dead);
-		DD_DebugPrintf("DDENC outdoor grid %016" PRIx64 " enemy %d at %.0f,%.0f: %s, %d planned, %d spawned, %d restored, %d rejoined, %d kept waiting%s, %.1f ms\n", pack.id, pack.enemyType,
-			pack.wx, pack.wy, planned ? "planned" : "no plan", int(mooks.size()), spawned, restored, rejoined, waiting, dead ? ", all dead" : "",
+		DD_DebugPrintf("DDENC outdoor grid %016" PRIx64 " enemy %d at %.0f,%.0f: %s, %d planned, %d spawned, %d restored, %d already here%s, %.1f ms\n", pack.id, pack.enemyType,
+			pack.wx, pack.wy, planned ? "planned" : "no plan", int(mooks.size()), spawned, restored, here, dead ? ", all dead" : "",
 			std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
 		break;
 	}
@@ -1135,9 +1050,8 @@ bool DD_MonstersEvent(const dfb_event &e)
 		{
 			if (listed->grid && m.state == DFB_MONSTER_AMBUSH)	// a grid pack wandered on: its spot of the moment
 			{
-				listed->wx = m.x;
+				listed->wx = m.x;	// used when the pack is next shown
 				listed->wy = m.y;
-				listed->moved = true;
 			}
 		}
 		else
@@ -1266,7 +1180,20 @@ void DD_MonsterDied(dfb_session *session, AActor *mo)
 
 // [Doomerfall] The world table holds back a town pack's living rows while Daggerfall does not list the pack (by day, or
 // out of reach), so it phases out at dawn and back in at night (owner, 2026-12-05).
+// A listed grid pack not shown at the moment holds its living rows too: they come back with the pack at its herd's spot
+// (SpawnGridPacks), not where they were left.
 bool DD_OutdoorRowHeld(uint64_t id)
 {
-	return IsTownPack(id) && std::none_of(outdoorWanted.begin(), outdoorWanted.end(), [&](const OutdoorWant &p) { return p.id == (id & ~MemberMask); });
+	if (!IsGridPack(id)) return false;
+	auto listed = std::find_if(outdoorWanted.begin(), outdoorWanted.end(), [&](const OutdoorWant &p) { return p.id == (id & ~MemberMask); });
+	return listed == outdoorWanted.end() ? IsTownPack(id) : !listed->shown;
+}
+
+// [Doomerfall] The world table parks a monster (it left Doom's window): a grid pack's member marks its pack, which is
+// checked once at the next tic (RecheckGridPacks).
+void DD_OutdoorMemberLeft(uint64_t id)
+{
+	if (!IsGridPack(id)) return;
+	for (OutdoorWant &pack : outdoorWanted)
+		if (pack.id == (id & ~MemberMask)) pack.left = gridLeft = true;
 }
