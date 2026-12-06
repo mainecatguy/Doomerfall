@@ -12,18 +12,20 @@ version "4.14"
 //   dead: 40 s after the save is up: loaded.
 //   herd: A+3 untouched; A+6 hurt one; A+8 the player moves out of every member's sight, 2500+ units away; Daggerfall
 //         moves the pack's spot 2000 units north (1500 Doom units) at about A+24; A+45 away; A+46 the player comes
-//         back next to them; A+48 rejoined (the same members, hurt still hurt, about 1500 units north of before).
+//         back next to them; A+48 rejoined. Since run 20261205-214638 the pack rejoins only after leaving Doom's window,
+//         and hiding keeps it in the window, so the members must still be where they were (Doom's AI owns them).
 //   fight: a real fight (the player is in god mode, not notarget, and hurts one member as the source, so the pack
 //         targets the player) while Daggerfall moves the spot north at about A+24: A+40 fighting (no rejoin while they
 //         fight in sight); A+42 the player hides south; A+75 after (where they went: chasing, or rejoined north).
 //   lose: a pack that fought the player loses them: god mode; A+6 the player (as the source) hurts one member and kills
 //         another, so the pack targets the player; A+8 the player runs 16,200 units east (out of Doom's window: the fought
 //         members are kept as rows) and from then on is notarget (the pack has lost them: rebuilt members do not take the
-//         player again); Daggerfall moves the spot north at about A+24; A+40 the player runs back; A+46 back
-//         (a kept member whose spot is in the player's sight waits); A+47 the player hides south; A+65 the player goes
-//         to them; A+67 rejoined (hurt still hurt, about 1500 units north of before; the dead one still dead).
+//         player again); Daggerfall moves the spot north at about A+24; A+40 the player runs back; A+46 back (since
+//         run 20261205-214638 the kept member is already back at the new spot: hurt still hurt, about 1500 units north
+//         of before; the dead one still dead); A+47 the player hides south; A+65 the player goes to them; A+67 rejoined.
 //   real: the real grid, no test pack: every 15 s a report of all monsters within 40000 units.
-//   many: 24 slaughter-sized packs (-dfarealevel 30): A+10 report of all monsters; A+15 to A+55 frame times.
+//   many: 24 slaughter-sized packs (-dfarealevel 30) whose herds wander: A+10 report of all monsters; A+12 the player
+//         hides (out of their sight and range, in Doom's window); A+15 to A+55 frame times.
 class GPHarness : StaticEventHandler
 {
 	int timer, arrived;
@@ -187,14 +189,6 @@ class GPHarness : StaticEventHandler
 		if (mode == "fight" || mode == "lose") players[0].cheats |= CF_GODMODE;
 		if ((mode != "fight" && mode != "lose") || (mode == "lose" && arrived >= 0 && timer - arrived >= 35 * 8)) players[0].cheats |= CF_NOTARGET;
 		timer++;
-		if (mode == "many")	// 24 slaughter-sized packs: A+10 report; frame times from A+15 for 40 s (RenderOverlay)
-		{
-			if (AtSec(10)) { reach = 40000; Report(p, "shown"); reach = RANGE; }
-			if (AtSec(15)) measuring = true;
-			if (AtSec(55)) { measuring = false; measured = true; }
-			if (AtSec(58)) Console.Printf("GPDONE");
-			return;
-		}
 		if (mode == "real" || mode == "realtown")
 		{
 			reach = 40000;
@@ -213,6 +207,16 @@ class GPHarness : StaticEventHandler
 			let it = ThinkerIterator.Create("Actor");
 			while (mo = Actor(it.Next()))
 				if (Monster(mo) && mo.health > 0 && p.Distance2D(mo) <= RANGE) { arrived = timer; Console.Printf("GP pack here"); break; }
+		}
+		if (mode == "many")	// 24 slaughter-sized packs: A+10 report; frame times from A+15 for 40 s (RenderOverlay)
+		{
+			if (AtSec(3)) home = p.pos;
+			if (AtSec(10)) { reach = 40000; Report(p, "shown"); reach = RANGE; }
+			if (AtSec(12)) Hide(p);	// out of every pack's sight and range, still in Doom's window
+			if (AtSec(15)) measuring = true;
+			if (AtSec(55)) { measuring = false; measured = true; }
+			if (AtSec(58)) Console.Printf("GPDONE");
+			return;
 		}
 		if (mode == "walk")	// walk 16,200 units east (about 2.6 chunks: the pack's chunk leaves Doom's window, its spot stays listed) and back
 		{

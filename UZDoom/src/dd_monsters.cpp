@@ -753,7 +753,7 @@ void PhaseOut(FLevelLocals *Level, uint64_t id)
 void SpawnOutdoor(FLevelLocals *Level)
 {
 	RunClaims(Level);
-	if (!outdoorWanted.empty()) { const auto tq = std::chrono::steady_clock::now(); RecheckGridPacks(Level); const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tq).count(); if (ms > 0.2) DD_DebugPrintf("DDENC outdoor recheck TEMPTIMING %.2f ms\n", ms); }
+	if (!outdoorWanted.empty()) RecheckGridPacks(Level);
 	if (outdoorWanted.empty() || Level->maptime % 5) return;
 	SpawnGridPacks(Level);
 	AActor *pmo = Level->Players[consoleplayer]->mo;

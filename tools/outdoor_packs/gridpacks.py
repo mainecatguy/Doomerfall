@@ -5,6 +5,7 @@ assemble        review\\outdoor-gridpacks from this worktree's UZDoom, Daggerfal
 run NAME MODE   MODE wild | town (fresh start) or load | dead (resume the autosave given by --save). gridpacks.zs logs
                 the pack's state; Daggerfall's -dfgridpacktest places the pack and moves the clock. Autosaves are copied
                 to run\\NAME-save-N.zds in the order they were made.
+suite PREFIX    the whole suite in order (SUITE), outputs in run\\PREFIX-NAME.txt.
 play            writes play.bat (visible windows, no harness, the real grid).
 check           DOOM.WAD E1M1 stock and with the DRLA set (no script errors), and -norun exits 1337.
 """
@@ -169,8 +170,23 @@ def check():
     print("norun exit", code)
 
 
+SUITE = [("wild", "wild", None, None), ("partload", "load", "wild-save-2.zds", None), ("dead2", "dead", "wild-save-3.zds", None),
+         ("dead1", "dead", "partload-save-1.zds", None), ("town", "town", None, None), ("walk", "walk", None, None), ("lose", "lose", None, None),
+         ("herd", "herd", None, None), ("fight", "fight", None, None), ("realtown", "realtown", None, "111,159")]
+
+
+def suite(prefix):
+    """Every run in SUITE in order, each one's output in run\\PREFIX-NAME.txt."""
+    for name, mode, save, dest in SUITE:
+        out = REVIEW / "run" / f"{prefix}-{name}.txt"
+        cmd = [sys.executable, __file__, "run", name, mode] + (["--save", save] if save else []) + (["--dest", dest] if dest else [])
+        with open(out, "w") as f:
+            subprocess.call(cmd, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        print("ran", name, "->", out)
+
+
 ap = argparse.ArgumentParser()
-ap.add_argument("command", choices=("assemble", "run", "play", "check"))
+ap.add_argument("command", choices=("assemble", "run", "play", "check", "suite"))
 ap.add_argument("name", nargs="?", default="wild")
 ap.add_argument("mode", nargs="?", default="wild", choices=("wild", "town", "load", "dead", "walk", "herd", "fight", "lose", "real", "realtown", "many"))
 ap.add_argument("--dest", help="with realtown: the map pixel X,Y to fast travel to")
@@ -180,6 +196,8 @@ if args.command == "assemble":
     assemble()
 elif args.command == "run":
     run(args.name, args.mode, args.save, args.dest)
+elif args.command == "suite":
+    suite(args.name)
 elif args.command == "play":
     play()
 else:
