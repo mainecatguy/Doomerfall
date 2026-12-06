@@ -8,12 +8,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0xb90e9c7e5afbffbaUL;
+        public const ulong SchemaHash = 0xdf8e43b0179317c6UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
         public const uint RING_SLOTS = 4096;  // power of two
-        public const uint OUTBOX_SLOTS = 16384;  // local, per process; hard cap before a bridge fault
+        public const uint OUTBOX_SLOTS = 16384;  // local, per process: the outbox's starting size; it doubles as needed
+        public const uint OUTBOX_MAX_SLOTS = 1048576;  // the outbox's limit (64 MiB): past it the peer is gone or stuck, a bridge fault
         public const uint BULK_SLOTS = 8;  // 0-3 written by DF, 4-7 written by UZ
         public const uint BULK_BYTES = 65536;
         public const uint STATE_BYTES = 256;  // each state half; may grow to 4 KiB with a protocol bump
@@ -31,7 +32,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const int ERR_VERSION = -4;
         public const int ERR_LAYOUT = -5;
         public const int ERR_OS = -6;
-        public const int ERR_OUTBOX_FULL = -7;  // reliable event refused: caller must treat as a bridge fault
+        public const int ERR_OUTBOX_FULL = -7;  // event refused (outbox at DFB_OUTBOX_MAX_SLOTS or out of memory): a bridge fault, counted in dfb_stats.refused; its seq is skipped, so the peer sees a gap
         public const int ERR_BUSY = -8;  // bulk slot being written, try again later
         public const int ERR_SIDE = -9;  // this side is not the writer of that lane or slot
         public const int ERR_SIZE = -10;
@@ -452,7 +453,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         // Native size of every generated struct, for the attach check.
         public static readonly Type[] StructTypes = { typeof(DfbHudArt), typeof(DfbHudPicture), typeof(DfbFaces), typeof(DfbFace), typeof(DfbHotkeyRow), typeof(DfbHotkeyEntry), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbQuestMoveEnd), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbFistStamina), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbFoeCalm), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbDoorWarning), typeof(DfbDungeonAction), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };
-        public static readonly int[] StructSizes = { 8, 12, 8, 16, 20, 60, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 8, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 8, 24, 16, 48, 32, 48, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 16, 24, 24, 40, 24, 16, 40, 32, 8, 16, 256, 256, 56 };
+        public static readonly int[] StructSizes = { 8, 12, 8, 16, 20, 60, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 8, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 8, 24, 16, 48, 32, 48, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 16, 24, 24, 40, 24, 16, 40, 32, 8, 16, 256, 256, 72 };
     }
 
     static class DfbBytes
@@ -1668,7 +1669,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // 132 reserved bytes at offset 124
     }
 
-    [StructLayout(LayoutKind.Explicit, Size = 56)]
+    [StructLayout(LayoutKind.Explicit, Size = 72)]
     struct DfbStats
     {
         [FieldOffset(0)] public ulong sent;  // events accepted by dfb_send
@@ -1681,6 +1682,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(44)] public uint ringUsedIn;  // events in our incoming ring not yet read by us
         [FieldOffset(48)] public uint peerPid;  // pid of the attached peer, 0 if none or it closed cleanly
         [FieldOffset(52)] public uint peerAttachCount;
+        [FieldOffset(56)] public ulong refused;  // events dfb_send refused (DFB_ERR_OUTBOX_FULL): lost, a bridge fault
+        [FieldOffset(64)] public uint outboxCapacity;  // the outbox's current size in events
+        [FieldOffset(68)] public uint pad;
     }
 
     static class DfbNative

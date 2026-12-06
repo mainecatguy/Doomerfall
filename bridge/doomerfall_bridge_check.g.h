@@ -7,13 +7,14 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0xb90e9c7e5afbffbaULL
+#define DFB_SCHEMA_HASH 0xdf8e43b0179317c6ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
 static_assert((DFB_PROTOCOL_VERSION) == (7u), DFB_STALE);
 static_assert((DFB_RING_SLOTS) == (4096u), DFB_STALE);
 static_assert((DFB_OUTBOX_SLOTS) == (16384u), DFB_STALE);
+static_assert((DFB_OUTBOX_MAX_SLOTS) == (1048576u), DFB_STALE);
 static_assert((DFB_BULK_SLOTS) == (8u), DFB_STALE);
 static_assert((DFB_BULK_BYTES) == (65536u), DFB_STALE);
 static_assert((DFB_STATE_BYTES) == (256u), DFB_STALE);
@@ -1318,7 +1319,7 @@ static_assert(std::is_same<decltype(dfb_uz_state::player_motion), uint32_t>::val
 static_assert(offsetof(dfb_uz_state, reserved) == 124, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_uz_state::reserved), uint8_t[132]>::value, DFB_STALE);
 
-static_assert(sizeof(dfb_stats) == 56, DFB_STALE);
+static_assert(sizeof(dfb_stats) == 72, DFB_STALE);
 static_assert(offsetof(dfb_stats, sent) == 0, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_stats::sent), uint64_t>::value, DFB_STALE);
 static_assert(offsetof(dfb_stats, received) == 8, DFB_STALE);
@@ -1339,6 +1340,12 @@ static_assert(offsetof(dfb_stats, peer_pid) == 48, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_stats::peer_pid), uint32_t>::value, DFB_STALE);
 static_assert(offsetof(dfb_stats, peer_attach_count) == 52, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_stats::peer_attach_count), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_stats, refused) == 56, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_stats::refused), uint64_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_stats, outbox_capacity) == 64, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_stats::outbox_capacity), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_stats, pad) == 68, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_stats::pad), uint32_t>::value, DFB_STALE);
 
 #undef DFB_STALE
 

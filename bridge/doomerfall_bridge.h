@@ -37,7 +37,8 @@ extern "C" {
 #define DFB_PROTOCOL_VERSION 7u
 
 #define DFB_RING_SLOTS     4096u   /* power of two */
-#define DFB_OUTBOX_SLOTS   16384u  /* local, per process; hard cap before a bridge fault */
+#define DFB_OUTBOX_SLOTS   16384u  /* local, per process: the outbox's starting size; it doubles as needed */
+#define DFB_OUTBOX_MAX_SLOTS 1048576u /* the outbox's limit (64 MiB): past it the peer is gone or stuck, a bridge fault */
 #define DFB_BULK_SLOTS     8u      /* 0-3 written by DF, 4-7 written by UZ */
 #define DFB_BULK_BYTES     65536u
 #define DFB_STATE_BYTES    256u    /* each state half; may grow to 4 KiB with a protocol bump */
@@ -59,7 +60,7 @@ extern "C" {
 #define DFB_ERR_VERSION    -4
 #define DFB_ERR_LAYOUT     -5
 #define DFB_ERR_OS         -6
-#define DFB_ERR_OUTBOX_FULL -7   /* reliable event refused: caller must treat as a bridge fault */
+#define DFB_ERR_OUTBOX_FULL -7   /* event refused (outbox at DFB_OUTBOX_MAX_SLOTS or out of memory): a bridge fault, counted in dfb_stats.refused; its seq is skipped, so the peer sees a gap */
 #define DFB_ERR_BUSY       -8    /* bulk slot being written, try again later */
 #define DFB_ERR_SIDE       -9    /* this side is not the writer of that lane or slot */
 #define DFB_ERR_SIZE       -10
@@ -1339,6 +1340,9 @@ typedef struct dfb_stats
 	uint32_t ring_used_in;    /* events in our incoming ring not yet read by us */
 	uint32_t peer_pid;        /* pid of the attached peer, 0 if none or it closed cleanly */
 	uint32_t peer_attach_count;
+	uint64_t refused;         /* events dfb_send refused (DFB_ERR_OUTBOX_FULL): lost, a bridge fault */
+	uint32_t outbox_capacity; /* the outbox's current size in events */
+	uint32_t pad;
 } dfb_stats;
 
 typedef struct dfb_session dfb_session;
@@ -1359,8 +1363,11 @@ DFB_API int dfb_create(const char *session_id, dfb_session **out);
 DFB_API int dfb_attach(const char *session_id, int side, dfb_session **out);
 DFB_API void dfb_close(dfb_session *session);
 
-/* Events. dfb_send never blocks. If the ring is full the event goes to the local outbox and
-   DFB_QUEUED is returned. If the outbox is also full, DFB_ERR_OUTBOX_FULL: a bridge fault. */
+/* Events. dfb_send never blocks and never drops an event it accepts. If the ring is full the event goes to the local
+   outbox, which grows as needed, and DFB_QUEUED is returned; dfb_flush (every frame) moves it on in order. Only if the
+   outbox has reached DFB_OUTBOX_MAX_SLOTS (the peer stopped reading long ago) or memory runs out is the event refused
+   with DFB_ERR_OUTBOX_FULL: a bridge fault, written to stderr and counted in dfb_stats.refused, and the event's seq is
+   skipped so the receiver counts a gap (dfb_stats.seq_gaps). Callers never resend. */
 DFB_API int dfb_send(dfb_session *session, const dfb_event *event);
 /* Moves outbox events into the ring. Returns how many remain in the outbox. */
 DFB_API int dfb_flush(dfb_session *session);
