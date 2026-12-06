@@ -1445,7 +1445,16 @@ static partial class Program
         string F(double v) => v.ToString("0.0###", CultureInfo.InvariantCulture);
         var vid = new Dictionary<int, int>();
         var vtext = new StringBuilder();
-        int V(int p) { if (!vid.TryGetValue(p, out int id)) { vid[p] = id = vid.Count; vtext.Append($"vertex {{ x = {F(px[p])}; y = {F(py[p])}; }}\n"); } return id; }
+        // Vertices snap to 1/64 unit. The scene's coordinates carry floating-point drift (up to about 0.001 unit, growing
+        // away from the origin: 23231.9991 for 23232), so lines meant to be axis-aligned came out a hair skewed (14,856
+        // on Daggerfall city). The node builder cut those into slivers whose minisegs join two sectors ("Found hack",
+        // 20 pairs there), which the GL render hacks flooded until the stack overflowed. Welded points are at least
+        // 0.1 apart and no point is within 0.05 of another line (tools/dungeon_converter/exact_seams.py), so a move of
+        // at most 0.011 cannot merge points or cross lines.
+        // Exteriors only (xUnderside > 0, ExactExterior.cs), where the seams were measured: dungeon and interior maps are
+        // written as before, so dungeon saves made since batch 29 keep loading.
+        static double Snap(double v) => xUnderside > 0 ? Math.Round(v * 64) / 64 : v;
+        int V(int p) { if (!vid.TryGetValue(p, out int id)) { vid[p] = id = vid.Count; vtext.Append($"vertex {{ x = {F(Snap(px[p]))}; y = {F(Snap(py[p]))}; }}\n"); } return id; }
         var extraV = new List<(double x, double y)>();
         int VX(double x, double y) { int id = vid.Count + extraV.Count; extraV.Add((x, y)); return id; }
         var lineText = new StringBuilder(); var sideText = new StringBuilder(); var sectorText = new StringBuilder();

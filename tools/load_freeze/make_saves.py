@@ -1,6 +1,10 @@
 """Makes fresh paired saves (building, outdoor, dungeon) on the current build, for run_interior_load.py.
 
-usage: make_saves.py [--building <space id>]
+usage: make_saves.py [--building <space id>] [--exit]
+
+--exit (saves_exit.zs): after the building, out again through its exit door; the town autosave made on the way out is
+copied as exit.zds (a fourth committed autosave). Give it a building that does not greet (open homes and shops open a
+message box that pauses Doom inside): in town 7154, --building 8325709 (a temple).
 
 Saves made by an older converter no longer load once the converter changes ("Savegame is from a different level"),
 so the load tests need saves made by the build under test. Town start (-dfsynctest, +map DDT07154), both real games
@@ -24,7 +28,7 @@ sys.path.insert(0, str(HERE.parent / "interior_load"))
 import run_interior_load as il  # noqa: E402  (paths, mods and the review copy)
 
 GROUP = 7154
-TIMEOUT = 150
+TIMEOUT = 210  # --exit adds the walk out of the building (the run ends at LFDONE either way)
 
 
 def lumps(path):
@@ -46,17 +50,18 @@ def doors(building):
 def main():
     args = sys.argv[1:]
     building = int(args[args.index("--building") + 1]) if "--building" in args else None
+    leave = "--exit" in args
     house, dungeon = doors(building)
     print("building", house[1], "dungeon", dungeon[1])
     run = il.REVIEW / "make-saves"
     shutil.rmtree(run, ignore_errors=True)
     (run / "saves").mkdir(parents=True)
-    text = (HERE / "saves.zs").read_text()
+    text = (HERE / ("saves_exit.zs" if leave else "saves.zs")).read_text()
     text = text.replace("@BUILDING@", ", ".join(house[3:8])).replace("@DUNGEON@", ", ".join(dungeon[3:8]))
     harness = run / "harness.pk3"
     with zipfile.ZipFile(harness, "w") as z:
         z.writestr("zscript.txt", text)
-        z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "LFSaves" }\n')
+        z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "%s" }\n' % ("LFSavesExit" if leave else "LFSaves"))
     uz_log, df_log, console = run / "uz.log", run / "df.log", run / "log-console.txt"
     uz = ["-noactivate", "-nosound", "-config", str(run / "uz.ini"), "-savedir", str(run / "saves"), "-dfbridgelog", str(uz_log),
           "-noautoload", "-skill", "3", "-ddtowncache", str(il.REVIEW / "data" / "cache"),
@@ -81,14 +86,14 @@ def main():
         time.sleep(1)
         log = il.read(console)
         committed = len(re.findall(r"save \d+: .*autosave committed", il.read(uz_log)))
-        if "LFDONE" in log or committed >= 3 or any(k in log for k in il.FATAL):
+        if "LFDONE" in log or committed >= (4 if leave else 3) or any(k in log for k in il.FATAL):
             time.sleep(2)
             break
     if proc.poll() is None:  # Only this run's own process tree.
         subprocess.call(["taskkill", "/F", "/T", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         proc.wait()
     log, bridge = il.read(console), il.read(uz_log)
-    print("\n".join(re.findall(r"\bLF(?:STEP|DONE) .*", log)))
+    print("\n".join(re.findall(r"\bLF(?:STEP|DONE|EXIT) .*", log)))
     committed = set(re.findall(r"save (\d+): .*autosave committed", bridge))
     found = [(m.rstrip(","), f) for n, m, f in re.findall(r"save (\d+): Doom frozen at tic \d+, map (\S+), .*file (auto\d+\.zds)", bridge) if n in committed]
     print("committed autosaves:", found)
@@ -101,6 +106,11 @@ def main():
             kinds.append(kind)
             shutil.copy2(run / "saves" / f, out / f"{kind}.zds")
             print(f"{kind}.zds <- {f} ({m})")
+    if leave:  # the fourth autosave: the town again, reached through the building's exit door
+        if len(found) < 4 or not found[3][0].upper().startswith("DDT"):
+            sys.exit("no town autosave after leaving the building")
+        shutil.copy2(run / "saves" / found[3][1], out / "exit.zds")
+        print(f"exit.zds <- {found[3][1]} ({found[3][0]})")
     missing = {"building", "outdoor", "dungeon"} - set(kinds)
     if missing:
         sys.exit(f"missing saves: {sorted(missing)}")
