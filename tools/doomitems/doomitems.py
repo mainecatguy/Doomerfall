@@ -40,7 +40,7 @@ DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.
 DATA = ["ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_mesh.pk3", "privateershold_doors.pk3"]
 GROUP = 7154
 FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
-USE = ["RLPistolPickup", "RLShotgunPickup", "RLBulletProofVestArmorPickup", "RLBlurSphere", "Berserk", "GreenArmor", "RLClip"]
+USE = ["RLPistolPickup", "RLShotgunPickup", "RLBulletProofVestArmorPickup", "RLBlurSphere", "Berserk", "GreenArmor", "!Berserk", "!RLShotgunPickup", "~Medikit", "~DFAmmo_Clip_0"]
 
 
 def read(path):
@@ -134,14 +134,14 @@ def run(name):
         path.unlink(missing_ok=True)
     pictures = runs / f"pictures-{name}"
     shutil.rmtree(pictures, ignore_errors=True)
-    uz = ["-noactivate", "-config", str(runs / f"{name}.ini"), "-savedir", str(saves), "-dfbridgelog", str(uz_log), "-nosound", "-noautoload", "-skill", "3",
+    uz = ["-noactivate", "-config", str(runs / f"{name}.ini"), "-savedir", str(saves), "-dfbridgelog", str(uz_log), "+snd_backend", "null", "-noautoload", "-skill", "3",
           "-ddtowncache", str(REVIEW / "data" / "cache"), "-ddconverter", str(REVIEW / "data" / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
           "+logfile", name, "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+map", f"DDT{GROUP:05d}"]
     if name == "load":
         uz += ["-dfloadtest", f"resume:{autosaves[-1]}"]
     df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfdoomitemstest", str(pictures), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
     timeout = 75
-    command = [sys.executable, QUIET, "--timeout", str(timeout), "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
+    command = [sys.executable, QUIET, "--timeout", str(timeout), "--sound", "--", str(REVIEW / "doomerfall-launcher.exe"), "--nodraw",
                "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
                "--uzdoom-cwd", str(runs), "--log", str(launcher)]
     for mod in [MODS / n for n in DRLA] + [REVIEW / "data" / n for n in DATA] + [REVIEW / "dfitems.pk3", REVIEW / "doomerfall.pk3", harness(name == "load")]:

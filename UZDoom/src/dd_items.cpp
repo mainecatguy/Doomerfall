@@ -512,7 +512,7 @@ void FinishTake(uint32_t request, uint32_t status)
 	else if (pickupClass) sound = GetDefaultByType(pickupClass)->SoundVar(FName("PickupSound"));
 	if (sound == NO_SOUND) sound = S_FindSound("misc/i_pkup");
 	S_Sound(pmo, CHAN_ITEM, CHANF_NOPAUSE | CHANF_MAYBE_LOCAL, sound, 1, ATTN_NORM);
-	DD_DebugPrintf("doomitems: pickup sound %s for %s\n", S_GetSoundName(sound), take.cls.GetChars());
+	DD_DebugPrintf("doomitems: pickup sound %s for %s, started %d\n", S_GetSoundName(sound), take.cls.GetChars(), S_IsActorPlayingSomething(pmo, CHAN_ITEM, sound));
 	if (item) item->Destroy();
 	Printf(PRINT_HIGH, "You take %s.\n", tag.GetChars());
 	DD_DebugPrintf("doomitems: took %s (request %u) into Daggerfall's inventory%s\n", take.cls.GetChars(), request, item ? "" : ", actor already gone");

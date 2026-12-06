@@ -125,7 +125,7 @@ class DIHarness : EventHandler
 		case 3: // Daggerfall's test mode uses the blur sphere from its inventory. Then save.
 			if (timer == 105)
 			{
-				Report(p.FindInventory("RLPistol") != null || p.FindInventory("RLShotgun") != null, "Doom holds the gun it took (the ready gun is the last gun taken)");
+				Report(p.FindInventory("RLShotgun") != null, "Doom holds the RLShotgun it took last (the ready gun)");
 				Console.Printf("DISAVE autosave");
 				LevelLocals.MakeAutoSave();
 			}
@@ -133,48 +133,101 @@ class DIHarness : EventHandler
 			break;
 		case 10: // After the load.
 			if (timer < 70) break;
-			Report(p.FindInventory("RLPistol") != null, "Doom holds the RLPistol after the load");
+			Report(p.FindInventory("RLShotgun") != null, "Doom holds the RLShotgun after the load");
 			Finish();
 			break;
 		}
 	}
 
+	// Entries of USE: "!Name" takes it with the sound system paused when Daggerfall answers (the lost-sound case);
+	// "~Name" is health or ammo, which Doom takes by touch while the player walks onto it.
+	String ClassOf(String entry)
+	{
+		return (entry.Left(1) == "!" || entry.Left(1) == "~") ? entry.Mid(1) : entry;
+	}
+
+	// Doom's pickup sound for the class: its own PickupSound, and the generic weapon sound for a gun Daggerfall holds.
+	Sound ExpectedSound(class<Actor> cls)
+	{
+		String n = cls.GetClassName();
+		if (n == "RLPistolPickup" || n == "RLShotgunPickup") return "misc/w_pkup";
+		return Inventory(GetDefaultByType(cls)).PickupSound;
+	}
+
+	void CheckSound(PlayerPawn p, class<Actor> cls, String entry)
+	{
+		Report(p.IsActorPlayingSound(CHAN_ITEM, ExpectedSound(cls)), String.Format("%s: the pickup sound is playing", entry));
+	}
+
 	void TakeCase(PlayerPawn p)
 	{
 		if (index >= USE.Size()) { phase = 3; timer = 0; return; }
+		String entry = USE[index];
+		bool pauseSound = entry.Left(1) == "!";
+		bool touch = entry.Left(1) == "~";
+		class<Actor> cls = ClassOf(entry);
 		switch (step)
 		{
 		case 0:
 		{
-			class<Actor> cls = USE[index];
-			if (!cls) { Report(false, "missing class " .. USE[index]); index++; return; }
+			if (!cls) { Report(false, "missing class " .. entry); index++; return; }
 			GoHome(p);
-			item = Actor.Spawn(cls, (home.xy + ahead * 48, home.z), NO_REPLACE);
+			if (touch) { p.health = 50; players[0].health = 50; }
+			item = Actor.Spawn(cls, (home.xy + ahead * (touch ? 40 : 48), home.z), NO_REPLACE);
 			timer = 0;
 			step = 1;
 			break;
 		}
 		case 1: // DRLA weapons only become pickups after landing.
-			if (!item) { Report(USE[index] == "RLClip", USE[index] .. " vanished at spawn (health and ammo are taken by touch, with Doom's own sound)"); index++; step = 0; break; }
+			if (!item) { Report(false, entry .. " vanished at spawn"); index++; step = 0; break; }
 			if (item.bSPECIAL && timer > 8) { GoHome(p); timer = 0; step = 2; break; }
-			if (timer > 70) { Report(false, USE[index] .. " never became a pickup"); item.Destroy(); index++; step = 0; }
+			if (timer > 70) { Report(false, entry .. " never became a pickup"); item.Destroy(); index++; step = 0; }
 			break;
 		case 2: // One real Use press. Daggerfall answers, and only then does the item leave the floor.
-			if (timer == 3) PressUse(p);
+			if (touch)
+			{
+				// Doom takes it as the player walks onto it. A Use press must not take it.
+				if (timer == 3) PressUse(p);
+				if (timer == 6) Report(item != null && item.bSPECIAL, entry .. " stays on the floor for a Use press (touch item)");
+				if (timer >= 8) p.vel = (ahead * 12, 0);
+				if (timer >= 8 && (!item || !item.bSPECIAL))
+				{
+					Report(true, entry .. " taken by touch");
+					step = 3;
+				}
+				else if (timer > 60) { Report(false, entry .. " never taken by touch"); if (item) item.Destroy(); index++; step = 0; }
+				break;
+			}
+			
+			if (timer == 3)
+			{
+				PressUse(p);
+				// P_Ticker resumes sound at the start of every tic; the answer is a net event of the next tic, which runs before that.
+				if (pauseSound) S_PauseSound(false, false);
+			}
 			if (timer < 4) break;
 			if (!item || !item.bSPECIAL)
 			{
-				Report(true, String.Format("%s left the floor after Daggerfall answered (%d tics)", USE[index], timer - 3));
+				Report(true, String.Format("%s left the floor after Daggerfall answered (%d tics)", entry, timer - 3));
+				CheckSound(p, cls, entry);
+				if (pauseSound) S_ResumeSound(false);
 				index++;
 				step = 0;
 			}
 			else if (timer > 105)
 			{
-				Report(false, USE[index] .. " still on the floor");
+				Report(false, entry .. " still on the floor");
+				if (pauseSound) S_ResumeSound(false);
 				item.Destroy();
 				index++;
 				step = 0;
 			}
+			break;
+		case 3: // After a touch pickup: the sound Doom's own pickup started.
+			CheckSound(p, cls, entry);
+			p.vel = (0, 0, 0);
+			index++;
+			step = 0;
 			break;
 		}
 	}
