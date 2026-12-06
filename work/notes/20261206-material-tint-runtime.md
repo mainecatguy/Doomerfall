@@ -218,6 +218,36 @@ workable. So the designs differ only in **where the tinted pixels come from**.
   - A small worker pool (2 to 4 threads) converts them in the background, so switching never waits.
   - If a switch beats the prefetch, the weapon sprite stays hidden until its set is ready. That is a few tics at
     worst, and it is never untinted.
+- **Chosen mechanism (engineering call, owner asked for one, 2026-12-06): conversion is a texture load.**
+  - UZDoom already loads textures lazily and synchronously.
+    - `VkHardwareTexture::GetImage` calls `CreateTexBuffer`, which ends in `GetBgraBitmap`, on first draw, on the
+      render path. The GL path does the same.
+    - `hw_precache.cpp` does it at map load for actors present.
+    - A PNG in a PK3 is decoded at exactly that point today.
+  - Each tinted sprite is registered at once as a `DDTintTexture`, an `FTexture` with the source's cropped size and
+    offsets. Its `GetBgraBitmap` returns the converted pixels, and if its (gun, material) set is not done yet:
+    - it waits for the set;
+    - if no worker has started the set, the calling thread converts it itself, so the wait is never longer than the
+      work.
+  - So equipping, the raise, Daggerfall's inventory icon (`SendArt` reads the bitmap), and map-load precache all wait
+    in the place a slow disk read would. No special equip logic is needed.
+  - A gun picked up and never equipped never waits at all.
+  - **Floor items never wait. They are hidden instead.** A gun pickup is not drawn, labelled or usable until:
+    1. its material is known (bridge reply);
+    2. its floor sprite is converted.
+
+    Its first-person set keeps converting on the workers. This keeps big monster packs dying in combat free of
+    hitches.
+  - **The worker pool is small: 2 or 3 threads**, at low priority, so Doom's main thread and the Daggerfall Unity
+    process keep their cores. The 8-thread numbers above are a best case:
+    - an idle machine;
+    - 8 free cores;
+    - a 96 MB L3 (9800X3D) that holds every worker's buffers. The current scratch is about 320 B per pixel in doubles,
+      or about 8 MB for a 24 k pixel frame.
+    - On a common CPU with 16 to 32 MB of L3, 8 workers would spill to RAM.
+
+    The 4-thread pooled Storm Uzi was 57 ms on this machine. Phase 2 must measure under a real paired run and shrink
+    the per-pixel scratch.
 - **Owner rules (2026-12-06):**
   - **A drop starts the conversion.**
     - When a gun appears on the floor, a worker thread starts converting it at once.
