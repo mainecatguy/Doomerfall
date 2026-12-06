@@ -105,7 +105,7 @@ namespace DDTownCache
 		fs::path FileFor(int group)
 		{
 			char name[32];
-			snprintf(name, sizeof(name), "T%05d%s%s.ddt", group, Winter(group) ? "W" : "", group < 1000000 && ExactExteriors() ? "X" : "");	// Daggerfall's winter textures and exact-shape exteriors: their own files
+			snprintf(name, sizeof(name), "T%05d%s%s.ddt", group, Winter(group) ? "W" : "", ExactExteriors() ? "X" : "");	// Daggerfall's winter textures and exact-shape maps: their own files
 			return cacheDir / name;
 		}
 
@@ -132,7 +132,7 @@ namespace DDTownCache
 			}
 			auto entry = std::make_shared<Entry>();
 			const std::wstring stem = path.stem().wstring();
-			entry->winter = stem.find(L'W') != std::wstring::npos;	// T<id>W.ddt or T<id>WX.ddt (exact-shape exteriors)
+			entry->winter = stem.find(L'W') != std::wstring::npos;	// T<id>W.ddt or T<id>WX.ddt (exact-shape maps)
 			std::vector<uint8_t> packed;
 			for (auto &h : heads)
 			{
@@ -350,8 +350,8 @@ namespace DDTownCache
 		static int on = -1;	// read once
 		if (on < 0)
 		{
-			const char *v = getenv("DD_EXACT_SHAPE");
-			on = v && strcmp(v, "1") == 0 ? 1 : 0;
+			const char *v = getenv("DD_GRID_SHAPE");	// [Doomerfall] exact shape is the default; play-grid.bat asks for the grid
+			on = v && strcmp(v, "1") == 0 ? 0 : 1;
 		}
 		return on == 1;
 	}

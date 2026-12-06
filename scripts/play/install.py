@@ -48,7 +48,7 @@ TRY = [
     " 9. Climb the steep stairs in Privateer's Hold: one continuous climb.",
     "10. Outdoors, trees, rocks and plants stand where Daggerfall puts them, the same every visit (the forest past a town map's edge is still missing from a look back).",
     "11. Z rests, J is the journal, K is fast travel, I is the inventory, Q inspects.",
-    "12. Dungeon walls now follow Daggerfall's models (exact shape). play-grid.bat is the old grid shape, as a fallback. A save made inside a grid-shape dungeon does not load in play.bat.",
+    "12. Walls everywhere now follow Daggerfall's models (exact shape): dungeons, towns, wilderness and building interiors. play-grid.bat is the old grid shape, as a fallback. A save made in play-grid.bat does not load in play.bat.",
 ]
 
 
@@ -150,12 +150,15 @@ def make_data(build_dir, target):
     run([exe, "--world", "--out", world, *arena2])
     run([sys.executable, REPO / "tools" / "overworld" / "gen_overworld.py", "--out", stage / "overworld.pk3", "--world-dir", world,
          "--ground-from", stage / "ddruntime.pk3", *OVERWORLD_START])
-    cache = stage / "cache"
+    # Exact-shape towns are the default (play.bat, play-dev.bat: T<id>X.ddt, dd_towncache.cpp); play-grid.bat has its own
+    # cache of grid towns, so neither shape reuses the other's maps.
+    cache, cache_grid = stage / "cache", stage / "cache-grid"
     cache.mkdir()
+    cache_grid.mkdir()
     for group in TOWN_GROUPS:
         print("data: town", group)
-        run([exe, "--group", group, "--ddt", cache / f"T{group:05d}.ddt", "--out", scratch / f"town{group}", *arena2])
-    shutil.copytree(cache, stage / "cache-grid")  # play-grid.bat: its own cache, so exact dungeons are never reused
+        run([exe, "--group", group, "--ddt", cache / f"T{group:05d}X.ddt", "--out", scratch / f"town{group}", *arena2])
+        run([exe, "--group", group, "--grid-shape", "--ddt", cache_grid / f"T{group:05d}.ddt", "--out", scratch / f"town{group}-grid", *arena2])
     print("data: item sprites")
     templates = REPO / "daggerfall-unity-master" / "Assets" / "StreamingAssets" / "ItemTemplates.txt"
     if not templates.exists():

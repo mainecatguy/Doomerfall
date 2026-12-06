@@ -27,8 +27,9 @@ namespace DDTownCache
 	using EntryPtr = std::shared_ptr<const Entry>;
 
 	bool Init();
-	// DD_EXACT_SHAPE=1: the converter writes exact-shape exterior maps (tools/dungeon_converter/ExactExterior.cs). They
-	// get their own cache files (T<id>X.ddt), so switching it on or off never reuses the other shape's maps.
+	// True unless DD_GRID_SHAPE=1 (play-grid.bat): the converter writes exact-shape maps (tools/dungeon_converter/
+	// ExactShape.cs, ExactExterior.cs) for every group. They get their own cache files (T<id>X.ddt), so a cache filled
+	// by the other shape, or by a build from before exact was the default, is never reused.
 	bool ExactExteriors();
 	State Status(int group);
 	bool Converting();

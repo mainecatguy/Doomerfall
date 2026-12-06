@@ -501,7 +501,7 @@ void HWDrawInfo::CreateScene(bool drawpsprites)
 	// These cannot be multithreaded when the time comes because all these depend
 	// on the global 'validcount' variable.
 
-	// [Doomerfall] With exact-shape exteriors on (DD_EXACT_SHAPE=1), mesh view skips the hacks: they would only patch
+	// [Doomerfall] With exact-shape maps (the default; not with DD_GRID_SHAPE=1), mesh view skips the hacks: they would only patch
 	// collider walls and flats that are never drawn, and on a large exact exterior their recursive subsector flood
 	// (CollectSubsectorsCeiling) overflowed the stack. Off, every map renders as before.
 	if (!(DFMesh_HideCollider(Level) && DDTownCache::ExactExteriors()))
