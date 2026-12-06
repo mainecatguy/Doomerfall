@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "dd_guards.h"
+#include "dd_lookreg.h"
 #include "../../bridge/doomerfall_bridge.h"
 #include "actor.h"
 #include "actorinlines.h"
@@ -165,9 +166,9 @@ AActor *Pick(player_t *player, bool &bestNpc, double &bestDistance, bool &wall, 
 	AActor *best = nullptr;
 	bestDistance = wall ? trace.Distance : InfoReach;
 	bestNpc = false;
-	TThinkerIterator<AActor> it(pmo->Level);
-	while (AActor *mo = it.Next())
+	for (AActor *mo : DD_LookCandidates(pmo->Level))
 	{
+		if (!mo) continue;
 		bool centered;
 		const bool npc = IsNpc(mo, centered) || IsTownsperson(mo);
 		if (!npc && (!(mo->flags3 & MF3_ISMONSTER) || mo->health <= 0 || mo == pmo)) continue;
