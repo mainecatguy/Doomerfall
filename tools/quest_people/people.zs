@@ -85,6 +85,19 @@ class QPRoute : StaticEventHandler
 			if (timer % (35 * 5) == 0) KillNear(p);
 			if (timer > 35 * 200) { Console.Printf("QPFAIL no fast travel from %s", level.MapName); done = true; }
 			break;
+		case 6:	// count the quest people Doom drew here (DFNpc with args[2] 1, dd_npcs.cpp), by id
+			if (timer == 1)
+			{
+				let it = ThinkerIterator.Create("DFNpc");
+				Actor mo;
+				int count;
+				String ids;
+				while (mo = Actor(it.Next()))
+					if (mo.args[2] == 1) { count++; ids = ids .. String.Format(" %08x%08x", mo.args[1], mo.args[0]); }
+				Console.Printf("QPCOUNT %d quest people on %s:%s", count, level.MapName, ids);
+				Next("counted");
+			}
+			break;
 		default:
 			Console.Printf("QPDONE route"); done = true;
 			break;

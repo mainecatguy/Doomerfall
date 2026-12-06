@@ -195,6 +195,8 @@ def route(name):
             ops += [3, 0]
         elif step.startswith("W:"):
             ops += [2, int(step[2:])]
+        elif step == "C":  # count the quest people Doom drew here
+            ops += [6, 0]
         elif step == "T":
             ops += [4, 0]
         else:
