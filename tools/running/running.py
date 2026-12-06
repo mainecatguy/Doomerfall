@@ -35,7 +35,7 @@ DUNGEON = ("ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateersho
 FATAL = ("DIED WITH FATAL", "errors while parsing", "error while compiling harness", "errors, 0 warnings while compiling",
          "VM execution aborted", "Execution could not continue", "Unable to open map")
 PLUGIN = Path("DaggerfallUnity_Data") / "Plugins" / "x86_64" / "doomerfall_bridge.dll"
-TICS_PER_USE = 112 / 15   # Daggerfall: one use per 4 classic updates of 0.08 s = 0.32 s; x1.5 -> 0.2133 s = 7.467 tics
+TICS_PER_USE = 112 / 5   # Daggerfall: one use per 4 classic updates of 0.08 s = 0.32 s; x0.5 -> 0.64 s = 22.4 tics
 # What the runner holds at the start of each phase (QA console commands).
 PRESS = {"walk": ["+forward", "+left"], "run": ["+speed"], "runstand": ["-forward", "-left"], "wall": ["+forward"],
          "pause": ["+left"], "done": ["-forward", "-left", "-speed"]}

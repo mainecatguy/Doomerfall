@@ -72,7 +72,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Prime(player);
                 Write(string.Format("start Running: skill {0}, uses {1} of {2} needed, Daggerfall {3:F4} s per use, Doom {4:F4} s per use",
                     value, uses, DoomerfallSkillBasicsTest.UsesToAdvance(player, Running), DoomerfallRunning.DaggerfallSecondsPerUse,
-                    DoomerfallRunning.DaggerfallSecondsPerUse / 1.5));
+                    DoomerfallRunning.DaggerfallSecondsPerUse / 0.5));
             }
             Watch(player);
             CloseLevelUpSheet();
