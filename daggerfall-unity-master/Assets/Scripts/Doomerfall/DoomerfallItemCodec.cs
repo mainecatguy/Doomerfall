@@ -1,10 +1,12 @@
 // Doomerfall: a compact, exact text form of a list of Daggerfall items (ItemData_v1[]) for the death and pile ledgers.
 //
 // Daggerfall's own item JSON writes every field of every item, about 800 bytes each, mostly zeros and nulls. This
-// form writes, per item, one bit mask of the fields that differ from a new ItemData_v1, then only those values as
-// variable-length integers (zigzag for signed ones), raw float bits, and length-prefixed UTF-8 strings. The rare
-// nested fields (custom enchantments, a quest item's symbol, repair data) are kept as Daggerfall's own JSON for that
-// field. The bytes are base64 text, so the ledgers stay JSON.
+// form writes, per item, one bit mask of the fields that differ from a baseline item (a new ItemData_v1, but with no
+// trapped soul and a stack of 1, as nearly every item has), then only those values: variable-length integers (zigzag
+// for signed ones); the uid as the difference from the list's previous uid; the weight as quarter kilograms when that
+// is exact, else its raw float bits; strings as UTF-8, each one written once per list and then referred to by number.
+// The rare nested fields (custom enchantments, a quest item's symbol, repair data) are kept as Daggerfall's own JSON
+// for that field. The bytes are base64 text, so the ledgers stay JSON.
 //
 // The text is "b" + base64. "" is an empty list. A null list stays null (the field is left out by the caller). If
 // ItemData_v1 ever gains or loses a field, the field list below no longer covers it, so the codec writes "j" +
@@ -26,8 +28,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     {
         const byte Version = 1;
         const int FieldCount = 34;   // public fields of ItemData_v1 that the masks below cover
-        static readonly ItemData_v1 Defaults = new ItemData_v1();
+        static readonly ItemData_v1 Defaults = Baseline();
         static readonly bool Covered = typeof(ItemData_v1).GetFields(BindingFlags.Public | BindingFlags.Instance).Length == FieldCount;
+
+        static ItemData_v1 Baseline()
+        {
+            return new ItemData_v1 { trappedSoulType = MobileTypes.None, stackCount = 1 };
+        }
 
         /// <summary>"compact", or a warning for the ledgers' log lines when ItemData_v1 changed shape and full JSON is written.</summary>
         internal static string Form { get { return Covered ? "compact" : "FULL JSON (ItemData_v1 changed shape; update DoomerfallItemCodec)"; } }
@@ -43,7 +50,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return "j" + SaveLoadManager.Serialize(typeof(ItemData_v1[]), items, false);
             using (MemoryStream stream = new MemoryStream())
             {
-                Writer w = new Writer(stream);
+                Writer w = new Writer(stream);   // one per list: the string table and previous uid are the list's
                 stream.WriteByte(Version);
                 w.U((ulong)items.Length);
                 foreach (ItemData_v1 item in items)
@@ -118,11 +125,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             w.U(mask);
             bit = 0;
             Func<bool> next = () => (mask & (1UL << bit++)) != 0;
-            if (next()) w.U(d.uid);
+            if (next()) w.Uid(d.uid);
             if (next()) w.Str(d.shortName);
             if (next()) w.I(d.nativeMaterialValue);
             if (next()) w.I((int)d.dyeColor);
-            if (next()) w.Fixed(FloatBits(d.weightInKg));
+            if (next()) w.Weight(d.weightInKg);
             if (next()) w.I(d.drawOrder);
             if (next()) w.I(d.value1);
             if (next()) w.I(d.value2);
@@ -161,17 +168,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         static ItemData_v1 Read(Reader r)
         {
-            ItemData_v1 d = new ItemData_v1();
+            ItemData_v1 d = Baseline();
             ulong mask = r.U();
             if (mask >> FieldCount != 0)
                 throw new FormatException("itemcodec: unknown item fields in mask " + mask.ToString("x"));
             int bit = 0;
             Func<bool> next = () => (mask & (1UL << bit++)) != 0;
-            if (next()) d.uid = r.U();
+            if (next()) d.uid = r.Uid();
             if (next()) d.shortName = r.Str();
             if (next()) d.nativeMaterialValue = r.I();
             if (next()) d.dyeColor = (DyeColors)r.I();
-            if (next()) d.weightInKg = BitConverter.ToSingle(BitConverter.GetBytes(r.Fixed()), 0);
+            if (next()) d.weightInKg = r.Weight();
             if (next()) d.drawOrder = r.I();
             if (next()) d.value1 = r.I();
             if (next()) d.value2 = r.I();
@@ -214,10 +221,32 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return BitConverter.ToUInt32(BitConverter.GetBytes(f), 0);
         }
 
-        struct Writer
+        sealed class Writer
         {
             readonly MemoryStream s;
+            readonly List<string> strings = new List<string>();
+            ulong lastUid;
             internal Writer(MemoryStream stream) { s = stream; }
+
+            internal void Uid(ulong v)
+            {
+                long delta = unchecked((long)(v - lastUid));
+                U((ulong)((delta << 1) ^ (delta >> 63)));
+                lastUid = v;
+            }
+
+            // Quarter kilograms below 2^22 kg convert to float and back exactly on any runtime; anything else is raw.
+            internal void Weight(float v)
+            {
+                float q = v * 4f;
+                if (q >= 0 && q < 16777216f && q == (float)Math.Floor(q) && FloatBits((uint)q / 4f) == FloatBits(v))
+                    U((ulong)(uint)q << 1);
+                else
+                {
+                    U(1);
+                    Fixed(FloatBits(v));
+                }
+            }
 
             internal void U(ulong v)
             {
@@ -237,10 +266,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     s.WriteByte((byte)(v >> (8 * i)));
             }
 
+            // Odd: the number of a string already written in this list. Even: twice the byte length, then the bytes.
             internal void Str(string v)
             {
+                int known = strings.IndexOf(v);
+                if (known >= 0)
+                {
+                    U(((ulong)known << 1) | 1);
+                    return;
+                }
+                strings.Add(v);
                 byte[] b = Encoding.UTF8.GetBytes(v);
-                U((ulong)b.Length);
+                U((ulong)b.Length << 1);
                 s.Write(b, 0, b.Length);
             }
         }
@@ -248,8 +285,31 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         sealed class Reader
         {
             readonly byte[] b;
+            readonly List<string> strings = new List<string>();
+            ulong lastUid;
             internal int At;
             internal Reader(byte[] bytes) { b = bytes; }
+
+            internal ulong Uid()
+            {
+                ulong z = U();
+                long delta = (long)(z >> 1) ^ -(long)(z & 1);
+                return lastUid = unchecked(lastUid + (ulong)delta);
+            }
+
+            internal float Weight()
+            {
+                ulong v = U();
+                if ((v & 1) == 0)
+                {
+                    if (v >> 1 >= 16777216)
+                        throw new FormatException("itemcodec: weight out of range");
+                    return (uint)(v >> 1) / 4f;
+                }
+                if (v != 1)
+                    throw new FormatException("itemcodec: bad weight mark");
+                return BitConverter.ToSingle(BitConverter.GetBytes(Fixed()), 0);
+            }
 
             internal byte Byte()
             {
@@ -287,11 +347,19 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
             internal string Str()
             {
-                int n = checked((int)U());
+                ulong mark = U();
+                if ((mark & 1) != 0)
+                {
+                    if (mark >> 1 >= (ulong)strings.Count)
+                        throw new FormatException("itemcodec: unknown string number");
+                    return strings[(int)(mark >> 1)];
+                }
+                int n = checked((int)(mark >> 1));
                 if (n > b.Length - At)
                     throw new FormatException("itemcodec: string runs past the end");
                 string v = Encoding.UTF8.GetString(b, At, n);
                 At += n;
+                strings.Add(v);
                 return v;
             }
         }
