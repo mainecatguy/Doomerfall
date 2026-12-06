@@ -1451,7 +1451,9 @@ static partial class Program
         // 20 pairs there), which the GL render hacks flooded until the stack overflowed. Welded points are at least
         // 0.1 apart and no point is within 0.05 of another line (tools/dungeon_converter/exact_seams.py), so a move of
         // at most 0.011 cannot merge points or cross lines.
-        static double Snap(double v) => Math.Round(v * 64) / 64;
+        // Exteriors only (xUnderside > 0, ExactExterior.cs), where the seams were measured: dungeon and interior maps are
+        // written as before, so dungeon saves made since batch 29 keep loading.
+        static double Snap(double v) => xUnderside > 0 ? Math.Round(v * 64) / 64 : v;
         int V(int p) { if (!vid.TryGetValue(p, out int id)) { vid[p] = id = vid.Count; vtext.Append($"vertex {{ x = {F(Snap(px[p]))}; y = {F(Snap(py[p]))}; }}\n"); } return id; }
         var extraV = new List<(double x, double y)>();
         int VX(double x, double y) { int id = vid.Count + extraV.Count; extraV.Add((x, y)); return id; }
