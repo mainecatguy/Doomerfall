@@ -43,7 +43,7 @@ Walpurgis) played the same.
 | Walpurgis `Inventory.RestrictedTo` | Removed, so `DoomerfallPlayer` can hold its weapons. |
 | Menus, title | Main, class, episode, skill and options menus, the default menu style and Walpurgis's TITLEMAP are removed. |
 | Encounter armies | Schism and Walpurgis monsters stay out (owner, 2026-12-03): each patched copy carries `doomerfall_noencounter.txt`, which `EncounterPool.zs` reads. It also lists the engine's Heretic, Hexen, Strife and Chex classes, whose sprites the mods supply. |
-| ACS | No clashes: Schism's numbered scripts and both mods' named scripts do not overlap each other or DRLA's (checked on the compiled libraries). Every automatic script in Schism's libraries (OPEN, ENTER, RESPAWN, DEATH, ...: 41; backpack, reload settings, vehicle input, freeze-grenade givers) is made a closed script, so nothing runs unless a weapon or key calls it. Script numbers, names and code are unchanged. |
+| ACS | No clashes: Schism's numbered scripts and both mods' named scripts do not overlap each other or DRLA's (checked on the compiled libraries). Every automatic script in Schism's libraries (OPEN, ENTER, RESPAWN, DEATH, ...: 41; backpack, reload settings, vehicle input, freeze-grenade givers) is made a closed script, so nothing runs unless a weapon or key calls it. Script numbers, names and code are unchanged. Schism ships `Acs/LFSHITEM` (the Lifeshield Sphere's two scripts) as uncompiled source, which UZDoom rejects with "acs/lfshitem: invalid ACS module" on every map and which left the sphere unusable; the patcher puts the same scripts in its place, compiled (`scripts/modcompat/lfshitem_acs.py`). |
 
 ## Known gaps
 

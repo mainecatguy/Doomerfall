@@ -24,6 +24,8 @@ each change is for. In short, both mods lose what would change a DRLA game, and 
     DRLA have are left out, and SNDINFO lines for their sound names; Walpurgis also loses lumps Schism has. TERRAIN and
     ANIMDEFS are dropped. A final check fails the run if anything still overrides a stock or DRLA lump, sprite or sound.
   - Schism's compiled ACS keeps every script, but its automatic ones (OPEN, ENTER, ...) are made closed scripts.
+  - Schism ships Acs/LFSHITEM (the Lifeshield Sphere's scripts) as uncompiled source, which UZDoom rejects as an
+    invalid ACS module on every map; it is replaced by the same scripts compiled (lfshitem_acs.py).
   - doomerfall_noencounter.txt lists the mod's classes, which Doomerfall's encounter pool leaves out.
 """
 import argparse
@@ -33,6 +35,8 @@ import re
 import struct
 import sys
 import zipfile
+
+import lfshitem_acs
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 SCHISM, SCHISM_PATCH, WALP = "Schism_097D.pk3", "Schism_097D_Patch.0.1_Public.pk3", "+Walpurgis-JT-1.0-A.pk3"
@@ -304,6 +308,8 @@ def patch_group(group, classes, out_names, *, walp, renames_cls, renames_spr, st
                 media = not low.startswith(BY_PATH) and not is_text(name, data)
                 if media and short(name) in stock_lumps or low.startswith(("fonts/", "hires/")) and short(name) in stock_lumps:
                     stats["stock_lumps"] += 1; continue  # a stock Doom or DRLA graphic, flat, sound or font: theirs wins
+                if low == "acs/lfshitem" and lfshitem_acs.matches(data):
+                    data = lfshitem_acs.build(); stats["acs_compiled"] += 1  # Schism ships it uncompiled
                 if low.startswith("acs/") and not is_text(name, data):
                     data, k = silence_acs(data); stats["acs_auto_off"] += k
                 if not is_text(name, data):
@@ -397,7 +403,7 @@ def main():
             ("Schism", schism, schism_cls, [a.out / "schism-dfc.pk3", a.out / "schism-patch-dfc.pk3"][:len(schism_files)], False, set(), schism_new, stock_lumps),
             ("Walpurgis", walp, walp_cls, [a.out / "walpurgis-dfc.pk3"], True, set(shared), walp_new, stock_lumps | schism_media)):
         stats = {"dropped": [], "sprites": 0, "replaces": 0, "ednums": 0, "restricted": 0, "class_refs": 0, "files": 0,
-                 "stock_lumps": 0, "acs_auto_off": 0, "sounds": 0}
+                 "stock_lumps": 0, "acs_auto_off": 0, "acs_compiled": 0, "sounds": 0}
         patch_group(group, cls, outs, walp=is_walp, renames_cls=rcls, renames_spr=rspr, stats=stats, stock_lumps=lumps, stock_sounds=stock_sounds)
         print(" ", label, stats)
     bad = verify([a.out / n for n in ("walpurgis-dfc.pk3", "schism-dfc.pk3", "schism-patch-dfc.pk3")], stock_spr, stock_lumps, stock_sounds)
