@@ -466,8 +466,26 @@ school skills.
 - **Casting:** pick a spell in the spellbook. A spell cast on yourself is cast at once, as in Daggerfall. Press
   **X** (Cast Spell, in Options, Customize Controls, Doomerfall Controls) to cast your last spell again. Each cast
   spends magicka and counts as a use of the spell's school, as in Daggerfall, and plays a flash and a sound.
-- **Only spells cast on yourself work for now.** Touch, target and area spells are refused with a message and cost
-  nothing.
+- **Only spells cast on yourself, and the spells on enemies below, work for now.** Other touch, target and area spells
+  are refused with a message and cost nothing.
+- **Spells on enemies: Paralyze, Ranged Attack Suppression (Silence), Pacify and Charm.** Each one hits the **nearest
+  monsters within a radius for some seconds**. There is no chance to fail and no saving throw. A spell cast on
+  yourself or by touch centers on you. A target (range) spell flies ahead and centers where it lands.
+  - In the spellmaker, the three rows are **Seconds**, **Enemies** (how many monsters) and **Radius** (in metres).
+    Each is "base + plus per N levels", like Daggerfall's numbers. The most you can set is 100 enemies, a 20 m radius,
+    and 60 seconds for Paralyze or 120 seconds for the others.
+  - **Cost:** spells on enemies cost fractions of a point of magicka (such as 0.15), so your magicka can hold
+    fractions. More enemies and more seconds cost more, but the price grows more slowly past 10 of each. Your skill in
+    the spell's school (up to 100) cuts the cost by up to half. Daggerfall's 5-point minimum does not apply.
+  - Pack leaders and bosses get half the seconds. Titans and Daggerfall's quest monsters are immune, and they do not
+    use up one of your enemies.
+  - **Paralyze:** the monster cannot move or attack. Hitting it does not end the spell.
+  - **Silence:** the monster cannot use ranged attacks.
+  - **Pacify:** the monster stands idle. It wakes only when you hit it, and the others stay calm.
+  - **Charm:** the monster fights its own pack and never you. It ends when you hurt it.
+  - Spells you already had (from an older save) and the guild's spells get standard settings for their effect,
+    because Daggerfall's old Chance and Duration numbers do not translate.
+- **Detect Enemy, Treasure and Magic** put marks on your automap for things within 40 m of you while the spell lasts.
 - **Mark and Recall (Teleport)** work as in Daggerfall. Casting a Teleport spell asks **Set Anchor** or **Teleport**.
   Set Anchor marks where you stand: in a town, the wilderness, a building or a dungeon. You have one anchor, and a new
   one replaces it. Teleport takes you back to the anchor from anywhere, and the anchor is used up, as in Daggerfall.

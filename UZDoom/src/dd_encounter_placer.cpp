@@ -622,6 +622,7 @@ bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::v
 	pl.fDrop = pl.Find("Drop");
 	pl.fMove = pl.Find("Move");
 	VMFunction *fFaction = pl.Find("Faction");	// card 6: Civil War side and stance
+	VMFunction *fRank = pl.Find("SpellRank");	// magic 6: titans and quest foes are immune to spells on enemies
 	if (!pl.fMooks || !pl.fMakeLeader || !pl.fCheapest || !pl.fPromote || !pl.fDrop || !pl.fMove) return false;
 
 	// One invisible probe body, never linked into the blockmap, so nothing else can touch it.
@@ -731,6 +732,7 @@ bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::v
 	{
 		State &s = pl.st[i];
 		cells += s.search.order.size();
+		if (fRank && !s.mooks.empty()) DD_SpellRankSet(s.mooks[0].id, pl.CallInt(fRank, int(i), 0));	// magic 6, even when member 0 found no spot
 		for (size_t m = 0; m < s.mooks.size(); m++)
 		{
 			if (int(m) >= s.placed || s.spot[m] < 0) { unplaced++; continue; }

@@ -895,6 +895,14 @@ DEFINE_ACTION_FUNCTION(AActor, DD_SheetValue)
 	ACTION_RETURN_INT(DD_BridgeSheetValue(index));
 }
 
+int DD_SpellRank(AActor *mo); // [Doomerfall] dd_spellrank.cpp
+
+DEFINE_ACTION_FUNCTION(AActor, DD_SpellRank)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	ACTION_RETURN_INT(DD_SpellRank(self));
+}
+
 int DD_BridgePlayerFlags(); // [Doomerfall] dd_bridge.cpp
 
 DEFINE_ACTION_FUNCTION(AActor, DD_PlayerFlags)

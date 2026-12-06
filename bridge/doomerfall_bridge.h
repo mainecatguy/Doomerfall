@@ -451,7 +451,7 @@ typedef struct dfb_hotkey_entry
 
 #define DFB_SHEET_SLOT   0u
 #define DFB_SHEET_FORMAT_VERSION 14 /* 14: magic fields 203-209; 3: skill slots 4-6 are the gun skills, 7-12 unused; 4: slot 7 is Pistols; 5: slot 8 is Rifles; 6: slots 9-10 are Energy Weapons and Melee; 7: Automatics perk rules; 8: Explosives perk rules; 9: Shotguns perk rules; 10: Energy Weapons perk rules; 11: Energy Weapons burn rules; 12: Pistols perk rules; 13: Automatics bands, free shot, suppression */
-#define DFB_SHEET_INTS   210
+#define DFB_SHEET_INTS   224
 #define DFB_SHEET_FORMAT 0    /* DFB_SHEET_FORMAT_VERSION */
 #define DFB_SHEET_EPOCH  1
 #define DFB_SHEET_VALID  2    /* 1 when this describes the current, fully loaded character */
@@ -570,6 +570,15 @@ typedef struct dfb_hotkey_entry
 #define DFB_SHEET_JUMP_BONUS_BP        207  /* while Jumping is active: added jump force, in 1/10000ths (6000: +60%) */
 #define DFB_SHEET_SHIELD_LEFT          208  /* Shield's absorb pool left, in HP; 0 for no shield */
 #define DFB_SHEET_SHIELD_MAX           209  /* the pool it started with */
+/* Spells on enemies (goal magic 6): Daggerfall spends the magicka and fills one cast here; Doom picks the monsters. */
+#define DFB_SHEET_CROWD_CASTS          210  /* crowd-control casts released since Daggerfall started; Doom applies the one below when it rises */
+#define DFB_SHEET_CROWD_AT_RANGE       211  /* 1: the cast flies from the player and centers where it hits; 0: it centers on the caster */
+#define DFB_SHEET_CROWD_EFFECTS        212  /* DFB_CROWD_COUNT groups of 3 in DFB_CROWD_* order: enemies, seconds, radius in metres; enemies 0 when that effect is not in the cast */
+#define DFB_CROWD_PARALYZE   0
+#define DFB_CROWD_SILENCE    1  /* Ranged Attack Suppression */
+#define DFB_CROWD_PACIFY     2
+#define DFB_CROWD_CHARM      3  /* Turncoat */
+#define DFB_CROWD_COUNT      4
 #define DFB_MAGIC_F_LEVITATE        0x1
 #define DFB_MAGIC_F_SLOWFALL        0x2
 #define DFB_MAGIC_F_CONCEAL_NORMAL  0x4    /* invisibility, chameleon or shadow, Normal: monsters aim badly */
@@ -580,6 +589,9 @@ typedef struct dfb_hotkey_entry
 #define DFB_MAGIC_F_WATER_BREATHING 0x80
 #define DFB_MAGIC_F_WATER_WALKING   0x100
 #define DFB_MAGIC_F_INVISIBLE       0x200  /* the concealment is invisibility (not chameleon or shadow) */
+#define DFB_MAGIC_F_DETECT_ENEMY    0x400  /* Detect Enemy: the automap marks monsters within 40 m */
+#define DFB_MAGIC_F_DETECT_TREASURE 0x800  /* Detect Treasure: the automap marks items within 40 m */
+#define DFB_MAGIC_F_DETECT_MAGIC    0x1000 /* Detect Magic: the automap marks magic items within 40 m */
 
 /* Daggerfall screens Doom can ask for. Add new menus here. */
 #define DFB_UI_NONE        0u

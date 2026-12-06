@@ -685,6 +685,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             DaggerfallWorkshop.Game.MagicAndEffects.EffectBundleSettings spell;
             string reason;
+            if (instance && GameManager.Instance.PlayerEntity.GetSpell(index, out spell) && DoomerfallMagic.TakesSpellChoice(spell))
+                return true;
             if (!instance || !GameManager.Instance.PlayerEntity.GetSpell(index, out spell) || DoomerfallMagic.CanCast(spell, out reason))
                 return false;
             DaggerfallUI.MessageBox(reason);

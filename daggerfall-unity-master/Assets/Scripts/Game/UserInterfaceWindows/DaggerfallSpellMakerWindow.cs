@@ -357,7 +357,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             maxSpellPointsLabel.Text = GameManager.Instance.PlayerEntity.MaxMagicka.ToString();
             moneyLabel.Text = GameManager.Instance.PlayerEntity.GoldPieces.ToString();
             goldCostLabel.Text = totalGoldCost.ToString();
-            spellPointCostLabel.Text = totalSpellPointCost.ToString();
+            spellPointCostLabel.Text = Doomerfall.DoomerfallCrowdSpells.CostText(effectEntries, selectedTarget, totalSpellPointCost); // Doomerfall: fractional crowd costs
         }
 
         #endregion
@@ -788,6 +788,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             spell.IconIndex = selectedIcon.index;
             spell.Icon = selectedIcon;
             spell.Effects = effects.ToArray();
+            Doomerfall.DoomerfallCrowdSpells.Mark(ref spell); // Doomerfall: new crowd spells keep their numbers on load
 
             // Add to player entity spellbook
             GameManager.Instance.PlayerEntity.AddSpell(spell);
