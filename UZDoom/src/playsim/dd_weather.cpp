@@ -344,6 +344,14 @@ void PlayUiSound(int clip)
 	if (id != INVALID_SOUND) S_Sound(CHAN_AUTO, CHANF_UI | CHANF_NOPAUSE, id, 1.f, ATTN_NONE);
 }
 
+// A Doom sound by name ("uisndn <name>"), as a UI sound like PlayUiSound: the skill point sound is Doom's own powerup pickup.
+void PlayUiSoundNamed(const char *name)
+{
+	const FSoundID id = S_FindSound(name);
+	DD_BridgeLog(FStringf("ui sound %s from Daggerfall%s", name, id == INVALID_SOUND ? ": no such sound" : "").GetChars());
+	if (id != INVALID_SOUND) S_Sound(CHAN_AUTO, CHANF_UI | CHANF_NOPAUSE, id, 1.f, ATTN_NONE);
+}
+
 // The rain or cricket loop follows Daggerfall's state, checked against what the channel really plays: a loop a
 // savegame restored onto the player once played on forever when the remembered clip already matched (none indoors).
 // CHANF_TRANSIENT keeps the loop out of savegames; this tick restarts it from Daggerfall's state after a load.
@@ -412,6 +420,8 @@ bool DD_WeatherText(const char *text)
 	int clip;
 	if (sscanf(text, "amb %d", &clip) == 1) { PlayOneShot(clip); return true; }
 	if (sscanf(text, "uisnd %d", &clip) == 1) { PlayUiSound(clip); return true; }
+	char sndName[64];
+	if (sscanf(text, "uisndn %63s", sndName) == 1) { PlayUiSoundNamed(sndName); return true; }
 	FogLine f;
 	if (sscanf(text, "fog %d %d %f %f %f %d %d %d %d", &f.on, &f.mode, &f.density, &f.start, &f.end, &f.r, &f.g, &f.b, &f.sky) == 9)
 	{
