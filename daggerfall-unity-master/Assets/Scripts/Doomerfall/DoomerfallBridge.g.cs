@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x8ebb0917ef45ec45UL;
+        public const ulong SchemaHash = 0xea619a8def066dc4UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -68,6 +68,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_ITEM_RESULT = 44;  // DF to UZ; what Daggerfall did with that request; payload: dfb_item_result
         public const ushort KIND_ITEMS_REQUEST = 45;  // UZ to DF; send the current list again; payload: dfb_world_items
         public const ushort KIND_CONTAINER = 80;  // DF to UZ; one furniture container in an item list, between ITEMS_BEGIN and ITEMS_END; payload: dfb_world_container
+        public const ushort KIND_ITEM_GONE = 46;  // DF to UZ; one pile or container left the list; payload: dfb_world_item, only id and generation used
         public const ushort KIND_INFO = 90;  // UZ to DF; payload: dfb_info_request
         public const ushort KIND_INFO_TEXT = 91;  // DF to UZ; one message for that request; payload: dfb_info_text; DFB_INFO_MORE in flags when the text goes on in the next event
         public const ushort KIND_INFO_NAME = 92;  // UZ to DF; a monster's Doom name, sent just before its DFB_KIND_INFO; payload: dfb_info_text
@@ -616,7 +617,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(16)] public DfbTransition transition;  // TRANSITION
         [FieldOffset(16)] public DfbNewGame newGame;  // NEWGAME
         [FieldOffset(16)] public DfbWorldItems worldItems;  // ITEMS_BEGIN, ITEMS_END, ITEMS_REQUEST, MONSTERS_BEGIN, MONSTERS_END, MONSTERS_REQUEST, NPCS_BEGIN, NPCS_END, NPCS_REQUEST
-        [FieldOffset(16)] public DfbWorldItem worldItem;  // ITEM, NPC_PLACED
+        [FieldOffset(16)] public DfbWorldItem worldItem;  // ITEM, ITEM_GONE, NPC_PLACED
         [FieldOffset(16)] public DfbItemTake itemTake;  // ITEM_TAKE, DOOM_ITEM_ID
         [FieldOffset(16)] public DfbItemResult itemResult;  // ITEM_RESULT
         [FieldOffset(16)] public DfbWorldContainer worldContainer;  // CONTAINER

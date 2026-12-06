@@ -92,10 +92,20 @@ class DoomerfallLockpick : EventHandler
 {
 	DoomerfallPickGame game;
 
+	// The engine starts an attempt for Daggerfall's answer directly, in the playsim tick (dd_doors.cpp DD_DoorsTick).
+	// Returns 1 when the minigame started.
+	static int StartFromEngine(int pnum, int chance, int token)
+	{
+		let h = DoomerfallLockpick(EventHandler.Find("DoomerfallLockpick"));
+		if (!h || pnum < 0 || pnum >= MAXPLAYERS || !playeringame[pnum] || !players[pnum].mo) return 0;
+		if (h.game) h.game.Finish("cancel", "restarted");
+		h.game = DoomerfallPickGame.Begin(pnum, chance, token);
+		return 1;
+	}
+
 	override void NetworkProcess(ConsoleEvent e)
 	{
-		// "dflp_start" with args (chance, token), or "dflp_start:<chance>:<token>", the name-only form the engine's
-		// outgoing event queue sends (dd_items.cpp doomOutgoing).
+		// Console and test harness forms: "dflp_start" with args (chance, token), or "dflp_start:<chance>:<token>".
 		if (e.Name == "dflp_start" || e.Name.Left(11) == "dflp_start:")
 		{
 			if (e.Player < 0 || !players[e.Player].mo) return;

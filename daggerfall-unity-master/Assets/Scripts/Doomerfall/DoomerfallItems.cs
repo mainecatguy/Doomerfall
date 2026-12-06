@@ -62,6 +62,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         readonly List<DaggerfallLoot> found = new List<DaggerfallLoot>();
         readonly List<DfbWorldItem> rows = new List<DfbWorldItem>();
         readonly List<DfbWorldContainer> boxes = new List<DfbWorldContainer>();
+        // What Doom was last told (rows as collected, generation 0), so later publishes send only the changes.
+        readonly Dictionary<ulong, DfbWorldItem> sentRows = new Dictionary<ulong, DfbWorldItem>();
+        readonly Dictionary<ulong, DfbWorldContainer> sentBoxes = new Dictionary<ulong, DfbWorldContainer>();
+        readonly List<ulong> sentGone = new List<ulong>();
+        bool fullList = true;   // The next publish sends the whole list: a new space, a load, or Doom asked (a mismatch).
         uint generation;
         ulong lastHash;
         int lastSpace;
@@ -108,13 +113,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             restored.Clear();
             lastHash = 0;
             resend = true;
+            fullList = true;
             if (!windowOpen)
                 window = default(Pile);
         }
 
+        // Doom asks for the whole list when it enters a space, after a load, and when a change does not match its list.
         internal void OnRequest()
         {
             resend = true;
+            fullList = true;
         }
 
         void Update()
@@ -304,8 +312,76 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 GameObjectHelper.RemoveLootContainer(loot);
         }
 
+        // The whole list only when fullList is set. Otherwise only what changed since the last publish: taking an item
+        // sends that one pile, an emptied pile one removal, a new pile one add (owner, 2026-12-05).
         void Publish(ref DfbUzState peer)
         {
+            if (fullList || generation == 0)
+            {
+                PublishAll(ref peer);
+                return;
+            }
+            int changed = 0, removed = 0;
+            foreach (DfbWorldItem row in rows)
+            {
+                DfbWorldItem old;
+                if (sentRows.TryGetValue(row.id, out old) && old.Equals(row))
+                    continue;
+                sentRows[row.id] = row;
+                DfbEvent item = default(DfbEvent);
+                item.kind = Dfb.KIND_ITEM;
+                item.tic = (uint)Time.frameCount;
+                item.worldItem = row;
+                item.worldItem.generation = generation;
+                bridge.Send(ref item);
+                changed++;
+            }
+            foreach (DfbWorldContainer box in boxes)
+            {
+                DfbWorldContainer old;
+                if (sentBoxes.TryGetValue(box.id, out old) && old.Equals(box))
+                    continue;
+                sentBoxes[box.id] = box;
+                DfbEvent item = default(DfbEvent);
+                item.kind = Dfb.KIND_CONTAINER;
+                item.tic = (uint)Time.frameCount;
+                item.worldContainer = box;
+                item.worldContainer.generation = generation;
+                bridge.Send(ref item);
+                changed++;
+            }
+            sentGone.Clear();
+            foreach (ulong id in sentRows.Keys)
+                if (!rows.Exists(r => r.id == id))
+                    sentGone.Add(id);
+            foreach (ulong id in sentBoxes.Keys)
+                if (!boxes.Exists(b => b.id == id))
+                    sentGone.Add(id);
+            foreach (ulong id in sentGone)
+            {
+                sentRows.Remove(id);
+                sentBoxes.Remove(id);
+                DfbEvent gone = default(DfbEvent);
+                gone.kind = Dfb.KIND_ITEM_GONE;
+                gone.tic = (uint)Time.frameCount;
+                gone.worldItem.id = id;
+                gone.worldItem.generation = generation;
+                bridge.Send(ref gone);
+                removed++;
+            }
+            if (changed + removed > 0)
+                bridge.LogLine(string.Format("items: list {0} changes sent: {1} added or changed, {2} removed", generation, changed, removed));
+        }
+
+        void PublishAll(ref DfbUzState peer)
+        {
+            fullList = false;
+            sentRows.Clear();
+            sentBoxes.Clear();
+            foreach (DfbWorldItem row in rows)
+                sentRows[row.id] = row;
+            foreach (DfbWorldContainer box in boxes)
+                sentBoxes[box.id] = box;
             generation++;
             DfbEvent e = default(DfbEvent);
             e.kind = Dfb.KIND_ITEMS_BEGIN;
