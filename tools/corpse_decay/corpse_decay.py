@@ -13,6 +13,7 @@ run:    the location ledger's dungeon route (tools/location_ledger/ledger2.zs, a
         saves outside. --load --again loads that last save, enters ("loaded") and comes back once more ("return").
 report: checks the load run NAME against the first run FIRST and prints PASS or FAIL lines.
 """
+import os
 import shutil
 import subprocess
 import sys
@@ -25,12 +26,12 @@ sys.path.insert(0, str(HERE.parent / "location_record"))
 import ledger2  # noqa: E402
 
 WORKTREE = HERE.parents[1]
-SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\locrecord\paired")
-REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\corpsedecay")
-BUILDS = Path(r"D:\dev\DoomDaggerfall-build")
-UZ_TREE = BUILDS / "uzdoom-questsbasic" / "Release"        # these three are configured from this worktree
-BRIDGE = BUILDS / "bridge-questsfull" / "Release" / "doomerfall_bridge.dll"
-LAUNCHER = BUILDS / "launcher-questsfull" / "Release" / "doomerfall-launcher.exe"
+SOURCE = Path(os.environ.get("DD_SOURCE", r"D:\dev\DoomDaggerfall-loop\review\locrecord\paired"))
+REVIEW = Path(os.environ.get("DD_REVIEW", r"D:\dev\DoomDaggerfall-loop\review\corpsedecay"))
+BUILDS = Path(os.environ.get("DD_BUILD", r"D:\dev\DoomDaggerfall-build"))
+UZ_TREE = Path(os.environ["DD_UZ_BUILD"]) if "DD_UZ_BUILD" in os.environ else BUILDS / "uzdoom-questsbasic" / "Release"        # these three are configured from this worktree
+BRIDGE = Path(os.environ["DD_BRIDGE_DLL"]) if "DD_BRIDGE_DLL" in os.environ else BUILDS / "bridge-questsfull" / "Release" / "doomerfall_bridge.dll"
+LAUNCHER = Path(os.environ["DD_LAUNCHER"]) if "DD_LAUNCHER" in os.environ else BUILDS / "launcher-questsfull" / "Release" / "doomerfall-launcher.exe"
 NEVER = {"Revenant", "Arachnotron", "SpiderMastermind"}   # mods/doomerfall/src/doomerfall_corpses.txt, stock classes
 
 ledger2.REVIEW = REVIEW

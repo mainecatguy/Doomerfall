@@ -5,6 +5,7 @@ usage: containers.py [--review DIR] [--uz-build DIR] [--source DIR] assemble | r
 run uses DRLA, DRLA Monsters, and DRLAX unless --stock-mods is given. Without --building it uses Privateer's Hold.
 check runs E1M1 with no bridge, stock and with DRLA.
 """
+import os
 import argparse
 import re
 import shutil
@@ -23,12 +24,14 @@ argv, sys.argv = sys.argv, sys.argv[:1]
 import install  # noqa: E402  (only for its registry isolation)
 sys.argv = argv
 
-REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\containers")
-SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\stationary-npcs")
-UZ_BUILD = Path(r"D:\dev\DoomDaggerfall-build\uzdoom-containers\Release")
+REVIEW = Path(os.environ.get("DD_REVIEW", r"D:\dev\DoomDaggerfall-loop\review\containers"))
+# No default: the old default (outdoor-redo / stationary-npcs data) carried a stale ddruntime.pk3 with no dfaction sender.
+DFU_BUILD = Path(os.environ.get("DD_DFU_BUILD", Path(__file__).resolve().parents[2] / "daggerfall-unity-master" / "Builds" / "Windows64"))
+SOURCE = Path(os.environ["DD_SOURCE"]) if "DD_SOURCE" in os.environ else None
+UZ_BUILD = Path(os.environ.get("DD_UZ_BUILD", r"D:\dev\DoomDaggerfall-build\uzdoom-containers\Release"))
 SOUND = Path(r"D:\dev\DoomDaggerfall-build\uzdoom-launcher\Release")
-BRIDGE_DLL = Path(r"D:\dev\DoomDaggerfall-build\bridge-containers\Release\doomerfall_bridge.dll")
-LAUNCHER = Path(r"D:\dev\DoomDaggerfall-build\launcher-containers\Release\doomerfall-launcher.exe")
+BRIDGE_DLL = Path(os.environ.get("DD_BRIDGE_DLL", r"D:\dev\DoomDaggerfall-build\bridge-containers\Release\doomerfall_bridge.dll"))
+LAUNCHER = Path(os.environ.get("DD_LAUNCHER", r"D:\dev\DoomDaggerfall-build\launcher-containers\Release\doomerfall-launcher.exe"))
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
 MODS = GAME.parent / "GameMods"
@@ -51,8 +54,10 @@ def lumps(path):
 
 
 def assemble():
+    if SOURCE is None:
+        sys.exit("assemble needs --source <current staged folder> (or DD_SOURCE); there is no default, so a stale ddruntime.pk3 is never assembled silently")
     REVIEW.mkdir(parents=True, exist_ok=True)
-    for name, source in (("uzdoom", UZ_BUILD), ("dfu", REPO / "daggerfall-unity-master" / "Builds" / "Windows64")):
+    for name, source in (("uzdoom", UZ_BUILD), ("dfu", DFU_BUILD)):
         if (REVIEW / name).exists():
             shutil.rmtree(REVIEW / name)
         shutil.copytree(source, REVIEW / name, ignore=shutil.ignore_patterns("*.pdb", "*.ini"))
@@ -232,7 +237,8 @@ ap.add_argument("--target-id", default="", help="use this pile id (16 hex digits
 ap.add_argument("--crouch", action="store_true", help="hold crouch while pressing Use (Steal mode)")
 ap.add_argument("--review", type=Path, default=REVIEW, help="the review folder to assemble into and run from")
 ap.add_argument("--uz-build", type=Path, default=UZ_BUILD, help="the UZDoom Release folder to assemble from")
-ap.add_argument("--source", type=Path, default=SOURCE, help="the review folder to copy data and dfitems.pk3 from")
+ap.add_argument("--dfu-build", type=Path, default=DFU_BUILD, help="the Daggerfall Unity build folder to assemble from (a staged folder's dfu works)")
+ap.add_argument("--source", type=Path, default=SOURCE, help="REQUIRED for assemble (or DD_SOURCE): a current staged folder (for example the batch stage) to copy data and dfitems.pk3 from")
 ap.add_argument("--bridge-dll", type=Path, default=BRIDGE_DLL, help="the bridge DLL to assemble with")
 ap.add_argument("--launcher", type=Path, default=LAUNCHER, help="the launcher to assemble with")
 ap.add_argument("--df-arg", action="append", default=[], help="an extra Daggerfall Unity argument, such as -dfguardtest")
@@ -240,6 +246,7 @@ ap.add_argument("--stay", action="store_true", help="building mode: stay after t
 ap.add_argument("--until", help="keep running after the route until the UZDoom console shows this text")
 ap.add_argument("--show", default="", help="also print UZDoom console and Daggerfall log lines matching this regular expression")
 args = ap.parse_args()
+DFU_BUILD = args.dfu_build
 REVIEW, UZ_BUILD, SOURCE, BRIDGE_DLL, LAUNCHER = args.review, args.uz_build, args.source, args.bridge_dll, args.launcher
 if args.command == "assemble":
     assemble()

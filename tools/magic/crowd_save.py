@@ -11,6 +11,7 @@ The added spells:
   New Charm         Charm marked as made in the new spellmaker                                     -> unchanged
 The save's own spells (none on enemies) stay as they were.
 """
+import os
 import json
 import re
 import shutil
@@ -21,8 +22,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\magic6")
-BASE = Path(r"D:\dev\DoomDaggerfall-loop\review\loading-pause\dfu\PortableAppdata\Saves\SAVE901")  # read only
+REVIEW = Path(os.environ.get("DD_REVIEW", r"D:\dev\DoomDaggerfall-loop\review\magic6"))
+BASE = Path(os.environ.get("DD_BASE_SAVE", r"D:\dev\DoomDaggerfall-loop\review\loading-pause\dfu\PortableAppdata\Saves\SAVE901"))  # read only
 SOURCE = REVIEW / "save-source" / "CROWDSAVE"
 MARKER = "doomerfall-crowd-1"
 # Expected standard settings (DoomerfallCrowdSpells.Standard): enemies, seconds, radius as base+plus/per.

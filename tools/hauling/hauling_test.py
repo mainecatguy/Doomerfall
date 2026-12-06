@@ -9,13 +9,14 @@ quiet_run.py: UZDoom on DOOM.WAD E1M1 with the DRLA set and the demo's doomerfal
 weight at several values, each perk, training through DoomerfallRunning.OnRunTime at four loads, and save and load. It
 writes ok/FAIL lines and a RESULT line, which this prints.
 """
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-DEMO = Path(r"D:\dev\DoomDaggerfall-loop\review\hauling")
+DEMO = Path(os.environ.get("DD_REVIEW", r"D:\dev\DoomDaggerfall-loop\review\hauling"))
 BUILD = REPO / "daggerfall-unity-master" / "Builds" / "Windows64"
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 IWAD = r"D:\dev\DoomDaggerfall\GameResources\wads\DOOM.WAD"

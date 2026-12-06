@@ -7,6 +7,7 @@ titan and quest placements (UZDoom/src/dd_spellrank.cpp). DoomerfallCrowdTest.zs
 placed monster's Actor.DD_SpellRank and casts a 4 s Paralyze for one enemy at each rank-2 monster, one leader and one
 mook (DoomerfallCrowdHold.Cast).
 """
+import os
 import re
 import subprocess
 import sys
@@ -14,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\magic6")
+REVIEW = Path(os.environ.get("DD_REVIEW", r"D:\dev\DoomDaggerfall-loop\review\magic6"))
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
 MODS = GAME.parent / "GameMods"

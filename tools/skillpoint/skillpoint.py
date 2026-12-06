@@ -8,6 +8,7 @@ console log), and Doom played Daggerfall's skill point sound (uz.log "ui sound 3
 clip), once per check. quiet_run adds -nosound, so the sound is logged here, not heard; hearing it is a play-test item.
 check: DOOM.WAD E1M1 with no bridge, stock and with the DRLA set (no "ui sound" line), and -norun.
 """
+import os
 import argparse
 import re
 import shutil
@@ -23,13 +24,13 @@ argv, sys.argv = sys.argv, sys.argv[:1]
 import install  # noqa: E402  (only for its registry isolation)
 sys.argv = argv
 
-REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\skill-point")
-SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\runtime-dungeons")  # Data, converter, item and sprite packages.
-BUILD = Path(r"D:\dev\DoomDaggerfall-build")
-UZ_BUILD = BUILD / "uzdoom-items" / "Release"  # Configured from this worktree (tools/skillpoint/build_native.py).
+REVIEW = Path(os.environ.get("DD_REVIEW", r"D:\dev\DoomDaggerfall-loop\review\skill-point"))
+SOURCE = Path(os.environ.get("DD_SOURCE", r"D:\dev\DoomDaggerfall-loop\review\runtime-dungeons"))  # Data, converter, item and sprite packages.
+BUILD = Path(os.environ.get("DD_BUILD", r"D:\dev\DoomDaggerfall-build"))
+UZ_BUILD = Path(os.environ["DD_UZ_BUILD"]) if "DD_UZ_BUILD" in os.environ else BUILD / "uzdoom-items" / "Release"  # Configured from this worktree (tools/skillpoint/build_native.py).
 SOUND = BUILD / "uzdoom-launcher" / "Release"
-BRIDGE_DLL = BUILD / "bridge-skillpoint" / "Release" / "doomerfall_bridge.dll"
-LAUNCHER = BUILD / "launcher-skillpoint" / "Release" / "doomerfall-launcher.exe"
+BRIDGE_DLL = Path(os.environ["DD_BRIDGE_DLL"]) if "DD_BRIDGE_DLL" in os.environ else BUILD / "bridge-skillpoint" / "Release" / "doomerfall_bridge.dll"
+LAUNCHER = Path(os.environ["DD_LAUNCHER"]) if "DD_LAUNCHER" in os.environ else BUILD / "launcher-skillpoint" / "Release" / "doomerfall-launcher.exe"
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
 MODS = GAME.parent / "GameMods"
