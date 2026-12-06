@@ -46,6 +46,56 @@ the Python reference.
 - An sRGB lookup table plus AVX2 gained only about 5%. The cost is in the window passes and labelling, which a
   profiling pass could speed up. That is not measured.
 
+### Where the time went, and the faster port
+
+The owner asked where the time goes (`tint_fast.cpp`, same folder). A stage-timed build of the straight port showed
+no single hot spot on the Storm Uzi:
+
+| Stage | Share |
+|---|---|
+| Colour in | 15% |
+| Masks | 9% |
+| Shadow + feather | 20% |
+| Tone + median class | 19% |
+| Smooth surfaces | 3% |
+| Material colour | 17% |
+| Output | 17% |
+
+The waste was generic:
+- every step ran on every pixel, including transparent ones (57% of the Storm Uzi's box);
+- each repeated colour was converted again;
+- percentiles re-sorted a copy each time;
+- the shadow passes ran even with nothing to do;
+- `pow` ran per channel for the final byte.
+
+Fixes, all bit-exact:
+- convert each distinct colour once;
+- compute window passes and material maths only where the result is used;
+- separable OR/count passes;
+- sort once;
+- skip the shadow passes when no pixel qualifies;
+- skip the wood blend where its weight is 0;
+- lights skip the metal maths;
+- an exact threshold table for the sRGB byte, checked against the formula at 1 M points.
+
+Result: **2× faster, and still 0 of 2.41 M pixels differ** from the Python reference on all 7 sets.
+
+| Set | 1 thread (was) | 16 threads | Per frame, median / max |
+|---|---|---|---|
+| Pistol | 12 ms (25) | 4 ms | 1.0 / 1.7 ms |
+| BFG 9000 | 50 ms (90) | 12 ms | 3.8 / 4.0 ms |
+| Laser Rifle | 55 ms (109) | 13 ms | 2.8 / 3.5 ms |
+| Storm Uzi (worst) | 314 ms (617) | 54 ms | 4.4 / 11.7 ms |
+| Nanomachic (121 frames) | 290 ms (620) | 36 ms | 1.9 / 7.9 ms |
+
+**Frames are independent.** `tint()` uses only one image, so the unit of work can be one frame rather than one gun.
+
+About 60% of the work (colour in through the smooth surfaces) does not depend on the material. Two materials of one
+sprite could share it, but that does not help a first conversion.
+
+The remaining cost per opaque pixel is about 15 exact libm calls (cbrt, atan2, hypot, pow, cos and sin) plus the
+3×3 and 5×5 windows. Faster approximate maths would change bits, so it was not used.
+
 ### Sprite survey (DRLA 1.1.5 + DRLAX 1.2b)
 
 A regex scan of the DECORATE states, so it is approximate. It includes muzzle-flash and overlay frames.
@@ -145,6 +195,12 @@ workable. So the designs differ only in **where the tinted pixels come from**.
   - A small worker pool (2 to 4 threads) converts them in the background, so switching never waits.
   - If a switch beats the prefetch, the weapon sprite stays hidden until its set is ready. That is a few tics at
     worst, and it is never untinted.
+- **Per frame, not per gun (added after profiling):**
+  - The cache is keyed per (texture, material). A frame not yet converted when it is first drawn is converted right
+    then, on the spot: 1 to 4 ms typical, 12 ms at worst (Storm Uzi).
+  - The first frames of a raise come first; workers fill in the rest of the gun.
+  - So no stall is ever as long as a whole gun's conversion, even without prefetch. Prefetch only removes these
+    few-ms one-offs.
 - **Inventory icon:** the art request carries the material. Doom tints the pickup sprite before sending it, and
   Daggerfall caches per (class, material).
 - **Eviction:** reference-counted by "in inventory or on the floor in a loaded area". A set is freed with
