@@ -69,7 +69,7 @@ def run(name, which, save):
     data = REVIEW / "data"
     uz = ["-noactivate", "-dfflow", "-config", str(runs / f"{name}.ini"), "-savedir", str(saves), "-dfbridgelog", str(uz_log), "-nosound",
           "-ddtowncache", str(data / "cache"), "-ddconverter", str(data / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
-          "+logfile", f"log-{name}.txt", "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1",
+          "+logfile", name, "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1",
           "+vid_lowerinbackground", "0", "-loadgame", "start.zds", "-file", str(harness)]
     df = ["-dfflow", str(GAME / "DAGGER"), "-dfbridgelog", str(df_log), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
     command = [sys.executable, QUIET, "--timeout", str(TIMEOUT), "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
@@ -100,7 +100,7 @@ def run(name, which, save):
     for line in read(console).splitlines():
         if line.startswith("CL") or any(k in line for k in FATAL):
             print(" ", line[:200])
-    autos = sorted(saves.glob("auto*.zds"), key=lambda p: p.stat().st_mtime)
+    autos = sorted(saves.glob("*auto*.zds"), key=lambda p: p.stat().st_mtime)
     if autos:
         shutil.copy2(autos[-1], runs / f"{name}.zds")
         print("kept", autos[-1].name, "as", f"{name}.zds")

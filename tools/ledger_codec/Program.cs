@@ -53,8 +53,8 @@ static class Program
 
         string itemsText = File.ReadAllText(args[1]);
         string monstersText = File.ReadAllText(args[2]);
-        PilesRoundTrip("save41 piles", itemsText, Path.Combine(args[3], "DoomerfallItems.json"), null);
-        DeathsRoundTrip("save41 deaths", monstersText, Path.Combine(args[3], "DoomerfallMonsters.json"), null);
+        PilesRoundTrip("save's piles", itemsText, Path.Combine(args[3], "DoomerfallItems.json"), null);
+        DeathsRoundTrip("save's deaths", monstersText, Path.Combine(args[3], "DoomerfallMonsters.json"), null);
         PilesRoundTrip("partly looted piles + synthetic items", itemsText, null, Loot);
         DeathsRoundTrip("partly looted drops + synthetic items", monstersText, null, Loot);
         BadInput();
