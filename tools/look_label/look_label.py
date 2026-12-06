@@ -177,6 +177,8 @@ def run(name, stock_mods):
             want = "an NPC name from Daggerfall" if case == "npc" else "a building name from Daggerfall"
             targets = ("1", "4") if case == "npc" else ("2",)
             ok = got != "" and any(t in targets and a == got for t, a in answers)
+        elif expect == "+":  # Any label at all.
+            want, ok = "some label", got != ""
         else:
             want, ok = repr(expect), got == expect
         checks.append(ok)
@@ -185,7 +187,7 @@ def run(name, stock_mods):
     print("Player.log exception kinds:", len(kinds))
     for line in kinds[:5]:
         print("  ", line)
-    print("RESULT", "PASS" if len(checks) == 11 and all(checks) else f"FAIL ({len(checks)} of 11 cases ran)")
+    print("RESULT", "PASS" if len(checks) == 14 and all(checks) else f"FAIL ({len(checks)} of 14 cases ran)")
 
 
 def check():
