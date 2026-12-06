@@ -150,14 +150,14 @@ def make_data(build_dir, target):
     run([exe, "--world", "--out", world, *arena2])
     run([sys.executable, REPO / "tools" / "overworld" / "gen_overworld.py", "--out", stage / "overworld.pk3", "--world-dir", world,
          "--ground-from", stage / "ddruntime.pk3", *OVERWORLD_START])
-    # Exact-shape towns are the default (play.bat, play-dev.bat: T<id>X.ddt, dd_towncache.cpp); play-grid.bat has its own
-    # cache of grid towns, so neither shape reuses the other's maps.
+    # Exact-shape towns are the default (play.bat, play-dev.bat); play-grid.bat has its own cache of grid towns, so
+    # neither shape reuses the other's maps (cache files do not record the shape).
     cache, cache_grid = stage / "cache", stage / "cache-grid"
     cache.mkdir()
     cache_grid.mkdir()
     for group in TOWN_GROUPS:
         print("data: town", group)
-        run([exe, "--group", group, "--ddt", cache / f"T{group:05d}X.ddt", "--out", scratch / f"town{group}", *arena2])
+        run([exe, "--group", group, "--ddt", cache / f"T{group:05d}.ddt", "--out", scratch / f"town{group}", *arena2])
         run([exe, "--group", group, "--grid-shape", "--ddt", cache_grid / f"T{group:05d}.ddt", "--out", scratch / f"town{group}-grid", *arena2])
     print("data: item sprites")
     templates = REPO / "daggerfall-unity-master" / "Assets" / "StreamingAssets" / "ItemTemplates.txt"

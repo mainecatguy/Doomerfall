@@ -1,10 +1,9 @@
 """Frame rate, load hitch, save size and render-hack seams of one converted place, exact shape against grid.
 
-usage: exact_perf.py <play folder> <run dir> [--group 9183] [--grid] [--mesh-view 0|1] [--seconds 20] [--timeout 90]
+usage: exact_perf.py <play folder> <run dir> [--group 9183] [--grid] [--mesh-view 0|1] [--seconds 20] [--timeout 90] [--drla]
 
 Paired with Daggerfall Unity through the launcher and quiet_run: the place's map as the launch map (+map DDT<id>) from a
-cache in <run dir>/cache, converted first with the play folder's converter (exact: T<id>X.ddt; --grid sets
-DD_GRID_SHAPE=1 and uses T<id>.ddt), since nothing in this test asks the cache for the place. Prints the probe's EXACTPERF lines (exact_perf.zs), the autosave's size and
+cache in <run dir>/cache-exact or cache-grid, converted first with the play folder's converter (T<id>.ddt; --grid sets DD_GRID_SHAPE=1), since nothing in this test asks the cache for the place. Prints the probe's EXACTPERF lines (exact_perf.zs), the autosave's size and
 the number of "Found hack" seams UZDoom reported (+developer 3). The private desktop is not the owner's monitor, so
 frame rates compare the two shapes; they are not the absolute rate a player sees.
 """
@@ -18,6 +17,7 @@ import zipfile
 from pathlib import Path
 
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
+MODS = GAME.parent / "GameMods"
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 HERE = Path(__file__).resolve().parent
 
@@ -29,8 +29,12 @@ def launch(play, run, name, args, env, tag):
     saves.mkdir()
     data = play / "data"
     files = [data / "ddruntime.pk3", data / "overworld.pk3", play / "dfitems.pk3", play / "doomerfall.pk3", run / "probe.pk3"]
+    if args.drla:  # the play folder's mod set (as tools/interior_load), so the autosave loads in those tests
+        files = [MODS / m for m in ("DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3")]
+        files += [data / m for m in ("ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_mesh.pk3", "privateershold_doors.pk3")]
+        files += [play / "dfitems.pk3", play / "doomerfall.pk3", play / "doomerfall-drla.pk3", run / "probe.pk3"]
     uz = ["-config", str(run / "uzdoom.ini"), "-savedir", str(saves), "-dfbridgelog", str(run / f"{tag}-uz.log"),
-          "-ddtowncache", str(run / "cache"), "-ddconverter", str(data / "converter" / "DungeonConverter.exe"),
+          "-ddtowncache", str(run / f"cache-{tag.split('-')[0]}"), "-ddconverter", str(data / "converter" / "DungeonConverter.exe"),
           "-ddarena2", str(GAME / "DAGGER" / "ARENA2"), "-skill", "3", "-nomonsters", "+map", name, "+developer", "3",
           "+dfmesh_view", str(args.mesh_view), "+vid_fullscreen", "0", "+vid_vsync", "0", "+vid_maxfps", "0",
           "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+logfile", log.name]
@@ -60,13 +64,13 @@ def main():
     ap.add_argument("run", type=Path)
     ap.add_argument("--group", type=int, default=9183)
     ap.add_argument("--grid", action="store_true")
+    ap.add_argument("--drla", action="store_true")
     ap.add_argument("--mesh-view", type=int, default=1)
     ap.add_argument("--seconds", type=int, default=20)
     ap.add_argument("--timeout", type=int, default=90)
     args = ap.parse_args()
     run = args.run.resolve()
     run.mkdir(parents=True, exist_ok=True)
-    (run / "cache").mkdir(exist_ok=True)
     name = f"DDT{args.group:05d}"
     zs = (HERE / "exact_perf.zs").read_text().replace("@MAP@", name).replace("@SECONDS@", str(args.seconds))
     with zipfile.ZipFile(run / "probe.pk3", "w") as z:
@@ -76,7 +80,8 @@ def main():
     env = dict(os.environ, DD_GRID_SHAPE="1" if args.grid else "0")
     env.pop("DD_EXACT_SHAPE", None)
     shape = "grid" if args.grid else "exact"
-    ddt = run / "cache" / f"T{args.group:05d}{'' if args.grid else 'X'}.ddt"
+    (run / f"cache-{shape}").mkdir(exist_ok=True)
+    ddt = run / f"cache-{shape}" / f"T{args.group:05d}.ddt"
     if not ddt.exists():  # nothing in this test asks the cache for the place, so convert it as the cache would
         conv = run / f"convert-{shape}"
         with open(run / f"convert-{shape}.log", "w") as log:

@@ -105,7 +105,7 @@ namespace DDTownCache
 		fs::path FileFor(int group)
 		{
 			char name[32];
-			snprintf(name, sizeof(name), "T%05d%s%s.ddt", group, Winter(group) ? "W" : "", ExactExteriors() ? "X" : "");	// Daggerfall's winter textures and exact-shape maps: their own files
+			snprintf(name, sizeof(name), "T%05d%s.ddt", group, Winter(group) ? "W" : "");	// Daggerfall's winter textures: their own files
 			return cacheDir / name;
 		}
 
@@ -132,7 +132,7 @@ namespace DDTownCache
 			}
 			auto entry = std::make_shared<Entry>();
 			const std::wstring stem = path.stem().wstring();
-			entry->winter = stem.find(L'W') != std::wstring::npos;	// T<id>W.ddt or T<id>WX.ddt (exact-shape maps)
+			entry->winter = stem.find(L'W') != std::wstring::npos;	// T<id>W.ddt (T<id>WX.ddt in caches from the DD_EXACT_SHAPE switch)
 			std::vector<uint8_t> packed;
 			for (auto &h : heads)
 			{

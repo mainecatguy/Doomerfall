@@ -21,7 +21,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, DD_GRID_SHAPE="1" if grid else "0")
     env.pop("DD_EXACT_SHAPE", None)
-    ddt = out / f"T{group:05d}{'' if grid else 'X'}.ddt"
+    ddt = out / f"T{group:05d}.ddt"
     start = time.time()
     with open(out / "log.txt", "w") as log:
         code = subprocess.call([exe, "--group", str(group), *([] if keep else ["--ddt", str(ddt)]), "--out", str(out), "--arena2", ARENA2, *rest],
