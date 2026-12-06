@@ -9,6 +9,7 @@ run: outside Privateer's Hold with DRLA. Daggerfall's -dfcrowdtest logs the pric
   (2 nearest the bolt's landing within 4 m, 3 s), 6 the cast key recasts it.
 check: DOOM.WAD E1M1 with no bridge, stock and with the DRLA set, and -norun.
 """
+import os
 import re
 import subprocess
 import sys
@@ -17,7 +18,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\magic6")
+REVIEW = Path(os.environ.get("DD_REVIEW", r"D:\dev\DoomDaggerfall-loop\review\magic6"))
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
 MODS = GAME.parent / "GameMods"
@@ -41,7 +42,7 @@ def assemble():
     import shutil
     if REVIEW.exists():
         shutil.rmtree(REVIEW)
-    shutil.copytree(Path(r"D:\dev\DoomDaggerfall-loop\review\magic"), REVIEW, ignore=shutil.ignore_patterns("run", "run-check", "play"))
+    shutil.copytree(Path(os.environ.get("DD_MAGIC_BASE", r"D:\dev\DoomDaggerfall-loop\review\magic")), REVIEW, ignore=shutil.ignore_patterns("run", "run-check", "play"))
     write_demo()
     print("assembled", REVIEW)
 

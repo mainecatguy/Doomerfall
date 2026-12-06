@@ -145,7 +145,7 @@ class LLHarness : StaticEventHandler
 				Face(p, Street(178), (target.pos.x, target.pos.y, target.pos.z));
 				Console.Printf("LLGUN %s", target.GetClassName());
 			}
-			if (timer == HOLD) { End("gun", target.GetTag("")); Console.Printf("LLSHOT gun"); }
+			if (timer == HOLD) { String gt = target.GetTag(""); End("gun", String.Format("~%s", gt)); Console.Printf("LLSHOT gun"); }
 			if (timer == HOLD + 110) Face(p, Street(330), (target.pos.x, target.pos.y, target.pos.z));
 			if (timer == 2 * HOLD + 110) { End("gun-far", ""); target.Destroy(); Next(); }
 			break;

@@ -10,6 +10,7 @@ run: starts outside Privateer's Hold with DRLA. Daggerfall's -dfmagictest gives 
   Shield absorbing Doom's hits with the pool on the sheet.
 check: DOOM.WAD E1M1 with no bridge, stock and with the DRLA set, plus the new events doing nothing there, and -norun.
 """
+import os
 import argparse
 import re
 import shutil
@@ -25,13 +26,13 @@ argv, sys.argv = sys.argv, sys.argv[:1]
 import install  # noqa: E402  (only for its registry isolation)
 sys.argv = argv
 
-REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\magic")
-SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\runtime-dungeons")  # Data, converter, item and sprite packages.
-BUILD = Path(r"D:\dev\DoomDaggerfall-build")
-UZ_BUILD = BUILD / "uzdoom-quiet" / "Release"
+REVIEW = Path(os.environ.get("DD_REVIEW", r"D:\dev\DoomDaggerfall-loop\review\magic"))
+SOURCE = Path(os.environ.get("DD_SOURCE", r"D:\dev\DoomDaggerfall-loop\review\runtime-dungeons"))  # Data, converter, item and sprite packages.
+BUILD = Path(os.environ.get("DD_BUILD", r"D:\dev\DoomDaggerfall-build"))
+UZ_BUILD = Path(os.environ["DD_UZ_BUILD"]) if "DD_UZ_BUILD" in os.environ else BUILD / "uzdoom-quiet" / "Release"
 SOUND = BUILD / "uzdoom-launcher" / "Release"
-BRIDGE_DLL = BUILD / "bridge-quiet" / "Release" / "doomerfall_bridge.dll"
-LAUNCHER = BUILD / "launcher-quiet" / "Release" / "doomerfall-launcher.exe"
+BRIDGE_DLL = Path(os.environ["DD_BRIDGE_DLL"]) if "DD_BRIDGE_DLL" in os.environ else BUILD / "bridge-quiet" / "Release" / "doomerfall_bridge.dll"
+LAUNCHER = Path(os.environ["DD_LAUNCHER"]) if "DD_LAUNCHER" in os.environ else BUILD / "launcher-quiet" / "Release" / "doomerfall-launcher.exe"
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
 MODS = GAME.parent / "GameMods"

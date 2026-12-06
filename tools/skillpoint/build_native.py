@@ -3,12 +3,13 @@ configured from this lane's worktree, so its build is incremental). The skill po
 a comment in dd_bridge.cpp; the bridge and launcher are built from this worktree so their schema matches it.
 usage: build_native.py [uzdoom] [bridge] [launcher]
 """
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-BUILD = Path(r"D:\dev\DoomDaggerfall-build")
+BUILD = Path(os.environ.get("DD_BUILD", r"D:\dev\DoomDaggerfall-build"))
 TARGETS = {"uzdoom": ("UZDoom", "uzdoom-items"), "bridge": ("bridge", "bridge-skillpoint"), "launcher": ("launcher", "launcher-skillpoint")}
 log = BUILD / "skillpoint-native.log"
 with open(log, "a") as out:

@@ -10,6 +10,7 @@ run: starts outside Privateer's Hold with DRLA. Daggerfall's -dfrecalltest gives
   and Doom in the same area and pixel (the same dungeon) at Daggerfall's spot; the loaded anchor equals the saved one.
 check: DOOM.WAD E1M1 with no bridge, stock and with the DRLA set, and -norun (no native change, so a smoke check).
 """
+import os
 import argparse
 import re
 import shutil
@@ -25,14 +26,14 @@ argv, sys.argv = sys.argv, sys.argv[:1]
 import install  # noqa: E402  (only for its registry isolation)
 sys.argv = argv
 
-REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\magic-recall")
-SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\runtime-dungeons")  # Data, converter, item and sprite packages.
-BUILD = Path(r"D:\dev\DoomDaggerfall-build")
-NATIVE = BUILD / "batch34"
-UZ_BUILD = NATIVE / "uzdoom" / "Release"
+REVIEW = Path(os.environ.get("DD_REVIEW", r"D:\dev\DoomDaggerfall-loop\review\magic-recall"))
+SOURCE = Path(os.environ.get("DD_SOURCE", r"D:\dev\DoomDaggerfall-loop\review\runtime-dungeons"))  # Data, converter, item and sprite packages.
+BUILD = Path(os.environ.get("DD_BUILD", r"D:\dev\DoomDaggerfall-build"))
+NATIVE = Path(os.environ["DD_NATIVE"]) if "DD_NATIVE" in os.environ else BUILD / "batch34"
+UZ_BUILD = Path(os.environ["DD_UZ_BUILD"]) if "DD_UZ_BUILD" in os.environ else NATIVE / "uzdoom" / "Release"
 SOUND = BUILD / "uzdoom-launcher" / "Release"
-BRIDGE_DLL = NATIVE / "bridge" / "Release" / "doomerfall_bridge.dll"
-LAUNCHER = NATIVE / "launcher" / "Release" / "doomerfall-launcher.exe"
+BRIDGE_DLL = Path(os.environ["DD_BRIDGE_DLL"]) if "DD_BRIDGE_DLL" in os.environ else NATIVE / "bridge" / "Release" / "doomerfall_bridge.dll"
+LAUNCHER = Path(os.environ["DD_LAUNCHER"]) if "DD_LAUNCHER" in os.environ else NATIVE / "launcher" / "Release" / "doomerfall-launcher.exe"
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
 MODS = GAME.parent / "GameMods"

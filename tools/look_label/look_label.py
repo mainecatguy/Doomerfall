@@ -19,11 +19,22 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\look-label")
-BUILD = Path(r"D:\dev\DoomDaggerfall-build")
-UZ_BUILD = BUILD / "uzdoom-newgameesc" / "Release"  # This lane's trees.
-BRIDGE_DLL = BUILD / "bridge-newgameesc" / "Release" / "doomerfall_bridge.dll"
-LAUNCHER = BUILD / "launcher-newgameesc" / "Release" / "doomerfall-launcher.exe"
+import os
+# Folders: --review / --build / --build-suffix on the command line, or DD_REVIEW / DD_BUILD / DD_BUILD_SUFFIX.
+REVIEW = Path(os.environ.get("DD_REVIEW", r"D:\dev\DoomDaggerfall-loop\review\look-label"))
+BUILD = Path(os.environ.get("DD_BUILD", r"D:\dev\DoomDaggerfall-build"))
+SUFFIX = os.environ.get("DD_BUILD_SUFFIX", "-newgameesc")  # Today's default: uzdoom-newgameesc, bridge-newgameesc, ...
+UZ_BUILD = BRIDGE_DLL = LAUNCHER = None
+
+
+def set_paths():
+    global UZ_BUILD, BRIDGE_DLL, LAUNCHER
+    UZ_BUILD = BUILD / ("uzdoom" + SUFFIX) / "Release"
+    BRIDGE_DLL = BUILD / ("bridge" + SUFFIX) / "Release" / "doomerfall_bridge.dll"
+    LAUNCHER = BUILD / ("launcher" + SUFFIX) / "Release" / "doomerfall-launcher.exe"
+
+
+set_paths()
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
 MODS = GAME.parent / "GameMods"
@@ -177,6 +188,9 @@ def run(name, stock_mods):
             want = "an NPC name from Daggerfall" if case == "npc" else "a building name from Daggerfall"
             targets = ("1", "4") if case == "npc" else ("2",)
             ok = got != "" and any(t in targets and a == got for t, a in answers)
+        elif expect.startswith("~"):  # Daggerfall's name for the gun (target 6): it may add a material ("Steel Shotgun"), but must end with Doom's tag.
+            want = f"Daggerfall's name ending in {expect[1:]!r}"
+            ok = got.endswith(expect[1:]) and any(t == "6" and a == got for t, a in answers)
         elif expect == "+":  # Any label at all.
             want, ok = "some label", got != ""
         else:
@@ -198,7 +212,17 @@ ap = argparse.ArgumentParser()
 ap.add_argument("command", choices=("assemble", "run", "check"))
 ap.add_argument("arg", nargs="?", default="t", help="assemble: the source review folder; run: a run name")
 ap.add_argument("--stock-mods", action="store_true")
+ap.add_argument("--review", help="the assembled folder to use (default $DD_REVIEW or the old look-label folder)")
+ap.add_argument("--build", help="build folder holding uzdoom<suffix>/Release etc. (default $DD_BUILD)")
+ap.add_argument("--build-suffix", help='suffix of the build subfolders; "" for batch builds (default $DD_BUILD_SUFFIX or -newgameesc)')
 args = ap.parse_args()
+if args.review:
+    REVIEW = Path(args.review)
+if args.build:
+    BUILD = Path(args.build)
+if args.build_suffix is not None:
+    SUFFIX = args.build_suffix
+set_paths()
 if args.command == "assemble":
     assemble(Path(args.arg))
 elif args.command == "run":

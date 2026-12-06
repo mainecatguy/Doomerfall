@@ -66,7 +66,7 @@ RULES = [
     ("start quest / run quest", r"^(start quest|run quest) "),
     ("log / remove log step", r"^(log|remove log step) "),
     ("say", r"^say "),
-    ("prompt (yes/no)", r"^prompt \d+ yes "),
+    ("prompt (yes/no)", r"^prompt (\d+|questoroffer) yes "),  # the line is lower-cased; "prompt QuestorOffer yes/no" is a yes/no prompt too
     ("prompt multi", r"^prompt "),
     ("give pc (reward)", r"^give pc "),
     ("give item to foe", r"^give item \S+ to "),
