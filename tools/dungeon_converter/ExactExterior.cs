@@ -261,10 +261,12 @@ static partial class Program
 
     static partial class City
     {
-        // The running game's exact-shape exterior: DD_EXACT_SHAPE=1 on a --group conversion (towns, dungeon exteriors and
-        // the wilderness margin around them all convert here), or --exact-town on any town conversion. Off by default.
+        // The running game's exact-shape exterior: the default on a --group conversion (towns, dungeon exteriors and the
+        // wilderness margin around them all convert here), as for dungeons and interiors (owner, 2026-12-05); the grid
+        // fallback with DD_GRID_SHAPE=1 (play-grid.bat) or --grid-shape (WantsExactShape, ExactShape.cs). --exact-town
+        // asks for it on any town conversion.
         static bool WantsExactExterior(string[] args, int groupId) =>
-            args.Contains("--exact-town") || (groupId >= 0 && Environment.GetEnvironmentVariable("DD_EXACT_SHAPE") == "1" && !args.Contains("--exact-exterior"));
+            args.Contains("--exact-town") || (groupId >= 0 && WantsExactShape(args) && !args.Contains("--exact-exterior"));
 
         // Builds the exact map for the same area and returns its WAD, which replaces the town raster's map in the runtime
         // entry (MAPWAD). Everything else in the entry comes from the scene, not from the collision map, so it is the same
