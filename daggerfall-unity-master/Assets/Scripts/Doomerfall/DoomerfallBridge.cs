@@ -369,6 +369,23 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         internal IntPtr Session { get { return session; } }
+
+        // True while Doom holds the game behind a loading message and does not read the bridge, or while it has fallen
+        // far behind (half the ring unread, or events waiting in the outbox). Periodic senders stop then. The hold
+        // itself ends Daggerfall's pause after 60 s without a Doom state, but a Doom that still reads nothing then shows
+        // as a backlog, so the senders stay stopped.
+        internal bool DoomLoading { get { return loadingPause != null && loadingPause.Held || backlog; } }
+        bool backlog;
+        long nextBacklogNs;
+
+        void CheckBacklog(long now)
+        {
+            if (now < nextBacklogNs)
+                return;
+            nextBacklogNs = now + 100000000;
+            DfbNative.dfb_get_stats(session, ref stats);
+            backlog = stats.ringUsedOut >= Dfb.RING_SLOTS / 2 || stats.outboxCount > 0;
+        }
         internal void Send(ref DfbEvent e) { DfbNative.dfb_send(session, ref e); }
         // Events seen lost on the way from Doom (seq gaps); any is a bridge fault.
         internal ulong SeqGaps() { DfbNative.dfb_get_stats(session, ref faultStats); return faultStats.seqGaps; }
@@ -687,6 +704,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             // Doom does not publish while a hold blocks its main thread (a big dungeon spawn), so a LOADING state stays held
             // well past the 1 s heartbeat limit; only a dead Doom (no state for 60 s) releases it without a fresh phase.
             loadingPause.Tick(age >= 0 && age < 60000000000L && peer.uzPhase == Dfb.UZ_PHASE_LOADING);
+            CheckBacklog(now);
             DoomerfallLoadingPauseTest.Tick(this, loadingPause.Held);
 
             if (alive && now >= nextPingNs)

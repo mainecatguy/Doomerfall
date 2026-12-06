@@ -31,6 +31,7 @@
 
 #include "a_dynlight.h"
 #include "dd_lootrng.h" // [Doomerfall]
+#include "dd_lookreg.h" // [Doomerfall]
 #include "dd_shotsource.h" // [Doomerfall]
 #include "a_keys.h"
 #include "a_morph.h"
@@ -5581,6 +5582,7 @@ void ConstructActor(AActor *actor, const DVector3 &pos, bool SpawningMapThing)
 	DD_LootInherit(actor); // [Doomerfall] no-op unless a fixed loot roll is running
 	DD_SpawnerHandoff(actor); // [Doomerfall] no-op unless a DRLA spawner holding a placed monster's id made it
 	DD_ShotSourceSpawned(actor); // [Doomerfall] which actor spawned it; no-op outside bridge sessions
+	DD_LookRegister(actor); // [Doomerfall] the look label and use key pick among these
 	if (!SpawningMapThing)
 	{
 		actor->CallBeginPlay ();
@@ -5960,6 +5962,7 @@ void AActor::OnDestroy ()
 	}
 
 
+	DD_LookUnregister(this); // [Doomerfall]
 	ClearBehaviors();
 
 	DeleteAttachedLights();
@@ -8575,6 +8578,7 @@ void AActor::Revive()
 {
 	AActor *info = GetDefault();
 	FLinkContext ctx;
+	DD_LookRegister(this); // [Doomerfall] a dead monster left the look registry; it counts again
 	ddLootRng = ddAiRng = 0; ddNoDrops = 0; // [Doomerfall] alive again: its live state is seeded again from its id; ddDied stays, so it drops nothing again
 
 	bool flagchange = (flags & (MF_NOBLOCKMAP | MF_NOSECTOR)) != (info->flags & (MF_NOBLOCKMAP | MF_NOSECTOR));

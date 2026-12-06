@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0xdf8e43b0179317c6UL;
+        public const ulong SchemaHash = 0x72bce5ee58421e6dUL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -192,6 +192,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint NPC_TAG_SHIFT = 61;
         public const uint TOWNSPERSON_TAG = 7;
         public const uint TOWNSPERSON_GUARD = 1;  // dfb_townsperson.flags: idles with the guard record
+        public const uint TOWNSPERSON_GONE = 2;  // dfb_townsperson.flags, in a DFB_TOWNSFOLK_UPDATE list: this person is no longer listed
         public const uint MONSTER_TAG = 5;
         public const uint MONSTER_TAG_SHIFT = 61;
         public const uint MONSTER_MEMBER_BITS = 12;
@@ -450,6 +451,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint PLACE_NO_NAME = 65535;
         public const uint TOWNSFOLK_STREETS = 0;
         public const uint TOWNSFOLK_INTERIOR = 1;
+        public const uint TOWNSFOLK_UPDATE = 2;
 
         // Native size of every generated struct, for the attach check.
         public static readonly Type[] StructTypes = { typeof(DfbHudArt), typeof(DfbHudPicture), typeof(DfbFaces), typeof(DfbFace), typeof(DfbHotkeyRow), typeof(DfbHotkeyEntry), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbQuestMoveEnd), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbFistStamina), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbFoeCalm), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbDoorWarning), typeof(DfbDungeonAction), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };

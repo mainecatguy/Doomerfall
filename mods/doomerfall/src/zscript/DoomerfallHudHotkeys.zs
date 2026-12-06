@@ -108,15 +108,11 @@ extend class DoomerfallHud
 		return none;
 	}
 
-	// The fist (key 1 always holds it, and it is no Daggerfall item): the ready frame of whatever replaces Doom's Fist
-	// (DRLA's RLFist), else Doom's own.
+	// The fist (key 1 always holds it, and it is no Daggerfall item): our own whole-fist picture. It has no pickup
+	// sprite, and its in-hand sprites (Doom's PUNGA0; DRLA's are invisible when ready) are cut off by the screen's bottom.
 	ui static TextureID FistArt()
 	{
-		class<Actor> fist = Actor.GetReplacement("Fist");
-		TextureID tex;
-		if (fist) tex = FirstSprite(GetDefaultByType(fist).FindState("Ready"));
-		if (!tex.IsValid()) tex = TexMan.CheckForTexture("PUNGA0", TexMan.Type_Sprite);
-		return tex;
+		return TexMan.CheckForTexture("DFFISTIC", TexMan.Type_Any);
 	}
 
 	ui static TextureID FirstSprite(State st)

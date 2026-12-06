@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "../../bridge/doomerfall_bridge.h"
+#include "dd_look_test.h"
 #include "actor.h"
 #include "actorinlines.h"
 #include "d_player.h"
@@ -186,6 +187,7 @@ void DD_LookFrame(dfb_session *session)
 	static int lastTic = -1;
 	if (!session || gametic == lastTic) return;
 	lastTic = gametic;
+	DDLookProbe probe; // -ddlooktest: times the work below
 	const std::string label = Label(session);
 	if (label == shown) return;
 	shown = label;

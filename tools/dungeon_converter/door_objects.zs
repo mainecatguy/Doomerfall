@@ -315,6 +315,7 @@ class DFDoor : Actor
 			// A door that would swing into a body waits, without pushing, and goes on once the way is clear.
 			// Using it while it waits sends it back. Ordinary doors ignore solid props; city gates are held by them too.
 			stalled = !Clear(next, !solidWhenOpen);
+			if (stalled) ShoveFromSwing(next);
 			if (!stalled)
 			{
 				swung = next;
@@ -324,6 +325,195 @@ class DFDoor : Actor
 			}
 		}
 		if (passable || level.maptime % 35 == checkPhase) UpdateBlocking();
+		if (swung > 0 && level.maptime % STAND_TICS == checkPhase % STAND_TICS) CheckDoorway();
+		if (shoved.Size()) ShoveDoorway();
+	}
+
+	// [Doomerfall] Monsters do not hold a doorway (owner, 2026-12-05). Two cases, and a player is never shoved:
+	// - The door swings into a monster: it waits as before (Tick), and the monster is shoved out of the swing a little
+	//   each tic, so the door goes on a few tics later.
+	// - A monster stands in an open doorway (its body across the closed leaf's line, within the opening) at two doorway
+	//   checks running while a player is near: it is shoved out of the doorway, away from the player, a little each tic
+	//   until clear, so the player can walk through. A monster walking through moves too far between checks to count.
+	// Shoves are real moves (TryMove): walls, ledges and other bodies stop them, and then the other way is tried.
+	const SHOVE_STEP = 4.0;		// units per tic
+	const SHOVE_TICS = 35;		// a doorway shove gives up after a second
+	const NEAR = 160.0;			// a player within this of the doorway's edge (and on its floor) makes the doorway checked
+	const STAND_TICS = 17;		// the doorway check's period, staggered by checkPhase
+	const STAND_MOVE = 16.0;	// moved less than this between two checks: standing there
+	const STEP_OUT = 32.0;			// a doorway shove ends this far past the doorway, room for the player to step out of it
+	Array<Actor> shoved;		// monsters being shoved out of the doorway, with tics left and the side (+1 along Normal)
+	Array<int> shoveLeft;
+	Array<double> shoveSide;
+	Array<Actor> standing;		// monsters in the doorway at the last check, and where
+	Array<double> standingX, standingY;
+
+	// The closed leaf's normal in the world: the direction of positive Across.
+	vector2 Normal()
+	{
+		double c = cos(closedAngle), s = sin(closedAngle);
+		return leafAlongY ? (c, s) : (-s, c);
+	}
+
+	// A world point in the closed pose: x along the leaf (as linkX), y across from the leaf's line.
+	vector2 ClosedLocal(vector2 p)
+	{
+		vector2 d = p - (pivotX, pivotY);
+		double c = cos(closedAngle), s = sin(closedAngle);
+		double lx = d.x * c + d.y * s, ly = d.y * c - d.x * s;
+		return leafAlongY ? (ly, lx - rowY) : (lx, ly - rowY);
+	}
+
+	double OpeningLow() { return linkX.Size() ? linkX[0] - linkRadius : 0; }
+	double OpeningHigh() { return linkX.Size() ? linkX[linkX.Size() - 1] + linkRadius : 0; }
+
+	// The side of the leaf's line the door swings to: +1 along Normal, or -1.
+	double SwingSide()
+	{
+		vector2 a = ToWorld(centerX, centerY, closedAngle), b = ToWorld(centerX, centerY, closedAngle + 10 * swingDir);
+		return (b - a) dot Normal() >= 0 ? 1 : -1;
+	}
+
+	static bool Shovable(Actor t)
+	{
+		return t && t.bISMONSTER && !t.player && t.health > 0 && t.bSOLID && !t.bNOCLIP && !(t is "DFDoorBlocker");
+	}
+
+	// The body stands across the closed leaf's line, within the opening, on this door's floor.
+	bool InDoorway(Actor t, double margin = 0)
+	{
+		vector2 l = ClosedLocal(t.pos.xy);
+		return l.x > OpeningLow() && l.x < OpeningHigh() && abs(l.y) < t.radius + linkRadius + margin && t.pos.z < top && t.pos.z + t.height > bottom;
+	}
+
+	// Moves the monster one step along the first direction that lets it; the index of that direction, or -1.
+	int Shove(Actor t, vector2 a, vector2 b, vector2 c = (0, 0))
+	{
+		for (int i = 0; i < 3; i++)
+		{
+			vector2 dir = i == 0 ? a : i == 1 ? b : c;
+			if (dir != (0, 0) && t.TryMove(t.pos.xy + dir * SHOVE_STEP, false)) return i;
+		}
+		return -1;
+	}
+
+	// When no step works (a squeezed monster's step can fail in a doorway narrower than it): puts the monster on the
+	// nearest spot across the leaf's line, clear of the opening, where its whole body fits, the given side first and
+	// out to reach, starting margin past the doorway. False, leaving it where it was, if there is none.
+	bool Pop(Actor t, double firstSide, double reach, double margin = 2)
+	{
+		vector2 l = ClosedLocal(t.pos.xy);
+		vector3 old = t.pos;
+		for (double d = t.radius + linkRadius + margin; d <= reach; d += 4)
+		{
+			for (int s = 0; s < 2; s++)
+			{
+				double across = (s == 0 ? firstSide : -firstSide) * d;
+				vector2 w = leafAlongY ? ToWorld(across + rowY, l.x, closedAngle) : ToWorld(l.x, across + rowY, closedAngle);
+				t.SetOrigin((w, old.z), false);
+				if (t.TestMobjLocation()) return true;
+			}
+		}
+		t.SetOrigin(old, false);
+		return false;
+	}
+
+	// The door waits on a body at this swing: every monster in the way is shoved one step, out from the hinge when
+	// opening, back through the doorway (away from the swing side) when closing.
+	void ShoveFromSwing(double next)
+	{
+		double angle = closedAngle + next * swingDir;
+		double size = LinkSize(angle);
+		Array<Actor> found;
+		for (int i = 0; i < links.Size(); i++)
+		{
+			vector2 at = LinkAt(i, angle);
+			let it = BlockThingsIterator.CreateFromPos(at.x, at.y, bottom, top - bottom, linkRadius, false);
+			while (it.Next())
+			{
+				Actor t = it.thing;
+				if (!Shovable(t) || found.Find(t) < found.Size()) continue;
+				double tr = t.DD_MoveRadius();	// as Clear
+				if (abs(t.pos.x - at.x) >= tr + size || abs(t.pos.y - at.y) >= tr + size) continue;
+				if (t.pos.z >= top || t.pos.z + t.height <= bottom) continue;
+				found.Push(t);
+			}
+		}
+		vector2 n = Normal() * SwingSide();
+		foreach (t : found)
+		{
+			vector2 away = t.pos.xy - (pivotX, pivotY);
+			away = away.Length() > 0.01 ? away.Unit() : n;
+			int way = moving > 0 ? Shove(t, away, n) : Shove(t, -n, away);
+			if (way < 0) Pop(t, (moving > 0 ? 1 : -1) * SwingSide(), OpeningHigh() - OpeningLow() + t.radius + 8);	// clear of the whole swing
+		}
+	}
+
+	// The nearest player near the doorway on its floor, or null.
+	Actor NearPlayer()
+	{
+		vector2 mid = ToWorld(centerX, centerY, closedAngle);
+		double reach = NEAR + (OpeningHigh() - OpeningLow()) / 2;
+		Actor best = null;
+		for (int i = 0; i < MAXPLAYERS; i++)
+		{
+			if (!playeringame[i]) continue;
+			let mo = players[i].mo;
+			if (!mo || mo.health <= 0 || mo.pos.z >= top || mo.pos.z + mo.height <= bottom) continue;
+			double d = (mo.pos.xy - mid).Length();
+			if (d < reach) { reach = d; best = mo; }
+		}
+		return best;
+	}
+
+	void CheckDoorway()
+	{
+		Actor p = NearPlayer();
+		if (!p) { standing.Clear(); standingX.Clear(); standingY.Clear(); return; }
+		vector2 mid = ToWorld(centerX, centerY, closedAngle);
+		Array<Actor> found;
+		Array<double> fx, fy;
+		let it = BlockThingsIterator.CreateFromPos(mid.x, mid.y, bottom, top - bottom, (OpeningHigh() - OpeningLow()) / 2 + 64, false);
+		while (it.Next())
+		{
+			Actor t = it.thing;
+			if (!Shovable(t) || !InDoorway(t) || found.Find(t) < found.Size()) continue;
+			found.Push(t); fx.Push(t.pos.x); fy.Push(t.pos.y);
+			int k = standing.Find(t);
+			if (k >= standing.Size() || (t.pos.xy - (standingX[k], standingY[k])).Length() >= STAND_MOVE || shoved.Find(t) < shoved.Size()) continue;
+			vector2 pl = ClosedLocal(p.pos.xy);
+			double side = pl.y >= 0 ? -1 : 1;	// away from the player
+			shoved.Push(t); shoveLeft.Push(SHOVE_TICS); shoveSide.Push(side);
+			Log(String.Format("DFDOOR shove %s out of doorway at %.0f %.0f (player %.0f away)", t.GetClassName(), mid.x, mid.y, (p.pos.xy - mid).Length()));
+		}
+		standing.Move(found); standingX.Move(fx); standingY.Move(fy);
+	}
+
+	// One step for each monster being shoved out of the doorway, until it is clear. A monster that cannot go away from
+	// the player is shoved out the player's side instead.
+	void ShoveDoorway()
+	{
+		vector2 n = Normal();
+		for (int i = shoved.Size() - 1; i >= 0; i--)
+		{
+			Actor t = shoved[i];
+			bool going = Shovable(t) && --shoveLeft[i] > 0 && InDoorway(t, STEP_OUT);
+			if (going)
+			{
+				int way = Shove(t, n * shoveSide[i], -n * shoveSide[i]);
+				if (way == 1) shoveSide[i] = -shoveSide[i];
+				if (way < 0) Pop(t, shoveSide[i], t.radius + linkRadius + STEP_OUT + 40, STEP_OUT);
+				continue;
+			}
+			if (t && shoveLeft[i] <= 0) Log(String.Format("DFDOOR shove of %s gave up: no room on either side", t.GetClassName()));
+			shoved.Delete(i); shoveLeft.Delete(i); shoveSide.Delete(i);
+		}
+	}
+
+	static void Log(String text)
+	{
+		let dbg = CVar.FindCVar("dd_debugmessages");
+		Console.PrintfEx((dbg && dbg.GetBool()) ? PRINT_HIGH : PRINT_HIGH | PRINT_NONOTIFY | PRINT_NOCONSOLE, "%s", text); // diagnostics: on screen only with dd_debugmessages
 	}
 }
 

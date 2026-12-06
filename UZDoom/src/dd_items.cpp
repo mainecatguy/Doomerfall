@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include "dd_lootrng.h"
+#include "dd_lookreg.h"
 #include <cinttypes>
 #include <cstdlib>
 #include <cstring>
@@ -155,10 +156,9 @@ AActor *ContainerOnRay(AActor *pmo, player_t *player, DAngle lower, double &dist
 	const DVector3 eye(pmo->X(), pmo->Y(), player->viewz);
 	AActor *best = nullptr;
 	distance = HUGE_VAL;
-	TThinkerIterator<AActor> it(pmo->Level);
-	while (AActor *mo = it.Next())
+	for (AActor *mo : DD_LookCandidates(pmo->Level))
 	{
-		if (!IsWorldContainer(mo)) continue;
+		if (!mo || !IsWorldContainer(mo)) continue;
 		const double t = BoxHit(eye, dir, mo);
 		if (t >= 0 && t < distance)
 		{
@@ -220,13 +220,16 @@ AActor *ItemInView(player_t *player, bool doomItems, bool touchToo = false, bool
 {
 	AActor *pmo = player->mo, *best = nullptr;
 	double bestScore = -HUGE_VAL;
-	TThinkerIterator<AActor> it(pmo->Level);
-	while (AActor *mo = it.Next())
+	for (AActor *mo : DD_LookCandidates(pmo->Level, !look)) // Only the label may use a list up to a second old.
 	{
+		if (!mo) continue;
 		const bool pile = IsWorldPile(mo);
-		if (!pile && (!doomItems || !(mo->flags & MF_SPECIAL) || !(touchToo ? DD_PickupVisible(mo) : DD_PickupNeedsUse(mo)))) continue;
+		if (!pile && (!doomItems || !(mo->flags & MF_SPECIAL))) continue;
+		// The aim test is cheap and most items are out of reach, so it comes before the class checks.
 		const double score = AimScore(pmo, player, mo);
-		if (score > bestScore && P_CheckSight(pmo, mo, SF_IGNOREVISIBILITY) && !(look && OtherStorey(player, mo)))
+		if (score <= bestScore) continue;
+		if (!pile && !(touchToo ? DD_PickupVisible(mo) : DD_PickupNeedsUse(mo))) continue;
+		if (P_CheckSight(pmo, mo, SF_IGNOREVISIBILITY) && !(look && OtherStorey(player, mo)))
 		{
 			bestScore = score;
 			best = mo;
