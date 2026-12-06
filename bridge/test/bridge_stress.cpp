@@ -101,12 +101,16 @@ void Kill(HANDLE process)
 
 // Reads until a stop event. Exit 0 if every payload is intact and seq never moves backward by
 // more than the one possible redelivery or skips.
-int ChildConsume(const char *id)
+// With strict, the consumer first stops reading for pauseMs (a peer busy loading), then must see every value from 0
+// in order with contiguous seq: exit 15 on any loss, repeat, or reordering.
+int ChildConsume(const char *id, DWORD pauseMs = 0, bool strict = false)
 {
 	dfb_session *s = nullptr;
 	if (dfb_attach(id, DFB_SIDE_UZ, &s) != DFB_OK) return 10;
+	if (pauseMs) Sleep(pauseMs);
 	dfb_event e;
 	uint32_t last = 0;
+	uint64_t expected = 0;
 	const ULONGLONG deadline = GetTickCount64() + 25000;
 	for (;;)
 	{
@@ -119,8 +123,11 @@ int ChildConsume(const char *id)
 		}
 		if (rc != DFB_GOT) return 12;
 		if (e.kind == KindStop) break;
-		if (!Valid(e)) return 13;
+		uint64_t value = 0;
+		if (!Valid(e, &value)) return 13;
 		if (last && e.seq != last + 1 && e.seq != last) return 14;
+		if (strict && (value != expected || (last && e.seq != last + 1))) return 15;
+		expected++;
 		last = e.seq;
 	}
 	dfb_close(s);
@@ -231,6 +238,8 @@ void TestAttachChecks()
 	Report("attach checks (missing, invalid ID, duplicate, magic, version, layout)", before);
 }
 
+// No event is refused while the peer is merely slow: the outbox grows far past its starting size, and everything arrives
+// in order once the peer reads again.
 void TestOverflow()
 {
 	const int before = failures;
@@ -242,18 +251,21 @@ void TestOverflow()
 
 	dfb_event e;
 	int ok = 0, queued = 0, full = 0;
-	const uint64_t attempts = DFB_RING_SLOTS + DFB_OUTBOX_SLOTS + 100;
+	const uint64_t attempts = DFB_RING_SLOTS + 8 * DFB_OUTBOX_SLOTS + 100;
 	for (uint64_t v = 0; v < attempts; v++)
 	{
-		Fill(e, ok + queued);
+		Fill(e, v);
 		int rc = dfb_send(tx, &e);
 		if (rc == DFB_OK) ok++;
 		else if (rc == DFB_QUEUED) queued++;
 		else if (rc == DFB_ERR_OUTBOX_FULL) full++;
 	}
 	Check(ok == (int)DFB_RING_SLOTS, "ring accepts exactly its capacity");
-	Check(queued == (int)DFB_OUTBOX_SLOTS, "outbox accepts exactly its capacity");
-	Check(full == 100, "sends beyond the outbox are refused, not dropped");
+	Check(queued == (int)(attempts - DFB_RING_SLOTS), "the outbox keeps every other event, growing past its starting size");
+	Check(full == 0, "nothing is refused below the outbox limit");
+	dfb_stats st;
+	dfb_get_stats(tx, &st);
+	Check(st.outbox_capacity >= 8 * DFB_OUTBOX_SLOTS && st.refused == 0, "outbox grew; refused stays 0");
 
 	uint64_t expected = 0;
 	uint32_t lastSeq = 0;
@@ -275,9 +287,182 @@ void TestOverflow()
 		expected++;
 	}
 	Check(ordered, "all events arrive in order with contiguous seq after overflow");
-	Check(expected == DFB_RING_SLOTS + DFB_OUTBOX_SLOTS, "every accepted event arrives exactly once");
+	Check(expected == attempts, "every event arrives exactly once");
+	dfb_get_stats(rx, &st);
+	Check(st.seq_gaps == 0, "no seq gaps");
 	dfb_close(tx); dfb_close(rx); dfb_close(owner);
-	Report("overflow to outbox, hard cap, ordered recovery", before);
+	Report("overflow to a growing outbox, ordered recovery", before);
+}
+
+// The one remaining failure: a peer that stopped reading long ago fills the outbox to its limit. Then dfb_send refuses
+// loudly (DFB_ERR_OUTBOX_FULL, stats.refused), and the receiver counts the gap instead of seeing seamless data.
+void TestHardCap()
+{
+	const int before = failures;
+	const std::string id = NewId("hardcap");
+	dfb_session *owner = nullptr, *tx = nullptr, *rx = nullptr;
+	dfb_create(id.c_str(), &owner);
+	dfb_attach(id.c_str(), DFB_SIDE_DF, &tx);
+	dfb_attach(id.c_str(), DFB_SIDE_UZ, &rx);
+	dfb_event e;
+	const uint64_t accepted = uint64_t(DFB_RING_SLOTS) + DFB_OUTBOX_MAX_SLOTS;
+	uint64_t full = 0, v = 0;
+	for (; v < accepted + 50; v++)
+	{
+		Fill(e, v);
+		if (dfb_send(tx, &e) == DFB_ERR_OUTBOX_FULL) full++;
+	}
+	dfb_stats st;
+	dfb_get_stats(tx, &st);
+	Check(full == 50 && st.refused == 50, "past the outbox limit, sends are refused and counted");
+	uint64_t got = 0;
+	for (;;)
+	{
+		if (dfb_receive(rx, &e) == DFB_GOT) { got++; continue; }
+		dfb_flush(tx);
+		if (dfb_receive(rx, &e) != DFB_GOT) break;
+		got++;
+	}
+	Check(got == accepted, "every accepted event arrives");
+	Fill(e, v);
+	dfb_send(tx, &e);
+	dfb_flush(tx);
+	Check(dfb_receive(rx, &e) == DFB_GOT, "the next event arrives");
+	dfb_get_stats(rx, &st);
+	Check(st.seq_gaps == 1, "the receiver counts the refused run as a gap");
+	dfb_close(tx); dfb_close(rx); dfb_close(owner);
+	Report("outbox limit: loud refusal, gap seen by the receiver", before);
+}
+
+// A flood from a game-like sender (bursts each "frame") while the peer process stops reading for two seconds, as when
+// it loads a map: every event arrives in order, none refused.
+void TestFlood()
+{
+	const int before = failures;
+	const std::string id = NewId("flood");
+	dfb_session *owner = nullptr, *tx = nullptr;
+	dfb_create(id.c_str(), &owner);
+	dfb_attach(id.c_str(), DFB_SIDE_DF, &tx);
+	HANDLE child = Spawn("consume " + id + " 2000");
+	dfb_event e;
+	const uint64_t total = 400000;
+	uint64_t refused = 0;
+	uint32_t peak = 0;
+	for (uint64_t v = 0; v < total;)
+	{
+		for (int i = 0; i < 2048 && v < total; i++, v++)
+		{
+			Fill(e, v);
+			if (dfb_send(tx, &e) < 0) refused++;
+		}
+		dfb_flush(tx);
+		dfb_stats st;
+		dfb_get_stats(tx, &st);
+		peak = std::max(peak, st.outbox_count);
+		Sleep(1);
+	}
+	e = {}; e.kind = KindStop;
+	dfb_send(tx, &e);
+	while (dfb_flush(tx) > 0) Sleep(1);
+	const DWORD code = WaitExit(child, 30000);
+	printf("  %llu events, outbox peak %u while the peer paused, refused %llu, consumer exit %lu\n",
+		(unsigned long long)total, peak, (unsigned long long)refused, code);
+	Check(refused == 0, "no event refused");
+	Check(peak > DFB_OUTBOX_SLOTS, "the pause really overflowed the old fixed outbox");
+	Check(code == 0, "the paused peer received every event, in order, seq contiguous");
+	dfb_close(tx); dfb_close(owner);
+	Report("flood while the peer stops reading (cross-process)", before);
+}
+
+void SendText(dfb_session *s, uint32_t n)
+{
+	dfb_event t{};
+	t.kind = DFB_KIND_TEXT;
+	snprintf(reinterpret_cast<char *>(t.payload), sizeof(t.payload), "busy %u", n);
+	dfb_send(s, &t);
+}
+
+// A slaughter-sized place record (BEGIN, names, 50,000 facts, END) sent in one go, mixed with other traffic in both
+// directions, while the receiver is not reading: it is assembled complete, the way dd_locations.cpp assembles it.
+void TestPlaceRecordUnderLoad()
+{
+	const int before = failures;
+	const std::string id = NewId("record");
+	dfb_session *owner = nullptr, *df = nullptr, *uz = nullptr;
+	dfb_create(id.c_str(), &owner);
+	dfb_attach(id.c_str(), DFB_SIDE_DF, &df);
+	dfb_attach(id.c_str(), DFB_SIDE_UZ, &uz);
+	const uint32_t facts = 50000, names = 40, generation = 7;
+	dfb_event e{};
+	const dfb_place h{ generation, DFB_PLACE_DUNGEON, 123, DFB_PLACE_KNOWN, facts, names, 0, 0 };
+	e.kind = DFB_KIND_PLACE_BEGIN;
+	memcpy(e.payload, &h, sizeof(h));
+	dfb_send(df, &e);
+	uint32_t busy = 0;
+	for (uint32_t n = 0; n < names; n++)
+	{
+		dfb_place_name pn{};
+		pn.generation = generation;
+		pn.index = uint16_t(n);
+		snprintf(pn.text, sizeof(pn.text), "Class%u", n);
+		e = {}; e.kind = DFB_KIND_PLACE_NAME;
+		memcpy(e.payload, &pn, sizeof(pn));
+		dfb_send(df, &e);
+	}
+	for (uint32_t i = 0; i < facts; i++)
+	{
+		dfb_place_fact f{};
+		f.id = 0xA000000000000000ULL + i;
+		f.generation = generation;
+		f.kind = DFB_FACT_CORPSE;
+		f.cls = uint16_t(i % names);
+		e = {}; e.kind = DFB_KIND_PLACE_FACT;
+		memcpy(e.payload, &f, sizeof(f));
+		dfb_send(df, &e);
+		if (i % 8 == 0) SendText(df, busy++);
+		if (i % 64 == 0) { SendText(uz, busy++); dfb_flush(uz); }
+		if (i % 2048 == 0) dfb_flush(df);
+	}
+	e = {}; e.kind = DFB_KIND_PLACE_END;
+	memcpy(e.payload, &h, sizeof(h));
+	Check(dfb_send(df, &e) >= 0, "END accepted");
+	dfb_stats st;
+	dfb_get_stats(df, &st);
+	Check(st.refused == 0, "nothing refused while the receiver was not reading");
+	printf("  record: %u facts, %u other events mixed in; sender outbox peak %u\n", facts, busy, st.outbox_peak);
+
+	// Receive as dd_locations.cpp does: BEGIN opens the record of its generation, NAME/FACT append, END closes it.
+	bool open = false, complete = false, idsInOrder = true;
+	uint32_t gotFacts = 0, gotNames = 0, gotOther = 0;
+	for (int idle = 0; idle < 3;)
+	{
+		dfb_flush(df);
+		if (dfb_receive(uz, &e) != DFB_GOT) { idle++; continue; }
+		idle = 0;
+		if (e.kind == DFB_KIND_PLACE_BEGIN) { open = true; gotFacts = gotNames = 0; }
+		else if (e.kind == DFB_KIND_PLACE_NAME && open) gotNames++;
+		else if (e.kind == DFB_KIND_PLACE_FACT && open)
+		{
+			dfb_place_fact f;
+			memcpy(&f, e.payload, sizeof(f));
+			if (f.id != 0xA000000000000000ULL + gotFacts) idsInOrder = false;
+			gotFacts++;
+		}
+		else if (e.kind == DFB_KIND_PLACE_END && open)
+		{
+			dfb_place end;
+			memcpy(&end, e.payload, sizeof(end));
+			complete = gotFacts == end.facts && gotNames == end.names;
+			open = false;
+		}
+		else if (e.kind == DFB_KIND_TEXT) gotOther++;
+	}
+	Check(complete && idsInOrder, "the place record arrived complete and in order");
+	dfb_get_stats(uz, &st);
+	Check(st.seq_gaps == 0, "no seq gaps");
+	printf("  received %u facts, %u names, %u other events\n", gotFacts, gotNames, gotOther);
+	dfb_close(df); dfb_close(uz); dfb_close(owner);
+	Report("slaughter-sized place record under other traffic", before);
 }
 
 void TestWraparound()
@@ -431,7 +616,7 @@ void TestKillConsumer()
 	// With no consumer the sender must fill up and get a clean refusal, never block.
 	int64_t worst = 0;
 	int refused = 0;
-	for (int i = 0; i < 40000 && !refused; i++)
+	for (uint64_t i = 0; i < uint64_t(DFB_RING_SLOTS) + DFB_OUTBOX_MAX_SLOTS + 10 && !refused; i++)
 	{
 		Fill(e, v);
 		const int64_t t = dfb_now_ns();
@@ -440,7 +625,7 @@ void TestKillConsumer()
 		if (rc == DFB_ERR_OUTBOX_FULL) refused = 1; else v++;
 	}
 	Check(refused == 1, "sender reaches a clean refusal with a dead consumer");
-	printf("  worst dfb_send with dead consumer: %.1f us\n", worst / 1000.0);
+	printf("  worst dfb_send with dead consumer (outbox growth copies included): %.1f us\n", worst / 1000.0);
 
 	// A replacement consumer picks up the backlog and verifies it.
 	child = Spawn("consume " + id);
@@ -532,7 +717,7 @@ int main(int argc, char **argv)
 	if (argc >= 4 && !strcmp(argv[1], "child"))
 	{
 		const std::string role = argv[2];
-		if (role == "consume") return ChildConsume(argv[3]);
+		if (role == "consume") return ChildConsume(argv[3], argc > 4 ? (DWORD)atoi(argv[4]) : 0, argc > 4);
 		if (role == "produce") return ChildProduce(argv[3], argc > 4 ? _strtoui64(argv[4], nullptr, 10) : 0);
 		if (role == "echo") return ChildEcho(argv[3]);
 		if (role == "state") return ChildState(argv[3]);
@@ -543,6 +728,9 @@ int main(int argc, char **argv)
 	printf("protocol %u, layout hash %016llx\n", dfb_protocol_version(), dfb_layout_hash());
 	TestAttachChecks();
 	TestOverflow();
+	TestHardCap();
+	TestFlood();
+	TestPlaceRecordUnderLoad();
 	TestWraparound();
 	TestCrossProcess();
 	TestStateTearing();

@@ -30,6 +30,7 @@
 
 void DD_SetupWait(const char *system);	// dd_setup.cpp: the arrival autosave waits for the entered place's record
 void DD_SetupDone(const char *system);
+bool DD_LocationsTestShort();	// dd_bridge_test.cpp: -dfshortrecordtest
 
 namespace
 {
@@ -54,9 +55,17 @@ struct Incoming
 	int mooks = -1;
 	std::vector<DDPlanQuest> plan;
 	bool complete = false;
+	uint64_t gapsAtBegin = 0;	// the bridge's lost-event count when BEGIN arrived
 };
 Incoming in;					// the entered dungeon or interior
 std::vector<Incoming> chunksIn;	// exterior chunk records of the world answer, complete, waiting for the playsim
+
+// Events the bridge saw lost on the way here (seq gaps). The bridge does not lose events, so any is a bridge fault.
+uint64_t BridgeGaps()
+{
+	dfb_stats stats{};
+	return lastSession && dfb_get_stats(lastSession, &stats) == DFB_OK ? stats.seq_gaps : 0;
+}
 
 const char *KindName(uint32_t kind)
 {
@@ -418,11 +427,11 @@ bool DD_LocationsEvent(const dfb_event &e)
 		if (h.place_kind == DFB_PLACE_CHUNK || h.place_kind == DFB_PLACE_WORLD)
 		{
 			chunk = Incoming();
-			if (worldWaiting && h.generation == worldGeneration) { chunk.generation = h.generation; chunk.header = h; chunk.facts.reserve(h.facts); }
+			if (worldWaiting && h.generation == worldGeneration) { chunk.generation = h.generation; chunk.header = h; chunk.facts.reserve(h.facts); chunk.gapsAtBegin = BridgeGaps(); }
 			return true;
 		}
 		in = Incoming();
-		if (h.generation == requestGeneration && waiting) { in.generation = h.generation; in.header = h; in.facts.reserve(h.facts); }
+		if (h.generation == requestGeneration && waiting) { in.generation = h.generation; in.header = h; in.facts.reserve(h.facts); in.gapsAtBegin = BridgeGaps(); }
 		return true;
 	}
 	case DFB_KIND_PLACE_NAME:
@@ -460,7 +469,29 @@ bool DD_LocationsEvent(const dfb_event &e)
 		memcpy(&h, e.payload, sizeof(h));
 		Incoming *rec = current(h.generation);
 		if (!rec) return true;
-		if (rec->facts.size() != h.facts) DD_DebugPrintf(TEXTCOLOR_RED "DDLOC record of %s%d,%d arrived with %d of %u facts\n", KindName(h.place_kind), h.map_id, h.key, int(rec->facts.size()), h.facts);
+		// A record that arrived short (an event lost on the way) is a bridge fault: said loudly, and never built from.
+		// The entered place is then built from Doom's cache, as when no record arrives. Nothing is asked again.
+		const uint32_t facts = h.facts + (DD_LocationsTestShort() ? 1 : 0);	// test only: -dfshortrecordtest
+		const uint32_t planLines = uint32_t(rec->plan.size()) + (rec->mooks >= 0 ? 1 : 0);
+		const uint64_t lost = BridgeGaps() - rec->gapsAtBegin;
+		if (rec->facts.size() != facts || rec->names.size() != h.names || planLines != h.plan_lines || lost)
+		{
+			DD_DebugPrintf(TEXTCOLOR_RED "DDLOC BRIDGE FAULT: the record of %s%d,%d (request %u) arrived short: %d of %u facts, %d of %u names, %u of %u plan lines, %" PRIu64 " seq gaps; not used\n",
+				KindName(h.place_kind), h.map_id, h.key, h.generation, int(rec->facts.size()), facts, int(rec->names.size()), h.names, planLines, h.plan_lines, lost);
+			if (rec == &chunk)
+			{
+				if (h.place_kind == DFB_PLACE_WORLD) worldDone = true;
+				chunk = Incoming();
+			}
+			else if (waiting)
+			{
+				in = Incoming();
+				waiting = false;
+				DD_SetupDone("place");
+				DD_DebugPrintf(TEXTCOLOR_RED "DDLOC %s is built from Doom's cache, not from the short record\n", PlaceName(requestPlace).GetChars());
+			}
+			return true;
+		}
 		if (rec == &chunk)
 		{
 			if (h.place_kind == DFB_PLACE_WORLD) worldDone = true;

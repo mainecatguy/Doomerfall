@@ -338,9 +338,9 @@ struct dfb_session
 	Ring *in = nullptr;  // ring we consume from
 	TripleBuffer *own = nullptr;
 	TripleBuffer *peer = nullptr;
-	dfb_event *outbox = nullptr; // local FIFO
-	uint32_t outboxHead = 0, outboxCount = 0, outboxPeak = 0;
-	uint64_t sent = 0, received = 0, queued = 0, gaps = 0;
+	dfb_event *outbox = nullptr; // local FIFO, a power-of-two ring that doubles when full (see dfb_send)
+	uint32_t outboxCap = 0, outboxHead = 0, outboxCount = 0, outboxPeak = 0;
+	uint64_t sent = 0, received = 0, queued = 0, gaps = 0, refused = 0;
 };
 
 namespace
@@ -403,10 +403,25 @@ int FlushOutbox(dfb_session *s)
 	while (s->outboxCount)
 	{
 		if (!PushRing(*s->out, s->outbox[s->outboxHead])) break;
-		s->outboxHead = (s->outboxHead + 1) % DFB_OUTBOX_SLOTS;
+		s->outboxHead = (s->outboxHead + 1) & (s->outboxCap - 1);
 		s->outboxCount--;
 	}
 	return (int)s->outboxCount;
+}
+
+// Doubles the outbox, keeping its order. False at DFB_OUTBOX_MAX_SLOTS or when memory runs out.
+bool GrowOutbox(dfb_session *s)
+{
+	if (s->outboxCap >= DFB_OUTBOX_MAX_SLOTS) return false;
+	const uint32_t cap = s->outboxCap * 2;
+	dfb_event *grown = static_cast<dfb_event *>(std::malloc(size_t(cap) * sizeof(dfb_event)));
+	if (!grown) return false;
+	for (uint32_t i = 0; i < s->outboxCount; i++) grown[i] = s->outbox[(s->outboxHead + i) & (s->outboxCap - 1)];
+	std::free(s->outbox);
+	s->outbox = grown;
+	s->outboxCap = cap;
+	s->outboxHead = 0;
+	return true;
 }
 
 bool SurfaceName(const char *id, char *out, size_t cap)
@@ -521,6 +536,7 @@ DFB_API int dfb_attach(const char *session_id, int side, dfb_session **out)
 	{
 		s->outbox = static_cast<dfb_event *>(std::calloc(DFB_OUTBOX_SLOTS, sizeof(dfb_event)));
 		if (!s->outbox) rc = DFB_ERR_OS;
+		s->outboxCap = DFB_OUTBOX_SLOTS;
 	}
 	if (rc != DFB_OK)
 	{
@@ -560,12 +576,18 @@ DFB_API int dfb_send(dfb_session *s, const dfb_event *event)
 		s->sent++;
 		return DFB_OK;
 	}
-	if (s->outboxCount >= DFB_OUTBOX_SLOTS)
+	// The ring is full: the outbox keeps the event, growing if it must. Only a peer that stopped reading long ago (or
+	// no memory) gets here with a full outbox at its limit. Then the event is lost: a bridge fault, said loudly. Its seq
+	// stays used, so the receiver counts the gap too.
+	if (s->outboxCount >= s->outboxCap && !GrowOutbox(s))
 	{
-		s->out->nextSeq.fetch_sub(1, std::memory_order_relaxed); // the event was not accepted
+		s->refused++;
+		if ((s->refused & (s->refused - 1)) == 0) // the 1st, 2nd, 4th, 8th...: loud without flooding
+			fprintf(stderr, "doomerfall bridge: BRIDGE FAULT: side %d refused event kind %u seq %u (%llu refused so far); outbox holds %u events, the peer is not reading\n",
+				s->side, unsigned(e.kind), e.seq, (unsigned long long)s->refused, s->outboxCount);
 		return DFB_ERR_OUTBOX_FULL;
 	}
-	s->outbox[(s->outboxHead + s->outboxCount) % DFB_OUTBOX_SLOTS] = e;
+	s->outbox[(s->outboxHead + s->outboxCount) & (s->outboxCap - 1)] = e;
 	s->outboxCount++;
 	if (s->outboxCount > s->outboxPeak) s->outboxPeak = s->outboxCount;
 	s->sent++;
@@ -589,7 +611,12 @@ DFB_API int dfb_receive(dfb_session *s, dfb_event *out)
 	*out = r.slots[tail & (DFB_RING_SLOTS - 1)];
 	r.tail.store(tail + 1, std::memory_order_release);
 	const uint32_t last = r.lastSeq.load(std::memory_order_relaxed);
-	if (last != 0 && out->seq != last + 1) s->gaps++;
+	if (last != 0 && out->seq != last + 1)
+	{
+		s->gaps++;
+		fprintf(stderr, "doomerfall bridge: BRIDGE FAULT: side %d received seq %u after %u: events lost or repeated (%llu gaps so far)\n",
+			s->side, out->seq, last, (unsigned long long)s->gaps);
+	}
 	r.lastSeq.store(out->seq, std::memory_order_relaxed);
 	s->received++;
 	return DFB_GOT;
@@ -762,6 +789,8 @@ DFB_API int dfb_get_stats(dfb_session *s, dfb_stats *out)
 	out->seq_gaps = s->gaps;
 	out->outbox_count = s->outboxCount;
 	out->outbox_peak = s->outboxPeak;
+	out->refused = s->refused;
+	out->outbox_capacity = s->outboxCap;
 	out->ring_used_out = (uint32_t)(s->out->head.load(std::memory_order_acquire) - s->out->tail.load(std::memory_order_acquire));
 	out->ring_used_in = (uint32_t)(s->in->head.load(std::memory_order_acquire) - s->in->tail.load(std::memory_order_acquire));
 	const int peerSide = s->side == DFB_SIDE_DF ? DFB_SIDE_UZ : DFB_SIDE_DF;

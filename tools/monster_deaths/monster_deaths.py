@@ -1,6 +1,6 @@
 """Builds, assembles, and tests the monster death demo in a private review folder.
 
-usage: monster_deaths.py build | unity | wad | assemble | run NAME [--load] | check | registry save|compare
+usage: monster_deaths.py build | unity | wad | assemble | run NAME [--load] [--drla] [--presave] [--seed N] | check | registry save|compare
 Game data and generated maps stay outside the repo.
 """
 import re
@@ -185,6 +185,8 @@ if __name__ == "__main__":
     elif command == "assemble":
         assemble()
     elif command == "run":
+        if "--seed" in sys.argv:  # made-up deaths recorded in the dungeon first (-dfmonsterseed)
+            EXTRA_DF += ["-dfmonsterseed", sys.argv[sys.argv.index("--seed") + 1]]
         run(sys.argv[2], "--load" in sys.argv, "--drla" in sys.argv, "--presave" in sys.argv)
     elif command == "playcheck":
         launch = pickup.launch_args

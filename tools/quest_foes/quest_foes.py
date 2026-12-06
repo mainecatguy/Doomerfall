@@ -193,10 +193,12 @@ def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=Non
         shutil.copy2(load, save)
     df = ["-dfquestfoetest"] + ([quest] if quest else []) + (["-dfquestturnin", turnin] if turnin else []) + (["-dfquestremove", remove] if remove else [])
     df += (["-dfquestprompt"] if prompt else []) + (["-dfquestset", settask] if settask else []) + (["-dfquestuse", use] if use else []) + (["-dfquestholdseconds", hold] if hold else [])
+    df += os.environ.get("QF_EXTRA_DF", "").split()  # extra Daggerfall test flags from a wrapper (tools/quest_foe_changes)
     if calm:
         (runs / "qa").mkdir(exist_ok=True)
         (runs / "qa" / "inbox.txt").write_text("")
-    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"] + (["-ddqa", str(runs / "qa")] if calm else []) + (["-dfsetuptest", setup] if setup else []) + ((["-dfquestmovefail"] + ([fail] if fail != "door" else [])) if fail else []), df, 260 if teleport else (420 if away else 300) if outdoor else 220 if quest else 110, "QFDONE", save, town)
+    uz_extra = os.environ.get("QF_EXTRA_UZ", "").split()  # extra Doom test flags from a wrapper (tools/bridge_noloss)
+    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"] + uz_extra + (["-ddqa", str(runs / "qa")] if calm else []) + (["-dfsetuptest", setup] if setup else []) + ((["-dfquestmovefail"] + ([fail] if fail != "door" else [])) if fail else []), df, 260 if teleport else (420 if away else 300) if outdoor else 220 if quest else 110, "QFDONE", save, town)
     for line in read(console).splitlines():
         if line.startswith(("QF", "DDMON", "DDENC", "DDTRAVEL", "DDTRANSITION")) or any(k in line for k in FATAL):
             print(line[:400])
