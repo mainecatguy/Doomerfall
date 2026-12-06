@@ -202,6 +202,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 gameObject.AddComponent<DoomerfallQuestItemTest>().Init(this); // Test only
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfquestfoetest") >= 0)
                 gameObject.AddComponent<DoomerfallQuestFoeTest>().Init(this); // Test only
+            DoomerfallQuestPlacesTest.Apply(this); // Test only, does nothing without -dfquestplaces
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dftraveltest") >= 0)
                 gameObject.AddComponent<DoomerfallTravelTest>().Init(this); // Test only
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfbuildingmovetest") >= 0)

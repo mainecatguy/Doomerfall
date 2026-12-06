@@ -55,7 +55,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         };
 
         DoomerfallBridge bridge;
-        string questName, placeName = "_house_", turnInTask, removeFoe, setTask;
+        string questName, placeName = "_house_", turnInTask, removeFoe, setTask, placeLine;
         readonly List<string> useLeft = new List<string>();
         float useAt = -1;
         bool outdoors, turnedIn, removed, keepBoxes, promptYes, taskSet;
@@ -74,6 +74,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             turnInTask = Option(args, "-dfquestturnin");
             removeFoe = Option(args, "-dfquestremove");
             setTask = Option(args, "-dfquestset");
+            placeLine = Option(args, "-dfquestplace");   // "_sym_ local house2": the test copy's Place _sym_ becomes that (a town lacking the quest's building type)
             if (Option(args, "-dfquestuse") != null)
                 useLeft.AddRange(Option(args, "-dfquestuse").Split(','));
             promptYes = Array.IndexOf(args, "-dfquestprompt") >= 0;
@@ -208,6 +209,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 : QuestMachine.Instance.ParseQuest(questName, QuestMachine.Instance.GetQuestSourceText(questName)
                     // A dungeon has no house to resolve; the Place is moved here below anyway.
                     .Select(l => dungeon && l.StartsWith("Place " + placeName + " ") ? "Place " + placeName + " remote dungeon" : l)
+                    .Select(l => placeLine != null && l.StartsWith("Place " + placeLine.Split(' ')[0] + " ") ? "Place " + placeLine : l)
                     .Select(l => outdoors ? System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(l, @"every \d+ minutes", "every 1 minutes"), @"with \d+% success", "with 100% success") : l).ToArray());
             if (quest == null)
             {

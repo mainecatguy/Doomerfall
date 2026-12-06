@@ -939,7 +939,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (foe != null)
             {
                 type = foe.FoeType;
-                queued = foe.GetClonedItemQueue();
+                queued = DoomerfallQuestStandIns.QuestItemsOnce(foe, foe.GetClonedItemQueue(), ledger.questItemsDropped);
                 lootSeed = QuestFoeLootSeed(death.mapId, foe, foeMember);
             }
             else
