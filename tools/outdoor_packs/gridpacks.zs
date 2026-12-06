@@ -23,6 +23,7 @@ version "4.14"
 //         (a kept member whose spot is in the player's sight waits); A+47 the player hides south; A+65 the player goes
 //         to them; A+67 rejoined (hurt still hurt, about 1500 units north of before; the dead one still dead).
 //   real: the real grid, no test pack: every 15 s a report of all monsters within 40000 units.
+//   many: 24 slaughter-sized packs (-dfarealevel 30): A+10 report of all monsters; A+15 to A+55 frame times.
 class GPHarness : StaticEventHandler
 {
 	int timer, arrived;
@@ -150,6 +151,32 @@ class GPHarness : StaticEventHandler
 		Console.Printf("GP no living monster to go back to");
 	}
 
+	bool measuring, measured;
+	ui double lastMs, worstMs, sumMs;
+	ui int frames, over20, over10;
+	ui bool printed;
+
+	override void RenderOverlay(RenderEvent e)
+	{
+		if (!measuring) { lastMs = 0; return; }
+		double now = MSTimeF();
+		if (lastMs > 0)
+		{
+			double d = now - lastMs;
+			frames++;
+			sumMs += d;
+			worstMs = max(worstMs, d);
+			if (d > 20) over20++;
+			if (d > 10) over10++;
+		}
+		lastMs = now;
+	}
+
+	override void UiTick()
+	{
+		if (measured && !printed && frames > 0) { printed = true; Console.Printf("GP frames %d, mean %.2f ms, worst %.1f ms, over 20 ms %d, over 10 ms %d", frames, sumMs / frames, worstMs, over20, over10); }
+	}
+
 	bool AtSec(int seconds) { return arrived >= 0 && timer == arrived + 35 * seconds; }
 
 	override void WorldTick()
@@ -160,6 +187,14 @@ class GPHarness : StaticEventHandler
 		if (mode == "fight" || mode == "lose") players[0].cheats |= CF_GODMODE;
 		if ((mode != "fight" && mode != "lose") || (mode == "lose" && arrived >= 0 && timer - arrived >= 35 * 8)) players[0].cheats |= CF_NOTARGET;
 		timer++;
+		if (mode == "many")	// 24 slaughter-sized packs: A+10 report; frame times from A+15 for 40 s (RenderOverlay)
+		{
+			if (AtSec(10)) { reach = 40000; Report(p, "shown"); reach = RANGE; }
+			if (AtSec(15)) measuring = true;
+			if (AtSec(55)) { measuring = false; measured = true; }
+			if (AtSec(58)) Console.Printf("GPDONE");
+			return;
+		}
 		if (mode == "real" || mode == "realtown")
 		{
 			reach = 40000;

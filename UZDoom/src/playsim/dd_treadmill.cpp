@@ -85,7 +85,8 @@ void DD_MonstersTick(FLevelLocals *Level);
 void DD_MonstersEnterInterior(FLevelLocals *Level, int spaceId);	// dd_monsters.cpp: quest foe packs in a town building
 void DD_MonstersTickInterior(FLevelLocals *Level);
 void DD_MonstersTickOutdoor(FLevelLocals *Level);
-bool DD_OutdoorRowHeld(uint64_t id);	// dd_monsters.cpp: a town pack's living row waits while the pack is not listed
+bool DD_OutdoorRowHeld(uint64_t id);	// dd_monsters.cpp: a pack's living row waits while the pack is not shown (a town pack: not listed)
+void DD_OutdoorMemberLeft(uint64_t id);	// dd_monsters.cpp: a grid pack's member left the window
 void DD_NpcSetup(AActor *mo, uint64_t id, bool awaitList);
 void DD_NpcsTick(FLevelLocals *Level);
 void DD_TownsfolkTick(FLevelLocals *Level);
@@ -934,6 +935,7 @@ namespace
 	void ParkAs(AActor *mo, Parked decided, Record &r)
 	{
 		if (mo->ddRecordId) expected.erase(mo->ddRecordId);
+		if (mo->health > 0) DD_OutdoorMemberLeft(mo->ddRecordId ? mo->ddRecordId : mo->ddHandoffId);	// [Doomerfall] grid packs (dd_monsters.cpp)
 		switch (decided)
 		{
 		case Parked::Unchanged:

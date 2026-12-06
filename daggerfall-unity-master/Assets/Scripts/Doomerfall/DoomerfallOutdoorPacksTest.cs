@@ -5,6 +5,7 @@
 //   load: the same pack (the save's spot gives the same cell); 6:15 after 40 s (crosses 6:00).
 //   town: a town pack (out only at night): 5:30 at once, 6:10 after 40 s (dawn), 18:30 after 70 s (the next night).
 //   herd: a wild pack whose spot moves 2000 units north after 25 s (its herd wanders while the player is away).
+//   many: 24 wild packs around the player (the frame time measurement, with -dfarealevel 30); the clock is not moved.
 //   real: no test pack (the real grid): logs the nearest real town homes; 23:00 at 5 s, 6:10 at 60 s (dawn), 23:00 at
 //         90 s (the next night).
 //   realtown: the real grid after a fast travel (-dftraveltest X,Y): the same schedule, counted from the arrival.
@@ -80,6 +81,20 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     cx = (long)Math.Floor(wx / cell), cz = (long)Math.Floor(wz / cell), wx = wx, wz = wz, town = mode == "town",
                 };
                 float placed = Time.unscaledTime;
+                if (mode == "many")
+                {
+                    // 24 wild packs on three rings around the player (800, 1500, 2200 units), each with its own nearby cell
+                    // for its id; with -dfarealevel 30 they are planned slaughter sized.
+                    List<DoomerfallOutdoorPacks.Pack> many = new List<DoomerfallOutdoorPacks.Pack>();
+                    for (int n = 0; n < 24; n++)
+                    {
+                        double a = (n % 8) * Math.PI / 4 + (n / 8) * 0.4, r = 800 + (n / 8) * 700;
+                        many.Add(new DoomerfallOutdoorPacks.Pack { cx = pack.cx - 3 + n % 6, cz = pack.cz - 2 + n / 6, wx = wx - 400 + r * Math.Cos(a), wz = wz + r * Math.Sin(a) });
+                    }
+                    DoomerfallOutdoorPacks.TestSource = (into, night) => into.AddRange(many);
+                    Debug.Log("gridpacktest: 24 wild packs around the player");
+                    return;
+                }
                 DoomerfallOutdoorPacks.TestSource = (List<DoomerfallOutdoorPacks.Pack> into, bool night) =>
                 {
                     DoomerfallOutdoorPacks.Pack now = pack;

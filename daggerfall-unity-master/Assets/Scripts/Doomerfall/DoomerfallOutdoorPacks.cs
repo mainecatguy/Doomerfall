@@ -72,7 +72,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         int epoch = -1;
         sealed class Listed { internal bool near; internal double wx, wz; }
         readonly Dictionary<ulong, Listed> listed = new Dictionary<ulong, Listed>();   // sent to Doom: whether near (3x3), the spot last sent
-        const double ResendUnits = 256;   // a listed pack's spot is sent again once it wandered this far (Doom moves it if unseen)
+        const double ResendUnits = 256;   // a listed pack's spot is sent again once it wandered this far (Doom shows it there when it is next shown)
         readonly HashSet<ulong> seen = new HashSet<ulong>();
         readonly List<ulong> expire = new List<ulong>();
         readonly List<Pack> found = new List<Pack>();
@@ -383,6 +383,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 a.place = "Wilderness";
                 a.areaLevel = Mathf.Max(1, DoomerfallAreaLevels.ForMapPixel(pixel.X, pixel.Y));
             }
+            if (DoomerfallDrops.TestAreaLevel() >= 0)
+                a.areaLevel = DoomerfallDrops.TestAreaLevel();   // the -dfarealevel N test override, as DoomerfallDrops.AreaLevel
             return a;
         }
 
