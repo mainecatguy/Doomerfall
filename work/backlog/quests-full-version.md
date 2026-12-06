@@ -55,6 +55,11 @@ lists what they left out. Table of every quest command and its status: `work/not
 
 ### Not run (believed to work, never exercised in a paired run)
 
-- `dropped item at place` (5 quests), `use item do` (52), `prompt multi` (16, main quest), `play video` (3),
-  disease and cure quests ($CUREVAM, $CUREWER), travel to a real remote town for a quest. (A real remote dungeon was
+- Disease and cure quests ($CUREVAM, $CUREWER), travel to a real remote town for a quest.
+- ~~`dropped item at place`, `use item do`, `prompt multi`, `play video`~~: questsfull 4 (`work/notes/20261206-011831.md`)
+  played each in a paired run, with Daggerfall's windows shown in Doom: Q0C00Y04 (Use the potion in the inventory,
+  `_S.03_`), O0B00Y12 (courier letter, Use reads it, `_readnote_`), K0C00Y00 (letter dropped at the storehouse, `_S.02_`;
+  Doom got the pile), S0000003 (named-message Yes/No prompt, `yes`), S0000022 (cutscene played to its end, quest done).
+  The sweep's "prompt multi" row was really `prompt QuestorOffer yes … no …` (a Yes/No prompt with a named
+  message); no shipped quest uses Daggerfall's multi-button `promptmulti`. No code fix was needed. (A real remote dungeon was
   played to the reward in questsfull 02: L0B10Y01, `tools/quest_travel/`.)

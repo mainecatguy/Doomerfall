@@ -31,6 +31,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 REVIEW = Path(os.environ.get("QP_REVIEW", r"D:\dev\DoomDaggerfall-loop\review\quests-people"))
+if "--review" in sys.argv:  # the same as QP_REVIEW (another lane's demo folder)
+    REVIEW = Path(sys.argv[sys.argv.index("--review") + 1])
+    del sys.argv[sys.argv.index("--review"):sys.argv.index("--review") + 2]
 STAGE = Path(r"D:\dev\DoomDaggerfall-loop\review\findnpc-stage")
 SAVE = STAGE / "run" / "saves" / "save18.zds"
 BUILD = Path(os.environ.get("QP_BUILD", str(REPO.parent / "DoomDaggerfall-build")))
@@ -161,10 +164,21 @@ def places(plan_log):
     return found
 
 
+def extra_df():
+    """Options plan and route share (questsfull 4): Yes on prompts, tasks set, inventory Use and drop."""
+    df = ["-dfquestprompt"] if args.prompt else []
+    if args.set:
+        df += ["-dfquestset", args.set]
+    if args.inv:
+        df += ["-dfquestinv", args.inv]
+    return df
+
+
 def plan(name):
-    ops, df = [2, 20, 3, 0, 2, 15], ["-dfquestfoetest", f"{args.quest}:remote"]
+    ops, df = ([2, args.hold] if args.hold else [2, 20, 3, 0, 2, args.out]), ["-dfquestfoetest", f"{args.quest}:remote"]
     if args.place_line:
         df += ["-dfquestplace", args.place_line]
+    df += extra_df()
     if args.go:
         ops = [2, 20, 3, 0, 2, 5, 4, 0, 2, 20]
         df += ["-dftraveltest", f"quest:{args.quest}:{args.go}"]
@@ -209,8 +223,7 @@ def route(name):
         df += ["-dfquestuse", args.use]
     if args.turnin:
         df += ["-dfquestturnin", args.turnin]
-    if args.prompt:
-        df += ["-dfquestprompt"]
+    df += extra_df()
     if args.night:  # DoomerfallNpcs' test hook: the clock is set to 23:00 (shops and houses closed)
         df += ["-dfnpcreport", "-dfnpcnight"]
     if "T" in args.steps.split():
@@ -259,6 +272,10 @@ ap.add_argument("--night", action="store_true", help="with route: Daggerfall's c
 ap.add_argument("--use")
 ap.add_argument("--turnin")
 ap.add_argument("--prompt", action="store_true")
+ap.add_argument("--set", help="Daggerfall gets -dfquestset: tasks set 5 s after the quest starts")
+ap.add_argument("--inv", help="Daggerfall gets -dfquestinv: use:_item_ / drop:_item_ in its inventory window (DoomerfallQuestInventoryTest)")
+ap.add_argument("--hold", type=int, help="with plan: seconds to wait in the house instead of leaving it")
+ap.add_argument("--out", type=int, default=15, help="with plan: seconds to wait on the street after leaving the house")
 ap.add_argument("--home", default="259,198", help="the home town's map pixel, for T")
 ap.add_argument("--timeout", type=int, default=300)
 args = ap.parse_args()
