@@ -377,18 +377,7 @@ class DFActionHandler : EventHandler
 	Array<DFAction> actions;
 	int lastButtons[MAXPLAYERS];
 
-	// Daggerfall accepted a riddle's answer (dd_doors.cpp): "dfaction_answer:<id>", the record's LoadID.
-	override void NetworkProcess(ConsoleEvent e)
-	{
-		Array<String> f;
-		e.Name.Split(f, ":");
-		if (f.Size() != 2 || f[0] != "dfaction_answer") return;
-		int id = f[1].ToInt();
-		if (id == 0) return;
-		let it = ThinkerIterator.Create("DFAction");
-		DFAction a;
-		while (a = DFAction(it.Next())) if (a.loadId == id) { DFActionRules.AnswerAccepted(a); return; }
-	}
+	// Daggerfall accepting a riddle's answer reaches DFActionRules.AnswerAccepted from the engine (dd_doors.cpp DD_DoorsTick).
 
 	override void WorldLoaded(WorldEvent e)
 	{

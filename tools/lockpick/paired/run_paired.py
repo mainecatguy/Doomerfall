@@ -14,6 +14,7 @@ check: DOOM.WAD E1M1 with no bridge, stock and with the DRLA set.
 --case (take and load, same value for both): pick (default) ends with the hit; lever unlocks the door with action 17
       instead; relock picks it and then relocks it with action 20. Every take run also locks a door that starts unlocked
       with action 16. load checks both doors after the load and after leaving and coming back.
+--held-opens (load): Daggerfall runs with -dfheldopenstest, so the magically held case must open the door instead.
 --root is a folder made by scripts/play/install.py (default: the review demo folder). Logs go to <root>/test.
 --skilllog (needs a Daggerfall Unity build with DoomerfallSkillBasicsTest) logs the skill tallies to <root>/test/<tag>-skills.log.
 """
@@ -38,6 +39,7 @@ GROUP = 7154
 LOADID = 29539363
 CASES = ["pick", "lever", "relock"]  # --case: how the take run leaves the door before the autosave (see harness.zs)
 CASE = sys.argv[sys.argv.index("--case") + 1] if "--case" in sys.argv else "pick"
+HELD_OPENS = "--held-opens" in sys.argv  # load: Daggerfall opens held doors as Castle Daggerfall's foyer doors (-dfheldopenstest)
 FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
 
 
@@ -68,7 +70,7 @@ def harness(runs, load, demo=False, newgame=False, entry=False):
     door = next(l.split() for l in lumps(cache)["DDDOORS"].decode().splitlines() if l.startswith("1 187853213"))
     text = (HERE / "harness.zs").read_text()
     text = text.replace("@DOOR@", ", ".join(door[3:8])).replace("@LOADRUN@", "1" if load else "0").replace("@LOADID@", str(LOADID))
-    text = text.replace("@DEMO@", "1" if demo else "0").replace("@NEWGAME@", "1" if newgame else "0").replace("@ENTRYRUN@", "1" if entry else "0").replace("@ENDCASE@", str(CASES.index(CASE)))
+    text = text.replace("@DEMO@", "1" if demo else "0").replace("@NEWGAME@", "1" if newgame else "0").replace("@ENTRYRUN@", "1" if entry else "0").replace("@ENDCASE@", str(CASES.index(CASE))).replace("@HELDOPENS@", "1" if HELD_OPENS else "0")
     path = runs / ("demo_door.pk3" if demo else "harness-newgame.pk3" if newgame else "harness-entry.pk3" if entry else "harness.pk3")
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("zscript.txt", text)
@@ -101,6 +103,8 @@ def run(name):
     df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
     if name == "take":
         df.append("-dflocktest")
+    if HELD_OPENS and name == "load":
+        df.append("-dfheldopenstest")
     if "--skilllog" in sys.argv:  # tools/skillbasics: Daggerfall logs each Lockpicking tally to <runs>/<tag>-skills.log
         df += ["-dfskillbasicstest", str(runs / f"{tag}-skills.log")]
     timeout = 130 if name == "take" else 60 if name == "entry" else 150

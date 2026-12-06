@@ -4,11 +4,14 @@
 // This file only relays:
 //   mod "dfdoor_ask:<id>:<lock>"             -> DFB_KIND_DOOR_USE
 //   mod "dflp_result:<id>:<hit|miss|cancel>" -> DFB_KIND_LOCKPICK, and still to the mod (it opens the door itself on a hit)
-//   DFB_KIND_DOOR_STATE                      -> "dflp_start:<chance>:<id>", "dfdoor_open:<id>"
+//   DFB_KIND_DOOR_STATE                      -> the lockpick minigame starts (DoomerfallLockpick.StartFromEngine), or the
+//                                               door unlocks and opens (DFDoor.lockValue = 0, DFDoor.ActionSet)
 //   mod "dfdoortext:<id>:<index>:<axis>:<count>" -> DFB_KIND_DOOR_WARNING (a DoorText record ran)
 //   DFB_KIND_DOOR_TEXT                       -> Daggerfall's HUD message
 //   mod "dfaction:<id>:<flag>:<index>:<axis>:<count>" -> DFB_KIND_DUNGEON_ACTION (a text, riddle or quest global record ran)
-//   DFB_KIND_ACTION_ANSWER                   -> "dfaction_answer:<id>" (a riddle was answered right)
+//   DFB_KIND_ACTION_ANSWER                   -> DFActionRules.AnswerAccepted (a riddle was answered right)
+// Daggerfall's answers are applied in the playsim tick (DD_DoorsTick), not sent as network events, which stall while
+// Doom is paused and share one tic's limited buffer.
 // Locks hold only in a bridge session (dd_bridge_session, door_objects.zs DFDoorHandler.LocksHold).
 
 #include <cstdio>
@@ -18,20 +21,28 @@
 #include <string>
 
 #include "../../bridge/doomerfall_bridge.h"
+#include "actor.h"
+#include "d_player.h"
 #include "doomstat.h"
 #include "events.h"
 #include "g_levellocals.h"
 #include "gamestate.h"
 #include "printf.h"
+#include "vm.h"
 
 void DD_BridgeLog(const char *text);
 void DD_InfoShow(const std::string &text, bool mid);
 
 namespace
 {
-constexpr int MaxEventsPerFrame = 16;
-
-std::deque<FString> toMod;
+// One answer from Daggerfall, waiting for the playsim tick.
+struct DoorAnswer
+{
+	enum { Pick, Open, Riddle } what;
+	uint64_t id;
+	int chance;
+};
+std::deque<DoorAnswer> answers;
 std::string pendingText;
 uint32_t lastContext = ~0u;
 int32_t lastTarget = -2;
@@ -105,7 +116,7 @@ bool DD_DoorsEvent(const dfb_event &e)
 	{
 		dfb_dungeon_action a;
 		memcpy(&a, e.payload, sizeof(a));
-		if (a.id != 0) toMod.push_back(FStringf("dfaction_answer:%llu", (unsigned long long)a.id));
+		if (a.id != 0) answers.push_back({ DoorAnswer::Riddle, a.id, 0 });
 		DD_BridgeLog(FStringf("actions: record %llu answered", (unsigned long long)a.id).GetChars());
 		return true;
 	}
@@ -114,12 +125,12 @@ bool DD_DoorsEvent(const dfb_event &e)
 	memcpy(&d, e.payload, sizeof(d));
 	const unsigned long long id = d.id;
 	if (id == 0) return true;
-	else if (d.flags & DFB_DOOR_PICK) toMod.push_back(FStringf("dflp_start:%d:%llu", d.chance, id));
-	else if (d.flags & DFB_DOOR_OPEN) toMod.push_back(FStringf("dfdoor_open:%llu", id));
+	else if (d.flags & DFB_DOOR_PICK) answers.push_back({ DoorAnswer::Pick, id, d.chance });
+	else if (d.flags & DFB_DOOR_OPEN) answers.push_back({ DoorAnswer::Open, id, 0 });
 	return true;
 }
 
-// Each frame: passes Daggerfall's answers to the mod. A change of space drops answers meant for the old one.
+// Each frame: a change of space drops answers meant for the old one.
 void DD_DoorsFrame(uint32_t context, bool inSpace, int32_t target)
 {
 	if (context != lastContext || inSpace != lastInSpace || target != lastTarget)
@@ -127,12 +138,68 @@ void DD_DoorsFrame(uint32_t context, bool inSpace, int32_t target)
 		lastContext = context;
 		lastInSpace = inSpace;
 		lastTarget = target;
-		toMod.clear();
+		answers.clear();
 	}
-	if (gamestate != GS_LEVEL || !primaryLevel) return;
-	for (int i = 0; i < MaxEventsPerFrame && !toMod.empty(); i++)
+}
+
+// The converted map's door or action record with this Daggerfall LoadID (the map's scripts keep it as an int).
+static AActor *FindRecord(FLevelLocals *Level, const char *cls, uint64_t id)
+{
+	PClassActor *type = PClass::FindActor(cls);
+	if (!type) return nullptr;
+	const int loadId = int(uint32_t(id));
+	auto it = Level->GetThinkerIterator<AActor>(type->TypeName);
+	while (AActor *mo = it.Next())
+		if (mo->IntVar(FName("loadId")) == loadId) return mo;
+	return nullptr;
+}
+
+// Calls a ZScript function of the converted map or the mod. returns: whether it returns an int or bool.
+static int CallInt(const char *cls, const char *name, VMValue *params, int count, bool returns = true)
+{
+	VMFunction *f = nullptr;
+	PClass::FindFunction(&f, cls, name);
+	if (!f) return -1;
+	int result = 0;
+	VMReturn ret(&result);
+	VMCall(f, params, count, returns ? &ret : nullptr, returns ? 1 : 0);
+	return result;
+}
+
+// The playsim tick (dd_treadmill): applies Daggerfall's answers, as the mod's network handlers did before.
+void DD_DoorsTick(FLevelLocals *Level)
+{
+	if (answers.empty() || Level != primaryLevel || gamestate != GS_LEVEL) return;
+	while (!answers.empty())
 	{
-		if (!primaryLevel->localEventManager->SendNetworkEvent(toMod.front(), 0, 0, 0, false)) break;
-		toMod.pop_front();
+		const DoorAnswer a = answers.front();
+		answers.pop_front();
+		if (a.what == DoorAnswer::Pick)
+		{
+			// The lockpicking minigame (DoomerfallLockpick.zs) for the local player.
+			VMValue params[] = { consoleplayer, a.chance, int(uint32_t(a.id)) };
+			const int started = CallInt("DoomerfallLockpick", "StartFromEngine", params, 3);
+			DD_BridgeLog(FStringf("doors: lockpick %llu at %d%%: %s", (unsigned long long)a.id, a.chance, started == 1 ? "started" : "not started").GetChars());
+		}
+		else if (a.what == DoorAnswer::Open)
+		{
+			// Unlock and open, not as the player's toggle (door_objects.zs DFDoor.ActionSet; Castle Daggerfall's foyer doors).
+			AActor *door = FindRecord(Level, "DFDoor", a.id);
+			VMValue self[] = { door };
+			if (door && door->IntVar(FName("lockValue")) > 0 && CallInt("DFDoor", "IsShut", self, 1) == 1)
+			{
+				door->IntVar(FName("lockValue")) = 0;
+				VMValue params[] = { door, 1 };
+				CallInt("DFDoor", "ActionSet", params, 2);
+			}
+			DD_BridgeLog(FStringf("doors: open %llu: %s", (unsigned long long)a.id, door ? "door found" : "no such door").GetChars());
+		}
+		else
+		{
+			AActor *record = FindRecord(Level, "DFAction", a.id);
+			VMValue params[] = { record };
+			if (record) CallInt("DFActionRules", "AnswerAccepted", params, 1, false);
+			DD_BridgeLog(FStringf("actions: record %llu answer applied: %s", (unsigned long long)a.id, record ? "yes" : "no such record").GetChars());
+		}
 	}
 }

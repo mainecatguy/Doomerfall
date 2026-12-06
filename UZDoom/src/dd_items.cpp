@@ -10,6 +10,9 @@
 #include <deque>
 #include <map>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 #include "../../bridge/doomerfall_bridge.h"
 #include "actor.h"
@@ -54,8 +57,21 @@ constexpr double UseReach = 96.0;     // Daggerfall's 128-unit treasure reach at
 constexpr double MinAim = 0.90;       // About 25 degrees around the crosshair.
 constexpr double FloorDrop = 64.0;    // How far below the eye an item in front of the player still counts.
 
-std::deque<FString> outgoing;
+std::deque<FString> outgoing; // Only the rules flag and the area level, each sent when it changes.
 uint32_t acceptedGeneration, nextRequest = 1, currentContext;
+
+// Daggerfall's piles and furniture containers in this space. Events change these maps at once, and the playsim tick
+// (DD_ItemsTick) makes the actors match, because actors spawned outside the playsim do not last. A paused Doom (an open
+// loot window) only changes the maps, so nothing piles up however many updates arrive.
+struct WorldRow
+{
+	bool box;
+	dfb_world_item item;
+	dfb_world_container container;
+};
+std::unordered_map<uint64_t, WorldRow> shownRows, listingRows; // What Doom shows, and a full list still arriving.
+std::unordered_set<uint64_t> changedRows;                         // Rows the next tick must apply to their actors.
+bool listing, rowsDirty, applyAll;
 int32_t currentTarget = -1;
 bool spaceValid, wantList, useRules;
 FString listedMap;  // Outdoors: the map the list was asked for. A stitched map change asks again.
@@ -849,6 +865,108 @@ static bool PlaceOutdoors(dfb_world_item &i)
 	return true;
 }
 
+// Forgets every pile and container. The next tick removes their actors.
+static void ClearRows()
+{
+	shownRows.clear();
+	listingRows.clear();
+	changedRows.clear();
+	listing = false;
+	rowsDirty = applyAll = true;
+}
+
+// A pile or container row of the accepted list: into the full list still arriving, or a change to what Doom shows.
+// A change for another list number means Doom and Daggerfall disagree, so Doom asks for the whole list again.
+static void TakeRow(uint64_t id, uint32_t generation, const WorldRow *row)
+{
+	if (!acceptedGeneration) return;
+	if (generation != acceptedGeneration)
+	{
+		if (!listing && spaceValid) wantList = true;
+		DD_DebugPrintf("doomitems: change for list %u while showing list %u, asking for the list\n", generation, acceptedGeneration);
+		return;
+	}
+	if (listing)
+	{
+		if (row) listingRows[id] = *row;
+		return;
+	}
+	if (row) shownRows[id] = *row;
+	else if (!shownRows.erase(id)) return;
+	changedRows.insert(id);
+	rowsDirty = true;
+	DD_DebugPrintf("doomitems: pile change %016" PRIx64 " %s%s\n", id, row ? (row->box ? "container" : "pile") : "removed",
+		row && !row->box ? FStringf(", %d items", row->item.item_count).GetChars() : "");
+}
+
+static FString RowId(uint64_t id) { return FStringf("%016" PRIx64, id); }
+
+static void ShowPile(AActor *mo, const dfb_world_item &i)
+{
+	mo->SetOrigin(DVector3(i.x, i.y, i.z), false);
+	mo->IntVar(FName("dfGeneration")) = int(i.generation);
+	mo->IntVar(FName("dfCount")) = i.item_count;
+	static VMFunction *show = nullptr;
+	if (!show) PClass::FindFunction(&show, "DoomerfallWorldItem", "Show"); // The mod draws the pile (DoomerfallItems.zs).
+	if (!show) return;
+	VMValue params[] = { mo, i.archive, i.record, double(i.width), double(i.height) };
+	VMCall(show, params, 5, nullptr, 0);
+}
+
+static void ShowBox(AActor *mo, const dfb_world_container &c)
+{
+	mo->SetOrigin(DVector3((c.min_x + c.max_x) / 2.0, (c.min_y + c.max_y) / 2.0, c.min_z), false);
+	mo->IntVar(FName("dfGeneration")) = int(c.generation);
+	static const FName names[6] = { "dfMinX", "dfMinY", "dfMinZ", "dfMaxX", "dfMaxY", "dfMaxZ" };
+	const float values[6] = { c.min_x, c.min_y, c.min_z, c.max_x, c.max_y, c.max_z };
+	for (int a = 0; a < 6; a++) mo->FloatVar(names[a]) = values[a];
+}
+
+// The playsim tick (dd_treadmill): makes the pile and container actors match the rows. Only changed rows are applied
+// to their actors; actors with no row go, and rows with no actor are spawned.
+void DD_ItemsTick(FLevelLocals *Level)
+{
+	if (!rowsDirty || Level != primaryLevel || gamestate != GS_LEVEL) return;
+	PClassActor *pileCls = PClass::FindActor("DoomerfallWorldItem"), *boxCls = PClass::FindActor("DoomerfallWorldContainer");
+	if (!pileCls || !boxCls) return;
+	rowsDirty = false;
+	std::unordered_set<uint64_t> present;
+	std::vector<AActor *> gone;
+	int updated = 0, spawned = 0;
+	for (PClassActor *cls : { pileCls, boxCls })
+	{
+		const bool box = cls == boxCls;
+		auto it = Level->GetThinkerIterator<AActor>(cls->TypeName);
+		while (AActor *mo = it.Next())
+		{
+			if (mo->GetClass() != cls) continue;
+			const uint64_t id = strtoull(mo->StringVar(FName("dfId")).GetChars(), nullptr, 16);
+			auto row = shownRows.find(id);
+			if (row == shownRows.end() || row->second.box != box || !present.insert(id).second) { gone.push_back(mo); continue; }
+			if (!applyAll && !changedRows.count(id)) continue;
+			if (box) ShowBox(mo, row->second.container);
+			else ShowPile(mo, row->second.item);
+			updated++;
+		}
+	}
+	for (AActor *mo : gone) mo->Destroy();
+	for (const auto &row : shownRows)
+	{
+		if (present.count(row.first)) continue;
+		const DVector3 at = row.second.box ? DVector3(row.second.container.min_x, row.second.container.min_y, row.second.container.min_z)
+			: DVector3(row.second.item.x, row.second.item.y, row.second.item.z);
+		AActor *mo = Spawn(Level, row.second.box ? boxCls : pileCls, at, NO_REPLACE);
+		if (!mo) continue;
+		mo->StringVar(FName("dfId")) = RowId(row.first);
+		if (row.second.box) ShowBox(mo, row.second.container);
+		else ShowPile(mo, row.second.item);
+		spawned++;
+	}
+	DD_DebugPrintf("doomitems: piles applied, %d shown, %d updated, %d spawned, %d removed\n", int(shownRows.size()), updated, spawned, int(gone.size()));
+	changedRows.clear();
+	applyAll = false;
+}
+
 // True when the event belonged to world items.
 bool DD_ItemsEvent(const dfb_event &e)
 {
@@ -860,30 +978,44 @@ bool DD_ItemsEvent(const dfb_event &e)
 		memcpy(&b, e.payload, sizeof(b));
 		// A list for a place Doom has already left is stale.
 		acceptedGeneration = spaceValid && b.context == currentContext && b.target == currentTarget ? b.generation : 0;
+		listing = acceptedGeneration != 0;
+		listingRows.clear();
 		return true;
 	}
 	case DFB_KIND_ITEM:
 	{
-		dfb_world_item i;
-		memcpy(&i, e.payload, sizeof(i));
-		if (acceptedGeneration && i.generation == acceptedGeneration && (currentContext != DFB_WORLD_EXTERIOR || PlaceOutdoors(i)))
-			outgoing.push_back(FStringf("dfi_item:%u:%016" PRIx64 ":%d:%d:%d:%.3f:%.3f:%.3f:%.3f:%.3f", i.generation, i.id, i.archive, i.record, i.item_count, i.x, i.y, i.z, i.width, i.height));
+		WorldRow row{};
+		memcpy(&row.item, e.payload, sizeof(row.item));
+		if (row.item.item_count < 0) // A change: this pile or container left the list.
+		{
+			TakeRow(row.item.id, row.item.generation, nullptr);
+			return true;
+		}
+		if (acceptedGeneration && row.item.generation == acceptedGeneration && currentContext == DFB_WORLD_EXTERIOR && !PlaceOutdoors(row.item)) return true;
+		TakeRow(row.item.id, row.item.generation, &row);
 		return true;
 	}
 	case DFB_KIND_CONTAINER:
 	{
-		dfb_world_container c;
-		memcpy(&c, e.payload, sizeof(c));
-		if (acceptedGeneration && c.generation == acceptedGeneration)
-			outgoing.push_back(FStringf("dfi_box:%u:%016" PRIx64 ":%.3f:%.3f:%.3f:%.3f:%.3f:%.3f", c.generation, c.id, c.min_x, c.min_y, c.min_z, c.max_x, c.max_y, c.max_z));
+		WorldRow row{};
+		row.box = true;
+		memcpy(&row.container, e.payload, sizeof(row.container));
+		TakeRow(row.container.id, row.container.generation, &row);
 		return true;
 	}
 	case DFB_KIND_ITEMS_END:
 	{
 		dfb_world_items b;
 		memcpy(&b, e.payload, sizeof(b));
-		if (acceptedGeneration && b.generation == acceptedGeneration)
-			outgoing.push_back(FStringf("dfi_end:%u:%u", b.generation, b.count));
+		if (listing && b.generation == acceptedGeneration)
+		{
+			shownRows.swap(listingRows);
+			listingRows.clear();
+			changedRows.clear();
+			listing = false;
+			rowsDirty = applyAll = true;
+			DD_DebugPrintf("doomitems: full list %u with %d rows\n", b.generation, int(shownRows.size()));
+		}
 		return true;
 	}
 	case DFB_KIND_ITEM_RESULT:
@@ -980,8 +1112,8 @@ void DD_ItemsFrame(dfb_session *session, uint32_t context, bool inSpace, int32_t
 		retryListAt = -1;
 		currentTarget = inSpace ? target : -1;
 		acceptedGeneration = 0;
+		ClearRows();
 		outgoing.clear();
-		outgoing.push_back("dfi_clear");
 		// Tells the Doomerfall mod whether Daggerfall's rules apply here, so it shows Sneaking only on a Daggerfall map.
 		outgoing.push_back(useRules ? "dfi_rules:1" : "dfi_rules:0");
 		wantList = listable;
@@ -1014,8 +1146,8 @@ void DD_ItemsResync()
 	// The snapshot's markers carry the saving session's list numbers, which can equal a new list's after a load in a
 	// new launch, so a pile Daggerfall no longer has could survive as a ghost. Remove them all until the list arrives.
 	acceptedGeneration = 0;
+	ClearRows();
 	outgoing.clear();
-	outgoing.push_back("dfi_clear");
 	outgoing.push_back(useRules ? "dfi_rules:1" : "dfi_rules:0");
 	wantList = spaceValid;
 	for (int &count : sentAmmo) count = -1; // Daggerfall forgot its reports when it loaded.

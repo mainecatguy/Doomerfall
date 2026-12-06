@@ -57,7 +57,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (lockAt >= 20) // magically held: cannot be picked
             {
                 Text(DoomerfallLocks.Label(lockAt));
-                if (CastleFoyerOpens(id))
+                if (CastleFoyerOpens(id) || DoomerfallHeldDoorTest.Opens)   // Test only: -dfheldopenstest
                     Send(id, Dfb.DOOR_OPEN, 0, 0, picks);
                 return;
             }

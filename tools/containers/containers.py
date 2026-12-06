@@ -35,7 +35,7 @@ MODS = GAME.parent / "GameMods"
 DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3"]
 GROUP = 7154
 DUNGEON = ("ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_mesh.pk3", "privateershold_doors.pk3")
-FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
+FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map", "Attempted to write past end of stream")
 
 
 def read(path):
@@ -142,7 +142,7 @@ def run(name, load, building, target, stock_mods):
         with zipfile.ZipFile(data / "privateershold_doors.pk3") as z:
             exit_row = next(l.split()[1:] for l in z.read("DDDUNGN").decode().splitlines() if l.startswith("exit"))
     text = (HERE / "harness.zs").read_text()
-    for key, value in (("@DOOR@", ", ".join(door[3:8])), ("@EXIT@", ", ".join(exit_row[:5])), ("@MODE@", "building" if building else "dungeon"), ("@TARGET@", target), ("@PICK@", str(args.pick)), ("@CROUCH@", "true" if args.crouch else "false"), ("@STAY@", "true" if args.stay else "false")):
+    for key, value in (("@DOOR@", ", ".join(door[3:8])), ("@EXIT@", ", ".join(exit_row[:5])), ("@MODE@", "building" if building else "dungeon"), ("@TARGET@", target), ("@PICK@", str(args.pick)), ("@TARGETID@", args.target_id), ("@CROUCH@", "true" if args.crouch else "false"), ("@STAY@", "true" if args.stay else "false")):
         text = text.replace(key, value)
     harness = runs / f"{name}_harness.pk3"
     with zipfile.ZipFile(harness, "w") as z:
@@ -227,7 +227,8 @@ ap.add_argument("--load", action="store_true")
 ap.add_argument("--building")
 ap.add_argument("--target", choices=("pile", "box"), default="pile")
 ap.add_argument("--stock-mods", action="store_true")
-ap.add_argument("--pick", type=int, default=0, help="skip this many nearer targets")
+ap.add_argument("--pick", type=int, default=0, help="skip this many nearer targets; -1: the pile with the most items")
+ap.add_argument("--target-id", default="", help="use this pile id (16 hex digits) instead of the nearest")
 ap.add_argument("--crouch", action="store_true", help="hold crouch while pressing Use (Steal mode)")
 ap.add_argument("--review", type=Path, default=REVIEW, help="the review folder to assemble into and run from")
 ap.add_argument("--uz-build", type=Path, default=UZ_BUILD, help="the UZDoom Release folder to assemble from")

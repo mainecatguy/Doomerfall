@@ -1,4 +1,5 @@
-// A Daggerfall loot pile in the Doom world. Daggerfall owns it: this actor only shows the latest list.
+// A Daggerfall loot pile in the Doom world. Daggerfall owns it: this actor only shows the latest list. The engine
+// (dd_items.cpp DD_ItemsTick) spawns, moves and removes these and the containers below, and calls Show.
 class DoomerfallWorldItem : Actor
 {
 	String dfId;
@@ -77,92 +78,5 @@ class DoomerfallWorldContainer : Actor
 	Spawn:
 		TNT1 A -1;
 		Stop;
-	}
-}
-
-// Shows Daggerfall's list. The engine's Use handling (dd_items.cpp) aims at these piles and asks Daggerfall.
-class DoomerfallItems : EventHandler
-{
-	override void NetworkProcess(ConsoleEvent e)
-	{
-		if (e.Name == "dfi_clear") RemoveExcept(-1);
-		else if (e.Name.Left(9) == "dfi_item:") AddItem(e.Name);
-		else if (e.Name.Left(8) == "dfi_box:") AddBox(e.Name);
-		else if (e.Name.Left(8) == "dfi_end:")
-		{
-			Array<String> f;
-			e.Name.Split(f, ":");
-			if (f.Size() >= 2) RemoveExcept(f[1].ToInt());
-		}
-	}
-
-	void AddItem(String row)
-	{
-		Array<String> f;
-		row.Split(f, ":");
-		if (f.Size() < 11) return;
-		String id = f[2];
-		let item = Find(id);
-		vector3 at = (f[6].ToDouble(), f[7].ToDouble(), f[8].ToDouble());
-		if (item == null)
-		{
-			item = DoomerfallWorldItem(Actor.Spawn("DoomerfallWorldItem", at, NO_REPLACE));
-			if (item == null) return;
-			item.dfId = id;
-		}
-		else item.SetOrigin(at, false);
-		item.dfGeneration = f[1].ToInt();
-		item.dfCount = f[5].ToInt();
-		item.Show(f[3].ToInt(), f[4].ToInt(), f[9].ToDouble(), f[10].ToDouble());
-	}
-
-	void AddBox(String row)
-	{
-		Array<String> f;
-		row.Split(f, ":");
-		if (f.Size() < 9) return;
-		String id = f[2];
-		DoomerfallWorldContainer box = null;
-		let it = ThinkerIterator.Create("DoomerfallWorldContainer");
-		DoomerfallWorldContainer each;
-		while (each = DoomerfallWorldContainer(it.Next()))
-			if (each.dfId == id) box = each;
-		double x0 = f[3].ToDouble(), y0 = f[4].ToDouble(), z0 = f[5].ToDouble(), x1 = f[6].ToDouble(), y1 = f[7].ToDouble(), z1 = f[8].ToDouble();
-		vector3 at = ((x0 + x1) / 2, (y0 + y1) / 2, z0);
-		if (box == null)
-		{
-			box = DoomerfallWorldContainer(Actor.Spawn("DoomerfallWorldContainer", at, NO_REPLACE));
-			if (box == null) return;
-			box.dfId = id;
-		}
-		else box.SetOrigin(at, false);
-		box.dfGeneration = f[1].ToInt();
-		box.dfMinX = x0;
-		box.dfMinY = y0;
-		box.dfMinZ = z0;
-		box.dfMaxX = x1;
-		box.dfMaxY = y1;
-		box.dfMaxZ = z1;
-	}
-
-	DoomerfallWorldItem Find(String id)
-	{
-		let it = ThinkerIterator.Create("DoomerfallWorldItem");
-		DoomerfallWorldItem item;
-		while (item = DoomerfallWorldItem(it.Next()))
-			if (item.dfId == id) return item;
-		return null;
-	}
-
-	void RemoveExcept(int generation)
-	{
-		let it = ThinkerIterator.Create("DoomerfallWorldItem");
-		DoomerfallWorldItem item;
-		while (item = DoomerfallWorldItem(it.Next()))
-			if (item.dfGeneration != generation) item.Destroy();
-		let boxes = ThinkerIterator.Create("DoomerfallWorldContainer");
-		DoomerfallWorldContainer box;
-		while (box = DoomerfallWorldContainer(boxes.Next()))
-			if (box.dfGeneration != generation) box.Destroy();
 	}
 }

@@ -89,6 +89,8 @@ bool DD_OutdoorRowHeld(uint64_t id);	// dd_monsters.cpp: a pack's living row wai
 void DD_OutdoorMemberLeft(uint64_t id);	// dd_monsters.cpp: a grid pack's member left the window
 void DD_NpcSetup(AActor *mo, uint64_t id, bool awaitList);
 void DD_NpcsTick(FLevelLocals *Level);
+void DD_ItemsTick(FLevelLocals *Level);	// dd_items.cpp: Daggerfall's piles and containers, applied in the playsim
+void DD_DoorsTick(FLevelLocals *Level);	// dd_doors.cpp: Daggerfall's door and riddle answers, applied in the playsim
 void DD_TownsfolkTick(FLevelLocals *Level);
 bool DD_BridgeHasSession();
 bool DD_BridgeArrivalFrozen();	// dd_bridge.cpp: a map change waits for its setup; Use and townspeople are held
@@ -3262,6 +3264,8 @@ void DDTreadmill_Tick(FLevelLocals *Level)
 	if (resumePending) Resume(Level);
 	else if (Level->maptime == 0) Start(Level);
 	if (DD_BridgeHasSession()) DD_NpcsTick(Level);	// [Doomerfall] Daggerfall's NPC list (buildings and dungeons), applied in the playsim.
+	DD_ItemsTick(Level);	// [Doomerfall] Does nothing until Daggerfall's pile list changes.
+	DD_DoorsTick(Level);
 	if (!DDTreadmill_Active && !townActive) return;
 	if (DD_BridgeHasSession()) DD_LocationsTick(Level);	// Daggerfall's records, applied in the playsim.
 

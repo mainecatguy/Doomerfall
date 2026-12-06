@@ -349,9 +349,10 @@ class DFDoorHandler : EventHandler
 		return null;
 	}
 
-	// Daggerfall's door answers (dd_doors.cpp), and the lockpicking minigame's result:
+	// The lockpicking minigame's result:
 	//   "dflp_result:<id>:hit"     the minigame hit with Daggerfall's chance: unlock the door and toggle it as the player
-	//   "dfdoor_open:<id>"         unlock and open it, not as the player's toggle (Castle Daggerfall's foyer doors)
+	// Daggerfall's own "unlock and open" (Castle Daggerfall's foyer doors) comes from the engine directly (dd_doors.cpp
+	// DD_DoorsTick: lockValue = 0, then ActionSet(true)).
 	override void NetworkProcess(ConsoleEvent e)
 	{
 		Array<String> f;
@@ -363,11 +364,6 @@ class DFDoorHandler : EventHandler
 		{
 			door.lockValue = 0;
 			door.Toggle(players[e.Player].mo); // DaggerfallActionDoor.AttemptLockpicking: CurrentLockValue = 0, then ToggleDoor(true)
-		}
-		else if (f[0] == "dfdoor_open" && door.lockValue > 0 && door.IsShut())
-		{
-			door.lockValue = 0;
-			door.ActionSet(true);
 		}
 	}
 
