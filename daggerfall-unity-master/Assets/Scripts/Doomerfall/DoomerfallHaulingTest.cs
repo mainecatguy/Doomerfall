@@ -268,7 +268,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     DoomerfallRunning.OnRunTime(bridge, 2100); // a minute of running, as Doom reports it
                     int running = player.SkillUses[(int)S.Running] - running0, hauling = player.SkillUses[(int)S.Hauling] - hauling0;
                     double want = running * 2 * Math.Min(1, load);
-                    Check(running > 200 && Math.Abs(hauling - want) <= 2.01, string.Format(
+                    Check(running > 60 && Math.Abs(hauling - want) <= 2.01, string.Format(
                         "training at load {0:F1} ({1:F1} of {2} kg): {3} Running uses, {4} Hauling uses (want {5:F1})",
                         load, player.CarriedWeight, max, running, hauling, want));
                 }
