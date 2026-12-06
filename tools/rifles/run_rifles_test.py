@@ -7,7 +7,7 @@ Builds doomerfall.pk3 and modcompat.pk3 into workdir and runs DOOM.WAD E1M1 with
   stock   doomerfall.pk3 only: the four always-present rifles.
   drla    the DRLA set + doomerfall.pk3: the four rifles and DRLA's Battle Rifle for the DPS comparison.
   schism  the patched Schism copies (--modcompat, made by scripts/modcompat/patch_mods.py) + the DRLA set +
-          doomerfall.pk3 + modcompat.pk3: adds the Heavy Rifle. Skipped when the patched copies are missing.
+          doomerfall.pk3 + doomerfall-drla.pk3 + modcompat.pk3: adds the Heavy Rifle. Skipped when the patched copies are missing.
 Checks per gun: every shot hits, each hit is within the gun's damage x 1d3 range, the magazine drops one per shot,
 reloads take bullets from the reserve 1:1, the gun counts for the Rifles skill, and the measured cycle (two magazines
 and two reloads) is the frame count the notes give (plus at most one tic per shot from the test's state stepping).
@@ -69,6 +69,8 @@ def check_run(name, lines, expect, checks):
         mags = [int(fields(l)['mag']) for l in lines if 'RIFLESTEST mag ' in l and f'gun={gun} ' in l]
         hits = [int(fields(l)['damage']) for l in lines if 'RIFLESTEST hit ' in l and f'gun={gun} ' in l]
         shots, nhits = int(s['shots']), int(s['hits'])
+        if gun == 'RLBattleRifle':
+            continue  # The DPS baseline: an Automatics gun, measured only for the comparison.
         checks.append((f'{name}: {gun} counts for the Rifles skill',
                        bool(loaded) and loaded[0]['slot'] == str(RIFLES_SLOT) and loaded[0]['rifle'] == '1', loaded[:1]))
         if gun not in GUNS:
@@ -100,6 +102,8 @@ def main():
     os.makedirs(a.work, exist_ok=True)
     mod = os.path.join(a.work, 'doomerfall.pk3')
     compat = os.path.join(a.work, 'modcompat.pk3')
+    drla_mod = os.path.join(a.work, 'doomerfall-drla.pk3')  # Defines DoomerfallPlayer, which modcompat's KEYCONF needs.
+    subprocess.run([sys.executable, os.path.join(REPO, 'scripts', 'doomerfall', 'build_pk3.py'), '--drla', drla_mod], check=True)
     subprocess.run([sys.executable, os.path.join(REPO, 'scripts', 'doomerfall', 'build_pk3.py'), mod], check=True)
     subprocess.run([sys.executable, os.path.join(REPO, 'scripts', 'modcompat', 'build_pk3.py'), compat], check=True)
     checks = []
@@ -111,7 +115,7 @@ def main():
     schism = [os.path.join(a.modcompat, n) for n in ('schism-dfc.pk3', 'schism-patch-dfc.pk3')]
     schism = [p for p in schism if os.path.exists(p)]
     if schism:
-        s = check_run('schism', run(a.exe, a.work, a.iwad, schism + drla_files + [mod, compat], 'schism', 170),
+        s = check_run('schism', run(a.exe, a.work, a.iwad, schism + drla_files + [mod, drla_mod, compat], 'schism', 170),
                       ['DoomerfallHeavyRifle'], checks)
         h = s.get('DoomerfallHeavyRifle')
         if h:
