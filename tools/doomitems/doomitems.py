@@ -24,10 +24,10 @@ import install  # noqa: E402  (only for its registry isolation)
 sys.argv = argv
 
 REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\doom-items")
-SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\autopickup")  # The item sprite package and the demo items.
+SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\batch38-stage")  # The item sprite package and the demo items.
 # Generated dungeon data, town cache, and converter. These must write the DDT3 town format the current UZDoom reads;
 # review\autopickup's converter writes the older DDT2 format, which UZDoom rejects and then falls back to MAP01.
-DATA_SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\stationary-npcs")
+DATA_SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\batch38-stage")
 BUILD = Path(r"D:\dev\DoomDaggerfall-build")
 UZ_BUILD = BUILD / "uzdoom-doomitems" / "Release"
 SOUND = BUILD / "uzdoom-launcher" / "Release"
@@ -40,7 +40,7 @@ DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.
 DATA = ["ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_mesh.pk3", "privateershold_doors.pk3"]
 GROUP = 7154
 FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
-USE = ["RLPistolPickup", "RLBulletProofVestArmorPickup", "RLBlurSphere"]
+USE = ["RLPistolPickup", "RLShotgunPickup", "RLBulletProofVestArmorPickup", "RLBlurSphere", "Berserk", "GreenArmor", "RLClip"]
 
 
 def read(path):
@@ -91,7 +91,7 @@ def assemble():
     shutil.copytree(DATA_SOURCE / "data", REVIEW / "data", ignore=shutil.ignore_patterns("work"))
     shutil.copy2(LAUNCHER, REVIEW / "doomerfall-launcher.exe")
     shutil.copy2(SOURCE / "dfitems.pk3", REVIEW / "dfitems.pk3")
-    shutil.copy2(SOURCE / "demo_items.pk3", REVIEW / "demo_items.pk3")  # Pistol, vest, and blur sphere just inside the dungeon.
+    if (SOURCE / "demo_items.pk3").exists(): shutil.copy2(SOURCE / "demo_items.pk3", REVIEW / "demo_items.pk3")  # Pistol, vest, and blur sphere just inside the dungeon.
     subprocess.check_call([sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py"), str(REVIEW / "doomerfall.pk3")])
     write_demo()
     print("assembled", REVIEW)

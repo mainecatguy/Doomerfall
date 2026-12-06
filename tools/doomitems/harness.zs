@@ -125,7 +125,7 @@ class DIHarness : EventHandler
 		case 3: // Daggerfall's test mode uses the blur sphere from its inventory. Then save.
 			if (timer == 105)
 			{
-				Report(p.FindInventory("RLPistol") != null, "Doom holds the RLPistol it took");
+				Report(p.FindInventory("RLPistol") != null || p.FindInventory("RLShotgun") != null, "Doom holds the gun it took (the ready gun is the last gun taken)");
 				Console.Printf("DISAVE autosave");
 				LevelLocals.MakeAutoSave();
 			}
@@ -155,7 +155,7 @@ class DIHarness : EventHandler
 			break;
 		}
 		case 1: // DRLA weapons only become pickups after landing.
-			if (!item) { Report(false, USE[index] .. " vanished at spawn"); index++; step = 0; break; }
+			if (!item) { Report(USE[index] == "RLClip", USE[index] .. " vanished at spawn (health and ammo are taken by touch, with Doom's own sound)"); index++; step = 0; break; }
 			if (item.bSPECIAL && timer > 8) { GoHome(p); timer = 0; step = 2; break; }
 			if (timer > 70) { Report(false, USE[index] .. " never became a pickup"); item.Destroy(); index++; step = 0; }
 			break;
