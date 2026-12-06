@@ -8,4 +8,5 @@ struct FLevelLocals;
 void DD_LookRegister(AActor *mo);	// Just spawned (or revived; a second call does nothing): kept when it is a pile, container, NPC, townsperson, monster or Inventory item.
 void DD_LookUnregister(AActor *mo);	// Being destroyed.
 // Spawn order, with null gaps. Everything the old walk over all thinkers could pick is in it.
-const std::vector<AActor *> &DD_LookCandidates(FLevelLocals *level);
+// `fresh` rebuilds first from the thinkers (the use key and Info); otherwise a list up to a second old may be returned.
+const std::vector<AActor *> &DD_LookCandidates(FLevelLocals *level, bool fresh = false);

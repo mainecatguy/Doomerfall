@@ -120,6 +120,7 @@ def run(name, stock_mods):
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--"] + lib.launch_args(runs, mods, uz, ["-dfmute", "-dflooktest"], False)
     proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     reason, end, shots, uses, logs, rotate = "timeout", time.time() + timeout + 3, 0, 0, 0, time.time() + 2
+    greet_at, greetings = 0, 0
 
     def body_now():
         return "".join(read(runs / (f"log-console{k}.txt" if k else "log-console.txt")) for k in range(logs + 1))
@@ -139,6 +140,12 @@ def run(name, stock_mods):
             uses += 1
             with open(inbox, "a") as f:
                 f.write(f"u{uses} use\n")
+            greet_at = time.time() + 6  # The store's greeting box holds Doom paused: close it as a player would.
+        if uses and greet_at and time.time() > greet_at and greetings < 4:
+            greetings += 1
+            greet_at = time.time() + 2
+            with open(inbox, "a") as f:
+                f.write(f"g{greetings} con dd_qa_closeui\n")
         if "LLDONE" in body:
             reason = "route finished"
             time.sleep(1.5)

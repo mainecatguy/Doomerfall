@@ -155,7 +155,7 @@ void SendRequest(dfb_session *session, uint32_t target, uint64_t id, double x, d
 }
 
 // The NPC or living monster the view ray meets first, before a wall. wall and trace tell what the ray hit instead.
-AActor *Pick(player_t *player, bool &bestNpc, double &bestDistance, bool &wall, FLineTraceData &trace)
+AActor *Pick(player_t *player, bool &bestNpc, double &bestDistance, bool &wall, FLineTraceData &trace, bool fresh = true)
 {
 	AActor *pmo = player->mo;
 	const DAngle pitch = pmo->Angles.Pitch;
@@ -166,7 +166,7 @@ AActor *Pick(player_t *player, bool &bestNpc, double &bestDistance, bool &wall, 
 	AActor *best = nullptr;
 	bestDistance = wall ? trace.Distance : InfoReach;
 	bestNpc = false;
-	for (AActor *mo : DD_LookCandidates(pmo->Level))
+	for (AActor *mo : DD_LookCandidates(pmo->Level, fresh))
 	{
 		if (!mo) continue;
 		bool centered;
@@ -283,7 +283,7 @@ AActor *DD_InfoLookPick(player_t *player, double &distance, int &kind, uint64_t 
 {
 	bool npc, wall;
 	FLineTraceData trace;
-	AActor *best = Pick(player, npc, distance, wall, trace);
+	AActor *best = Pick(player, npc, distance, wall, trace, false);
 	if (!best) return nullptr;
 	kind = IsTownsperson(best) ? 2 : npc ? 1 : 3;
 	id = NpcId(best);

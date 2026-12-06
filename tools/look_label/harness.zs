@@ -17,6 +17,16 @@ class LLHarness : StaticEventHandler
 	double holdAngle, holdPitch;
 	Actor target, npc;
 
+	// Entering the store opens Daggerfall's greeting box as a Doom menu, which pauses Doom: press Back after a second.
+	ui int menuTics;
+	override void OnRegister() { IsUiProcessor = true; }
+	override void UiTick()
+	{
+		let m = Menu.GetCurrentMenu();
+		if (!m) { menuTics = 0; return; }
+		if (++menuTics == 35) { Console.Printf("LLNOTE closed menu %s", m.GetClassName()); m.MenuEvent(Menu.MKEY_Back, false); menuTics = 0; }
+	}
+
 	void Finish(String why) { Console.Printf("LLDONE %s", why); done = true; }
 	void Next() { phase++; timer = 0; }
 

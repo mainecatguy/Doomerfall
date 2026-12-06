@@ -204,7 +204,7 @@ AActor *ItemInView(player_t *player, bool doomItems, bool touchToo = false, bool
 {
 	AActor *pmo = player->mo, *best = nullptr;
 	double bestScore = -HUGE_VAL;
-	for (AActor *mo : DD_LookCandidates(pmo->Level))
+	for (AActor *mo : DD_LookCandidates(pmo->Level, !look)) // Only the label may use a list up to a second old.
 	{
 		if (!mo) continue;
 		const bool pile = IsWorldPile(mo);

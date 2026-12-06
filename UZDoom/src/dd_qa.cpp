@@ -664,3 +664,11 @@ void DD_QaInput(int &forward, int &side, int &fly, uint32_t &buttons, uint32_t &
 	if (move.fly) forward += forwardmove[0] / (to.Length() > 64 ? 1 : 2);	// Cross slowly: the landing has no friction to stop a slide.
 	else forward += forwardmove[to.Length() > 96 ? 1 : 0];	// Run once roughly facing the goal; walk the last stretch.
 }
+
+// Test only, through the QA channel's "con": closes the open Daggerfall window (a shop's greeting box holds Doom paused
+// until a player dismisses it). Does nothing without -ddqa.
+void DD_BridgeTestCloseUi();
+CCMD(dd_qa_closeui)
+{
+	if (!qaDir.IsEmpty()) DD_BridgeTestCloseUi();
+}
