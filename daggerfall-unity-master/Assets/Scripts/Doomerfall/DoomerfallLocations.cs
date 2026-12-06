@@ -89,6 +89,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         Place incoming;
         uint incomingGeneration;
         bool incomingOnSave;
+        ulong incomingGaps;     // the bridge's lost-event count when the record's BEGIN arrived
 
         internal void Init(DoomerfallBridge owner, DoomerfallMonsters deaths)
         {
@@ -117,8 +118,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             sendQueue.Clear();
         }
 
-        // A slaughter-sized record is thousands of events, more than the ring and the outbox hold at once, so the
-        // reply goes out a share per frame. Doom waits for its END before planning the dungeon's mooks.
+        // A slaughter-sized record is thousands of events, so the reply goes out a share per frame and the bridge's
+        // outbox stays small (it would hold it all, growing, but need not). Doom waits for its END before planning.
         const int PacePerFrame = 2048;
         readonly Queue<DfbEvent> sendQueue = new Queue<DfbEvent>();
 
@@ -256,6 +257,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         ? new Place { kind = kind, mapId = ev.place.mapId, key = ev.place.key } : null;
                     if (incoming != null)
                         incoming.facts.Capacity = (int)ev.place.facts;
+                    incomingGaps = bridge.SeqGaps();
                     break;
                 case Dfb.KIND_PLACE_NAME:
                     if (incoming == null || ev.placeName.generation != incomingGeneration)
@@ -282,8 +284,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 case Dfb.KIND_PLACE_END:
                     if (incoming == null || ev.place.generation != incomingGeneration)
                         break;
-                    if (incoming.facts.Count != ev.place.facts)
-                        bridge.LogLine(string.Format("locations: error: record of {0} arrived with {1} of {2} facts; kept the old one", PlaceKey(incoming), incoming.facts.Count, ev.place.facts));
+                    // A record that arrived short (an event lost on the way) is a bridge fault: never accepted, never asked again.
+                    int planLines = incoming.plan.Count + (incoming.mooks >= 0 ? 1 : 0);
+                    ulong lost = bridge.SeqGaps() - incomingGaps;
+                    if (incoming.facts.Count != ev.place.facts || incoming.names.Count != ev.place.names || planLines != ev.place.planLines || lost != 0)
+                        bridge.LogLine(string.Format("locations: BRIDGE FAULT: record of {0} arrived short: {1} of {2} facts, {3} of {4} names, {5} of {6} plan lines, {7} seq gaps; kept the old one",
+                            PlaceKey(incoming), incoming.facts.Count, ev.place.facts, incoming.names.Count, ev.place.names, planLines, ev.place.planLines, lost));
                     else
                         Accept(incoming);
                     incoming = null;

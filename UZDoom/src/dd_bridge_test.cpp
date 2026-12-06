@@ -7,6 +7,7 @@
 //   -dfloadtest mode:file              tools/synchronized_load and many paired tests ("resume" loads a save, then the route continues)
 //   -dfnewgametest once|twice|escape          tools/new_game, tools/demo_combined/walk.py, tools/reported_location
 //   -dfplainloadtest once              tools/plain_load
+//   -dfshortrecordtest                 tools/bridge_noloss (a forced short place record)
 
 #include <algorithm>
 #include <cmath>
@@ -574,4 +575,14 @@ void DD_BridgeTestTic()
 	hpTestStep = hpTestPending % 100 + 1;
 	hpTestPending = 0;
 	hpTestNextNs = dfb_now_ns() + (longWait ? 1500000000LL : 600000000LL);
+}
+
+// -dfshortrecordtest: every place record Doom receives from Daggerfall counts as one fact short (as if a fact event had
+// been lost), so the short-record path of dd_locations.cpp runs: a loud bridge fault, and the place is not built from it.
+FARG_ADVANCED(dfshortrecordtest, "Doomerfall", "", "Bridge test only: every place record from Daggerfall counts as one fact short.");
+
+bool DD_LocationsTestShort()
+{
+	static const bool on = Args->CheckParm(FArg_dfshortrecordtest) > 0;
+	return on;
 }
