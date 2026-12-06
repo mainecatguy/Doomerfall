@@ -756,6 +756,8 @@ It works as in Daggerfall:
   monsters are on your trail (you were seen by a hunting monster, or tried to rest beside one, in the last 8 hours, and
   you have not killed one that was chasing you since). Daggerfall picks the enemy for the dungeon and its area level,
   and it arrives as a whole Doom pack near you. Its dead stay dead and its leader drops loot like any other.
+  Ambushes are part of the world, not luck: resting in the same spot of the same dungeon at the same hour brings the
+  same ambush, from the same place, even after you load a save.
   Outdoors there are no ambushes yet.
 
 You cannot rest:
