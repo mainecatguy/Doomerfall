@@ -7,6 +7,8 @@
 #define NOMINMAX
 #include <windows.h>
 #include <shellapi.h>
+#include <dxgi.h>
+#include <algorithm>
 
 #include "doomerfall_bridge.h"
 
@@ -293,11 +295,44 @@ std::wstring UZDoomCommandLine(const Options &options)
 	return line;
 }
 
+// Index of the adapter with the most dedicated video memory, in the order Daggerfall Unity's Direct3D 11 counts them,
+// or -1. Windows lists the adapter that drives a display first, so with the display off Unity would otherwise start
+// on an integrated GPU while UZDoom uses the discrete one.
+int BestGpuIndex()
+{
+	IDXGIFactory1 *factory = nullptr;
+	if (FAILED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), reinterpret_cast<void **>(&factory)))) return -1;
+	int best = -1;
+	SIZE_T bestMemory = 0;
+	IDXGIAdapter1 *adapter = nullptr;
+	for (UINT i = 0; factory->EnumAdapters1(i, &adapter) != DXGI_ERROR_NOT_FOUND; i++)
+	{
+		DXGI_ADAPTER_DESC1 desc{};
+		if (SUCCEEDED(adapter->GetDesc1(&desc)) && !(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) && desc.DedicatedVideoMemory > bestMemory)
+		{
+			best = static_cast<int>(i);
+			bestMemory = desc.DedicatedVideoMemory;
+		}
+		adapter->Release();
+	}
+	factory->Release();
+	return best;
+}
+
 std::wstring DfuCommandLine(const Options &options)
 {
 	std::wstring line;
 	AppendArg(line, options.dfu);
 	for (const std::wstring &arg : options.dfuArgs) AppendArg(line, arg);
+	if (std::find(options.dfuArgs.begin(), options.dfuArgs.end(), L"-force-device-index") == options.dfuArgs.end())
+	{
+		int gpu = BestGpuIndex();
+		if (gpu >= 0)
+		{
+			AppendArg(line, L"-force-device-index");
+			AppendArg(line, std::to_wstring(gpu));
+		}
+	}
 	return line;
 }
 
