@@ -3,9 +3,12 @@
 // In memory a place keeps Doom's facts at full precision, so Doom's cache still compares equal within a session. On
 // disk each place is one base64 blob, so a cleared slaughter dungeon costs bytes per corpse, not a line of text:
 //
-//   corpses     a dead mook as 13 bytes: its placement (an index into the place's placement table), pack member, class
-//               and death label (indices into small tables), its position in 16-bit steps of the place's frame, facing
-//               and health. Its height is not kept: Doom uses the class's death height (dd_treadmill.cpp Restore).
+//   corpses     a dead mook as 17 bytes: its placement (an index into the place's placement table), pack member, class
+//               and death label (indices into small tables), its position in 16-bit steps of the place's frame, facing,
+//               health and time of death (game minutes, for decay). Its height is not kept: Doom uses the class's death
+//               height (dd_treadmill.cpp Restore).
+//   tombstones  a dead mook whose body is gone (it decayed or was destroyed) as 9 bytes: placement, member and position
+//               in the corpses' frame. Only the body goes: the death record stays, so its pack is never rebuilt.
 //   loose items an item Doom made up this session (a drop) as one u64: class, x, y, height band, amount, dropped, and
 //               whether it carries something (then its carried text's name index follows in a list).
 //   gone pickups map items taken, as bits: one group per map, the bit is the item's index in map order.
@@ -21,7 +24,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     internal static class DoomerfallPlaceCodec
     {
-        const byte Version = 2;
+        const byte Version = 3;              // 3: corpses carry their time of death, and mook tombstones are compact (2 is still read)
         const ushort NoName = 0xFFFF;
         const ulong MapItemTag = 1;          // dd_treadmill.cpp MAP_ITEM_TAG >> 61
         const int MapItemIndexBits = 20;     // dd_treadmill.cpp MAP_ITEM_INDEX_BITS
@@ -30,10 +33,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         internal struct Stats
         {
-            public int corpses, loose, gone, exceptions, bytes;
+            public int corpses, tombstones, loose, gone, exceptions, bytes;
             public override string ToString()
             {
-                return string.Format("{0} corpses, {1} loose items, {2} gone pickups, {3} full facts, {4} bytes", corpses, loose, gone, exceptions, bytes);
+                return string.Format("{0} corpses, {1} mook tombstones, {2} loose items, {3} gone pickups, {4} full facts, {5} bytes", corpses, tombstones, loose, gone, exceptions, bytes);
             }
         }
 
@@ -90,7 +93,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal static string Encode(int mooks, List<DfbPlacePlan> plan, List<DfbPlaceFact> facts, out Stats stats)
         {
             stats = new Stats();
-            List<DfbPlaceFact> corpses = new List<DfbPlaceFact>(), loose = new List<DfbPlaceFact>(), exceptions = new List<DfbPlaceFact>();
+            List<DfbPlaceFact> corpses = new List<DfbPlaceFact>(), tombstones = new List<DfbPlaceFact>(), loose = new List<DfbPlaceFact>(), exceptions = new List<DfbPlaceFact>();
             List<ulong> placements = new List<ulong>(); Dictionary<ulong, int> placementIndex = new Dictionary<ulong, int>();
             List<ushort> classes = new List<ushort>(); Dictionary<ushort, int> classIndex = new Dictionary<ushort, int>();
             List<ushort> deaths = new List<ushort>(); Dictionary<ushort, int> deathIndex = new Dictionary<ushort, int>();
@@ -105,6 +108,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     && Table(classes, classIndex, f.cls, 255) >= 0 && Table(deaths, deathIndex, f.death, 15) >= 0)
                 {
                     corpses.Add(f);
+                    continue;
+                }
+                if (f.kind == Dfb.FACT_GONE && f.flags == 0 && (f.id >> (int)Dfb.MONSTER_TAG_SHIFT) == Dfb.MONSTER_TAG
+                    && Table(placements, placementIndex, (f.id >> MemberBits) & PlacementMask, 255) >= 0)
+                {
+                    tombstones.Add(f);
                     continue;
                 }
                 if (f.kind == Dfb.FACT_ITEM && session && f.amount >= 0 && f.amount < 4096 && Table(itemClasses, itemClassIndex, f.cls, 511) >= 0)
@@ -135,7 +144,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 }
                 WriteCount(w, facts.Count);
 
-                Frame cf = Frame.Of(corpses, 65535, 65535, 1f / 16);
+                List<DfbPlaceFact> dead = new List<DfbPlaceFact>(corpses);
+                dead.AddRange(tombstones);
+                Frame cf = Frame.Of(dead, 65535, 65535, 1f / 16);
                 cf.Write(w);
                 WriteCount(w, placements.Count); foreach (ulong p in placements) w.Write(p);
                 WriteCount(w, classes.Count); foreach (ushort c in classes) w.Write(c);
@@ -151,6 +162,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     w.Write((ushort)Step(f.z, cf.minZ, cf.cellZ, 65535, false));
                     w.Write((byte)(f.angle >> 8));
                     w.Write((short)Math.Max(short.MinValue, Math.Min(short.MaxValue, f.health)));
+                    w.Write(f.died);
+                }
+                WriteCount(w, tombstones.Count);
+                foreach (DfbPlaceFact f in tombstones)
+                {
+                    w.Write((byte)placementIndex[(f.id >> MemberBits) & PlacementMask]);
+                    w.Write((ushort)(f.id & ((1UL << MemberBits) - 1)));
+                    w.Write((ushort)Step(f.x, cf.minX, cf.cellXY, 65535, false));
+                    w.Write((ushort)Step(f.y, cf.minY, cf.cellXY, 65535, false));
+                    w.Write((ushort)Step(f.z, cf.minZ, cf.cellZ, 65535, false));
                 }
 
                 Frame lf = Frame.Of(loose, 16383, 511, 0.5f);
@@ -191,11 +212,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 foreach (DfbPlaceFact f in exceptions)
                 {
                     w.Write(f.id); w.Write(f.kind); w.Write(f.flags); w.Write(f.cls); w.Write(f.death);
-                    w.Write(f.x); w.Write(f.y); w.Write(f.z); w.Write(f.angle); w.Write(f.height); w.Write(f.health); w.Write(f.amount);
+                    w.Write(f.x); w.Write(f.y); w.Write(f.z); w.Write(f.angle); w.Write(f.height); w.Write(f.health); w.Write(f.amount); w.Write(f.died);
                 }
             }
             byte[] data = ms.ToArray();
             stats.corpses = corpses.Count;
+            stats.tombstones = tombstones.Count;
             stats.loose = loose.Count;
             stats.exceptions = exceptions.Count;
             stats.bytes = data.Length;
@@ -208,7 +230,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             byte[] data = Convert.FromBase64String(blob);
             using (BinaryReader r = new BinaryReader(new MemoryStream(data)))
             {
-                if (r.ReadByte() != Version)
+                byte version = r.ReadByte();
+                if (version != Version && version != 2)
                     return false;
                 mooks = r.ReadInt32();
                 int n = r.Read7BitEncoded();
@@ -241,6 +264,24 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     f.z = cf.minZ + r.ReadUInt16() * cf.cellZ;
                     f.angle = (ushort)(r.ReadByte() << 8);
                     f.health = r.ReadInt16();
+                    if (version >= 3)
+                        f.died = r.ReadUInt32();
+                    facts.Add(f);
+                }
+                n = version >= 3 ? r.Read7BitEncoded() : 0;
+                for (int i = 0; i < n; i++)
+                {
+                    ulong placement = placements[r.ReadByte()];
+                    DfbPlaceFact f = new DfbPlaceFact
+                    {
+                        kind = (byte)Dfb.FACT_GONE,
+                        id = ((ulong)Dfb.MONSTER_TAG << (int)Dfb.MONSTER_TAG_SHIFT) | (placement << MemberBits) | (ulong)(r.ReadUInt16() & ((1 << MemberBits) - 1)),
+                        cls = NoName,
+                        death = NoName,
+                    };
+                    f.x = cf.minX + r.ReadUInt16() * cf.cellXY;
+                    f.y = cf.minY + r.ReadUInt16() * cf.cellXY;
+                    f.z = cf.minZ + r.ReadUInt16() * cf.cellZ;
                     facts.Add(f);
                 }
 
@@ -291,7 +332,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     {
                         id = r.ReadUInt64(), kind = r.ReadByte(), flags = r.ReadByte(), cls = r.ReadUInt16(), death = r.ReadUInt16(),
                         x = r.ReadSingle(), y = r.ReadSingle(), z = r.ReadSingle(), angle = r.ReadUInt16(), height = r.ReadSingle(),
-                        health = r.ReadInt32(), amount = r.ReadInt32(),
+                        health = r.ReadInt32(), amount = r.ReadInt32(), died = version >= 3 ? r.ReadUInt32() : 0,
                     });
                 return facts.Count - start == total;
             }

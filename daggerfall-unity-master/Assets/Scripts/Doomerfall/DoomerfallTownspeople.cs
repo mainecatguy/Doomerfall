@@ -608,6 +608,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 id = key, mapId = gps.CurrentMapID, building = inside ? enter.BuildingDiscoveryData.buildingKey : 0,
                 x = x, y = y, z = z, archive = archive, record = record,
+                died = DaggerfallUnity.Instance.WorldTime.Now.ToSeconds(), mobile = creature != 0 ? (int)creature - 1 : -1,
             };
             ledger.corpses.Add(c);
             bridge.LogLine(string.Format("corpse: kept {0} in map {1} building {2} at {3:F1},{4:F1},{5:F1} as {6}-{7}; {8} corpses in all",

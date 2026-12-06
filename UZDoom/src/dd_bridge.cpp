@@ -922,6 +922,7 @@ static void OpenMap()
 }
 
 bool DD_BridgeHasSession() { return session != nullptr; }
+uint32_t DD_BridgeGameMinutes() { return session && peerSeen ? peerState.game_minutes : 0; }	// Daggerfall's clock (dd_corpsedecay.cpp); 0 before it is known
 
 // The map pixel Doom last published (indoors, the door's pixel), or false before one is known.
 bool DD_BridgeMapPixel(int &x, int &y)
