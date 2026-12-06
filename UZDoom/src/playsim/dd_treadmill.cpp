@@ -3556,11 +3556,18 @@ bool DDTreadmill_RowDead(uint64_t id)
 	return it != table.end() && (it->second.kind == KCorpse || it->second.kind == KGone);
 }
 
-int DDTreadmill_RestoreMonsterRow(uint64_t id)
+int DDTreadmill_RestoreMonsterRowAt(uint64_t id, double x, double y, double z)
 {
 	auto it = table.find(id);
-	if (!primaryLevel || it == table.end() || it->second.kind != KMonster || expected.count(id) || !LiveAt(it->second)) return 0;
-	Restore(primaryLevel, it->second);
+	if (!primaryLevel || it == table.end() || it->second.kind != KMonster || expected.count(id)) return 0;
+	Record r = it->second;
+	const DVector3 world = ToWorld(DVector3(x, y, z), originX, originY);
+	r.x = world.X;
+	r.y = world.Y;
+	r.z = world.Z;
+	Store(r);
+	if (!LiveAt(r)) return 0;
+	Restore(primaryLevel, r);
 	return expected.count(id) ? 1 : 0;
 }
 

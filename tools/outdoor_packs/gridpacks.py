@@ -65,7 +65,7 @@ def assemble():
     print("assembled", REVIEW)
 
 
-def command_for(name, mode, runs, save, demo):
+def command_for(name, mode, runs, save, demo, dest=None):
     data = REVIEW / "data"
     harness = runs / f"{name}_harness.pk3"
     with zipfile.ZipFile(harness, "w") as z:
@@ -75,11 +75,13 @@ def command_for(name, mode, runs, save, demo):
           "-ddtowncache", str(data / "cache"), "-ddconverter", str(data / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
           "+logfile", name, "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0",
           "+dd_debugmessages", "1", "+map", "DDT07154"]
+    if dest:
+        uz += ["-dfuitest", "1"]
     if not demo:
         uz += ["-file", str(harness)] + (["-dfloadtest", f"resume:{save}"] if save else [])
     df = ["-dfsynctest", str(GAME / "DAGGER"), "-dfbridgelog", str(runs / f"{name}-df.log"), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
     if not demo:
-        df += ["-dfgridpacktest", {"dead": "load", "walk": "wild"}.get(mode, mode)]
+        df += ["-dfgridpacktest", {"dead": "load", "walk": "wild"}.get(mode, mode)] + (["-dftraveltest", dest] if dest else [])
     command = [str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw", "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"),
                "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"), "--uzdoom-cwd", str(runs), "--log", str(runs / f"{name}-launcher.log")]
     for mod in [MODS / n for n in DRLA] + [data / n for n in DATA] + [REVIEW / "dfitems.pk3", REVIEW / "doomerfall.pk3", REVIEW / "doomerfall-drla.pk3"]:
@@ -91,7 +93,7 @@ def command_for(name, mode, runs, save, demo):
     return command
 
 
-def run(name, mode, save):
+def run(name, mode, save, dest=None):
     runs = REVIEW / "run"
     saves = runs / "saves"
     saves.mkdir(parents=True, exist_ok=True)
@@ -105,8 +107,8 @@ def run(name, mode, save):
         (runs / f"{name}{suffix}").unlink(missing_ok=True)
     console = runs / f"log-{name}.txt"
     console.unlink(missing_ok=True)
-    timeout = 200
-    command = [sys.executable, QUIET, "--timeout", str(timeout), "--"] + command_for(name, mode, runs, resume, False)
+    timeout = 330 if dest else 230
+    command = [sys.executable, QUIET, "--timeout", str(timeout), "--"] + command_for(name, mode, runs, resume, False, dest)
     proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     reason, end, copied = "timeout", time.time() + timeout + 3, []
     while time.time() < end and proc.poll() is None:
@@ -135,7 +137,7 @@ def run(name, mode, save):
         if re.search(r"encounters: outdoor|monsters: death|ledger written|xception", line):
             print("df", line[:300])
     for line in read(REVIEW / "dfu" / "PortableAppdata" / "Player.log").splitlines():
-        if "gridpacktest:" in line or "Exception" in line:
+        if "gridpacktest:" in line or "traveltest:" in line or "Exception" in line:
             print("player.log", line[:200])
 
 
@@ -169,13 +171,14 @@ def check():
 ap = argparse.ArgumentParser()
 ap.add_argument("command", choices=("assemble", "run", "play", "check"))
 ap.add_argument("name", nargs="?", default="wild")
-ap.add_argument("mode", nargs="?", default="wild", choices=("wild", "town", "load", "dead", "walk"))
+ap.add_argument("mode", nargs="?", default="wild", choices=("wild", "town", "load", "dead", "walk", "herd", "real", "realtown"))
+ap.add_argument("--dest", help="with realtown: the map pixel X,Y to fast travel to")
 ap.add_argument("--save", help="with load or dead: a saved file in run\\ to resume")
 args = ap.parse_args()
 if args.command == "assemble":
     assemble()
 elif args.command == "run":
-    run(args.name, args.mode, args.save)
+    run(args.name, args.mode, args.save, args.dest)
 elif args.command == "play":
     play()
 else:

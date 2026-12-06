@@ -18,8 +18,10 @@
 // Each pack whose spot is in the chunks Doom shows (Reach) is sent once with its spot of the moment; Doom plans it there
 // and spawns the members that have no record. One that leaves a slightly larger area (or a town pack at dawn) is
 // expired. Doom keeps hurt, moved and dead members as ordinary monster records (64-bit id, DoomerfallPlaceCodec), and
-// reports a pack whose members are all dead (OnCleared), so a dead pack never ends a rest. A living pack coming within
-// the 3x3 chunks around the player while the clock runs normally raises OnEncounter (ends a rest, as in Daggerfall).
+// reports after each showing, and at its last member's death, whether the pack has a living member (OnDoomReport). A
+// pack coming within the 3x3 chunks around the player while the clock runs normally raises OnEncounter (ends a rest, as
+// in Daggerfall), but only as a last step once Doom has said it has a living member; until Doom has said, it waits, and
+// a pack Doom reports all dead never interrupts (owner, 2026-12-05: 20261205-pack-rest-interrupt-living-owner.md).
 
 using System;
 using System.Collections.Generic;
@@ -74,7 +76,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         readonly HashSet<ulong> seen = new HashSet<ulong>();
         readonly List<ulong> expire = new List<ulong>();
         readonly List<Pack> found = new List<Pack>();
-        readonly HashSet<ulong> cleared = new HashSet<ulong>();   // Doom reported all members dead (this session)
+        readonly Dictionary<ulong, bool> living = new Dictionary<ulong, bool>();   // Doom's last report: has a living member (this session)
+        readonly HashSet<ulong> waiting = new HashSet<ulong>();   // came near before Doom reported: interrupts if Doom says living
 
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync, DoomerfallMonsters monsterLedger)
         {
@@ -90,7 +93,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 // A load or new game: Doom forgot its list, and the session's reports of cleared packs no longer hold.
                 epoch = monsters.LoadCount;
                 listed.Clear();
-                cleared.Clear();
+                living.Clear();
+                waiting.Clear();
             }
             if (sync.LoadRunning || !GameManager.HasInstance || !sync.InGame || GameManager.Instance.PlayerEntity == null)
             {
@@ -103,6 +107,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (peer.worldContext != Dfb.WORLD_EXTERIOR || game.PlayerEnterExit.IsPlayerInside)
             {
                 listed.Clear();     // Doom drops its outdoor list away from the exterior
+                living.Clear();
+                waiting.Clear();
                 haveMinute = false;
                 return;
             }
@@ -140,9 +146,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     if (enemy == MobileTypes.None)
                         continue;
                     monsters.SendGridPack(id, enemy, PlaceAt((p.cx + 0.5) * Cell, (p.cz + 0.5) * Cell), p.wx, p.wz);
-                    // Not on the poll that lists it: Doom has not yet said whether it is all dead (after a load it is
-                    // listed already near). A pack ends a rest when it wanders from the window into the 3x3.
-                    wasNear = near;
+                    wasNear = false;    // listed straight into the 3x3: it comes near (after the living check below)
                     entry = new Listed { wx = p.wx, wz = p.wz };
                     listed[id] = entry;
                 }
@@ -158,11 +162,24 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 }
                 seen.Add(id);
                 entry.near = near;
-                if (near && !wasNear && watching && !cleared.Contains(id))
+                if (near && !wasNear && watching)
                 {
-                    encounter = true;
-                    bridge.LogLine(string.Format("encounters: outdoor {0:x16} came near: encounter (ends a rest)", id));
+                    bool alive;
+                    if (!living.TryGetValue(id, out alive))
+                    {
+                        waiting.Add(id);
+                        bridge.LogLine(string.Format("encounters: outdoor {0:x16} came near: waiting for Doom's living check", id));
+                    }
+                    else if (alive)
+                    {
+                        encounter = true;
+                        bridge.LogLine(string.Format("encounters: outdoor {0:x16} came near, living: encounter (ends a rest)", id));
+                    }
+                    else
+                        bridge.LogLine(string.Format("encounters: outdoor {0:x16} came near, all dead: no encounter", id));
                 }
+                else if (!near)
+                    waiting.Remove(id);
             }
             expire.Clear();
             foreach (ulong id in listed.Keys)
@@ -171,17 +188,27 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             foreach (ulong id in expire)
             {
                 listed.Remove(id);
+                living.Remove(id);  // when listed again, Doom shows it and says again
+                waiting.Remove(id);
                 monsters.ExpireGridPack(id);
             }
             if (encounter)
                 game.RaiseOnEncounterEvent();
         }
 
-        /// <summary>Doom reports a grid pack whose members are all dead: it no longer ends a rest when it comes near.</summary>
-        internal void OnCleared(ulong leader)
+        /// <summary>Doom reports whether a grid pack has a living member (after showing it, and at its last death). A pack
+        /// that came near while waiting for this interrupts now if it is living, and never if it is all dead.</summary>
+        internal void OnDoomReport(ulong leader, bool alive)
         {
-            if (cleared.Add(leader))
-                bridge.LogLine(string.Format("encounters: outdoor {0:x16} all dead (Doom)", leader));
+            bool before;
+            if (!living.TryGetValue(leader, out before) || before != alive)
+                bridge.LogLine(string.Format("encounters: outdoor {0:x16} {1} (Doom)", leader, alive ? "has a living member" : "all dead"));
+            living[leader] = alive;
+            if (!waiting.Remove(leader) || !listed.ContainsKey(leader))
+                return;
+            bridge.LogLine(string.Format("encounters: outdoor {0:x16} living check: {1}", leader, alive ? "encounter (ends a rest)" : "all dead, no encounter"));
+            if (alive && GameManager.HasInstance)
+                GameManager.Instance.RaiseOnEncounterEvent();
         }
 
         static ulong Hash(long a, long b, ulong salt)

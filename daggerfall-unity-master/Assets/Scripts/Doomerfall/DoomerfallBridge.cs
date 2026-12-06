@@ -509,9 +509,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     case Dfb.KIND_ENEMY_ALERT:
                         DoomerfallEncounters.OnEnemyAlert();
                         break;
-                    case Dfb.KIND_OUTDOOR_FOE:   // back from Doom: a grid pack whose members are all dead
-                        if (outdoorPacks && ev.monster.state == Dfb.MONSTER_DEAD)
-                            outdoorPacks.OnCleared(ev.monster.id);
+                    case Dfb.KIND_OUTDOOR_FOE:   // back from Doom: whether a grid pack has a living member
+                        if (outdoorPacks)
+                            outdoorPacks.OnDoomReport(ev.monster.id, ev.monster.state != Dfb.MONSTER_DEAD);
                         break;
                     case Dfb.KIND_MONSTER_HURT:
                         monsters.OnHurt(ev.monsterDeath.id);

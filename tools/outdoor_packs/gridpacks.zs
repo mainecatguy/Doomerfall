@@ -9,12 +9,18 @@ version "4.14"
 //   town: A+3 untouched; A+10 hurt one, kill one; A+14 marked; A+55 day; A+95 night2.
 //   walk: A+3 untouched; walk away and back; A+30 back (the same living pack must be here).
 //   dead: 40 s after the save is up: loaded.
+//   herd: A+3 untouched; A+6 hurt one; A+8 the player moves out of every member's sight, 2500+ units away; Daggerfall
+//         moves the pack's spot 2000 units north (1500 Doom units) at about A+24; A+45 away; A+46 the player comes
+//         back next to them; A+48 rejoined (the same members, hurt still hurt, about 1500 units north of before).
+//   real: the real grid, no test pack: every 15 s a report of all monsters within 40000 units.
 class GPHarness : StaticEventHandler
 {
 	int timer, arrived;
 	const RANGE = 2500;
+	int reach;
+	Vector3 home;
 
-	override void OnRegister() { arrived = -1; }
+	override void OnRegister() { arrived = -1; reach = RANGE; }
 	override void WorldLoaded(WorldEvent e) { if (e.IsSaveGame) { timer = 0; arrived = -1; } }	// not on a stitched map change
 
 	static bool Monster(Actor mo) { return mo && mo.bISMONSTER && !mo.bFRIENDLY && !mo.player; }
@@ -26,10 +32,10 @@ class GPHarness : StaticEventHandler
 		let it = ThinkerIterator.Create("Actor");
 		while (mo = Actor(it.Next()))
 		{
-			if (!Monster(mo) || p.Distance2D(mo) > RANGE) continue;
+			if (!Monster(mo) || p.Distance2D(mo) > reach) continue;
 			if (mo.health > 0) living++;
 			else dead++;
-			Console.Printf("GP member %s %s %s %d", when, mo.GetClassName(), mo.health > 0 ? "living" : "dead", max(mo.health, 0));
+			Console.Printf("GP member %s %s %s %d at %.0f,%.0f", when, mo.GetClassName(), mo.health > 0 ? "living" : "dead", max(mo.health, 0), mo.pos.x, mo.pos.y);
 		}
 		Console.Printf("GP state %s: %d living, %d dead", when, living, dead);
 	}
@@ -49,6 +55,53 @@ class GPHarness : StaticEventHandler
 		Console.Printf("GP acted on %d (%s)", n, all ? "killed all" : "hurt one, killed one");
 	}
 
+	void Hurt(Actor p)
+	{
+		Actor mo;
+		let it = ThinkerIterator.Create("Actor");
+		while (mo = Actor(it.Next()))
+			if (Monster(mo) && mo.health > 0 && p.Distance2D(mo) <= RANGE) { mo.DamageMobj(null, null, max(1, mo.health / 2), 'None', DMG_FORCED | DMG_NO_PAIN); Console.Printf("GP hurt one"); return; }
+	}
+
+	bool SeenByAny(Actor p)
+	{
+		Actor mo;
+		let it = ThinkerIterator.Create("Actor");
+		while (mo = Actor(it.Next()))
+			if (Monster(mo) && mo.health > 0 && (p.Distance2D(mo) < 2500 || p.CheckSight(mo, SF_IGNOREVISIBILITY))) return true;
+		return false;
+	}
+
+	// The first spot 2500-9000 units from home (rings of 16) where no living monster is near or in sight.
+	void Hide(Actor p)
+	{
+		for (double d = 2500; d <= 9000; d += 500)
+			for (int n = 0; n < 16; n++)
+			{
+				double x = home.x + d * cos(n * 22.5), y = home.y + d * sin(n * 22.5);
+				p.SetOrigin((x, y, p.GetZAt(x, y, 0, GZF_ABSOLUTEPOS)), false);
+				p.vel = (0, 0, 0);
+				if (!SeenByAny(p)) { Console.Printf("GP hidden at %.0f,%.0f", x, y); return; }
+			}
+		Console.Printf("GP found no hiding spot");
+	}
+
+	// Next to the first living monster within 9000 units.
+	void GoBack(Actor p)
+	{
+		Actor mo;
+		let it = ThinkerIterator.Create("Actor");
+		while (mo = Actor(it.Next()))
+			if (Monster(mo) && mo.health > 0 && p.Distance2D(mo) <= 9000)
+			{
+				double x = mo.pos.x - 400;
+				p.SetOrigin((x, mo.pos.y, p.GetZAt(x, mo.pos.y, 0, GZF_ABSOLUTEPOS)), false);
+				Console.Printf("GP back next to %s at %.0f,%.0f", mo.GetClassName(), mo.pos.x, mo.pos.y);
+				return;
+			}
+		Console.Printf("GP no living monster to go back to");
+	}
+
 	bool AtSec(int seconds) { return arrived >= 0 && timer == arrived + 35 * seconds; }
 
 	override void WorldTick()
@@ -58,6 +111,13 @@ class GPHarness : StaticEventHandler
 		players[0].cheats |= CF_NOTARGET;
 		timer++;
 		String mode = "@MODE@";
+		if (mode == "real" || mode == "realtown")
+		{
+			reach = 40000;
+			if (timer % (35 * 15) == 0) Report(p, String.Format("t%d", timer / 35));
+			if (timer == 35 * (mode == "real" ? 125 : 300)) Console.Printf("GPDONE");
+			return;
+		}
 		if (mode == "dead")
 		{
 			if (timer == 35 * 40) { Report(p, "loaded"); Console.Printf("GPDONE"); }
@@ -83,6 +143,17 @@ class GPHarness : StaticEventHandler
 			if (t == 135) Report(p, "away");
 			if (AtSec(30)) Report(p, "back");
 			if (AtSec(33)) Console.Printf("GPDONE");
+			return;
+		}
+		if (mode == "herd")
+		{
+			if (AtSec(3)) { Report(p, "untouched"); home = p.pos; }
+			if (AtSec(6)) Hurt(p);
+			if (AtSec(8)) Hide(p);
+			if (AtSec(45)) Report(p, "away");
+			if (AtSec(46)) GoBack(p);
+			if (AtSec(48)) Report(p, "rejoined");
+			if (AtSec(50)) Console.Printf("GPDONE");
 			return;
 		}
 		if (mode == "load")

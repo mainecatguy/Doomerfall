@@ -994,7 +994,10 @@ the same gun. Artifacts and arrows stay as they are, and in a game without guns 
   region. Dead and hurt monsters stay dead and hurt when you leave and come back.
 - Towns have their own packs, out only at night. At dawn they fade away and the next night the same packs return,
   with the ones you killed still dead and the ones you hurt still hurt. By day no pack is inside a town.
-- A living pack that wanders up to you wakes you if you are resting. A dead pack never does.
+- A pack that wanders up to you wakes you if you are resting, but only if at least one of its monsters is still
+  alive. A dead pack never does.
+- Once a fight is over and a pack's survivors have lost you (out of sight and not close by for a few seconds), they go
+  back to wandering with their herd. The hurt stay hurt.
 
 ## Town notice boards
 
