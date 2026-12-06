@@ -228,6 +228,7 @@ std::vector<OutdoorWant> outdoorWanted;
 Facts outdoorFacts;	// the latest outdoor facts (encounter area and texts with generation 0)
 int watchTime;
 bool spaceValid, wantList, incomingReady, leadersPending, alertSeen;
+bool incomingFull;	// incoming holds a whole list (DFB_KIND_MONSTERS_END), not only changes (DFB_KIND_MONSTERS_CHANGES)
 int dungeonMapId = -1;
 
 bool IsMonsterId(uint64_t id) { return (id >> DFB_MONSTER_TAG_SHIFT) == DFB_MONSTER_TAG; }
@@ -533,7 +534,7 @@ void SpawnPass(FLevelLocals *Level, const std::vector<Placement> &list, const st
 bool SpawnMayRun()
 {
 	constexpr double SlowMs = 250, BigEstimate = 1000;
-	const bool leaders = leadersPending && incomingFacts.have && incomingFacts.area.map_id == dungeonMapId;
+	const bool leaders = leadersPending && incomingFull && incomingFacts.have && incomingFacts.area.map_id == dungeonMapId;
 	if (!leaders || DD_LoadingShown()) return true;
 	const auto known = spawnMs.find(dungeonMapId);
 	const double estimate = double(markers.size()) * std::max(1, int(incomingFacts.area.area_level));
@@ -799,8 +800,8 @@ void ApplyRows(FLevelLocals *Level)
 	if (!incomingReady || DD_LocationsWaiting()) return;	// Daggerfall's record of the place comes first.
 	if (!SpawnMayRun()) return;
 	incomingReady = false;
-	facts = incomingFacts;
-	const bool mapLeaders = leadersPending && facts.have && facts.area.map_id == dungeonMapId;
+	if (incomingFull) facts = incomingFacts;	// a changes list carries no facts; the last whole list's stay
+	const bool mapLeaders = leadersPending && incomingFull && facts.have && facts.area.map_id == dungeonMapId;
 	if (mapLeaders) leadersPending = false;
 	const auto t0 = std::chrono::steady_clock::now();
 	SpawnEncounters(Level, mapLeaders);
@@ -838,8 +839,7 @@ void RunTestKill(FLevelLocals *Level)
 	while (AActor *mo = it.Next())
 	{
 		if (!IsMonsterId(mo->ddRecordId) || mo->health <= 0) continue;
-		bool quest = false;
-		for (const Row &r : accepted) quest |= r.id == mo->ddRecordId && r.state == DFB_MONSTER_PLACE;
+		const bool quest = questLeaders.count(mo->ddRecordId) != 0;	// accepted may hold only a changes list
 		if (quest == (want == 2)) { pick = mo; break; }
 	}
 	if (!pick) { DD_DebugPrintf("DDMON test kill found nothing\n"); return; }
@@ -1073,6 +1073,20 @@ bool DD_MonstersEvent(const dfb_event &e)
 			incoming = accepted;
 			incomingFacts = acceptedFacts;
 			incomingReady = true;
+			incomingFull = true;
+		}
+		return true;
+	}
+	case DFB_KIND_MONSTERS_CHANGES:	// only rows that are new since the last list: added to what is waiting, never replacing it
+	{
+		dfb_world_items b;
+		memcpy(&b, e.payload, sizeof(b));
+		if (acceptedGeneration && b.generation == acceptedGeneration)
+		{
+			if (!incomingReady) { incoming.clear(); incomingFull = false; }
+			incoming.insert(incoming.end(), accepted.begin(), accepted.end());
+			incomingReady = true;
+			if (leadersPending && !incomingFull) wantList = true;	// the place's whole list was missed: ask for it again
 		}
 		return true;
 	}

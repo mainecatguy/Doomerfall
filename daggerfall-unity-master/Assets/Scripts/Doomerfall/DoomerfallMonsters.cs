@@ -112,6 +112,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         readonly Dictionary<ulong, MobileTypes> placements = new Dictionary<ulong, MobileTypes>();
         readonly HashSet<ulong> piled = new HashSet<ulong>();
         readonly List<DfbMonster> rows = new List<DfbMonster>();
+        readonly List<DfbMonster> sendRows = new List<DfbMonster>();
         int placementsMap = -1, placementsLevel = 1, lastSpace;
         int placeMap = -1, placeBuilding;      // where the current list is for: a dungeon, or a building when placeInterior
         bool placeInterior;
@@ -122,17 +123,26 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         ulong lastHash;
         bool resend;
         float nextPoll;
+        // Doom is sent a place's whole list (its dead too) once, on entry, a load, or Doom's request. After that it is
+        // sent only changed living rows (DFB_KIND_MONSTERS_CHANGES): Doom killed the new dead itself, and a removed row
+        // needs no news, so a death costs no list traffic however many deaths the place has.
+        bool fullWanted = true;
+        readonly Dictionary<ulong, uint> sentLive = new Dictionary<ulong, uint>();   // living rows Doom has: id, state
+        // Each place's deaths in the order they were recorded, so a poll never walks other places' deaths.
+        readonly Dictionary<string, List<string>> placeDeaths = new Dictionary<string, List<string>>();
+        static readonly List<string> NoDeaths = new List<string>();
+        int dropsChecked;   // how many of the current place's deaths ShowDrops has seen since the space was entered
         readonly List<ulong> outdoorNew = new List<ulong>();        // outdoor ambushes Doom has not been asked for yet
         readonly HashSet<ulong> outdoorGone = new HashSet<ulong>(); // and ones it has been told to remove
         // Every foe listed as living, so one the quest removes (even as it ends) can be told to leave.
         readonly Dictionary<ulong, Foe> listed = new Dictionary<ulong, Foe>();
-        DoomerfallMonsterQuestTest questTest; // Test only, null without -dfmonsterquest or -dfmonsterreport.
+        DoomerfallMonsterQuestTest questTest; // Test only, null without -dfmonsterquest, -dfmonsterreport or -dfmonsterseed.
 
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync)
         {
             bridge = owner;
             sync = positionSync;
-            questTest = DoomerfallMonsterQuestTest.Create(owner);
+            questTest = DoomerfallMonsterQuestTest.Create(owner, this);
             DaggerfallWorkshop.Game.Utility.StartGameBehaviour.OnStartGame += OnStartGame;
             AmbushPlaced = OnAmbushPlaced;
         }
@@ -148,6 +158,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (SaveLoadManager.Instance != null && SaveLoadManager.Instance.LoadInProgress)
                 return;
             ledger = new LedgerData();
+            IndexDeaths();
             LoadCount++;
             listed.Clear();
             outdoorNew.Clear();
@@ -159,19 +170,54 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal void ForgetWorld()
         {
             ledger = new LedgerData();
+            IndexDeaths();
             ForgetSpace();
         }
 
         void ForgetSpace()
         {
             piled.Clear();
+            dropsChecked = 0;
             lastHash = 0;
             resend = true;
+            fullWanted = true;
         }
 
         internal void OnRequest()
         {
             resend = true;
+            fullWanted = true;
+        }
+
+        static string PlaceKey(int mapId, bool interior, int building)
+        {
+            return interior ? mapId + "/" + building : mapId.ToString();
+        }
+
+        List<string> DeathsHere()
+        {
+            List<string> keys;
+            return placeDeaths.TryGetValue(PlaceKey(placeMap, placeInterior, placeBuilding), out keys) ? keys : NoDeaths;
+        }
+
+        /// <summary>Records a death in the ledger and its place's index. The key must not be recorded yet.</summary>
+        internal void RecordDeath(string key, Death death)
+        {
+            ledger.deaths[key] = death;
+            string place = PlaceKey(death.mapId, death.interior, death.building);
+            List<string> keys;
+            if (!placeDeaths.TryGetValue(place, out keys))
+                placeDeaths[place] = keys = new List<string>();
+            keys.Add(key);
+        }
+
+        void IndexDeaths()
+        {
+            placeDeaths.Clear();
+            Dictionary<string, Death> all = ledger.deaths;
+            ledger.deaths = new Dictionary<string, Death>(all.Count);
+            foreach (KeyValuePair<string, Death> entry in all)
+                RecordDeath(entry.Key, entry.Value);
         }
 
         // Must equal EnemyRoster.Hash in the dungeon converter.
@@ -279,11 +325,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 BuildPlacements(map);
             ShowDrops(space);
             ulong hash = CollectRows();
-            if (hash == lastHash && !resend)
+            bool full = fullWanted;
+            resend = false;
+            if (hash == lastHash && !full)
                 return;
             lastHash = hash;
-            resend = false;
-            Publish(ref peer);
+            fullWanted = false;
+            Publish(ref peer, full);
         }
 
         void BuildPlacements(int map)
@@ -739,9 +787,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (foe != null && !Gone(foe) && !ledger.deaths.ContainsKey(entry.Key))
                     rows.Add(new DfbMonster { id = Convert.ToUInt64(entry.Key, 16), state = Dfb.MONSTER_PLACE, x = a.x, y = a.y, z = a.z, enemyType = (int)foe.FoeType });
             }
-            foreach (KeyValuePair<string, Death> death in ledger.deaths)
-                if (InPlace(death.Value.mapId, death.Value.interior, death.Value.building))
-                    rows.Add(new DfbMonster { id = Convert.ToUInt64(death.Key, 16), state = Dfb.MONSTER_DEAD });
             foreach (KeyValuePair<ulong, Foe> entry in listed)
                 if (Gone(entry.Value))
                     rows.Add(new DfbMonster { id = entry.Key, state = Dfb.MONSTER_GONE });
@@ -751,28 +796,55 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return hashOut;
         }
 
-        void Publish(ref DfbUzState peer)
+        static readonly int EventBytes = System.Runtime.InteropServices.Marshal.SizeOf(typeof(DfbEvent));
+
+        // full: the whole list, with the area facts and every death recorded here. Otherwise only the living rows
+        // Doom does not have yet in that state (a new foe or ambush, or a foe the quest removed).
+        void Publish(ref DfbUzState peer, bool full)
         {
+            sendRows.Clear();
+            foreach (DfbMonster row in rows)
+            {
+                uint was;
+                if (full || !sentLive.TryGetValue(row.id, out was) || was != row.state)
+                    sendRows.Add(row);
+            }
+            sentLive.Clear();
+            foreach (DfbMonster row in rows)
+                sentLive[row.id] = row.state;
+            if (full)
+                foreach (string key in DeathsHere())
+                    sendRows.Add(new DfbMonster { id = Convert.ToUInt64(key, 16), state = Dfb.MONSTER_DEAD });
+            else if (sendRows.Count == 0)
+            {
+                bridge.LogLine(string.Format("monsters: living rows changed for target {0}, nothing new for Doom; 0 bytes", peer.spaceTarget));
+                return;
+            }
             generation++;
             DoomerfallQuestStandIns.ResendCalm();
+            int events = 2 + sendRows.Count;
             DfbEvent e = default(DfbEvent);
             e.kind = Dfb.KIND_MONSTERS_BEGIN;
             e.tic = (uint)Time.frameCount;
             e.worldItems.generation = generation;
             e.worldItems.context = peer.worldContext;
             e.worldItems.target = peer.spaceTarget;
-            e.worldItems.count = (uint)rows.Count;
+            e.worldItems.count = (uint)sendRows.Count;
             bridge.Send(ref e);
-            DfbEvent facts = default(DfbEvent);
-            facts.kind = Dfb.KIND_ENCOUNTER_AREA;
-            facts.tic = (uint)Time.frameCount;
-            facts.encounterArea = area;
-            facts.encounterArea.generation = generation;
-            bridge.Send(ref facts);
-            SendText(Dfb.ENCOUNTER_LOCATION_NAME, areaLocation);
-            SendText(Dfb.ENCOUNTER_REGION_NAME, areaRegion);
-            SendText(Dfb.ENCOUNTER_DUNGEON_TYPE, areaType);
-            foreach (DfbMonster row in rows)
+            if (full)
+            {
+                DfbEvent facts = default(DfbEvent);
+                facts.kind = Dfb.KIND_ENCOUNTER_AREA;
+                facts.tic = (uint)Time.frameCount;
+                facts.encounterArea = area;
+                facts.encounterArea.generation = generation;
+                bridge.Send(ref facts);
+                SendText(Dfb.ENCOUNTER_LOCATION_NAME, areaLocation);
+                SendText(Dfb.ENCOUNTER_REGION_NAME, areaRegion);
+                SendText(Dfb.ENCOUNTER_DUNGEON_TYPE, areaType);
+                events += 4;
+            }
+            foreach (DfbMonster row in sendRows)
             {
                 DfbEvent item = default(DfbEvent);
                 item.kind = Dfb.KIND_MONSTER;
@@ -781,9 +853,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 item.monster.generation = generation;
                 bridge.Send(ref item);
             }
-            e.kind = Dfb.KIND_MONSTERS_END;
+            e.kind = full ? Dfb.KIND_MONSTERS_END : Dfb.KIND_MONSTERS_CHANGES;
             bridge.Send(ref e);
-            bridge.LogLine(string.Format("monsters: list {0} has {1} rows for target {2}", generation, rows.Count, peer.spaceTarget));
+            bridge.LogLine(string.Format("monsters: {0} {1} has {2} rows for target {3}; {4} events, {5} bytes",
+                full ? "list" : "changes", generation, sendRows.Count, peer.spaceTarget, events, events * EventBytes));
         }
 
         void SendText(uint field, string text)
@@ -860,7 +933,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             bool interior = context == Dfb.WORLD_INTERIOR;
             if (interior && !placeInterior)
                 bridge.LogLine("monsters: death " + key + " in a building Daggerfall has not listed yet; kept under map " + placeMap);
-            ledger.deaths[key] = new Death
+            RecordDeath(key, new Death
             {
                 mapId = interior ? placeMap : target,
                 interior = interior,
@@ -868,13 +941,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 x = Mathf.RoundToInt(x / DoomPerDaggerfall),
                 y = Mathf.RoundToInt(y / DoomPerDaggerfall),
                 z = Mathf.RoundToInt(z / DoomPerDaggerfall),
-            };
+                rolled = !IsLeader(id),
+            });
             if (!IsLeader(id))
             {
-                // A follower: recorded only so it stays dead. It rolls no drop and is not the Daggerfall enemy.
-                ledger.deaths[key].rolled = true;
+                // A follower: recorded only so it stays dead. It rolls no drop and is not the Daggerfall enemy, and Doom,
+                // which killed it, needs no news of it.
                 bridge.LogLine(string.Format("monsters: death {0} target {1}, follower {2}, recorded only", key, target, id & MemberMask));
-                resend = true;
                 return;
             }
             GameObject copy;
@@ -898,14 +971,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             resend = true;
         }
 
+        // Looks only at this place's deaths recorded since the last poll (all of them once per space).
         void ShowDrops(Transform space)
         {
-            foreach (KeyValuePair<string, Death> entry in ledger.deaths)
+            List<string> here = DeathsHere();
+            for (; dropsChecked < here.Count; dropsChecked++)
             {
-                Death death = entry.Value;
-                if (!InPlace(death.mapId, death.interior, death.building))
-                    continue;
-                ulong id = Convert.ToUInt64(entry.Key, 16);
+                string key = here[dropsChecked];
+                Death death = ledger.deaths[key];
+                ulong id = Convert.ToUInt64(key, 16);
                 if (!death.rolled)
                     Roll(death, id);
                 if (death.drop == null || death.drop.Length == 0 || !piled.Add(id))
@@ -921,7 +995,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     DestroyImmediate(serializer);
                 loot.LoadID = id;
                 loot.Items.DeserializeItems(death.drop);
-                bridge.LogLine(string.Format("monsters: drop for {0} has {1} items", entry.Key, loot.Items.Count));
+                bridge.LogLine(string.Format("monsters: drop for {0} has {1} items", key, loot.Items.Count));
             }
         }
 
@@ -1009,8 +1083,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             string key = Key(id);
             if (IsLeader(id) || ledger.deaths.ContainsKey(key))
                 return;
-            ledger.deaths[key] = new Death { mapId = mapId, x = Mathf.RoundToInt(x), y = Mathf.RoundToInt(y), z = Mathf.RoundToInt(z), rolled = true };
+            RecordDeath(key, new Death { mapId = mapId, x = Mathf.RoundToInt(x), y = Mathf.RoundToInt(y), z = Mathf.RoundToInt(z), rolled = true });
             resend = true;
+            fullWanted = true;   // Doom did not report this one, so it learns of it from a whole list
         }
 
         internal void ReadLedger(string folder)
@@ -1025,6 +1100,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 ledger.questAmbushes = new Dictionary<string, QuestAmbush>();
             if (ledger.questItemsDropped == null)
                 ledger.questItemsDropped = new Dictionary<string, int>();
+            IndexDeaths();
             LoadCount++;
             listed.Clear();
             outdoorNew.Clear();     // a loaded outdoor pack is in Doom's own save
