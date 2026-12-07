@@ -13,6 +13,7 @@ Uses Doom's -ddqa channel (dd_qa.cpp) to send console commands.
 """
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -26,7 +27,8 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE.parent / "common"))
 import shot_check  # noqa: E402  (e1m1 only reports its screenshot for a person: warn-only)
 LOOP = Path(r"D:\dev\DoomDaggerfall-loop")
-REVIEW = LOOP / "review" / "quietconsole-20261128"
+_review = [a[7:] for a in sys.argv if a.startswith("review=")]  # "review=<folder>" in place of the default staged folder.
+REVIEW = Path(_review[0]) if _review else LOOP / "review" / "quietconsole-20261128"
 SOURCE = LOOP / "review" / "batch19-stage"
 BUILD = Path(r"D:\dev\DoomDaggerfall-build")
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
