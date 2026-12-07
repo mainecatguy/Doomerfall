@@ -1,0 +1,508 @@
+// [Doomerfall] Material tint F14 at run time (goal materialtint 02; design in work/notes/20261206-material-tint-runtime.md).
+//
+// Where it hooks: the two places the hardware renderer turns an actor's sprite frame into a texture (hw_sprites.cpp for
+// world sprites, hw_weapon.cpp for the player's weapon sprites). Each asks DD_Tint*Sprite for the texture to draw. For a
+// gun that carries a tinted DoomerfallGunMaterial (on the floor item, or on the player for the gun in hand) the answer is
+// a tinted copy, registered with the texture manager like any other texture. Everything else gets its own texture back.
+//
+// A gun's "set" is every frame its weapon and pickup classes can show, in one material. One background worker thread
+// converts sets, frame by frame, in FIFO order: pickup frames first, then the first-person frames. A set is shown only
+// whole: a floor item stays hidden until its pickup frames are done, and the weapon sprite waits (blocks the frame) until
+// the whole first-person set is done, after moving that set to the front of the queue. Source frames are read on the
+// game thread when a set is queued, because UZDoom's file system is not thread safe. Converted sets stay in memory
+// (no disk cache); above MemoryCap, sets not drawn for EvictAfterMs are freed, least recently drawn first.
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <deque>
+#include <map>
+#include <mutex>
+#include <thread>
+#include <unordered_map>
+#include <vector>
+
+#include "actor.h"
+#include "bitmap.h"
+#include "d_player.h"
+#include "dd_tint.h"
+#include "dd_tint_core.h"
+#include "gametexture.h"
+#include "p_pspr.h"
+#include "r_data/sprites.h"
+#include "r_state.h"
+#include "texturemanager.h"
+#include "textures.h"
+#include "playsim/dd_log.h"
+
+namespace
+{
+constexpr size_t MemoryCap = size_t(256) << 20;	// converted pixels kept before eviction starts (card: about 256 MB)
+constexpr int64_t EvictAfterMs = 60000;			// a set drawn within this long is never evicted
+constexpr const char *MaterialToken = "DoomerfallGunMaterial";	// Daggerfall material + 1 (DoomerfallGuns.zs)
+
+int64_t NowNs() { return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
+struct Set;
+struct Entry
+{
+	Set *set = nullptr;
+	FGameTexture *src = nullptr;
+	bool pickup = false;
+	int w = 0, h = 0, cx = 0, cy = 0, cw = 0, ch = 0;	// canvas, and the crop to its opaque box
+	std::vector<uint8_t> in;		// cropped RGBA source, freed once converted
+	std::vector<uint32_t> px;		// tinted canvas, BGRA
+	FTextureID id;					// the tinted texture
+	std::atomic<bool> done{false};
+};
+
+struct Set
+{
+	FString name;
+	int mat = 0;					// ddtint index (Daggerfall material - 2)
+	std::vector<Entry *> entries;
+	std::unordered_map<int, Entry *> bySource;	// source texture index -> entry
+	std::vector<Entry *> unread;	// queued frames whose sources Feed has not read yet
+	std::atomic<int> left{0}, pickupLeft{0};
+	bool queued = false;			// game thread only: sources read and frames handed to the worker
+	int64_t lastDrawMs = 0, queuedNs = 0;
+	std::atomic<int64_t> workNs{0}, doneNs{0};
+	size_t bytes = 0;
+};
+
+// The tinted frame: its pixels are the entry's, and a draw before they exist waits for them.
+class DDTintTexture : public FTexture
+{
+public:
+	Entry *e;
+	DDTintTexture(Entry *entry) : e(entry) { SetSize(entry->w, entry->h); }
+	FBitmap GetBgraBitmap(const PalEntry *, int *) override;
+};
+
+std::mutex mtx;
+std::condition_variable workCv, doneCv;
+std::deque<Entry *> queue;
+std::deque<Set *> feeding;	// game thread: queued sets with sources still to read
+std::thread worker;
+bool started, initOk;
+std::map<std::pair<FName, int>, Set *> sets;					// (gun base name, material) -> set
+std::unordered_map<const PClass *, FName> baseOf;				// class -> gun base name
+std::atomic<size_t> bytesTotal{0};
+PClassActor *tokenClass;
+bool tokenLooked;
+
+void Work()
+{
+	std::vector<uint8_t> out;	// the worker's own scratch (the maths keeps its buffers per thread too)
+	for (;;)
+	{
+		Entry *e;
+		{
+			std::unique_lock<std::mutex> lock(mtx);
+			workCv.wait(lock, [] { return !queue.empty(); });
+			e = queue.front();
+			queue.pop_front();
+		}
+		const int64_t t0 = NowNs();
+		e->px.assign(size_t(e->w) * e->h, 0);
+		if (e->cw > 0)
+		{
+			out.resize(e->in.size());
+			if (!ddtint::Tint(e->in.data(), e->cw, e->ch, e->set->mat, out.data())) out = e->in;
+			for (int y = 0; y < e->ch; y++)
+			{
+				const uint8_t *s = out.data() + size_t(y) * e->cw * 4;
+				uint32_t *d = e->px.data() + size_t(e->cy + y) * e->w + e->cx;
+				for (int x = 0; x < e->cw; x++, s += 4) d[x] = uint32_t(s[3]) << 24 | uint32_t(s[0]) << 16 | uint32_t(s[1]) << 8 | s[2];
+			}
+		}
+		std::vector<uint8_t>().swap(e->in);
+		const int64_t t1 = NowNs();
+		{
+			std::lock_guard<std::mutex> lock(mtx);
+			Set *s = e->set;
+			s->workNs += t1 - t0;
+			e->done = true;
+			if (e->pickup) s->pickupLeft--;
+			if (--s->left == 0) s->doneNs = t1;
+		}
+		doneCv.notify_all();
+	}
+}
+
+void Start()
+{
+	if (started) return;
+	started = true;
+	initOk = ddtint::Init();
+	if (!initOk) DD_DebugPrintf("tint: byte table check failed, tint disabled\n");
+	else worker = std::thread(Work);
+	if (worker.joinable()) worker.detach();	// lives for the whole process; it only ever waits on the queue
+}
+
+// Reads one entry's source frame (game thread) and crops it to its opaque box.
+void ReadSource(Entry *e)
+{
+	FBitmap bmp = e->src->GetTexture()->GetBgraBitmap(nullptr, nullptr);
+	const int w = bmp.GetWidth(), h = bmp.GetHeight();
+	const uint8_t *p = bmp.GetPixels();
+	e->w = w; e->h = h;
+	int x0 = w, y0 = h, x1 = -1, y1 = -1;
+	for (int y = 0; y < h; y++)
+		for (int x = 0; x < w; x++)
+			if (p[size_t(y) * bmp.GetPitch() + x * 4 + 3]) { x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y); }
+	e->cx = x1 >= 0 ? x0 : 0; e->cy = y1 >= 0 ? y0 : 0;
+	e->cw = x1 >= 0 ? x1 - x0 + 1 : 0; e->ch = y1 >= 0 ? y1 - y0 + 1 : 0;
+	e->in.resize(size_t(e->cw) * e->ch * 4);
+	for (int y = 0; y < e->ch; y++)
+	{
+		const uint8_t *s = p + size_t(e->cy + y) * bmp.GetPitch() + e->cx * 4;
+		uint8_t *d = e->in.data() + size_t(y) * e->cw * 4;
+		for (int x = 0; x < e->cw; x++, s += 4, d += 4) { d[0] = s[2]; d[1] = s[1]; d[2] = s[0]; d[3] = s[3]; }
+	}
+}
+
+Entry *AddEntry(Set *s, FTextureID srcId, bool pickup)
+{
+	auto it = s->bySource.find(srcId.GetIndex());
+	if (it != s->bySource.end()) return it->second;
+	FGameTexture *src = TexMan.GetGameTexture(srcId);
+	if (!src || !src->isValid() || !src->GetTexture()) return nullptr;
+	Entry *e = new Entry;
+	e->set = s;
+	e->src = src;
+	e->pickup = pickup;
+	e->w = src->GetTexelWidth();
+	e->h = src->GetTexelHeight();
+	auto *tex = MakeGameTexture(new DDTintTexture(e), FStringf("DDTINT%d_%d", srcId.GetIndex(), s->mat).GetChars(), ETextureType::Special);
+	tex->CopySize(src);
+	e->id = TexMan.AddGameTexture(tex);
+	s->entries.push_back(e);
+	s->bySource[srcId.GetIndex()] = e;
+	return e;
+}
+
+// Every frame a class (and its parents) can show, in all rotations.
+void AddClassFrames(Set *s, PClassActor *cls, bool pickup)
+{
+	for (PClass *c = cls; c && c->IsDescendantOf(RUNTIME_CLASS(AActor)); c = c->ParentClass)
+	{
+		auto *ac = static_cast<PClassActor *>(c);
+		if (!ac->ActorInfo()) break;
+		for (int i = 0; i < ac->ActorInfo()->NumOwnedStates; i++)
+		{
+			const FState &st = ac->ActorInfo()->OwnedStates[i];
+			if (st.sprite < 0 || st.sprite >= (int)sprites.Size()) continue;
+			const spritedef_t &def = sprites[st.sprite];
+			if (st.Frame >= def.numframes) continue;
+			const spriteframe_t &sf = SpriteFrames[def.spriteframes + st.Frame];
+			for (int r = 0; r < 16; r++)
+				if (sf.Texture[r].isValid()) AddEntry(s, sf.Texture[r], pickup);
+		}
+	}
+}
+
+// Gives frames whose sources are read to the worker.
+void Hand(const std::vector<Entry *> &es, bool front)
+{
+	if (es.empty()) return;
+	{
+		std::lock_guard<std::mutex> lock(mtx);
+		if (front) queue.insert(queue.begin(), es.begin(), es.end());
+		else queue.insert(queue.end(), es.begin(), es.end());
+	}
+	workCv.notify_one();
+}
+
+// Reads every source of the set not read yet (game thread).
+std::vector<Entry *> ReadRest(Set *s)
+{
+	std::vector<Entry *> read;
+	for (Entry *e : s->unread) { ReadSource(e); read.push_back(e); }
+	s->unread.clear();
+	return read;
+}
+
+// Hands every unconverted frame of the set to the worker; front puts them ahead of everything queued. Decoding a big
+// set's source frames takes tens of ms (Storm Uzi: about 75), so unless the set is wanted now (front), only its pickup
+// frames are read at once and the rest are read a little per frame by Feed.
+void Queue(Set *s, bool front)
+{
+	if (s->queued)
+	{
+		if (!front || s->left == 0) return;
+		Hand(ReadRest(s), true);
+		std::lock_guard<std::mutex> lock(mtx);
+		std::vector<Entry *> mine;
+		for (auto it = queue.begin(); it != queue.end();)
+			if ((*it)->set == s) { mine.push_back(*it); it = queue.erase(it); }
+			else ++it;
+		queue.insert(queue.begin(), mine.begin(), mine.end());
+		return;
+	}
+	const int64_t t0 = NowNs();
+	std::vector<Entry *> now;
+	int todo = 0, pick = 0;
+	s->unread.clear();
+	for (Entry *e : s->entries)
+	{
+		if (e->done) continue;
+		todo++;
+		pick += e->pickup;
+		if (e->pickup || front) { ReadSource(e); now.push_back(e); }	// pickup frames lead within the set
+		else s->unread.push_back(e);
+	}
+	const int64_t t1 = NowNs();
+	s->queued = true;
+	s->workNs = 0;
+	s->queuedNs = t1;
+	bytesTotal -= s->bytes;
+	s->bytes = 0;
+	for (Entry *e : s->entries) s->bytes += size_t(e->w) * e->h * 4;
+	bytesTotal += s->bytes;
+	{
+		std::lock_guard<std::mutex> lock(mtx);
+		s->left = todo;
+		s->pickupLeft = pick;
+		if (!todo) s->doneNs = t1;
+	}
+	Hand(now, front);
+	if (!s->unread.empty()) feeding.push_back(s);
+	DD_DebugPrintf("tint: converting %s %s (%d frames, %d read now in %.2f ms)\n", s->name.GetChars(), ddtint::Names[s->mat], todo, int(now.size()), (t1 - t0) / 1e6);
+}
+
+// Reads queued sets' remaining sources, about 1 ms at most every 5 ms, from the draw calls (game thread).
+void Feed()
+{
+	static int64_t last;
+	const int64_t t0 = NowNs();
+	if (feeding.empty() || t0 - last < 5000000) return;
+	last = t0;
+	while (!feeding.empty() && NowNs() - t0 < 1000000)
+	{
+		Set *s = feeding.front();
+		if (s->unread.empty()) { feeding.pop_front(); continue; }
+		Entry *e = s->unread.front();
+		s->unread.erase(s->unread.begin());
+		ReadSource(e);
+		Hand({ e }, false);
+	}
+}
+
+// A frame the class scan missed joins its set; if the set is already queued, the frame alone goes to the worker.
+Entry *AddLate(Set *s, FTextureID srcId, bool pickup, bool front)
+{
+	if (Entry *e = s->bySource.count(srcId.GetIndex()) ? s->bySource[srcId.GetIndex()] : nullptr) return e;
+	Entry *e = AddEntry(s, srcId, pickup);
+	if (!e || !s->queued) return e;
+	ReadSource(e);
+	s->bytes += size_t(e->w) * e->h * 4;
+	bytesTotal += size_t(e->w) * e->h * 4;
+	{
+		std::lock_guard<std::mutex> lock(mtx);
+		s->left++;
+		if (pickup) s->pickupLeft++;
+		if (front) queue.push_front(e);
+		else queue.push_back(e);
+	}
+	workCv.notify_one();
+	DD_DebugPrintf("tint: late frame %s for %s %s\n", e->src->GetName().GetChars(), s->name.GetChars(), ddtint::Names[s->mat]);
+	return e;
+}
+
+void WaitSet(Set *s)
+{
+	if (s->left == 0 && s->queued) return;
+	const int64_t t0 = NowNs();
+	Queue(s, true);
+	{
+		std::unique_lock<std::mutex> lock(mtx);
+		doneCv.wait(lock, [s] { return s->left == 0; });
+	}
+	DD_DebugPrintf("tint: waited %.1f ms for %s %s\n", (NowNs() - t0) / 1e6, s->name.GetChars(), ddtint::Names[s->mat]);
+}
+
+// Frees converted sets not drawn lately, least recently drawn first, until under the cap.
+void Evict(int64_t nowMs)
+{
+	if (bytesTotal <= MemoryCap) return;
+	std::vector<Set *> idle;
+	for (auto &kv : sets)
+		if (kv.second->queued && kv.second->left == 0 && nowMs - kv.second->lastDrawMs > EvictAfterMs) idle.push_back(kv.second);
+	std::sort(idle.begin(), idle.end(), [](Set *a, Set *b) { return a->lastDrawMs < b->lastDrawMs; });
+	for (Set *s : idle)
+	{
+		if (bytesTotal <= MemoryCap) break;
+		for (Entry *e : s->entries)
+		{
+			e->done = false;
+			std::vector<uint32_t>().swap(e->px);
+			TexMan.GetGameTexture(e->id)->CleanHardwareData();
+		}
+		s->queued = false;
+		bytesTotal -= s->bytes;
+		s->bytes = 0;
+		DD_DebugPrintf("tint: evicted %s %s (%.1f MB)\n", s->name.GetChars(), ddtint::Names[s->mat], s->bytes / 1048576.0);
+	}
+}
+
+bool EndsWith(const FString &s, const char *tail)
+{
+	const size_t n = strlen(tail);
+	return s.Len() >= n && !stricmp(s.GetChars() + s.Len() - n, tail);
+}
+
+// The gun a class belongs to: DRLA's RL<Gun>, RL<Gun>Pickup and RL<Gun>PickupModded share one base name.
+FName BaseName(const PClass *cls)
+{
+	auto it = baseOf.find(cls);
+	if (it != baseOf.end()) return it->second;
+	FString n = cls->TypeName.GetChars();
+	if (EndsWith(n, "PickupModded")) n.Truncate(n.Len() - 12);
+	else if (EndsWith(n, "Pickup")) n.Truncate(n.Len() - 6);
+	return baseOf[cls] = FName(n.GetChars());
+}
+
+// The set of this gun in this material, built (but not queued) on first use.
+Set *SetFor(const PClass *cls, int mat)
+{
+	const FName base = BaseName(cls);
+	Set *&s = sets[{base, mat}];
+	if (s) return s;
+	s = new Set;
+	s->name = base.GetChars();
+	s->mat = mat;
+	// pickup frames first: a floor item needs only those
+	for (const char *suffix : { "Pickup", "PickupModded" })
+		if (PClassActor *p = PClass::FindActor(FStringf("%s%s", base.GetChars(), suffix).GetChars())) AddClassFrames(s, p, true);
+	PClassActor *self = PClass::FindActor(base);
+	if (self && !self->IsDescendantOf(NAME_Weapon)) AddClassFrames(s, self, true);
+	if (!cls->IsDescendantOf(NAME_Weapon)) AddClassFrames(s, (PClassActor *)cls, true);	// any other pickup class of the gun
+	if (self && self->IsDescendantOf(NAME_Weapon)) AddClassFrames(s, self, false);
+	return s;
+}
+
+// The tint index of the material an actor carries, or -1 (none, Iron, Steel, or no Doomerfall mod).
+int MaterialOf(AActor *mo)
+{
+	if (!tokenLooked) { tokenLooked = true; tokenClass = PClass::FindActor(MaterialToken); }
+	if (!tokenClass || !mo || !mo->Inventory) return -1;
+	AActor *t = mo->FindInventory(tokenClass);
+	const int m = t ? t->IntVar(NAME_Amount) - 3 : -1;	// amount is material + 1; Silver (2) is tint 0
+	return m >= 0 && m < ddtint::NMAT ? m : -1;
+}
+
+int64_t NowMs() { return NowNs() / 1000000; }
+
+// A gun Daggerfall holds: a weapon with a world pickup class or a world sprite (DoomerfallGuns.PickupFor). The fists
+// are not, so they stay untinted while the player's material token waits for the next gun.
+bool IsGun(const PClass *cls)
+{
+	static std::unordered_map<const PClass *, bool> known;
+	auto it = known.find(cls);
+	if (it != known.end()) return it->second;
+	static const int noSprite = GetSpriteIndex("TNT1");
+	auto *def = GetDefaultByType(static_cast<const PClassActor *>(cls));
+	const bool gun = PClass::FindActor(FStringf("%sPickup", cls->TypeName.GetChars()).GetChars()) || (def && def->SpawnState && def->SpawnState->sprite != noSprite);
+	return known[cls] = gun;
+}
+}
+
+FBitmap DDTintTexture::GetBgraBitmap(const PalEntry *, int *)
+{
+	if (!e->done) WaitSet(e->set);
+	return FBitmap((uint8_t *)e->px.data(), Width * 4, Width, Height);
+}
+
+FTextureID DD_TintWorldSprite(AActor *thing, FTextureID patch)
+{
+	if (!thing->Inventory || !thing->IsKindOf(NAME_Inventory)) return patch;
+	const int mat = MaterialOf(thing);
+	if (mat < 0) return patch;
+	Start();
+	if (!initOk) return patch;
+	Feed();
+	Set *s = SetFor(thing->GetClass(), mat);
+	const int64_t now = NowMs();
+	s->lastDrawMs = now;
+	if (!s->queued) { Evict(now); Queue(s, false); }
+	if (s->pickupLeft > 0) return FNullTextureID();	// hidden until its floor frames are tinted
+	auto it = s->bySource.find(patch.GetIndex());
+	if (it != s->bySource.end() && it->second->done) return it->second->id;
+	if (it == s->bySource.end()) AddLate(s, patch, true, false);	// hidden until the worker has it
+	return FNullTextureID();
+}
+
+FTextureID DD_TintWeaponSprite(DPSprite *psp, player_t *player, FTextureID patch)
+{
+	if (!player || !player->mo || !player->ReadyWeapon || psp->GetCaller() != player->ReadyWeapon) return patch;
+	const int mat = MaterialOf(player->mo);
+	if (mat < 0 || !IsGun(player->ReadyWeapon->GetClass())) return patch;
+	Start();
+	if (!initOk) return patch;
+	Set *s = SetFor(player->ReadyWeapon->GetClass(), mat);
+	s->lastDrawMs = NowMs();
+	AddLate(s, patch, false, true);
+	WaitSet(s);
+	auto it = s->bySource.find(patch.GetIndex());
+	return it != s->bySource.end() ? it->second->id : patch;
+}
+
+void DD_TintPrefetch(const char *cls, int material)
+{
+	const int mat = material - 2;
+	PClassActor *c = PClass::FindActor(cls);
+	if (!c || mat < 0 || mat >= ddtint::NMAT) return;
+	Start();
+	if (!initOk) return;
+	Set *s = SetFor(c, mat);
+	s->lastDrawMs = NowMs();
+	if (!s->queued) { Evict(s->lastDrawMs); Queue(s, false); }
+}
+
+bool DD_TintPickupArt(AActor *pickupDefaults, int material, FTextureID frame, std::vector<uint32_t> &bgra, int &w, int &h)
+{
+	const int mat = material - 2;
+	if (!pickupDefaults || mat < 0 || mat >= ddtint::NMAT) return false;
+	Start();
+	if (!initOk) return false;
+	Set *s = SetFor(pickupDefaults->GetClass(), mat);
+	Entry *e = AddLate(s, frame, true, true);
+	if (!e) return false;
+	if (!e->done)
+	{
+		Queue(s, true);	// pickup frames lead the set, so this waits for those only
+		std::unique_lock<std::mutex> lock(mtx);
+		doneCv.wait(lock, [e] { return e->done.load(); });
+	}
+	bgra = e->px;
+	w = e->w;
+	h = e->h;
+	return true;
+}
+
+double DD_TintTestConvert(const char *cls, int material, int &frames)
+{
+	frames = 0;
+	PClassActor *c = PClass::FindActor(cls);
+	const int mat = material - 2;
+	if (!c || mat < 0 || mat >= ddtint::NMAT) return -1;
+	Start();
+	if (!initOk) return -1;
+	Set *s = SetFor(c, mat);
+	WaitSet(s);
+	frames = int(s->entries.size());
+	return s->workNs / 1e6;
+}
+
+const uint32_t *DD_TintTestPixels(const char *cls, int material, FTextureID src, int &w, int &h)
+{
+	PClassActor *c = PClass::FindActor(cls);
+	if (!c) return nullptr;
+	Set *s = SetFor(c, material - 2);
+	auto it = s->bySource.find(src.GetIndex());
+	if (it == s->bySource.end() || !it->second->done) return nullptr;
+	w = it->second->w;
+	h = it->second->h;
+	return it->second->px.data();
+}

@@ -312,6 +312,7 @@ class DoomerfallGuns : EventHandler
 			mo.GiveInventory(want, 1);
 			SetAmount(mo, a1, n1);
 			if (a2 != a1) SetAmount(mo, a2, n2);
+			SetAmount(mo, "DoomerfallGunMaterial", 0); // the held gun's material, if any, is one of its lines (dd_tint.cpp)
 			if (request == stateRequest)
 				for (int j = 0; j < stateNames.Size(); j++)
 				{

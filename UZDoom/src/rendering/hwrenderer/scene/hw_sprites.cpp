@@ -102,6 +102,7 @@ CUSTOM_CVAR(Int, gl_fuzztype, 8, CVAR_ARCHIVE)
 void DD_ExteriorGroundLight(FRenderState &state, ELightMode lightmode, int rel, const FColormap &cm, float alpha);	// hw_flats.cpp
 void DD_FlatBaseLight(FRenderState &state, ELightMode lightmode, float brightness, int rel, const FColormap &cm, float alpha);
 bool DD_WeatherMeshLight(float &brightness);	// playsim/dd_weather.cpp
+#include "dd_tint.h"	// [Doomerfall]
 int DDTreadmill_Place();	// playsim/dd_treadmill.cpp: 3 is a Daggerfall dungeon
 static bool DD_MeshVisual(AActor *actor)
 {
@@ -1064,6 +1065,7 @@ void HWSprite::Process(HWDrawInfo *di, AActor* thing, sector_t * sector, area_t 
 			patch = sprites[spritenum].GetSpriteFrame(thing->frame, rot, sprangle, &mirror, !!(thing->renderflags & RF_SPRITEFLIP));
 		}
 
+		if (patch.isValid()) patch = DD_TintWorldSprite(thing, patch);	// [Doomerfall] a gun's material tint (dd_tint.cpp)
 		if (!patch.isValid()) return;
 		int type = thing->renderflags & RF_SPRITETYPEMASK;
 		auto tex = TexMan.GetGameTexture(patch, false);

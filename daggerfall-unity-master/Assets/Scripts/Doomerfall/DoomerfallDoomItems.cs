@@ -257,7 +257,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             return DoomerfallDoomItems.Use(this);
         }
-        public bool TryGetImage(out ImageData image) { return DoomerfallDoomItems.TryGetImage(DoomClass, out image); }
+        public bool TryGetImage(out ImageData image) { return DoomerfallDoomItems.TryGetImage(IsGun ? DoomerfallDoomItems.ArtKey(DoomClass, Material) : DoomClass, out image); }
 
         public override ItemData_v1 GetSaveData()
         {
@@ -299,6 +299,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         string artClass;
         float artDeadline;
         readonly HashSet<uint> lateArt = new HashSet<uint>(); // Art requests that timed out; a late answer is still used.
+        readonly Dictionary<uint, string> artKeys = new Dictionary<uint, string>(); // request -> art key (class, or class|material + 1)
+
+        // The art key of a gun's picture: a tinted material (Silver to Daedric) has its own picture, which Doom tints
+        // (UZDoom/src/dd_tint.cpp); Iron and Steel share the class's plain one.
+        internal static string ArtKey(string cls, WeaponMaterialTypes material)
+        {
+            return material >= WeaponMaterialTypes.Silver && material <= WeaponMaterialTypes.Daedric ? cls + "|" + ((int)material + 1) : cls;
+        }
 
         // Before any save can load, so Daggerfall can rebuild Doom items from it.
         internal static void Register()
@@ -665,7 +673,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             artClass = artQueue.Dequeue();
             artRequest = nextRequest++;
             artDeadline = Time.unscaledTime + ArtTimeoutSeconds;
-            Send(Dfb.KIND_DOOM_ITEM_ART_REQUEST, artRequest, 0, artClass);
+            artKeys[artRequest] = artClass;
+            int bar = artClass.IndexOf('|');
+            // status: the material + 1 to tint the picture in, 0 for none
+            Send(Dfb.KIND_DOOM_ITEM_ART_REQUEST, artRequest, bar > 0 ? uint.Parse(artClass.Substring(bar + 1)) : 0, bar > 0 ? artClass.Substring(0, bar) : artClass);
         }
 
         internal void OnArt(uint request, uint status, string cls)
@@ -674,8 +685,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 artClass = null;
             else if (!lateArt.Remove(request)) // A late answer to a timed-out request (Doom slow to answer) still counts.
                 return;
+            string key;
+            if (artKeys.TryGetValue(request, out key))
+                artKeys.Remove(request);
+            else
+                key = cls;
             Art known;
-            if (!art.TryGetValue(cls, out known))
+            if (!art.TryGetValue(key, out known))
                 return;
             uint size, version;
             if (status != Dfb.ITEM_TAKEN || DfbNative.dfb_bulk_read(bridge.Session, Dfb.ITEM_ART_SLOT, slot, (uint)slot.Length, out size, out version) != Dfb.GOT || size < Dfb.ITEM_ART_HEADER)
