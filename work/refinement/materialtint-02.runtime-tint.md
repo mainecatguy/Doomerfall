@@ -4,7 +4,7 @@ Draft for owner approval. Not in `work/todo.md`.
 
 Tint DRLA guns by their Daggerfall material at runtime, in UZDoom: world pickups, inventory icons, and every
 first-person frame. The tinted materials are Silver, Elven, Dwarven, Mithril, Adamantium, Ebony, Orcish and Daedric;
-Iron and Steel stay untinted. The output must look identical to `tools/material_tint/material_tint_F14.py`, within
+Iron and Steel stay untinted. The output must match `tools/material_tint/material_tint_F14.py` exactly, or within
 the tolerance below. The look is decided and must not change.
 
 Owner's words (2026-12-06):
@@ -15,14 +15,17 @@ Owner's words (2026-12-06):
   equip a weapon whose conversion didn't finish, we block until its finished."
 - "Simple multithreading i.e. background worker is okay. Gui needs to block until worker is done. … the solution must
   not be overcomplicated or have many edge cases."
-- "Speed it up as much as possible … Go ahead and work on that for part of the implementation."
 - "If they look nearly identical, if the difference is completely miniscule, take the speed up."
 - "Do the conversions as infrequently as possible, don't do them over and over … keep them in memory at least."
+- "Floor sprites always get inserted in front of fpv sprites … we do need to speed this up a little but NOT to this
+  extreme … A middle ground between no standards and do everything at once. Maybe a later task to profile this and
+  make it better."
 
 ## Design (settled)
 
-- **One background worker thread** with a plain FIFO queue of (gun class, material) sets, one mutex and one condition
-  variable. No pool. The game thread never converts.
+- **One background worker thread**, one mutex and one condition variable. No pool. The game thread never converts.
+  The work queue is FIFO, except that floor sprite jobs are always inserted in front of first-person set jobs (a floor
+  sprite is about 1 ms; this keeps a kill burst from leaving guns hidden behind other guns' full sets).
 - **Conversion is a texture load.** Each tinted sprite is registered when its set is queued, as an `FTexture` with
   the cropped size and adjusted offsets. Its `GetBgraBitmap` returns the converted pixels. If its set is not done,
   it moves the set to the front of the queue and blocks until the worker finishes it, in the place where UZDoom
@@ -36,41 +39,35 @@ Owner's words (2026-12-06):
   (about 450 median sets, or 35 Storm Uzi sets): evict the least recently drawn set, never one that is equipped, in
   the inventory or on the current map. An evicted set reconverts on need through the same block.
 
-## Speed work (part of this card)
+## Speed (a little, not extreme)
 
-Start from `tools/material_tint/tint_fused.cpp`, which is exact. One thread on a free core of this machine: Pistol
-7 ms, BFG 35 ms, Storm Uzi (worst) 196 ms. Make it as fast as possible. Exact output is not required; the tolerance
-below is. Suggestions only:
-- lookup tables for sRGB↔linear;
-- a fast cbrt, or a LUT for OKLab;
-- 32-bit floats and SIMD-friendly summation order;
-- fewer full-frame passes and smaller scratch (about 320 B per pixel now);
-- no allocation per frame.
+Port `tools/material_tint/tint_fused.cpp`, which is exact and already 3× faster than the straight port. One worker on
+a free core of this machine today: Pistol 7 ms, BFG 9000 35 ms, Storm Uzi (worst) 196 ms per full set. That is fast
+enough for the design: the player waits only if they equip a gun before its set is done.
 
-**Tolerance (proposed numbers, owner to confirm):** compared with `pyref.py` output, per set:
+Target, in-engine, one worker on a free core of this machine: **BFG 9000 full set at most 30 ms, Storm Uzi at most
+160 ms.** Easy wins that should reach it:
+- no allocation per frame (preallocated per-worker scratch);
+- a lookup table for sRGB→linear (exact, since the input is 8-bit).
+
+If those do not reach the target, stop and report the numbers. Deeper optimisation is a later profiling task, not this
+card.
+
+Exact output is the default. A speed-up that is not exact may be kept only within this tolerance, compared with
+`pyref.py` output per set (proposed numbers, owner to confirm):
 - alpha is identical;
 - at least 99.9% of opaque pixels are within 2/255 on every RGB channel;
 - the pixels off by more than 2/255 form no 8-connected group larger than 4 pixels. This catches a whole region
   flipping class (metal, wood, light, light/dark split), which would change the look.
 
-Keep the exact port in `tools/material_tint/` as the check. Over tolerance means slower but closer, not a judgement
-call.
-
-**Targets on an imitated slow machine:** the worker is pinned to one core, with a CPU-burning thread pinned to the same
-core at the same priority. Measured in-engine, from queue to done:
-- a typical gun's full set (BFG 9000, all frames, any tinted material) under **30 ms**;
-- the Storm Uzi (Elven) under **150 ms**.
-
-These targets need roughly a 3 to 4× gain over today's free-core numbers, so they may fail. If they fail, report the
-numbers and propose a disk cache to the owner. Do not build it.
-
 Done when:
 - A `-ddtinttest` flag (test code in its own file) dumps the tinted frames of the 7 reference sets in
   `work/notes/20261206-material-tint-runtime.md` (BFG Adamantium, Laser Rifle Daedric, Minigun Ebony, Pistol Orcish,
-  Storm Uzi Elven, Nanomachic Mithril, Storm Uzi Silver). All 7 are within the tolerance above against
-  `tools/material_tint/pyref.py` output. The notes give the counts and the path of one reference / new / 16×
-  amplified difference image per set, saved outside the repo (derived from game data), for the owner to view.
-- The slow-machine timings above are reported for both target sets, pass or fail, along with free-core timings.
+  Storm Uzi Elven, Nanomachic Mithril, Storm Uzi Silver). All 7 show 0 differing pixels against
+  `tools/material_tint/pyref.py` output, or are within the tolerance above. If any is not exact, the notes give the
+  counts and the path of one reference / new / 16× amplified difference image per set, saved outside the repo
+  (derived from game data), for the owner to view.
+- The notes report in-engine times for the BFG 9000 and Storm Uzi sets against the target, pass or fail.
 - In a paired run:
   - a monster drop of a tinted material appears only once tinted, never flashing untinted;
   - picking it up and equipping it shows the tinted gun with no untinted frame;
@@ -95,4 +92,5 @@ Context:
    between. Leaning: roll it at drop with the same seed, which changes nothing the
    player can see.
 3. **Disk cache.** Earlier the owner said "only convert once ever, store the images in a cache folder". The latest
-   direction is in-memory only, with disk only as a fallback if the speed targets fail. Which stands?
+   direction is "keep them in memory at least". Leaning: memory only in this card; a disk cache only if the later
+   profiling task shows a need.
