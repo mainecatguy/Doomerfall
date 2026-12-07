@@ -37,7 +37,6 @@
 #include "dd_lootrng.h"
 
 bool DD_ItemsAskGunMaterial(uint32_t request, uint64_t id, const char *cls);	// dd_items.cpp
-bool DD_BridgeHasSession();	// dd_bridge.cpp
 
 namespace
 {
@@ -410,10 +409,8 @@ int AskedMaterial(AActor *thing)
 	static std::unordered_map<const PClass *, bool> gunClass;
 	auto g = gunClass.find(thing->GetClass());
 	if (g == gunClass.end()) g = gunClass.emplace(thing->GetClass(), DD_LootIsGunClass(thing->GetClass()->TypeName)).first;
-	if (!g->second || !tokenClass || !DD_BridgeHasSession()) return -1;	// no Doomerfall mod or no Daggerfall: nothing to ask
-	// A monster drop has its lasting id already; a script or console spawn gets one now, as the look label gives it, so
-	// the answer is the roll the label and the take use.
-	const uint64_t id = DD_LootFixItemId(thing);
+	if (!g->second || !tokenClass) return -1;	// no token class: no Doomerfall mod, nothing to ask
+	const uint64_t id = DD_LootItemId(thing);
 	if (!id) return -1;
 	auto it = askedById.find(id);
 	if (it != askedById.end()) return it->second;

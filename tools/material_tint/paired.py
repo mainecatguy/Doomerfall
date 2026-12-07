@@ -3,12 +3,14 @@
 usage: paired.py stage | run | check
 stage: copies this worktree's UZDoom build (D:\\dev\\DoomDaggerfall-build\\materialtint) and Daggerfall Unity build into the
        review folder made by scripts/play/install.py.
-run:   town DDT07154. paired_harness.zs spawns 14 DRLA guns in view; Doom asks Daggerfall each one's material and shows it
+run:   town DDT07154. paired_harness.zs spawns 14 DRLA guns in view. Doom's test flag -ddtintids gives each a lasting id,
+       as a monster drop has (dd_tint_test.cpp), so they go through the drop path: Doom asks Daggerfall each one's material and shows it
        only once tinted. This script reads Doom's log, has the harness take up to three tinted guns and one Iron or Steel
        gun, draw every hotkey, walk into the dungeon (area change) and draw them again; then it saves, loads and draws
        them a third time. Daggerfall's -dfdoomitemstest writes each inventory picture to <review>/run/pictures.
        Checks: no floor gun of a tinted material is first shown untinted; Iron and Steel are shown untinted; each taken
        tinted gun gets its own inventory picture; no gun set converts again after the area change or the load.
+       Then Daggerfall's -dftinticonstest (DoomerfallTintIconsTest.cs) checks shop shelf, bought and quest reward gun icons.
 check: DOOM.WAD E1M1 with no bridge, stock and with the DRLA set: no tint line, no fatal error; -norun exit code.
 """
 import json
@@ -82,11 +84,11 @@ class Run:
         self.console, self.uz_log, self.df_log = self.runs / "log-mt.txt", self.runs / "uz.log", self.runs / "df.log"
         self.seq = 0
         uz = ["-noactivate", "-config", str(self.runs / "mt.ini"), "-savedir", str(self.runs / "saves"), "-dfbridgelog", str(self.uz_log),
-              "-nosound", "-noautoload", "-skill", "3", "-ddqa", str(self.runs / "qa"),
+              "-nosound", "-noautoload", "-skill", "3", "-ddqa", str(self.runs / "qa"), "-ddtintids",
               "-ddtowncache", str(REVIEW / "data" / "cache"), "-ddconverter", str(REVIEW / "data" / "converter" / "DungeonConverter.exe"),
               "-ddarena2", str(GAME / "DAGGER" / "ARENA2"), "+logfile", "mt", "+vid_fullscreen", "0", "+wipetype", "0",
               "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+map", f"DDT{GROUP:05d}"]
-        df = ["-dfbridgelog", str(self.df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfdoomitemstest", str(self.pictures),
+        df = ["-dfbridgelog", str(self.df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfdoomitemstest", str(self.pictures), "-dftinticonstest", str(self.runs / "icons"),
               "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
         command = [sys.executable, QUIET, "--timeout", "300", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                    "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"),
@@ -211,6 +213,17 @@ def run():
             if g["material"] >= 2:
                 key = f'{g["cls"]}|{g["material"] + 1}'
                 report(f'inventory picture for "{key}"' in df and (r.pictures / (key.replace("|", "_") + ".png")).exists(), f"inventory picture for {key} ({NAMES[g['material']]})")
+        (r.runs / "icons" / "go").write_text("")
+        result = r.runs / "icons" / "result.txt"
+        end = time.time() + 40
+        while time.time() < end and "TIDONE" not in read(result):
+            time.sleep(0.5)
+        for line in read(result).splitlines():
+            print("  df", line)
+            if line.startswith(("PASS ", "FAIL ")):
+                results.append(line.startswith("PASS "))
+        report("TIDONE" in read(result), "shop and quest reward icon test finished")
+        df = read(r.df_log)
         draws = re.findall(r'draw "([^"]+)" with state', df)
         print("Daggerfall drew:", draws)
         waits = re.findall(r"tint: waited ([\d.]+) ms for (\S+) (\S+)", body)

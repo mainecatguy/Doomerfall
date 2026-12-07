@@ -5,13 +5,18 @@
 // owner's tolerance (alpha identical; 99.9% of opaque pixels within 2/255; no 8-connected group of more than 4 pixels
 // off by more than 2). It writes LUMP.new.rgba beside each reference, logs "DDTINT ..." lines and a final
 // "DDTINT PASS" or "DDTINT FAIL", and quits.
+//
+// -ddtintids (paired test only, tools/material_tint/paired.py): gives every floor gun without a lasting id one each
+// tic, as a monster drop has, so a script-spawned gun goes through the drop path (Doom asks Daggerfall its material).
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
 
+#include "actor.h"
 #include "c_dispatch.h"
+#include "dd_lootrng.h"
 #include "dd_tint.h"
 #include "dd_tint_core.h"
 #include "g_levellocals.h"
@@ -20,6 +25,8 @@
 #include "playsim/dd_log.h"
 
 FARG_ADVANCED(ddtinttest, "Doomerfall", "folder", "Material tint test only: compares tinted gun frames with the reference in this folder, then quits.");
+
+FARG_ADVANCED(ddtintids, "Doomerfall", "", "Material tint paired test only: gives floor guns without a lasting id one, as a monster drop has.");
 
 namespace
 {
@@ -113,6 +120,13 @@ bool RunSet(const std::filesystem::path &dir)
 // From DDTreadmill_Tick, every tic. Does nothing without -ddtinttest.
 void DD_TintTestTick(FLevelLocals *Level)
 {
+	static const bool ids = Args->CheckParm(FArg_ddtintids) != 0;
+	if (ids)
+	{
+		auto it = Level->GetThinkerIterator<AActor>(NAME_Inventory);
+		while (AActor *mo = it.Next())
+			if (!mo->PointerVar<AActor>(NAME_Owner) && !DD_LootItemId(mo) && DD_LootIsGunClass(mo->GetClass()->TypeName)) DD_LootFixItemId(mo);
+	}
 	static int state = -1;
 	if (state == -1) state = Args->CheckValue(FArg_ddtinttest) ? 0 : 1;
 	if (state != 0 || Level->maptime < 5) return;
