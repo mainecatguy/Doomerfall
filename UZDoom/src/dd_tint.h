@@ -14,6 +14,8 @@ struct player_t;
 FTextureID DD_TintWorldSprite(AActor *thing, FTextureID patch);
 // The texture to draw for one of the player's weapon sprites. Waits for the gun's whole tinted set when needed.
 FTextureID DD_TintWeaponSprite(DPSprite *psp, player_t *player, FTextureID patch);
+// Daggerfall's answer to a floor gun's material question (DFB_KIND_GUN_MATERIAL): the material, or -1.
+void DD_TintMaterialReply(uint32_t request, int material);
 // Starts converting this gun's set in the background. cls is the gun or any of its pickups; material is Daggerfall's.
 void DD_TintPrefetch(const char *cls, int material);
 // A gun's pickup sprite in this material, BGRA, for Daggerfall's inventory art. False when the material is not tinted.

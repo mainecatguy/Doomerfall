@@ -1080,6 +1080,13 @@ bool DD_ItemsEvent(const dfb_event &e)
 		areaLevels[d.request] = int(d.status);
 		return true;
 	}
+	case DFB_KIND_GUN_MATERIAL:
+	{
+		dfb_doom_item d;
+		memcpy(&d, e.payload, sizeof(d));
+		DD_TintMaterialReply(d.request, int(d.status) - 1);
+		return true;
+	}
 	case DFB_KIND_DOOM_ITEM_ART_REQUEST:
 	{
 		dfb_doom_item d;
@@ -1248,6 +1255,20 @@ bool DD_LookGun(AActor *item, uint64_t &id, int &carried, std::string &named)
 		for (int b = 0; b < 3; b++)
 			if (const char c = char((t->IntVar(NAME_Amount) >> (8 * b)) & 0xFF)) named += c;
 	}
+	return true;
+}
+
+// Asks Daggerfall the material of a floor gun that carries none (dd_tint.cpp draws it tinted). False without a session.
+bool DD_ItemsAskGunMaterial(uint32_t request, uint64_t id, const char *cls)
+{
+	if (!itemSession || !id || strlen(cls) >= sizeof(dfb_doom_item::cls)) return false;
+	const dfb_item_take body{ id, request, 0 };
+	dfb_event e{};
+	e.kind = DFB_KIND_GUN_MATERIAL_ID;
+	e.tic = gametic;
+	memcpy(e.payload, &body, sizeof(body));
+	dfb_send(itemSession, &e);
+	SendDoomItem(DFB_KIND_GUN_MATERIAL_ASK, request, 0, cls);
 	return true;
 }
 

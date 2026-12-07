@@ -34,6 +34,9 @@
 #include "texturemanager.h"
 #include "textures.h"
 #include "playsim/dd_log.h"
+#include "dd_lootrng.h"
+
+bool DD_ItemsAskGunMaterial(uint32_t request, uint64_t id, const char *cls);	// dd_items.cpp
 
 namespace
 {
@@ -394,6 +397,30 @@ int MaterialOf(AActor *mo)
 
 int64_t NowMs() { return NowNs() / 1000000; }
 
+bool HasToken(AActor *mo) { return tokenClass && mo->Inventory && mo->FindInventory(tokenClass); }
+
+// A floor gun with a lasting id and no material token (a monster drop): its material is Daggerfall's roll, asked once
+// (DFB_KIND_GUN_MATERIAL_ASK). Returns the tint index, -1 for untinted or no answer possible, -2 while waiting.
+std::unordered_map<uint64_t, int> askedById;		// floor id -> answer (as above)
+std::unordered_map<uint32_t, uint64_t> askById;		// request -> floor id
+int AskedMaterial(AActor *thing)
+{
+	static std::unordered_map<const PClass *, bool> gunClass;
+	auto g = gunClass.find(thing->GetClass());
+	if (g == gunClass.end()) g = gunClass.emplace(thing->GetClass(), DD_LootIsGunClass(thing->GetClass()->TypeName)).first;
+	if (!g->second || !tokenClass) return -1;	// no token class: no Doomerfall mod, nothing to ask
+	const uint64_t id = DD_LootItemId(thing);
+	if (!id) return -1;
+	auto it = askedById.find(id);
+	if (it != askedById.end()) return it->second;
+	static uint32_t next = 0x20000000;	// apart from dd_items.cpp's own requests
+	const uint32_t request = next++;
+	const bool sent = DD_ItemsAskGunMaterial(request, id, thing->GetClass()->TypeName.GetChars());
+	askedById[id] = sent ? -2 : -1;
+	if (sent) askById[request] = id;
+	return sent ? -2 : -1;
+}
+
 // A gun Daggerfall holds: a weapon with a world pickup class or a world sprite (DoomerfallGuns.PickupFor). The fists
 // are not, so they stay untinted while the player's material token waits for the next gun.
 bool IsGun(const PClass *cls)
@@ -416,8 +443,10 @@ FBitmap DDTintTexture::GetBgraBitmap(const PalEntry *, int *)
 
 FTextureID DD_TintWorldSprite(AActor *thing, FTextureID patch)
 {
-	if (!thing->Inventory || !thing->IsKindOf(NAME_Inventory)) return patch;
-	const int mat = MaterialOf(thing);
+	if (!thing->IsKindOf(NAME_Inventory)) return patch;
+	int mat = MaterialOf(thing);
+	if (mat < 0 && !HasToken(thing) && (mat = AskedMaterial(thing)) == -2)
+		return FNullTextureID();	// a floor gun whose material Daggerfall has not told yet stays hidden
 	if (mat < 0) return patch;
 	Start();
 	if (!initOk) return patch;
@@ -446,6 +475,16 @@ FTextureID DD_TintWeaponSprite(DPSprite *psp, player_t *player, FTextureID patch
 	WaitSet(s);
 	auto it = s->bySource.find(patch.GetIndex());
 	return it != s->bySource.end() ? it->second->id : patch;
+}
+
+void DD_TintMaterialReply(uint32_t request, int material)
+{
+	auto it = askById.find(request);
+	if (it == askById.end()) return;
+	const int mat = material - 2;
+	askedById[it->second] = mat >= 0 && mat < ddtint::NMAT ? mat : -1;
+	DD_DebugPrintf("tint: floor gun %016llx is material %d\n", (unsigned long long)it->second, material);
+	askById.erase(it);
 }
 
 void DD_TintPrefetch(const char *cls, int material)

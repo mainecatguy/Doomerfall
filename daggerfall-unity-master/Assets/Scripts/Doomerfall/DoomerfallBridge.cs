@@ -598,6 +598,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     case Dfb.KIND_DOOM_ITEM_ID:
                         doomItems.OnTakeId(ev.itemTake.request, ev.itemTake.id);
                         break;
+                    case Dfb.KIND_GUN_MATERIAL_ID:
+                        doomItems.OnMaterialId(ev.itemTake.request, ev.itemTake.id);
+                        break;
+                    case Dfb.KIND_GUN_MATERIAL_ASK:
+                        doomItems.OnMaterialAsk(ev.doomItem.request, DoomerfallDoomItems.ClassOf(ev.doomItem));
+                        break;
                     case Dfb.KIND_DOOM_ITEM_TAKE:
                         doomItems.OnTake(ev.doomItem.request, ev.doomItem.status, DoomerfallDoomItems.ClassOf(ev.doomItem));
                         break;

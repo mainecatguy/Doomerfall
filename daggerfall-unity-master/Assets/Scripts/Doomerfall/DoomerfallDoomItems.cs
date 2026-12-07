@@ -449,6 +449,24 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             takeId = id;
         }
 
+        // Doom asks what material a floor gun has, so it can draw it tinted (UZDoom/src/dd_tint.cpp). The answer is the
+        // roll the look label and the take use, so the three always agree. Changes nothing.
+        uint materialIdRequest;
+        ulong materialId;
+        internal void OnMaterialId(uint request, ulong id)
+        {
+            materialIdRequest = request;
+            materialId = id;
+        }
+
+        internal void OnMaterialAsk(uint request, string cls)
+        {
+            ulong floorId = materialIdRequest == request ? materialId : 0;
+            materialIdRequest = 0;
+            WeaponMaterialTypes material = DoomerfallDoomItem.RollMaterial(FloorSeed(cls, floorId));
+            Send(Dfb.KIND_GUN_MATERIAL, request, (uint)material + 1, cls);
+        }
+
         // The player pressed Use on a Doom item. Daggerfall's weight rule decides.
         internal void OnTake(uint request, uint flags, string cls)
         {
