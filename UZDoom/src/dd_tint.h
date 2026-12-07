@@ -1,0 +1,25 @@
+#pragma once
+// [Doomerfall] Material tint at run time (dd_tint.cpp). A DRLA gun made of a tinted Daggerfall material (Silver to
+// Daedric) is drawn with tinted copies of its frames. Nothing changes for an actor that carries no DoomerfallGunMaterial
+// token, so stock UZDoom and standard WADs never reach the tint.
+#include <cstdint>
+#include <vector>
+#include "textureid.h"
+
+class AActor;
+class DPSprite;
+struct player_t;
+
+// The texture to draw for a world sprite: patch itself, a tinted copy, or an invalid id to hide the item for now.
+FTextureID DD_TintWorldSprite(AActor *thing, FTextureID patch);
+// The texture to draw for one of the player's weapon sprites. Waits for the gun's whole tinted set when needed.
+FTextureID DD_TintWeaponSprite(DPSprite *psp, player_t *player, FTextureID patch);
+// Daggerfall's answer to a floor gun's material question (DFB_KIND_GUN_MATERIAL): the material, or -1.
+void DD_TintMaterialReply(uint32_t request, int material);
+// A gun's pickup sprite in this material, BGRA, for Daggerfall's inventory art. False when the material is not tinted.
+bool DD_TintPickupArt(AActor *pickupDefaults, int material, FTextureID frame, std::vector<uint32_t> &bgra, int &w, int &h);
+
+// Test support (dd_tint_test.cpp): converts the set now and returns the worker's time for it in ms (-1 on failure);
+// frames is the set's frame count. Pixels returns the tinted canvas of one source texture in that set (BGRA).
+double DD_TintTestConvert(const char *cls, int material, int &frames);
+const uint32_t *DD_TintTestPixels(const char *cls, int material, FTextureID src, int &w, int &h);

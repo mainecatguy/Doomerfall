@@ -3271,6 +3271,7 @@ bool DDTreadmill_HorizonMapHasFlat(int gx, int gy)
 }
 
 void DD_QaTick(FLevelLocals *Level); // [Doomerfall] QA bot (dd_qa.cpp), inactive without -ddqa
+void DD_TintTestTick(FLevelLocals *Level); // [Doomerfall] material tint test (dd_tint_test.cpp), inactive without -ddtinttest
 
 // [Doomerfall] A pressed door, New Game or plain load waiting for its place to be converted holds the game frozen behind
 // a loading message (dd_loading.cpp). A conversion that never ends gives up, as a failed one does.
@@ -3291,6 +3292,7 @@ static void HoldWhileConverting()
 void DDTreadmill_Tick(FLevelLocals *Level)
 {
 	DD_QaTick(Level);
+	DD_TintTestTick(Level);
 	static const bool requested = fileSystem.CheckNumForName("DDWORLD") >= 0;
 	if (!requested || Level != primaryLevel) return;
 	for (uint64_t id : decayedSession) if (auto it = table.find(id); it != table.end() && it->second.kind == KGone) EraseRow(id);	// [Doomerfall] corpse decay

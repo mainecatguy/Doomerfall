@@ -26,6 +26,7 @@
 #include "hw_fakeflat.h"
 #include "texturemanager.h"
 #include "d_net.h"
+#include "dd_tint.h"	// [Doomerfall]
 
 #include "hw_models.h"
 #include "hw_dynlightdata.h"
@@ -500,6 +501,7 @@ bool HUDSprite::GetWeaponRect(HWDrawInfo *di, DPSprite *psp, float sx, float sy,
 	// decide which patch to use
 	bool mirror;
 	FTextureID lump = sprites[psp->GetSprite()].GetSpriteFrame(psp->GetFrame(), 0, nullAngle, &mirror);
+	if (lump.isValid()) lump = DD_TintWeaponSprite(psp, player, lump);	// [Doomerfall] a gun's material tint (dd_tint.cpp)
 	if (!lump.isValid()) return false;
 
 	auto tex = TexMan.GetGameTexture(lump, false);

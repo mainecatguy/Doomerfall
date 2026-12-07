@@ -3,6 +3,7 @@
 // Nothing here runs without a bridge session.
 
 #include <algorithm>
+#include "dd_tint.h"
 #include "dd_lootrng.h"
 #include "dd_lookreg.h"
 #include <cinttypes>
@@ -458,7 +459,7 @@ FString WeaponText(const char *what, PClassActor *cls)
 }
 
 // Writes the sprite and name of one class to the art slot. Larger sprites are shrunk to fit the slot.
-void SendArt(uint32_t request, const FString &name)
+void SendArt(uint32_t request, const FString &name, int material)
 {
 	PClassActor *cls = PClass::FindActor(name.GetChars());
 	FTextureID texid = cls ? ArtFor(cls) : FNullTextureID();
@@ -469,6 +470,9 @@ void SendArt(uint32_t request, const FString &name)
 		return;
 	}
 	FBitmap bmp = tex->GetTexture()->GetBgraBitmap(nullptr);
+	static std::vector<uint32_t> tinted;	// a gun's picture in its material (dd_tint.cpp)
+	int tw, th;
+	if (DD_TintPickupArt(GetDefaultByType(cls), material, texid, tinted, tw, th)) bmp = FBitmap((uint8_t *)tinted.data(), tw * 4, tw, th);
 	const int srcW = bmp.GetWidth(), srcH = bmp.GetHeight();
 	const int maxPixels = int(DFB_BULK_BYTES - DFB_ITEM_ART_HEADER) / 4;
 	int w = srcW, h = srcH;
@@ -1076,11 +1080,18 @@ bool DD_ItemsEvent(const dfb_event &e)
 		areaLevels[d.request] = int(d.status);
 		return true;
 	}
+	case DFB_KIND_GUN_MATERIAL:
+	{
+		dfb_doom_item d;
+		memcpy(&d, e.payload, sizeof(d));
+		DD_TintMaterialReply(d.request, int(d.status) - 1);
+		return true;
+	}
 	case DFB_KIND_DOOM_ITEM_ART_REQUEST:
 	{
 		dfb_doom_item d;
 		memcpy(&d, e.payload, sizeof(d));
-		SendArt(d.request, ClassOf(d));
+		SendArt(d.request, ClassOf(d), int(d.status) - 1);	// status: the material + 1 to tint it in, or 0
 		return true;
 	}
 	default:
@@ -1244,6 +1255,20 @@ bool DD_LookGun(AActor *item, uint64_t &id, int &carried, std::string &named)
 		for (int b = 0; b < 3; b++)
 			if (const char c = char((t->IntVar(NAME_Amount) >> (8 * b)) & 0xFF)) named += c;
 	}
+	return true;
+}
+
+// Asks Daggerfall the material of a floor gun that carries none (dd_tint.cpp draws it tinted). False without a session.
+bool DD_ItemsAskGunMaterial(uint32_t request, uint64_t id, const char *cls)
+{
+	if (!itemSession || !id || strlen(cls) >= sizeof(dfb_doom_item::cls)) return false;
+	const dfb_item_take body{ id, request, 0 };
+	dfb_event e{};
+	e.kind = DFB_KIND_GUN_MATERIAL_ID;
+	e.tic = gametic;
+	memcpy(e.payload, &body, sizeof(body));
+	dfb_send(itemSession, &e);
+	SendDoomItem(DFB_KIND_GUN_MATERIAL_ASK, request, 0, cls);
 	return true;
 }
 

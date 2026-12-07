@@ -257,7 +257,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             return DoomerfallDoomItems.Use(this);
         }
-        public bool TryGetImage(out ImageData image) { return DoomerfallDoomItems.TryGetImage(DoomClass, out image); }
+        public bool TryGetImage(out ImageData image) { return DoomerfallDoomItems.TryGetImage(IsGun ? DoomerfallDoomItems.ArtKey(DoomClass, Material) : DoomClass, out image); }
 
         public override ItemData_v1 GetSaveData()
         {
@@ -299,6 +299,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         string artClass;
         float artDeadline;
         readonly HashSet<uint> lateArt = new HashSet<uint>(); // Art requests that timed out; a late answer is still used.
+        readonly Dictionary<uint, string> artKeys = new Dictionary<uint, string>(); // request -> art key (class, or class|material + 1)
+
+        // The art key of a gun's picture: a tinted material (Silver to Daedric) has its own picture, which Doom tints
+        // (UZDoom/src/dd_tint.cpp); Iron and Steel share the class's plain one.
+        internal static string ArtKey(string cls, WeaponMaterialTypes material)
+        {
+            return material >= WeaponMaterialTypes.Silver && material <= WeaponMaterialTypes.Daedric ? cls + "|" + ((int)material + 1) : cls;
+        }
 
         // Before any save can load, so Daggerfall can rebuild Doom items from it.
         internal static void Register()
@@ -353,7 +361,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 DoomerfallWeaponValues.Apply(item); // a save from before values, or after the table changed
                 list.AppendFormat(" \"{0}\" {1} kg named \"{2}\" material {3} value {4};", item.DoomClass, item.weightInKg, item.ItemName, item.IsGun ? item.Material.ToString() : "none", item.value);
                 if (testFolder != null)
-                    RequestArt(item.DoomClass); // As the inventory window would on opening.
+                    RequestArt(item.IsGun ? ArtKey(item.DoomClass, item.Material) : item.DoomClass); // As the inventory window would on opening.
             }
             bridge.LogLine(string.Format("doomitems: after load the inventory holds {0} Doom items:{1} carried {2:F2} kg", Count(items), list, GameManager.Instance.PlayerEntity.CarriedWeight));
         }
@@ -441,6 +449,24 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             takeId = id;
         }
 
+        // Doom asks what material a floor gun has, so it can draw it tinted (UZDoom/src/dd_tint.cpp). The answer is the
+        // roll the look label and the take use, so the three always agree. Changes nothing.
+        uint materialIdRequest;
+        ulong materialId;
+        internal void OnMaterialId(uint request, ulong id)
+        {
+            materialIdRequest = request;
+            materialId = id;
+        }
+
+        internal void OnMaterialAsk(uint request, string cls)
+        {
+            ulong floorId = materialIdRequest == request ? materialId : 0;
+            materialIdRequest = 0;
+            WeaponMaterialTypes material = DoomerfallDoomItem.RollMaterial(FloorSeed(cls, floorId));
+            Send(Dfb.KIND_GUN_MATERIAL, request, (uint)material + 1, cls);
+        }
+
         // The player pressed Use on a Doom item. Daggerfall's weight rule decides.
         internal void OnTake(uint request, uint flags, string cls)
         {
@@ -471,6 +497,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 }
                 player.Items.AddItem(taken);
                 RequestArt(cls);
+                if (taken.IsGun)
+                    RequestArt(ArtKey(cls, taken.Material)); // its tinted picture, so Doom converts it now, not when the inventory opens
                 if (testFolder != null && (cls == "RLBlurSphere" || cls.StartsWith("DoomerfallGizmo")))
                     testUse = taken;
             }
@@ -665,7 +693,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             artClass = artQueue.Dequeue();
             artRequest = nextRequest++;
             artDeadline = Time.unscaledTime + ArtTimeoutSeconds;
-            Send(Dfb.KIND_DOOM_ITEM_ART_REQUEST, artRequest, 0, artClass);
+            artKeys[artRequest] = artClass;
+            int bar = artClass.IndexOf('|');
+            // status: the material + 1 to tint the picture in, 0 for none
+            Send(Dfb.KIND_DOOM_ITEM_ART_REQUEST, artRequest, bar > 0 ? uint.Parse(artClass.Substring(bar + 1)) : 0, bar > 0 ? artClass.Substring(0, bar) : artClass);
         }
 
         internal void OnArt(uint request, uint status, string cls)
@@ -674,8 +705,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 artClass = null;
             else if (!lateArt.Remove(request)) // A late answer to a timed-out request (Doom slow to answer) still counts.
                 return;
+            string key;
+            if (artKeys.TryGetValue(request, out key))
+                artKeys.Remove(request);
+            else
+                key = cls;
             Art known;
-            if (!art.TryGetValue(cls, out known))
+            if (!art.TryGetValue(key, out known))
                 return;
             uint size, version;
             if (status != Dfb.ITEM_TAKEN || DfbNative.dfb_bulk_read(bridge.Session, Dfb.ITEM_ART_SLOT, slot, (uint)slot.Length, out size, out version) != Dfb.GOT || size < Dfb.ITEM_ART_HEADER)
@@ -716,26 +752,26 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             float scale = Mathf.Min(1f, (float)MaxIconSize / Mathf.Max(width, height));
             known.width = Mathf.Max(1, Mathf.RoundToInt(width * scale));
             known.height = Mathf.Max(1, Mathf.RoundToInt(height * scale));
-            bridge.LogLine(string.Format("doomitems: art for \"{0}\" is {1}x{2}, shown {3}x{4}, name \"{5}\", types \"{6}\", brief {7} chars", cls, width, height, known.width, known.height, known.tag, known.types, known.brief.Length));
+            bridge.LogLine(string.Format("doomitems: art for \"{0}\" is {1}x{2}, shown {3}x{4}, name \"{5}\", types \"{6}\", brief {7} chars", key, width, height, known.width, known.height, known.tag, known.types, known.brief.Length));
             RefreshInventory();
             if (testFolder != null)
-                WriteTestPicture(cls);
+                WriteTestPicture(key);
         }
 
-        // Test only: the picture Daggerfall's inventory would draw for a carried item of this class.
-        void WriteTestPicture(string cls)
+        // Test only: the picture Daggerfall's inventory would draw for a carried item with this art key.
+        void WriteTestPicture(string key)
         {
             ItemCollection items = GameManager.Instance.PlayerEntity.Items;
             for (int i = 0; i < items.Count; i++)
             {
                 DoomerfallDoomItem item = items.GetItem(i) as DoomerfallDoomItem;
-                if (item == null || item.DoomClass != cls)
+                if (item == null || (item.IsGun ? ArtKey(item.DoomClass, item.Material) : item.DoomClass) != key)
                     continue;
                 ImageData image = DaggerfallUnity.Instance.ItemHelper.GetInventoryImage(item);
-                bool doom = image.texture == art[cls].texture;
+                bool doom = image.texture == art[key].texture;
                 System.IO.Directory.CreateDirectory(testFolder);
-                System.IO.File.WriteAllBytes(System.IO.Path.Combine(testFolder, cls + ".png"), image.texture.EncodeToPNG());
-                bridge.LogLine(string.Format("doomitems: inventory picture for \"{0}\" named \"{1}\" weighs {2} kg: {3}x{4} texture, doom sprite {5}, info \"{6}\"", cls, item.ItemName, item.weightInKg, image.width, image.height, doom,
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(testFolder, key.Replace('|', '_') + ".png"), image.texture.EncodeToPNG());
+                bridge.LogLine(string.Format("doomitems: inventory picture for \"{0}\" named \"{1}\" weighs {2} kg: {3}x{4} texture, doom sprite {5}, info \"{6}\"", key, item.ItemName, item.weightInKg, image.width, image.height, doom,
                     string.Join(" / ", Array.FindAll(Array.ConvertAll(item.GetInfoTokens(), t => t.text), t => !string.IsNullOrEmpty(t)))));
                 return;
             }

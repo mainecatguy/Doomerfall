@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x9a2e11ad8a3715d0UL;
+        public const ulong SchemaHash = 0xd27855b04576546cUL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -152,6 +152,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_QUEST_MOVE_END = 223;  // UZ to DF; Doom finished following a QUEST_MOVE: it arrived, or it gave up (stuck), and Daggerfall ends its hold at once; payload: dfb_quest_move_end
         public const uint QUEST_MOVE_ARRIVED = 0;  // dfb_quest_move_end.outcome
         public const uint QUEST_MOVE_FAILED = 1;
+        public const ushort KIND_GUN_MATERIAL_ID = 230;  // UZ to DF; the floor gun's lasting id, sent just before the GUN_MATERIAL_ASK with this request; payload: dfb_item_take, mode 0
+        public const ushort KIND_GUN_MATERIAL_ASK = 231;  // UZ to DF; what material is this floor gun; cls its pickup class; payload: dfb_doom_item
+        public const ushort KIND_GUN_MATERIAL = 232;  // DF to UZ; the answer to GUN_MATERIAL_ASK with this request: status the Daggerfall material + 1 (RollMaterial(FloorSeed(cls, id))); payload: dfb_doom_item
         public const ushort KIND_STARTER = 221;  // UZ to DF; the starter gun; payload: dfb_doom_item, cls the pistol's world pickup class (empty for none), request its weapon slot (low 8 bits, 255 for none) plus (reserve ammo type + 1) << 8 (0 Clip to 3 Cell), status the class's start amount of that ammo
         public const ushort KIND_NPC_USE = 100;  // UZ to DF; payload: dfb_npc_use
         public const ushort KIND_NPC_USE_RESULT = 101;  // DF to UZ; payload: dfb_npc_use_result
@@ -632,12 +635,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(16)] public DfbNewGame newGame;  // NEWGAME
         [FieldOffset(16)] public DfbWorldItems worldItems;  // ITEMS_BEGIN, ITEMS_END, ITEMS_REQUEST, MONSTERS_BEGIN, MONSTERS_END, MONSTERS_CHANGES, MONSTERS_REQUEST, NPCS_BEGIN, NPCS_END, NPCS_REQUEST
         [FieldOffset(16)] public DfbWorldItem worldItem;  // ITEM, NPC_PLACED
-        [FieldOffset(16)] public DfbItemTake itemTake;  // ITEM_TAKE, DOOM_ITEM_ID
+        [FieldOffset(16)] public DfbItemTake itemTake;  // ITEM_TAKE, DOOM_ITEM_ID, GUN_MATERIAL_ID
         [FieldOffset(16)] public DfbItemResult itemResult;  // ITEM_RESULT
         [FieldOffset(16)] public DfbWorldContainer worldContainer;  // CONTAINER
         [FieldOffset(16)] public DfbInfoRequest infoRequest;  // INFO, LOOK, FIND_MATCH, FIND_END
         [FieldOffset(16)] public DfbInfoText infoText;  // INFO_TEXT, INFO_NAME, LOOK_TEXT, HUD_TEXT, FIND_NPC, FIND_TEXT, DOOR_TEXT
-        [FieldOffset(16)] public DfbDoomItem doomItem;  // DOOM_ITEM_TAKE, DOOM_ITEM_RESULT, DOOM_ITEM_USE, DOOM_ITEM_USED, DOOM_ITEM_ART_REQUEST, DOOM_ITEM_ART, MAGIC, STARTER
+        [FieldOffset(16)] public DfbDoomItem doomItem;  // DOOM_ITEM_TAKE, DOOM_ITEM_RESULT, DOOM_ITEM_USE, DOOM_ITEM_USED, DOOM_ITEM_ART_REQUEST, DOOM_ITEM_ART, MAGIC, GUN_MATERIAL_ASK, GUN_MATERIAL, STARTER
         [FieldOffset(16)] public DfbClimbUses climbUses;  // CLIMB_USES
         [FieldOffset(16)] public DfbRunTime runTime;  // RUN_TIME
         [FieldOffset(16)] public DfbSneakHits sneakHits;  // SNEAK_HITS

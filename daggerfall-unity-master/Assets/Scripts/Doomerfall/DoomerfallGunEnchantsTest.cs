@@ -29,6 +29,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             DoomerfallGunEnchantAttrTest.Attach(host, keys, args); // -dfgunenchattrtest
             DoomerfallMakerOffersTest.Attach(host, args); // -dfmakerofferstest
+            DoomerfallTintIconsTest.Attach(host, args); // -dftinticonstest
             int at = Array.IndexOf(args, "-dfgunenchanttest");
             if (at < 0 || at + 1 >= args.Length)
                 return;

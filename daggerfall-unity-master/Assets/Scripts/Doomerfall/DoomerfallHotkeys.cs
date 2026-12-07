@@ -626,6 +626,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (eq > 0 && int.TryParse(line.Substring(eq + 1), out amount))
                     Send(Dfb.KIND_GUN_STATE, req, (uint)amount, line.Substring(0, eq));
             }
+            // Its material, so Doom draws the gun in hand tinted (UZDoom/src/dd_tint.cpp). Material + 1, as on a dropped gun.
+            Send(Dfb.KIND_GUN_STATE, req, (uint)gun.Material + 1, DoomerfallDoomItems.GunMaterialClass);
             Send(Dfb.KIND_GUN_EQUIP, req, Dfb.GUN_GIVE, gun.DoomClass);
             Log(string.Format("draw \"{0}\" with state \"{1}\" (request {2}), putting away \"{3}\"", gun.ItemName, state, req, activeItem != null ? activeItem.ItemName : "nothing"));
         }

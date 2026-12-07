@@ -244,6 +244,11 @@ extern "C" {
 #define DFB_KIND_QUEST_MOVE_END 223 /* UZ to DF; Doom finished following a QUEST_MOVE: it arrived, or it gave up (stuck), and Daggerfall ends its hold at once; payload: dfb_quest_move_end */
 #define DFB_QUEST_MOVE_ARRIVED  0u  /* dfb_quest_move_end.outcome */
 #define DFB_QUEST_MOVE_FAILED   1u
+/* Material tint (UZDoom/src/dd_tint.cpp): a Doom floor gun with a lasting id and no material token asks Daggerfall for
+   the material its take would give it, and stays hidden until the answer. Range 230-239 (materialtint). */
+#define DFB_KIND_GUN_MATERIAL_ID  230 /* UZ to DF; the floor gun's lasting id, sent just before the GUN_MATERIAL_ASK with this request; payload: dfb_item_take, mode 0 */
+#define DFB_KIND_GUN_MATERIAL_ASK 231 /* UZ to DF; what material is this floor gun; cls its pickup class; payload: dfb_doom_item */
+#define DFB_KIND_GUN_MATERIAL     232 /* DF to UZ; the answer to GUN_MATERIAL_ASK with this request: status the Daggerfall material + 1 (RollMaterial(FloorSeed(cls, id))); payload: dfb_doom_item */
 #define DFB_KIND_STARTER       221  /* UZ to DF; the starter gun; payload: dfb_doom_item, cls the pistol's world pickup class (empty for none), request its weapon slot (low 8 bits, 255 for none) plus (reserve ammo type + 1) << 8 (0 Clip to 3 Cell), status the class's start amount of that ammo */
 
 /* Use on an NPC Doom draws. Daggerfall runs its own activation of that NPC (Grab, or Steal while crouching). Any HUD
