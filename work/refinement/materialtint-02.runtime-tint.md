@@ -20,6 +20,9 @@ Owner's words (2026-12-06):
 - "Floor sprites always get inserted in front of fpv sprites … we do need to speed this up a little but NOT to this
   extreme … A middle ground between no standards and do everything at once. Maybe a later task to profile this and
   make it better."
+- On a lost material reply: the premise "should be impossible, daggerfall is dead and the game should have broken if
+  this happens". No disk cache. The tolerances are okay, "but the AI shouldn't try to do crazy performance hacks right
+  now we can take a 2nd card to evaluate performance of this and consider doing crazy stuff then."
 
 ## Design (settled)
 
@@ -34,7 +37,10 @@ Owner's words (2026-12-06):
 - **Floor guns are hidden until ready.** A dropped gun is not drawn, labelled or usable until Doom knows its material
   (bridge reply) and its floor sprite is converted. Its first-person set is queued at the same time. The material
   query is sent at spawn; today a monster drop's material exists only lazily in Daggerfall (`RollMaterial(FloorSeed)`).
-- **In-memory cache:** a set is converted at most once per game session. It stays in memory after the gun leaves the
+  Daggerfall rolls it when the query arrives, with the same seed, so the result is the same as today (engineering
+  call; the owner left it to us). No timeout or fallback for a missing reply: with Daggerfall running it always
+  answers. Without Daggerfall (stock UZDoom) no query is sent and guns show untinted at once.
+- **In-memory cache, no disk cache:** a set is converted at most once per game session. It stays in memory after the gun leaves the
   inventory, and across area changes and save loads. Eviction applies only above **256 MB** of converted pixels
   (about 450 median sets, or 35 Storm Uzi sets): evict the least recently drawn set, never one that is equipped, in
   the inventory or on the current map. An evicted set reconverts on need through the same block.
@@ -50,11 +56,11 @@ Target, in-engine, one worker on a free core of this machine: **BFG 9000 full se
 - no allocation per frame (preallocated per-worker scratch);
 - a lookup table for sRGB→linear (exact, since the input is 8-bit).
 
-If those do not reach the target, stop and report the numbers. Deeper optimisation is a later profiling task, not this
-card.
+If those do not reach the target, stop and report the numbers. No performance hacks beyond easy wins like these:
+deeper optimisation is a second card ([backlog](../backlog/material-tint-profiling.md)).
 
 Exact output is the default. A speed-up that is not exact may be kept only within this tolerance, compared with
-`pyref.py` output per set (proposed numbers, owner to confirm):
+`pyref.py` output per set (owner-approved):
 - alpha is identical;
 - at least 99.9% of opaque pixels are within 2/255 on every RGB channel;
 - the pixels off by more than 2/255 form no 8-connected group larger than 4 pixels. This catches a whole region
@@ -81,16 +87,3 @@ Context:
   how material flows today, UZDoom hook points, and the Phase 2 sketch.
 - [`tools/material_tint/`](../../tools/material_tint/README.md) holds the reference, the survey and the prototypes.
 - New bridge kinds take the next free range of 10 from `work/orchestrator.md`.
-
-## Open owner questions (answer before todo)
-
-1. **Daggerfall never answers the material query** for a dropped gun, for example with no bridge or a lost reply.
-   Leaning: after 1 s, show it untinted as Iron, which is the untinted look anyway. The other choice is to keep it
-   hidden.
-2. **When is a monster drop's material fixed?** Today it is rolled when first looked at or taken, from a fixed seed,
-   seeded with the current area level, so the result is the same either way unless the area level changes in
-   between. Leaning: roll it at drop with the same seed, which changes nothing the
-   player can see.
-3. **Disk cache.** Earlier the owner said "only convert once ever, store the images in a cache folder". The latest
-   direction is "keep them in memory at least". Leaning: memory only in this card; a disk cache only if the later
-   profiling task shows a need.
