@@ -108,20 +108,22 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             hitPointsModifierLabel.ShadowColor = DaggerfallUI.DaggerfallAlternateShadowColor1;
             healingRateModifierLabel.ShadowColor = DaggerfallUI.DaggerfallAlternateShadowColor1;
 
-            // Doomerfall, temporary: these bonuses are wrong in Doomerfall, so hide them. Remove this call to show them again.
-            Doomerfall.DoomerfallCreationBonusPanel.Hide(NativePanel, nativeImgName, damageModifierLabel, maxEncumbranceLabel,
-                spellPointsLabel, magicResistLabel, toHitModifierLabel, hitPointsModifierLabel, healingRateModifierLabel);
+            // Doomerfall: these bonuses are wrong in Doomerfall, so hide them, add the attribute descriptions and move the
+            // roll buttons. Remove this call to show Daggerfall's screen again.
+            Rect saveRollRect = new Rect(162, 162, 71, 9), loadRollRect = new Rect(162, 171, 71, 9);
+            Doomerfall.DoomerfallCreationBonusPanel.Apply(NativePanel, nativeImgName, ref saveRollRect, ref loadRollRect, damageModifierLabel,
+                maxEncumbranceLabel, spellPointsLabel, magicResistLabel, toHitModifierLabel, hitPointsModifierLabel, healingRateModifierLabel);
 
             // Add "Reroll" button
             Button rerollButton = DaggerfallUI.AddButton(new Rect(263, 147, 39, 22), NativePanel);
             rerollButton.OnMouseClick += RerollButton_OnMouseClick;
 
             // Add "Save Roll" button
-            Button saveRoll = DaggerfallUI.AddButton(new Rect(162, 162, 71, 9), NativePanel);
+            Button saveRoll = DaggerfallUI.AddButton(saveRollRect, NativePanel);
             saveRoll.OnMouseClick += SaveRoll_OnMouseClick;
 
             // Add "Load Roll" button
-            Button loadRoll = DaggerfallUI.AddButton(new Rect(162, 171, 71, 9), NativePanel);
+            Button loadRoll = DaggerfallUI.AddButton(loadRollRect, NativePanel);
             loadRoll.OnMouseClick += LoadRoll_OnMouseClick;
 
             // Add "OK" button

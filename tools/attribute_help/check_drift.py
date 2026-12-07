@@ -1,34 +1,30 @@
-"""Fails when the character sheet's attribute help no longer matches the rules. No game build and no game data.
+"""Fails when the attribute descriptions no longer match the rules. No game build and no game data.
 
-Compiles the real DoomerfallAttributeHelp.cs against small stubs (stubs.cs) with the C# compiler Windows ships, prints
-its lines for every attribute value, and compares them with numbers worked out from the rule sources themselves
-(DoomerfallRules.zs, dd_bridge.cpp DD_BridgeWillpowerDamage, DoomerfallEndurance.MaxHealth). Each attribute lists the
-phrases its text must contain, filled in from the rules; any digit left over after removing them also fails, so a new
-number in the help needs a phrase here. It checks numbers, not wording about which weapons or deaths a rule covers.
+The descriptions (DoomerfallAttributeText.cs, shown on character creation's bonus points screen and the character
+sheet's attribute popup) are fixed wording by the owner. This reads them from that file and checks their numbers against
+numbers worked out from the rule sources themselves (DoomerfallRules.zs, dd_bridge.cpp DD_BridgeWillpowerDamage,
+DoomerfallEndurance.MaxHealth, DoomerfallHauling.cs). Each attribute lists the phrases its text must contain, filled in
+from the rules; any digit left over after removing them also fails, so a new number in the text needs a phrase here.
+It checks numbers, not wording about which weapons or deaths a rule covers. It can't check "might do more...".
 
     python tools/attribute_help/check_drift.py              check this tree
     python tools/attribute_help/check_drift.py --self-test  also show that deliberately wrong numbers fail
 """
-import os
 import re
-import subprocess
 import sys
-import tempfile
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 SOURCES = {
-    "help": "daggerfall-unity-master/Assets/Scripts/Doomerfall/DoomerfallAttributeHelp.cs",
+    "help": "daggerfall-unity-master/Assets/Scripts/Doomerfall/DoomerfallAttributeText.cs",
+    "hauling": "daggerfall-unity-master/Assets/Scripts/Doomerfall/DoomerfallHauling.cs",
     "rules": "mods/doomerfall/src/zscript/DoomerfallRules.zs",
     "bridge": "UZDoom/src/dd_bridge.cpp",
     "endurance": "daggerfall-unity-master/Assets/Scripts/Doomerfall/DoomerfallEndurance.cs",
 }
-CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 STATS = ("Strength", "Intelligence", "Willpower", "Agility", "Endurance", "Personality", "Speed", "Luck")
-LEVELS = (1, 5, 30)
-VALUES = range(0, 131)
 
 
 def need(pattern, text, what):
@@ -106,7 +102,10 @@ class Rules:
         self.will_top, self.will_cap, self.will_div = int(w[1]), int(w[2]), int(w[3])
         m = need(r"(public static int MaxHealth\(int level, int endurance\)\s*\{\s*return \(int\)Math\.Round\("
                  r"(.*?), MidpointRounding\.AwayFromZero\);\s*\})", texts["endurance"], "DoomerfallEndurance.MaxHealth")
-        self.max_health_cs, expr = m[1], m[2]
+        expr = m[2]
+        h = texts["hauling"]
+        self.kg_per_strength = float(need(r"KgPerStrength = ([\d.]+);", h, "DoomerfallHauling.KgPerStrength")[1])
+        self.will_span = float(need(r"WillpowerSpan = ([\d.]+);", h, "DoomerfallHauling.WillpowerSpan")[1])
         self.health = eval("lambda level, endurance: " + expr.replace("Math.Max", "max"))
 
     def luck_drop_chance(self, luck):
@@ -117,7 +116,7 @@ class Rules:
         return round(lo, 9)
 
 
-# ---- What the help must say ----
+# ---- What the text must say ----
 
 def num(x):
     d = Decimal(repr(round(float(x), 9))).quantize(Decimal("0.01"), ROUND_HALF_UP)
@@ -130,101 +129,77 @@ def signed(x):
     return s if s == "0" or s.startswith("-") else "+" + s
 
 
-def expected(r, stat, live, level):
-    """The phrases the attribute's text must contain. A word such as "double" is emitted only while the rule gives it."""
-    v = max(0, min(live, r.cap))
-    yours = f"Yours ({live}): "
-    over = f"Above {r.cap} counts as {r.cap}."
+def less(factor):
+    return f"{num((1 - factor) * 100)}% less"
 
-    def normal(value):
-        return "normal at 50" if abs(value) < 1e-9 else f"{signed(value)}% at 50"
 
+def more(factor):
+    return f"{num((factor - 1) * 100)}% more"
+
+
+def expected(r, stat):
+    """The phrases the attribute's text must contain, from the rules."""
     if stat == "Strength":
         melee = lambda x: r.StrengthMeleeBp(x) / 100
         gun = lambda x: r.StrengthGunBp(x) / 100
-        double = "double at 100" if melee(100) == 100 else f"{signed(melee(100))}% at 100"
-        return [f"by {num(melee(1))}% per point,", double,
-                f"{signed(gun(0))}% at 0, {normal(gun(50))}, {signed(gun(100))}% at 100.", over,
-                f"{yours}{signed(melee(v))}% melee, {signed(gun(v))}% those guns."]
+        return [f"(+{num(melee(0))}% to +{num(melee(100))}%)", f"({signed(gun(0))}% to {signed(gun(100))}%)",
+                f"{num(r.kg_per_strength)} kg per point"]
     if stat in ("Intelligence", "Personality"):
         e = r.EnchantAttrFactor
-        return [f"x{num(e(0))} at 0, x{num(e(50))} at 50, x{num(e(100))} at 100,", over,
-                "(shown at base value)", f"{yours}x{num(e(v))} enchantment damage."]
+        if stat == "Intelligence":
+            normal = "normal (at 50)" if abs(e(50) - 1) < 1e-9 else "(not normal at 50 any more)"
+            return [f"from {less(e(0))} (at 0) to {normal} to {more(e(100))} damage (at 100)"]
+        return [f"from {less(e(0))} to {more(e(100))} damage"]
     if stat == "Willpower":
         f = lambda x: (r.will_top - min(x, r.will_cap)) / r.will_div
-        return [f"damage x ({r.will_top} - Willpower) / {r.will_div},", f"x{num(f(0))} at 0, x{num(f(50))} at 50,",
-                f"x{num(f(100))} at 100.", f"Above {r.will_cap} counts as {r.will_cap}.",
-                f"Yours ({live}): {signed((f(max(0, live)) - 1) * 100)}% damage taken."]
+        span = num(r.will_span * 100)
+        return [f"take {more(f(0))} (at 0) to {less(f(100))} damage (at {r.will_cap})",
+                f"carry from {span}% less to {span}% more"]
     if stat == "Agility":
         gun = lambda x, rp: r.AgilityGunBp(x, rp) / 100
         handling = lambda x: r.AgilityHandlingBonus(x) * 100
-        twice = "twice" if all(gun(x, True) == 2 * gun(x, False) for x in range(101)) else "(not twice any more)"
-        return [f"{signed(gun(0, False))}% at 0, {normal(gun(50, False))}, {signed(gun(100, False))}% at 100.",
-                f"get that {twice}: {signed(gun(0, True))}% to {signed(gun(100, True))}%.",
-                f"up to {num(handling(100))}% faster at 100.", over,
-                f"{yours}{signed(gun(v, False))}% guns, {signed(gun(v, True))}% rifles/pistols,",
-                f"{signed(handling(v))}% reload and switch speed."]
+        twice = "doubled" if all(gun(x, True) == 2 * gun(x, False) for x in range(101)) else "(not doubled any more)"
+        return [f"from {num(-gun(0, False))}% less to {num(gun(100, False))}% more damage, {twice}",
+                f"up to {num(handling(100))}% at 100"]
     if stat == "Endurance":
-        base = r.health(1, 0)
+        per_point = (r.health(1, 100) - r.health(1, 0)) / 100
         divisor = 100 * 100 / (r.health(101, 100) - r.health(1, 100))  # 100 levels at Endurance 100
-        return [f"{num(base)} + Endurance + (level - 1) x Endurance / {num(divisor)}.",
-                # rounded away from zero, as the game does
-                f"{yours}{int(r.health(level, live) + 0.5)} max HP at level {level}."]
+        return [f"HP by {num(per_point)}", f"{num(per_point)} more for every {num(divisor)} levels"]
     if stat == "Speed":
         f = r.SpeedFactor
-        return [f"speed x ({num(f(0))} + Speed / {num(1 / (f(1) - f(0)))}).",
-                f"x{num(f(0))} at 0, x{num(f(50))} at 50, x{num(f(100))} at 100.", over,
-                f"{yours}{signed((f(v) - 1) * 100)}% move speed."]
+        return [f"from {num((1 - f(0)) * 100)}% slower to {num((f(100) - 1) * 100)}% faster"]
     drop = lambda x: r.luck_drop_chance(x) * 100
     crit = lambda x: r.LuckCritChance(x) * 100
     start = max(x for x in range(101) if crit(x) == 0)
-    return [f"a Luck / {num(1 / drop(1))} % chance", f"Above {start}, your hits",
-            f"super crit for {r.crit_factor}x damage: a {num(crit(start + 1))}% chance",
-            f"per point above {start}, {num(crit(100))}% at 100.", over,
-            f"{yours}{num(drop(v))}% ammo drop, {num(crit(v))}% super crit."]
+    return [f"up to {num(drop(100))}% chance", f"over {start} give a {num(crit(start + 1))}% chance of {r.crit_factor}x"]
 
 
-# ---- What the help says ----
+# ---- What the text says ----
 
-def help_lines(texts, rules, work):
-    work = Path(work)
-    (work / "Help.cs").write_text(texts["help"], encoding="utf-8")
-    stubs = (HERE / "stubs.cs").read_text(encoding="utf-8").replace("/*MaxHealth*/", rules.max_health_cs)
-    stubs = stubs.replace("/*VALUES*/", str(VALUES.stop - 1)).replace("/*LEVELS*/", ", ".join(map(str, LEVELS)))
-    (work / "Stubs.cs").write_text(stubs, encoding="utf-8")
-    built = subprocess.run([str(CSC), "-nologo", "-out:help.exe", "Help.cs", "Stubs.cs"], cwd=work,
-                           capture_output=True, text=True)
-    if built.returncode:
-        raise RuntimeError("the help no longer compiles against stubs.cs:\n" + built.stdout + built.stderr)
-    out = subprocess.run([str(work / "help.exe")], capture_output=True, text=True, check=True).stdout
-    for row in out.splitlines():
-        stat, live, level, text = row.split("\t")
-        yield stat, int(live), int(level), text
+def descriptions(texts):
+    found = dict(re.findall(r'case DFCareer\.Stats\.(\w+): return "([^"]*)";', texts["help"]))
+    if set(found) != set(STATS):
+        raise LookupError(f"expected descriptions for {STATS}, got {sorted(found)}")
+    return found
 
 
 def check(texts):
-    """The mismatches, one line per attribute at most. Empty means the help matches the rules."""
+    """The mismatches, one line per attribute at most. Empty means the text matches the rules."""
     try:
         rules = Rules(texts)
-        failures, seen = {}, set()
-        with tempfile.TemporaryDirectory() as work:
-            for stat, live, level, text in help_lines(texts, rules, work):
-                seen.add(stat)
-                if stat in failures:
-                    continue
-                left = text
-                missing = []
-                for phrase in expected(rules, stat, live, level):
-                    if phrase in left:
-                        left = left.replace(phrase, " ", 1)
-                    else:
-                        missing.append(phrase)
-                if missing or re.search(r"\d", left):
-                    why = f"missing {missing}" if missing else "has a number the rules do not account for"
-                    failures[stat] = f"{stat} at {live}, level {level}: {why}\n    help: {text}"
-        if seen != set(STATS):
-            failures["all"] = f"expected help for {STATS}, got {sorted(seen)}"
-        return list(failures.values())
+        failures = []
+        for stat, text in descriptions(texts).items():
+            left = text
+            missing = []
+            for phrase in expected(rules, stat):
+                if phrase in left:
+                    left = left.replace(phrase, " ", 1)
+                else:
+                    missing.append(phrase)
+            if missing or re.search(r"\d", left):
+                why = f"missing {missing}" if missing else "has a number the rules do not account for"
+                failures.append(f"{stat}: {why}\n    text: {text}")
+        return failures
     except (LookupError, RuntimeError) as e:
         return [str(e)]
 
@@ -235,10 +210,13 @@ def read_sources():
 
 # Deliberately wrong numbers, each changed only in memory: (source, old, new).
 WRONG = (
-    ("help", "double at 100. Shotguns", "triple at 100. Shotguns"),
-    ("help", "-20% at 0, normal at 50, +20% at 100.", "-20% at 0, normal at 50, +25% at 100."),
-    ("help", "Signed(0.4 * v - 20)", "Signed(0.5 * v - 25)"),
-    ("help", "may drop ammo: a Luck / 2 % chance", "may drop ammo: a Luck / 3 % chance"),
+    ("help", "melee damage (+0% to +100%)", "melee damage (+0% to +150%)"),
+    ("help", "(-20% to +20%)", "(-25% to +25%)"),
+    ("help", "carry 2 kg per point", "carry 3 kg per point"),
+    ("hauling", "KgPerStrength = 2.0", "KgPerStrength = 1.5"),
+    ("hauling", "WillpowerSpan = 0.2", "WillpowerSpan = 0.3"),
+    ("help", "carry from 20% less to 20% more", "carry from 10% less to 10% more"),
+    ("help", "Luck gives up to 50% chance", "Luck gives up to 60% chance"),
     ("rules", "clamp(v, 0, 100) * 40 - 2000", "clamp(v, 0, 100) * 50 - 2500"),
     ("rules", "const LuckCritFactor = 5;", "const LuckCritFactor = 4;"),
     ("rules", "const AgilityMaxHandling = 0.40;", "const AgilityMaxHandling = 0.30;"),

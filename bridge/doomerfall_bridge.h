@@ -375,6 +375,9 @@ extern "C" {
 #define DFB_PLF_SLOWFALL      1u  /* dfb_df_state.player_flags: a Slowfall effect is active, so a fall starts over each frame (AcrobatMotor.ApplyGravity) */
 #define DFB_PLF_OUTDOOR_WATER 2u  /* the player is outdoors over a water tile (PlayerTileMapIndex 0), where a landing does no damage (AcrobatMotor.CheckFallingDamage); on the ground there, Doom's player swims (DFB_UZM_SWIMMING) */
 #define DFB_PLF_WATER_WALKING 4u  /* a Water Walking effect is active, so outdoor water is walked on, not swum in (PlayerMotor.GetOnExteriorWaterMethod) */
+#define DFB_PLF_PATH_TILE     8u  /* the player is outdoors over a path tile (PlayerMotor.OnPathTile: 46, 47, 55), where Daggerfall's footsteps are stone (PlayerFootsteps) */
+#define DFB_PLF_SHALLOW_WATER 16u /* the player is outdoors over a shallow water tile (PlayerMotor.OnShallowWaterTile), walked on with splash footsteps */
+#define DFB_PLF_SNOW_GROUND   32u /* Daggerfall's winter outside a snow-free climate, where its outdoor footsteps are snow (PlayerFootsteps) */
 #define DFB_UZM_SWIMMING      1u  /* dfb_uz_state.player_motion: Doom's player swims on Daggerfall's outdoor water (on the ground over a water tile, no Water Walking); Daggerfall sets IsPlayerSwimming from it */
 
 /* Character sheet. Daggerfall writes this bulk slot as a flat array of DFB_SHEET_INTS int32 values whenever one

@@ -11,6 +11,7 @@ POINT (with logged test XP once the earned XP is spent) until a level-up, lets t
 Daggerfall's save, spoils the pool and the skill, loads and logs what came back.
 check: DOOM.WAD E1M1 with no bridge, stock and with the DRLA set, the new key event doing nothing there, and -norun.
 """
+import os
 import shutil
 import struct
 import zlib
@@ -37,6 +38,15 @@ UZ_BUILD = BUILD / "hitboxcheck" / "Release"
 SOUND = BUILD / "uzdoom-launcher" / "Release"
 BRIDGE_DLL = BUILD / "poisonrules-bridge" / "Release" / "doomerfall_bridge.dll"
 LAUNCHER = BUILD / "poisonrules-launcher" / "Release" / "doomerfall-launcher.exe"
+# Overrides: SKILLXP_REVIEW is the folder to assemble and run in; SKILLXP_FROM is an assembled demo folder (uzdoom\,
+# dfu\ with the bridge, the launcher, data\, dfitems.pk3) whose builds and data replace the build folders above.
+if os.environ.get("SKILLXP_REVIEW"):
+    REVIEW = Path(os.environ["SKILLXP_REVIEW"])
+if os.environ.get("SKILLXP_FROM"):
+    SOURCE = Path(os.environ["SKILLXP_FROM"])
+    UZ_BUILD = SOUND = SOURCE / "uzdoom"
+    BRIDGE_DLL = SOURCE / "dfu" / "DaggerfallUnity_Data" / "Plugins" / "x86_64" / "doomerfall_bridge.dll"
+    LAUNCHER = SOURCE / "doomerfall-launcher.exe"
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
 MODS = GAME.parent / "GameMods"
@@ -145,6 +155,7 @@ def run():
           "-ddtowncache", str(REVIEW / "data" / "cache"), "-ddconverter", str(REVIEW / "data" / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
           "-dfuitest", "1", "+dd_ui_test_hold", "1", "+dd_ui_test_menu", "15", *BINDS, "+logfile", "skillxp", "+screenshot_dir", str(d / "shots"), "+vid_fullscreen", "0",
           "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+map", f"DDT{GROUP:05d}"]
+    uz += os.environ.get("SKILLXP_UZARGS", "").split()  # e.g. "-width 1920 -height 1080": Daggerfall's UI follows Doom's screen size
     df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfskillxptest", str(test), "-dftownhour", "12",
           "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "400"]
     command = [sys.executable, QUIET, "--timeout", "300", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",

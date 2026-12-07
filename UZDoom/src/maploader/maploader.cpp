@@ -53,6 +53,9 @@
 #include "hw_vertexbuilder.h"
 #include "version.h"
 #include "fs_decompress.h"
+#include "playsim/dd_log.h"
+
+bool DD_OnDaggerfallMap(FLevelLocals *Level);	// [Doomerfall] dd_monsters.cpp
 
 enum
 {
@@ -2703,7 +2706,9 @@ void MapLoader::GroupLines (bool buildmap)
 	{
 		if (sector->Lines.Count == 0)
 		{
-			Printf ("Sector %i (tag %i) has no lines\n", i, Level->GetFirstSectorTag(Index(sector)));
+			// [Doomerfall] Our generated maps leave a few sectors unused; that goes to the log, not the player's screen.
+			if (DD_OnDaggerfallMap(Level)) DD_DebugPrintf("Sector %i (tag %i) has no lines\n", i, Level->GetFirstSectorTag(Index(sector)));
+			else Printf ("Sector %i (tag %i) has no lines\n", i, Level->GetFirstSectorTag(Index(sector)));
 			// 0 the sector's tag so that no specials can use it
 			Level->tagManager.RemoveSectorTags(i);
 		}

@@ -26,20 +26,17 @@ DEMO = Path(r"D:\dev\DoomDaggerfall-loop\review\ammo-pile")  # source of the pri
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
 
-# What the report must say for the test's fixed character (level 5; STR 62, INT 45, WIL 70, AGI 33, END 55, PER 40,
-# SPD 80, Luck 120 or Daggerfall's cap), computed here by hand from the formulas. check_drift.py covers every value.
+# What the report must say: the start of each attribute's description (DoomerfallAttributeText.cs). check_drift.py
+# covers the numbers; this run is for the popups' fit.
 EXPECT = [
-    "Yours (62): +62% melee, +4.8% those guns.",           # 62 x 1%; -20 + 62 x 0.4
-    "Yours (45): x0.98 enchantment damage.",               # 0.75 + 45 x 0.005 = 0.975
-    "Yours (70): -8% damage taken.",                       # (300-70)/250 = 0.92
-    "Yours (33): -3.4% guns, -6.8% rifles/pistols,",       # (33-50) x 0.2, x 0.4
-    "+13.2% reload and switch speed.",                     # 0.4*33
-    "Yours (55): " + str(round(50 + 55 + 4 * 55 / 15)) + " max HP at level 5.",  # 119.67 -> 120
-    "Yours (40): x0.95 enchantment damage.",               # 0.75 + 40 x 0.005
-    "Yours (80): +15% move speed.",                        # 0.75 + 80/200 = 1.15
-    "50% ammo drop, 5% super crit.",                       # Luck / 2, (Luck-50) x 0.1; above 100 counts as 100 (or capped)
-    "of gun enchantments (shown at base value):",
-    "in combat and from the environment:",                 # Willpower scales only Doom's damage, as manual.md says
+    "Strength raises melee damage",
+    "Intelligence gives you spell points",
+    "Willpower makes you take 20% more",
+    "Agility makes every gun deal",
+    "Every point of Endurance raises",
+    "Personality determines how much",
+    "Speed makes you run and climb",
+    "Luck gives up to 50% chance",
 ]
 
 

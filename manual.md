@@ -439,21 +439,20 @@ trains Running also trains Hauling.
 
 **How much you can carry** (kg), worked out in this order:
 
-1. Strength x 1.5, as in Daggerfall.
+1. Strength x 2 (a flat 2 kg per point).
 2. Willpower: from -20% at 0 to +20% at 100 (no change at 50). Spells and items that raise your weight allowance add
    to this.
-3. Every character carries 30% more (x1.3).
-4. Hauling: +1% per point, up to twice as much at 100.
-5. At Hauling 100: another 30% more (x1.3).
+3. Hauling: +1% per point, up to twice as much at 100.
+4. At Hauling 100: another 30% more (x1.3).
 
-For example, with Strength 60 and Willpower 50 you carry 117 kg at Hauling 0, 175 kg at Hauling 50 and 304 kg at
+For example, with Strength 60 and Willpower 50 you carry 120 kg at Hauling 0, 180 kg at Hauling 50 and 312 kg at
 Hauling 100. The character sheet and the inventory show your current limit.
 
 **Perks:**
 - **25:** ammo (Doom ammo and arrows) weighs 25% less.
 - **50:** ammo weighs 50% less (in total, not on top of the 25%).
 - **75:** gold weighs nothing.
-- **100:** you carry another 30% more (step 5 above).
+- **100:** you carry another 30% more (step 4 above).
 
 **Training:** Hauling improves while you run carrying a load. A full pack trains it at twice the rate of Running, half
 a pack at the same rate as Running, and an empty pack not at all. Carrying more than your limit counts as a full pack.
@@ -548,6 +547,13 @@ Daggerfall's own, in the wilderness and in towns.
 - A class with **Regeneration: In Water** heals 1 health every 4 game minutes while swimming.
 - You cannot dive outdoors, so you never run out of breath there, as in Daggerfall.
 - With **Water Walking** you walk on the water at full speed. Shallow water and docks are walked on, not swum.
+
+## Footsteps
+
+Your footsteps sound like Daggerfall's: **stone** in dungeons, on town streets and on walls, docks and roofs, **wood**
+in buildings, **grass** on open ground (**snow** in winter where it snows), and a **splash** in water. You take one step
+for every 2.5 m you walk or run, none while standing still or in the air, and one when you land. Crouching halves
+their volume. The footstep volume slider in Doom's sound options scales them.
 
 ## Weapons that belong to two skills
 

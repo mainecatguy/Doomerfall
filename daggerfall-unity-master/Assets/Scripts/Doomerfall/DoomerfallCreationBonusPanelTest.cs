@@ -106,8 +106,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         IEnumerator Shot(string name)
         {
             yield return Frames(10);
-            ScreenCapture.CaptureScreenshot(Path.Combine(dir, name + ".png"));
             yield return new WaitForEndOfFrame();
+            Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(Path.Combine(dir, name + ".png"), shot.EncodeToPNG());
+            Destroy(shot);
             yield return Frames(3);
         }
 
@@ -122,6 +124,32 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     shown.Add(label.Text);
             }
             Check(when + " bonus numbers", shown.Count == (plain ? 7 : 0), shown.Count + " shown [" + string.Join(",", shown.ToArray()) + "]");
+        }
+
+        // Eight boxes with the shared descriptions, each text fitting its 104 x 20 box; the roll buttons moved right.
+        void CheckBoxes(string when, CreateCharAddBonusStats window)
+        {
+            var bad = new List<string>();
+            for (int i = 0; i < DaggerfallStats.Count; i++)
+            {
+                TextLabel label = DoomerfallCreationBonusPanel.BoxLabels[i];
+                string want = DoomerfallAttributeText.For((DaggerfallConnect.DFCareer.Stats)i);
+                if (label == null || label.Text != want || want.Length == 0)
+                    bad.Add("box " + i + " text");
+                else
+                {
+                    report.AppendLine(string.Format("  box {0}: {1} lines, {2} x {3} of 96 x 16", i, label.NumTextLines, label.TextWidth, label.TextHeight));
+                    if (label.TextHeight > 16 || label.TextWidth > 96)
+                        report.AppendLine("  NOTE box " + i + " overflows its box (the text is not reworded)");
+                }
+            }
+            Check(when + " eight attribute boxes", !plain ? bad.Count == 0 : DoomerfallCreationBonusPanel.BoxLabels[0] == null,
+                bad.Count == 0 ? "ok" : string.Join(",", bad.ToArray()));
+            var rects = new List<string>();
+            foreach (BaseScreenComponent c in window.NativePanel.Components)
+                if (c is Button && c.Size.x > 60 && c.Size.x < 80)
+                    rects.Add(c.Position.ToString() + c.Size.ToString());
+            report.AppendLine("  roll buttons: " + string.Join(" ", rects.ToArray()));
         }
 
         IEnumerator Run()
@@ -141,6 +169,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (window == null)
                 yield break;
             CheckLabels("first roll", window);
+            if (!plain)
+                CheckBoxes("first roll", window);
             yield return Shot("1_first_roll");
 
             StatsRollout rollout = Field<StatsRollout>(window, "statsRollout");

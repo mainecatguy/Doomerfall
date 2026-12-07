@@ -58,6 +58,23 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 yield return new WaitForSecondsRealtime(2.5f); // Doom's -dfuitest screenshot
                 LogMenu("SXKEYMENU");
+                yield return Shot("menu-top");
+                // The list scrolled to the bottom by selecting its last row, as the down arrow key does.
+                ListBox keyList = Find<ListBox>(((DoomerfallSkillsWindow)Top).NativePanel, l => true);
+                keyList.SelectIndex(keyList.Count - 1);
+                keyList.ScrollToSelected();
+                yield return new WaitForSecondsRealtime(2.5f); // Doom's screenshot of the scrolled list
+                yield return Shot("menu-bottom");
+                LogMenu("SXKEYMENUBOTTOM");
+                // A skill with long perk texts (Automatics 50 is over 400 characters).
+                string automatics = DaggerfallUnity.Instance.TextProvider.GetSkillName(DFCareer.Skills.Automatics);
+                for (int i = 0; i < keyList.Count; i++)
+                    if (keyList.GetItem(i).textLabel.Text.EndsWith("  " + automatics))
+                        keyList.SelectIndex(i);
+                keyList.ScrollToSelected();
+                yield return new WaitForSecondsRealtime(1.5f);
+                yield return Shot("menu-long-perks");
+                LogMenu("SXKEYMENUPERKS");
                 ((DoomerfallSkillsWindow)Top).CloseWindow();
             }
             else
@@ -193,6 +210,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Find<Button>(menu.NativePanel, b => b.Label.Text == "BUY POINT").TriggerMouseClick();
             yield return null;
             LogMenu("SXEARNEDAFTER");
+            yield return Shot("menu-bought");
             Log(string.Format("SXEARNEDPOINT {0} {1} -> {2}, price {3}, pool {4} -> {5}, earned only {6}", name, before,
                 P.Skills.GetPermanentSkillValue(cheapest), price, pool, P.SkillXp, pool >= price));
         }
@@ -348,6 +366,28 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             var texts = new List<string>();
             Collect(menu.NativePanel, texts);
             Log(tag + " " + string.Join(" | ", texts));
+        }
+
+        // Daggerfall's UI render target (what Doom shows over its view) saved as dfu-<name>.png next to the test log.
+        IEnumerator Shot(string name)
+        {
+            yield return new WaitForEndOfFrame();
+            UserInterfaceRenderTarget target = DaggerfallUI.Instance.CustomRenderTarget;
+            RenderTexture texture = target ? target.TargetTexture : null;
+            if (!texture)
+            {
+                Log("SXSHOT " + name + " no render target");
+                yield break;
+            }
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = texture;
+            var image = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false);
+            image.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
+            RenderTexture.active = previous;
+            string file = Path.Combine(Path.GetDirectoryName(path), "dfu-" + name + ".png");
+            File.WriteAllBytes(file, image.EncodeToPNG());
+            Destroy(image);
+            Log(string.Format("SXSHOT {0} {1}x{2} {3}", name, texture.width, texture.height, file));
         }
 
         static void Collect(BaseScreenComponent c, List<string> texts)
