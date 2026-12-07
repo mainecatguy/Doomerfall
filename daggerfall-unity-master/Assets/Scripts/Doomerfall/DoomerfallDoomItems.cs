@@ -361,7 +361,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 DoomerfallWeaponValues.Apply(item); // a save from before values, or after the table changed
                 list.AppendFormat(" \"{0}\" {1} kg named \"{2}\" material {3} value {4};", item.DoomClass, item.weightInKg, item.ItemName, item.IsGun ? item.Material.ToString() : "none", item.value);
                 if (testFolder != null)
-                    RequestArt(item.DoomClass); // As the inventory window would on opening.
+                    RequestArt(item.IsGun ? ArtKey(item.DoomClass, item.Material) : item.DoomClass); // As the inventory window would on opening.
             }
             bridge.LogLine(string.Format("doomitems: after load the inventory holds {0} Doom items:{1} carried {2:F2} kg", Count(items), list, GameManager.Instance.PlayerEntity.CarriedWeight));
         }
@@ -497,6 +497,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 }
                 player.Items.AddItem(taken);
                 RequestArt(cls);
+                if (taken.IsGun)
+                    RequestArt(ArtKey(cls, taken.Material)); // its tinted picture, so Doom converts it now, not when the inventory opens
                 if (testFolder != null && (cls == "RLBlurSphere" || cls.StartsWith("DoomerfallGizmo")))
                     testUse = taken;
             }
@@ -750,26 +752,26 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             float scale = Mathf.Min(1f, (float)MaxIconSize / Mathf.Max(width, height));
             known.width = Mathf.Max(1, Mathf.RoundToInt(width * scale));
             known.height = Mathf.Max(1, Mathf.RoundToInt(height * scale));
-            bridge.LogLine(string.Format("doomitems: art for \"{0}\" is {1}x{2}, shown {3}x{4}, name \"{5}\", types \"{6}\", brief {7} chars", cls, width, height, known.width, known.height, known.tag, known.types, known.brief.Length));
+            bridge.LogLine(string.Format("doomitems: art for \"{0}\" is {1}x{2}, shown {3}x{4}, name \"{5}\", types \"{6}\", brief {7} chars", key, width, height, known.width, known.height, known.tag, known.types, known.brief.Length));
             RefreshInventory();
             if (testFolder != null)
-                WriteTestPicture(cls);
+                WriteTestPicture(key);
         }
 
-        // Test only: the picture Daggerfall's inventory would draw for a carried item of this class.
-        void WriteTestPicture(string cls)
+        // Test only: the picture Daggerfall's inventory would draw for a carried item with this art key.
+        void WriteTestPicture(string key)
         {
             ItemCollection items = GameManager.Instance.PlayerEntity.Items;
             for (int i = 0; i < items.Count; i++)
             {
                 DoomerfallDoomItem item = items.GetItem(i) as DoomerfallDoomItem;
-                if (item == null || item.DoomClass != cls)
+                if (item == null || (item.IsGun ? ArtKey(item.DoomClass, item.Material) : item.DoomClass) != key)
                     continue;
                 ImageData image = DaggerfallUnity.Instance.ItemHelper.GetInventoryImage(item);
-                bool doom = image.texture == art[cls].texture;
+                bool doom = image.texture == art[key].texture;
                 System.IO.Directory.CreateDirectory(testFolder);
-                System.IO.File.WriteAllBytes(System.IO.Path.Combine(testFolder, cls + ".png"), image.texture.EncodeToPNG());
-                bridge.LogLine(string.Format("doomitems: inventory picture for \"{0}\" named \"{1}\" weighs {2} kg: {3}x{4} texture, doom sprite {5}, info \"{6}\"", cls, item.ItemName, item.weightInKg, image.width, image.height, doom,
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(testFolder, key.Replace('|', '_') + ".png"), image.texture.EncodeToPNG());
+                bridge.LogLine(string.Format("doomitems: inventory picture for \"{0}\" named \"{1}\" weighs {2} kg: {3}x{4} texture, doom sprite {5}, info \"{6}\"", key, item.ItemName, item.weightInKg, image.width, image.height, doom,
                     string.Join(" / ", Array.FindAll(Array.ConvertAll(item.GetInfoTokens(), t => t.text), t => !string.IsNullOrEmpty(t)))));
                 return;
             }

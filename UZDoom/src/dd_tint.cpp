@@ -37,6 +37,7 @@
 #include "dd_lootrng.h"
 
 bool DD_ItemsAskGunMaterial(uint32_t request, uint64_t id, const char *cls);	// dd_items.cpp
+bool DD_BridgeHasSession();	// dd_bridge.cpp
 
 namespace
 {
@@ -68,6 +69,7 @@ struct Set
 	std::vector<Entry *> unread;	// queued frames whose sources Feed has not read yet
 	std::atomic<int> left{0}, pickupLeft{0};
 	bool queued = false;			// game thread only: sources read and frames handed to the worker
+	bool inHand = false;			// drawn as the gun in hand at least once (for the log)
 	int64_t lastDrawMs = 0, queuedNs = 0;
 	std::atomic<int64_t> workNs{0}, doneNs{0};
 	size_t bytes = 0;
@@ -343,9 +345,9 @@ void Evict(int64_t nowMs)
 			TexMan.GetGameTexture(e->id)->CleanHardwareData();
 		}
 		s->queued = false;
+		DD_DebugPrintf("tint: evicted %s %s (%.1f MB)\n", s->name.GetChars(), ddtint::Names[s->mat], s->bytes / 1048576.0);
 		bytesTotal -= s->bytes;
 		s->bytes = 0;
-		DD_DebugPrintf("tint: evicted %s %s (%.1f MB)\n", s->name.GetChars(), ddtint::Names[s->mat], s->bytes / 1048576.0);
 	}
 }
 
@@ -408,8 +410,10 @@ int AskedMaterial(AActor *thing)
 	static std::unordered_map<const PClass *, bool> gunClass;
 	auto g = gunClass.find(thing->GetClass());
 	if (g == gunClass.end()) g = gunClass.emplace(thing->GetClass(), DD_LootIsGunClass(thing->GetClass()->TypeName)).first;
-	if (!g->second || !tokenClass) return -1;	// no token class: no Doomerfall mod, nothing to ask
-	const uint64_t id = DD_LootItemId(thing);
+	if (!g->second || !tokenClass || !DD_BridgeHasSession()) return -1;	// no Doomerfall mod or no Daggerfall: nothing to ask
+	// A monster drop has its lasting id already; a script or console spawn gets one now, as the look label gives it, so
+	// the answer is the roll the label and the take use.
+	const uint64_t id = DD_LootFixItemId(thing);
 	if (!id) return -1;
 	auto it = askedById.find(id);
 	if (it != askedById.end()) return it->second;
@@ -441,12 +445,36 @@ FBitmap DDTintTexture::GetBgraBitmap(const PalEntry *, int *)
 	return FBitmap((uint8_t *)e->px.data(), Width * 4, Width, Height);
 }
 
+namespace
+{
+FTextureID WorldFrame(AActor *thing, int mat, FTextureID patch);
+
+// One log line per floor gun Daggerfall named, the first time it is drawn, with what it was drawn as.
+void LogFirstShown(AActor *thing, int mat, bool tinted)
+{
+	static std::unordered_map<uint64_t, bool> shown;
+	const uint64_t id = DD_LootItemId(thing);
+	if (!id || !askedById.count(id) || !shown.emplace(id, true).second) return;
+	DD_DebugPrintf("tint: floor gun %016llx %s first shown %s\n", (unsigned long long)id, thing->GetClass()->TypeName.GetChars(), tinted ? ddtint::Names[mat] : "untinted");
+}
+}
+
 FTextureID DD_TintWorldSprite(AActor *thing, FTextureID patch)
 {
 	if (!thing->IsKindOf(NAME_Inventory)) return patch;
 	int mat = MaterialOf(thing);
-	if (mat < 0 && !HasToken(thing) && (mat = AskedMaterial(thing)) == -2)
+	const bool asked = mat < 0 && !HasToken(thing);
+	if (asked && (mat = AskedMaterial(thing)) == -2)
 		return FNullTextureID();	// a floor gun whose material Daggerfall has not told yet stays hidden
+	const FTextureID shown = WorldFrame(thing, mat, patch);
+	if (asked && shown.isValid()) LogFirstShown(thing, mat, shown != patch);
+	return shown;
+}
+
+namespace
+{
+FTextureID WorldFrame(AActor *thing, int mat, FTextureID patch)
+{
 	if (mat < 0) return patch;
 	Start();
 	if (!initOk) return patch;
@@ -461,6 +489,7 @@ FTextureID DD_TintWorldSprite(AActor *thing, FTextureID patch)
 	if (it == s->bySource.end()) AddLate(s, patch, true, false);	// hidden until the worker has it
 	return FNullTextureID();
 }
+}
 
 FTextureID DD_TintWeaponSprite(DPSprite *psp, player_t *player, FTextureID patch)
 {
@@ -470,6 +499,7 @@ FTextureID DD_TintWeaponSprite(DPSprite *psp, player_t *player, FTextureID patch
 	Start();
 	if (!initOk) return patch;
 	Set *s = SetFor(player->ReadyWeapon->GetClass(), mat);
+	if (!s->inHand && (s->inHand = true)) DD_DebugPrintf("tint: %s %s first drawn in hand, set %s\n", s->name.GetChars(), ddtint::Names[s->mat], s->queued && s->left == 0 ? "ready" : "not ready (waits)");
 	s->lastDrawMs = NowMs();
 	AddLate(s, patch, false, true);
 	WaitSet(s);
@@ -485,18 +515,6 @@ void DD_TintMaterialReply(uint32_t request, int material)
 	askedById[it->second] = mat >= 0 && mat < ddtint::NMAT ? mat : -1;
 	DD_DebugPrintf("tint: floor gun %016llx is material %d\n", (unsigned long long)it->second, material);
 	askById.erase(it);
-}
-
-void DD_TintPrefetch(const char *cls, int material)
-{
-	const int mat = material - 2;
-	PClassActor *c = PClass::FindActor(cls);
-	if (!c || mat < 0 || mat >= ddtint::NMAT) return;
-	Start();
-	if (!initOk) return;
-	Set *s = SetFor(c, mat);
-	s->lastDrawMs = NowMs();
-	if (!s->queued) { Evict(s->lastDrawMs); Queue(s, false); }
 }
 
 bool DD_TintPickupArt(AActor *pickupDefaults, int material, FTextureID frame, std::vector<uint32_t> &bgra, int &w, int &h)
