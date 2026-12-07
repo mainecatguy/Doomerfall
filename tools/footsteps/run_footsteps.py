@@ -38,7 +38,7 @@ def launch(play, out, mode, timeout):
     shutil.rmtree(run, ignore_errors=True)
     os.makedirs(os.path.join(run, "saves"))
     data = os.path.join(play, "data")
-    door = "0, 0, 0, 0"
+    door = "0, 0, 0, 0, 0"  # five values: the probe indexes all five, and ZScript checks constant indexes
     if group:
         cache = os.path.join(data, "cache")
         town = next((os.path.join(cache, f) for f in (f"T{group:05d}W.ddt", f"T{group:05d}.ddt") if os.path.exists(os.path.join(cache, f))), None)
@@ -106,46 +106,38 @@ def check(run, reason):
     for l in lines:
         if any(k in l for k in FATAL):
             fails.append(l.strip())
-    steps = []  # (tic, ground, clip, volume)
-    for l in lines:
-        m = re.search(r"DDSTEP step (.+?) clip (\d+) volume ([\d.]+) tic (\d+)", l)
-        if m:
-            steps.append((int(m[4]), m[1], int(m[2]), float(m[3])))
-    steps = sorted(set(steps))
-    for l in lines:
-        if l.startswith("FSTEST") and " begin " not in l and " end " not in l:
-            print("   ", l)
-    for l in lines:
-        if "DDSTEP ground" in l:
+    # Phases, steps and positions in the console's own order (maptime restarts on a new map, so tics cannot be compared).
+    console = os.path.join(run, "log-console-log.txt")
+    order = open(console, errors="replace").read().splitlines() if os.path.exists(console) else []
+    for l in order:
+        if (l.startswith("FSTEST") and " begin " not in l and " end " not in l) or "DDSTEP ground" in l:
             print("   ", l.strip())
-    marks = [l for l in lines if l.startswith("FSTEST") and (" begin " in l or " end " in l)]
-    pos_lines = [(i, l) for i, l in enumerate(lines) if l.startswith(("FSPOS", "FSTEST"))]
-    begins = {}
-    for l in marks:
+    phases, cur = [], None
+    for l in order:
         m = re.match(r"FSTEST (\S+) (begin|end) tic=(\d+) moved=([\d.]+) flags=(\d+) map=(\S+)", l)
-        if not m:
+        if m and m[2] == "begin":
+            cur = {"name": m[1], "t0": int(m[3]), "steps": [], "length": 0.0, "last": None}
             continue
-        name, kind, tic = m[1], m[2], int(m[3])
-        if kind == "begin":
-            begins[name] = tic
+        if m and m[2] == "end" and cur and cur["name"] == m[1]:
+            cur.update(tic=int(m[3]), flags=m[5], map=m[6])
+            phases.append(cur)
+            cur = None
             continue
-        t0 = begins.get(name, tic)
-        # the path length from the FSPOS samples between this phase's marks (console order)
-        seg, inside, last, length = [], False, None, 0.0
-        for _, pl in pos_lines:
-            if pl.startswith(f"FSTEST {name} begin"):
-                inside, last, length = True, None, 0.0
-                continue
-            if pl.startswith(f"FSTEST {name} end"):
-                break
-            if inside and pl.startswith("FSPOS"):
-                x, y = map(float, pl.split()[1:3])
-                if last is not None:
-                    d = ((x - last[0]) ** 2 + (y - last[1]) ** 2) ** 0.5
-                    if d < 256:
-                        length += d
-                last = (x, y)
-        got = [s for s in steps if t0 < s[0] <= tic]
+        if not cur:
+            continue
+        s = re.search(r"DDSTEP step (.+?) clip (\d+) volume ([\d.]+) tic (\d+)", l)
+        if s:
+            cur["steps"].append((int(s[4]), s[1], int(s[2]), float(s[3])))
+        elif l.startswith("FSPOS"):
+            x, y = map(float, l.split()[1:3])
+            if cur["last"] is not None:
+                d = ((x - cur["last"][0]) ** 2 + (y - cur["last"][1]) ** 2) ** 0.5
+                if d < 256:
+                    cur["length"] += d
+            cur["last"] = (x, y)
+    for ph in phases:
+        name, t0, tic, length, got = ph["name"], ph["t0"], ph["tic"], ph["length"], ph["steps"]
+        m = {5: ph["flags"], 6: ph["map"]}
         grounds = sorted({s[1] for s in got})
         clips = sorted({s[2] for s in got})
         vols = sorted({s[3] for s in got})

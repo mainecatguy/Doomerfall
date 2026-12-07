@@ -101,7 +101,8 @@ class FSTest : StaticEventHandler
 			if (Cycle(p, mo, "start", true)) Next();
 			return;
 		case 2:	// find a path tile near the start: 64 units apart, each spot held 24 tics (Daggerfall sees a move late)
-			if (t > 24 * 400) { Console.Printf("FSTEST no path tile found"); phase = 4; t = 0; return; }
+			if (t == 1 && DOOR.Size() >= 5) start.xy = (DOOR[0] + DOOR[3] * 96, DOOR[1] + DOOR[4] * 96);	// the town's streets, not the wilderness start
+			if (t > 24 * 200) { Console.Printf("FSTEST no path tile found"); phase = 4; t = 0; return; }
 			if (t % 24 != 0) { mo.vel = (0, 0, 0); return; }
 			if (t > 24 && (Actor.DD_PlayerFlags() & 8)) { Console.Printf("FSTEST path tile at %.0f %.0f", mo.pos.x, mo.pos.y); Next(); return; }
 			{
@@ -116,7 +117,7 @@ class FSTest : StaticEventHandler
 			return;
 		case 4:	// to the building door, Use
 			if (DOOR.Size() < 5) { Finish(); return; }
-			if (t < 10) { Vector2 n = (DOOR[3], DOOR[4]); mo.SetOrigin((DOOR[0] + n.x * 48, DOOR[1] + n.y * 48, DOOR[2]), false); mo.vel = (0, 0, 0); mo.angle = atan2(-n.y, -n.x); return; }
+			if (t < 10) { Vector2 n = (DOOR[3], DOOR[4]); MoveTo(mo, (DOOR[0] + n.x * 48, DOOR[1] + n.y * 48)); mo.angle = atan2(-n.y, -n.x); return; }
 			if (t == 10) CVar.FindCVar("dd_tm_use").SetInt(1);
 			if (Inside() && t > 20) { Console.Printf("FSTEST inside map=%s", level.MapName); Next(); return; }
 			if (t > 35 * 90) { Console.Printf("FSTEST door did not open"); Finish(); }
@@ -134,8 +135,8 @@ class FSTest : StaticEventHandler
 			if (t < 35 || t % 24 != 0) return;
 			if (!(Actor.DD_PlayerFlags() & 18) || !Grounded(mo))
 			{
-				int k = (t / 24) % 81;
-				MoveTo(mo, search + ((k % 9 - 4) * 64, (k / 9 - 4) * 64));
+				int w = (t / 24) % 81;
+				MoveTo(mo, search + ((w % 9 - 4) * 64, (w / 9 - 4) * 64));
 				return;
 			}
 			Console.Printf("FSTEST water found at %.0f %.0f swimming=%d", mo.pos.x, mo.pos.y, Actor.DD_OutdoorSwimming());

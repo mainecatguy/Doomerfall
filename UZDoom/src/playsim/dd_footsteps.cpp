@@ -58,7 +58,7 @@ constexpr Ground Swim = { "water", SplashSmall, SplashSmall };
 constexpr double DOOM_PER_METER = 100 * 0.75;			// Unity units are 100 Daggerfall units; Doom maps are at 0.75.
 constexpr double STEP = 2.5 * DOOM_PER_METER;			// PlayerFootsteps.WalkStepInterval and RunStepInterval
 constexpr double FOOTSTEP_VOLUME = 0.7;				// PlayerFootsteps.FootstepVolumeScale
-constexpr double MAX_MOVE = 64;						// a longer move in one tic is a teleport or area change, not walking
+constexpr double MAX_MOVE = 48;						// a longer move in one tic is a teleport or area change, not walking (running is ~20)
 constexpr double MIN_MOVE = 0.25;						// less in one tic is standing still
 constexpr int FALL_TICS = 12;							// in the air this long is a jump or fall, not a step down
 
