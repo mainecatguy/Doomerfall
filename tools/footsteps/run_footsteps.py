@@ -16,7 +16,8 @@ QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 STEP = 187.5
 FATAL = ("FATAL", "VM execution aborted", "Script error", "Execution could not continue")
 SESSIONS = {"town": ("DDT07154", 7154, "0"), "dungeon": ("DDT07154", 7154, "1"), "water": ("DDT09183", None, None),
-            "building": ("DDT07154", 7154, "0")}
+            "building": ("DDT07154", 7154, "0"), "shallow": ("DDT09183", None, None)}
+MONTH = None  # --month: Daggerfall's month for the sync test character (-dfsyncmonth), e.g. 6 for summer grass
 DOOR_INDEX = 0  # --door: which building door, lowest first (an open home's greeting message box holds Doom until closed)
 
 
@@ -69,6 +70,8 @@ def launch(play, out, mode, timeout):
           "-ddqa", run]  # the QA channel, only for dd_qa_closeui: an open home's greeting box holds Doom until closed
     df = ["-dfbridgelog", os.path.join(run, "df.log"), "-dfsynctest", os.path.join(GAME, "DAGGER"), "-screen-fullscreen", "0",
           "-screen-width", "640", "-screen-height", "360"]
+    if MONTH is not None:
+        df += ["-dfsyncmonth", str(MONTH)]
     cmd = [sys.executable, QUIET, "--timeout", str(timeout), "--", os.path.join(play, "doomerfall-launcher.exe"), "--minimized", "--nodraw",
            "--uzdoom", os.path.join(play, "uzdoom", "uzdoom.exe"), "--dfu", os.path.join(play, "dfu", "DaggerfallUnity.exe"),
            "--iwad", os.path.join(GAME, "wads", "DOOM2.WAD"), "--uzdoom-cwd", run, "--log", os.path.join(run, "launcher.log")]
@@ -174,9 +177,10 @@ def main():
     ap.add_argument("--only", nargs="*", default=list(SESSIONS))
     ap.add_argument("--timeout", type=int, default=240)
     ap.add_argument("--door", type=int, default=0)
+    ap.add_argument("--month", type=int)
     a = ap.parse_args()
-    global DOOR_INDEX
-    DOOR_INDEX = a.door
+    global DOOR_INDEX, MONTH
+    DOOR_INDEX, MONTH = a.door, a.month
     play, out = os.path.abspath(a.play), os.path.abspath(a.out)
     allfails = []
     for mode in a.only:

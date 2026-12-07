@@ -94,7 +94,7 @@ class FSTest : StaticEventHandler
 			start = mo.pos;
 			Console.Printf("FSTEST start at %.0f %.0f %.0f map=%s flags=%d", start.x, start.y, start.z, level.MapName, Actor.DD_PlayerFlags());
 			Next();
-			if (Mode == "water") phase = 10;
+			if (Mode == "water" || Mode == "shallow") phase = 10;
 			if (Mode == "dungeon") phase = 20;
 			if (Mode == "building") phase = 4;	// straight to the door (an open home's greeting box holds Doom, so other doors are tried)
 			return;
@@ -132,14 +132,19 @@ class FSTest : StaticEventHandler
 			return;
 		case 10:	// find Daggerfall's water tile near the offset (as tools/outdoor_water/swim_probe.zs)
 			if (t == 1) { search = start.xy + (WaterDX, WaterDY); MoveTo(mo, search); }
-			if (t > 35 * 90) { Console.Printf("FSTEST water never found flags=%d", Actor.DD_PlayerFlags()); Finish(); return; }
-			if (t < 35 || t % 24 != 0) return;
-			if (!(Actor.DD_PlayerFlags() & 18) || !Grounded(mo))
+		{
+			// shallow: only Daggerfall's shallow-water tiles (flag 16), over a wider 31x31 grid 96 units apart, 12 tics a spot
+			bool shallow = Mode == "shallow";
+			int hold = shallow ? 12 : 24, side = shallow ? 31 : 9, gap = shallow ? 96 : 64;
+			if (t > hold * side * side + 70) { Console.Printf("FSTEST water never found flags=%d", Actor.DD_PlayerFlags()); Finish(); return; }
+			if (t < 35 || t % hold != 0) return;
+			if (!(Actor.DD_PlayerFlags() & (shallow ? 16 : 18)) || !Grounded(mo))
 			{
-				int w = (t / 24) % 81;
-				MoveTo(mo, search + ((w % 9 - 4) * 64, (w / 9 - 4) * 64));
+				int w = (t / hold) % (side * side);
+				MoveTo(mo, search + ((w % side - side / 2) * gap, (w / side - side / 2) * gap));
 				return;
 			}
+		}
 			Console.Printf("FSTEST water found at %.0f %.0f swimming=%d", mo.pos.x, mo.pos.y, Actor.DD_OutdoorSwimming());
 			Next();
 			return;
