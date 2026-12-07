@@ -107,6 +107,7 @@ void DD_LightsInterior(FLevelLocals *Level);
 void DD_LightsTick(FLevelLocals *Level);
 void DD_LightsReset();
 void DD_WeatherTick(FLevelLocals *Level);	// dd_weather.cpp
+void DD_FootstepsTick(FLevelLocals *Level);	// dd_footsteps.cpp
 void DD_LightsTextureName(const char *name, FTextureID tex);
 
 bool DDTreadmill_Active = false;
@@ -3309,6 +3310,7 @@ void DDTreadmill_Tick(FLevelLocals *Level)
 	if (DD_BridgeHasSession() && !DD_BridgeArrivalFrozen() && !DD_LoadingActive()) DD_TownsfolkTick(Level);	// [Doomerfall] Idle until Daggerfall lists townspeople; held during the arrival wait and loading holds.
 	DD_LightsTick(Level);
 	DD_WeatherTick(Level);
+	DD_FootstepsTick(Level);	// [Doomerfall] dd_footsteps.cpp
 	if (runtimeTowns) DDTownCache::Poll();
 	if (travel.pending && !handoff.pending)
 	{

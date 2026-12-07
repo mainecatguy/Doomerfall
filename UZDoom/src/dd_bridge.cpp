@@ -56,6 +56,7 @@
 
 void G_SaveGame(const char *filename, const char *description, bool quick);
 bool DD_BridgeOutdoorSwimming(); // [Doomerfall] below
+bool DD_BridgeOnOpenGround(AActor *pmo); // [Doomerfall] below
 void G_DoAutoSave();
 extern FString savename;
 
@@ -1040,15 +1041,24 @@ int DD_BridgePlayerFlags()
 // (PlayerEnterExit only submerges in dungeons). False with no bridge session and off Daggerfall's exteriors.
 bool DD_BridgeOutdoorSwimming()
 {
-	constexpr double OnTerrain = 12;	// Doom units above the open ground that still count as on it (slope rounding)
 	if (!session || !peerSeen || ownState.world_context != DFB_WORLD_EXTERIOR) return false;
 	const uint32_t flags = peerState.player_flags;
 	AActor *pmo = players[consoleplayer].mo;
-	DDHorizonFrame f;
 	if (!(flags & DFB_PLF_OUTDOOR_WATER) || (flags & DFB_PLF_WATER_WALKING) || !pmo || pmo->health <= 0 ||
 		pmo->Z() > pmo->floorz + 1 || (pmo->flags & MF_NOGRAVITY) || (pmo->flags2 & (MF2_ONMOBJ | MF2_FLY)) ||
-		pmo->waterlevel >= 2 || !DDTreadmill_HorizonFrame(f))
+		pmo->waterlevel >= 2)
 		return false;
+	return DD_BridgeOnOpenGround(pmo);
+}
+
+// Whether the actor stands on Daggerfall's own outdoor terrain (not a dock, a roof, a wall or the town's paving
+// mesh above it): its feet are within slope rounding of the treadmill's ground height there. Daggerfall's
+// PlayerMotor tells the two apart by its terrain collider (GetOnExteriorGroundMethod, OnExteriorStaticGeometry).
+bool DD_BridgeOnOpenGround(AActor *pmo)
+{
+	constexpr double OnTerrain = 12;	// Doom units above the open ground that still count as on it (slope rounding)
+	DDHorizonFrame f;
+	if (!pmo || !DDTreadmill_HorizonFrame(f)) return false;
 	// The open ground's height here, split into triangles as the treadmill's grid is.
 	const double gx = (pmo->X() - f.offX) / 192, gy = (pmo->Y() - f.offY) / 192;
 	const int i = int(floor(gx)), j = int(floor(gy));

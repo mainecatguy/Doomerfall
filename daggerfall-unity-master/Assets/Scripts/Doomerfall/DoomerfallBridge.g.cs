@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x9a2e11ad8a3715d0UL;
+        public const ulong SchemaHash = 0xdaf74601e40b2530UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -240,6 +240,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint PLF_SLOWFALL = 1;  // dfb_df_state.player_flags: a Slowfall effect is active, so a fall starts over each frame (AcrobatMotor.ApplyGravity)
         public const uint PLF_OUTDOOR_WATER = 2;  // the player is outdoors over a water tile (PlayerTileMapIndex 0), where a landing does no damage (AcrobatMotor.CheckFallingDamage); on the ground there, Doom's player swims (DFB_UZM_SWIMMING)
         public const uint PLF_WATER_WALKING = 4;  // a Water Walking effect is active, so outdoor water is walked on, not swum in (PlayerMotor.GetOnExteriorWaterMethod)
+        public const uint PLF_PATH_TILE = 8;  // the player is outdoors over a path tile (PlayerMotor.OnPathTile: 46, 47, 55), where Daggerfall's footsteps are stone (PlayerFootsteps)
+        public const uint PLF_SHALLOW_WATER = 16;  // the player is outdoors over a shallow water tile (PlayerMotor.OnShallowWaterTile), walked on with splash footsteps
+        public const uint PLF_SNOW_GROUND = 32;  // Daggerfall's winter outside a snow-free climate, where its outdoor footsteps are snow (PlayerFootsteps)
         public const uint UZM_SWIMMING = 1;  // dfb_uz_state.player_motion: Doom's player swims on Daggerfall's outdoor water (on the ground over a water tile, no Water Walking); Daggerfall sets IsPlayerSwimming from it
         public const uint HUD_ART_SLOT = 2;
         public const uint HUD_ART_FORMAT_VERSION = 1;

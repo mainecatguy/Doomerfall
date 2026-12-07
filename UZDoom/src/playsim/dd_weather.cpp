@@ -441,6 +441,7 @@ bool DD_WeatherText(const char *text)
 }
 
 bool DD_WeatherSeasonKnown() { return seasonKnown; }	// [Doomerfall] from Daggerfall's sky line or a hand-fed dd_sky
+FSoundID DD_DaggerfallClip(int clip) { return ClipSound(clip); }	// a DAGGER.SND clip as a Doom sound (dd_footsteps.cpp)
 
 // Brightness for the DFMesh layer outdoors: Daggerfall's daylight, full at 1 (hw_dfmesh.cpp).
 bool DD_WeatherMeshLight(float &brightness)
