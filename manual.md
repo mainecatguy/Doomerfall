@@ -549,6 +549,13 @@ Daggerfall's own, in the wilderness and in towns.
 - You cannot dive outdoors, so you never run out of breath there, as in Daggerfall.
 - With **Water Walking** you walk on the water at full speed. Shallow water and docks are walked on, not swum.
 
+## Footsteps
+
+Your footsteps sound like Daggerfall's: **stone** in dungeons, on town streets and on walls, docks and roofs, **wood**
+in buildings, **grass** on open ground (**snow** in winter where it snows), and a **splash** in water. You take one step
+for every 2.5 m you walk or run, none while standing still or in the air, and one when you land. Crouching halves
+their volume. The footstep volume slider in Doom's sound options scales them.
+
 ## Weapons that belong to two skills
 
 Some guns fit two weapon skills, for example a laser shotgun is both a Shotgun and an Energy Weapon. Such a gun uses
