@@ -2,9 +2,9 @@
 // its training from running. Owner, 2026-12-02 (player rules in manual.md, Hauling). Daggerfall owns weights and
 // encumbrance, so this is all Daggerfall-side; Doom needs nothing new.
 //
-// Maximum carry (kg) = Strength x 1.5 (FormulaHelper.MaxEncumbrance, so mods that override it still apply)
+// Maximum carry (kg) = Strength x 2 (owner, 2026-12-06: a flat 2 kg per point; not Daggerfall's 1.5, and no x1.3 for
+// every character)
 //   x (1 + increased)           increased: Willpower -20% at 0 to +20% at 100, plus any effect's weight allowance
-//   x 1.3                       every character
 //   x (1 + Hauling / 100)       +0% to +100% from the skill
 //   x 1.3                       at Hauling 100 (perk)
 // Perks: 25 ammo weighs 25% less; 50 ammo weighs 50% less (in total); 75 gold weighs nothing; 100 the x1.3 above.
@@ -26,7 +26,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     public static class DoomerfallHauling
     {
         public const DFCareer.Skills Skill = DFCareer.Skills.Hauling;
-        public const double BaselineMore = 1.3;     // every character carries 30% more
+        public const double KgPerStrength = 2.0;    // flat carry per point of Strength
         public const double WillpowerSpan = 0.2;    // -20% at Willpower 0 to +20% at 100 (increased)
         public const double PerkMore = 1.3;         // Hauling 100: another 30% more
         public const int AmmoPerk1 = 25, AmmoPerk2 = 50, GoldPerk = 75, CarryPerk = 100;
@@ -39,8 +39,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             double increased = 1 + WillpowerIncreased(willpower) + otherIncreased;
             int skill = Math.Max(0, Math.Min(100, hauling));
-            double more = BaselineMore * (1 + skill / 100.0) * (skill >= CarryPerk ? PerkMore : 1);
-            return (int)Math.Floor(FormulaHelper.MaxEncumbrance(strength) * Math.Max(0, increased) * more + 1e-6);
+            double more = (1 + skill / 100.0) * (skill >= CarryPerk ? PerkMore : 1);
+            return (int)Math.Floor(Math.Floor(strength * KgPerStrength) * Math.Max(0, increased) * more + 1e-6);
         }
 
         /// <summary>The player's maximum carry weight. otherIncreased: the entity's effect weight allowance.</summary>

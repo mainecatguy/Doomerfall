@@ -126,7 +126,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // The formula, written separately from DoomerfallHauling.
         static int Expected(int str, int wil, int hau)
         {
-            double v = Math.Floor(str * 1.5) * (1 + (wil - 50) / 250.0) * 1.3 * (1 + hau / 100.0) * (hau >= 100 ? 1.3 : 1);
+            double v = str * 2.0 * (1 + (wil - 50) / 250.0) * (1 + hau / 100.0) * (hau >= 100 ? 1.3 : 1);
             return (int)Math.Floor(v + 1e-6);
         }
 
@@ -139,7 +139,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         void Formula(PlayerEntity player)
         {
-            int[,] cases = { { 60, 50, 100, 304 }, { 60, 50, 0, 117 }, { 60, 0, 0, -1 }, { 60, 100, 50, -1 }, { 100, 50, 99, -1 },
+            int[,] cases = { { 60, 50, 100, 312 }, { 60, 50, 0, 120 }, { 60, 0, 0, -1 }, { 60, 100, 50, -1 }, { 100, 50, 99, -1 },
                 { 100, 50, 100, -1 }, { 40, 25, 30, -1 } };
             for (int i = 0; i < cases.GetLength(0); i++)
             {

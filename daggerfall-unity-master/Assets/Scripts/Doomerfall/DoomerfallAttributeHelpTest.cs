@@ -117,8 +117,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     if (t.formatting == TextFile.Formatting.Text)
                         report.AppendLine("  " + t.text);
                 string file = string.Format("stat_{0}_{1}.png", i, stat);
-                ScreenCapture.CaptureScreenshot(Path.Combine(dir, file));
                 yield return new WaitForEndOfFrame();
+                Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
+                File.WriteAllBytes(Path.Combine(dir, file), shot.EncodeToPNG());
+                Destroy(shot);
                 yield return null;
                 if (box != null)
                     box.CloseWindow();
