@@ -96,6 +96,7 @@ class FSTest : StaticEventHandler
 			Next();
 			if (Mode == "water") phase = 10;
 			if (Mode == "dungeon") phase = 20;
+			if (Mode == "building") phase = 4;	// straight to the door (an open home's greeting box holds Doom, so other doors are tried)
 			return;
 		case 1:	// the full cycle at the start
 			if (Cycle(p, mo, "start", true)) Next();

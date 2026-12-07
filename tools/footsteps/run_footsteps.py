@@ -15,7 +15,9 @@ GAME = r"D:\dev\DoomDaggerfall\GameResources"
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 STEP = 187.5
 FATAL = ("FATAL", "VM execution aborted", "Script error", "Execution could not continue")
-SESSIONS = {"town": ("DDT07154", 7154, "0"), "dungeon": ("DDT07154", 7154, "1"), "water": ("DDT09183", None, None)}
+SESSIONS = {"town": ("DDT07154", 7154, "0"), "dungeon": ("DDT07154", 7154, "1"), "water": ("DDT09183", None, None),
+            "building": ("DDT07154", 7154, "0")}
+DOOR_INDEX = 0  # --door: which building door, lowest first (an open home's greeting message box holds Doom until closed)
 
 
 def ddt_doors(path):
@@ -47,7 +49,9 @@ def launch(play, out, mode, timeout):
         doors = [d for d in ddt_doors(town) if d[0] == door_type]
         if not doors:
             sys.exit(f"{town}: no door of type {door_type}")
-        d = min(doors, key=lambda d: float(d[5]))  # the lowest: ruins also have door planes on upper floors
+        doors.sort(key=lambda d: float(d[5]))  # the lowest first: ruins also have door planes on upper floors
+        keys = list(dict.fromkeys(d[1] for d in doors))  # one door per building
+        d = next(x for x in doors if x[1] == keys[min(DOOR_INDEX, len(keys) - 1)]) if door_type == "0" else doors[0]
         door = ", ".join(d[3:8])
         print(f"{mode}: door {' '.join(d)}")
     text = open(os.path.join(HERE, "footsteps_probe.zs")).read().replace("@MODE@", mode).replace("@DOOR@", door) \
@@ -61,7 +65,8 @@ def launch(play, out, mode, timeout):
     uz = ["-config", os.path.join(run, "uz.ini"), "-savedir", os.path.join(run, "saves"), "-dfbridgelog", os.path.join(run, "uz.log"),
           "-ddtowncache", os.path.join(data, "cache"), "-ddconverter", os.path.join(data, "converter", "DungeonConverter.exe"),
           "-ddarena2", os.path.join(GAME, "DAGGER", "ARENA2"), "-noautoload", "-skill", "3", "+map", mapname, "+vid_fullscreen", "0", "+wipetype", "0",
-          "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+logfile", "console.log", "+dd_footstep_log", "1"]
+          "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+logfile", "console.log", "+dd_footstep_log", "1",
+          "-ddqa", run]  # the QA channel, only for dd_qa_closeui: an open home's greeting box holds Doom until closed
     df = ["-dfbridgelog", os.path.join(run, "df.log"), "-dfsynctest", os.path.join(GAME, "DAGGER"), "-screen-fullscreen", "0",
           "-screen-width", "640", "-screen-height", "360"]
     cmd = [sys.executable, QUIET, "--timeout", str(timeout), "--", os.path.join(play, "doomerfall-launcher.exe"), "--minimized", "--nodraw",
@@ -75,8 +80,14 @@ def launch(play, out, mode, timeout):
         cmd += ["--dfu-arg", x]
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     console = os.path.join(run, "log-console-log.txt")
-    reason, end = "timeout", time.time() + timeout + 3
+    reason, end, closes = "timeout", time.time() + timeout + 3, 0
     while time.time() < end:
+        log = open(console, errors="replace").read() if os.path.exists(console) else ""
+        if "DDTRANSITION enter-building" in log and "FSTEST inside" not in log and closes < 20:
+            closes += 1  # close Daggerfall's greeting box (a click or key in play), every 2 s until inside
+            with open(os.path.join(run, "inbox.txt"), "a") as f:
+                f.write(f"c{closes} con dd_qa_closeui\n")
+            time.sleep(1.5)
         if proc.poll() is not None:
             reason = "exited"
             break
@@ -162,7 +173,10 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--only", nargs="*", default=list(SESSIONS))
     ap.add_argument("--timeout", type=int, default=240)
+    ap.add_argument("--door", type=int, default=0)
     a = ap.parse_args()
+    global DOOR_INDEX
+    DOOR_INDEX = a.door
     play, out = os.path.abspath(a.play), os.path.abspath(a.out)
     allfails = []
     for mode in a.only:
