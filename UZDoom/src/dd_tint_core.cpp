@@ -167,38 +167,23 @@ struct Img
 		});
 		return o;
 	}
-	VB any3(const VB &M) const	// any true in 3x3, incl. self (nansum(nb(M, 1)) > 0)
-	{
-		VB o(N, 0);
-		for (int y = 0; y < H; y++)
-			for (int x = 0; x < W; x++)
-			{
-				bool a = false;
-				for (int dy = -1; dy <= 1 && !a; dy++)
-					for (int dx = -1; dx <= 1; dx++)
-					{
-						int yy = y + dy, xx = x + dx;
-						if (yy >= 0 && yy < H && xx >= 0 && xx < W && M[yy * W + xx]) { a = true; break; }
-					}
-				o[y * W + x] = a;
-			}
-		return o;
-	}
+	// 3x3 sums of a 0/1 mask (incl. self, clipped at the edges), as a row pass then a column pass (integers: exact).
 	vector<int> count3(const VB &M) const	// true pixels in 3x3, incl. self
 	{
-		vector<int> o(N, 0);
+		vector<int> r(N), o(N);
 		for (int y = 0; y < H; y++)
-			for (int x = 0; x < W; x++)
-			{
-				int c = 0;
-				for (int dy = -1; dy <= 1; dy++)
-					for (int dx = -1; dx <= 1; dx++)
-					{
-						int yy = y + dy, xx = x + dx;
-						if (yy >= 0 && yy < H && xx >= 0 && xx < W) c += M[yy * W + xx] != 0;
-					}
-				o[y * W + x] = c;
-			}
+		{
+			const uint8_t *m = &M[size_t(y) * W]; int *d = &r[size_t(y) * W];
+			for (int x = 0; x < W; x++) d[x] = (m[x] != 0) + (x > 0 && m[x - 1] != 0) + (x + 1 < W && m[x + 1] != 0);
+		}
+		for (int y = 0; y < H; y++)
+			for (int x = 0; x < W; x++) { const int i = y * W + x; o[i] = r[i] + (y > 0 ? r[i - W] : 0) + (y + 1 < H ? r[i + W] : 0); }
+		return o;
+	}
+	VB any3(const VB &M) const	// any true in 3x3, incl. self (nansum(nb(M, 1)) > 0)
+	{
+		const vector<int> c = count3(M);
+		VB o(N); for (int i = 0; i < N; i++) o[i] = c[i] > 0;
 		return o;
 	}
 	int label(const VB &M, vector<int> &lbl) const	// 8-connected (f14.label); 0 = none
@@ -290,30 +275,37 @@ struct Img
 
 // Per-pixel colour of an RGBA image, computed once per distinct colour.
 struct Colour { double lin[3], L, a, b, C, h, s; };
-struct Lab
+struct Lab	// a palette of the distinct colours and an index per pixel (index 0: all zero, for pixels not needed)
 {
-	vector<Colour> px;
+	vector<Colour> pal; vector<int> idx;
+	const Colour &operator[](int i) const { return pal[idx[i]]; }
 	Lab(const uint8_t *a, int N, const uint8_t *need = nullptr)
 	{
-		px.resize(N);
-		std::unordered_map<uint32_t, Colour> memo;
+		idx.assign(N, 0); pal.push_back(Colour{});
+		std::unordered_map<uint32_t, int> memo;
+		uint32_t lastKey = ~0u; int last = 0;
 		for (int i = 0; i < N; i++)
 		{
 			if (need && !need[i]) continue;
 			const uint8_t *p = a + i * 4;
 			const uint32_t key = p[0] | p[1] << 8 | p[2] << 16;
-			auto it = memo.find(key);
-			if (it == memo.end())
+			if (key != lastKey)
 			{
-				Colour c;
-				for (int k = 0; k < 3; k++) c.lin[k] = S2L[p[k]];
-				double o[3]; lin2lab(c.lin, o);
-				c.L = o[0]; c.a = o[1]; c.b = o[2]; c.C = std::hypot(o[1], o[2]); c.h = pymod(std::atan2(o[2], o[1]) * R2D, 360);
-				const double mx = std::max({p[0], p[1], p[2]}), mn = std::min({p[0], p[1], p[2]});
-				c.s = mx > 0 ? (mx - mn) / std::max(mx, 1.0) : 0;
-				it = memo.emplace(key, c).first;
+				auto it = memo.find(key);
+				if (it == memo.end())
+				{
+					Colour c;
+					for (int k = 0; k < 3; k++) c.lin[k] = S2L[p[k]];
+					double o[3]; lin2lab(c.lin, o);
+					c.L = o[0]; c.a = o[1]; c.b = o[2]; c.C = std::hypot(o[1], o[2]); c.h = pymod(std::atan2(o[2], o[1]) * R2D, 360);
+					const double mx = std::max({p[0], p[1], p[2]}), mn = std::min({p[0], p[1], p[2]});
+					c.s = mx > 0 ? (mx - mn) / std::max(mx, 1.0) : 0;
+					it = memo.emplace(key, (int)pal.size()).first;
+					pal.push_back(c);
+				}
+				lastKey = key; last = it->second;
 			}
-			px[i] = it->second;
+			idx[i] = last;
 		}
 	}
 };
@@ -341,11 +333,12 @@ static const double SD = .035; static const int SMIN = 40; static const double S
 // ================================================================ F14 decide (f14split.decide)
 struct Decision { VD m, wd, k; double g = 1, A = 0, factor = 1; };
 
-static VD MetalMean(const Img &I, const VD &L, const VB &metal, int r)	// f14split._mmean
+// f14split._mmean, computed at the `only` pixels (the ones the caller reads); elsewhere it is L.
+static VD MetalMean(const Img &I, const VD &L, const VB &metal, int r, const uint8_t *only)
 {
 	VD X(I.N, NaN);
 	for (int i = 0; i < I.N; i++) if (metal[i]) X[i] = L[i];
-	VD mu = I.nanmean(X, r);
+	VD mu = I.nanmean(X, r, only);
 	for (int i = 0; i < I.N; i++) if (std::isnan(mu[i])) mu[i] = L[i];
 	return mu;
 }
@@ -360,7 +353,7 @@ static bool Decide(const uint8_t *a, int W, int H, int mat, Decision &d)
 	for (int i = 0; i < N; i++)
 	{
 		if (!al[i]) continue;
-		const Colour &c = lab.px[i];
+		const Colour &c = lab[i];
 		L[i] = c.L; C[i] = c.C; h[i] = c.h;
 		m0[i] = 1 - ss(.18, .32, c.s); met0[i] = m0[i] > .5;
 		emc[i] = c.C > .08 && !(c.h > 40 && c.h < 110);
@@ -409,13 +402,19 @@ static bool Decide(const uint8_t *a, int W, int H, int mat, Decision &d)
 		if (wd[i] > .5) dW[i] = 0;
 		if (al[i] && m[i] > .5 && !amb[i]) dM[i] = 0;
 	}
+	// steps from wood / clear metal, for ambiguous pixels only (a 3x3 test per ambiguous pixel; this step's new values
+	// are `it`, never the `it - 1` being tested, so updating in place gives the same result as the whole-image any3)
+	vector<int> ambi; for (int i = 0; i < N; i++) if (amb[i]) ambi.push_back(i);
 	for (int it = 1; it <= 3; it++)
 		for (vector<int> *dd : {&dW, &dM})
-		{
-			for (int i = 0; i < N; i++) tmp[i] = (*dd)[i] == it - 1;
-			const VB fr = I.any3(tmp);
-			for (int i = 0; i < N; i++) if (amb[i] && fr[i] && (*dd)[i] == 99) (*dd)[i] = it;
-		}
+			for (int i : ambi)
+			{
+				if ((*dd)[i] != 99) continue;
+				const int y = i / W, x = i % W; bool fr = false;
+				for (int yy = std::max(y - 1, 0); yy <= std::min(y + 1, H - 1) && !fr; yy++)
+					for (int xx = std::max(x - 1, 0); xx <= std::min(x + 1, W - 1); xx++) if ((*dd)[yy * W + xx] == it - 1) { fr = true; break; }
+				if (fr) (*dd)[i] = it;
+			}
 	for (int i = 0; i < N; i++) if (amb[i] && dW[i] < dM[i] && dW[i] <= 3) { wd[i] = 1; m[i] = 0; }
 	// wood feather
 	VB core(N), ok(N);
@@ -425,7 +424,7 @@ static bool Decide(const uint8_t *a, int W, int H, int mat, Decision &d)
 	const VB a2 = I.any3(cd);
 	VD wv(N, NaN);
 	for (int i = 0; i < N; i++) if (ok[i]) wv[i] = core[i] ? 1.0 : d1[i] ? WF1 : (a2[i] && !core[i] && !d1[i]) ? WF2 : 0.0;
-	const VD wf = I.nanmean(wv, 1);
+	const VD wf = I.nanmean(wv, 1, ok.data());	// read at ok pixels only
 	d.wd.assign(N, 0);
 	for (int i = 0; i < N; i++)
 	{
@@ -441,7 +440,7 @@ static bool Decide(const uint8_t *a, int W, int H, int mat, Decision &d)
 	const double g = std::clamp(.70 / Pct(Ls, 90), .85, 1.25);
 	double D = 0; for (double v : Lm) D += v < .25; D /= Lm.size();
 	const double A = ss(.52, .60, D);
-	const VD mm1 = MetalMean(I, L, metal, 1);
+	const VD mm1 = MetalMean(I, L, metal, 1, al.data());	// t is read at opaque pixels only
 	VD t(N), tm;
 	for (int i = 0; i < N; i++) { t[i] = std::clamp(mm1[i] * g, 0.0, 1.0); if (mstat[i]) tm.push_back(t[i]); }
 	double tb, eta; otsu_eta(tm, tb, eta);
@@ -450,7 +449,7 @@ static bool Decide(const uint8_t *a, int W, int H, int mat, Decision &d)
 	const double tu = Pct(tm, 85);
 	const double tau = tu + (tb - tu) * ss(.45, .70, eta) * (1 - A);
 	VD kin(N, NaN); for (int i = 0; i < N; i++) if (al[i]) kin[i] = ss(tau - KW, tau + KW, t[i]);
-	VD k = I.nanmedian(kin, 1);
+	VD k = I.nanmedian(kin, 1, al.data());
 	for (int i = 0; i < N; i++) k[i] = al[i] ? (std::isnan(k[i]) ? 0 : k[i]) : 0;
 	// F14 smooth surfaces: 4-connected metal through steps < SD; mean class on mixed surfaces
 	{
@@ -478,7 +477,7 @@ static bool Decide(const uint8_t *a, int W, int H, int mat, Decision &d)
 	}
 	d.m = m; d.k = k; d.g = g; d.A = A; d.factor = 1.0;
 	// F11 brightness correction, kept as a number
-	const VD mm2 = MetalMean(I, L, metal, 2);
+	const VD mm2 = MetalMean(I, L, metal, 2, metal.data());
 	const MatT &P = MT[mat];
 	VD mo, mt;
 	for (int i = 0; i < N; i++)
@@ -503,8 +502,8 @@ static void Apply(const uint8_t *a, int W, int H, int mat, const Decision &d, ui
 	VB al(N), metal(N), need(N);
 	for (int i = 0; i < N; i++) { al[i] = a[i * 4 + 3] > 0; metal[i] = d.m[i] > .5; need[i] = al[i] || metal[i]; }
 	const Lab lab(a, N, need.data());
-	VD L(N, 0); for (int i = 0; i < N; i++) if (need[i]) L[i] = lab.px[i].L;
-	const VD mm1 = MetalMean(I, L, metal, 1), mm2 = MetalMean(I, L, metal, 2);
+	VD L(N, 0); for (int i = 0; i < N; i++) if (need[i]) L[i] = lab[i].L;
+	const VD mm1 = MetalMean(I, L, metal, 1, need.data()), mm2 = MetalMean(I, L, metal, 2, need.data());
 	const MatT &P = MT[mat]; const double A = d.A, g = d.g; const VD &k = d.k;
 	VD t(N, 0), Lmat(N, 0), edge(N, 0), cav(N, 0);
 	for (int i = 0; i < N; i++)
@@ -551,7 +550,7 @@ static void Apply(const uint8_t *a, int W, int H, int mat, const Decision &d, ui
 	for (int i = 0; i < N; i++)
 	{
 		if (!al[i]) continue;
-		const Colour &c = lab.px[i];
+		const Colour &c = lab[i];
 		const double ki = k[i], cv = cav[i];
 		const double ca = daed ? sa[i] : cca, cb = daed ? sb[i] : ccb;
 		double aa = ca * (1 - ki) + sa[i] * ki, bb = cb * (1 - ki) + sb[i] * ki;
@@ -671,7 +670,7 @@ static VD LinOf(const uint8_t *a, int N) { VD o(size_t(N) * 3); for (int i = 0; 
 static VD LightnessMap(const uint8_t *a, int N, const VB *need = nullptr)
 {
 	const Lab lab(a, N, need ? need->data() : nullptr); VD L(N, 0);
-	for (int i = 0; i < N; i++) if (!need || (*need)[i]) L[i] = lab.px[i].L;
+	for (int i = 0; i < N; i++) if (!need || (*need)[i]) L[i] = lab[i].L;
 	return L;
 }
 
@@ -719,7 +718,7 @@ bool Nano(const uint8_t *in, int W, int H, int mat, uint8_t *out)
 	for (int i = 0; i < N; i++)
 	{
 		if (!al[i]) continue;
-		const Colour &c = lab.px[i];
+		const Colour &c = lab[i];
 		const double w = ss(160, 175, c.h) * (1 - ss(235, 250, c.h)) * ss(.015, .03, c.C);
 		if (!(w > 0)) continue;
 		const double hn = (c.h + w * arc(ENERGY_HUE[mat] - c.h)) * D2R;
@@ -768,29 +767,57 @@ static void Align(const Img &I, const uint8_t *F, const uint8_t *P, const GunCol
 	// median is the same value as before (it does not depend on the visiting order). A shift is skipped without its median
 	// when it cannot win: e < best needs more than (n - 1) / 2 differences below best, so with fewer it keeps the old best.
 	int pcount = 0; for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) pcount += op[(y0 + y) * W + x0 + x];
-	VD dpc(size_t(h) * w);
-	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { const int pi = (y0 + y) * W + x0 + x; dpc[size_t(y) * w + x] = op[pi] ? dp[pi] : NaN; }
-	vector<int> fyx; VD fdv;
-	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { const int fi = (y0 + y) * W + x0 + x; if (of[fi]) { fyx.push_back(y << 16 | x); fdv.push_back(df[fi]); } }
-	vector<int> rowOf(h), colOf(w);
-	double best = 1e9; int Ry = 0, Rx = 0; VD diff; diff.reserve(fyx.size());
+	// P's detail rows are stored three times over (row y at [w, 2w)), so the column wrap of a shift |sx| <= 30 < w is a
+	// plain offset; F's opaque pixels are walked as runs per row, and rows whose wrapped P row is clear are skipped.
+	// The first pass only counts (overlap n, and differences below best); the differences are gathered for the median
+	// only when the shift can win.
+	const int w3 = 3 * w;
+	VD dpc(size_t(h) * w3), dfc(size_t(h) * w);
+	vector<uint8_t> pAny(h, 0);
+	for (int y = 0; y < h; y++)
+		for (int x = 0; x < w; x++)
+		{
+			const int pi = (y0 + y) * W + x0 + x, fi = pi;
+			const double v = op[pi] ? dp[pi] : NaN;
+			for (int c = 0; c < 3; c++) dpc[size_t(y) * w3 + c * w + x] = v;
+			pAny[y] |= op[pi];
+			dfc[size_t(y) * w + x] = df[fi];
+		}
+	struct Run { int y, a, b; };
+	vector<Run> runs;
+	for (int y = 0; y < h; y++)
+		for (int x = 0; x < w;)
+		{
+			if (!of[(y0 + y) * W + x0 + x]) { x++; continue; }
+			int b = x; while (b < w && of[(y0 + y) * W + x0 + b]) b++;
+			runs.push_back({y, x, b}); x = b;
+		}
+	size_t total = 0; for (const Run &r : runs) total += r.b - r.a;
+	vector<int> rowOf(h);
+	double best = 1e9; int Ry = 0, Rx = 0; VD diff; diff.reserve(total);
 	for (int sy = -30; sy <= 30; sy++)
 	{
-		for (int y = 0; y < h; y++) rowOf[y] = Wrap(y - sy, h) * w;
+		for (int y = 0; y < h; y++) rowOf[y] = Wrap(y - sy, h);
 		for (int sx = -30; sx <= 30; sx++)
 		{
-			for (int x = 0; x < w; x++) colOf[x] = Wrap(x - sx, w);
-			diff.clear(); size_t below = 0;
-			for (size_t j = 0; j < fyx.size(); j++)
+			size_t n = 0, below = 0;
+			for (const Run &r : runs)
 			{
-				const double p = dpc[rowOf[fyx[j] >> 16] + colOf[fyx[j] & 0xffff]];
-				if (p != p) continue;
-				const double v = std::fabs(fdv[j] - p);
-				diff.push_back(v); below += v < best;
+				const int py = rowOf[r.y];
+				if (!pAny[py]) continue;
+				const double *f = &dfc[size_t(r.y) * w], *p = &dpc[size_t(py) * w3 + w - sx];
+				for (int x = r.a; x < r.b; x++) { const double v = std::fabs(f[x] - p[x]); n += v == v; below += v < best; }
 			}
-			if (diff.size() < .3 * pcount) continue;
-			const size_t n = diff.size();
-			if (2 * below < n || (n & 1 && 2 * below == n)) continue;	// median >= best: no change
+			if (n < .3 * pcount) continue;
+			if (2 * below < n) continue;	// median >= best: no change (odd n needs 2 * below > n, even n needs 2 * below >= n)
+			diff.clear();
+			for (const Run &r : runs)
+			{
+				const int py = rowOf[r.y];
+				if (!pAny[py]) continue;
+				const double *f = &dfc[size_t(r.y) * w], *p = &dpc[size_t(py) * w3 + w - sx];
+				for (int x = r.a; x < r.b; x++) { const double v = std::fabs(f[x] - p[x]); if (v == v) diff.push_back(v); }
+			}
 			const double e = Median(diff);
 			if (e < best) { best = e; Ry = sy; Rx = sx; }
 		}
@@ -993,7 +1020,7 @@ static VB SplitLasso(const Firing &s, const VD &f, double *c)
 		const Lab lab(s.F, N, s.of.data());
 		VD ch[3], A1, B1;
 		for (int i = 0; i < N; i++)
-			if (s.flame[i] && lab.px[i].C > .08) { for (int q = 0; q < 3; q++) ch[q].push_back(f[i * 3 + q]); A1.push_back(lab.px[i].a); B1.push_back(lab.px[i].b); }
+			if (s.flame[i] && lab[i].C > .08) { for (int q = 0; q < 3; q++) ch[q].push_back(f[i * 3 + q]); A1.push_back(lab[i].a); B1.push_back(lab[i].b); }
 		if (A1.size() >= 20)
 		{
 			for (int q = 0; q < 3; q++) c[q] = Median(ch[q]);
@@ -1003,7 +1030,7 @@ static VB SplitLasso(const Firing &s, const VD &f, double *c)
 			if (coloured)
 			{
 				VB tl(N, 0);
-				for (int i = 0; i < N; i++) tl[i] = s.gun[i] && s.dec.m[i] > .5 && lab.px[i].C > SPLIT_MIN_C && std::fabs(arc(lab.px[i].h - hf)) < SPLIT_HUE;
+				for (int i = 0; i < N; i++) tl[i] = s.gun[i] && s.dec.m[i] > .5 && lab[i].C > SPLIT_MIN_C && std::fabs(arc(lab[i].h - hf)) < SPLIT_HUE;
 				VB area = I.shrink(I.grow(tl, 3), 3);
 				for (int i = 0; i < N; i++) area[i] = area[i] && s.gun[i] && s.dec.m[i] > .5;
 				vector<int> lbl; const int n = I.label(area, lbl);

@@ -68,5 +68,4 @@ int main(int argc, char **argv)
 		}
 	}
 	printf("%s %s: normal %d frames %.0f ms (Decide %.0f, Apply %.0f) | firing %d frames: Convert %.0f ms; stages: Align %.0f, Decide(pre) %.0f, Prepare (incl. both) %.0f, split/glow+finish %.0f\n",
-		argv[2], Names[mat], nN, tNormal, tNDecide, tNApply, nF, tConvert, tAlign, tDecide, tPrepare, tRest);
-}
+		argv[2], Names[mat], nN, tNormal, tNDecide, tNApply, nF, tConvert, tAlign, tDecide, tPrepare, tRest);}
