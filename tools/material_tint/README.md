@@ -12,6 +12,8 @@ Phase 1 work for the runtime weapon material tint. See `work/notes/20261206-mate
   The engine check is `uzdoom.exe ... -ddtinttest REFDIR` (exact, writes `<Material>/LUMP.new.rgba`).
 - `recolour_check.py REFDIR OUTDIR`: after `-ddtinttest`, one sheet per gun from the engine's output (original and the 8
   materials) and `flagged.txt`: tinted frames with fewer than 5% of opaque (nano guns: teal) pixels changed by more than 4.
+- `flag_causes.py REFDIR OUTDIR/flagged.txt`: after `recolour_check.py`, a table of every flagged frame with what the
+  original is made of (grey metal, flash, glow, skin, black) and a first guess at the cause. Confirm the guess on the sheets.
 - `tint_f14.cpp`: straight C++ port with a harness: `tint_f14 DIR MATERIAL [threads] [reps]` prints times and the diff.
 - `tint_fused.cpp`: fastest exact port so far (fused passes, colour memo, persistent pool harness). Build with
   `cl /std:c++20 /O2 /EHsc /arch:AVX2 tint_fused.cpp` from a VS x64 prompt.
