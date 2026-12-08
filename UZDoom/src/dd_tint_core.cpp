@@ -165,9 +165,6 @@ static void GamutPending(const vector<Pend> &v, uint8_t *out)
 			{
 				const double k = (lo[j] + hi[j]) / 2;
 				int r = ray[j].In(k);
-#ifdef DDTINT_CHECKRAY
-				{ static struct C { long long n = 0, bad = 0, un = 0; ~C() { printf("ray checks %lld, unsure %lld, WRONG %lld\n", n, un, bad); } } cc; const double t[3] = {L[j], A[j] * k, B[j] * k}; double o[3]; lab2lin(t, o); cc.n++; cc.un += r < 0; cc.bad += r >= 0 && r != (int)inGamut(o); }
-#endif
 				if (r < 0) { const double t[3] = {L[j], A[j] * k, B[j] * k}; double o[3]; lab2lin(t, o); r = inGamut(o); }
 				const double f = r; lo[j] += (k - lo[j]) * f; hi[j] += (k - hi[j]) * (1 - f);	// k, lo, hi dyadic (31 bits): exact
 			}
