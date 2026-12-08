@@ -10,6 +10,7 @@
 //  - the inverse OKLab matrices are numpy's np.linalg.inv results, copied bit for bit.
 // Stages are plain functions over whole images so each can be sped up or replaced on its own (materialtint 05/06).
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -569,6 +570,53 @@ static void Apply(const uint8_t *a, int W, int H, int mat, const Decision &d, ui
 	}
 }
 
+// ================================================================ Decide / Apply on a canvas, cropped (materialtint 05)
+// Both read nothing outside the box of the pixels they use: Decide uses only opaque pixels (its decisions are 0
+// elsewhere), Apply only opaque or metal pixels (it copies the rest). Raster order inside the box is the canvas order, so
+// the sums and medians see the same values in the same order and the results are identical.
+struct Crop
+{
+	int x0 = 0, y0 = 0, w = 0, h = 0;
+	template <class P> Crop(int W, int H, P use)
+	{
+		int x1 = -1, y1 = -1; x0 = W; y0 = H;
+		for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (use(y * W + x)) { x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y); }
+		if (x1 < 0) x0 = y0 = 0;
+		w = x1 + 1 - x0; h = y1 + 1 - y0;
+	}
+	template <class T> vector<T> Cut(const T *a, int W, int ch) const
+	{
+		vector<T> o(size_t(w) * h * ch);
+		for (int y = 0; y < h; y++) memcpy(&o[size_t(y) * w * ch], a + (size_t(y0 + y) * W + x0) * ch, sizeof(T) * w * ch);
+		return o;
+	}
+	template <class T> void Paste(const T *b, T *a, int W, int ch) const { for (int y = 0; y < h; y++) memcpy(a + (size_t(y0 + y) * W + x0) * ch, b + size_t(y) * w * ch, sizeof(T) * w * ch); }
+	template <class T> vector<T> Full(const vector<T> &b, int W, int H) const { vector<T> a(size_t(W) * H, T(0)); Paste(b.data(), a.data(), W, 1); return a; }
+};
+static bool DecideCropped(const uint8_t *a, int W, int H, int mat, Decision &d)
+{
+	const Crop b(W, H, [&](int i) { return a[i * 4 + 3] > 0; });
+	if (b.w <= 0) return Decide(a, W, H, mat, d);
+	const vector<uint8_t> c = b.Cut(a, W, 4);
+	Decision s;
+	const bool ok = Decide(c.data(), b.w, b.h, mat, s);
+	d.g = s.g; d.A = s.A; d.factor = s.factor;
+	d.m = b.Full(s.m, W, H); d.wd = b.Full(s.wd, W, H); d.k = b.Full(s.k, W, H);
+	return ok;
+}
+static void ApplyCropped(const uint8_t *a, int W, int H, int mat, const Decision &d, uint8_t *out)
+{
+	const Crop b(W, H, [&](int i) { return a[i * 4 + 3] > 0 || d.m[i] > .5; });
+	if (b.w <= 0) { Apply(a, W, H, mat, d, out); return; }
+	memcpy(out, a, size_t(W) * H * 4);
+	Decision s; s.g = d.g; s.A = d.A; s.factor = d.factor;
+	s.m = b.Cut(d.m.data(), W, 1); s.wd = b.Cut(d.wd.data(), W, 1); s.k = b.Cut(d.k.data(), W, 1);
+	const vector<uint8_t> c = b.Cut(a, W, 4);
+	vector<uint8_t> o(c.size());
+	Apply(c.data(), b.w, b.h, mat, s, o.data());
+	b.Paste(o.data(), out, W, 4);
+}
+
 // ================================================================ highlight keep (method.speck_factor, glint_lin, keep_rule)
 static const double SPECK_SMALL = 8, SPECK_BIG = 30, GLINT_C = .07, GLINT_DIM = .06;
 
@@ -583,8 +631,9 @@ static VD SpeckFactor(const Img &I, const VD &L, const VB &al)
 	for (int i = 0; i < I.N; i++) f[i] = ss(SPECK_SMALL, SPECK_BIG, double(size[lbl[i]]));
 	return f;
 }
-// orig, tint: linear RGB per pixel (3 per pixel). Returns the highlight colour, linear.
-static VD GlintLin(const VD &orig, const VD &tint, const VB &al)
+// orig, tint: linear RGB per pixel (3 per pixel). Returns the highlight colour, linear, at the pixels in use (the only
+// ones the callers read; others are left 0).
+static VD GlintLin(const VD &orig, const VD &tint, const VB &al, const VB &use)
 {
 	const int N = (int)al.size();
 	VD A1, B1;
@@ -597,13 +646,24 @@ static VD GlintLin(const VD &orig, const VD &tint, const VB &al)
 	}
 	if (A1.empty()) return orig;
 	const double h = std::atan2(Median(B1), Median(A1)), ga = GLINT_C * std::cos(h), gb = GLINT_C * std::sin(h);
-	VD out(size_t(N) * 3);
+	// The result depends only on the pixel's original colour: computed once per distinct colour (exact bit patterns).
+	struct K { uint64_t v[3]; bool operator==(const K &o) const { return v[0] == o.v[0] && v[1] == o.v[1] && v[2] == o.v[2]; } };
+	struct KH { size_t operator()(const K &k) const { return std::hash<uint64_t>()(k.v[0] * 0x9E3779B97F4A7C15ull ^ k.v[1] * 0xC2B2AE3D27D4EB4Full ^ k.v[2]); } };
+	std::unordered_map<K, std::array<double, 3>, KH> memo;
+	VD out(size_t(N) * 3, 0.0);
 	for (int i = 0; i < N; i++)
 	{
-		const double L0 = LightnessOf(&orig[i * 3]);
-		const double lab[3] = {L0 - GLINT_DIM * (1 - ss(.985, 1.0, L0)), ga, gb};
-		double rgb[3]; gamut(lab, rgb);
-		for (int q = 0; q < 3; q++) out[i * 3 + q] = std::clamp(rgb[q], 0.0, 1.0);
+		if (!use[i]) continue;
+		K key; memcpy(key.v, &orig[i * 3], 24);
+		auto it = memo.find(key);
+		if (it == memo.end())
+		{
+			const double L0 = LightnessOf(&orig[i * 3]);
+			const double lab[3] = {L0 - GLINT_DIM * (1 - ss(.985, 1.0, L0)), ga, gb};
+			double rgb[3]; gamut(lab, rgb);
+			it = memo.emplace(key, std::array<double, 3>{std::clamp(rgb[0], 0.0, 1.0), std::clamp(rgb[1], 0.0, 1.0), std::clamp(rgb[2], 0.0, 1.0)}).first;
+		}
+		for (int q = 0; q < 3; q++) out[i * 3 + q] = it->second[q];
 	}
 	return out;
 }
@@ -630,7 +690,7 @@ bool TintNormal(const uint8_t *in, int W, int H, int mat, const GunOptions &o, u
 	for (int i = 0; i < N; i++) for (int q = 0; q < 3; q++) keep[i * 3 + q] = in[i * 4 + q];
 	if (o.glint)
 	{
-		const VD g = GlintLin(LinOf(in, N), LinOf(out, N), al);
+		const VD g = GlintLin(LinOf(in, N), LinOf(out, N), al, al);
 		for (int i = 0; i < N; i++) if (al[i]) for (int q = 0; q < 3; q++) keep[i * 3 + q] = l2s(g[i * 3 + q]);
 	}
 	bool changed = false;
@@ -703,31 +763,38 @@ static void Align(const Img &I, const uint8_t *F, const uint8_t *P, const GunCol
 	if (ymax < 0) { DY.assign(N, 0); DX.assign(N, 0); return; }
 	const int y0 = std::max(ymin - 32, 0), y1 = std::min(ymax + 33, H), x0 = std::max(xmin - 32, 0), x1 = std::min(xmax + 33, W);
 	const int h = y1 - y0, w = x1 - x0;
+	// Whole-frame shift (np.roll over the crop): the median of |df - dp| over the overlap. One pass over F's opaque
+	// pixels per shift, with the crop's P detail stored contiguously (NaN where P is clear) and the wraps tabled. The
+	// median is the same value as before (it does not depend on the visiting order). A shift is skipped without its median
+	// when it cannot win: e < best needs more than (n - 1) / 2 differences below best, so with fewer it keeps the old best.
 	int pcount = 0; for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) pcount += op[(y0 + y) * W + x0 + x];
-	double best = 1e9; int Ry = 0, Rx = 0; VD diff; diff.reserve(size_t(h) * w);
+	VD dpc(size_t(h) * w);
+	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { const int pi = (y0 + y) * W + x0 + x; dpc[size_t(y) * w + x] = op[pi] ? dp[pi] : NaN; }
+	vector<int> fyx; VD fdv;
+	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { const int fi = (y0 + y) * W + x0 + x; if (of[fi]) { fyx.push_back(y << 16 | x); fdv.push_back(df[fi]); } }
+	vector<int> rowOf(h), colOf(w);
+	double best = 1e9; int Ry = 0, Rx = 0; VD diff; diff.reserve(fyx.size());
 	for (int sy = -30; sy <= 30; sy++)
+	{
+		for (int y = 0; y < h; y++) rowOf[y] = Wrap(y - sy, h) * w;
 		for (int sx = -30; sx <= 30; sx++)
 		{
-			int cnt = 0;
-			for (int y = 0; y < h; y++)
+			for (int x = 0; x < w; x++) colOf[x] = Wrap(x - sx, w);
+			diff.clear(); size_t below = 0;
+			for (size_t j = 0; j < fyx.size(); j++)
 			{
-				const int py = Wrap(y - sy, h);
-				for (int x = 0; x < w; x++) cnt += of[(y0 + y) * W + x0 + x] && op[(y0 + py) * W + x0 + Wrap(x - sx, w)];
+				const double p = dpc[rowOf[fyx[j] >> 16] + colOf[fyx[j] & 0xffff]];
+				if (p != p) continue;
+				const double v = std::fabs(fdv[j] - p);
+				diff.push_back(v); below += v < best;
 			}
-			if (cnt < .3 * pcount) continue;
-			diff.clear();
-			for (int y = 0; y < h; y++)
-			{
-				const int py = Wrap(y - sy, h);
-				for (int x = 0; x < w; x++)
-				{
-					const int fi = (y0 + y) * W + x0 + x, pi = (y0 + py) * W + x0 + Wrap(x - sx, w);
-					if (of[fi] && op[pi]) diff.push_back(std::fabs(df[fi] - dp[pi]));
-				}
-			}
+			if (diff.size() < .3 * pcount) continue;
+			const size_t n = diff.size();
+			if (2 * below < n || (n & 1 && 2 * below == n)) continue;	// median >= best: no change
 			const double e = Median(diff);
 			if (e < best) { best = e; Ry = sy; Rx = sx; }
 		}
+	}
 	const int B = 12, R = 10, NY = (H + B - 1) / B, NX = (W + B - 1) / B;
 	VD fy(size_t(NY) * NX, double(Ry)), fx(size_t(NY) * NX, double(Rx)); VB searched(size_t(NY) * NX, 0);
 	VD vals; vals.reserve(B * B);
@@ -830,22 +897,36 @@ struct Firing
 	Firing(const Img &img, const uint8_t *f) : I(img), F(f) {}
 };
 
-static bool Prepare(Firing &s, const uint8_t *P, int mat, const GunColours &gc)
+// The canvas-wide part: the alignment, the moved pre-shot frame, and F14's decisions on the pre-shot frame, moved
+// (move_decisions before its spread). False when the pre-shot frame has too little metal.
+static bool MovePre(const Img &I, const uint8_t *F, const uint8_t *P, int mat, const GunColours &gc, vector<uint8_t> &Pa, Decision &d)
+{
+	vector<int> DY, DX; Align(I, F, P, gc, DY, DX);
+	Pa = Move(I, vector<uint8_t>(P, P + size_t(I.N) * 4), 4, DY, DX);
+	if (!DecideCropped(P, I.W, I.H, mat, d)) return false;
+	d.m = Move(I, d.m, 1, DY, DX); d.wd = Move(I, d.wd, 1, DY, DX); d.k = Move(I, d.k, 1, DY, DX);
+	return true;
+}
+// The local part, on s.I (the canvas or a crop of it): classify_pixels (FLAME_ON_GUN off: both firing methods turn it
+// off) and the moved decisions spread past the pre-shot frame's outline. s.Pa set; d from MovePre (same image).
+static void Classify(Firing &s, const GunColours &gc, const Decision &d)
 {
 	const Img &I = s.I; const int N = I.N;
-	vector<int> DY, DX; Align(I, s.F, P, gc, DY, DX);
-	s.Pa = Move(I, vector<uint8_t>(P, P + size_t(N) * 4), 4, DY, DX);
 	s.of.resize(N); s.pa.resize(N);
 	for (int i = 0; i < N; i++) { s.of[i] = s.F[i * 4 + 3] > 0; s.pa[i] = s.Pa[i * 4 + 3] > 0; }
-	const VB g2 = I.grow(s.pa, 2);	// classify_pixels with FLAME_ON_GUN off (both firing methods turn it off)
+	const VB g2 = I.grow(s.pa, 2);
 	s.gun.resize(N); s.flame.resize(N);
 	for (int i = 0; i < N; i++) { s.gun[i] = s.of[i] && g2[i] && (s.pa[i] || gc.t[ColourKey(s.F + i * 4)]); s.flame[i] = s.of[i] && !s.gun[i]; }
-	Decision d;	// move_decisions: F14's decisions on the pre-shot frame, moved and spread past its outline
-	if (!Decide(P, I.W, I.H, mat, d)) return false;
 	s.dec = d;
-	s.dec.m = I.spread_out(Move(I, d.m, 1, DY, DX), s.pa, 3);
-	s.dec.wd = I.spread_out(Move(I, d.wd, 1, DY, DX), s.pa, 3);
-	s.dec.k = I.spread_out(Move(I, d.k, 1, DY, DX), s.pa, 3);
+	s.dec.m = I.spread_out(d.m, s.pa, 3);
+	s.dec.wd = I.spread_out(d.wd, s.pa, 3);
+	s.dec.k = I.spread_out(d.k, s.pa, 3);
+}
+static bool Prepare(Firing &s, const uint8_t *P, int mat, const GunColours &gc)	// the whole canvas (port_check --stages)
+{
+	Decision d;
+	if (!MovePre(s.I, s.F, P, mat, gc, s.Pa, d)) return false;
+	Classify(s, gc, d);
 	return true;
 }
 static vector<uint8_t> TintGun(const Firing &s, const uint8_t *U, int mat)
@@ -853,14 +934,15 @@ static vector<uint8_t> TintGun(const Firing &s, const uint8_t *U, int mat)
 	const int N = s.I.N;
 	vector<uint8_t> G(U, U + size_t(N) * 4), T(size_t(N) * 4);
 	for (int i = 0; i < N; i++) if (!s.gun[i]) G[i * 4 + 3] = 0;
-	Apply(G.data(), s.I.W, s.I.H, mat, s.dec, T.data());
+	ApplyCropped(G.data(), s.I.W, s.I.H, mat, s.dec, T.data());
 	return T;
 }
-// keep_rule: k *= speck factor (judged on Lsize over al), keep = original or tinted glint. Writes keep (linear).
-static void KeepRule(const Img &I, VD &k, const VD &Lsize, const VB &al, const VD &orig, const VD &tint, const GunOptions &o, VD &keep)
+// keep_rule: k *= speck factor (judged on Lsize over al), keep = original or tinted glint. Writes keep (linear), valid
+// at the pixels in use.
+static void KeepRule(const Img &I, VD &k, const VD &Lsize, const VB &al, const VD &orig, const VD &tint, const GunOptions &o, const VB &use, VD &keep)
 {
 	if (o.glint) { const VD f = SpeckFactor(I, Lsize, al); for (int i = 0; i < I.N; i++) k[i] *= f[i]; }
-	keep = o.glint ? GlintLin(orig, tint, al) : orig;
+	keep = o.glint ? GlintLin(orig, tint, al, use) : orig;
 }
 static VD Luma(const VD &lin, int N) { VD y(N); for (int i = 0; i < N; i++) y[i] = dot3(&lin[i * 3], LUMA); return y; }
 
@@ -872,7 +954,7 @@ static void Finish(const Firing &s, const vector<uint8_t> &T, const VB &where, c
 	const VD LP = LightnessMap(s.Pa.data(), N, &s.pa), LF = LightnessMap(s.F, N, &s.gun);
 	const VD Lpre = I.spread_out(LP, s.pa, 3);
 	VD k(N); for (int i = 0; i < N; i++) k[i] = ss(.85, .97, std::min(Lpre[i], LF[i]));
-	VD keep; KeepRule(I, k, Lpre, s.pa, f, t, o, keep);
+	VD keep; KeepRule(I, k, Lpre, s.pa, f, t, o, where, keep);
 	const VD Yf = Luma(f, N); VD Yp0 = Luma(pl, N); for (int i = 0; i < N; i++) if (!s.pa[i]) Yp0[i] = 0;
 	const VD Yp = I.spread_out(Yp0, s.pa, 3);
 	VD wash(N); for (int i = 0; i < N; i++) { double v = std::clamp((Yf[i] - Yp[i]) / std::max(1 - Yp[i], 1e-3), 0.0, 1.0); wash[i] = v * v; }
@@ -1013,7 +1095,7 @@ static void FiringGlow(Firing &s, int mat, const GunOptions &o, uint8_t *out)
 	VB all(N, 1);
 	const VD LU = LightnessMap(U.data(), N), LP = LightnessMap(s.Pa.data(), N);
 	VD k(N); for (int i = 0; i < N; i++) k[i] = ss(.85, .97, LU[i]);
-	VD keep; KeepRule(I, k, LP, s.pa, ul, tl, o, keep);
+	VD keep; KeepRule(I, k, LP, s.pa, ul, tl, o, s.gun, keep);
 	for (int i = 0; i < N; i++)
 	{
 		if (!s.gun[i]) continue;
@@ -1032,12 +1114,28 @@ static void FiringGlow(Firing &s, int mat, const GunOptions &o, uint8_t *out)
 
 bool TintFiring(const uint8_t *F, const uint8_t *P, int mat, const GunColours &gc, const GunOptions &o, uint8_t *out)
 {
-	const Img I(CanvasW, CanvasH);
-	memcpy(out, F, size_t(I.N) * 4);
-	Firing s(I, F);
-	if (!Prepare(s, P, mat, gc)) return false;
-	if (o.glow) FiringGlow(s, mat, o, out);
-	else FiringSplit(s, mat, o, out);
+	const Img C(CanvasW, CanvasH);
+	memcpy(out, F, size_t(C.N) * 4);
+	vector<uint8_t> Pa; Decision d;
+	if (!MovePre(C, F, P, mat, gc, Pa, d)) return false;
+	// Everything after the move is local (windows of radius 4 at most, grow/shrink up to 4, spread 3) or ignores pixel
+	// order (medians, region sizes), and box_sum's running sums only add zeros outside the gun. So it runs on the box of
+	// the firing and moved pre-shot frames plus a margin, with identical results.
+	const int M = 16;
+	Crop b(C.W, C.H, [&](int i) { return F[i * 4 + 3] > 0 || Pa[i * 4 + 3] > 0; });
+	if (b.w <= 0) b = Crop(C.W, C.H, [](int) { return true; });
+	const int x1 = std::min(C.W, b.x0 + b.w + M), y1 = std::min(C.H, b.y0 + b.h + M);
+	b.x0 = std::max(0, b.x0 - M); b.y0 = std::max(0, b.y0 - M); b.w = x1 - b.x0; b.h = y1 - b.y0;
+	const Img I(b.w, b.h);
+	const vector<uint8_t> Fc = b.Cut(F, C.W, 4);
+	Firing s(I, Fc.data());
+	s.Pa = b.Cut(Pa.data(), C.W, 4);
+	Decision dc = d; dc.m = b.Cut(d.m.data(), C.W, 1); dc.wd = b.Cut(d.wd.data(), C.W, 1); dc.k = b.Cut(d.k.data(), C.W, 1);
+	Classify(s, gc, dc);
+	vector<uint8_t> oc(Fc);
+	if (o.glow) FiringGlow(s, mat, o, oc.data());
+	else FiringSplit(s, mat, o, oc.data());
+	b.Paste(oc.data(), out, C.W, 4);
 	return true;
 }
 
