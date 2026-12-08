@@ -1,37 +1,43 @@
-// [Doomerfall] Material tint F14 (gamedesign: weapon materials), ported from tools/material_tint/tint_fused.cpp.
-// Bit-exact with tools/material_tint/material_tint_F14.py. Pure pixel maths with no engine types, so it runs on the tint
-// worker thread. Changes from the prototype: stage timing removed, and every buffer lives in the caller's Scratch, so
-// once the buffers have grown no frame allocates.
+// [Doomerfall] Material tint (gamedesign: weapon materials): exact C++ port of the final Python method in
+// tools/material_tint/final (material_tint_F14.py, f14split.py, method.py, nano.py, run.py's per-gun choices).
+// Pure pixel maths with no engine types (runs on the tint worker thread).
+//
+// Exactness notes (each matches what numpy does on this machine, checked 2026-12-08):
+//  - small matrix products are numpy matmul's FMA chain: fma(m2, v2, fma(m1, v1, m0 * v0));
+//  - x ** 3 is pow(x, 3), not x * x * x; np.degrees / np.radians multiply by 180/pi and pi/180;
+//  - sums and means of 1-D arrays use numpy's pairwise summation (PairSum); sums along a stacked axis are sequential;
+//  - percentiles use numpy's linear method (index (n - 1) q, lerp from the nearer end); medians average the middle two;
+//  - the inverse OKLab matrices are numpy's np.linalg.inv results, copied bit for bit.
+// Stages are plain functions over whole images so each can be sped up or replaced on its own (materialtint 05/06).
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <string>
+#include <unordered_map>
 #include <vector>
 #include "dd_tint_core.h"
 namespace ddtint {
 using std::vector;
-const double NaN = std::nan("");
+typedef vector<double> VD;
+typedef vector<uint8_t> VB;
+static const double NaN = std::nan("");
+static const double PI = 3.141592653589793238462643383279502884;
+static const double R2D = 180.0 / PI, D2R = PI / 180.0;
 
-// ---- OKLab
+// ================================================================ colour space (OKLab)
 static const double M1[3][3] = {{0.4122214708, 0.5363325363, 0.0514459929}, {0.2119034982, 0.6806995451, 0.1073969566}, {0.0883024619, 0.2817188376, 0.6299787005}};
 static const double M2[3][3] = {{0.2104542553, 0.7936177850, -0.0040720468}, {1.9779984951, -2.4285922050, 0.4505937099}, {0.0259040371, 0.7827717662, -0.8086757660}};
-static double iM1[3][3], iM2[3][3];
-static void inv3(const double m[3][3], double o[3][3])
-{
-	double d = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
-	for (int i = 0; i < 3; i++)
-		for (int j = 0; j < 3; j++)
-		{
-			int a = (j + 1) % 3, b = (j + 2) % 3, c = (i + 1) % 3, e = (i + 2) % 3;
-			o[i][j] = (m[a][c] * m[b][e] - m[a][e] * m[b][c]) / d;
-		}
-}
+static const double iM1[3][3] = {{4.076741661347994, -3.3077115904081933, 0.2309699287294279}, {-1.2684380040921763, 2.6097574006633715, -0.3413193963102196}, {-0.004196086541837079, -0.7034186144594495, 1.7076147009309446}};
+static const double iM2[3][3] = {{0.9999999984505197, 0.3963377921737678, 0.21580375806075877}, {1.0000000088817607, -0.10556134232365633, -0.0638541747717059}, {1.0000000546724108, -0.08948418209496574, -1.2914855378640917}};
+static double S2L[256];
 static double s2l_(double c) { c /= 255.0; return c <= 0.04045 ? c / 12.92 : std::pow((c + 0.055) / 1.055, 2.4); }
-static double S2L[256]; static uint8_t ToByte(double c); static double s2l(double c) { return S2L[(int)c]; }
 static double l2s(double c) { c = std::clamp(c, 0.0, 1.0); return (c <= 0.0031308 ? 12.92 * c : 1.055 * std::pow(c, 1 / 2.4) - 0.055) * 255; }
-static void mul(const double m[3][3], const double *x, double *y) { for (int i = 0; i < 3; i++) y[i] = m[i][0] * x[0] + m[i][1] * x[1] + m[i][2] * x[2]; }
+static uint8_t to8(double lin) { return (uint8_t)std::floor(l2s(lin) + .5); }	// method.to_srgb8
+static void mul(const double m[3][3], const double *x, double *y) { for (int i = 0; i < 3; i++) y[i] = std::fma(m[i][2], x[2], std::fma(m[i][1], x[1], m[i][0] * x[0])); }
 static void lin2lab(const double *x, double *o) { double t[3]; mul(M1, x, t); for (double &v : t) v = std::cbrt(v); mul(M2, t, o); }
-static void lab2lin(const double *x, double *o) { double t[3]; mul(iM2, x, t); for (double &v : t) v = v * v * v; mul(iM1, t, o); }
+static void lab2lin(const double *x, double *o) { double t[3]; mul(iM2, x, t); for (double &v : t) v = std::pow(v, 3.0); mul(iM1, t, o); }
 static bool inGamut(const double *r) { for (int i = 0; i < 3; i++) if (r[i] < -1e-6 || r[i] > 1 + 1e-6) return false; return true; }
 static void gamut(const double *lab, double *rgb)
 {
@@ -47,105 +53,147 @@ static void gamut(const double *lab, double *rgb)
 	double t[3] = {lab[0], lab[1] * lo, lab[2] * lo};
 	lab2lin(t, rgb);
 }
+static double dot3(const double *a, const double *b) { return std::fma(a[2], b[2], std::fma(a[1], b[1], a[0] * b[0])); }
+static const double LUMA[3] = {.2126, .7152, .0722};
 
-// ---- helpers
+// ================================================================ numpy-exact helpers
+static double PairSum(const double *a, size_t n)
+{
+	if (n < 8) { double r = 0.; for (size_t i = 0; i < n; i++) r += a[i]; return r; }
+	if (n <= 128)
+	{
+		double r[8]; for (int j = 0; j < 8; j++) r[j] = a[j];
+		size_t i = 8;
+		for (; i < n - (n % 8); i += 8) for (int j = 0; j < 8; j++) r[j] += a[i + j];
+		double res = ((r[0] + r[1]) + (r[2] + r[3])) + ((r[4] + r[5]) + (r[6] + r[7]));
+		for (; i < n; i++) res += a[i];
+		return res;
+	}
+	size_t n2 = n / 2; n2 -= n2 % 8;
+	return PairSum(a, n2) + PairSum(a + n2, n - n2);
+}
+static double Mean(const VD &v) { return PairSum(v.data(), v.size()) / v.size(); }
+static double Var(const VD &v)
+{
+	const double m = Mean(v); VD d(v.size());
+	for (size_t i = 0; i < v.size(); i++) { double x = v[i] - m; d[i] = x * x; }
+	return PairSum(d.data(), d.size()) / v.size();
+}
+static double MedianSorted(const VD &v) { size_t n = v.size(); return n & 1 ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2; }
+static double Median(VD v)
+{
+	const size_t n = v.size(), h = n / 2;
+	std::nth_element(v.begin(), v.begin() + h, v.end());
+	if (n & 1) return v[h];
+	const double hi = v[h], lo = *std::max_element(v.begin(), v.begin() + h);
+	return (lo + hi) / 2;
+}
+static double Pct(const VD &s, double p)	// s sorted
+{
+	const size_t n = s.size(); const double q = p / 100, vi = (n - 1) * q;
+	if (vi >= double(n - 1)) return s[n - 1];
+	const double fl = std::floor(vi); const size_t lo = (size_t)fl; const double g = vi - fl, a = s[lo], b = s[lo + 1], d = b - a;
+	return g >= .5 ? b - d * (1 - g) : a + d * g;
+}
 static double ss(double a, double b, double x) { double t = std::clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3 - 2 * t); }
-static double pymod(double a, double m) { double r = std::fmod(a, m); return r < 0 ? r + m : r; }
+static double pymod(double a, double m) { double r = std::fmod(a, m); if (r != 0 && ((m < 0) != (r < 0))) r += m; return r; }
 static double arc(double d) { return pymod(d + 180, 360) - 180; }
-static const double DEG = 3.14159265358979323846 / 180;
+static void otsu_eta(const VD &x, double &thr, double &eta)
+{
+	const int B = 256;
+	double h[B] = {0};
+	for (double v : x) if (v >= 0 && v <= 1) h[std::min(B - 1, (int)(v * B))]++;
+	double w[B], mu[B], acc = 0, accm = 0;
+	for (int i = 0; i < B; i++) { acc += h[i]; accm += h[i] * ((i + 0.5) / B); w[i] = acc; mu[i] = accm; }
+	double W = w[B - 1], best = -2; int bi = 0;
+	for (int i = 0; i < B - 1; i++)
+	{
+		double w0 = w[i], w1 = W - w0, v = -1;
+		if (w0 > 0 && w1 > 0)
+		{
+			double m0 = mu[i] / std::max(w0, 1.0), m1 = (mu[B - 1] - mu[i]) / std::max(w1, 1.0);
+			v = w0 * w1 * ((m0 - m1) * (m0 - m1)) / (W * W);
+		}
+		if (v > best) { best = v; bi = i; }
+	}
+	const double tot = Var(x);
+	thr = (bi + 1) / double(B);
+	eta = tot > 0 ? best / tot : 0;
+}
 
+// ================================================================ image helpers
 struct Img
 {
 	int W, H, N;
-	explicit Img(int w, int h) : W(w), H(h), N(w * h) {}
-	// window ops over (2r+1)^2, NaN outside the image or where the value is NaN. Same visiting order as numpy's
-	// stacked nb() (dy outer, dx inner), so sums round identically. only: compute just these pixels (others NaN).
-	template <class F> void window(const vector<double> &X, int r, const uint8_t *only, F f) const
+	Img(int w, int h) : W(w), H(h), N(w * h) {}
+	// (2r+1)^2 window over the values that are not NaN, visited dy outer, dx inner (numpy's stacked nb order)
+	template <class F> void window(const VD &X, int r, const uint8_t *only, F f) const
 	{
-		double buf[25];
-		const int S = 2 * r + 1;
+		double buf[49];
 		for (int y = 0; y < H; y++)
-		{
-			const bool rowIn = y >= r && y < H - r;
 			for (int x = 0; x < W; x++)
 			{
 				const int i = y * W + x;
 				if (only && !only[i]) continue;
 				int n = 0;
-				if (rowIn && x >= r && x < W - r)
+				for (int dy = -r; dy <= r; dy++)
 				{
-					const double *p = &X[(y - r) * W + x - r];
-					for (int dy = 0; dy < S; dy++, p += W)
-						for (int dx = 0; dx < S; dx++) { double v = p[dx]; if (v == v) buf[n++] = v; }
-				}
-				else
-					for (int dy = -r; dy <= r; dy++)
+					const int yy = y + dy;
+					if (yy < 0 || yy >= H) continue;
+					for (int dx = -r; dx <= r; dx++)
 					{
-						int yy = y + dy;
-						if (yy < 0 || yy >= H) continue;
-						for (int dx = -r; dx <= r; dx++)
-						{
-							int xx = x + dx;
-							if (xx < 0 || xx >= W) continue;
-							double v = X[yy * W + xx];
-							if (v == v) buf[n++] = v;
-						}
+						const int xx = x + dx;
+						if (xx < 0 || xx >= W) continue;
+						const double v = X[yy * W + xx];
+						if (v == v) buf[n++] = v;
 					}
+				}
 				f(i, buf, n);
 			}
-		}
 	}
-	void nanmean(const vector<double> &X, int r, const uint8_t *only, vector<double> &o) const
+	VD nanmean(const VD &X, int r, const uint8_t *only = nullptr) const
 	{
-		o.resize(N); std::fill(o.begin(), o.begin() + N, NaN);
-		window(X, r, only, [&](int i, double *b, int n) { double s = 0; for (int j = 0; j < n; j++) s += b[j]; o[i] = n ? s / n : NaN; });
+		VD o(N, NaN);
+		window(X, r, only, [&](int i, double *b, int n) { double s = 0; for (int j = 0; j < n; j++) s += b[j]; if (n) o[i] = s / n; });
+		return o;
 	}
-	void nanmedian(const vector<double> &X, int r, const uint8_t *only, vector<double> &o) const
+	VD nanmedian(const VD &X, int r, const uint8_t *only = nullptr) const
 	{
-		o.resize(N); std::fill(o.begin(), o.begin() + N, NaN);
+		VD o(N, NaN);
 		window(X, r, only, [&](int i, double *b, int n) {
 			if (!n) return;
-			for (int a = 1; a < n; a++) { double v = b[a]; int c = a; while (c > 0 && b[c - 1] > v) { b[c] = b[c - 1]; c--; } b[c] = v; }
+			std::sort(b, b + n);
 			o[i] = n & 1 ? b[n / 2] : (b[n / 2 - 1] + b[n / 2]) / 2;
 		});
+		return o;
 	}
-	// any true in 3x3 (incl. self): separable OR, exact
-	void any3(const vector<uint8_t> &M, vector<uint8_t> &o) const
+	// 3x3 sums of a 0/1 mask (incl. self, clipped at the edges), as a row pass then a column pass (integers: exact).
+	vector<int> count3(const VB &M) const	// true pixels in 3x3, incl. self
 	{
-		static thread_local vector<uint8_t> h;
-		h.resize(N); o.resize(N);
+		vector<int> r(N), o(N);
 		for (int y = 0; y < H; y++)
 		{
-			const uint8_t *m = &M[y * W]; uint8_t *d = &h[y * W];
-			for (int x = 0; x < W; x++) d[x] = m[x] | (x > 0 ? m[x - 1] : 0) | (x + 1 < W ? m[x + 1] : 0);
+			const uint8_t *m = &M[size_t(y) * W]; int *d = &r[size_t(y) * W];
+			for (int x = 0; x < W; x++) d[x] = (m[x] != 0) + (x > 0 && m[x - 1] != 0) + (x + 1 < W && m[x + 1] != 0);
 		}
 		for (int y = 0; y < H; y++)
-		{
-			const uint8_t *c = &h[y * W], *u = y > 0 ? c - W : nullptr, *dn = y + 1 < H ? c + W : nullptr; uint8_t *d = &o[y * W];
-			for (int x = 0; x < W; x++) d[x] = (c[x] | (u ? u[x] : 0) | (dn ? dn[x] : 0)) != 0;
-		}
+			for (int x = 0; x < W; x++) { const int i = y * W + x; o[i] = r[i] + (y > 0 ? r[i - W] : 0) + (y + 1 < H ? r[i + W] : 0); }
+		return o;
 	}
-	vector<uint8_t> any3(const vector<uint8_t> &M) const { vector<uint8_t> o; any3(M, o); return o; }
-	// count of true neighbours in 3x3, excluding self: separable integer sums, exact
-	void count3x(const vector<uint8_t> &M, vector<int> &h, vector<int> &o) const
+	VB any3(const VB &M) const	// any true in 3x3, incl. self (nansum(nb(M, 1)) > 0)
 	{
-		h.resize(N); o.resize(N);
-		for (int y = 0; y < H; y++)
-			for (int x = 0; x < W; x++) { int i = y * W + x; h[i] = M[i] + (x > 0 ? M[i - 1] : 0) + (x + 1 < W ? M[i + 1] : 0); }
-		for (int y = 0; y < H; y++)
-			for (int x = 0; x < W; x++) { int i = y * W + x; o[i] = h[i] + (y > 0 ? h[i - W] : 0) + (y + 1 < H ? h[i + W] : 0) - M[i]; }
+		const vector<int> c = count3(M);
+		VB o(N); for (int i = 0; i < N; i++) o[i] = c[i] > 0;
+		return o;
 	}
-	// 8-connected labelling; returns count, lbl 0 = none
-	int label(const vector<uint8_t> &M, vector<int> &lbl, vector<int> &st) const
+	int label(const VB &M, vector<int> &lbl) const	// 8-connected (f14.label); 0 = none
 	{
 		lbl.assign(N, 0);
-		int n = 0;
-		st.clear();
+		int n = 0; vector<int> st;
 		for (int i = 0; i < N; i++)
 		{
 			if (!M[i] || lbl[i]) continue;
-			lbl[i] = ++n;
-			st.push_back(i);
+			lbl[i] = ++n; st.push_back(i);
 			while (!st.empty())
 			{
 				int c = st.back(); st.pop_back();
@@ -162,41 +210,109 @@ struct Img
 		}
 		return n;
 	}
+	VB grow(VB m, int n) const	// method.grow: 4-neighbour dilation, n times
+	{
+		for (int it = 0; it < n; it++)
+		{
+			VB o(m);
+			for (int y = 0; y < H; y++)
+				for (int x = 0; x < W; x++)
+				{
+					int i = y * W + x;
+					if (m[i]) continue;
+					o[i] = (y > 0 && m[i - W]) || (y + 1 < H && m[i + W]) || (x > 0 && m[i - 1]) || (x + 1 < W && m[i + 1]);
+				}
+			m.swap(o);
+		}
+		return m;
+	}
+	VB shrink(const VB &m, int n) const { VB inv(N); for (int i = 0; i < N; i++) inv[i] = !m[i]; VB g = grow(inv, n); for (int i = 0; i < N; i++) g[i] = !g[i]; return g; }
+	VD box_sum(const VD &x, int r) const	// method.box_sum (cumulative sums, same rounding)
+	{
+		const int PW = W + 2 * r + 1, PH = H + 2 * r + 1, k = 2 * r + 1;
+		VD c(size_t(PW) * PH, 0.0);
+		for (int y = 0; y < H; y++) for (int xx = 0; xx < W; xx++) c[size_t(y + r + 1) * PW + xx + r + 1] = x[y * W + xx];
+		for (int y = 1; y < PH; y++) for (int xx = 0; xx < PW; xx++) c[size_t(y) * PW + xx] += c[size_t(y - 1) * PW + xx];
+		for (int y = 0; y < PH; y++) for (int xx = 1; xx < PW; xx++) c[size_t(y) * PW + xx] += c[size_t(y) * PW + xx - 1];
+		VD o(N);
+		for (int y = 0; y < H; y++)
+			for (int xx = 0; xx < W; xx++)
+				o[y * W + xx] = c[size_t(y + k) * PW + xx + k] - c[size_t(y) * PW + xx + k] - c[size_t(y + k) * PW + xx] + c[size_t(y) * PW + xx];
+		return o;
+	}
+	VD box_mean(const VD &v, const VB &known, int r) const
+	{
+		VD kf(N), kv(N);
+		for (int i = 0; i < N; i++) { kf[i] = known[i] ? 1.0 : 0.0; kv[i] = known[i] ? v[i] : 0.0; }
+		VD den = box_sum(kf, r), num = box_sum(kv, r), o(N);
+		for (int i = 0; i < N; i++) o[i] = den[i] > 0 ? num[i] / std::max(den[i], 1e-9) : 0;
+		return o;
+	}
+	VD spread_out(const VD &v0, VB known, int n) const
+	{
+		VD v(N);
+		for (int i = 0; i < N; i++) v[i] = known[i] ? v0[i] : 0.0;
+		for (int it = 0; it < n; it++)
+		{
+			VD nv(v); VB nk(known);
+			for (int y = 0; y < H; y++)
+				for (int x = 0; x < W; x++)
+				{
+					const int i = y * W + x;
+					if (known[i]) continue;
+					double s = 0, c = 0;
+					const double qu = y > 0 && known[i - W], qd = y + 1 < H && known[i + W], ql = x > 0 && known[i - 1], qr = x + 1 < W && known[i + 1];
+					const double pu = y > 0 ? v[i - W] : 0, pd = y + 1 < H ? v[i + W] : 0, pl = x > 0 ? v[i - 1] : 0, pr = x + 1 < W ? v[i + 1] : 0;
+					s = pu * qu + pd * qd + pl * ql + pr * qr;
+					c = qu + qd + ql + qr;
+					if (c > 0) { nv[i] = s / c; nk[i] = 1; }
+				}
+			v.swap(nv); known.swap(nk);
+		}
+		return v;
+	}
 };
 
-static double sortedPct(const vector<double> &v, double q)
+// Per-pixel colour of an RGBA image, computed once per distinct colour.
+struct Colour { double lin[3], L, a, b, C, h, s; };
+struct Lab	// a palette of the distinct colours and an index per pixel (index 0: all zero, for pixels not needed)
 {
-	double idx = q / 100 * (v.size() - 1);
-	size_t lo = (size_t)std::floor(idx), hi = std::min(lo + 1, v.size() - 1);
-	return v[lo] + (v[hi] - v[lo]) * (idx - lo);
-}
-static void otsu_eta(const vector<double> &x, double &thr, double &eta)
-{
-	const int B = 256;
-	double h[B] = {0};
-	for (double v : x) if (v >= 0 && v <= 1) h[std::min(B - 1, (int)(v * B))]++;
-	double w[B], mu[B], acc = 0, accm = 0;
-	for (int i = 0; i < B; i++) { acc += h[i]; accm += h[i] * ((i + 0.5) / B); w[i] = acc; mu[i] = accm; }
-	double W = w[B - 1], best = -2; int bi = 0;
-	for (int i = 0; i < B - 1; i++)
+	vector<Colour> pal; vector<int> idx;
+	const Colour &operator[](int i) const { return pal[idx[i]]; }
+	Lab(const uint8_t *a, int N, const uint8_t *need = nullptr)
 	{
-		double w0 = w[i], w1 = W - w0, v = -1;
-		if (w0 > 0 && w1 > 0)
+		idx.assign(N, 0); pal.push_back(Colour{});
+		std::unordered_map<uint32_t, int> memo;
+		uint32_t lastKey = ~0u; int last = 0;
+		for (int i = 0; i < N; i++)
 		{
-			double m0 = mu[i] / std::max(w0, 1.0), m1 = (mu[B - 1] - mu[i]) / std::max(w1, 1.0);
-			v = w0 * w1 * (m0 - m1) * (m0 - m1) / (W * W);
+			if (need && !need[i]) continue;
+			const uint8_t *p = a + i * 4;
+			const uint32_t key = p[0] | p[1] << 8 | p[2] << 16;
+			if (key != lastKey)
+			{
+				auto it = memo.find(key);
+				if (it == memo.end())
+				{
+					Colour c;
+					for (int k = 0; k < 3; k++) c.lin[k] = S2L[p[k]];
+					double o[3]; lin2lab(c.lin, o);
+					c.L = o[0]; c.a = o[1]; c.b = o[2]; c.C = std::hypot(o[1], o[2]); c.h = pymod(std::atan2(o[2], o[1]) * R2D, 360);
+					const double mx = std::max({p[0], p[1], p[2]}), mn = std::min({p[0], p[1], p[2]});
+					c.s = mx > 0 ? (mx - mn) / std::max(mx, 1.0) : 0;
+					it = memo.emplace(key, (int)pal.size()).first;
+					pal.push_back(c);
+				}
+				lastKey = key; last = it->second;
+			}
+			idx[i] = last;
 		}
-		if (v > best) { best = v; bi = i; }
 	}
-	double mean = 0; for (double v : x) mean += v; mean /= x.size();
-	double var = 0; for (double v : x) var += (v - mean) * (v - mean); var /= x.size();
-	thr = (bi + 1) / double(B);
-	eta = var > 0 ? best / var : 0;
-}
+};
+static double LightnessOf(const double *lin) { double c[3], o[3]; for (int k = 0; k < 3; k++) c[k] = std::clamp(lin[k], 0.0, 1.0); lin2lab(c, o); return o[0]; }
 
-// ---- tables
+// ================================================================ F14 tables (final values, owner 2026-12-07)
 struct MatT { double Lmin, Lmax, gam, h0, h1, h2, Cpk, tp, f, ew, hc, Cc, hpat; };
-
 const char *const Names[NMAT] = {"Silver", "Elven", "Dwarven", "Mithril", "Adamantium", "Ebony", "Orcish", "Daedric"};
 static const MatT MT[NMAT] = {
 	{.10, 1.00, 0.85, 80, 80, 80, .012, .45, .25, -.5, 255, .012, 255},
@@ -204,341 +320,891 @@ static const MatT MT[NMAT] = {
 	{.06, .85, 1.15, 45, 60, 62, .068, .45, .08, -.5, 50, .020, 165},
 	{.08, .98, 0.95, 270, 250, 220, .055, .45, .25, -.5, 265, .030, 265},
 	{.06, .80, 1.40, 240, 215, 195, .040, .45, .25, -.5, 250, .015, 250},
-	{.08, .78, 2.40, 300, 285, 265, .030, .30, .50, -.5, 290, .010, 290},
+	{.09, .79, 2.02, 305, 292, 275, .038, .30, .50, -.5, 298, .015, 295},
 	{.06, .72, 1.15, 150, 130, 112, .065, .45, .25, -.5, 55, .035, 50},
-	{.04, .60, 1.50, 20, 20, 60, .100, .22, 1.0, -.5, 20, .075, 15}};
+	{.08, .69, 1.50, 20, 20, 60, .100, .22, 1.0, -.5, 20, .075, 15}};
 static const double WD[NMAT][3] = {{75, .45, 1.05}, {95, .70, 1.15}, {35, 1.10, .80}, {80, .25, 1.20}, {55, .60, .65}, {300, .25, .40}, {85, .80, .75}, {20, 1.00, .45}};
-static const double LIGHT[NMAT] = {200, 354, 250, 155, 75, 235, NaN, 305};
-const double WF1 = .6, WF2 = .25, DK = .35, WSL = .30;
-const double DC = .070, DS = .022, DR = .45, DL0 = .20, DL1 = .42, DH0 = 16, DH1 = 28;
-const double BC = .10, BK = .5, KW = .03;
-const double SD = .035; const int SMIN = 40; const double SMIX = .10;
+// method.py clears f14.LIGHT (no recolouring of lights), so there is no LIGHT table here.
+static const double WF1 = .6, WF2 = .25, DK = .25, WSL = .30;
+static const double DC = .100, DS = .022, DR = .45, DL0 = .20, DL1 = .42, DH0 = 16, DH1 = 28;
+static const double BC = .10, BK = .5, KW = .03;
+static const double SD = .035; static const int SMIN = 40; static const double SMIX = .10;
 
-// in/out: RGBA8, W*H*4. Returns false when nothing was tinted (out = in).
-// Fused version: per-pixel steps between two barriers (labelling, window passes, global statistics) run as one loop
-// over the opaque pixels only; buffers are reused per thread. The arithmetic of every step is unchanged.
-struct Scratch
-{
-	vector<uint8_t> keep, al, met0, emc, em, tmp, acc, nbw, amb, core, ok, d1, d2, metal, mstat, a;
-	vector<int> idx, lbl, stack, cnt3, regStart, regFill, nmet, dW, dM, par, cnt, hi;
-	vector<double> regL, L, A1, B1, C, h, s, m0, hb, w0, wd, m, wv, wf, wds, Lmetal, mm1, mm2, t, kin, k, Lmat, sa, sb, lm, Ls, sum, cav, edge, Lm, tm, mxL, mxC;
-};
-template <class T> static void fit(vector<T> &v, int n) { if ((int)v.size() < n) v.resize(n); }
-template <class T> static void fill(vector<T> &v, int n, T x) { fit(v, n); std::fill(v.begin(), v.begin() + n, x); }
+// ================================================================ F14 decide (f14split.decide)
+struct Decision { VD m, wd, k; double g = 1, A = 0, factor = 1; };
 
-bool Tint(const uint8_t *in, int W, int H, int mat, uint8_t *out)
+// f14split._mmean, computed at the `only` pixels (the ones the caller reads); elsewhere it is L.
+static VD MetalMean(const Img &I, const VD &L, const VB &metal, int r, const uint8_t *only)
 {
-	memcpy(out, in, size_t(W) * H * 4);
-	static thread_local Scratch S;
-	Img I(W, H);
-	const int N = I.N;
-	const MatT &P = MT[mat];
-	for (auto *v : {&S.L, &S.A1, &S.B1, &S.C, &S.h, &S.s, &S.m0, &S.hb, &S.w0, &S.m, &S.wds, &S.t, &S.Lmat, &S.sa, &S.sb, &S.cav, &S.edge}) fit(*v, N);
-	fill(S.al, N, uint8_t(0)); fill(S.met0, N, uint8_t(0)); fill(S.emc, N, uint8_t(0)); fill(S.em, N, uint8_t(0));
-	fill(S.wd, N, 0.0);
-	S.idx.clear();
-	// ---- P0: colour (each distinct colour once), metal-ness, light candidates, wood hue band
+	VD X(I.N, NaN);
+	for (int i = 0; i < I.N; i++) if (metal[i]) X[i] = L[i];
+	VD mu = I.nanmean(X, r, only);
+	for (int i = 0; i < I.N; i++) if (std::isnan(mu[i])) mu[i] = L[i];
+	return mu;
+}
+
+static bool Decide(const uint8_t *a, int W, int H, int mat, Decision &d)
+{
+	const Img I(W, H); const int N = I.N;
+	VB al(N); for (int i = 0; i < N; i++) al[i] = a[i * 4 + 3] > 0;
+	const Lab lab(a, N, al.data());
+	VD L(N, 0), C(N, 0), h(N, 0), hb(N, 0), m0(N, 0);
+	VB met0(N, 0), emc(N, 0), em(N, 0);
+	for (int i = 0; i < N; i++)
 	{
-		struct CC { double L, a, b, C, h, s; };
-		static thread_local vector<uint32_t> keys; static thread_local vector<int> slot; static thread_local vector<CC> cache;
-		const int HB = 1 << 14; keys.assign(HB, 0xFFFFFFFFu); slot.assign(HB, -1); cache.clear();
+		if (!al[i]) continue;
+		const Colour &c = lab[i];
+		L[i] = c.L; C[i] = c.C; h[i] = c.h;
+		m0[i] = 1 - ss(.18, .32, c.s); met0[i] = m0[i] > .5;
+		emc[i] = c.C > .08 && !(c.h > 40 && c.h < 110);
+		hb[i] = ss(25, 35, c.h) * (1 - ss(95, 110, c.h));
+	}
+	vector<int> lbl;
+	// lights: saturated regions with a bright or very saturated pixel
+	int n = I.label(emc, lbl);
+	if (n)
+	{
+		VD mxL(n + 1, -1e9), mxC(n + 1, -1e9);
+		for (int i = 0; i < N; i++) if (lbl[i]) { mxL[lbl[i]] = std::max(mxL[lbl[i]], L[i]); mxC[lbl[i]] = std::max(mxC[lbl[i]], C[i]); }
+		for (int i = 0; i < N; i++) if (lbl[i] && (mxL[lbl[i]] > .5 || mxC[lbl[i]] > .18)) em[i] = 1;
+	}
+	// wood: warm band, big dark-to-mid smooth regions
+	VD w0(N, 0), wd(N, 0); VB tmp(N, 0);
+	for (int i = 0; i < N; i++)
+	{
+		w0[i] = (al[i] && !met0[i] && !em[i]) ? hb[i] * ss(.03, .05, C[i]) * (1 - ss(.13, .17, C[i])) : 0;
+		tmp[i] = w0[i] > .5;
+	}
+	n = I.label(tmp, lbl);
+	if (n)
+	{
+		vector<VD> reg(n + 1);
+		for (int i = 0; i < N; i++) if (lbl[i]) reg[lbl[i]].push_back(L[i]);
+		VB keep(n + 1, 0);
+		for (int r = 1; r <= n; r++)
+			if (reg[r].size() >= 20) keep[r] = Median(reg[r]) < .46 && std::sqrt(Var(reg[r])) < .115;
+		for (int i = 0; i < N; i++) if (lbl[i] && keep[lbl[i]]) wd[i] = w0[i];
+	}
+	VB acc(N); for (int i = 0; i < N; i++) acc[i] = wd[i] > .5;
+	const VB nbw = I.any3(acc);
+	const vector<int> c3 = I.count3(met0);
+	VD m(N, 0); VB mstat(N, 0), amb(N, 0);
+	vector<int> dW(N, 99), dM(N, 99);
+	for (int i = 0; i < N; i++)
+	{
+		if (al[i] && !met0[i] && !em[i] && L[i] < .25 && hb[i] > .5 && C[i] > .02 && nbw[i] && !acc[i]) wd[i] = 1;
+		const bool fill = al[i] && !met0[i] && !em[i] && wd[i] <= .5 && C[i] < .08 && (c3[i] - met0[i]) >= 5;
+		m[i] = fill ? 1.0 : m0[i]; mstat[i] = m[i] > .5;
+	}
+	for (int i = 0; i < N; i++)
+	{
+		amb[i] = al[i] && m[i] > .5 && !em[i] && L[i] < WSL && (hb[i] > .5 || C[i] < .03);
+		if (wd[i] > .5) dW[i] = 0;
+		if (al[i] && m[i] > .5 && !amb[i]) dM[i] = 0;
+	}
+	// steps from wood / clear metal, for ambiguous pixels only (a 3x3 test per ambiguous pixel; this step's new values
+	// are `it`, never the `it - 1` being tested, so updating in place gives the same result as the whole-image any3)
+	vector<int> ambi; for (int i = 0; i < N; i++) if (amb[i]) ambi.push_back(i);
+	for (int it = 1; it <= 3; it++)
+		for (vector<int> *dd : {&dW, &dM})
+			for (int i : ambi)
+			{
+				if ((*dd)[i] != 99) continue;
+				const int y = i / W, x = i % W; bool fr = false;
+				for (int yy = std::max(y - 1, 0); yy <= std::min(y + 1, H - 1) && !fr; yy++)
+					for (int xx = std::max(x - 1, 0); xx <= std::min(x + 1, W - 1); xx++) if ((*dd)[yy * W + xx] == it - 1) { fr = true; break; }
+				if (fr) (*dd)[i] = it;
+			}
+	for (int i = 0; i < N; i++) if (amb[i] && dW[i] < dM[i] && dW[i] <= 3) { wd[i] = 1; m[i] = 0; }
+	// wood feather
+	VB core(N), ok(N);
+	for (int i = 0; i < N; i++) { core[i] = wd[i] > .5; ok[i] = al[i] && m[i] <= .5 && !em[i]; }
+	const VB a1 = I.any3(core); VB d1(N), cd(N);
+	for (int i = 0; i < N; i++) { d1[i] = a1[i] && !core[i]; cd[i] = core[i] || d1[i]; }
+	const VB a2 = I.any3(cd);
+	VD wv(N, NaN);
+	for (int i = 0; i < N; i++) if (ok[i]) wv[i] = core[i] ? 1.0 : d1[i] ? WF1 : (a2[i] && !core[i] && !d1[i]) ? WF2 : 0.0;
+	const VD wf = I.nanmean(wv, 1, ok.data());	// read at ok pixels only
+	d.wd.assign(N, 0);
+	for (int i = 0; i < N; i++)
+	{
+		if (!ok[i]) continue;
+		const double v = std::isnan(wf[i]) ? 0 : wf[i];
+		d.wd[i] = core[i] ? std::max(v, .75) : v;
+	}
+	// metal stats
+	VB metal(N); VD Lm;
+	for (int i = 0; i < N; i++) { metal[i] = m[i] > .5; if (mstat[i]) Lm.push_back(L[i]); }
+	if (Lm.size() < 8) return false;
+	VD Ls = Lm; std::sort(Ls.begin(), Ls.end());
+	const double g = std::clamp(.70 / Pct(Ls, 90), .85, 1.25);
+	double D = 0; for (double v : Lm) D += v < .25; D /= Lm.size();
+	const double A = ss(.52, .60, D);
+	const VD mm1 = MetalMean(I, L, metal, 1, al.data());	// t is read at opaque pixels only
+	VD t(N), tm;
+	for (int i = 0; i < N; i++) { t[i] = std::clamp(mm1[i] * g, 0.0, 1.0); if (mstat[i]) tm.push_back(t[i]); }
+	double tb, eta; otsu_eta(tm, tb, eta);
+	std::sort(tm.begin(), tm.end());
+	tb = std::clamp(tb, Pct(tm, 40), Pct(tm, 75));
+	const double tu = Pct(tm, 85);
+	const double tau = tu + (tb - tu) * ss(.45, .70, eta) * (1 - A);
+	VD kin(N, NaN); for (int i = 0; i < N; i++) if (al[i]) kin[i] = ss(tau - KW, tau + KW, t[i]);
+	VD k = I.nanmedian(kin, 1, al.data());
+	for (int i = 0; i < N; i++) k[i] = al[i] ? (std::isnan(k[i]) ? 0 : k[i]) : 0;
+	// F14 smooth surfaces: 4-connected metal through steps < SD; mean class on mixed surfaces
+	{
+		vector<int> par(N); for (int i = 0; i < N; i++) par[i] = i;
+		auto find = [&](int x) { while (par[x] != x) x = par[x] = par[par[x]]; return x; };
+		auto unite = [&](int x, int y) { x = find(x); y = find(y); if (x != y) par[std::max(x, y)] = std::min(x, y); };
 		for (int i = 0; i < N; i++)
 		{
-			const uint8_t *p = in + i * 4;
-			if (!p[3]) continue;   // transparent pixels are never read below
-			S.al[i] = 1; S.idx.push_back(i);
-			const uint32_t key = uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16;
-			uint32_t hsh = (key * 2654435761u) >> 18;
-			while (keys[hsh] != key && keys[hsh] != 0xFFFFFFFFu) hsh = (hsh + 1) & (HB - 1);
-			if (keys[hsh] != key)
-			{
-				double lin[3] = {s2l(p[0]), s2l(p[1]), s2l(p[2])}, lab[3];
-				lin2lab(lin, lab);
-				double mx = std::max({p[0], p[1], p[2]}), mn = std::min({p[0], p[1], p[2]});
-				cache.push_back({lab[0], lab[1], lab[2], std::hypot(lab[1], lab[2]), pymod(std::atan2(lab[2], lab[1]) / DEG, 360), mx > 0 ? (mx - mn) / std::max(mx, 1.0) : 0});
-				keys[hsh] = key; slot[hsh] = int(cache.size()) - 1;
-			}
-			const CC &c = cache[slot[hsh]];
-			S.L[i] = c.L; S.A1[i] = c.a; S.B1[i] = c.b; S.C[i] = c.C; S.h[i] = c.h; S.s[i] = c.s;
-			S.m0[i] = 1 - ss(.18, .32, c.s); S.met0[i] = S.m0[i] > .5;
-			S.emc[i] = c.C > .08 && !(c.h > 40 && c.h < 110);
-			S.hb[i] = ss(25, 35, c.h) * (1 - ss(95, 110, c.h));
-		}
-	}
-	const vector<int> &idx = S.idx;
-	auto &al = S.al; auto &L = S.L; auto &C = S.C; auto &hb = S.hb; auto &met0 = S.met0; auto &em = S.em; auto &wd = S.wd; auto &m = S.m;
-	// ---- B1: light regions
-	int n = I.label(S.emc, S.lbl, S.stack);
-	if (n)
-	{
-		fill(S.mxL, n + 1, -1e9); fill(S.mxC, n + 1, -1e9);
-		for (int i : idx) if (int l = S.lbl[i]) { S.mxL[l] = std::max(S.mxL[l], L[i]); S.mxC[l] = std::max(S.mxC[l], C[i]); }
-		for (int i : idx) if (int l = S.lbl[i]) if (S.mxL[l] > .5 || S.mxC[l] > .18) em[i] = 1;
-	}
-	// ---- P1: wood candidates
-	fill(S.tmp, N, uint8_t(0));
-	for (int i : idx)
-	{
-		S.w0[i] = (!met0[i] && !em[i]) ? hb[i] * ss(.03, .05, C[i]) * (1 - ss(.13, .17, C[i])) : 0;
-		S.tmp[i] = S.w0[i] > .5;
-	}
-	// ---- B2: wood regions (big, dark-to-mid, smooth)
-	n = I.label(S.tmp, S.lbl, S.stack);
-	if (n)
-	{
-		fill(S.regStart, n + 2, 0);
-		for (int i : idx) if (S.lbl[i]) S.regStart[S.lbl[i] + 1]++;
-		for (int r = 1; r <= n; r++) S.regStart[r + 1] += S.regStart[r];
-		fit(S.regL, S.regStart[n + 1]);
-		fit(S.regFill, n + 1);
-		std::copy(S.regStart.begin(), S.regStart.begin() + n + 1, S.regFill.begin());
-		for (int i : idx) if (int l = S.lbl[i]) S.regL[S.regFill[l]++] = L[i];
-		fill(S.keep, n + 1, uint8_t(0));
-		auto &keep = S.keep;
-		for (int r = 1; r <= n; r++)
-		{
-			double *v = S.regL.data() + S.regStart[r];
-			const size_t cnt = size_t(S.regStart[r + 1] - S.regStart[r]);
-			if (cnt < 20) continue;
-			double mean = 0; for (size_t j = 0; j < cnt; j++) mean += v[j]; mean /= cnt;
-			double var = 0; for (size_t j = 0; j < cnt; j++) var += (v[j] - mean) * (v[j] - mean); var /= cnt;
-			std::sort(v, v + cnt);
-			const double idxm = .5 * (cnt - 1);
-			const size_t lo = (size_t)std::floor(idxm), hi = std::min(lo + 1, cnt - 1);
-			const double med = v[lo] + (v[hi] - v[lo]) * (idxm - lo);
-			keep[r] = med < .46 && std::sqrt(var) < .115;
-		}
-		for (int i : idx) if (S.lbl[i] && keep[S.lbl[i]]) wd[i] = S.w0[i];
-	}
-	// ---- B3: neighbourhoods of wood and metal
-	fill(S.acc, N, uint8_t(0));
-	for (int i : idx) S.acc[i] = wd[i] > .5;
-	I.any3(S.acc, S.nbw);
-	I.count3x(met0, S.cnt3, S.nmet);
-	// ---- P3: dark wood grain, metal fill, wood-shadow seeds
-	fill(S.amb, N, uint8_t(0)); fill(S.dW, N, 99); fill(S.dM, N, 99); fill(S.mstat, N, uint8_t(0));
-	bool anyAmb = false;
-	for (int i : idx)
-	{
-		if (!met0[i] && !em[i] && L[i] < .25 && hb[i] > .5 && C[i] > .02 && S.nbw[i] && !S.acc[i]) wd[i] = 1;
-		bool fl = !met0[i] && !em[i] && wd[i] <= .5 && C[i] < .08 && S.nmet[i] >= 5;
-		m[i] = fl ? 1.0 : S.m0[i]; S.mstat[i] = m[i] > .5;
-		S.amb[i] = m[i] > .5 && !em[i] && L[i] < WSL && (hb[i] > .5 || C[i] < .03);
-		anyAmb |= S.amb[i];
-		if (wd[i] > .5) S.dW[i] = 0;
-		if (m[i] > .5 && !S.amb[i]) S.dM[i] = 0;
-	}
-	// ---- B4: wood shadows (only when some pixel is ambiguous)
-	if (anyAmb)
-	{
-		for (int it = 1; it <= 3; it++)
-			for (vector<int> *dd : {&S.dW, &S.dM})
-			{
-				for (int i = 0; i < N; i++) S.tmp[i] = (*dd)[i] == it - 1;
-				I.any3(S.tmp, S.a);
-				for (int i : idx) if (S.amb[i] && S.a[i] && (*dd)[i] == 99) (*dd)[i] = it;
-			}
-		for (int i : idx) if (S.amb[i] && S.dW[i] < S.dM[i] && S.dW[i] <= 3) { wd[i] = 1; m[i] = 0; }
-	}
-	// ---- P4 + B5: wood feather rings
-	fill(S.core, N, uint8_t(0)); fill(S.ok, N, uint8_t(0));
-	bool anyCore = false;
-	for (int i : idx) { S.core[i] = wd[i] > .5; S.ok[i] = m[i] <= .5 && !em[i]; anyCore |= S.core[i]; }
-	fill(S.wv, N, NaN);
-	if (anyCore)
-	{
-		I.any3(S.core, S.a);
-		fill(S.d1, N, uint8_t(0));
-		for (int i = 0; i < N; i++) { S.d1[i] = S.a[i] && !S.core[i]; S.tmp[i] = S.core[i] || S.d1[i]; }
-		I.any3(S.tmp, S.a);
-		for (int i : idx) if (S.ok[i]) S.wv[i] = S.core[i] ? 1.0 : S.d1[i] ? WF1 : (S.a[i] && !S.core[i] && !S.d1[i]) ? WF2 : 0.0;
-		// ---- B6: feather smoothing
-		I.nanmean(S.wv, 1, S.ok.data(), S.wf);
-		for (int i : idx)
-		{
-			double v = S.ok[i] ? (std::isnan(S.wf[i]) ? 0 : S.wf[i]) : 0;
-			S.wds[i] = (S.core[i] ? std::max(v, .75) : v) * S.ok[i];
-		}
-	}
-	else
-		for (int i : idx) S.wds[i] = 0;   // no wood core: every weight is 0, and so is their mean
-	// ---- P6: metal set and its stats
-	fill(S.metal, N, uint8_t(0)); fill(S.Lmetal, N, NaN);
-	S.Lm.clear();
-	for (int i : idx)
-	{
-		S.metal[i] = m[i] > .5;
-		if (S.metal[i]) S.Lmetal[i] = L[i];
-		if (S.mstat[i]) S.Lm.push_back(L[i]);
-	}
-	if (S.Lm.size() < 8) return false;
-	auto &metal = S.metal;
-	// ---- B7: 3x3 and 5x5 metal means in one sweep, each summed in numpy's own order
-	fit(S.mm1, N); fit(S.mm2, N);
-	{
-		const vector<double> &X = S.Lmetal;
-		for (int i : idx)
-		{
-			const int y = i / W, x = i % W;
-			double s3 = 0, s5 = 0; int n3 = 0, n5 = 0;
-			const bool in5 = y >= 2 && y < H - 2 && x >= 2 && x < W - 2;
-			for (int dy = -2; dy <= 2; dy++)
-			{
-				const int yy = y + dy;
-				if (!in5 && (yy < 0 || yy >= H)) continue;
-				for (int dx = -2; dx <= 2; dx++)
-				{
-					const int xx = x + dx;
-					if (!in5 && (xx < 0 || xx >= W)) continue;
-					const double v = X[yy * W + xx];
-					if (v != v) continue;
-					s5 += v; n5++;
-					if (dy >= -1 && dy <= 1 && dx >= -1 && dx <= 1) { s3 += v; n3++; }
-				}
-			}
-			S.mm1[i] = n3 ? s3 / n3 : L[i];
-			S.mm2[i] = n5 ? s5 / n5 : L[i];
-		}
-	}
-	std::sort(S.Lm.begin(), S.Lm.end());
-	const double g = std::clamp(.70 / sortedPct(S.Lm, 90), .85, 1.25);
-	double D = 0; for (double v : S.Lm) D += v < .25; D /= S.Lm.size();
-	const double A = ss(.52, .60, D);
-	// ---- P7: tone
-	S.tm.clear();
-	for (int i : idx) { S.t[i] = std::clamp(S.mm1[i] * g, 0.0, 1.0); if (S.mstat[i]) S.tm.push_back(S.t[i]); }
-	// ---- B8: light/dark split
-	double tb, eta;
-	otsu_eta(S.tm, tb, eta);
-	std::sort(S.tm.begin(), S.tm.end());
-	tb = std::clamp(tb, sortedPct(S.tm, 40), sortedPct(S.tm, 75));
-	const double tu = sortedPct(S.tm, 85);
-	const double tau = tu + (tb - tu) * ss(.45, .70, eta) * (1 - A);
-	// ---- P8 + B9: class, 3x3 median
-	fill(S.kin, N, NaN);
-	for (int i : idx) S.kin[i] = ss(tau - KW, tau + KW, S.t[i]);
-	I.nanmedian(S.kin, 1, al.data(), S.k);
-	auto &k = S.k;
-	for (int i : idx) if (std::isnan(k[i])) k[i] = 0;
-	// ---- B10: F14 smooth surfaces
-	{
-		fit(S.par, N); fill(S.cnt, N, 0); fill(S.hi, N, 0); fill(S.sum, N, 0.0);
-		auto &par = S.par;
-		for (int i : idx) par[i] = i;
-		auto find = [&](int a) { while (par[a] != a) a = par[a] = par[par[a]]; return a; };
-		auto unite = [&](int a, int b) { a = find(a); b = find(b); if (a != b) par[std::max(a, b)] = std::min(a, b); };
-		for (int i : idx)
-		{
 			if (!metal[i]) continue;
-			const int x = i % W;
-			if (x + 1 < W && metal[i + 1] && std::fabs(L[i + 1] - L[i]) < SD) unite(i, i + 1);
+			if (i % W + 1 < W && metal[i + 1] && std::fabs(L[i + 1] - L[i]) < SD) unite(i, i + 1);
 			if (i + W < N && metal[i + W] && std::fabs(L[i + W] - L[i]) < SD) unite(i, i + W);
 		}
-		for (int i : idx) if (metal[i]) { int r = find(i); S.cnt[r]++; S.hi[r] += k[i] > .5; S.sum[r] += k[i]; }
-		for (int i : idx)
+		std::unordered_map<int, VD> surf;
+		for (int i = 0; i < N; i++) if (metal[i]) surf[find(i)].push_back(k[i]);
+		std::unordered_map<int, double> newk;
+		for (auto &kv : surf)
 		{
-			if (!metal[i]) continue;
-			int r = find(i);
-			if (S.cnt[r] < SMIN) continue;
-			double f = double(S.hi[r]) / S.cnt[r];
-			if (std::min(f, 1 - f) >= SMIX) k[i] = S.sum[r] / S.cnt[r];
+			const VD &v = kv.second;
+			if ((int)v.size() < SMIN) continue;
+			double hi = 0; for (double x : v) hi += x > .5; hi /= v.size();
+			if (std::min(hi, 1 - hi) >= SMIX) newk[kv.first] = Mean(v);
 		}
+		if (!newk.empty())
+			for (int i = 0; i < N; i++) if (metal[i]) { auto it = newk.find(find(i)); if (it != newk.end()) k[i] = it->second; }
 	}
-	// ---- P10: material lightness and chroma, plus the brightness sums
-	const bool daed = mat == Daedric, hasLight = !std::isnan(LIGHT[mat]);
-	const double cca = P.Cc * std::cos(P.hc * DEG), ccb = P.Cc * std::sin(P.hc * DEG);
-	const double a10 = arc(P.h1 - P.h0), a21 = arc(P.h2 - P.h1);
-	double mo = 0, mt = 0; int nm = 0;
-	for (int i : idx)
+	d.m = m; d.k = k; d.g = g; d.A = A; d.factor = 1.0;
+	// F11 brightness correction, kept as a number
+	const VD mm2 = MetalMean(I, L, metal, 2, metal.data());
+	const MatT &P = MT[mat];
+	VD mo, mt;
+	for (int i = 0; i < N; i++)
 	{
-		const double ti = S.t[i], ki = k[i];
-		const double c = std::clamp((L[i] - S.mm2[i]) / .08, -1.0, 1.0);
-		const double edge = ss(.3, 1, c);
-		S.cav[i] = ss(.3, 1, -c) * ss(.25, .5, ti) * (1 - A);
-		double lm = P.Lmin + (P.Lmax - P.Lmin) * std::pow(ti, P.gam) + (L[i] - S.mm1[i]) + .06 * edge * ki - .04 * S.cav[i];
-		lm = lm - A * ki * .5 * std::max(lm - .50, 0.0);
-		if (daed) lm = lm * (1 - DK * ss(.22, .50, ti) * ki);
-		S.Lmat[i] = lm;
-		if (metal[i]) { mo += L[i]; mt += std::clamp(lm, 0.0, 1.0); nm++; }
-		if (!daed && !(em[i] && hasLight))
-		{
-			const double hump = ti < P.tp ? .3 + .7 * ss(0, P.tp, ti) : 1 + (P.f - 1) * ss(P.tp, 1, ti) * (1 - A);
-			const double hs = ti < P.tp ? P.h0 + a10 * std::clamp(ti / P.tp, 0.0, 1.0) : P.h0 + a10 + a21 * std::clamp((ti - P.tp) / (1 - P.tp), 0.0, 1.0);
-			const double Cs = P.Cpk * hump * (1 + P.ew * edge);
-			S.sa[i] = Cs * std::cos(hs * DEG); S.sb[i] = Cs * std::sin(hs * DEG);
-		}
+		if (!metal[i]) continue;
+		const double ti = t[i], c = std::clamp((L[i] - mm2[i]) / .08, -1.0, 1.0), edge = ss(.3, 1, c), cav = ss(.3, 1, -c) * ss(.25, .5, ti) * (1 - A);
+		double lm = P.Lmin + (P.Lmax - P.Lmin) * std::pow(ti, P.gam) + (L[i] - mm1[i]) + .06 * edge * k[i] - .04 * cav;
+		lm = lm - A * k[i] * .5 * std::max(lm - .50, 0.0);
+		if (mat == Daedric) lm = lm * (1 - DK * ss(.22, .50, ti) * k[i]);
+		mo.push_back(L[i]); mt.push_back(std::clamp(lm, 0.0, 1.0));
 	}
-	if (daed)   // one red family: needs the 3x3 mean of the material lightness first
-	{
-		fill(S.lm, N, NaN);
-		for (int i : idx) if (metal[i]) S.lm[i] = S.Lmat[i];
-		I.nanmean(S.lm, 1, al.data(), S.Ls);
-		for (int i : idx)
-		{
-			const double ls = std::isnan(S.Ls[i]) ? S.Lmat[i] : S.Ls[i];
-			const double up = std::max(ss(DL0, DL1, ls), ss(DL0, DL1, S.Lmat[i]));
-			const double Cd = std::min(DC, DR * ls) * (1 - up) + DS * up, hh = (DH0 + (DH1 - DH0) * up) * DEG;
-			S.sa[i] = Cd * std::cos(hh); S.sb[i] = Cd * std::sin(hh);
-		}
-	}
-	// ---- P11: output
-	mo /= nm; mt /= nm;
-	const double ex = mt - mo - BC, dim = ex > 0 ? (mt - BK * ex) / mt : 1;
-	const double pa = .04 * std::cos(P.hpat * DEG), pb = .04 * std::sin(P.hpat * DEG);
-	const double wh = WD[mat][0], wc = WD[mat][1], wl = WD[mat][2];
-	const double lc = hasLight ? std::cos(LIGHT[mat] * DEG) : 0, ls_ = hasLight ? std::sin(LIGHT[mat] * DEG) : 0;
-	for (int i : idx)
-	{
-		double o[3], rgb[3];
-		if (em[i] && hasLight) { o[0] = L[i]; o[1] = C[i] * lc; o[2] = C[i] * ls_; }
-		else
-		{
-			const double ki = k[i], cv = S.cav[i];
-			const double ca = daed ? S.sa[i] : cca, cb = daed ? S.sb[i] : ccb;
-			double aa = ca * (1 - ki) + S.sa[i] * ki, bb = cb * (1 - ki) + S.sb[i] * ki;
-			aa += (pa - aa) * (.3 * cv); bb += (pb - bb) * (.3 * cv);
-			aa += .5 * S.A1[i]; bb += .5 * S.B1[i];
-			const double lmat = std::clamp(S.Lmat[i] * dim, 0.0, 1.0);
-			const double Sw = (1 - .8 * A) + .8 * A * ki, w = m[i] * Sw;
-			o[0] = L[i] * (1 - w) + lmat * w; o[1] = S.A1[i] * (1 - w) + aa * w; o[2] = S.B1[i] * (1 - w) + bb * w;
-			const double f = .7 * S.wds[i];
-			if (f != 0)
-			{
-				const double Co = std::hypot(o[1], o[2]), ho = std::atan2(o[2], o[1]) / DEG;
-				const double wh2 = (ho + .8 * arc(wh - ho)) * DEG;
-				const double wood[3] = {o[0] * wl, Co * wc * std::cos(wh2), Co * wc * std::sin(wh2)};
-				for (int c = 0; c < 3; c++) o[c] += (wood[c] - o[c]) * f;
-			}
-		}
-		gamut(o, rgb);
-		for (int c = 0; c < 3; c++) out[i * 4 + c] = ToByte(rgb[c]);
-	}
+	const double mo_ = Mean(mo), mt_ = Mean(mt), ex = mt_ - mo_ - BC;
+	if (ex > 0) d.factor = (mt_ - BK * ex) / mt_;
 	return true;
 }
 
-static double T8[256];
-static uint8_t ByteRef(double c) { return (uint8_t)std::floor(l2s(std::clamp(c, 0.0, 1.0)) + .5); }
-static uint8_t ToByte(double c)
+// ================================================================ F14 apply (f14split.apply)
+static void Apply(const uint8_t *a, int W, int H, int mat, const Decision &d, uint8_t *out)
 {
-	c = std::clamp(c, 0.0, 1.0);
-	int lo = 0, hi = 255;   // largest k with T8[k] <= c (T8[0] = -inf)
-	while (lo < hi) { int mid = (lo + hi + 1) / 2; if (T8[mid] <= c) lo = mid; else hi = mid - 1; }
-	return (uint8_t)lo;
-}
-static void InitBytes()
-{
-	T8[0] = -1;
-	for (int k = 1; k < 256; k++)
+	const Img I(W, H); const int N = I.N;
+	memcpy(out, a, size_t(N) * 4);
+	VB al(N), metal(N), need(N);
+	for (int i = 0; i < N; i++) { al[i] = a[i * 4 + 3] > 0; metal[i] = d.m[i] > .5; need[i] = al[i] || metal[i]; }
+	const Lab lab(a, N, need.data());
+	VD L(N, 0); for (int i = 0; i < N; i++) if (need[i]) L[i] = lab[i].L;
+	const VD mm1 = MetalMean(I, L, metal, 1, need.data()), mm2 = MetalMean(I, L, metal, 2, need.data());
+	const MatT &P = MT[mat]; const double A = d.A, g = d.g; const VD &k = d.k;
+	VD t(N, 0), Lmat(N, 0), edge(N, 0), cav(N, 0);
+	for (int i = 0; i < N; i++)
 	{
-		double lo = 0, hi = 1;   // ByteRef(lo) < k <= ByteRef(hi)
-		while (true) { double mid = lo + (hi - lo) / 2; if (mid <= lo || mid >= hi) break; if (ByteRef(mid) >= k) hi = mid; else lo = mid; }
-		T8[k] = hi;
+		if (!need[i]) continue;
+		t[i] = std::clamp(mm1[i] * g, 0.0, 1.0);
+		const double c = std::clamp((L[i] - mm2[i]) / .08, -1.0, 1.0);
+		edge[i] = ss(.3, 1, c); cav[i] = ss(.3, 1, -c) * ss(.25, .5, t[i]) * (1 - A);
+		double lm = P.Lmin + (P.Lmax - P.Lmin) * std::pow(t[i], P.gam) + (L[i] - mm1[i]) + .06 * edge[i] * k[i] - .04 * cav[i];
+		Lmat[i] = lm - A * k[i] * .5 * std::max(lm - .50, 0.0);
+	}
+	VD sa(N, 0), sb(N, 0);
+	const double cca = P.Cc * std::cos(P.hc * D2R), ccb = P.Cc * std::sin(P.hc * D2R);
+	const bool daed = mat == Daedric;
+	if (daed)
+	{
+		VD X(N, NaN);
+		for (int i = 0; i < N; i++) if (need[i]) { Lmat[i] = Lmat[i] * (1 - DK * ss(.22, .50, t[i]) * k[i]); if (metal[i]) X[i] = Lmat[i]; }
+		const VD Ls = I.nanmean(X, 1, al.data());
+		for (int i = 0; i < N; i++)
+		{
+			if (!al[i]) continue;
+			const double ls = std::isnan(Ls[i]) ? Lmat[i] : Ls[i];
+			const double up = std::max(ss(DL0, DL1, ls), ss(DL0, DL1, Lmat[i]));
+			const double Cd = std::min(DC, DR * ls) * (1 - up) + DS * up, hh = (DH0 + (DH1 - DH0) * up) * D2R;
+			sa[i] = Cd * std::cos(hh); sb[i] = Cd * std::sin(hh);
+		}
+	}
+	else
+	{
+		const double a10 = arc(P.h1 - P.h0), a21 = arc(P.h2 - P.h1);
+		for (int i = 0; i < N; i++)
+		{
+			if (!al[i]) continue;
+			const double ti = t[i];
+			const double hump = ti < P.tp ? .3 + .7 * ss(0, P.tp, ti) : 1 + (P.f - 1) * ss(P.tp, 1, ti) * (1 - A);
+			const double hs = ti < P.tp ? P.h0 + a10 * std::clamp(ti / P.tp, 0.0, 1.0) : P.h0 + a10 + a21 * std::clamp((ti - P.tp) / (1 - P.tp), 0.0, 1.0);
+			const double Cs = P.Cpk * hump * (1 + P.ew * edge[i]);
+			sa[i] = Cs * std::cos(hs * D2R); sb[i] = Cs * std::sin(hs * D2R);
+		}
+	}
+	const double pa = .04 * std::cos(P.hpat * D2R), pb = .04 * std::sin(P.hpat * D2R);
+	const double wh = WD[mat][0], wc = WD[mat][1], wl = WD[mat][2];
+	for (int i = 0; i < N; i++)
+	{
+		if (!al[i]) continue;
+		const Colour &c = lab[i];
+		const double ki = k[i], cv = cav[i];
+		const double ca = daed ? sa[i] : cca, cb = daed ? sb[i] : ccb;
+		double aa = ca * (1 - ki) + sa[i] * ki, bb = cb * (1 - ki) + sb[i] * ki;
+		aa = aa + (pa - aa) * (.3 * cv); bb = bb + (pb - bb) * (.3 * cv);
+		aa = aa + .5 * c.a; bb = bb + .5 * c.b;
+		const double lmat = std::clamp(Lmat[i] * d.factor, 0.0, 1.0);
+		const double Sw = (1 - .8 * A) + .8 * A * ki, w = d.m[i] * Sw;
+		double o[3] = {c.L * (1 - w) + lmat * w, c.a * (1 - w) + aa * w, c.b * (1 - w) + bb * w}, rgb[3];
+		const double f = .7 * d.wd[i];
+		const double Co = std::hypot(o[1], o[2]), ho = std::atan2(o[2], o[1]) * R2D;
+		const double wh2 = (ho + .8 * arc(wh - ho)) * D2R;
+		const double wood[3] = {o[0] * wl, Co * wc * std::cos(wh2), Co * wc * std::sin(wh2)};
+		for (int q = 0; q < 3; q++) o[q] = o[q] + (wood[q] - o[q]) * f;
+		gamut(o, rgb);
+		for (int q = 0; q < 3; q++) out[i * 4 + q] = to8(std::clamp(rgb[q], 0.0, 1.0));
 	}
 }
+
+// ================================================================ Decide / Apply on a canvas, cropped (materialtint 05)
+// Both read nothing outside the box of the pixels they use: Decide uses only opaque pixels (its decisions are 0
+// elsewhere), Apply only opaque or metal pixels (it copies the rest). Raster order inside the box is the canvas order, so
+// the sums and medians see the same values in the same order and the results are identical.
+struct Crop
+{
+	int x0 = 0, y0 = 0, w = 0, h = 0;
+	template <class P> Crop(int W, int H, P use)
+	{
+		int x1 = -1, y1 = -1; x0 = W; y0 = H;
+		for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) if (use(y * W + x)) { x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y); }
+		if (x1 < 0) x0 = y0 = 0;
+		w = x1 + 1 - x0; h = y1 + 1 - y0;
+	}
+	template <class T> vector<T> Cut(const T *a, int W, int ch) const
+	{
+		vector<T> o(size_t(w) * h * ch);
+		for (int y = 0; y < h; y++) memcpy(&o[size_t(y) * w * ch], a + (size_t(y0 + y) * W + x0) * ch, sizeof(T) * w * ch);
+		return o;
+	}
+	template <class T> void Paste(const T *b, T *a, int W, int ch) const { for (int y = 0; y < h; y++) memcpy(a + (size_t(y0 + y) * W + x0) * ch, b + size_t(y) * w * ch, sizeof(T) * w * ch); }
+	template <class T> vector<T> Full(const vector<T> &b, int W, int H) const { vector<T> a(size_t(W) * H, T(0)); Paste(b.data(), a.data(), W, 1); return a; }
+};
+static bool DecideCropped(const uint8_t *a, int W, int H, int mat, Decision &d)
+{
+	const Crop b(W, H, [&](int i) { return a[i * 4 + 3] > 0; });
+	if (b.w <= 0) return Decide(a, W, H, mat, d);
+	const vector<uint8_t> c = b.Cut(a, W, 4);
+	Decision s;
+	// On false Decide stops before filling every array (k stays empty), and every caller discards d.
+	if (!Decide(c.data(), b.w, b.h, mat, s)) return false;
+	d.g = s.g; d.A = s.A; d.factor = s.factor;
+	d.m = b.Full(s.m, W, H); d.wd = b.Full(s.wd, W, H); d.k = b.Full(s.k, W, H);
+	return true;
+}
+static void ApplyCropped(const uint8_t *a, int W, int H, int mat, const Decision &d, uint8_t *out)
+{
+	const Crop b(W, H, [&](int i) { return a[i * 4 + 3] > 0 || d.m[i] > .5; });
+	if (b.w <= 0) { Apply(a, W, H, mat, d, out); return; }
+	memcpy(out, a, size_t(W) * H * 4);
+	Decision s; s.g = d.g; s.A = d.A; s.factor = d.factor;
+	s.m = b.Cut(d.m.data(), W, 1); s.wd = b.Cut(d.wd.data(), W, 1); s.k = b.Cut(d.k.data(), W, 1);
+	const vector<uint8_t> c = b.Cut(a, W, 4);
+	vector<uint8_t> o(c.size());
+	Apply(c.data(), b.w, b.h, mat, s, o.data());
+	b.Paste(o.data(), out, W, 4);
+}
+
+// ================================================================ highlight keep (method.speck_factor, glint_lin, keep_rule)
+static const double SPECK_SMALL = 8, SPECK_BIG = 30, GLINT_C = .07, GLINT_DIM = .06;
+
+static VD SpeckFactor(const Img &I, const VD &L, const VB &al)
+{
+	VB w(I.N); for (int i = 0; i < I.N; i++) w[i] = al[i] && L[i] > .91;
+	vector<int> lbl; const int n = I.label(w, lbl);
+	VD f(I.N, 1.0);
+	if (!n) return f;
+	vector<int> size(n + 1, 0); for (int i = 0; i < I.N; i++) size[lbl[i]]++;
+	size[0] = 1000000;
+	for (int i = 0; i < I.N; i++) f[i] = ss(SPECK_SMALL, SPECK_BIG, double(size[lbl[i]]));
+	return f;
+}
+// orig, tint: linear RGB per pixel (3 per pixel). Returns the highlight colour, linear, at the pixels in use (the only
+// ones the callers read; others are left 0).
+static VD GlintLin(const VD &orig, const VD &tint, const VB &al, const VB &use)
+{
+	const int N = (int)al.size();
+	VD A1, B1;
+	for (int i = 0; i < N; i++)
+	{
+		if (!al[i]) continue;
+		double c[3], o[3]; for (int q = 0; q < 3; q++) c[q] = std::clamp(tint[i * 3 + q], 0.0, 1.0);
+		lin2lab(c, o);
+		if (std::hypot(o[1], o[2]) > .02) { A1.push_back(o[1]); B1.push_back(o[2]); }
+	}
+	if (A1.empty()) return orig;
+	const double h = std::atan2(Median(B1), Median(A1)), ga = GLINT_C * std::cos(h), gb = GLINT_C * std::sin(h);
+	// The result depends only on the pixel's original colour: computed once per distinct colour (exact bit patterns).
+	struct K { uint64_t v[3]; bool operator==(const K &o) const { return v[0] == o.v[0] && v[1] == o.v[1] && v[2] == o.v[2]; } };
+	struct KH { size_t operator()(const K &k) const { return std::hash<uint64_t>()(k.v[0] * 0x9E3779B97F4A7C15ull ^ k.v[1] * 0xC2B2AE3D27D4EB4Full ^ k.v[2]); } };
+	std::unordered_map<K, std::array<double, 3>, KH> memo;
+	VD out(size_t(N) * 3, 0.0);
+	for (int i = 0; i < N; i++)
+	{
+		if (!use[i]) continue;
+		K key; memcpy(key.v, &orig[i * 3], 24);
+		auto it = memo.find(key);
+		if (it == memo.end())
+		{
+			const double L0 = LightnessOf(&orig[i * 3]);
+			const double lab[3] = {L0 - GLINT_DIM * (1 - ss(.985, 1.0, L0)), ga, gb};
+			double rgb[3]; gamut(lab, rgb);
+			it = memo.emplace(key, std::array<double, 3>{std::clamp(rgb[0], 0.0, 1.0), std::clamp(rgb[1], 0.0, 1.0), std::clamp(rgb[2], 0.0, 1.0)}).first;
+		}
+		for (int q = 0; q < 3; q++) out[i * 3 + q] = it->second[q];
+	}
+	return out;
+}
+static VD LinOf(const uint8_t *a, int N) { VD o(size_t(N) * 3); for (int i = 0; i < N; i++) for (int q = 0; q < 3; q++) o[i * 3 + q] = S2L[a[i * 4 + q]]; return o; }
+static VD LightnessMap(const uint8_t *a, int N, const VB *need = nullptr)
+{
+	const Lab lab(a, N, need ? need->data() : nullptr); VD L(N, 0);
+	for (int i = 0; i < N; i++) if (!need || (*need)[i]) L[i] = lab[i].L;
+	return L;
+}
+
+// ================================================================ normal frames (method.tint_normal)
+bool TintNormal(const uint8_t *in, int W, int H, int mat, const GunOptions &o, uint8_t *out)
+{
+	const Img I(W, H); const int N = I.N;
+	Decision d;
+	if (Decide(in, W, H, mat, d)) Apply(in, W, H, mat, d, out);
+	else memcpy(out, in, size_t(N) * 4);
+	VB al(N); for (int i = 0; i < N; i++) al[i] = in[i * 4 + 3] > 0;
+	const VD L = LightnessMap(in, N, &al);
+	VD k(N, 0); for (int i = 0; i < N; i++) if (al[i]) k[i] = ss(.85, .97, L[i]);
+	if (o.glint) { const VD f = SpeckFactor(I, L, al); for (int i = 0; i < N; i++) k[i] *= f[i]; }
+	VD keep(size_t(N) * 3);
+	for (int i = 0; i < N; i++) for (int q = 0; q < 3; q++) keep[i * 3 + q] = in[i * 4 + q];
+	if (o.glint)
+	{
+		const VD g = GlintLin(LinOf(in, N), LinOf(out, N), al, al);
+		for (int i = 0; i < N; i++) if (al[i]) for (int q = 0; q < 3; q++) keep[i * 3 + q] = l2s(g[i * 3 + q]);
+	}
+	bool changed = false;
+	for (int i = 0; i < N; i++)
+	{
+		if (!al[i]) continue;
+		for (int q = 0; q < 3; q++)
+		{
+			const uint8_t v = (uint8_t)std::floor(out[i * 4 + q] * (1 - k[i]) + keep[i * 3 + q] * k[i] + .5);
+			out[i * 4 + q] = v; changed |= v != in[i * 4 + q];
+		}
+	}
+	return changed;
+}
+
+// ================================================================ nano (nano.convert)
+static const double ENERGY_HUE[NMAT] = {200, 354, 250, 155, 75, 235, NaN, 305};
+bool Nano(const uint8_t *in, int W, int H, int mat, uint8_t *out)
+{
+	const int N = W * H;
+	memcpy(out, in, size_t(N) * 4);
+	if (std::isnan(ENERGY_HUE[mat])) return false;
+	VB al(N); for (int i = 0; i < N; i++) al[i] = in[i * 4 + 3] > 0;
+	const Lab lab(in, N, al.data());
+	bool changed = false;
+	for (int i = 0; i < N; i++)
+	{
+		if (!al[i]) continue;
+		const Colour &c = lab[i];
+		const double w = ss(160, 175, c.h) * (1 - ss(235, 250, c.h)) * ss(.015, .03, c.C);
+		if (!(w > 0)) continue;
+		const double hn = (c.h + w * arc(ENERGY_HUE[mat] - c.h)) * D2R;
+		const double o[3] = {c.L, c.C * std::cos(hn), c.C * std::sin(hn)};
+		double rgb[3]; gamut(o, rgb);
+		for (int q = 0; q < 3; q++) { out[i * 4 + q] = to8(std::clamp(rgb[q], 0.0, 1.0)); changed |= out[i * 4 + q] != in[i * 4 + q]; }
+	}
+	return changed;
+}
+
+// ================================================================ gun colours
+static int ColourKey(const uint8_t *p) { return ((p[0] >> 3) << 10) | ((p[1] >> 3) << 5) | (p[2] >> 3); }
+void GunColours::Add(const uint8_t *rgba, int W, int H)
+{
+	for (int i = 0; i < W * H; i++)
+	{
+		if (!rgba[i * 4 + 3]) continue;
+		const int kk = ColourKey(rgba + i * 4);
+		for (int d : {0, 1, -1, 32, -32, 1024, -1024}) t[std::clamp(kk + d, 0, (1 << 15) - 1)] = 1;
+	}
+}
+
+// ================================================================ firing frames, 1: align (method.align_pre_frame)
+static VD Detail(const Img &I, const VD &L, const VB &m)
+{
+	VD X(I.N, NaN); for (int i = 0; i < I.N; i++) if (m[i]) X[i] = L[i];
+	const VD mu = I.nanmean(X, 2, m.data());
+	VD o(I.N, 0.0); for (int i = 0; i < I.N; i++) if (m[i]) o[i] = L[i] - mu[i];
+	return o;
+}
+static int Wrap(int v, int n) { v %= n; return v < 0 ? v + n : v; }
+
+static void Align(const Img &I, const uint8_t *F, const uint8_t *P, const GunColours &gc, vector<int> &DY, vector<int> &DX)
+{
+	const int W = I.W, H = I.H, N = I.N;
+	VB of(N), op(N), ofb(N);
+	for (int i = 0; i < N; i++) { of[i] = F[i * 4 + 3] > 0; op[i] = P[i * 4 + 3] > 0; ofb[i] = of[i] && gc.t[ColourKey(F + i * 4)]; }
+	const VD df = Detail(I, LightnessMap(F, N, &of), of), dp = Detail(I, LightnessMap(P, N, &op), op);
+	int ymin = H, ymax = -1, xmin = W, xmax = -1;
+	for (int i = 0; i < N; i++) if (of[i] || op[i]) { int y = i / W, x = i % W; ymin = std::min(ymin, y); ymax = std::max(ymax, y); xmin = std::min(xmin, x); xmax = std::max(xmax, x); }
+	if (ymax < 0) { DY.assign(N, 0); DX.assign(N, 0); return; }
+	const int y0 = std::max(ymin - 32, 0), y1 = std::min(ymax + 33, H), x0 = std::max(xmin - 32, 0), x1 = std::min(xmax + 33, W);
+	const int h = y1 - y0, w = x1 - x0;
+	// Whole-frame shift (np.roll over the crop): the median of |df - dp| over the overlap. One pass over F's opaque
+	// pixels per shift, with the crop's P detail stored contiguously (NaN where P is clear) and the wraps tabled. The
+	// median is the same value as before (it does not depend on the visiting order). A shift is skipped without its median
+	// when it cannot win: e < best needs more than (n - 1) / 2 differences below best, so with fewer it keeps the old best.
+	int pcount = 0; for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) pcount += op[(y0 + y) * W + x0 + x];
+	// P's detail rows are stored three times over (row y at [w, 2w)), so the column wrap of a shift |sx| <= 30 < w is a
+	// plain offset; F's opaque pixels are walked as runs per row, and rows whose wrapped P row is clear are skipped.
+	// The first pass only counts (overlap n, and differences below best); the differences are gathered for the median
+	// only when the shift can win.
+	const int w3 = 3 * w;
+	VD dpc(size_t(h) * w3), dfc(size_t(h) * w);
+	vector<uint8_t> pAny(h, 0);
+	for (int y = 0; y < h; y++)
+		for (int x = 0; x < w; x++)
+		{
+			const int pi = (y0 + y) * W + x0 + x, fi = pi;
+			const double v = op[pi] ? dp[pi] : NaN;
+			for (int c = 0; c < 3; c++) dpc[size_t(y) * w3 + c * w + x] = v;
+			pAny[y] |= op[pi];
+			dfc[size_t(y) * w + x] = df[fi];
+		}
+	struct Run { int y, a, b; };
+	vector<Run> runs;
+	for (int y = 0; y < h; y++)
+		for (int x = 0; x < w;)
+		{
+			if (!of[(y0 + y) * W + x0 + x]) { x++; continue; }
+			int b = x; while (b < w && of[(y0 + y) * W + x0 + b]) b++;
+			runs.push_back({y, x, b}); x = b;
+		}
+	size_t total = 0; for (const Run &r : runs) total += r.b - r.a;
+	vector<int> rowOf(h);
+	double best = 1e9; int Ry = 0, Rx = 0; VD diff; diff.reserve(total);
+	for (int sy = -30; sy <= 30; sy++)
+	{
+		for (int y = 0; y < h; y++) rowOf[y] = Wrap(y - sy, h);
+		for (int sx = -30; sx <= 30; sx++)
+		{
+			size_t n = 0, below = 0;
+			for (const Run &r : runs)
+			{
+				const int py = rowOf[r.y];
+				if (!pAny[py]) continue;
+				const double *f = &dfc[size_t(r.y) * w], *p = &dpc[size_t(py) * w3 + w - sx];
+				for (int x = r.a; x < r.b; x++) { const double v = std::fabs(f[x] - p[x]); n += v == v; below += v < best; }
+			}
+			if (n < .3 * pcount) continue;
+			if (2 * below < n) continue;	// median >= best: no change (odd n needs 2 * below > n, even n needs 2 * below >= n)
+			diff.clear();
+			for (const Run &r : runs)
+			{
+				const int py = rowOf[r.y];
+				if (!pAny[py]) continue;
+				const double *f = &dfc[size_t(r.y) * w], *p = &dpc[size_t(py) * w3 + w - sx];
+				for (int x = r.a; x < r.b; x++) { const double v = std::fabs(f[x] - p[x]); if (v == v) diff.push_back(v); }
+			}
+			const double e = Median(diff);
+			if (e < best) { best = e; Ry = sy; Rx = sx; }
+		}
+	}
+	const int B = 12, R = 10, NY = (H + B - 1) / B, NX = (W + B - 1) / B;
+	VD fy(size_t(NY) * NX, double(Ry)), fx(size_t(NY) * NX, double(Rx)); VB searched(size_t(NY) * NX, 0);
+	VD vals; vals.reserve(B * B);
+	for (int i = 0; i < NY; i++)
+		for (int j = 0; j < NX; j++)
+		{
+			const int by = i * B, bx = j * B, bh = std::min(B, H - by), bw = std::min(B, W - bx);
+			int fo = 0;
+			for (int y = 0; y < bh; y++) for (int x = 0; x < bw; x++) fo += ofb[(by + y) * W + bx + x];
+			if (fo < 20) continue;
+			double be = 1e9;
+			for (int a = -R; a <= R; a++)
+				for (int b = -R; b <= R; b++)
+				{
+					const int cy = Ry + a, cx = Rx + b;
+					int mc = 0; vals.clear();
+					for (int y = 0; y < bh; y++)
+						for (int x = 0; x < bw; x++)
+						{
+							const int fi = (by + y) * W + bx + x;
+							if (!ofb[fi]) continue;
+							const int pi = Wrap(by + y - cy, H) * W + Wrap(bx + x - cx, W);
+							if (!op[pi]) continue;
+							mc++; vals.push_back(std::fabs(df[fi] - dp[pi]));
+						}
+					if (mc < .6 * fo) continue;
+					const double e = PairSum(vals.data(), vals.size()) / vals.size() + .002 * (std::abs(cy - Ry) + std::abs(cx - Rx));
+					if (e < be) { be = e; fy[i * NX + j] = cy; fx[i * NX + j] = cx; }
+				}
+			searched[i * NX + j] = be < 1e9;
+		}
+	bool any = false; for (uint8_t s : searched) any |= s != 0;
+	if (any)
+		for (;;)
+		{
+			bool all = true; for (uint8_t s : searched) all &= s != 0;
+			if (all) break;
+			VD nf(fy), nx(fx); VB ns(searched); bool grew = false;
+			for (int i = 0; i < NY; i++)
+				for (int j = 0; j < NX; j++)
+				{
+					if (searched[i * NX + j]) continue;
+					double n = 0, sy = 0, sx = 0;
+					for (int a = -1; a <= 1; a++)
+						for (int b = -1; b <= 1; b++)
+						{
+							const int ii = i + a, jj = j + b;
+							const bool in = ii >= 0 && ii < NY && jj >= 0 && jj < NX && searched[ii * NX + jj];
+							n += in ? 1.0 : 0.0; sy += in ? fy[ii * NX + jj] : 0.0; sx += in ? fx[ii * NX + jj] : 0.0;
+						}
+					if (n > 0) { nf[i * NX + j] = sy / n; nx[i * NX + j] = sx / n; ns[i * NX + j] = 1; grew = true; }
+				}
+			if (!grew) break;
+			fy.swap(nf); fx.swap(nx); searched.swap(ns);
+		}
+	auto median3 = [&](const VD &f) {
+		VD o(f.size()); double b[9];
+		for (int i = 0; i < NY; i++)
+			for (int j = 0; j < NX; j++)
+			{
+				int n = 0;
+				for (int a = -1; a <= 1; a++) for (int c = -1; c <= 1; c++) b[n++] = f[std::clamp(i + a, 0, NY - 1) * NX + std::clamp(j + c, 0, NX - 1)];
+				std::sort(b, b + 9); o[i * NX + j] = b[4];
+			}
+		return o;
+	};
+	auto toPixels = [&](const VD &f, vector<int> &o) {
+		o.resize(N);
+		for (int y = 0; y < H; y++)
+		{
+			const double iy = std::clamp((y - B / 2.0) / B, 0.0, double(NY - 1)); const int ya = (int)std::floor(iy), yb = std::min(ya + 1, NY - 1); const double wy = iy - ya;
+			for (int x = 0; x < W; x++)
+			{
+				const double ix = std::clamp((x - B / 2.0) / B, 0.0, double(NX - 1)); const int xa = (int)std::floor(ix), xb = std::min(xa + 1, NX - 1); const double wx = ix - xa;
+				const double v = f[ya * NX + xa] * (1 - wy) * (1 - wx) + f[ya * NX + xb] * (1 - wy) * wx + f[yb * NX + xa] * wy * (1 - wx) + f[yb * NX + xb] * wy * wx;
+				o[y * W + x] = (int)std::nearbyint(v);
+			}
+		}
+	};
+	toPixels(median3(fy), DY); toPixels(median3(fx), DX);
+}
+
+template <class T> static vector<T> Move(const Img &I, const vector<T> &img, int ch, const vector<int> &DY, const vector<int> &DX)
+{
+	vector<T> o(img.size(), T(0));
+	for (int y = 0; y < I.H; y++)
+		for (int x = 0; x < I.W; x++)
+		{
+			const int i = y * I.W + x, sy = y - DY[i], sx = x - DX[i];
+			if (sy < 0 || sy >= I.H || sx < 0 || sx >= I.W) continue;
+			for (int c = 0; c < ch; c++) o[size_t(i) * ch + c] = img[size_t(sy * I.W + sx) * ch + c];
+		}
+	return o;
+}
+
+// ================================================================ firing frames, 2-5 (classify, move decisions, tint, finish)
+struct Firing
+{
+	const Img &I; const uint8_t *F; vector<uint8_t> Pa; VB of, pa, gun, flame; Decision dec;
+	Firing(const Img &img, const uint8_t *f) : I(img), F(f) {}
+};
+
+// The canvas-wide part: the alignment, the moved pre-shot frame, and F14's decisions on the pre-shot frame, moved
+// (move_decisions before its spread). False when the pre-shot frame has too little metal.
+static bool MovePre(const Img &I, const uint8_t *F, const uint8_t *P, int mat, const GunColours &gc, vector<uint8_t> &Pa, Decision &d)
+{
+	vector<int> DY, DX; Align(I, F, P, gc, DY, DX);
+	Pa = Move(I, vector<uint8_t>(P, P + size_t(I.N) * 4), 4, DY, DX);
+	if (!DecideCropped(P, I.W, I.H, mat, d)) return false;
+	d.m = Move(I, d.m, 1, DY, DX); d.wd = Move(I, d.wd, 1, DY, DX); d.k = Move(I, d.k, 1, DY, DX);
+	return true;
+}
+// The local part, on s.I (the canvas or a crop of it): classify_pixels (FLAME_ON_GUN off: both firing methods turn it
+// off) and the moved decisions spread past the pre-shot frame's outline. s.Pa set; d from MovePre (same image).
+static void Classify(Firing &s, const GunColours &gc, const Decision &d)
+{
+	const Img &I = s.I; const int N = I.N;
+	s.of.resize(N); s.pa.resize(N);
+	for (int i = 0; i < N; i++) { s.of[i] = s.F[i * 4 + 3] > 0; s.pa[i] = s.Pa[i * 4 + 3] > 0; }
+	const VB g2 = I.grow(s.pa, 2);
+	s.gun.resize(N); s.flame.resize(N);
+	for (int i = 0; i < N; i++) { s.gun[i] = s.of[i] && g2[i] && (s.pa[i] || gc.t[ColourKey(s.F + i * 4)]); s.flame[i] = s.of[i] && !s.gun[i]; }
+	s.dec = d;
+	s.dec.m = I.spread_out(d.m, s.pa, 3);
+	s.dec.wd = I.spread_out(d.wd, s.pa, 3);
+	s.dec.k = I.spread_out(d.k, s.pa, 3);
+}
+static bool Prepare(Firing &s, const uint8_t *P, int mat, const GunColours &gc)	// the whole canvas (port_check --stages)
+{
+	Decision d;
+	if (!MovePre(s.I, s.F, P, mat, gc, s.Pa, d)) return false;
+	Classify(s, gc, d);
+	return true;
+}
+static vector<uint8_t> TintGun(const Firing &s, const uint8_t *U, int mat)
+{
+	const int N = s.I.N;
+	vector<uint8_t> G(U, U + size_t(N) * 4), T(size_t(N) * 4);
+	for (int i = 0; i < N; i++) if (!s.gun[i]) G[i * 4 + 3] = 0;
+	ApplyCropped(G.data(), s.I.W, s.I.H, mat, s.dec, T.data());
+	return T;
+}
+// keep_rule: k *= speck factor (judged on Lsize over al), keep = original or tinted glint. Writes keep (linear), valid
+// at the pixels in use.
+static void KeepRule(const Img &I, VD &k, const VD &Lsize, const VB &al, const VD &orig, const VD &tint, const GunOptions &o, const VB &use, VD &keep)
+{
+	if (o.glint) { const VD f = SpeckFactor(I, Lsize, al); for (int i = 0; i < I.N; i++) k[i] *= f[i]; }
+	keep = o.glint ? GlintLin(orig, tint, al, use) : orig;
+}
+static VD Luma(const VD &lin, int N) { VD y(N); for (int i = 0; i < N; i++) y[i] = dot3(&lin[i * 3], LUMA); return y; }
+
+static void Finish(const Firing &s, const vector<uint8_t> &T, const VB &where, const GunOptions &o, uint8_t *R)
+{
+	const Img &I = s.I; const int N = I.N;
+	const VD f = LinOf(s.F, N), t = LinOf(T.data(), N), pl = LinOf(s.Pa.data(), N);
+	VB need(N); for (int i = 0; i < N; i++) need[i] = s.pa[i] || s.gun[i];
+	const VD LP = LightnessMap(s.Pa.data(), N, &s.pa), LF = LightnessMap(s.F, N, &s.gun);
+	const VD Lpre = I.spread_out(LP, s.pa, 3);
+	VD k(N); for (int i = 0; i < N; i++) k[i] = ss(.85, .97, std::min(Lpre[i], LF[i]));
+	VD keep; KeepRule(I, k, Lpre, s.pa, f, t, o, where, keep);
+	const VD Yf = Luma(f, N); VD Yp0 = Luma(pl, N); for (int i = 0; i < N; i++) if (!s.pa[i]) Yp0[i] = 0;
+	const VD Yp = I.spread_out(Yp0, s.pa, 3);
+	VD wash(N); for (int i = 0; i < N; i++) { double v = std::clamp((Yf[i] - Yp[i]) / std::max(1 - Yp[i], 1e-3), 0.0, 1.0); wash[i] = v * v; }
+	wash = I.box_mean(wash, where, 1);	// finish's own mask (gun minus the split lasso), as in Python
+	for (int i = 0; i < N; i++)
+	{
+		if (!where[i]) continue;
+		for (int q = 0; q < 3; q++)
+		{
+			const double v = t[i * 3 + q] * (1 - k[i]) + keep[i * 3 + q] * k[i];
+			R[i * 4 + q] = to8(v * (1 - wash[i]) + f[i * 3 + q] * wash[i]);
+		}
+	}
+}
+
+// split method (method.tint_firing_split)
+static const double SPLIT_HUE = 35, SPLIT_MIN_C = .03;
+// rows: how many pixels Python splits in one call (the lasso size). numpy's OpenBLAS rounds a one-row product
+// differently from a product of several rows (measured on this machine's numpy, tools/material_tint/README.md):
+// (f @ A) @ inv.T sums the second product the other way round for one row, and f @ c (gemv) for two or more rows
+// takes the terms in the order 1, 0, 2.
+static void Split(const double *f, const double *c, int rows, double &g, double &s)
+{
+	// numpy: A = [1 c], inv(A.T A) by OpenBLAS dgesv against the identity (LU with the 3 as pivot, then triangular
+	// solves that multiply by the pivots' reciprocals), gs = (f @ A) @ inv.T. Matched bit for bit on 4001 flash colours.
+	const double one[3] = {1, 1, 1};
+	const double a00 = dot3(one, one), a01 = dot3(one, c), a11 = dot3(c, c);
+	const double l = a01 * (1 / a00), u = a11 - l * a01, r00 = 1 / a00, r11 = 1 / u;
+	const double i10 = -l * r11, i00 = std::fma(-a01, i10, 1.0) * r00;
+	const double i11 = 1.0 * r11, i01 = std::fma(-a01, i11, 0.0) * r00;
+	const double fa0 = dot3(f, one), fa1 = dot3(f, c);
+	if (rows == 1) { g = std::fma(fa0, i00, fa1 * i01); s = std::fma(fa0, i10, fa1 * i11); }
+	else { g = std::fma(fa1, i01, fa0 * i00); s = std::fma(fa1, i11, fa0 * i10); }
+	if (s < 0) { g = ((0. + f[0]) + f[1] + f[2]) / 3; s = 0; }
+	if (g < 0) { s = (rows == 1 ? dot3(f, c) : std::fma(f[2], c[2], std::fma(f[0], c[0], f[1] * c[1]))) / dot3(c, c); g = 0; }
+}
+// flash_colour and the lasso: gun metal next to the flame that carries the flash colour. c: the flash colour.
+static VB SplitLasso(const Firing &s, const VD &f, double *c)
+{
+	const Img &I = s.I; const int N = I.N;
+	VB lasso(N, 0); bool coloured = false;
+	{
+		const Lab lab(s.F, N, s.of.data());
+		VD ch[3], A1, B1;
+		for (int i = 0; i < N; i++)
+			if (s.flame[i] && lab[i].C > .08) { for (int q = 0; q < 3; q++) ch[q].push_back(f[i * 3 + q]); A1.push_back(lab[i].a); B1.push_back(lab[i].b); }
+		if (A1.size() >= 20)
+		{
+			for (int q = 0; q < 3; q++) c[q] = Median(ch[q]);
+			const double mx = std::max({c[0], c[1], c[2]}); for (int q = 0; q < 3; q++) c[q] = c[q] / std::max(mx, 1e-6);
+			const double hf = pymod(std::atan2(Median(B1), Median(A1)) * R2D, 360);
+			coloured = std::max({c[0], c[1], c[2]}) - std::min({c[0], c[1], c[2]}) > .3;
+			if (coloured)
+			{
+				VB tl(N, 0);
+				for (int i = 0; i < N; i++) tl[i] = s.gun[i] && s.dec.m[i] > .5 && lab[i].C > SPLIT_MIN_C && std::fabs(arc(lab[i].h - hf)) < SPLIT_HUE;
+				VB area = I.shrink(I.grow(tl, 3), 3);
+				for (int i = 0; i < N; i++) area[i] = area[i] && s.gun[i] && s.dec.m[i] > .5;
+				vector<int> lbl; const int n = I.label(area, lbl);
+				const VB near = I.grow(s.flame, 3);
+				VB touch(n + 1, 0);
+				for (int i = 0; i < N; i++) if (lbl[i] && near[i]) touch[lbl[i]] = 1;
+				for (int i = 0; i < N; i++) lasso[i] = lbl[i] && touch[lbl[i]];
+			}
+		}
+	}
+	return lasso;
+}
+static void FiringSplit(Firing &s, int mat, const GunOptions &o, uint8_t *out)
+{
+	const Img &I = s.I; const int N = I.N;
+	const VD f = LinOf(s.F, N);
+	double c[3] = {0, 0, 0};
+	const VB lasso = SplitLasso(s, f, c);
+	vector<uint8_t> U(s.F, s.F + size_t(N) * 4); VD flash(size_t(N) * 3, 0.0);
+	const int rows = int(std::count_if(lasso.begin(), lasso.end(), [](auto v) { return v != 0; }));	// numpy's rounding depends on it (see Split)
+	for (int i = 0; i < N; i++)
+	{
+		if (!lasso[i]) continue;
+		double g, sv; Split(&f[i * 3], c, rows, g, sv);
+		const uint8_t gb = to8(g); U[i * 4] = U[i * 4 + 1] = U[i * 4 + 2] = gb;
+		for (int q = 0; q < 3; q++) flash[i * 3 + q] = sv * c[q];
+	}
+	const vector<uint8_t> T = TintGun(s, U.data(), mat);
+	VB rest(N); for (int i = 0; i < N; i++) rest[i] = s.gun[i] && !lasso[i];
+	Finish(s, T, rest, o, out);
+	for (int i = 0; i < N; i++)
+	{
+		if (!lasso[i]) continue;
+		const double fm = std::max({f[i * 3], f[i * 3 + 1], f[i * 3 + 2]}), white = ss(.80, .98, fm);
+		for (int q = 0; q < 3; q++)
+		{
+			const double tv = std::clamp(S2L[T[i * 4 + q]] + flash[i * 3 + q], 0.0, 1.0);
+			out[i * 4 + q] = to8(tv * (1 - white) + f[i * 3 + q] * white);
+		}
+	}
+}
+
+// glow-map method (method.tint_firing_glow with GLOW_DENOISE 4 and GLOW_FOLLOW_SURFACE, as tint_firing_for sets)
+static void FiringGlow(Firing &s, int mat, const GunOptions &o, uint8_t *out)
+{
+	const Img &I = s.I; const int N = I.N;
+	VD f = LinOf(s.F, N); const VD pl = LinOf(s.Pa.data(), N);
+	VB both(N), lit(N);
+	VD raw(size_t(N) * 3, 0.0);
+	for (int i = 0; i < N; i++)
+	{
+		both[i] = s.of[i] && s.pa[i];
+		if (both[i]) for (int q = 0; q < 3; q++) raw[i * 3 + q] = std::max(f[i * 3 + q] - pl[i * 3 + q], 0.0);
+		lit[i] = both[i] && std::max({raw[i * 3], raw[i * 3 + 1], raw[i * 3 + 2]}) > .03;
+	}
+	const vector<int> n9 = I.count3(lit);
+	VB clean(N); for (int i = 0; i < N; i++) clean[i] = lit[i] && (n9[i] - lit[i]) >= 4;
+	{
+		vector<int> lbl; const int n = I.label(clean, lbl);
+		vector<int> sz(n + 1, 0); for (int i = 0; i < N; i++) sz[lbl[i]]++;
+		for (int i = 0; i < N; i++) if (lbl[i] && sz[lbl[i]] < 12) clean[i] = 0;
+	}
+	VB dropped(N); for (int i = 0; i < N; i++) { dropped[i] = lit[i] && !clean[i]; if (dropped[i]) for (int q = 0; q < 3; q++) raw[i * 3 + q] = 0; }
+	VB lasso = I.shrink(I.grow(clean, 4), 4);
+	for (int i = 0; i < N; i++) lasso[i] = lasso[i] && s.of[i];
+	{
+		const VB near = I.grow(s.flame, 3);
+		vector<int> lbl; const int n = I.label(lasso, lbl);
+		VB touch(n + 1, 0); for (int i = 0; i < N; i++) if (lbl[i] && near[i]) touch[lbl[i]] = 1;
+		for (int i = 0; i < N; i++) lasso[i] = lbl[i] && touch[lbl[i]];
+	}
+	VB lb(N), lob(N), ones(N, 1); VD lf(N);
+	for (int i = 0; i < N; i++) { lb[i] = lasso[i] && both[i]; lob[i] = lasso[i] || both[i]; lf[i] = lasso[i] ? 1.0 : 0.0; }
+	VD glow(size_t(N) * 3);
+	for (int q = 0; q < 3; q++) { VD ch(N); for (int i = 0; i < N; i++) ch[i] = raw[i * 3 + q]; const VD m = I.box_mean(ch, lb, 3); for (int i = 0; i < N; i++) glow[i * 3 + q] = m[i]; }
+	const VD soft = I.box_mean(lf, ones, 2);
+	for (int i = 0; i < N; i++) for (int q = 0; q < 3; q++) glow[i * 3 + q] *= soft[i];
+	{
+		const VD Yp = Luma(pl, N), Yf = Luma(f, N); VD Ys(N);
+		for (int i = 0; i < N; i++) Ys[i] = (both[i] ? Yp[i] : Yf[i]) + .01;
+		const VD bm = I.box_mean(Ys, lob, 3);
+		for (int i = 0; i < N; i++) { const double w = std::clamp(Ys[i] / std::max(bm[i], 1e-3), 0.0, 3.0); for (int q = 0; q < 3; q++) glow[i * 3 + q] *= w; }
+	}
+	for (int i = 0; i < N; i++) if (dropped[i]) for (int q = 0; q < 3; q++) glow[i * 3 + q] = 0;
+	vector<uint8_t> U(s.F, s.F + size_t(N) * 4);
+	for (int i = 0; i < N; i++) for (int q = 0; q < 3; q++) U[i * 4 + q] = to8(std::clamp(f[i * 3 + q] - glow[i * 3 + q], 0.0, 1.0));
+	for (int i = 0; i < N; i++) if (dropped[i]) for (int q = 0; q < 3; q++) { U[i * 4 + q] = s.Pa[i * 4 + q]; f[i * 3 + q] = pl[i * 3 + q]; }
+	const vector<uint8_t> T = TintGun(s, U.data(), mat);
+	const VD ul = LinOf(U.data(), N), tl = LinOf(T.data(), N);
+	VB all(N, 1);
+	const VD LU = LightnessMap(U.data(), N), LP = LightnessMap(s.Pa.data(), N);
+	VD k(N); for (int i = 0; i < N; i++) k[i] = ss(.85, .97, LU[i]);
+	VD keep; KeepRule(I, k, LP, s.pa, ul, tl, o, s.gun, keep);
+	for (int i = 0; i < N; i++)
+	{
+		if (!s.gun[i]) continue;
+		double unexp = -1e300, fm = -1e300, ov[3];
+		for (int q = 0; q < 3; q++)
+		{
+			const double tv = tl[i * 3 + q] * (1 - k[i]) + keep[i * 3 + q] * k[i];
+			ov[q] = std::clamp(tv + glow[i * 3 + q], 0.0, 1.0);
+			unexp = std::max(unexp, f[i * 3 + q] - std::clamp(ul[i * 3 + q] + glow[i * 3 + q], 0.0, 1.0));
+			fm = std::max(fm, f[i * 3 + q]);
+		}
+		const double white = ss(.80, .98, fm) * std::clamp(unexp / .25, 0.0, 1.0);
+		for (int q = 0; q < 3; q++) out[i * 4 + q] = to8(ov[q] * (1 - white) + f[i * 3 + q] * white);
+	}
+}
+
+bool TintFiring(const uint8_t *F, const uint8_t *P, int mat, const GunColours &gc, const GunOptions &o, uint8_t *out)
+{
+	const Img C(CanvasW, CanvasH);
+	memcpy(out, F, size_t(C.N) * 4);
+	vector<uint8_t> Pa; Decision d;
+	if (!MovePre(C, F, P, mat, gc, Pa, d)) return false;
+	// Everything after the move is local (windows of radius 4 at most, grow/shrink up to 4, spread 3) or ignores pixel
+	// order (medians, region sizes), and box_sum's running sums only add zeros outside the gun. So it runs on the box of
+	// the firing and moved pre-shot frames plus a margin, with identical results.
+	const int M = 16;
+	Crop b(C.W, C.H, [&](int i) { return F[i * 4 + 3] > 0 || Pa[i * 4 + 3] > 0; });
+	if (b.w <= 0) b = Crop(C.W, C.H, [](int) { return true; });
+	const int x1 = std::min(C.W, b.x0 + b.w + M), y1 = std::min(C.H, b.y0 + b.h + M);
+	b.x0 = std::max(0, b.x0 - M); b.y0 = std::max(0, b.y0 - M); b.w = x1 - b.x0; b.h = y1 - b.y0;
+	const Img I(b.w, b.h);
+	const vector<uint8_t> Fc = b.Cut(F, C.W, 4);
+	Firing s(I, Fc.data());
+	s.Pa = b.Cut(Pa.data(), C.W, 4);
+	Decision dc = d; dc.m = b.Cut(d.m.data(), C.W, 1); dc.wd = b.Cut(d.wd.data(), C.W, 1); dc.k = b.Cut(d.k.data(), C.W, 1);
+	Classify(s, gc, dc);
+	vector<uint8_t> oc(Fc);
+	if (o.glow) FiringGlow(s, mat, o, oc.data());
+	else FiringSplit(s, mat, o, oc.data());
+	b.Paste(oc.data(), out, C.W, 4);
+	return true;
+}
+
+// ================================================================ per-gun choices (run.py, method.py lists)
+GunOptions OptionsFor(const char *cls)
+{
+	static const char *const glint[] = {"RLHighPowerBFG9000", "RLBFG9000", "RLHighPowerTristarBlaster", "RLZeusCannon", "RLTriadCannon",
+		"RLTristarBlaster", "RLCombatTranslocator", "RLHeavyPlasmaShotgun", "RLEnergysaw", "RLLightweaver", "RLMIRVLauncher",
+		"RLNanoManufactureAmmoTristarBlaster", "RLNanoShrapnelPlasmaShotgun"};
+	static const char *const notNano[] = {"RLNanoShrapnelPlasmaShotgun"};	// run.NOT_NANO (owner 2026-12-07)
+	GunOptions o;
+	for (const char *g : glint) o.glint |= !strcmp(g, cls);
+	o.glow = !strcmp(cls, "RLTristarBlaster");
+	std::string low(cls); for (char &ch : low) ch = (char)tolower((unsigned char)ch);
+	bool nano = low.find("nano") != std::string::npos;
+	for (const char *g : notNano) nano &= strcmp(g, cls) != 0;
+	if (nano) o.conv = o.glint ? GunOptions::TintThenNano : GunOptions::NanoOnly;
+	return o;
+}
+
+bool Convert(const uint8_t *in, const uint8_t *P, int W, int H, int mat, const GunColours *gc, const GunOptions &o, uint8_t *out)
+{
+	if (o.conv == GunOptions::NanoOnly) return Nano(in, W, H, mat, out);
+	vector<uint8_t> tmp(size_t(W) * H * 4);
+	const bool t = P && gc ? TintFiring(in, P, mat, *gc, o, tmp.data()) : TintNormal(in, W, H, mat, o, tmp.data());
+	if (o.conv == GunOptions::TintThenNano) return Nano(tmp.data(), W, H, mat, out) | t;
+	memcpy(out, tmp.data(), tmp.size());
+	return t || memcmp(in, out, tmp.size()) != 0;
+}
+
 bool Init()
 {
-	InitBytes(); inv3(M1, iM1); inv3(M2, iM2); for (int i = 0; i < 256; i++) S2L[i] = s2l_(i);
-	for (int i = 0; i <= 100000; i++) { double c = i / 1e5; if (ToByte(c) != ByteRef(c)) return false; }	// the byte table matches the formula
+	for (int i = 0; i < 256; i++) S2L[i] = s2l_(i);
 	return true;
 }
 } // namespace ddtint

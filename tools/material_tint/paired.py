@@ -10,6 +10,11 @@ run:   town DDT07154. paired_harness.zs spawns 14 DRLA guns in view. Doom's test
        them a third time. Daggerfall's -dfdoomitemstest writes each inventory picture to <review>/run/pictures.
        Checks: no floor gun of a tinted material is first shown untinted; Iron and Steel are shown untinted; each taken
        tinted gun gets its own inventory picture; no gun set converts again after the area change or the load.
+       materialtint 04: the harness also spawns three each of AntiFreakJackal, Tristar Blaster, a nano gun and the Nano
+       Shrapnel Plasma Shotgun, one gun every 15 tics (spawn index -> floor id by log order), takes a tinted copy of each,
+       and after the load fires every hotkey (then again with AntiFreakJackal's dual-wield item, both hands). Checks:
+       each tinted gun is drawn from its set and its firing frames (gun.txt in the port_ref folder) are drawn and not
+       late; AntiFreakJackal's dual-wield firing frames are drawn; the Iron or Steel gun draws no tint set.
        Then Daggerfall's -dftinticonstest (DoomerfallTintIconsTest.cs) checks shop shelf, bought and quest reward gun icons.
 check: DOOM.WAD E1M1 with no bridge, stock and with the DRLA set: no tint line, no fatal error; -norun exit code.
 """
@@ -90,7 +95,7 @@ class Run:
               "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+map", f"DDT{GROUP:05d}"]
         df = ["-dfbridgelog", str(self.df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfdoomitemstest", str(self.pictures), "-dftinticonstest", str(self.runs / "icons"),
               "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
-        command = [sys.executable, QUIET, "--timeout", "300", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
+        command = [sys.executable, QUIET, "--timeout", "480", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                    "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"),
                    "--iwad", str(GAME / "wads" / "DOOM2.WAD"), "--uzdoom-cwd", str(self.runs), "--log", str(self.runs / "launcher.log")]
         for mod in [MODS / n for n in DRLA] + [REVIEW / "data" / n for n in DATA] + [REVIEW / "dfitems.pk3", REVIEW / "doomerfall.pk3", REVIEW / "doomerfall-drla.pk3", harness(self.runs)]:
@@ -148,6 +153,42 @@ def converting(body):
     return re.findall(r"tint: converting (\S+) (\S+) \(", body)
 
 
+SPECIAL = ["RLAntiFreakJackalPickup", "RLTristarBlasterPickup", "RLNanoManufactureAmmoPistolPickup", "RLNanoShrapnelPlasmaShotgunPickup"]
+REF = Path(r"D:\dev\DoomDaggerfall-build\tint-port\ref")  # port_ref.py output: gun.txt lists each frame's kind
+
+
+def spawn_ids(body):
+    """spawn index -> floor id. The harness spawns one gun every 15 tics, so each material answer follows its MTSPAWN."""
+    ids, current, mapped = {}, None, set()
+    for line in body.splitlines():
+        m = re.search(r"MTSPAWN (\d+) ", line)
+        if m:
+            current = int(m.group(1))
+        m = re.search(r"tint: floor gun ([0-9a-f]{16}) is material", line)
+        if m and current is not None and current not in ids and m.group(1) not in mapped:
+            ids[current] = m.group(1)
+            mapped.add(m.group(1))
+    return ids
+
+
+def firing_frames(weapon):
+    path = REF / weapon / "gun.txt"
+    return {l.split()[1] for l in read(path).splitlines() if l.startswith("frame ") and l.split()[6] == "firing"}
+
+
+def hand_frames(body):
+    """weapon class -> frames drawn in hand (harness MTWEAPON / MTPSP lines)."""
+    seen, weapon = {}, None
+    for line in body.splitlines():
+        m = re.search(r"MTWEAPON (\S+)", line)
+        if m:
+            weapon = m.group(1)
+        m = re.search(r"MTPSP -?\d+ (\S+)", line)
+        if m and weapon:
+            seen.setdefault(weapon, set()).add(m.group(1))
+    return seen
+
+
 def run():
     r = Run()
     results = []
@@ -157,10 +198,10 @@ def run():
         print("PASS" if ok else "FAIL", text)
 
     try:
-        if not r.wait(lambda b: b.count("MTSPAWN ") >= 14, 150, "guns spawned"):
+        if not r.wait(lambda b: b.count("MTSPAWN ") >= 26, 170, "guns spawned"):
             return
         spawned = dict(re.findall(r"MTSPAWN (\d+) (\S+)", r.log()))
-        r.wait(lambda b: len([g for g in floor_guns(b).values() if "shown" in g]) >= 14, 20, "every gun shown")
+        r.wait(lambda b: len([g for g in floor_guns(b).values() if "shown" in g]) >= 26, 20, "every gun shown")
         time.sleep(1)
         guns = floor_guns(r.log())
         for gid, g in sorted(guns.items(), key=lambda kv: kv[1].get("cls", "")):
@@ -171,16 +212,26 @@ def run():
         report(all(not g.get("shown_before_answer") for g in guns.values()), "no floor gun is shown before Daggerfall names its material")
         report(bool(tinted) and all(g.get("shown") == NAMES[g["material"]] for g in tinted), f"{len(tinted)} tinted floor guns, each first shown in its material")
         report(all(g.get("shown") == "untinted" for g in plain), f"{len(plain)} Iron or Steel floor guns shown untinted")
-        index = {cls: int(i) for i, cls in spawned.items()}
+        index = {gid: i for i, gid in spawn_ids(r.log()).items()}  # floor id -> spawn index
+        for gid, g in guns.items():
+            g["gid"] = gid
+        # The card's special cases first (one tinted copy each), then up to two more tinted guns and one Iron or Steel gun.
         chosen, seen_mats = [], set()
+        for cls in SPECIAL:
+            g = next((g for g in tinted if g.get("cls") == cls and g["gid"] in index), None)
+            if not g:  # Daggerfall rolled Iron or Steel for every copy: take one anyway, for the stand-in pass below
+                g = next((g for g in plain if g.get("cls") == cls and g["gid"] in index), None)
+                print("no tinted copy of", cls, "this run (material is Daggerfall's roll); taking", g and NAMES[g["material"]], "for the stand-in pass")
+            if g:
+                chosen.append(g)
         for g in sorted(tinted, key=lambda g: g["cls"] != "RLStormUziPickup"):
-            if len(chosen) < 3 and g["material"] not in seen_mats and g.get("cls") in index:
+            if len(chosen) < len([c for c in chosen if c["cls"] in SPECIAL]) + 2 and g["cls"] not in SPECIAL and g["material"] not in seen_mats and g["gid"] in index:
                 chosen.append(g)
                 seen_mats.add(g["material"])
-        chosen += [g for g in plain if g.get("cls") in index][:1]
+        chosen += [g for g in plain if g["gid"] in index and g["cls"] not in SPECIAL and g["cls"] not in [c["cls"] for c in chosen]][:1]
         print("taking:", [(g["cls"], NAMES[g["material"]]) for g in chosen])
         for g in chosen:
-            r.con(f"netevent mt_take:{index[g['cls']]}")
+            r.con(f"netevent mt_take:{index[g['gid']]}")
         r.con("netevent mt_go")
         if not r.wait(lambda b: "MTAREA" in b, 120, "takes and hotkeys done"):
             return
@@ -208,6 +259,76 @@ def run():
         after_load = re.findall(r"tint: converting (\S+) (\S+) \(", body[mark:])
         known = converting(body[:mark])
         report(not [c for c in after_load if c in known], f"no set converts again after the load ({len(after_load)} converting lines after it: {after_load})")
+        # Firing (materialtint 04): draw each hotkey and fire; then again with AntiFreakJackal's dual-wield item, firing
+        # both hands. The harness logs every frame drawn in hand.
+        # Pass 1 fires every hotkey in Daggerfall's own materials. Pass 2 is a Doom-side stand-in: after each draw it sets
+        # the held-gun material token to Daedric (as the review demo does), gives AntiFreakJackal's dual-wield item and
+        # fires both hands, so the special-case guns are seen tinted and firing even when Daggerfall rolled them Iron.
+        def fire(standin):
+            for k in range(1, 10):
+                r.con(f"netevent dd_hotkey:{k}:0")
+                time.sleep(1.5)
+                if standin:
+                    r.con("take DoomerfallGunMaterial 16")
+                    r.con("give DoomerfallGunMaterial 10")
+                    time.sleep(0.3)
+                r.con("+attack")
+                if standin:
+                    r.con("+altattack")
+                time.sleep(1.5)
+                r.con("-attack")
+                r.con("-altattack")
+                time.sleep(0.7)
+
+        def check_fired(text, g, mat, label):
+            weapon = g["cls"][:-len("Pickup")] if g["cls"].endswith("Pickup") else g["cls"]
+            seen = hand_frames(text).get(weapon, set())
+            shot = sorted(seen & firing_frames(weapon))
+            late = re.findall(rf"tint: late frame (\S+) for {weapon} {mat}\b", text)
+            report(f"tint: {weapon} {mat} first drawn in hand" in text or f"tint: {weapon} {mat} first drawn in hand" in r.log()[:fire_mark], f"{label}{weapon} ({mat}) drawn in hand from its {mat} set")
+            report(bool(shot) and not [f for f in shot if f in late], f"{label}{weapon} ({mat}) firing frames drawn tinted: {shot}; late frames {late}")
+            if weapon == "RLAntiFreakJackal" and label:
+                report(bool({"AFJ2B0", "AFJ2C0"} & seen), f"{label}AntiFreakJackal dual-wield firing frames drawn: {sorted({'AFJ2B0', 'AFJ2C0'} & seen)}")
+
+        fire_mark = len(r.log())
+        r.con("sv_infiniteammo 1")
+        fire(False)
+        time.sleep(1)
+        mark2 = len(r.log())
+        pass1 = r.log()[fire_mark:mark2]
+        for g in chosen:
+            weapon = g["cls"][:-len("Pickup")] if g["cls"].endswith("Pickup") else g["cls"]
+            if g["material"] < 2:
+                report(not re.search(rf"tint: {weapon} \S+ first drawn in hand", r.log()[:mark2]), f"{weapon} ({NAMES[g['material']]}) in hand: untinted (no tint set drawn)")
+            else:
+                check_fired(pass1, g, NAMES[g["material"]], "")
+        r.con("give RLAntiFreakJackalDemonArtifacts")
+        fire(True)
+        time.sleep(1)
+        # Pistol-slot guns (AntiFreakJackal, the nano pistol) stay in Daggerfall's inventory when key 2 already holds the
+        # starter pistol, so no hotkey draws them: give and draw them through Doom's console for this stand-in pass.
+        reached = hand_frames(r.log()[mark2:])
+        for cls in SPECIAL:
+            weapon = cls[:-len("Pickup")]
+            if weapon not in reached:
+                r.con(f"give {weapon}")
+                r.con(f"use {weapon}")
+                time.sleep(1.5)
+                r.con("take DoomerfallGunMaterial 16")
+                r.con("give DoomerfallGunMaterial 10")
+                time.sleep(0.3)
+                r.con("+attack")
+                r.con("+altattack")
+                time.sleep(2)
+                r.con("-attack")
+                r.con("-altattack")
+                time.sleep(0.7)
+        time.sleep(1)
+        pass2 = r.log()[mark2:]
+        for g in chosen:
+            if g["cls"] in SPECIAL:
+                check_fired(pass2, g, "Daedric", "stand-in Daedric: ")
+        body = r.log()
         df = read(r.df_log)
         for g in chosen:
             if g["material"] >= 2:

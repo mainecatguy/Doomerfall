@@ -10,11 +10,36 @@ class MTHarness : StaticEventHandler
 	static const double DOORDATA[] = { @DOOR@ };
 	static const String GUNS[] = { "RLPistolPickup", "RLShotgunPickup", "RLCombatShotgunPickup", "RLChaingunPickup",
 		"RLPlasmaRiflePickup", "RLRocketLauncherPickup", "RLBFG9000Pickup", "RLStormUziPickup", "RLLaserRiflePickup",
-		"RLMinigunPickup", "RLUziPickup", "RLBattleRiflePickup", "RLDoubleShotgunPickup", "RLSuperShotgunPickup" };
+		"RLMinigunPickup", "RLUziPickup", "RLBattleRiflePickup", "RLDoubleShotgunPickup", "RLSuperShotgunPickup",
+		// materialtint 04: the card's special cases, three of each so at least one likely rolls a tinted material.
+		"RLAntiFreakJackalPickup", "RLAntiFreakJackalPickup", "RLAntiFreakJackalPickup",
+		"RLTristarBlasterPickup", "RLTristarBlasterPickup", "RLTristarBlasterPickup",
+		"RLNanoManufactureAmmoPistolPickup", "RLNanoManufactureAmmoPistolPickup", "RLNanoManufactureAmmoPistolPickup",
+		"RLNanoShrapnelPlasmaShotgunPickup", "RLNanoShrapnelPlasmaShotgunPickup", "RLNanoShrapnelPlasmaShotgunPickup" };
 	const LIMIT = 35 * 30;
 
 	int phase, timer, step, takeAt, key;
 	bool done, go;
+	Weapon lastWeapon;
+	Array<String> lastFrames;
+
+	// Logs the held weapon when it changes and every weapon layer's frame when it changes ("MTPSP <layer> <frame>"),
+	// so paired.py can see which frames (firing frames included) were drawn in hand. Runs after done too.
+	void LogHand()
+	{
+		let w = players[0].ReadyWeapon;
+		if (w != lastWeapon) { lastWeapon = w; Console.Printf("MTWEAPON %s", w ? w.GetClassName() : 'none'); }
+		int i = 0;
+		for (let psp = players[0].psprites; psp; psp = psp.Next)
+		{
+			if (!psp.CurState || psp.Caller != w) continue;
+			TextureID tex = psp.CurState.GetSpriteTexture(0, 0, (0, 0), psp.Sprite, psp.Frame);
+			String name = String.Format("%d %s", psp.ID, TexMan.GetName(tex));
+			if (i >= lastFrames.Size()) lastFrames.Push("");
+			if (lastFrames[i] != name) { lastFrames[i] = name; Console.Printf("MTPSP %s", name); }
+			i++;
+		}
+	}
 	Array<int> takes;
 	Array<Actor> items;
 	vector3 home;
@@ -50,7 +75,9 @@ class MTHarness : StaticEventHandler
 
 	override void WorldTick()
 	{
-		if (done || !playeringame[0] || !players[0].mo) return;
+		if (!playeringame[0] || !players[0].mo) return;
+		LogHand();
+		if (done) return;
 		let p = players[0].mo;
 		p.bNOTARGET = true;
 		players[0].cheats |= CF_GODMODE;
@@ -68,14 +95,19 @@ class MTHarness : StaticEventHandler
 			Next();
 			break;
 		case 1: // A fan of guns 160 units ahead, all in view.
-			for (int i = 0; i < GUNS.Size(); i++)
+			// One gun every 15 tics, so each one's material answer is logged before the next spawns (paired.py maps
+			// spawn index to floor id by that order; copies of one class are otherwise indistinguishable).
+			if (timer % 15 != 1) break;
 			{
-				double a = p.angle - 35 + 70.0 * i / (GUNS.Size() - 1);
-				Actor mo = Actor.Spawn(GUNS[i], (home.xy + (cos(a), sin(a)) * 160, home.z), ALLOW_REPLACE);
+				// The first 14 in a row 160 units ahead, the special cases in a second row behind it.
+				int i = step;
+				bool back = i >= 14;
+				double a = back ? p.angle - 40 + 80.0 * (i - 14) / (GUNS.Size() - 15) : p.angle - 35 + 70.0 * i / 13;
+				Actor mo = Actor.Spawn(GUNS[i], (home.xy + (cos(a), sin(a)) * (back ? 240 : 160), home.z), ALLOW_REPLACE);
 				items.Push(mo);
 				Console.Printf("MTSPAWN %d %s", i, mo ? mo.GetClassName() : 'none');
 			}
-			Next();
+			if (++step >= GUNS.Size()) Next();
 			break;
 		case 2: // Python names the guns to take.
 			if (timer > LIMIT) { Console.Printf("MTDONE no takes named"); done = true; break; }
