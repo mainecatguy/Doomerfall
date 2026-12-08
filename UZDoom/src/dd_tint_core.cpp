@@ -39,16 +39,31 @@ static void mul(const double m[3][3], const double *x, double *y) { for (int i =
 static void lin2lab(const double *x, double *o) { double t[3]; mul(M1, x, t); for (double &v : t) v = std::cbrt(v); mul(M2, t, o); }
 static void lab2lin(const double *x, double *o) { double t[3]; mul(iM2, x, t); for (double &v : t) v = std::pow(v, 3.0); mul(iM1, t, o); }
 static bool inGamut(const double *r) { for (int i = 0; i < 3; i++) if (r[i] < -1e-6 || r[i] > 1 + 1e-6) return false; return true; }
+// inGamut(lab2lin(x)), decided first with v*v*v in place of pow(v, 3.0) (materialtint 06). The two differ by a few ulp
+// (under 1e-13 after iM1), so when every channel is more than GE from both bounds the answer is the same; otherwise the
+// exact pow decides. Same result, far fewer pow calls in the bisection below.
+static const double GE = 1e-10;
+static bool inGamutLab(const double *x)
+{
+	double t[3], r[3]; mul(iM2, x, t); for (double &v : t) v = v * v * v; mul(iM1, t, r);
+	bool sure = true;
+	for (int i = 0; i < 3; i++)
+	{
+		if (r[i] < -1e-6 - GE || r[i] > 1 + 1e-6 + GE) return false;
+		if (r[i] < -1e-6 + GE || r[i] > 1 + 1e-6 - GE) sure = false;
+	}
+	if (sure) return true;
+	lab2lin(x, r);
+	return inGamut(r);
+}
 static void gamut(const double *lab, double *rgb)
 {
-	lab2lin(lab, rgb);
-	if (inGamut(rgb)) return;
+	if (inGamutLab(lab)) { lab2lin(lab, rgb); return; }
 	double lo = 0, hi = 1;
 	for (int i = 0; i < 30; i++)
 	{
-		double k = (lo + hi) / 2, t[3] = {lab[0], lab[1] * k, lab[2] * k}, r[3];
-		lab2lin(t, r);
-		if (inGamut(r)) lo = k; else hi = k;
+		double k = (lo + hi) / 2, t[3] = {lab[0], lab[1] * k, lab[2] * k};
+		if (inGamutLab(t)) lo = k; else hi = k;
 	}
 	double t[3] = {lab[0], lab[1] * lo, lab[2] * lo};
 	lab2lin(t, rgb);
@@ -136,6 +151,16 @@ struct Img
 				const int i = y * W + x;
 				if (only && !only[i]) continue;
 				int n = 0;
+				if (y >= r && y < H - r && x >= r && x < W - r)	// interior: no clipping, same visiting order
+				{
+					for (int dy = -r; dy <= r; dy++)
+					{
+						const double *row = &X[size_t(y + dy) * W + x];
+						for (int dx = -r; dx <= r; dx++) { const double v = row[dx]; if (v == v) buf[n++] = v; }
+					}
+					f(i, buf, n);
+					continue;
+				}
 				for (int dy = -r; dy <= r; dy++)
 				{
 					const int yy = y + dy;
@@ -592,6 +617,22 @@ struct Crop
 	template <class T> void Paste(const T *b, T *a, int W, int ch) const { for (int y = 0; y < h; y++) memcpy(a + (size_t(y0 + y) * W + x0) * ch, b + size_t(y) * w * ch, sizeof(T) * w * ch); }
 	template <class T> vector<T> Full(const vector<T> &b, int W, int H) const { vector<T> a(size_t(W) * H, T(0)); Paste(b.data(), a.data(), W, 1); return a; }
 };
+// Decide, remembering the last few results per worker thread (materialtint 06). Decide depends only on the image bytes,
+// its size and the material, so an identical input gives the identical decision. This removes repeated work: firing
+// frames that share a pre-shot frame (BFG 9000: all four use BFGGA0) decide on the same cropped pre-shot frame, which is
+// also that frame's own normal conversion when the set's frames are cropped the same way.
+static bool DecideCached(const uint8_t *a, int W, int H, int mat, Decision &d)
+{
+	struct Entry { int W = 0, H = 0, mat = -1; bool ok = false; vector<uint8_t> px; Decision d; };
+	thread_local Entry cache[4]; thread_local int next = 0;
+	const size_t bytes = size_t(W) * H * 4;
+	for (const Entry &e : cache)
+		if (e.mat == mat && e.W == W && e.H == H && !memcmp(e.px.data(), a, bytes)) { if (e.ok) d = e.d; return e.ok; }
+	const bool ok = Decide(a, W, H, mat, d);
+	Entry &e = cache[next]; next = (next + 1) % 4;
+	e.W = W; e.H = H; e.mat = mat; e.ok = ok; e.px.assign(a, a + bytes); e.d = ok ? d : Decision{};
+	return ok;
+}
 static bool DecideCropped(const uint8_t *a, int W, int H, int mat, Decision &d)
 {
 	const Crop b(W, H, [&](int i) { return a[i * 4 + 3] > 0; });
@@ -599,7 +640,7 @@ static bool DecideCropped(const uint8_t *a, int W, int H, int mat, Decision &d)
 	const vector<uint8_t> c = b.Cut(a, W, 4);
 	Decision s;
 	// On false Decide stops before filling every array (k stays empty), and every caller discards d.
-	if (!Decide(c.data(), b.w, b.h, mat, s)) return false;
+	if (!DecideCached(c.data(), b.w, b.h, mat, s)) return false;
 	d.g = s.g; d.A = s.A; d.factor = s.factor;
 	d.m = b.Full(s.m, W, H); d.wd = b.Full(s.wd, W, H); d.k = b.Full(s.k, W, H);
 	return true;
@@ -680,7 +721,7 @@ bool TintNormal(const uint8_t *in, int W, int H, int mat, const GunOptions &o, u
 {
 	const Img I(W, H); const int N = I.N;
 	Decision d;
-	if (Decide(in, W, H, mat, d)) Apply(in, W, H, mat, d, out);
+	if (DecideCached(in, W, H, mat, d)) Apply(in, W, H, mat, d, out);
 	else memcpy(out, in, size_t(N) * 4);
 	VB al(N); for (int i = 0; i < N; i++) al[i] = in[i * 4 + 3] > 0;
 	const VD L = LightnessMap(in, N, &al);
