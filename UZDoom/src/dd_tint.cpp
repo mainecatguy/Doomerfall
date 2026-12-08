@@ -28,6 +28,7 @@
 #include "d_player.h"
 #include "dd_tint.h"
 #include "dd_tint_core.h"
+#include "filesystem.h"
 #include "gametexture.h"
 #include "p_pspr.h"
 #include "r_data/sprites.h"
@@ -456,6 +457,8 @@ void PlanFiring(Set *s, PClassActor *cls)
 		if (st.Frame >= def.numframes) continue;
 		const spriteframe_t &sf = SpriteFrames[def.spriteframes + st.Frame];
 		auto it = sf.Texture[0].isValid() ? s->bySource.find(sf.Texture[0].GetIndex()) : s->bySource.end();
+		// as drla.frame_sequence, which knows only sprite files: a TEXTURES composite (Longhorn's LONGO0) takes no part
+		if (it != s->bySource.end() && fileSystem.CheckNumForName(it->second->src->GetName().GetChars(), FileSys::ns_sprites) < 0) continue;
 		if (it != s->bySource.end()) seq.push_back({ it->second, st.sprite, (st.StateFlags & STF_FULLBRIGHT) != 0 });
 	}
 	std::unordered_map<Entry *, bool> firing;
