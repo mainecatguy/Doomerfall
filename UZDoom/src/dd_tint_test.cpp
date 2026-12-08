@@ -75,13 +75,13 @@ bool RunGun(const std::filesystem::path &dir, double &bfgUzi)
 {
 	const std::string gun = dir.filename().string();
 	std::ifstream gt(dir / "gun.txt");
-	struct Fr { std::string lump, kind, pre; int w, h; };
+	struct Fr { std::string lump, kind, pre; int w, h, gx, gy; };
 	std::vector<Fr> frs;
 	std::string key;
 	while (gt >> key)
 	{
-		Fr f; int gx, gy;
-		if (key == "frame" && gt >> f.lump >> f.w >> f.h >> gx >> gy >> f.kind >> f.pre) frs.push_back(f);
+		Fr f;
+		if (key == "frame" && gt >> f.lump >> f.w >> f.h >> f.gx >> f.gy >> f.kind >> f.pre) frs.push_back(f);
 		else { std::string rest; std::getline(gt, rest); }
 	}
 	bool ok = true;
@@ -105,7 +105,10 @@ bool RunGun(const std::filesystem::path &dir, double &bfgUzi)
 			if (!mat)	// the engine's source pixels against the ones Python read (opaque pixels and alpha)
 			{
 				const auto in = ReadAll(dir / (f.lump + ".in.rgba"));
-				FBitmap b = TexMan.GetGameTexture(src)->GetTexture()->GetBgraBitmap(nullptr, nullptr);
+				FGameTexture *gtex = TexMan.GetGameTexture(src);
+				const int ox = gtex->GetTexelLeftOffset(0), oy = gtex->GetTexelTopOffset(0);
+				if (ox != f.gx || oy != f.gy) DD_DebugPrintf("DDTINT %s: %s offsets %d,%d, reference %d,%d\n", gun.c_str(), f.lump.c_str(), ox, oy, f.gx, f.gy);
+				FBitmap b = gtex->GetTexture()->GetBgraBitmap(nullptr, nullptr);
 				for (int i = 0; i < f.w * f.h && (int)in.size() == f.w * f.h * 4; i++)
 				{
 					const uint8_t *q = b.GetPixels() + size_t(i / f.w) * b.GetPitch() + (i % f.w) * 4;

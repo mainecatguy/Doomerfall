@@ -38,6 +38,7 @@
 #include "dd_lootrng.h"
 
 bool DD_ItemsAskGunMaterial(uint32_t request, uint64_t id, const char *cls);	// dd_items.cpp
+bool DD_TintRawPng(int lump, int w, int h, std::vector<uint8_t> &rgba);		// dd_tint_png.cpp
 
 namespace
 {
@@ -57,7 +58,9 @@ struct Entry
 	int ox = 0, oy = 0;				// the source's sprite offsets (where it sits on the firing-frame canvas)
 	Entry *pre = nullptr;			// a firing frame's pre-shot frame (run.firing_pairs), converted from both
 	bool keepIn = false;			// a pre-shot or gun-colour frame: its source stays until the set is done
+	bool onCanvas = false;			// a firing or pre-shot frame: also read whole, into full
 	std::vector<uint8_t> in;		// cropped RGBA source, freed once converted
+	std::vector<uint8_t> full;		// onCanvas frames: the whole RGBA source, transparent pixels with the PNG's own colour
 	std::vector<uint32_t> px;		// tinted canvas, BGRA
 	FTextureID id;					// the tinted texture
 	std::atomic<bool> done{false};
@@ -102,16 +105,17 @@ std::atomic<size_t> bytesTotal{0};
 PClassActor *tokenClass;
 bool tokenLooked;
 
-// A cropped source placed on the firing-frame canvas (offset point at CanvasX, CanvasY), as the Python reference does.
+// A whole source placed on the firing-frame canvas (offset point at CanvasX, CanvasY), as the Python reference does
+// (drla.on_canvas): the sprite's transparent pixels keep their colour, which the method reads.
 void PlaceOnCanvas(const Entry *e, std::vector<uint8_t> &c)
 {
 	c.assign(size_t(ddtint::CanvasW) * ddtint::CanvasH * 4, 0);
-	const int x0 = ddtint::CanvasX - e->ox + e->cx, y0 = ddtint::CanvasY - e->oy + e->cy;
-	for (int y = 0; y < e->ch; y++)
-		for (int x = 0; x < e->cw; x++)
+	const int x0 = ddtint::CanvasX - e->ox, y0 = ddtint::CanvasY - e->oy;
+	for (int y = 0; y < e->h; y++)
+		for (int x = 0; x < e->w; x++)
 		{
 			const int cx = x0 + x, cy = y0 + y;
-			if (cx >= 0 && cy >= 0 && cx < ddtint::CanvasW && cy < ddtint::CanvasH) memcpy(&c[(size_t(cy) * ddtint::CanvasW + cx) * 4], &e->in[(size_t(y) * e->cw + x) * 4], 4);
+			if (cx >= 0 && cy >= 0 && cx < ddtint::CanvasW && cy < ddtint::CanvasH) memcpy(&c[(size_t(cy) * ddtint::CanvasW + cx) * 4], &e->full[(size_t(y) * e->w + x) * 4], 4);
 		}
 }
 
@@ -119,7 +123,7 @@ void PlaceOnCanvas(const Entry *e, std::vector<uint8_t> &c)
 void Convert(Entry *e, std::vector<uint8_t> &out)
 {
 	Set *s = e->set;
-	if (e->pre && !e->pre->in.empty() && s->opt.conv != ddtint::GunOptions::NanoOnly)
+	if (e->pre && !e->pre->full.empty() && !e->full.empty() && s->opt.conv != ddtint::GunOptions::NanoOnly)
 	{
 		if (!s->gc)
 		{
@@ -167,7 +171,7 @@ void Work()
 		const int64_t t0 = NowNs();
 		e->px.assign(size_t(e->w) * e->h, 0);
 		if (e->cw > 0) Convert(e, out);
-		if (!e->keepIn) std::vector<uint8_t>().swap(e->in);
+		if (!e->keepIn) { std::vector<uint8_t>().swap(e->in); std::vector<uint8_t>().swap(e->full); }
 		const int64_t t1 = NowNs();
 		bool last;
 		{
@@ -180,7 +184,7 @@ void Work()
 			if (last) s->doneNs = t1;
 		}
 		if (last)	// the kept sources are no longer needed
-			for (Entry *k : e->set->entries) if (k->keepIn && k->done) std::vector<uint8_t>().swap(k->in);
+			for (Entry *k : e->set->entries) if (k->keepIn && k->done) { std::vector<uint8_t>().swap(k->in); std::vector<uint8_t>().swap(k->full); }
 		doneCv.notify_all();
 	}
 }
@@ -216,6 +220,19 @@ void ReadSource(Entry *e)
 		uint8_t *d = e->in.data() + size_t(y) * e->cw * 4;
 		for (int x = 0; x < e->cw; x++, s += 4, d += 4) { d[0] = s[2]; d[1] = s[1]; d[2] = s[0]; d[3] = s[3]; }
 	}
+	if (!e->onCanvas) return;
+	std::vector<uint8_t> raw;
+	const bool haveRaw = DD_TintRawPng(e->src->GetSourceLump(), w, h, raw);
+	e->full.resize(size_t(w) * h * 4);
+	for (int y = 0; y < h; y++)
+		for (int x = 0; x < w; x++)
+		{
+			const uint8_t *s = p + size_t(y) * bmp.GetPitch() + x * 4;
+			uint8_t *d = &e->full[(size_t(y) * w + x) * 4];
+			const uint8_t *r = haveRaw ? &raw[(size_t(y) * w + x) * 4] : nullptr;
+			if (!s[3] && r && !r[3]) memcpy(d, r, 4);	// the PNG's colour under a transparent pixel
+			else { d[0] = s[2]; d[1] = s[1]; d[2] = s[0]; d[3] = s[3]; }
+		}
 }
 
 Entry *AddEntry(Set *s, FTextureID srcId, bool pickup)
@@ -454,7 +471,7 @@ void PlanFiring(Set *s, PClassActor *cls)
 		for (int j = i + 1; j < (int)seq.size() && !pre; j++) if (!seq[j].bright && seq[j].sprite == seq[i].sprite) pre = seq[j].e;
 		for (int j = i - 1; j >= 0 && !pre; j--) if (!seq[j].bright) pre = seq[j].e;
 		if (!pre && !normal.empty()) pre = normal[0];
-		if (pre) { seq[i].e->pre = pre; pre->keepIn = true; }	// as in Python, even a frame shown bright elsewhere
+		if (pre) { seq[i].e->pre = pre; pre->keepIn = true; seq[i].e->onCanvas = pre->onCanvas = true; }	// as in Python, even a frame shown bright elsewhere
 	}
 	s->gcFrames = normal;
 	for (Entry *e : normal) e->keepIn = true;
