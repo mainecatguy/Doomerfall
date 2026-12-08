@@ -30,6 +30,10 @@ FARG_ADVANCED(ddtinttest, "Doomerfall", "folder", "Material tint test only: comp
 
 FARG_ADVANCED(ddtintids, "Doomerfall", "", "Material tint paired test only: gives floor guns without a lasting id one, as a monster drop has.");
 
+FARG_ADVANCED(ddtintcache, "Doomerfall", "folder", "Material tint test only: keeps the tint cache files in this folder instead of the local cache folder.");
+
+const char *DD_TintTestCacheDir() { return Args->CheckValue(FArg_ddtintcache); }
+
 namespace
 {
 std::vector<uint8_t> ReadAll(const std::filesystem::path &p)
@@ -210,5 +214,5 @@ void DD_TintTestTick(FLevelLocals *Level)
 		if (d.is_directory()) { ok &= std::filesystem::exists(d.path() / "gun.txt") ? RunGun(d.path(), bfgUzi) : RunSet(d.path()); sets++; }
 	if (bfgUzi > 0) DD_DebugPrintf("DDTINT BFG 9000 + Storm Uzi, all 8 materials: worker %.1f ms\n", bfgUzi);
 	DD_DebugPrintf("DDTINT %s (%d sets)\n", ok && sets ? "PASS" : "FAIL", sets);
-	C_DoCommand("wait 5; quit");
+	AddCommandString("wait 5; quit");	// C_DoCommand does not know "wait" (the run never quit)
 }

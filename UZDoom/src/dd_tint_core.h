@@ -4,6 +4,7 @@
 // Stages, each replaceable on its own: F14 Decide / Apply (f14split.py), TintNormal (method.tint_normal), TintFiring
 // (method.tint_firing_split / tint_firing_glow), Nano (nano.py), and the per-gun choices (run.py).
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace ddtint
@@ -31,6 +32,28 @@ struct GunColours
 	std::vector<uint8_t> t = std::vector<uint8_t>(1 << 15, 0);
 	void Add(const uint8_t *rgba, int W, int H);
 };
+
+// Cache of the material-independent analysis (materialtint 07). Keys are a 128-bit hash of the analysed pixels, their
+// size, the method version and the converter build, so a changed sprite or converter misses instead of reading stale
+// data. Values are opaque bytes. MemCache keeps them in memory; the engine's file cache derives from it.
+struct Key { uint64_t a = 0, b = 0; bool operator==(const Key &o) const { return a == o.a && b == o.b; } };
+Key HashBytes(const void *p, size_t n, Key seed);
+Key VersionKey();	// the method version and converter build (a cache file written by another build is discarded)
+struct Cache
+{
+	virtual ~Cache() {}
+	virtual bool Get(const Key &k, std::vector<uint8_t> &v) = 0;
+	virtual void Put(const Key &k, std::vector<uint8_t> &&v) = 0;
+};
+
+// A frame split into its material-independent part (PrepareFrame: the analysis, alignment, masks and everything else
+// that is the same in every material) and the per-material colouring (TintPrepared). Same output as Convert.
+struct Prepared;
+struct PreparedFree { void operator()(Prepared *p) const; };
+typedef std::unique_ptr<Prepared, PreparedFree> PreparedPtr;
+PreparedPtr PrepareFrame(const uint8_t *in, const uint8_t *P, int W, int H, const GunColours *gc, const GunOptions &o, Cache *c);
+bool TintPrepared(const Prepared &p, const uint8_t *in, int mat, uint8_t *out);
+size_t PreparedBytes(const Prepared &p);
 
 // All images are RGBA8, W*H*4; out may not alias in. Each returns false when it changed nothing (out = in).
 bool TintNormal(const uint8_t *in, int W, int H, int mat, const GunOptions &o, uint8_t *out);
