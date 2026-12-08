@@ -77,7 +77,8 @@ static int Stages(char **argv)
 	double c[3]; const VB lasso = SplitLasso(s, LinOf(F.data(), I.N), c);
 	o.write((const char *)lasso.data(), lasso.size()); o.write((const char *)c, 24);
 	const VD fl = LinOf(F.data(), I.N);
-	for (int i = 0; i < I.N; i++) { double g = 0, sv = 0; if (lasso[i]) Split(&fl[i * 3], c, g, sv); o.write((const char *)&g, 8); o.write((const char *)&sv, 8); }
+	const int rows = int(std::count_if(lasso.begin(), lasso.end(), [](auto v) { return v != 0; }));
+	for (int i = 0; i < I.N; i++) { double g = 0, sv = 0; if (lasso[i]) Split(&fl[i * 3], c, rows, g, sv); o.write((const char *)&g, 8); o.write((const char *)&sv, 8); }
 	std::vector<uint8_t> R2(F); FiringSplit(s, 0, GunOptions(), R2.data());
 	o.write((const char *)R2.data(), R2.size());
 	return 0;

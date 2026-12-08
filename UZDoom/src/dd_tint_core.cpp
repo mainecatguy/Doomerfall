@@ -999,17 +999,24 @@ static void Finish(const Firing &s, const vector<uint8_t> &T, const VB &where, c
 
 // split method (method.tint_firing_split)
 static const double SPLIT_HUE = 35, SPLIT_MIN_C = .03;
-static void Split(const double *f, const double *c, double &g, double &s)
+// rows: how many pixels Python splits in one call (the lasso size). numpy's OpenBLAS rounds a one-row product
+// differently from a product of several rows (measured on this machine's numpy, tools/material_tint/README.md):
+// (f @ A) @ inv.T sums the second product the other way round for one row, and f @ c (gemv) for two or more rows
+// takes the terms in the order 1, 0, 2.
+static void Split(const double *f, const double *c, int rows, double &g, double &s)
 {
-	// numpy: A = [1 c], inv(A.T A) by LAPACK (LU, partial pivot: the 3 leads), gs = (f @ A) @ inv.T
+	// numpy: A = [1 c], inv(A.T A) by OpenBLAS dgesv against the identity (LU with the 3 as pivot, then triangular
+	// solves that multiply by the pivots' reciprocals), gs = (f @ A) @ inv.T. Matched bit for bit on 4001 flash colours.
 	const double one[3] = {1, 1, 1};
 	const double a00 = dot3(one, one), a01 = dot3(one, c), a11 = dot3(c, c);
-	const double l = a01 * (1 / a00), u = a11 - l * a01;
-	const double i11 = 1 / u, i10 = -l / u, i01 = (0 - a01 * i11) / a00, i00 = (1 - a01 * i10) / a00;
+	const double l = a01 * (1 / a00), u = a11 - l * a01, r00 = 1 / a00, r11 = 1 / u;
+	const double i10 = -l * r11, i00 = std::fma(-a01, i10, 1.0) * r00;
+	const double i11 = 1.0 * r11, i01 = std::fma(-a01, i11, 0.0) * r00;
 	const double fa0 = dot3(f, one), fa1 = dot3(f, c);
-	g = std::fma(fa1, i01, fa0 * i00); s = std::fma(fa1, i11, fa0 * i10);
+	if (rows == 1) { g = std::fma(fa0, i00, fa1 * i01); s = std::fma(fa0, i10, fa1 * i11); }
+	else { g = std::fma(fa1, i01, fa0 * i00); s = std::fma(fa1, i11, fa0 * i10); }
 	if (s < 0) { g = ((0. + f[0]) + f[1] + f[2]) / 3; s = 0; }
-	if (g < 0) { s = dot3(f, c) / dot3(c, c); g = 0; }
+	if (g < 0) { s = (rows == 1 ? dot3(f, c) : std::fma(f[2], c[2], std::fma(f[0], c[0], f[1] * c[1]))) / dot3(c, c); g = 0; }
 }
 // flash_colour and the lasso: gun metal next to the flame that carries the flash colour. c: the flash colour.
 static VB SplitLasso(const Firing &s, const VD &f, double *c)
@@ -1050,10 +1057,11 @@ static void FiringSplit(Firing &s, int mat, const GunOptions &o, uint8_t *out)
 	double c[3] = {0, 0, 0};
 	const VB lasso = SplitLasso(s, f, c);
 	vector<uint8_t> U(s.F, s.F + size_t(N) * 4); VD flash(size_t(N) * 3, 0.0);
+	const int rows = int(std::count_if(lasso.begin(), lasso.end(), [](auto v) { return v != 0; }));	// numpy's rounding depends on it (see Split)
 	for (int i = 0; i < N; i++)
 	{
 		if (!lasso[i]) continue;
-		double g, sv; Split(&f[i * 3], c, g, sv);
+		double g, sv; Split(&f[i * 3], c, rows, g, sv);
 		const uint8_t gb = to8(g); U[i * 4] = U[i * 4 + 1] = U[i * 4 + 2] = gb;
 		for (int q = 0; q < 3; q++) flash[i * 3 + q] = sv * c[q];
 	}
