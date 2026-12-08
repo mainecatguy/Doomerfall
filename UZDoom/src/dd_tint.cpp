@@ -9,14 +9,19 @@
 // converts sets, frame by frame, in FIFO order: pickup frames first, then the first-person frames. A set is shown only
 // whole: a floor item stays hidden until its pickup frames are done, and the weapon sprite waits (blocks the frame) until
 // the whole first-person set is done, after moving that set to the front of the queue. Source frames are read on the
-// game thread when a set is queued, because UZDoom's file system is not thread safe. Converted sets stay in memory
-// (no disk cache); above MemoryCap, sets not drawn for EvictAfterMs are freed, least recently drawn first.
+// game thread when a set is queued, because UZDoom's file system is not thread safe. Converted sets stay in memory;
+// above MemoryCap, sets not drawn for EvictAfterMs are freed, least recently drawn first. Each frame's
+// material-independent work is cached per gun (memory and a local cache file, see GunPrep), so only the colouring runs
+// per material.
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdio>
 #include <deque>
+#include <filesystem>
 #include <map>
+#include <string>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -30,6 +35,7 @@
 #include "dd_tint_core.h"
 #include "filesystem.h"
 #include "gametexture.h"
+#include "i_specialpaths.h"
 #include "p_pspr.h"
 #include "r_data/sprites.h"
 #include "r_state.h"
@@ -40,6 +46,7 @@
 
 bool DD_ItemsAskGunMaterial(uint32_t request, uint64_t id, const char *cls);	// dd_items.cpp
 bool DD_TintRawPng(int lump, int w, int h, std::vector<uint8_t> &rgba);		// dd_tint_png.cpp
+const char *DD_TintTestCacheDir();											// dd_tint_test.cpp (-ddtintcache)
 
 namespace
 {
@@ -120,6 +127,97 @@ void PlaceOnCanvas(const Entry *e, std::vector<uint8_t> &c)
 		}
 }
 
+// The material-independent part of each frame (materialtint 07), per gun, worker thread only. A frame's analysis and
+// alignment are kept in a file per gun in the local cache folder (cacheDir), so a gun seen before skips them; the file
+// is thrown away whole when the converter build differs, and each entry is keyed by a hash of its pixels. Prepared
+// frames stay in memory, keyed by a hash of their input, so the gun's other materials only colour; above PrepCap the
+// least recently used guns are dropped.
+constexpr size_t PrepCap = size_t(256) << 20;
+std::string cacheDir;	// set in Start (game thread); empty: no file cache
+struct FileCache : ddtint::Cache
+{
+	struct KH { size_t operator()(const ddtint::Key &k) const { return size_t(k.a ^ k.b); } };
+	std::unordered_map<ddtint::Key, std::vector<uint8_t>, KH> m;
+	std::string path; bool dirty = false;
+	bool Get(const ddtint::Key &k, std::vector<uint8_t> &v) override { auto it = m.find(k); if (it == m.end()) return false; v = it->second; return true; }
+	void Put(const ddtint::Key &k, std::vector<uint8_t> &&v) override { m[k] = std::move(v); dirty = true; }
+	void Load()
+	{
+		FILE *f = path.empty() ? nullptr : fopen(path.c_str(), "rb");
+		if (!f) return;
+		ddtint::Key ver, k; uint32_t n;
+		if (fread(&ver, sizeof ver, 1, f) == 1 && ver == ddtint::VersionKey())
+			while (fread(&k, sizeof k, 1, f) == 1 && fread(&n, 4, 1, f) == 1 && n < (64u << 20))
+			{
+				std::vector<uint8_t> v(n);
+				if (n && fread(v.data(), n, 1, f) != 1) break;
+				m[k] = std::move(v);
+			}
+		fclose(f);
+	}
+	void Save()
+	{
+		if (!dirty || path.empty()) return;
+		dirty = false;
+		const std::string tmp = path + ".tmp";
+		FILE *f = fopen(tmp.c_str(), "wb");
+		if (!f) return;
+		const ddtint::Key ver = ddtint::VersionKey();
+		bool ok = fwrite(&ver, sizeof ver, 1, f) == 1;
+		for (auto &kv : m) { const uint32_t n = uint32_t(kv.second.size()); ok = ok && fwrite(&kv.first, sizeof kv.first, 1, f) == 1 && fwrite(&n, 4, 1, f) == 1 && (!n || fwrite(kv.second.data(), n, 1, f) == 1); }
+		ok = fclose(f) == 0 && ok;
+		std::error_code ec;
+		if (ok) std::filesystem::rename(tmp, path, ec);
+		if (!ok || ec) { std::filesystem::remove(tmp, ec); DD_DebugPrintf("tint: could not write %s\n", path.c_str()); }
+	}
+};
+struct GunPrep
+{
+	FileCache file;
+	std::unordered_map<ddtint::Key, ddtint::PreparedPtr, FileCache::KH> frames;
+	size_t bytes = 0; int64_t used = 0;
+};
+std::map<std::string, std::unique_ptr<GunPrep>> preps;
+size_t prepBytes;
+
+GunPrep &PrepFor(Set *s)
+{
+	static int64_t clock;
+	auto &g = preps[s->name.GetChars()];
+	if (!g)
+	{
+		g = std::make_unique<GunPrep>();
+		if (!cacheDir.empty()) g->file.path = cacheDir + "/" + s->name.GetChars() + ".ddtc";
+		g->file.Load();
+	}
+	g->used = ++clock;
+	while (prepBytes > PrepCap)
+	{
+		GunPrep *old = nullptr;
+		for (auto &kv : preps) if (kv.second.get() != g.get() && kv.second->bytes && (!old || kv.second->used < old->used)) old = kv.second.get();
+		if (!old) break;
+		prepBytes -= old->bytes; old->bytes = 0; old->frames.clear();
+	}
+	return *g;
+}
+
+// The prepared frame for this entry's source (and pre-shot source), made on first use. Keyed by the source textures,
+// which every set of the gun shares; the file cache below it is keyed by the pixels themselves.
+const ddtint::Prepared &Prepared(Entry *e, const uint8_t *in, const uint8_t *P, int w, int h)
+{
+	Set *s = e->set;
+	GunPrep &g = PrepFor(s);
+	const ddtint::Key key{uint64_t(uintptr_t(e->src)), uint64_t(uintptr_t(P && e->pre ? e->pre->src : nullptr))};
+	auto &p = g.frames[key];
+	if (!p)
+	{
+		p = ddtint::PrepareFrame(in, P, w, h, P ? s->gc.get() : nullptr, s->opt, &g.file);
+		const size_t b = ddtint::PreparedBytes(*p);
+		g.bytes += b; prepBytes += b;
+	}
+	return *p;
+}
+
 // Converts one frame on the worker: a firing frame on the canvas with its pre-shot frame, any other frame on its crop.
 void Convert(Entry *e, std::vector<uint8_t> &out)
 {
@@ -135,7 +233,7 @@ void Convert(Entry *e, std::vector<uint8_t> &out)
 		PlaceOnCanvas(e, F);
 		PlaceOnCanvas(e->pre, P);
 		R.resize(F.size());
-		ddtint::Convert(F.data(), P.data(), ddtint::CanvasW, ddtint::CanvasH, s->mat, s->gc.get(), s->opt, R.data());
+		ddtint::TintPrepared(Prepared(e, F.data(), P.data(), ddtint::CanvasW, ddtint::CanvasH), F.data(), s->mat, R.data());
 		const int x0 = ddtint::CanvasX - e->ox, y0 = ddtint::CanvasY - e->oy;	// back to the texture's own canvas
 		for (int y = 0; y < e->h; y++)
 			for (int x = 0; x < e->w; x++)
@@ -148,7 +246,7 @@ void Convert(Entry *e, std::vector<uint8_t> &out)
 		return;
 	}
 	out.resize(e->in.size());
-	ddtint::Convert(e->in.data(), nullptr, e->cw, e->ch, s->mat, nullptr, s->opt, out.data());
+	ddtint::TintPrepared(Prepared(e, e->in.data(), nullptr, e->cw, e->ch), e->in.data(), s->mat, out.data());
 	for (int y = 0; y < e->ch; y++)
 	{
 		const uint8_t *p = out.data() + size_t(y) * e->cw * 4;
@@ -184,8 +282,11 @@ void Work()
 			last = --s->left == 0;
 			if (last) s->doneNs = t1;
 		}
-		if (last)	// the kept sources are no longer needed
+		if (last)	// the kept sources are no longer needed; new cache entries go to the gun's file
+		{
 			for (Entry *k : e->set->entries) if (k->keepIn && k->done) { std::vector<uint8_t>().swap(k->in); std::vector<uint8_t>().swap(k->full); }
+			PrepFor(e->set).file.Save();
+		}
 		doneCv.notify_all();
 	}
 }
@@ -194,6 +295,10 @@ void Start()
 {
 	if (started) return;
 	started = true;
+	if (const char *d = DD_TintTestCacheDir()) cacheDir = d;
+	else if (FString c = M_GetCachePath(true); c.Len()) cacheDir = std::string(c.GetChars()) + "/doomerfall-tint";
+	std::error_code ec;
+	if (!cacheDir.empty() && !std::filesystem::create_directories(cacheDir, ec) && ec) cacheDir.clear();
 	initOk = ddtint::Init();
 	if (!initOk) DD_DebugPrintf("tint: byte table check failed, tint disabled\n");
 	else worker = std::thread(Work);

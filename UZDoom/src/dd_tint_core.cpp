@@ -1364,10 +1364,10 @@ Key HashBytes(const void *p, size_t n, Key s)
 	a = Fmix(a ^ Rotl(b, 17)); b = Fmix(b ^ a);
 	return {a, b};
 }
+Key VersionKey() { static const Key v = HashBytes(MethodVersion, sizeof MethodVersion, Key{0x6464, 0x74696E74}); return v; }
 static Key Seed(const char *what, int W, int H)
 {
-	static const Key v = HashBytes(MethodVersion, sizeof MethodVersion, Key{0x6464, 0x74696E74});
-	const Key k = HashBytes(what, strlen(what), v);
+	const Key k = HashBytes(what, strlen(what), VersionKey());
 	const int wh[2] = {W, H};
 	return HashBytes(wh, sizeof wh, k);
 }
@@ -1852,6 +1852,12 @@ bool TintPrepared(const Prepared &p, const uint8_t *in, int mat, uint8_t *out)
 {
 	const size_t bytes = size_t(p.W) * p.H * 4;
 	if (p.kind == Prepared::NanoOnly) return Nano(in, p.W, p.H, mat, out);
+	if (p.o.conv != GunOptions::TintThenNano)	// straight into out: no scratch copy
+	{
+		if (p.kind == Prepared::Firing) { TintFiringMat(p, in, mat, out); return true; }
+		const bool t = p.kind == Prepared::Normal ? TintNormalMat(p, in, mat, out) : (memcpy(out, in, bytes), false);
+		return t || memcmp(in, out, bytes) != 0;
+	}
 	vector<uint8_t> tmp(bytes);
 	bool t = false;
 	if (p.kind == Prepared::Normal) t = TintNormalMat(p, in, mat, tmp.data());

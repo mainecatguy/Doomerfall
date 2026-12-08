@@ -30,6 +30,10 @@ FARG_ADVANCED(ddtinttest, "Doomerfall", "folder", "Material tint test only: comp
 
 FARG_ADVANCED(ddtintids, "Doomerfall", "", "Material tint paired test only: gives floor guns without a lasting id one, as a monster drop has.");
 
+FARG_ADVANCED(ddtintcache, "Doomerfall", "folder", "Material tint test only: keeps the tint cache files in this folder instead of the local cache folder.");
+
+const char *DD_TintTestCacheDir() { return Args->CheckValue(FArg_ddtintcache); }
+
 namespace
 {
 std::vector<uint8_t> ReadAll(const std::filesystem::path &p)
