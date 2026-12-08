@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 import drla, f14split
 
-TOOLS = r'D:\dev\DoomDaggerfall\.claude\worktrees\lockpick-rethink-94150f\tools\material_tint'
+TOOLS = os.path.dirname(os.path.abspath(__file__))   # the F14 file beside this one (identical to the earlier worktree copy)
 spec = importlib.util.spec_from_file_location('f14', os.path.join(TOOLS, 'material_tint_F14.py'))
 f14 = importlib.util.module_from_spec(spec); spec.loader.exec_module(f14)
 f14.LIGHT.clear()                                    # owner: no recolouring of lights
@@ -283,7 +283,8 @@ def tint_firing_glow(F, P, mat, gun_colours, debug=None):
 # ------------------------------------------------------------------ per-gun choice (owner, 2026-12-07)
 GLINT_GUNS = {'RLHighPowerBFG9000', 'RLBFG9000', 'RLHighPowerTristarBlaster', 'RLZeusCannon', 'RLTriadCannon',  # owner 2026-12-07:
               'RLTristarBlaster', 'RLCombatTranslocator', 'RLHeavyPlasmaShotgun', 'RLEnergysaw', 'RLLightweaver',    # white sheen all
-              'RLMIRVLauncher', 'RLNanoManufactureAmmoTristarBlaster'}    # over -> SPECK_KEEP + TINTED_GLINTS (a nano gun here: tint, then teal swap)
+              'RLMIRVLauncher', 'RLNanoManufactureAmmoTristarBlaster',    # over -> SPECK_KEEP + TINTED_GLINTS (a nano gun here: tint, then teal swap)
+              'RLNanoShrapnelPlasmaShotgun'}    # owner 2026-12-07: a regular gun here (run.NOT_NANO): full tint + speck fix + glints, no teal swap
 GLOW_MAP_GUNS = {'RLTristarBlaster'}    # firing frames use the cleaned glow map (denoise 4, follows surface)
 
 # ------------------------------------------------------------------ split method (option 1)

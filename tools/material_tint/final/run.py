@@ -8,6 +8,8 @@ import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import drla, method, nano
 
+NOT_NANO = {'RLNanoShrapnelPlasmaShotgun'}   # owner 2026-12-07: "nano" in the name, but converted as a regular gun (full tint)
+
 def firing_pairs(seq):
     """(firing frame, pre-shot frame): the pre-shot frame is the nearest non-firing frame of the same sprite set (earlier first),
     else the nearest earlier non-firing frame (else the first one)."""
@@ -35,7 +37,7 @@ def main():
         pairs, normal = firing_pairs(seq)
         sig = tuple(sorted(set(k for k, _ in pairs))) or tuple(sorted(set(normal))[:4])
         if sig in done: index.append(f'{n}: same frames as {done[sig]}'); continue
-        done[sig] = n; rows = []; is_nano = 'nano' in n.lower()
+        done[sig] = n; rows = []; is_nano = 'nano' in n.lower() and n not in NOT_NANO
         method.SPECK_KEEP = method.TINTED_GLINTS = n in method.GLINT_GUNS
         nano_tint = is_nano and n in method.GLINT_GUNS       # nano gun on the glint list: normal tint + glint fix, then the teal swap
         if nano_tint: is_nano = False

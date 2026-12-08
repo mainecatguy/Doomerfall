@@ -23,3 +23,5 @@ bool DD_TintPickupArt(AActor *pickupDefaults, int material, FTextureID frame, st
 // frames is the set's frame count. Pixels returns the tinted canvas of one source texture in that set (BGRA).
 double DD_TintTestConvert(const char *cls, int material, int &frames);
 const uint32_t *DD_TintTestPixels(const char *cls, int material, FTextureID src, int &w, int &h);
+// The pre-shot frame the set pairs with this firing frame (invalid for a normal frame).
+FTextureID DD_TintTestPre(const char *cls, int material, FTextureID src);

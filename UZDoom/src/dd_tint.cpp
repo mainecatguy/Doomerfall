@@ -17,6 +17,7 @@
 #include <condition_variable>
 #include <deque>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <unordered_map>
@@ -53,6 +54,9 @@ struct Entry
 	FGameTexture *src = nullptr;
 	bool pickup = false;
 	int w = 0, h = 0, cx = 0, cy = 0, cw = 0, ch = 0;	// canvas, and the crop to its opaque box
+	int ox = 0, oy = 0;				// the source's sprite offsets (where it sits on the firing-frame canvas)
+	Entry *pre = nullptr;			// a firing frame's pre-shot frame (run.firing_pairs), converted from both
+	bool keepIn = false;			// a pre-shot or gun-colour frame: its source stays until the set is done
 	std::vector<uint8_t> in;		// cropped RGBA source, freed once converted
 	std::vector<uint32_t> px;		// tinted canvas, BGRA
 	FTextureID id;					// the tinted texture
@@ -65,6 +69,9 @@ struct Set
 	int mat = 0;					// ddtint index (Daggerfall material - 2)
 	std::vector<Entry *> entries;
 	std::unordered_map<int, Entry *> bySource;	// source texture index -> entry
+	ddtint::GunOptions opt;			// run.py's choices for this gun
+	std::vector<Entry *> gcFrames;	// the normal frames the gun colour table comes from (firing guns only)
+	std::unique_ptr<ddtint::GunColours> gc;	// worker only, built at the set's first firing frame
 	std::vector<Entry *> unread;	// queued frames whose sources Feed has not read yet
 	std::atomic<int> left{0}, pickupLeft{0};
 	bool queued = false;			// game thread only: sources read and frames handed to the worker
@@ -95,6 +102,56 @@ std::atomic<size_t> bytesTotal{0};
 PClassActor *tokenClass;
 bool tokenLooked;
 
+// A cropped source placed on the firing-frame canvas (offset point at CanvasX, CanvasY), as the Python reference does.
+void PlaceOnCanvas(const Entry *e, std::vector<uint8_t> &c)
+{
+	c.assign(size_t(ddtint::CanvasW) * ddtint::CanvasH * 4, 0);
+	const int x0 = ddtint::CanvasX - e->ox + e->cx, y0 = ddtint::CanvasY - e->oy + e->cy;
+	for (int y = 0; y < e->ch; y++)
+		for (int x = 0; x < e->cw; x++)
+		{
+			const int cx = x0 + x, cy = y0 + y;
+			if (cx >= 0 && cy >= 0 && cx < ddtint::CanvasW && cy < ddtint::CanvasH) memcpy(&c[(size_t(cy) * ddtint::CanvasW + cx) * 4], &e->in[(size_t(y) * e->cw + x) * 4], 4);
+		}
+}
+
+// Converts one frame on the worker: a firing frame on the canvas with its pre-shot frame, any other frame on its crop.
+void Convert(Entry *e, std::vector<uint8_t> &out)
+{
+	Set *s = e->set;
+	if (e->pre && !e->pre->in.empty() && s->opt.conv != ddtint::GunOptions::NanoOnly)
+	{
+		if (!s->gc)
+		{
+			s->gc = std::make_unique<ddtint::GunColours>();
+			for (Entry *g : s->gcFrames) s->gc->Add(g->in.data(), g->cw, g->ch);
+		}
+		static thread_local std::vector<uint8_t> F, P, R;
+		PlaceOnCanvas(e, F);
+		PlaceOnCanvas(e->pre, P);
+		R.resize(F.size());
+		ddtint::Convert(F.data(), P.data(), ddtint::CanvasW, ddtint::CanvasH, s->mat, s->gc.get(), s->opt, R.data());
+		const int x0 = ddtint::CanvasX - e->ox, y0 = ddtint::CanvasY - e->oy;	// back to the texture's own canvas
+		for (int y = 0; y < e->h; y++)
+			for (int x = 0; x < e->w; x++)
+			{
+				const int cx = x0 + x, cy = y0 + y;
+				if (cx < 0 || cy < 0 || cx >= ddtint::CanvasW || cy >= ddtint::CanvasH) continue;
+				const uint8_t *p = &R[(size_t(cy) * ddtint::CanvasW + cx) * 4];
+				e->px[size_t(y) * e->w + x] = uint32_t(p[3]) << 24 | uint32_t(p[0]) << 16 | uint32_t(p[1]) << 8 | p[2];
+			}
+		return;
+	}
+	out.resize(e->in.size());
+	ddtint::Convert(e->in.data(), nullptr, e->cw, e->ch, s->mat, nullptr, s->opt, out.data());
+	for (int y = 0; y < e->ch; y++)
+	{
+		const uint8_t *p = out.data() + size_t(y) * e->cw * 4;
+		uint32_t *d = e->px.data() + size_t(e->cy + y) * e->w + e->cx;
+		for (int x = 0; x < e->cw; x++, p += 4) d[x] = uint32_t(p[3]) << 24 | uint32_t(p[0]) << 16 | uint32_t(p[1]) << 8 | p[2];
+	}
+}
+
 void Work()
 {
 	std::vector<uint8_t> out;	// the worker's own scratch (the maths keeps its buffers per thread too)
@@ -109,27 +166,21 @@ void Work()
 		}
 		const int64_t t0 = NowNs();
 		e->px.assign(size_t(e->w) * e->h, 0);
-		if (e->cw > 0)
-		{
-			out.resize(e->in.size());
-			if (!ddtint::Tint(e->in.data(), e->cw, e->ch, e->set->mat, out.data())) out = e->in;
-			for (int y = 0; y < e->ch; y++)
-			{
-				const uint8_t *s = out.data() + size_t(y) * e->cw * 4;
-				uint32_t *d = e->px.data() + size_t(e->cy + y) * e->w + e->cx;
-				for (int x = 0; x < e->cw; x++, s += 4) d[x] = uint32_t(s[3]) << 24 | uint32_t(s[0]) << 16 | uint32_t(s[1]) << 8 | s[2];
-			}
-		}
-		std::vector<uint8_t>().swap(e->in);
+		if (e->cw > 0) Convert(e, out);
+		if (!e->keepIn) std::vector<uint8_t>().swap(e->in);
 		const int64_t t1 = NowNs();
+		bool last;
 		{
 			std::lock_guard<std::mutex> lock(mtx);
 			Set *s = e->set;
 			s->workNs += t1 - t0;
 			e->done = true;
 			if (e->pickup) s->pickupLeft--;
-			if (--s->left == 0) s->doneNs = t1;
+			last = --s->left == 0;
+			if (last) s->doneNs = t1;
 		}
+		if (last)	// the kept sources are no longer needed
+			for (Entry *k : e->set->entries) if (k->keepIn && k->done) std::vector<uint8_t>().swap(k->in);
 		doneCv.notify_all();
 	}
 }
@@ -151,6 +202,7 @@ void ReadSource(Entry *e)
 	const int w = bmp.GetWidth(), h = bmp.GetHeight();
 	const uint8_t *p = bmp.GetPixels();
 	e->w = w; e->h = h;
+	e->ox = e->src->GetTexelLeftOffset(0); e->oy = e->src->GetTexelTopOffset(0);
 	int x0 = w, y0 = h, x1 = -1, y1 = -1;
 	for (int y = 0; y < h; y++)
 		for (int x = 0; x < w; x++)
@@ -248,7 +300,9 @@ void Queue(Set *s, bool front)
 	std::vector<Entry *> now;
 	int todo = 0, pick = 0;
 	s->unread.clear();
-	for (Entry *e : s->entries)
+	std::vector<Entry *> order(s->entries);	// firing frames last: their pre-shot and gun-colour sources are read first
+	std::stable_partition(order.begin(), order.end(), [](Entry *e) { return !e->pre; });
+	for (Entry *e : order)
 	{
 		if (e->done) continue;
 		todo++;
@@ -367,6 +421,45 @@ FName BaseName(const PClass *cls)
 	return baseOf[cls] = FName(n.GetChars());
 }
 
+// run.firing_pairs on the gun class's own states, in order: a frame shown in a Bright state is a firing frame; its
+// pre-shot frame is the nearest non-firing frame of the same sprite (earlier first, then later), else the nearest earlier
+// non-firing frame, else the first non-firing frame. A frame with two pre-shot frames keeps the first. The non-firing
+// frames give the gun colour table.
+void PlanFiring(Set *s, PClassActor *cls)
+{
+	if (!cls->ActorInfo()) return;
+	struct Step { Entry *e; int sprite; bool bright; };
+	std::vector<Step> seq;
+	static const int tnt1 = GetSpriteIndex("TNT1");
+	for (int i = 0; i < cls->ActorInfo()->NumOwnedStates; i++)
+	{
+		const FState &st = cls->ActorInfo()->OwnedStates[i];
+		if (st.sprite < 0 || st.sprite >= (int)sprites.Size() || st.sprite == tnt1) continue;
+		const spritedef_t &def = sprites[st.sprite];
+		if (st.Frame >= def.numframes) continue;
+		const spriteframe_t &sf = SpriteFrames[def.spriteframes + st.Frame];
+		auto it = sf.Texture[0].isValid() ? s->bySource.find(sf.Texture[0].GetIndex()) : s->bySource.end();
+		if (it != s->bySource.end()) seq.push_back({ it->second, st.sprite, (st.StateFlags & STF_FULLBRIGHT) != 0 });
+	}
+	std::unordered_map<Entry *, bool> firing;
+	for (auto &q : seq) if (q.bright) firing[q.e] = true;
+	std::vector<Entry *> normal;
+	for (auto &q : seq) if (!firing.count(q.e) && std::find(normal.begin(), normal.end(), q.e) == normal.end()) normal.push_back(q.e);
+	if (firing.empty()) return;
+	for (int i = 0; i < (int)seq.size(); i++)
+	{
+		if (!seq[i].bright || seq[i].e->pre) continue;
+		Entry *pre = nullptr;
+		for (int j = i - 1; j >= 0 && !pre; j--) if (!seq[j].bright && seq[j].sprite == seq[i].sprite) pre = seq[j].e;
+		for (int j = i + 1; j < (int)seq.size() && !pre; j++) if (!seq[j].bright && seq[j].sprite == seq[i].sprite) pre = seq[j].e;
+		for (int j = i - 1; j >= 0 && !pre; j--) if (!seq[j].bright) pre = seq[j].e;
+		if (!pre && !normal.empty()) pre = normal[0];
+		if (pre) { seq[i].e->pre = pre; pre->keepIn = true; }	// as in Python, even a frame shown bright elsewhere
+	}
+	s->gcFrames = normal;
+	for (Entry *e : normal) e->keepIn = true;
+}
+
 // The set of this gun in this material, built (but not queued) on first use.
 Set *SetFor(const PClass *cls, int mat)
 {
@@ -383,6 +476,8 @@ Set *SetFor(const PClass *cls, int mat)
 	if (self && !self->IsDescendantOf(NAME_Weapon)) AddClassFrames(s, self, true);
 	if (!cls->IsDescendantOf(NAME_Weapon)) AddClassFrames(s, (PClassActor *)cls, true);	// any other pickup class of the gun
 	if (self && self->IsDescendantOf(NAME_Weapon)) AddClassFrames(s, self, false);
+	s->opt = ddtint::OptionsFor(base.GetChars());
+	if (self) PlanFiring(s, self);
 	return s;
 }
 
@@ -559,4 +654,15 @@ const uint32_t *DD_TintTestPixels(const char *cls, int material, FTextureID src,
 	w = it->second->w;
 	h = it->second->h;
 	return it->second->px.data();
+}
+
+FTextureID DD_TintTestPre(const char *cls, int material, FTextureID src)
+{
+	PClassActor *c = PClass::FindActor(cls);
+	if (!c) return FNullTextureID();
+	Set *s = SetFor(c, material - 2);
+	auto it = s->bySource.find(src.GetIndex());
+	if (it == s->bySource.end() || !it->second->pre) return FNullTextureID();
+	for (auto &kv : s->bySource) if (kv.second == it->second->pre) { FTextureID id; id.SetIndex(kv.first); return id; }
+	return FNullTextureID();
 }
