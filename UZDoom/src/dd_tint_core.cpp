@@ -598,10 +598,11 @@ static bool DecideCropped(const uint8_t *a, int W, int H, int mat, Decision &d)
 	if (b.w <= 0) return Decide(a, W, H, mat, d);
 	const vector<uint8_t> c = b.Cut(a, W, 4);
 	Decision s;
-	const bool ok = Decide(c.data(), b.w, b.h, mat, s);
+	// On false Decide stops before filling every array (k stays empty), and every caller discards d.
+	if (!Decide(c.data(), b.w, b.h, mat, s)) return false;
 	d.g = s.g; d.A = s.A; d.factor = s.factor;
 	d.m = b.Full(s.m, W, H); d.wd = b.Full(s.wd, W, H); d.k = b.Full(s.k, W, H);
-	return ok;
+	return true;
 }
 static void ApplyCropped(const uint8_t *a, int W, int H, int mat, const Decision &d, uint8_t *out)
 {
