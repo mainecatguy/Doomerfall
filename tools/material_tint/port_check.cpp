@@ -113,20 +113,44 @@ int main(int argc, char **argv)
 		if (conv != myConv || glint != (int)o.glint || glow != (int)o.glow) printf("%s: OPTIONS DIFFER (ref %s %d %d, port %s %d %d)\n", gun.c_str(), conv.c_str(), glint, glow, myConv, o.glint, o.glow);
 		GunColours gc;
 		for (auto &l : gcl) if (idx.count(l)) { auto &f = fr[idx[l]]; gc.Add(f.px.data(), f.w, f.h); }
+		// materialtint 07: prepare every frame once (cold, filling a memory cache; then again from the warm cache), then
+		// colour each material from the prepared frames. Times: prepare cold, prepare warm, and per material below.
+		struct Mem : Cache
+		{
+			std::map<std::pair<uint64_t, uint64_t>, std::vector<uint8_t>> m; size_t bytes = 0;
+			bool Get(const Key &k, std::vector<uint8_t> &v) override { auto it = m.find({k.a, k.b}); if (it == m.end()) return false; v = it->second; return true; }
+			void Put(const Key &k, std::vector<uint8_t> &&v) override { bytes += v.size(); m[{k.a, k.b}] = std::move(v); }
+		} mem;
+		std::vector<std::vector<uint8_t>> ins(fr.size());
+		std::vector<PreparedPtr> prep(fr.size());
+		double prepMs[2] = {0, 0}; size_t prepBytes = 0;
+		for (int pass = 0; pass < 2; pass++)
+		{
+			const auto t0 = std::chrono::steady_clock::now();
+			for (size_t j = 0; j < fr.size(); j++)
+			{
+				auto &f = fr[j];
+				if (f.firing && o.conv != GunOptions::NanoOnly && idx.count(f.pre))
+				{
+					ins[j] = Canvas(f); const auto P = Canvas(fr[idx[f.pre]]);
+					prep[j] = PrepareFrame(ins[j].data(), P.data(), CanvasW, CanvasH, &gc, o, &mem);
+				}
+				else { ins[j] = f.px; prep[j] = PrepareFrame(f.px.data(), nullptr, f.w, f.h, nullptr, o, &mem); }
+			}
+			prepMs[pass] = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+		}
+		for (auto &p : prep) prepBytes += PreparedBytes(*p);
+		printf("%s: prepare cold %.0f ms, warm %.0f ms; cache %.1f MB, prepared %.1f MB\n", gun.c_str(), prepMs[0], prepMs[1], mem.bytes / 1048576.0, prepBytes / 1048576.0);
 		for (int mat = 0; mat < NMAT; mat++)
 		{
 			long diff = 0; std::string worst; long worstN = 0;
-			const auto t0 = std::chrono::steady_clock::now();
-			for (auto &f : fr)
+			double tintMs = 0;
+			for (size_t j = 0; j < fr.size(); j++)
 			{
-				std::vector<uint8_t> out;
-				if (f.firing && o.conv != GunOptions::NanoOnly && idx.count(f.pre))
-				{
-					auto F = Canvas(f), P = Canvas(fr[idx[f.pre]]); std::vector<uint8_t> R(F.size());
-					Convert(F.data(), P.data(), CanvasW, CanvasH, mat, &gc, o, R.data());
-					out = Box(R, f);
-				}
-				else { out.resize(f.px.size()); Convert(f.px.data(), nullptr, f.w, f.h, mat, nullptr, o, out.data()); }
+				auto &f = fr[j];
+				std::vector<uint8_t> out(ins[j].size());
+				const auto t0 = std::chrono::steady_clock::now(); TintPrepared(*prep[j], ins[j].data(), mat, out.data()); tintMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+				if (out.size() != f.px.size()) out = Box(out, f);
 				const auto r = ReadAll(d.path() / Names[mat] / (f.lump + ".ref.rgba"));
 				if (r.size() != out.size()) { printf("%s %s %s: no reference\n", gun.c_str(), Names[mat], f.lump.c_str()); continue; }
 				long n = 0;
@@ -136,7 +160,7 @@ int main(int argc, char **argv)
 				diff += n; frames++;
 				if (n)std::ofstream(d.path() / Names[mat] / (f.lump + ".new.rgba"), std::ios::binary).write((const char *)out.data(), out.size());
 			}
-			const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+			const double ms = tintMs;
 			printf("%s %s: %zu frames, %ld px differ%s%s (%ld) %.0f ms\n", gun.c_str(), Names[mat], fr.size(), diff, diff ? ", worst " : "", worst.c_str(), worstN, ms);
 			total += diff;
 			fflush(stdout);
