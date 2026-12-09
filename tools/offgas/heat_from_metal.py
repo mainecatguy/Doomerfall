@@ -1,14 +1,17 @@
 """Heat-shimmer samples where the heat rises from the gun's metal (offline mock-up of the shader; test tool, nothing ships).
 
-usage: python tools/offgas/heat_from_metal.py --bg WORLD.png [--out DIR] [--guns RLPistol,...] [--set guns|strength|falloff]
+usage: python tools/offgas/heat_from_metal.py --bg WORLD.png [--out DIR] [--set even|guns|strength|falloff|front]
 
 The model:
 - Heat sources are the metal pixels of the gun at rest. The metal mask comes from tools/material_tint (analyse).
+- A gun with no metal (under MIN_METAL px) takes its heat from the front of the gun instead: its pixels within 24
+  sprite px of the origin, fading with distance.
 - Each source is weighted by its distance from the heat origin, the centroid of the gun's first muzzle flash
-  (tools/flash_layers decompose). The falloff is none, gentle (down to 50% at 80 sprite px) or steep (exp, 30 px).
+  (tools/flash_layers decompose). The falloff is none, gentle (down to 50% at 80 sprite px), even (down to 75%, and
+  the risen field flattened by smoothstep(.12, .7)) or steep (exp, 30 px).
 - Heat rises: row by row upward, the field is carried up, spreads sideways a little, and decays. Strength sets how high
   it gets (the same rule as the shader: plume length grows with strength).
-- The world behind is shifted by drifting noise in proportion to the field (the shader's shift rule: 1 px at
+- The world behind is shifted by drifting noise in proportion to the field (the shader's shift rule, doubled: 2 px at
   strength 1 at 720p, with a 60% floor). The gun is drawn on top, undistorted.
 Writes <out>/<name>.gif and .apng.png (24 frames, 1/35 s apart, crop around the gun), <out>/<name>_heat.png (the heat
 field in red over the frame) and <out>/stills.png. Uses DRLA sprites from GameMods/ExtractedData, so outputs stay
@@ -28,9 +31,12 @@ import material_tint_F14 as MT            # noqa: E402
 W, H = 1280, 720
 SC = H / 200.0                            # 320x200 weapon space to 720p
 X0 = (W - 320 * SC) / 2
-MAX_SHIFT = H * 0.0014                    # px at strength 1 (the approved shimmer)
+MAX_SHIFT = H * 0.0028                    # px at strength 1: twice the first shimmer (owner: too minor)
+EVEN_LO, EVEN_HI = 0.12, 0.7              # 'even': smoothstep on the risen field (owner: sides too weak, centre too strong)
+MIN_METAL = 30                            # fewer metal pixels than this: heat comes from the front of the gun
 FALLOFFS = {'none': lambda d: np.ones_like(d),
             'gentle': lambda d: 1 - 0.5 * np.clip(d / 80.0, 0, 1),
+            'even': lambda d: 1 - 0.25 * np.clip(d / 80.0, 0, 1),
             'steep': lambda d: np.exp(-d / 30.0)}
 
 
@@ -47,6 +53,11 @@ def gun_data(name):
     P = S.frame(pre)
     metal = MT.analyse(P)['m'] * (P[..., 3] > 0)
     return P, metal, origin, F
+
+
+def front_of_gun(P, dist):
+    """No metal: the gun's own pixels nearest the heat origin (the barrel end), fading out by 24 sprite px."""
+    return (P[..., 3] > 0) * np.clip(1 - dist / 24.0, 0, 1)
 
 
 def rise(src, strength):
@@ -143,8 +154,12 @@ def save(imgs, base):
 
 
 SETS = {
+    'even': [(g, 0.5, 'even') for g in ('RLPistol', 'RLCombatShotgun', 'RLBattleRifle', 'RLMinigun')]
+            + [('RLCombatShotgun', 0.5, 'gentle')],
     'guns': [(g, 0.5, 'gentle') for g in ('RLPistol', 'RLCombatShotgun', 'RLBattleRifle', 'RLMinigun')],
     'strength': [('RLCombatShotgun', s, 'gentle') for s in (0.25, 0.5, 1.0)],
+    # The no-metal rule, forced on guns that do have metal, to show it.
+    'front': [('RLPistol', 0.5, 'gentle', 'front'), ('RLCombatShotgun', 0.5, 'gentle', 'front')],
     'falloff': [('RLCombatShotgun', 0.5, f) for f in ('none', 'gentle', 'steep')],
 }
 
@@ -158,18 +173,24 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     bg = np.asarray(Image.open(a.bg).convert('RGB'))
     cache, stills = {}, []
-    for gun, strength, fall in SETS[a.set]:
+    for entry in SETS[a.set]:
+        gun, strength, fall = entry[:3]
+        force_front = len(entry) > 3
         if gun not in cache:
             cache[gun] = gun_data(gun)
         P, metal, origin, F = cache[gun]
         yy, xx = np.mgrid[0:P.shape[0], 0:P.shape[1]]
         dist = np.hypot(yy - origin[0], xx - origin[1])
-        src = metal * FALLOFFS[fall](dist)
+        nometal = force_front or (metal > .5).sum() < MIN_METAL
+        src = front_of_gun(P, dist) if nometal else metal * FALLOFFS[fall](dist)
         field = rise(src, strength)
+        if fall == 'even' or nometal:
+            k = np.clip((field - EVEN_LO) / (EVEN_HI - EVEN_LO), 0, 1)
+            field = k * k * (3 - 2 * k)     # flatten: sides come up, the centre is capped, faint tails cut
         imgs, fld, gun_s = render(bg, P, field, strength)
         box = bbox(gun_s, fld)
         imgs = [f.crop(box) for f in imgs]
-        name = f'{gun}_s{strength:g}_{fall}'
+        name = f'{gun}_s{strength:g}_' + ('front' if nometal else fall)
         save(imgs, os.path.join(a.out, name))
         hv = heat_view(Image.fromarray(bg), fld, gun_s).crop(box)
         d = ImageDraw.Draw(hv)

@@ -262,3 +262,18 @@ Offline mock-up: `tools/offgas/heat_from_metal.py --bg WORLD.png --set guns|stre
   - `_heat.png` shows the field in red, with the origin as a cyan ring
 - In the shader this becomes a heat texture per weapon frame (or per gun plus an offset), sampled below each pixel. That
   is the same rise, done on the GPU.
+
+### Shimmer heat-from-metal, review 1 (2026-12-08)
+
+Owner: "too minor", so try the 50% falloff with double the effect. A gun with no metal takes its heat from the front of
+the gun. Then: the sides have too little heat and the centroid too much, so make it more even (keep the falloff idea).
+
+Changes:
+- `MAX_SHIFT` is doubled to 2 px at strength 1 (720p).
+- No metal (under 30 px): the heat comes from the gun's pixels within 24 sprite px of the origin, fading with distance.
+  `--set front` forces this on the pistol and shotgun to show it.
+- New `even` falloff: down to 75% at 80 sprite px. The risen field is flattened by smoothstep(.12, .7), so thin side
+  edges come up near full, the centre is capped, and faint tails are cut.
+  - A first try with a power of 0.6 lifted the faint tails and put a haze over most of the screen.
+  - smoothstep(.03, .6) made the plume about 60% taller.
+- `--set even`: four guns at .5, with the old gentle falloff for comparison.
