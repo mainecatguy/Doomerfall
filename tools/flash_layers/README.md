@@ -19,8 +19,13 @@ Write sheets and check output **outside the repo**, because they contain game ar
 
 ## The model (details in `decompose.py`'s docstring)
 
-- **Overlay** frame: the firing sprite is only the flash, drawn over the gun. Gun = the pre-shot frame. Halo = gold flash
-  touching the barrel. Flash = the rest.
+- **Kind:** a firing frame that draws over at least half of the shifted pre-shot gun is **baked**; otherwise it is an
+  **overlay**. Measured on all guns: frames that redraw the gun cover 80–100% of it, flash-only sprites under 25%.
+- **Overlay** frame: the firing sprite is only the flash, drawn over the gun.
+  - Gun = the pre-shot frame, plus gun parts the sprite redraws (dark or grey gun colours, such as barrel rims).
+  - An overlay with almost no vivid flame (under 5%) is all gun parts, such as an ammo belt.
+  - Halo = gold flash touching the barrel, only for guns in `Settings.halo_guns`.
+  - Flash = the rest.
 - **Baked** frame: the gun with the flash painted in.
   - The pre-shot frame is moved by **one whole-gun shift** (recoil, 1–9 px down on the standard guns).
   - Inside its outline, anything the shot changed is **glow**. Glow fades and never resizes.
@@ -36,8 +41,8 @@ Write sheets and check output **outside the repo**, because they contain game ar
 - The glow on the gun only fades with the flash. It is never shrunk ("the glow piece would just have less intensity").
 - The flash resizes in proportion: every band keeps its share. The owner liked band balance around 0.95.
 - 120% is wanted as well as smaller sizes.
-- The gold halo on RLShotgun's barrel is left alone at every size. A special case is acceptable; it is implemented as a
-  general rule (gold, touching the gun, at most 20% of the flash). It also fires on 14 other overlay guns; check those.
+- The gold halo on RLShotgun's barrel is left alone at every size. A special case is acceptable, so it is a named list,
+  `Settings.halo_guns`. The general gold rule also caught flame rays on other guns (RLBurstCannonChaingun).
 - First pass covers conventional ballistic guns only. Projectile and energy weapons are exempt from ammo flash effects.
 - Planned next: off-gassing, a distortion near the flash, scaled to the base flash size.
 
@@ -51,7 +56,7 @@ Write sheets and check output **outside the repo**, because they contain game ar
 | `redrawn` | ≤ .25 | Share of the frame redrawn. Above this, the pre-shot probably doesn't fit. |
 | `band_balance` | — | Per size. 1.0 means the rim, middle and core bands keep the same share; 0 means a band vanished. |
 
-All guns as of 2026-12-08: 1218 frames, 19 flagged (all `dark_share`, mostly energy weapons), 0 errors.
+All guns, before the coverage and vivid-flame changes: 1218 frames, 19 flagged (all `dark_share`, mostly energy weapons), 0 errors.
 
 ## Tried and dropped
 
@@ -60,6 +65,10 @@ All guns as of 2026-12-08: 1218 frames, 19 flagged (all `dark_share`, mostly ene
 - **Peeling a fixed number of px off the flash edge:** thin bands vanished; the combat shotgun lost its white core at 4 px.
 - **One shared muzzle point for resizing:** flashes that wrap around the gun shrank behind it.
 - **Treating flame painted over the gun as flash:** it should be glow, because it fades rather than shrinks.
+- **Choosing the kind by lightness match:** it misread lit whole-gun frames as overlays (RLHighPowerThompson TGUNC0), and small
+  sprites that happened to match as baked. Replaced by coverage.
+- **A white-hot test for "is this overlay a flash":** brass ammo belts have highlights as bright as a flash core. Replaced by the
+  vivid-flame share.
 
 ## Cost (for the C++ port)
 
