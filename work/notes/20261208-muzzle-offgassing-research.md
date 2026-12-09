@@ -236,3 +236,29 @@ Measured against a run with no smoke:
   the last shot.
 - **slow fire:** builds almost nothing. At 1.7 shots/s the drain (0.15/s) is larger than the 0.08 added per shot.
 - **soot (subtractive):** up close it is a near-black blob with reddish edges, too harsh.
+
+### Shimmer: heat rises from the metal (2026-12-08)
+
+The owner's heuristic, offered as an idea: heat rises from the gun's metal; we have the metal map; the heat origin is the
+flash centroid; metal further from the origin may give slightly less heat.
+
+Offline mock-up: `tools/offgas/heat_from_metal.py --bg WORLD.png --set guns|strength|falloff`.
+- Inputs:
+  - The world frame is a game screenshot with `r_drawplayersprites 0`.
+  - The metal mask comes from `material_tint_F14.analyse` on the gun's rest frame.
+  - The origin is the centroid of the first firing frame's flash mask (`flash_layers.decompose_gun`).
+- Heat source is metal times the falloff from the origin:
+  - none
+  - gentle: down to 50% at 80 sprite px
+  - steep: exp(-d/30)
+- Rise: carried upward row by row, with a little sideways spread and a decay. The length is 6 + 30 x strength sprite
+  rows.
+- The world is shifted by drifting noise, using the approved shimmer rule (1 px at strength 1 at 720p, 60% floor). The
+  gun is drawn on top.
+- Samples:
+  - four guns (pistol, combat shotgun, battle rifle, minigun) at .5 gentle
+  - the shotgun at .25, .5 and 1
+  - the shotgun with each falloff at .5
+  - `_heat.png` shows the field in red, with the origin as a cyan ring
+- In the shader this becomes a heat texture per weapon frame (or per gun plus an offset), sampled below each pixel. That
+  is the same rise, done on the GPU.
