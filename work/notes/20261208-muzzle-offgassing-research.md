@@ -277,3 +277,17 @@ Changes:
   - A first try with a power of 0.6 lifted the faint tails and put a haze over most of the screen.
   - smoothstep(.03, .6) made the plume about 60% taller.
 - `--set even`: four guns at .5, with the old gentle falloff for comparison.
+
+### Shimmer heat-from-metal, review 2: heat from the whole gun (2026-12-08)
+
+Owner: keep the barrel hottest, but more heat should rise from the other parts of the gun and its metal. Work on heat
+maps first, for a few weapons, before more shimmer renders.
+
+- New `body` model (`--set body --maps-only`, six guns: pistol, combat shotgun, double shotgun, battle rifle, sniper
+  rifle, minigun):
+  - The source is metal x (0.55 + 0.45 exp(-d/25)): every metal pixel is warm and the barrel end is hottest.
+  - The field is the larger of two things: the hottest source below, or a running sum where each hot part passed over
+    adds `BODY_GAIN` (.04), soft-capped. It is then flattened with smoothstep(.12, .7), as in `even`.
+  - A first try with only the running sum (gain .12) piled the heat into one tall column over the middle of the gun.
+- Each heat map has two panels: the heat sources on the gun (a ramp from dark red through orange and yellow to white,
+  keeping a little of the gun's shading), and the rising field in red over the world.

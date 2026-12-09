@@ -1,6 +1,6 @@
 """Heat-shimmer samples where the heat rises from the gun's metal (offline mock-up of the shader; test tool, nothing ships).
 
-usage: python tools/offgas/heat_from_metal.py --bg WORLD.png [--out DIR] [--set even|guns|strength|falloff|front]
+usage: python tools/offgas/heat_from_metal.py --bg WORLD.png [--out DIR] [--set body|even|guns|strength|falloff|front] [--maps-only]
 
 The model:
 - Heat sources are the metal pixels of the gun at rest. The metal mask comes from tools/material_tint (analyse).
@@ -33,10 +33,12 @@ SC = H / 200.0                            # 320x200 weapon space to 720p
 X0 = (W - 320 * SC) / 2
 MAX_SHIFT = H * 0.0028                    # px at strength 1: twice the first shimmer (owner: too minor)
 EVEN_LO, EVEN_HI = 0.12, 0.7              # 'even': smoothstep on the risen field (owner: sides too weak, centre too strong)
+BODY_GAIN = 0.04                          # 'body': how much each hot part passed over adds to the rising heat
 MIN_METAL = 30                            # fewer metal pixels than this: heat comes from the front of the gun
 FALLOFFS = {'none': lambda d: np.ones_like(d),
             'gentle': lambda d: 1 - 0.5 * np.clip(d / 80.0, 0, 1),
             'even': lambda d: 1 - 0.25 * np.clip(d / 80.0, 0, 1),
+            'body': lambda d: 0.55 + 0.45 * np.exp(-d / 25.0),    # all metal warm, the barrel end hottest
             'steep': lambda d: np.exp(-d / 30.0)}
 
 
@@ -72,6 +74,36 @@ def rise(src, strength):
         acc = np.maximum(acc, src[y])
         out[y] = acc
     return out
+
+
+def rise_sum(src, strength, gain=0.12):
+    """'body': like rise, but heat adds up as it passes up over more hot metal (then a soft cap), so the body and receiver
+    feed the plume instead of only the hottest pixel below counting."""
+    length = 6 + 30 * min(strength, 1.5)
+    keep = np.exp(-1.0 / length)
+    out = np.zeros_like(src)
+    acc = np.zeros(src.shape[1])
+    for y in range(src.shape[0] - 1, -1, -1):
+        acc = acc * keep
+        acc = 0.25 * np.roll(acc, 1) + 0.5 * acc + 0.25 * np.roll(acc, -1)
+        acc = acc + gain * src[y]
+        out[y] = acc
+    return 1 - np.exp(-2.5 * out)       # soft cap at 1
+
+
+def source_view(P, src, box):
+    """The gun with its heat sources painted on: orange-yellow where metal gives off heat, by how much."""
+    a = P.astype(float).copy()
+    ramp = np.array([[40, 40, 60], [150, 20, 10], [235, 100, 15], [255, 200, 60], [255, 250, 200.0]])
+    t = np.clip(src, 0, 1) * (len(ramp) - 1)
+    i = np.minimum(t.astype(int), len(ramp) - 2); f = (t - i)[..., None]
+    col = ramp[i] * (1 - f) + ramp[i + 1] * f
+    lum = a[..., :3].mean(-1, keepdims=True) / 255
+    a[..., :3] = col * (0.55 + 0.45 * lum)          # heat colour, keeping a little of the gun's shading
+    g = to_screen(a.clip(0, 255).astype(np.uint8))
+    bgc = Image.new('RGB', (W, H), (25, 25, 30))
+    bgc.paste(g, (0, 0), g)
+    return bgc.crop(box)
 
 
 def to_screen(canvas_img, order=0):
@@ -156,6 +188,9 @@ def save(imgs, base):
 SETS = {
     'even': [(g, 0.5, 'even') for g in ('RLPistol', 'RLCombatShotgun', 'RLBattleRifle', 'RLMinigun')]
             + [('RLCombatShotgun', 0.5, 'gentle')],
+    # All metal warm, barrel hottest, heat adding up as it rises (owner: more heat from the rest of the gun).
+    'body': [(g, 0.5, 'body') for g in ('RLPistol', 'RLCombatShotgun', 'RLDoubleShotgun', 'RLBattleRifle',
+                                        'RLSniperRifle', 'RLMinigun')],
     'guns': [(g, 0.5, 'gentle') for g in ('RLPistol', 'RLCombatShotgun', 'RLBattleRifle', 'RLMinigun')],
     'strength': [('RLCombatShotgun', s, 'gentle') for s in (0.25, 0.5, 1.0)],
     # The no-metal rule, forced on guns that do have metal, to show it.
@@ -169,6 +204,7 @@ def main():
     ap.add_argument('--bg', required=True)
     ap.add_argument('--out', default=r'D:\dev\DoomDaggerfall-build\heatmetal')
     ap.add_argument('--set', choices=sorted(SETS), default='guns')
+    ap.add_argument('--maps-only', action='store_true', help='heat maps only, no shimmer animation')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     bg = np.asarray(Image.open(a.bg).convert('RGB'))
@@ -184,18 +220,28 @@ def main():
         nometal = force_front or (metal > .5).sum() < MIN_METAL
         src = front_of_gun(P, dist) if nometal else metal * FALLOFFS[fall](dist)
         field = rise(src, strength)
-        if fall == 'even' or nometal:
+        if fall == 'body' and not nometal:      # hottest below, plus a little for every hot part passed over
+            field = np.maximum(field, rise_sum(src, strength, gain=BODY_GAIN))
+        if fall in ('even', 'body') or nometal:
             k = np.clip((field - EVEN_LO) / (EVEN_HI - EVEN_LO), 0, 1)
             field = k * k * (3 - 2 * k)     # flatten: sides come up, the centre is capped, faint tails cut
-        imgs, fld, gun_s = render(bg, P, field, strength)
-        box = bbox(gun_s, fld)
-        imgs = [f.crop(box) for f in imgs]
         name = f'{gun}_s{strength:g}_' + ('front' if nometal else fall)
-        save(imgs, os.path.join(a.out, name))
+        if a.maps_only:
+            gun_s = to_screen(P)
+            fld = np.asarray(to_screen((field * 255).clip(0, 255).astype(np.uint8), order=1)).astype(float) / 255
+            box = bbox(gun_s, fld)
+        else:
+            imgs, fld, gun_s = render(bg, P, field, strength)
+            box = bbox(gun_s, fld)
+            save([f.crop(box) for f in imgs], os.path.join(a.out, name))
         hv = heat_view(Image.fromarray(bg), fld, gun_s).crop(box)
         d = ImageDraw.Draw(hv)
         oy, ox = (32 - S.OY + origin[0]) * SC, X0 + (origin[1] - S.OX) * SC
         d.ellipse((ox - box[0] - 6, oy - box[1] - 6, ox - box[0] + 6, oy - box[1] + 6), outline=(0, 255, 255), width=2)
+        if a.maps_only:     # two panels: sources on the gun | the rising field around it
+            sv = source_view(P, src, box)
+            two = Image.new('RGB', (hv.width * 2 + 8, hv.height), (40, 40, 40))
+            two.paste(sv, (0, 0)); two.paste(hv, (hv.width + 8, 0)); hv = two
         hv.save(os.path.join(a.out, name + '_heat.png'))
         stills.append((name, hv))
         print(name, 'metal px', int((metal > .5).sum()), 'origin', tuple(round(v) for v in origin))
