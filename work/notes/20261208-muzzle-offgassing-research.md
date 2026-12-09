@@ -373,3 +373,23 @@ mask, and keep it fast.
 - I tried a skin-colour hand mask first and dropped it at the owner's request. The metal-only rule gives nearly the
   same split on all six test guns.
 - `heat_buffer.py --set weapon --still` renders before and after at overheat for the minigun, pistol and shotgun.
+
+### Shimmer heat levels preview (2026-12-09)
+
+Owner: preview the metal-anchored shimmer (flat 30% over the weapon) at heat 30, 50, 70, 100, 150 and 200%. A
+weapon-heat attribute card (rises when fired, falls over time, drives only this shader) comes after the preview.
+
+`heat_buffer.py --set levels` renders the minigun and combat shotgun with the gun still and the plume built up.
+
+| heat | rise length (weapon px) | max shift (screen px, 720p) |
+|---|---|---|
+| 30% | 15 | 0.6 |
+| 50% | 21 | 1.0 |
+| 70% | 27 | 1.4 |
+| 100% | 36 | 2.0 |
+| 150% | 54 | 3.0 |
+| 200% | 72 | 4.0 |
+
+- **Rise length:** 6 + 30h below 100%, 36h above it, so 150% is the earlier overheat look (+50% rise).
+- **Shift:** grows in proportion to heat.
+- Both mappings are my choice and open to change.

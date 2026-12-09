@@ -217,12 +217,54 @@ def over_gun(a, bg, modes=(('none', 'metal'), ('flat30', 'metal'), ('top', 'meta
             print(gun, mode)
 
 
+LEVELS = (0.3, 0.5, 0.7, 1.0, 1.5, 2.0)
+
+
+def level_params(h):
+    """Heat level -> (rise length in weapon px, max shift in screen px). 100% = strength 1 (length 36, MAX_SHIFT);
+    150% = the overheat look (length 54, +50% rise); below 100% the length follows heat_from_metal (6 + 30h).
+    The shift grows in proportion to heat."""
+    length = 6 + 30 * h if h < 1 else 36 * h
+    return length, HM.MAX_SHIFT * h
+
+
+def heat_levels(a, bg):
+    """Owner: preview the metal-anchored shimmer (flat 30% over the weapon) at heat levels 30%..200%."""
+    global SMOOTH, SWEEP
+    SMOOTH, SWEEP = 0.12, True
+    for gun in a.guns.split(','):
+        P, metal, origin, F = HM.gun_data(gun)
+        weap = weapon_area(P, metal)
+        gw = gun_weights(P, 'flat30_weapon', weap)
+        g = np.asarray(HM.to_screen(P))[..., 3] > 0
+        ys, xs = np.nonzero(g)
+        box = (max(xs.min() - 120, 0), max(ys.min() - 380, 0), min(xs.max() + 120, HM.W), HM.H)
+        zoom = (int(xs.mean()) - 110, ys.min() - 40, int(xs.mean()) + 110, ys.min() + 130)
+        for h in LEVELS:
+            length, amp = level_params(h)
+            keep = np.exp(-RISE / length)
+            src0 = open_top_edge(metal > .5, P[..., 3] > 0, length, 0.5)
+            buf = np.zeros(src0.shape)
+            for _ in range(200):
+                buf = np.maximum(rise_step(buf, keep), src0)
+            imgs, zim = [], []
+            for i in range(FRAMES):
+                buf = np.maximum(rise_step(buf, keep), src0)
+                f = shimmer_frame(bg, P, buf, gw, 0, 0, i / FPS, amp)
+                imgs.append(f.crop(box))
+                zim.append(f.crop(zoom).resize(((zoom[2] - zoom[0]) * 3, (zoom[3] - zoom[1]) * 3), Image.NEAREST))
+            tag = f'{gun}_heat{int(round(h * 100))}'
+            HM.save(imgs, os.path.join(a.out, tag))
+            HM.save(zim, os.path.join(a.out, tag + '_zoom'))
+            print(tag, 'length', round(length, 1), 'shift px', round(amp, 2))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--bg', required=True)
     ap.add_argument('--out', default=r'D:\dev\DoomDaggerfall-build\heatbuffer')
     ap.add_argument('--guns', default='RLCombatShotgun,RLMinigun')
-    ap.add_argument('--set', choices=('first', 'edge', 'smooth', 'over', 'weapon'), default='smooth')
+    ap.add_argument('--set', choices=('first', 'edge', 'smooth', 'over', 'weapon', 'levels'), default='smooth')
     ap.add_argument('--still', action='store_true', help='the gun does not move')
     a = ap.parse_args()
     global STILL
@@ -231,6 +273,8 @@ def main():
     bg = np.asarray(Image.open(a.bg).convert('RGB'))
     if a.set == 'over':
         return over_gun(a, bg)
+    if a.set == 'levels':
+        return heat_levels(a, bg)
     if a.set == 'weapon':   # owner: flat 30%, but anchored on the weapon, not the hand
         return over_gun(a, bg, (('flat30', 'metal'), ('flat30_weapon', 'weapon')))
     for gun in a.guns.split(','):
