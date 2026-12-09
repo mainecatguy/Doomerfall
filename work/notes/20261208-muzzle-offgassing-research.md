@@ -138,3 +138,25 @@ Changes:
   - grey with sheen
   - soot with sheen
 - Which material gets which mode is the owner's call, for later.
+
+### Smoke review 2 and shot puffs (2026-12-08)
+
+- **The owner saw flat white patches in the thick white smoke.**
+  - They came from the GIF, not the shader. The PNG frames have no smoke pixel above 200. Each GIF frame picked its own
+    256 colours.
+  - `shots.py` now writes GIFs with one palette shared by all frames and no dithering. It also writes a lossless
+    animated PNG (`<name>.apng.png`).
+- **Repeated frames.** Many screenshots repeat the frame before, because the game renders slowly on the hidden desktop.
+  The GIF merges repeats, so the motion runs at the real speed but steps. The frame rate is now uncapped, which helped a
+  little.
+- **Shot puffs** (owner: subtle):
+  - A short burst at the muzzle on each shot. It swells, rises, fades over `uPuffTime` (0.6 s) and hands over to the
+    plume.
+  - The game sets `uPuffAge`, the time since the shot. `uPuff` sets the strength.
+  - `--set puffs` renders five runs, with a shot every 1.2 s:
+    - puff alone
+    - puff over a grey plume
+    - puff over a white plume
+    - puff over soot
+    - a stronger puff
+  - The subtle puff peaks at about 19 of 255 brightness levels, and the strong one at about 53.

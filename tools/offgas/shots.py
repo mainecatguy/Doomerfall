@@ -3,6 +3,7 @@
 usage: python tools/offgas/shots.py [--set shimmer|smoke] [--runs SPEC] [--exe UZDOOM] [--work DIR] [--map MAP01]
   --set shimmer   shimmer strengths 0, .1, .25, .5, .75, 1
   --set modes     smoke looks at amount 1: grey, thick white, thin blue-grey, soot, sheen, soot with sheen
+  --set puffs     subtle shot puffs, alone and over the plume
   --set smoke     smoke amounts 0, .25, .5, 1; smoke 1 with shimmer .5; smoke 1 in a dark room; thick smoke
   --runs SPEC     your own runs: "name:shimmer=.5,smoke=1,light=.3,thick=.03;name2:..."
 For each run: launches UZDoom (through quiet_run, on the hidden desktop), takes screenshots STEP tics apart, and writes
@@ -33,10 +34,13 @@ SETS = {
               'soot:smoke=1,r=.1,g=.09,b=.08,dens=.95;'
               'sheen:smoke=1,sheen=.6;'
               'soot_sheen:smoke=1,r=.12,g=.11,b=.1,dens=.9,sheen=.7', 40, 2),
+    # Shot puffs, subtle (a shot every 1.2 s).
+    'puffs': ('puff_only:puff=.35;puff_grey:puff=.35,smoke=.5;puff_white:puff=.35,smoke=.5,r=.9,g=.9,b=.88,dens=.95;'
+              'puff_soot:puff=.4,smoke=.5,r=.1,g=.09,b=.08,dens=.95;puff_strong:puff=.6,smoke=.5', 48, 2),
 }
 KEYS = {'shimmer': 'dd_offgas_strength', 'smoke': 'dd_smoke_amount', 'light': 'dd_smoke_light',
         'thick': 'dd_smoke_thickness', 'dens': 'dd_smoke_density', 'sheen': 'dd_smoke_sheen',
-        'r': 'dd_smoke_r', 'g': 'dd_smoke_g', 'b': 'dd_smoke_b'}
+        'puff': 'dd_smoke_puff', 'r': 'dd_smoke_r', 'g': 'dd_smoke_g', 'b': 'dd_smoke_b'}
 
 
 def parse_runs(spec):
@@ -77,7 +81,8 @@ def launch(exe, work, pack, name, cvars, frames, step, mapname):
            '+logfile', 'log.txt', '+vid_fullscreen', '0', '+wipetype', '0', '+i_pauseinbackground', '0',
            '+vid_activeinbackground', '1', '+vid_lowerinbackground', '0', '+vid_scalemode', '5',
            '+vid_scale_customwidth', str(W), '+vid_scale_customheight', str(H), '+screenblocks', '12',
-           '+screenshot_type', 'png', '+screenshot_dir', out, '+cl_bob', '0', *sets, '+map', mapname, '+exec', cfg]
+           '+screenshot_type', 'png', '+screenshot_dir', out, '+cl_bob', '0',
+           '+vid_vsync', '0', '+vid_maxfps', '1000', '+cl_capfps', '0', *sets, '+map', mapname, '+exec', cfg]
     res = subprocess.run([sys.executable, QUIET, '--cwd', out, '--timeout', '90', '--', *cmd], capture_output=True,
                          text=True, errors='replace')
     log = (res.stdout or '') + (res.stderr or '')
@@ -85,6 +90,19 @@ def launch(exe, work, pack, name, cvars, frames, step, mapname):
     pngs = sorted(os.path.join(out, x) for x in os.listdir(out) if x.endswith('.png'))
     print(f'{name}: {len(pngs)} png' + ('' if not bad else '  LOG: ' + ' / '.join(bad[:4])))
     return pngs
+
+
+def save_anim(imgs, base, ms):
+    """<base>.gif with one palette shared by every frame and no dithering (a palette per frame flickered and made flat
+    near-white patches in bright smoke), and <base>.apng.png, lossless."""
+    w, h = imgs[0].size
+    strip = Image.new('RGB', (w, h * min(len(imgs), 8)))
+    for i, f in enumerate(imgs[::max(1, len(imgs) // 8)][:8]):
+        strip.paste(f, (0, i * h))
+    pal = strip.quantize(256, method=Image.Quantize.MEDIANCUT)
+    q = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in imgs]
+    q[0].save(base + '.gif', save_all=True, append_images=q[1:], duration=ms, loop=0, optimize=False)
+    imgs[0].save(base + '.apng.png', save_all=True, append_images=imgs[1:], duration=ms, loop=0)
 
 
 def crop_box():
@@ -114,8 +132,7 @@ def main():
             continue
         imgs = [Image.open(p).convert('RGB').crop(box) for p in pngs]
         imgs = [f.resize((f.width * 2, f.height * 2), Image.NEAREST) for f in imgs]
-        imgs[0].save(os.path.join(a.work, f'{name}.gif'), save_all=True, append_images=imgs[1:],
-                     duration=1000 * step // 35, loop=0)
+        save_anim(imgs, os.path.join(a.work, name), 1000 * step // 35)
         stills.append((name, imgs[len(imgs) // 2]))
     if stills:
         w, h = stills[0][1].size

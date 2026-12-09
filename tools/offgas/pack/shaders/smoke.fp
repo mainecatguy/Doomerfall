@@ -21,7 +21,7 @@ float fbm(vec2 p)
 void main()
 {
 	vec4 scene = texture(InputTexture, TexCoord);
-	if (uAmount <= 0.0) { FragColor = scene; return; }
+	if (uAmount <= 0.0 && uPuff <= 0.0) { FragColor = scene; return; }
 	vec2 res = vec2(textureSize(InputTexture, 0));
 	float aspect = res.x / res.y;
 	vec2 d = (TexCoord - uSource) * vec2(aspect, 1.0);      // offset from the source, in screen heights
@@ -44,7 +44,24 @@ void main()
 	// Noise only modulates a filled core (no hard threshold), so the plume has texture but no holes. Near the edges the
 	// envelope is low, so the noise still breaks the outline up into wisps.
 	float density = env * mix(0.45, 1.0, smoothstep(0.2, 0.75, n));
-	float alpha = clamp(density * uDensity * min(uAmount, 1.0), 0.0, 0.95);
+	float alpha = uAmount > 0.0 ? density * uDensity * min(uAmount, 1.0) : 0.0;
+
+	// Shot puff: a brief burst at the muzzle on each shot. It swells outward and up and fades over uPuffTime seconds,
+	// handing over to the plume. uPuffAge is the time since the shot (the game sets it); uPuff is its strength.
+	if (uPuff > 0.0 && uPuffAge >= 0.0 && uPuffAge < uPuffTime)
+	{
+		float k = uPuffAge / uPuffTime;                       // 0 at the shot, 1 when gone
+		vec2 c = vec2(0.0, w * (0.4 + 2.2 * sqrt(k)));         // rises, fast at first
+		float pr = w * (0.7 + 2.6 * sqrt(k));                  // swells
+		vec2 pd = (d - c) / pr;
+		vec2 pp = d / w * 1.3 + vec2(0.0, -uPuffAge * 2.0) + 11.0;
+		float pn = fbm(pp + (vec2(fbm(pp * 0.8), fbm(pp * 0.8 + 5.2)) - 0.5) * 1.6);
+		float body = exp(-2.2 * dot(pd, pd)) * mix(0.35, 1.0, smoothstep(0.25, 0.75, pn));
+		float fade = (1.0 - k) * (1.0 - k) * smoothstep(0.0, 0.06, k);
+		alpha = 1.0 - (1.0 - alpha) * (1.0 - body * fade * uPuff);
+		n = max(n, pn * body);
+	}
+	alpha = clamp(alpha, 0.0, 0.95);
 
 	// Colour: the tint lit by the room. Dark smoke (soot) is just a dark tint with high density: it covers what is behind
 	// it instead of lightening it. Sheen is an oily thin-film shimmer: hue bands that follow the folds and drift slowly.

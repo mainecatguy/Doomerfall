@@ -10,3 +10,5 @@ nosave float dd_smoke_sheen = 0.0;
 nosave float dd_smoke_r = 0.75;
 nosave float dd_smoke_g = 0.75;
 nosave float dd_smoke_b = 0.78;
+nosave float dd_smoke_puff = 0.0;
+nosave float dd_smoke_puff_period = 1.2;

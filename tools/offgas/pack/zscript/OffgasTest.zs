@@ -21,7 +21,13 @@ class DDSmokeTest : StaticEventHandler
 		CVar a = CVar.FindCVar("dd_smoke_amount");
 		if (!a) return;
 		double amount = a.GetFloat();
-		PPShader.SetEnabled("DDSmoke", amount > 0);
+		// Test shots: a puff every dd_smoke_puff_period seconds, timed from the level clock.
+		double puff = CVar.FindCVar("dd_smoke_puff").GetFloat();
+		double period = max(CVar.FindCVar("dd_smoke_puff_period").GetFloat(), 0.1);
+		double age = level ? (level.maptime / 35.0) % period : -1;
+		PPShader.SetEnabled("DDSmoke", amount > 0 || puff > 0);
+		PPShader.SetUniform1f("DDSmoke", "uPuff", puff);
+		PPShader.SetUniform1f("DDSmoke", "uPuffAge", age);
 		PPShader.SetUniform1f("DDSmoke", "uAmount", amount);
 		PPShader.SetUniform1f("DDSmoke", "uThickness", CVar.FindCVar("dd_smoke_thickness").GetFloat());
 		PPShader.SetUniform1f("DDSmoke", "uLight", CVar.FindCVar("dd_smoke_light").GetFloat());
