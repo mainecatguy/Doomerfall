@@ -85,7 +85,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return;
             }
             if (hotkeys == null || hotkeys.SwapInFlight)
-                return; // Doom is still settling the kit. It keeps only its fist, so there is no active gun to wait for.
+                return; // Doom is still settling the kit (fist first, then the first gun is drawn). A missing gun reports "none".
             if (reportAt < 0)
                 reportAt = Time.unscaledTime + 6f;
             if (Time.unscaledTime < reportAt)
