@@ -114,15 +114,79 @@ def frame_image(bg, P, field, dx, dy, over=0.0, metal=None):
     return im
 
 
+def gun_weights(P, mode):
+    """How much of the shimmer reaches the gun sprite itself (weapon space).
+    flat30: 30% everywhere on the gun. top: 55% at each column's top outline, fading to 0 over the upper third of the
+    gun's height, so the grip end nearest the camera stays crisp."""
+    al = P[..., 3] > 0
+    if mode == 'none':
+        return np.zeros(al.shape)
+    if mode == 'flat30':
+        return 0.3 * al
+    ys = np.nonzero(al.any(1))[0]
+    third = (ys.max() - ys.min()) / 3.0
+    top = al.argmax(0)
+    d = np.arange(al.shape[0])[:, None] - top[None, :]
+    return 0.55 * np.clip(1 - d / third, 0, 1) * al
+
+
+def shimmer_frame(bg, P, field, gunw, dx, dy, t, amp):
+    """World warped by the rising heat; the gun drawn on top, itself warped by gunw (the second pass in the game)."""
+    n1 = HM.noise(t, 1, 14) + 0.5 * HM.noise(t * 1.3, 2, 6)
+    n2 = HM.noise(t, 3, 14) + 0.5 * HM.noise(t * 1.3, 4, 6)
+    ux, uy = (n1 / 1.5 - 0.5) * 2 * amp, (n2 / 1.5 - 0.5) * 2 * amp
+    fld = to_fld(field)
+    f = Image.fromarray(HM.warp(bg, ux * fld, uy * fld))
+    gun_s = np.asarray(HM.to_screen(shifted(P, dx, dy)))
+    gw = to_fld(shifted(gunw, dx, dy))
+    if gw.any():
+        gun_s = HM.warp(gun_s, ux * gw, uy * gw)
+    g = Image.fromarray(gun_s)
+    f.paste(g, (0, 0), g)
+    return f
+
+
+def over_gun(a, bg):
+    """Owner: compare shimmer over the gun at max heat: none, flat 30%, and top-weighted."""
+    amp = HM.MAX_SHIFT * 1.5             # overheat: strength 1.5
+    global SMOOTH, SWEEP
+    SMOOTH, SWEEP = 0.12, True
+    for gun in a.guns.split(','):
+        P, metal, origin, F = HM.gun_data(gun)
+        src0 = top_edge(metal > .5, OVERHEAT, 0.5)
+        keep = np.exp(-RISE / OVERHEAT)
+        fields, buf, prev = [], np.zeros(src0.shape), gun_offset(0)
+        for i in range(FRAMES):
+            o = gun_offset(i)
+            buf = np.maximum(rise_step(buf, keep), deposit(src0, prev, o)); prev = o
+            fields.append((buf.copy(), o))
+        g = np.asarray(HM.to_screen(P))[..., 3] > 0
+        ys, xs = np.nonzero(g)
+        box = (max(xs.min() - 120, 0), max(ys.min() - 340, 0), min(xs.max() + 120, HM.W), HM.H)
+        zoom = (int(xs.mean()) - 110, ys.min() - 40, int(xs.mean()) + 110, ys.min() + 130)    # barrel, for 3x view
+        for mode in ('none', 'flat30', 'top'):
+            gw = gun_weights(P, mode)
+            imgs, zim = [], []
+            for i, (field, (dx, dy)) in enumerate(fields):
+                f = shimmer_frame(bg, P, field, gw, dx, dy, i / FPS, amp)
+                imgs.append(f.crop(box))
+                zim.append(f.crop(zoom).resize(((zoom[2] - zoom[0]) * 3, (zoom[3] - zoom[1]) * 3), Image.NEAREST))
+            HM.save(imgs, os.path.join(a.out, f'{gun}_over_{mode}'))
+            HM.save(zim, os.path.join(a.out, f'{gun}_over_{mode}_zoom'))
+            print(gun, mode)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--bg', required=True)
     ap.add_argument('--out', default=r'D:\dev\DoomDaggerfall-build\heatbuffer')
     ap.add_argument('--guns', default='RLCombatShotgun,RLMinigun')
-    ap.add_argument('--set', choices=('first', 'edge', 'smooth'), default='smooth')
+    ap.add_argument('--set', choices=('first', 'edge', 'smooth', 'over'), default='smooth')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     bg = np.asarray(Image.open(a.bg).convert('RGB'))
+    if a.set == 'over':
+        return over_gun(a, bg)
     for gun in a.guns.split(','):
         P, metal, origin, F = HM.gun_data(gun)
         wood = HM.MT.analyse(P)['wd'] > .5

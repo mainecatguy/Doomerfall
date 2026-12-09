@@ -337,3 +337,21 @@ Owner asked for four things:
   - Result: no gaps; the bob bands fade into weaker heat.
 - **Open:** a shimmer over the weapon may read as the sprite wobbling. It needs a shimmer render to judge. In the game
   it would need a second pass after the weapon is drawn, because the current shader runs before it.
+
+### Shimmer over the gun: none vs flat 30% vs top-weighted (2026-12-08)
+
+`heat_buffer.py --set over` renders the shimmer at overheat strength (1.5, about 3 px max shift) for the minigun and
+the combat shotgun. It includes the smoothed buffer with the edge boost.
+- **The gun sprite is warped by a weight map, as a second pass would do in the game:**
+  - `none`
+  - `flat30`: 30% on every gun pixel.
+  - `top`: 55% at each column's top outline, fading to 0 over the upper third of the gun's height.
+- **Each version has a full GIF and a 3x zoom of the barrel.**
+- **I predicted wrongly** that 30% (about 0.9 px) would be invisible. With bilinear sampling, a sub-pixel shift visibly
+  softens and ripples the edges of the sprite's large pixels.
+  - flat30 changes about 9000 zoomed pixels per frame on either gun, over the whole body including the grip end, so the
+    gun reads as slightly smeared.
+  - top changes about 6000 (minigun) to 8500 (shotgun). It ripples the top outline and barrel more strongly and keeps
+    the lower body crisp.
+- **Taste:** judging these is the owner's call.
+- **Untested:** nearest-neighbour sampling of the gun, which would give whole-pixel jitter instead of a smear.
