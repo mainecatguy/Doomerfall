@@ -19,14 +19,20 @@ void main()
 	float r = max(uRadius, 1e-4);
 	float up = d.y / r;                                      // plume height in radii (up is +y)
 	float width = 0.45 + 0.35 * clamp(up, 0.0, 2.5);         // the plume widens as it rises
-	vec2 q = vec2(d.x / r / width, (up - 0.9) / 1.3);
-	float mask = exp(-2.0 * dot(q, q)) * smoothstep(-0.3, 0.2, up);
+	// Plume height follows strength: weak gas dissipates close to the muzzle, strong gas rises further.
+	float len = 0.6 + 3.0 * clamp(uStrength, 0.0, 1.5);      // in radii
+	float side = d.x / r / width;
+	float mask = exp(-2.0 * side * side) * smoothstep(-0.3, 0.2, up)
+	           * exp(-1.2 * max(up, 0.0) / len)                // thins out as it rises
+	           * (1.0 - smoothstep(0.6 * len, len, up));       // gone by the top of the plume
 
 	vec2 p = d / r * 3.0;
 	float t = InputTime;
 	vec2 rise = vec2(0.0, t * 2.2);                          // features drift upward
 	vec2 n = vec2(vnoise(p * 1.0 - rise + vec2(0.0, 17.0)) + 0.5 * vnoise(p * 2.1 - rise * 1.7 + vec2(5.0, 3.0)),
 	              vnoise(p * 1.0 - rise + vec2(31.0, 0.0)) + 0.5 * vnoise(p * 2.1 - rise * 1.7 + vec2(11.0, 7.0)));
-	vec2 shift = n * mask * uStrength * uMaxShift;
+	// Shifts under about half a pixel do not show, so weak gas is mainly a smaller, shorter plume, not a fainter one.
+	float amp = uStrength > 0.0 ? uMaxShift * (0.6 + 0.4 * min(uStrength, 1.0)) * max(uStrength, 1.0) : 0.0;
+	vec2 shift = n * mask * amp;
 	FragColor = texture(InputTexture, TexCoord + shift / vec2(aspect, 1.0));
 }

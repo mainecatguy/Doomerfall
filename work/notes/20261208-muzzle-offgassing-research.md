@@ -70,5 +70,15 @@ Related: `tools/flash_layers/` gives each firing frame's flash layer. Its area a
 - `pack/zscript/OffgasTest.zs`: test driver; sets the uniforms from `dd_offgas_*` cvars every tic.
 - `shots.py`: renders Doom II MAP01 at each strength on the hidden desktop. Writes a GIF of the plume area and a stills
   sheet to `D:\dev\DoomDaggerfall-build\offgas`.
-- Rendered at strengths 0, .25, .5, 1, 2 and 4 (6 launches, all good). The pistol stays unbent; the world behind the
-  plume shimmers.
+- First set: strengths 0, .25, .5, 1, 2 and 4. The pistol stays unbent and the world behind the plume shimmers.
+- Owner review of the first set:
+  - Even .25 was already strong. Past that, it only looks like the distortion playing faster, and past 1 it is far too
+    much.
+  - Weak gas should stay close to the muzzle and fade sooner.
+- Second set, strengths 0, .1, .25, .5, .75 and 1:
+  - The plume height now follows strength. At 1280×720 the plume top is 46 px above the muzzle at .1 and 270 px at 1.
+  - The largest shift is now 1 px at strength 1 (`uMaxShift` .0014). The first set was 2.9 px.
+  - Shifts under about half a pixel do not show, so the shift has a floor of 60% of the strength-1 value. Weak gas is
+    mainly a smaller plume rather than a fainter one.
+  - At 720p, .1 is barely visible. At higher resolutions the same share of the screen height is more pixels, so it shows
+    more.

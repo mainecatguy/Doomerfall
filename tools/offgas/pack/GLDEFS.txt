@@ -3,8 +3,8 @@ HardwareShader PostProcess beforebloom
 {
 	Name "DDOffgas"
 	Shader "shaders/offgas.fp" 330
-	Uniform float uStrength = 0.0     // shift scale; 0 = off, 1 = reference strength, not capped (build-up can go higher)
+	Uniform float uStrength = 0.0     // 0 = off, 1 = strongest intended; sets both shift and plume height (height stops growing at 1.5)
 	Uniform float uRadius = 0.12      // plume size, share of screen height
 	Uniform vec2 uMuzzle = 0.5 0.35   // plume origin in texture coordinates (0,0 = bottom left)
-	Uniform float uMaxShift = 0.004   // shift at strength 1, share of screen height
+	Uniform float uMaxShift = 0.0014  // shift at strength 1, share of screen height (owner: old .25 of 0.004 was already strong)
 }
