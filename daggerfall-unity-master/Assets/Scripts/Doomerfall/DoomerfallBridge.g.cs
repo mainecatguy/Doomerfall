@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0xf80390517ee56f6cUL;
+        public const ulong SchemaHash = 0x8da85dcf02378db9UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -163,6 +163,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_MONSTER = 52;  // DF to UZ; one quest foe to place, or one dead id; payload: dfb_monster
         public const ushort KIND_MONSTERS_END = 53;  // DF to UZ; the list is complete; payload: dfb_world_items
         public const ushort KIND_MONSTERS_CHANGES = 73;  // DF to UZ; ends a list that BEGIN started but holds only changes since the last list for this space (new or changed living rows; no area facts, no dead ids Doom reported itself); Doom adds it to what it has; payload: dfb_world_items
+        public const ushort KIND_MONSTERS_DEAD = 74;  // DF to UZ; inside a full list (between BEGIN and END): the dead members of one pack, as DFB_MONSTER_DEAD rows would be, one bit per member; payload: dfb_monsters_dead
         public const ushort KIND_MONSTER_HURT = 59;  // UZ to DF; a quest leader was first damaged; payload: dfb_monster_death
         public const ushort KIND_FOE_CALM = 72;  // DF to UZ; a quest foe's pack is calmed ('restrain foe') or no longer calmed; sent when it changes and with every monster list or outdoor pack; Doom freezes the pack, labels it, makes it pass-through and lets only the player's punch hurt it; payload: dfb_foe_calm
         public const ushort KIND_OUTDOOR_FOE = 58;  // DF to UZ; one outdoor pack (a quest ambush, DFB_MONSTER_PLACE, or a random encounter, DFB_MONSTER_AMBUSH): Doom plans and spawns it once near the player from the outdoor facts sent just before it (DFB_KIND_ENCOUNTER_AREA and _TEXT with generation 0), or removes it (DFB_MONSTER_GONE). A grid pack (DoomerfallOutdoorPacks, DFB_MONSTER_AMBUSH) carries its spot in Daggerfall world units in x,y and is shown there; DFB_MONSTER_EXPIRED drops it from Doom's list. UZ to DF: a grid pack whose members are all dead (DFB_MONSTER_DEAD, id its leader); payload: dfb_monster, generation unused
@@ -471,8 +472,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint TOWNSFOLK_UPDATE = 2;
 
         // Native size of every generated struct, for the attach check.
-        public static readonly Type[] StructTypes = { typeof(DfbHudArt), typeof(DfbHudPicture), typeof(DfbFaces), typeof(DfbFace), typeof(DfbHotkeyRow), typeof(DfbHotkeyEntry), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbQuestMoveEnd), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbFistStamina), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbFoeCalm), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbDoorWarning), typeof(DfbDungeonAction), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };
-        public static readonly int[] StructSizes = { 8, 12, 8, 16, 20, 60, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 8, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 8, 24, 16, 48, 32, 48, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 16, 24, 24, 40, 24, 16, 40, 32, 8, 16, 256, 256, 72 };
+        public static readonly Type[] StructTypes = { typeof(DfbHudArt), typeof(DfbHudPicture), typeof(DfbFaces), typeof(DfbFace), typeof(DfbHotkeyRow), typeof(DfbHotkeyEntry), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbQuestMoveEnd), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbFistStamina), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbMonstersDead), typeof(DfbFoeCalm), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbDoorWarning), typeof(DfbDungeonAction), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };
+        public static readonly int[] StructSizes = { 8, 12, 8, 16, 20, 60, 64, 24, 24, 24, 24, 24, 48, 32, 48, 48, 8, 32, 16, 48, 40, 16, 48, 32, 48, 48, 32, 464, 8, 16, 8, 8, 8, 24, 16, 48, 32, 48, 48, 48, 48, 32, 48, 48, 32, 16, 32, 40, 32, 40, 24, 40, 16, 24, 24, 40, 24, 16, 40, 32, 8, 16, 256, 256, 72 };
     }
 
     static class DfbBytes
@@ -658,6 +659,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(16)] public DfbNpcUseResult npcUseResult;  // NPC_USE_RESULT
         [FieldOffset(16)] public DfbMonsterDeath monsterDeath;  // MONSTER_DEATH, MONSTER_HURT
         [FieldOffset(16)] public DfbMonster monster;  // MONSTER, OUTDOOR_FOE
+        [FieldOffset(16)] public DfbMonstersDead monstersDead;  // MONSTERS_DEAD
         [FieldOffset(16)] public DfbFoeCalm foeCalm;  // FOE_CALM
         [FieldOffset(16)] public DfbEncounterArea encounterArea;  // ENCOUNTER_AREA
         [FieldOffset(16)] public DfbEncounterText encounterText;  // ENCOUNTER_TEXT
@@ -1286,6 +1288,36 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(20)] public float y;
         [FieldOffset(24)] public float z;
         [FieldOffset(28)] public int enemyType;  // DFB_MONSTER_PLACE or DFB_MONSTER_AMBUSH: the foe's Daggerfall MobileTypes value
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 48)]
+    struct DfbMonstersDead
+    {
+        [FieldOffset(0)] public ulong leader;
+        [FieldOffset(8)] public uint generation;
+        [FieldOffset(12)] public uint first;  // the member that bit 0 stands for; a multiple of 256
+        [FieldOffset(16)] public ulong bits0;
+        [FieldOffset(24)] public ulong bits1;
+        [FieldOffset(32)] public ulong bits2;
+        [FieldOffset(40)] public ulong bits3;
+
+        // Copies up to 32 bytes in. The rest of the field becomes zero.
+        public void SetBits(byte[] source, int count)
+        {
+            bits0 = (ulong)DfbBytes.Read(source, count, 0, 8);
+            bits1 = (ulong)DfbBytes.Read(source, count, 8, 8);
+            bits2 = (ulong)DfbBytes.Read(source, count, 16, 8);
+            bits3 = (ulong)DfbBytes.Read(source, count, 24, 8);
+        }
+
+        // Copies all 32 bytes out.
+        public void CopyBits(byte[] destination)
+        {
+            DfbBytes.Write(destination, 0, 8, bits0);
+            DfbBytes.Write(destination, 8, 8, bits1);
+            DfbBytes.Write(destination, 16, 8, bits2);
+            DfbBytes.Write(destination, 24, 8, bits3);
+        }
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 48)]

@@ -808,17 +808,29 @@ void ApplyRows(FLevelLocals *Level)
 	if (mapLeaders) spawnMs[dungeonMapId] = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
 	DD_LoadingHold("dungeon spawn", false);
 	if (mapLeaders) DD_SetupDone("monsters");
+	// The tagged monsters by id, gathered once for the dead rows (a cleared place lists thousands).
+	std::unordered_map<uint64_t, AActor *> byId;
+	bool indexed = false;
 	for (const Row &r : incoming)
 	{
 		if (r.state == DFB_MONSTER_PLACE && (r.id & MemberMask) == 0) questLeaders.insert(r.id);
 		if (r.state == DFB_MONSTER_GONE) RemovePack(Level, r.id);
 		if (r.state != DFB_MONSTER_DEAD || reported.count(r.id)) continue;
+		if (!indexed)
+		{
+			indexed = true;
+			auto it = Level->GetThinkerIterator<AActor>();
+			while (AActor *a = it.Next())
+				if (IsMonsterId(a->ddRecordId)) byId.emplace(a->ddRecordId, a);
+		}
 		// Daggerfall has it dead and this session did not kill it, so a mismatched state must not revive it.
-		AActor *mo = FindById(Level, r.id);
+		auto found = byId.find(r.id);
+		AActor *mo = found != byId.end() ? found->second : nullptr;
 		if (mo && mo->health > 0)
 		{
 			DD_DebugPrintf("DDMON removed %016" PRIx64 ", which Daggerfall has as dead\n", r.id);
 			mo->Destroy();
+			byId.erase(found);
 		}
 		for (size_t n = 0; n < claims.size(); n++)
 			if (claims[n].id == r.id) { claims.erase(claims.begin() + n); break; }
@@ -1028,6 +1040,16 @@ bool DD_MonstersEvent(const dfb_event &e)
 		memcpy(&m, e.payload, sizeof(m));
 		if (acceptedGeneration && m.generation == acceptedGeneration)
 			accepted.push_back({ m.id, m.state, DVector3(m.x, m.y, m.z), m.enemy_type });
+		return true;
+	}
+	case DFB_KIND_MONSTERS_DEAD:	// one pack's dead members as bits: the same rows as one DFB_MONSTER_DEAD each
+	{
+		dfb_monsters_dead d;
+		memcpy(&d, e.payload, sizeof(d));
+		if (!acceptedGeneration || d.generation != acceptedGeneration) return true;
+		for (unsigned i = 0; i < 256; i++)
+			if (d.bits[i >> 3] & (1u << (i & 7)) && d.first + i <= MemberMask)
+				accepted.push_back({ (d.leader & ~MemberMask) | (d.first + i), DFB_MONSTER_DEAD, DVector3(0, 0, 0), 0 });
 		return true;
 	}
 	case DFB_KIND_OUTDOOR_FOE:
