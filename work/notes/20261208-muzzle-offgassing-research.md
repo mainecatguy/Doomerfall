@@ -291,3 +291,28 @@ maps first, for a few weapons, before more shimmer renders.
   - A first try with only the running sum (gain .12) piled the heat into one tall column over the middle of the gun.
 - Each heat map has two panels: the heat sources on the gun (a ramp from dark red through orange and yellow to white,
   keeping a little of the gun's shading), and the rising field in red over the world.
+
+### Shimmer: top-edge heat and a persistent heat buffer (2026-12-08)
+
+Owner:
+- Heat rises fairly evenly from the topmost point of the weapon in each column. The barrel is almost always highest, so
+  it leads naturally. (Unclear part: "maybe we would stick to just wood for that".)
+- The heat rises over time. When the weapon moves, heat already in the air must not be disturbed; the gun only adds its
+  share where it is now.
+
+Metal count (all guns, rest frame of the first firing pair): 214 guns, none under 30 metal px. So no gun needs the
+front-of-gun rule today.
+
+`tools/offgas/heat_buffer.py --bg WORLD.png` is an offline heat-map animation over 3 s:
+- The gun walks with bob for 1.5 s, stands still, and kicks back on three shots.
+- The buffer is in weapon space. Each frame it moves up 1.2 px, spreads sideways a little and fades (1/e over 21 px).
+  The top-edge sources at the gun's current position are then maxed in.
+- Variants:
+  - `buffer_metal`
+  - `buffer_wood`: for the combat shotgun and minigun, the top edge is identical; no wood is on top.
+  - `glued`: the field is rebuilt around the gun every frame, for comparison.
+- Result: the bob leaves wavy trails in the air and recoil leaves a short gap that rises away. Glued rides rigidly with
+  the gun.
+- In the game this needs a heat texture kept from frame to frame and read back each frame, which is a small engine
+  addition (UZDoom post-process shaders have no persistent buffer). Turning would shift it by the view change. The same
+  mechanism fits the smoke-trail motion problem (`work/backlog/weapon-smoke-plume.md`).
