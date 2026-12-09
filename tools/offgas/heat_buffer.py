@@ -117,7 +117,32 @@ def frame_image(bg, P, field, dx, dy, over=0.0, metal=None):
     return im
 
 
-def gun_weights(P, mode):
+def weapon_area(P, metal):
+    """The weapon for the 30% fill, from the metal mask alone (owner: no new mask; fast): a sprite pixel with metal
+    above and below it in its column and left and right of it in its row. Fills non-metal parts inside the gun
+    (scope lens, slots); leaves out the hand outside the metal's outline. Four running max/min passes."""
+    m = metal > .5
+    al = P[..., 3] > 0
+    up = np.maximum.accumulate(m, 0); down = np.maximum.accumulate(m[::-1], 0)[::-1]
+    left = np.maximum.accumulate(m, 1); right = np.maximum.accumulate(m[:, ::-1], 1)[:, ::-1]
+    return al & up & down & left & right
+
+
+def open_top_edge(weap, al, length=LENGTH, edge=0.0):
+    """Heat from the top weapon pixel of each column, but only where nothing (the hand) is above it, so all heat
+    rises from the weapon into open air. Edge boost measured among those columns only."""
+    cols = np.nonzero(weap.any(0))[0]
+    top = weap.argmax(0)
+    first = al.argmax(0)
+    cols = cols[top[cols] == first[cols]]
+    src = np.zeros(weap.shape)
+    if len(cols):
+        drop = top[cols] - top[cols].min()
+        src[top[cols], cols] = np.exp(edge * drop / length)
+    return src
+
+
+def gun_weights(P, mode, weap=None):
     """How much of the shimmer reaches the gun sprite itself (weapon space).
     flat30: 30% everywhere on the gun. top: 55% at each column's top outline, fading to 0 over the upper third of the
     gun's height, so the grip end nearest the camera stays crisp."""
@@ -126,6 +151,8 @@ def gun_weights(P, mode):
         return np.zeros(al.shape)
     if mode == 'flat30':
         return 0.3 * al
+    if mode == 'flat30_weapon':
+        return 0.3 * weap
     ys = np.nonzero(al.any(1))[0]
     third = (ys.max() - ys.min()) / 3.0
     top = al.argmax(0)
@@ -149,36 +176,44 @@ def shimmer_frame(bg, P, field, gunw, dx, dy, t, amp):
     return f
 
 
-def over_gun(a, bg):
+def over_gun(a, bg, modes=(('none', 'metal'), ('flat30', 'metal'), ('top', 'metal'))):
     """Owner: compare shimmer over the gun at max heat: none, flat 30%, and top-weighted."""
     amp = HM.MAX_SHIFT * 1.5             # overheat: strength 1.5
     global SMOOTH, SWEEP
     SMOOTH, SWEEP = 0.12, True
     for gun in a.guns.split(','):
         P, metal, origin, F = HM.gun_data(gun)
-        src0 = top_edge(metal > .5, OVERHEAT, 0.5)
+        weap = weapon_area(P, metal)
         keep = np.exp(-RISE / OVERHEAT)
-        fields, buf, prev = [], np.zeros(src0.shape), gun_offset(0)
-        if STILL:           # let the plume build up first, so every frame shown has the full plume
-            for _ in range(140):
-                buf = np.maximum(rise_step(buf, keep), src0)
-        for i in range(FRAMES):
-            o = gun_offset(i)
-            buf = np.maximum(rise_step(buf, keep), deposit(src0, prev, o)); prev = o
-            fields.append((buf.copy(), o))
+        allfields = {}
+        for srcmode in {sm for _, sm in modes}:
+            if srcmode == 'metal':
+                src0 = top_edge(metal > .5, OVERHEAT, 0.5)
+            else:           # 'weapon': top metal pixel of each column, only where nothing (the hand) is above it
+                src0 = open_top_edge(metal > .5, P[..., 3] > 0, OVERHEAT, 0.5)
+            fields, buf, prev = [], np.zeros(src0.shape), gun_offset(0)
+            if STILL:       # let the plume build up first, so every frame shown has the full plume
+                for _ in range(140):
+                    buf = np.maximum(rise_step(buf, keep), src0)
+            for i in range(FRAMES):
+                o = gun_offset(i)
+                buf = np.maximum(rise_step(buf, keep), deposit(src0, prev, o)); prev = o
+                fields.append((buf.copy(), o))
+            allfields[srcmode] = fields
         g = np.asarray(HM.to_screen(P))[..., 3] > 0
         ys, xs = np.nonzero(g)
         box = (max(xs.min() - 120, 0), max(ys.min() - 340, 0), min(xs.max() + 120, HM.W), HM.H)
         zoom = (int(xs.mean()) - 110, ys.min() - 40, int(xs.mean()) + 110, ys.min() + 130)    # barrel, for 3x view
-        for mode in ('none', 'flat30', 'top'):
-            gw = gun_weights(P, mode)
+        for mode, srcmode in modes:
+            gw = gun_weights(P, mode, weap)
             imgs, zim = [], []
-            for i, (field, (dx, dy)) in enumerate(fields):
+            for i, (field, (dx, dy)) in enumerate(allfields[srcmode]):
                 f = shimmer_frame(bg, P, field, gw, dx, dy, i / FPS, amp)
                 imgs.append(f.crop(box))
                 zim.append(f.crop(zoom).resize(((zoom[2] - zoom[0]) * 3, (zoom[3] - zoom[1]) * 3), Image.NEAREST))
-            HM.save(imgs, os.path.join(a.out, f'{gun}_over_{mode}'))
-            HM.save(zim, os.path.join(a.out, f'{gun}_over_{mode}_zoom'))
+            tag = mode if srcmode == 'metal' else f'{mode}_{srcmode}'
+            HM.save(imgs, os.path.join(a.out, f'{gun}_over_{tag}'))
+            HM.save(zim, os.path.join(a.out, f'{gun}_over_{tag}_zoom'))
             print(gun, mode)
 
 
@@ -187,7 +222,7 @@ def main():
     ap.add_argument('--bg', required=True)
     ap.add_argument('--out', default=r'D:\dev\DoomDaggerfall-build\heatbuffer')
     ap.add_argument('--guns', default='RLCombatShotgun,RLMinigun')
-    ap.add_argument('--set', choices=('first', 'edge', 'smooth', 'over'), default='smooth')
+    ap.add_argument('--set', choices=('first', 'edge', 'smooth', 'over', 'weapon'), default='smooth')
     ap.add_argument('--still', action='store_true', help='the gun does not move')
     a = ap.parse_args()
     global STILL
@@ -196,6 +231,8 @@ def main():
     bg = np.asarray(Image.open(a.bg).convert('RGB'))
     if a.set == 'over':
         return over_gun(a, bg)
+    if a.set == 'weapon':   # owner: flat 30%, but anchored on the weapon, not the hand
+        return over_gun(a, bg, (('flat30', 'metal'), ('flat30_weapon', 'weapon')))
     for gun in a.guns.split(','):
         P, metal, origin, F = HM.gun_data(gun)
         wood = HM.MT.analyse(P)['wd'] > .5

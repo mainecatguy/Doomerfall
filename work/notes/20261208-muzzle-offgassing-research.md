@@ -355,3 +355,21 @@ the combat shotgun. It includes the smoothed buffer with the edge boost.
     the lower body crisp.
 - **Taste:** judging these is the owner's call.
 - **Untested:** nearest-neighbour sampling of the gun, which would give whole-pixel jitter instead of a smear.
+
+### Shimmer: anchored on the metal, not the hand (2026-12-08)
+
+Owner: flat 30% over the gun is good, but heat rose from the hand. Use the metal mask we already have, with no new
+mask, and keep it fast.
+- The metal mask was already right; the hand is not metal. There were three causes:
+  - Metal under the fingers (the minigun's handle bar, pistol bits in the fist) gave off heat from behind the hand.
+  - The edge boost made those low columns the strongest.
+  - The flat 30% covered the whole sprite, hand included.
+- **Fixes, both from the metal mask only:**
+  - **Heat sources:** a column gives off heat only if its top metal pixel is also its topmost sprite pixel, so nothing
+    is above it. The edge boost is measured among those columns.
+  - **Weapon area for the 30% fill:** a sprite pixel with metal above and below it in its column and left and right in
+    its row. This is four running max passes. It fills non-metal parts inside the gun (the scope lens, slots) and leaves
+    out the hand.
+- I tried a skin-colour hand mask first and dropped it at the owner's request. The metal-only rule gives nearly the
+  same split on all six test guns.
+- `heat_buffer.py --set weapon --still` renders before and after at overheat for the minigun, pistol and shotgun.
