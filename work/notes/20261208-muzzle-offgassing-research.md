@@ -160,3 +160,31 @@ Changes:
     - puff over soot
     - a stronger puff
   - The subtle puff peaks at about 19 of 255 brightness levels, and the strong one at about 53.
+
+### World smoke sprites and the additive firing puff (2026-12-08)
+
+The owner meant puffs as world sprites, lingering smoke like Schism's, and also subtle. The shader puff is kept as a
+small additive burst on firing, behind the flash.
+
+- **Firing puff:**
+  - `uPuffAdd` 1 makes the shader puff additive: a faint burst that catches light.
+  - The flash and gun are drawn after the `beforebloom` pass, so the puff is always behind the flash.
+- **World smoke:**
+  - Schism uses `ShotSmoke`: an additive `SMOK` sprite at alpha 0.06 that drifts and fades slowly.
+  - Ours is the test actor `DDGunSmoke` (`pack/zscript/WorldSmokeTest.zs`). Each shot spawns 4 puffs just past the muzzle.
+    The shot's push dies quickly, then the smoke rises slowly, swells, turns and fades over `dd_wsmoke_life` (3 s).
+  - Settings:
+    - `dd_wsmoke`: alpha
+    - `dd_wsmoke_style`: 0 translucent, 1 additive, 2 subtractive (dark, soot-like)
+  - The sprites `DSMKA0`-`DSMKD0` are our own procedural art (`make_puff_sprites.py`), so no Schism art is needed.
+- **Samples:** `--set world` renders seven runs:
+  - faint .08
+  - soft .14
+  - additive .07
+  - dark (subtractive) .10
+  - with the shader plume
+  - the additive firing puff alone
+  - world puffs together with the firing puff
+- **Not decided yet:**
+  - How many puffs per shot, and a cap on live puffs (a cap matters for a chaingun).
+  - Whether world smoke takes the gun's smoke mode (tint).

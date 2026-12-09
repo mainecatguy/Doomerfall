@@ -28,6 +28,7 @@ class DDSmokeTest : StaticEventHandler
 		PPShader.SetEnabled("DDSmoke", amount > 0 || puff > 0);
 		PPShader.SetUniform1f("DDSmoke", "uPuff", puff);
 		PPShader.SetUniform1f("DDSmoke", "uPuffAge", age);
+		PPShader.SetUniform1f("DDSmoke", "uPuffAdd", CVar.FindCVar("dd_smoke_puff_add").GetFloat());
 		PPShader.SetUniform1f("DDSmoke", "uAmount", amount);
 		PPShader.SetUniform1f("DDSmoke", "uThickness", CVar.FindCVar("dd_smoke_thickness").GetFloat());
 		PPShader.SetUniform1f("DDSmoke", "uLight", CVar.FindCVar("dd_smoke_light").GetFloat());

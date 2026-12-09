@@ -4,6 +4,7 @@ usage: python tools/offgas/shots.py [--set shimmer|smoke] [--runs SPEC] [--exe U
   --set shimmer   shimmer strengths 0, .1, .25, .5, .75, 1
   --set modes     smoke looks at amount 1: grey, thick white, thin blue-grey, soot, sheen, soot with sheen
   --set puffs     subtle shot puffs, alone and over the plume
+  --set world     lingering world smoke sprites, and the additive firing puff
   --set smoke     smoke amounts 0, .25, .5, 1; smoke 1 with shimmer .5; smoke 1 in a dark room; thick smoke
   --runs SPEC     your own runs: "name:shimmer=.5,smoke=1,light=.3,thick=.03;name2:..."
 For each run: launches UZDoom (through quiet_run, on the hidden desktop), takes screenshots STEP tics apart, and writes
@@ -37,10 +38,15 @@ SETS = {
     # Shot puffs, subtle (a shot every 1.2 s).
     'puffs': ('puff_only:puff=.35;puff_grey:puff=.35,smoke=.5;puff_white:puff=.35,smoke=.5,r=.9,g=.9,b=.88,dens=.95;'
               'puff_soot:puff=.4,smoke=.5,r=.1,g=.09,b=.08,dens=.95;puff_strong:puff=.6,smoke=.5', 48, 2),
+    # Lingering world smoke sprites (a shot every 1.2 s), and the additive firing puff behind the flash.
+    'world': ('world_faint:world=.08;world_soft:world=.14;world_add:world=.07,wstyle=1;'
+              'world_dark:world=.10,wstyle=2;world_with_plume:world=.10,smoke=.5;'
+              'firing_puff_add:puff=.35,padd=1;world_and_puff:world=.10,puff=.3,padd=1', 60, 3),
 }
 KEYS = {'shimmer': 'dd_offgas_strength', 'smoke': 'dd_smoke_amount', 'light': 'dd_smoke_light',
         'thick': 'dd_smoke_thickness', 'dens': 'dd_smoke_density', 'sheen': 'dd_smoke_sheen',
-        'puff': 'dd_smoke_puff', 'r': 'dd_smoke_r', 'g': 'dd_smoke_g', 'b': 'dd_smoke_b'}
+        'puff': 'dd_smoke_puff', 'padd': 'dd_smoke_puff_add', 'world': 'dd_wsmoke', 'wstyle': 'dd_wsmoke_style',
+        'wlife': 'dd_wsmoke_life', 'r': 'dd_smoke_r', 'g': 'dd_smoke_g', 'b': 'dd_smoke_b'}
 
 
 def parse_runs(spec):
@@ -124,14 +130,15 @@ def main():
     os.makedirs(a.work, exist_ok=True)
     pack = os.path.join(a.work, 'offgas-test.pk3')
     build_pack(pack)
-    box = crop_box()
+    box = (340, 150, 940, 620) if a.set == 'world' else crop_box()   # world smoke spreads wider than the plume
     stills = []
     for name, cvars in runs:
         pngs = launch(a.exe, a.work, pack, name, cvars, frames, step, a.map)
         if not pngs:
             continue
         imgs = [Image.open(p).convert('RGB').crop(box) for p in pngs]
-        imgs = [f.resize((f.width * 2, f.height * 2), Image.NEAREST) for f in imgs]
+        if a.set != 'world':   # the wide world crop is big enough at 1x
+            imgs = [f.resize((f.width * 2, f.height * 2), Image.NEAREST) for f in imgs]
         save_anim(imgs, os.path.join(a.work, name), 1000 * step // 35)
         stills.append((name, imgs[len(imgs) // 2]))
     if stills:

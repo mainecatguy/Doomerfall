@@ -45,6 +45,7 @@ void main()
 	// envelope is low, so the noise still breaks the outline up into wisps.
 	float density = env * mix(0.45, 1.0, smoothstep(0.2, 0.75, n));
 	float alpha = uAmount > 0.0 ? density * uDensity * min(uAmount, 1.0) : 0.0;
+	float glow = 0.0;   // additive part of the puff
 
 	// Shot puff: a brief burst at the muzzle on each shot. It swells outward and up and fades over uPuffTime seconds,
 	// handing over to the plume. uPuffAge is the time since the shot (the game sets it); uPuff is its strength.
@@ -58,7 +59,11 @@ void main()
 		float pn = fbm(pp + (vec2(fbm(pp * 0.8), fbm(pp * 0.8 + 5.2)) - 0.5) * 1.6);
 		float body = exp(-2.2 * dot(pd, pd)) * mix(0.35, 1.0, smoothstep(0.25, 0.75, pn));
 		float fade = (1.0 - k) * (1.0 - k) * smoothstep(0.0, 0.06, k);
-		alpha = 1.0 - (1.0 - alpha) * (1.0 - body * fade * uPuff);
+		// uPuffAdd 0: ordinary smoke that covers the scene. 1: additive, a faint light-catching burst (the flash and
+		// gun are drawn after this pass, so it sits behind the flash either way).
+		float pa = body * fade * uPuff;
+		alpha = 1.0 - (1.0 - alpha) * (1.0 - pa * (1.0 - uPuffAdd));
+		glow += pa * uPuffAdd;
 		n = max(n, pn * body);
 	}
 	alpha = clamp(alpha, 0.0, 0.95);
@@ -73,5 +78,5 @@ void main()
 		float sheenMask = uSheen * smoothstep(0.35, 0.8, n);   // shows on the folds, not evenly
 		smoke = mix(smoke, film * uLight * max(0.5, dot(uTint, vec3(0.33)) + 0.4), sheenMask);
 	}
-	FragColor = vec4(mix(scene.rgb, smoke, alpha), scene.a);
+	FragColor = vec4(mix(scene.rgb, smoke, alpha) + uTint * uLight * glow, scene.a);
 }
