@@ -19,6 +19,7 @@ class DoomerfallEncounterRequest
 	String dungeonType;      // DFRegion.DungeonTypes name, such as VampireHaunt or DragonsDen
 	int areaLevel;           // 0 to 30
 	int seedOffset;          // 0 means fixed dungeons
+	bool interior;           // a town building's interior: a quest leader must be smaller there (QuestLeader)
 
 	Array<DoomerfallEncounterPlacement> placements;
 }
