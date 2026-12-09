@@ -17,9 +17,13 @@ os.environ.setdefault("QF_REVIEW", r"D:\dev\DoomDaggerfall-loop\review\questfoe-
 os.environ.setdefault("QF_UZ", "uzdoom-shoplvl")
 os.environ.setdefault("QF_BRIDGE", "dmgstack-bridge")
 os.environ.setdefault("QF_LAUNCHER", "launcher-qfoe")
-if "--seed" in sys.argv:
-    at = sys.argv.index("--seed")
-    os.environ["QF_EXTRA_DF"] = "-dfmonsterseed " + sys.argv[at + 1]
-    del sys.argv[at:at + 2]
+for flag, df_flag in (("--seed", "-dfmonsterseed"), ("--seedpack", "-dfmonsterseedpack")):  # --seedpack N: N seeded deaths to a pack
+    if flag in sys.argv:
+        at = sys.argv.index(flag)
+        os.environ["QF_EXTRA_DF"] = (os.environ.get("QF_EXTRA_DF", "") + " " + df_flag + " " + sys.argv[at + 1]).strip()
+        del sys.argv[at:at + 2]
+if "--seedreal" in sys.argv:  # the seeded deaths go on the dungeon's real placements (-dfmonsterseedreal)
+    os.environ["QF_EXTRA_DF"] = (os.environ.get("QF_EXTRA_DF", "") + " -dfmonsterseedreal").strip()
+    sys.argv.remove("--seedreal")
 sys.argv[0] = str(Path(__file__).parents[1] / "quest_foes" / "quest_foes.py")
 runpy.run_path(sys.argv[0], run_name="__main__")

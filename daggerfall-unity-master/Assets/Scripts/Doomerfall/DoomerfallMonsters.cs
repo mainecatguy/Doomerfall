@@ -134,6 +134,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // Each place's deaths in the order they were recorded, so a poll never walks other places' deaths.
         readonly Dictionary<string, List<string>> placeDeaths = new Dictionary<string, List<string>>();
         static readonly List<string> NoDeaths = new List<string>();
+        // Each place's dead as one bit per pack member, 256 members to a mask, so a whole list carries a pack's dead in
+        // one DFB_KIND_MONSTERS_DEAD event (a cleared slaughter dungeon is thousands of deaths but far fewer packs).
+        sealed class DeadMask { public ulong leader; public uint first; public ulong b0, b1, b2, b3; }
+        sealed class PlaceMasks { public readonly List<DeadMask> list = new List<DeadMask>(); public readonly Dictionary<ulong, DeadMask> find = new Dictionary<ulong, DeadMask>(); }
+        readonly Dictionary<string, PlaceMasks> placeMasks = new Dictionary<string, PlaceMasks>();
         int dropsChecked;   // how many of the current place's deaths ShowDrops has seen since the space was entered
         readonly List<ulong> outdoorNew = new List<ulong>();        // outdoor ambushes Doom has not been asked for yet
         readonly HashSet<ulong> outdoorGone = new HashSet<ulong>(); // and ones it has been told to remove
@@ -212,11 +217,43 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (!placeDeaths.TryGetValue(place, out keys))
                 placeDeaths[place] = keys = new List<string>();
             keys.Add(key);
+            MarkDead(place, Convert.ToUInt64(key, 16));
+        }
+
+        void MarkDead(string place, ulong id)
+        {
+            PlaceMasks masks;
+            if (!placeMasks.TryGetValue(place, out masks))
+                placeMasks[place] = masks = new PlaceMasks();
+            ulong leader = id & ~MemberMask;
+            uint member = (uint)(id & MemberMask);
+            DeadMask mask;
+            if (!masks.find.TryGetValue(leader | (member >> 8), out mask))   // member >> 8 is under 16: it fits the member bits
+            {
+                mask = new DeadMask { leader = leader, first = member & ~255u };
+                masks.find[leader | (member >> 8)] = mask;
+                masks.list.Add(mask);
+            }
+            int bit = (int)(member & 63);
+            switch ((member >> 6) & 3)
+            {
+                case 0: mask.b0 |= 1UL << bit; break;
+                case 1: mask.b1 |= 1UL << bit; break;
+                case 2: mask.b2 |= 1UL << bit; break;
+                default: mask.b3 |= 1UL << bit; break;
+            }
+        }
+
+        List<DeadMask> DeadMasksHere()
+        {
+            PlaceMasks masks;
+            return placeMasks.TryGetValue(PlaceKey(placeMap, placeInterior, placeBuilding), out masks) ? masks.list : null;
         }
 
         void IndexDeaths()
         {
             placeDeaths.Clear();
+            placeMasks.Clear();
             Dictionary<string, Death> all = ledger.deaths;
             ledger.deaths = new Dictionary<string, Death>(all.Count);
             foreach (KeyValuePair<string, Death> entry in all)
@@ -803,7 +840,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         static readonly int EventBytes = System.Runtime.InteropServices.Marshal.SizeOf(typeof(DfbEvent));
 
-        // full: the whole list, with the area facts and every death recorded here. Otherwise only the living rows
+        // full: the whole list, with the area facts and every death recorded here (as pack masks). Otherwise only the living rows
         // Doom does not have yet in that state (a new foe or ambush, or a foe the quest removed).
         void Publish(ref DfbUzState peer, bool full)
         {
@@ -817,17 +854,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             sentLive.Clear();
             foreach (DfbMonster row in rows)
                 sentLive[row.id] = row.state;
-            if (full)
-                foreach (string key in DeathsHere())
-                    sendRows.Add(new DfbMonster { id = Convert.ToUInt64(key, 16), state = Dfb.MONSTER_DEAD });
-            else if (sendRows.Count == 0)
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
+            // The dead go as one event per pack (per 256 members), not one per death.
+            List<DeadMask> dead = full ? DeadMasksHere() : null;
+            int deadCount = dead != null ? dead.Count : 0;
+            if (!full && sendRows.Count == 0)
             {
                 bridge.LogLine(string.Format("monsters: living rows changed for target {0}, nothing new for Doom; 0 bytes", peer.spaceTarget));
                 return;
             }
             generation++;
             DoomerfallQuestStandIns.ResendCalm();
-            int events = 2 + sendRows.Count;
+            int events = 2 + sendRows.Count + deadCount;
             DfbEvent e = default(DfbEvent);
             e.kind = Dfb.KIND_MONSTERS_BEGIN;
             e.tic = (uint)Time.frameCount;
@@ -858,10 +896,21 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 item.monster.generation = generation;
                 bridge.Send(ref item);
             }
+            for (int i = 0; i < deadCount; i++)
+            {
+                DeadMask m = dead[i];
+                DfbEvent item = default(DfbEvent);
+                item.kind = Dfb.KIND_MONSTERS_DEAD;
+                item.tic = (uint)Time.frameCount;
+                item.monstersDead = new DfbMonstersDead { leader = m.leader, generation = generation, first = m.first, bits0 = m.b0, bits1 = m.b1, bits2 = m.b2, bits3 = m.b3 };
+                bridge.Send(ref item);
+            }
             e.kind = full ? Dfb.KIND_MONSTERS_END : Dfb.KIND_MONSTERS_CHANGES;
             bridge.Send(ref e);
-            bridge.LogLine(string.Format("monsters: {0} {1} has {2} rows for target {3}; {4} events, {5} bytes",
-                full ? "list" : "changes", generation, sendRows.Count, peer.spaceTarget, events, events * EventBytes));
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            bridge.LogLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "monsters: {0} {1} has {2} rows and {3} dead in {4} pack masks for target {5}; {6} events, {7} bytes, {8:F3} ms",
+                full ? "list" : "changes", generation, sendRows.Count, full ? DeathsHere().Count : 0, deadCount, peer.spaceTarget, events, events * EventBytes, ms));
         }
 
         void SendText(uint field, string text)
@@ -899,6 +948,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (ambush.id == key)
                     return (MobileTypes)ambush.enemy;
             return MobileTypes.None;
+        }
+
+        /// <summary>The leader id of each seeded placement in the current dungeon (empty until it is built).</summary>
+        internal IEnumerable<ulong> PlacementLeaders()
+        {
+            foreach (ulong placement in placements.Keys)
+                yield return MakeId(placement, 0);
         }
 
         internal bool IsDead(ulong id)

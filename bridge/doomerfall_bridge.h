@@ -264,6 +264,7 @@ extern "C" {
 #define DFB_KIND_MONSTER           52  /* DF to UZ; one quest foe to place, or one dead id; payload: dfb_monster */
 #define DFB_KIND_MONSTERS_END      53  /* DF to UZ; the list is complete; payload: dfb_world_items */
 #define DFB_KIND_MONSTERS_CHANGES  73  /* DF to UZ; ends a list that BEGIN started but holds only changes since the last list for this space (new or changed living rows; no area facts, no dead ids Doom reported itself); Doom adds it to what it has; payload: dfb_world_items */
+#define DFB_KIND_MONSTERS_DEAD     74  /* DF to UZ; inside a full list (between BEGIN and END): the dead members of one pack, as DFB_MONSTER_DEAD rows would be, one bit per member; payload: dfb_monsters_dead */
 #define DFB_KIND_MONSTER_HURT      59  /* UZ to DF; a quest leader was first damaged; payload: dfb_monster_death */
 #define DFB_KIND_FOE_CALM          72  /* DF to UZ; a quest foe's pack is calmed ('restrain foe') or no longer calmed; sent when it changes and with every monster list or outdoor pack; Doom freezes the pack, labels it, makes it pass-through and lets only the player's punch hurt it; payload: dfb_foe_calm */
 #define DFB_KIND_OUTDOOR_FOE       58  /* DF to UZ; one outdoor pack (a quest ambush, DFB_MONSTER_PLACE, or a random encounter, DFB_MONSTER_AMBUSH): Doom plans and spawns it once near the player from the outdoor facts sent just before it (DFB_KIND_ENCOUNTER_AREA and _TEXT with generation 0), or removes it (DFB_MONSTER_GONE). A grid pack (DoomerfallOutdoorPacks, DFB_MONSTER_AMBUSH) carries its spot in Daggerfall world units in x,y and is shown there; DFB_MONSTER_EXPIRED drops it from Doom's list. UZ to DF: a grid pack whose members are all dead (DFB_MONSTER_DEAD, id its leader); payload: dfb_monster, generation unused */
@@ -997,6 +998,17 @@ typedef struct dfb_monster
 	float z;
 	int32_t enemy_type;   /* DFB_MONSTER_PLACE or DFB_MONSTER_AMBUSH: the foe's Daggerfall MobileTypes value */
 } dfb_monster;
+
+/* The dead of one pack (DFB_KIND_MONSTERS_DEAD): bit i of bits (byte i / 8, bit i % 8, as four little-endian 64-bit
+   words) marks member first + i dead. leader is the pack's member 0 id. A pack with dead members past first + 255 takes
+   more than one event. */
+typedef struct dfb_monsters_dead
+{
+	uint64_t leader;
+	uint32_t generation;
+	uint32_t first;       /* the member that bit 0 stands for; a multiple of 256 */
+	uint8_t bits[32];
+} dfb_monsters_dead;
 
 /* A calmed quest foe (DFB_KIND_FOE_CALM). id is a leader id of the foe's pack; Doom matches every member by placement. */
 typedef struct dfb_foe_calm
