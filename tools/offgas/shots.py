@@ -1,9 +1,12 @@
-"""Muzzle off-gassing shimmer samples (shader: tools/offgas/pack). Test tool; nothing here ships.
+"""Muzzle shimmer and smoke samples (shaders: tools/offgas/pack). Test tool; nothing here ships.
 
-usage: python tools/offgas/shots.py [--exe UZDOOM] [--work DIR] [--strengths 0,.25,.5,1,2] [--map MAP01]
-For each strength: launches UZDoom (through quiet_run, on the hidden desktop), takes FRAMES screenshots one tic apart,
-and writes <work>/offgas_<strength>.gif (crop around the plume, 2x) plus <work>/stills.png (first frame of each, side by
-side). Logs: <work>/<strength>/log.txt.
+usage: python tools/offgas/shots.py [--set shimmer|smoke] [--runs SPEC] [--exe UZDOOM] [--work DIR] [--map MAP01]
+  --set shimmer   shimmer strengths 0, .1, .25, .5, .75, 1
+  --set smoke     smoke amounts 0, .25, .5, 1; smoke 1 with shimmer .5; smoke 1 in a dark room; thick smoke
+  --runs SPEC     your own runs: "name:shimmer=.5,smoke=1,light=.3,thick=.03;name2:..."
+For each run: launches UZDoom (through quiet_run, on the hidden desktop), takes screenshots STEP tics apart, and writes
+<work>/<name>.gif (crop around the plume, 2x) plus <work>/stills.png (first frame of each run, side by side).
+Logs: <work>/<name>/log.txt.
 """
 import argparse, os, subprocess, sys, zipfile
 from PIL import Image, ImageDraw
@@ -13,9 +16,30 @@ QUIET = r'D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py'
 IWAD = r'D:\dev\DoomDaggerfall\GameResources\wads\DOOM2.WAD'
 EXE = r'D:\dev\DoomDaggerfall-build\uzdoom\Release\uzdoom.exe'
 W, H = 1280, 720
-FRAMES = 24
 MUZZLE = (0.5, 0.30)   # plume origin, texture coordinates (y up); just above the pistol's muzzle at screenblocks 12
 RADIUS = 0.12
+SETS = {
+    # name: (runs, frames, tics between frames)
+    'shimmer': ('offgas_0:shimmer=0;offgas_0.1:shimmer=.1;offgas_0.25:shimmer=.25;offgas_0.5:shimmer=.5;'
+                'offgas_0.75:shimmer=.75;offgas_1:shimmer=1', 24, 1),
+    'smoke': ('smoke_0:smoke=0;smoke_0.25:smoke=.25;smoke_0.5:smoke=.5;smoke_1:smoke=1;'
+              'smoke_1_shimmer_0.5:smoke=1,shimmer=.5;smoke_1_dark:smoke=1,light=.25;smoke_1_thick:smoke=1,thick=.06',
+              40, 2),
+}
+KEYS = {'shimmer': 'dd_offgas_strength', 'smoke': 'dd_smoke_amount', 'light': 'dd_smoke_light',
+        'thick': 'dd_smoke_thickness'}
+
+
+def parse_runs(spec):
+    runs = []
+    for part in filter(None, spec.split(';')):
+        name, _, kv = part.partition(':')
+        cvars = {}
+        for item in filter(None, kv.split(',')):
+            k, _, v = item.partition('=')
+            cvars[KEYS[k.strip()]] = float(v)
+        runs.append((name.strip(), cvars))
+    return runs
 
 
 def build_pack(path):
@@ -26,31 +50,31 @@ def build_pack(path):
                 z.write(full, os.path.relpath(full, os.path.join(HERE, 'pack')).replace('\\', '/'))
 
 
-def launch(exe, work, pack, strength, mapname):
-    out = os.path.join(work, f'{strength:g}')
+def launch(exe, work, pack, name, cvars, frames, step, mapname):
+    out = os.path.join(work, name)
     os.makedirs(out, exist_ok=True)
     for old in os.listdir(out):
         if old.endswith('.png'):
             os.remove(os.path.join(out, old))
-    script = ['wait 70'] + ['screenshot', 'wait 1'] * FRAMES + ['wait 5', 'quit']
+    script = ['wait 70'] + ['screenshot', f'wait {step}'] * frames + ['wait 5', 'quit']
     cfg = os.path.join(out, 'shots.cfg')
     with open(cfg, 'w') as f:
         f.write('; '.join(script) + '\n')
+    sets = []
+    for k, v in {'dd_offgas_radius': RADIUS, 'dd_offgas_x': MUZZLE[0], 'dd_offgas_y': MUZZLE[1], **cvars}.items():
+        sets += ['+set', k, str(v)]
     cmd = [exe, '-iwad', IWAD, '-file', pack, '-config', os.path.join(out, 'test.ini'), '-nosound', '-stdout',
            '-skill', '3', '-nomonsters', '-width', str(W), '-height', str(H),
            '+logfile', 'log.txt', '+vid_fullscreen', '0', '+wipetype', '0', '+i_pauseinbackground', '0',
            '+vid_activeinbackground', '1', '+vid_lowerinbackground', '0', '+vid_scalemode', '5',
            '+vid_scale_customwidth', str(W), '+vid_scale_customheight', str(H), '+screenblocks', '12',
-           '+screenshot_type', 'png', '+screenshot_dir', out, '+cl_bob', '0', '+cl_rockettrails', '0',
-           '+set', 'dd_offgas_strength', str(strength), '+set', 'dd_offgas_radius', str(RADIUS),
-           '+set', 'dd_offgas_x', str(MUZZLE[0]), '+set', 'dd_offgas_y', str(MUZZLE[1]),
-           '+map', mapname, '+exec', cfg]
-    res = subprocess.run([sys.executable, QUIET, '--cwd', out, '--timeout', '60', '--', *cmd], capture_output=True,
+           '+screenshot_type', 'png', '+screenshot_dir', out, '+cl_bob', '0', *sets, '+map', mapname, '+exec', cfg]
+    res = subprocess.run([sys.executable, QUIET, '--cwd', out, '--timeout', '90', '--', *cmd], capture_output=True,
                          text=True, errors='replace')
     log = (res.stdout or '') + (res.stderr or '')
     bad = [l for l in log.splitlines() if any(k in l for k in ('Script error', 'Fatal', 'shader', 'Shader', 'GLDEFS'))]
     pngs = sorted(os.path.join(out, x) for x in os.listdir(out) if x.endswith('.png'))
-    print(f'strength {strength:g}: {len(pngs)} png' + ('' if not bad else '  LOG: ' + ' / '.join(bad[:4])))
+    print(f'{name}: {len(pngs)} png' + ('' if not bad else '  LOG: ' + ' / '.join(bad[:4])))
     return pngs
 
 
@@ -64,30 +88,33 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--exe', default=EXE)
     ap.add_argument('--work', default=r'D:\dev\DoomDaggerfall-build\offgas')
-    ap.add_argument('--strengths', default='0,.25,.5,1,2')
+    ap.add_argument('--set', choices=sorted(SETS), default='shimmer')
+    ap.add_argument('--runs', default='')
     ap.add_argument('--map', default='MAP01')
     a = ap.parse_args()
+    spec, frames, step = SETS[a.set]
+    runs = parse_runs(a.runs or spec)
     os.makedirs(a.work, exist_ok=True)
     pack = os.path.join(a.work, 'offgas-test.pk3')
     build_pack(pack)
     box = crop_box()
     stills = []
-    for s in [float(v) for v in a.strengths.split(',')]:
-        pngs = launch(a.exe, a.work, pack, s, a.map)
+    for name, cvars in runs:
+        pngs = launch(a.exe, a.work, pack, name, cvars, frames, step, a.map)
         if not pngs:
             continue
-        frames = [Image.open(p).convert('RGB').crop(box) for p in pngs]
-        frames = [f.resize((f.width * 2, f.height * 2), Image.NEAREST) for f in frames]
-        frames[0].save(os.path.join(a.work, f'offgas_{s:g}.gif'), save_all=True, append_images=frames[1:],
-                       duration=1000 // 35, loop=0)
-        stills.append((s, frames[0]))
+        imgs = [Image.open(p).convert('RGB').crop(box) for p in pngs]
+        imgs = [f.resize((f.width * 2, f.height * 2), Image.NEAREST) for f in imgs]
+        imgs[0].save(os.path.join(a.work, f'{name}.gif'), save_all=True, append_images=imgs[1:],
+                     duration=1000 * step // 35, loop=0)
+        stills.append((name, imgs[len(imgs) // 2]))
     if stills:
         w, h = stills[0][1].size
         sheet = Image.new('RGB', (w * len(stills), h + 24), (40, 40, 40))
         d = ImageDraw.Draw(sheet)
-        for i, (s, f) in enumerate(stills):
+        for i, (name, f) in enumerate(stills):
             sheet.paste(f, (i * w, 24))
-            d.text((i * w + 6, 5), f'strength {s:g}', fill=(255, 255, 160))
+            d.text((i * w + 6, 5), name, fill=(255, 255, 160))
         sheet.save(os.path.join(a.work, 'stills.png'))
     print('done:', a.work)
 

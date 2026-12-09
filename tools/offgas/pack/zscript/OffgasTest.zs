@@ -11,4 +11,20 @@ class DDOffgasTest : StaticEventHandler
 		PPShader.SetUniform1f("DDOffgas", "uRadius", CVar.FindCVar("dd_offgas_radius").GetFloat());
 		PPShader.SetUniform2f("DDOffgas", "uMuzzle", (CVar.FindCVar("dd_offgas_x").GetFloat(), CVar.FindCVar("dd_offgas_y").GetFloat()));
 	}
+
+}
+
+class DDSmokeTest : StaticEventHandler
+{
+	override void UiTick()
+	{
+		CVar a = CVar.FindCVar("dd_smoke_amount");
+		if (!a) return;
+		double amount = a.GetFloat();
+		PPShader.SetEnabled("DDSmoke", amount > 0);
+		PPShader.SetUniform1f("DDSmoke", "uAmount", amount);
+		PPShader.SetUniform1f("DDSmoke", "uThickness", CVar.FindCVar("dd_smoke_thickness").GetFloat());
+		PPShader.SetUniform1f("DDSmoke", "uLight", CVar.FindCVar("dd_smoke_light").GetFloat());
+		PPShader.SetUniform2f("DDSmoke", "uSource", (CVar.FindCVar("dd_offgas_x").GetFloat(), CVar.FindCVar("dd_offgas_y").GetFloat()));
+	}
 }

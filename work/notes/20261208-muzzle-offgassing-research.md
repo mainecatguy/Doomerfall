@@ -82,3 +82,36 @@ Related: `tools/flash_layers/` gives each firing frame's flash layer. Its area a
     mainly a smaller plume rather than a fainter one.
   - At 720p, .1 is barely visible. At higher resolutions the same share of the screen height is more pixels, so it shows
     more.
+
+## Smoke (2026-12-08)
+
+Owner direction:
+- Smoke is part of the shader.
+- It can appear at high heat.
+- Each ballistic gun needs smoke source points for every frame, including idle frames, because a rotating barrel smokes
+  while idle.
+- Settings: amount, thickness, source point, light level, and maybe tint. Tint is undecided; the shader supports it at no
+  cost.
+
+Plan for the source points:
+- Find the muzzle from the fire frames.
+- Follow it to every other frame with the existing whole-gun alignment. A spinning barrel cluster keeps its outline, and
+  its smoke rises as one diffuse plume.
+- Frames that don't align are flagged for review and get points from a hand-placed file.
+- Not built yet.
+
+Prototype: `tools/offgas/pack/shaders/smoke.fp`, shader `DDSmoke`.
+- It runs at `beforebloom`, before the shimmer. The gun covers the base of the plume, and the shimmer bends the smoke.
+- Uniforms:
+  - `uAmount`: sets density and plume height; height stops growing at 1.5.
+  - `uThickness`: width at the source.
+  - `uSource`
+  - `uLight`: the smoke is lit by the room and does not glow.
+  - `uTint`: neutral grey by default.
+  - `uDensity`
+- `python tools/offgas/shots.py --set smoke` renders these runs, 40 frames each, 2 tics apart:
+  - amounts 0, .25, .5 and 1
+  - amount 1 with shimmer .5
+  - amount 1 in a dark room (light .25)
+  - amount 1 with double thickness
+- The output goes to `D:\dev\DoomDaggerfall-build\offgas-smoke`. `--set shimmer` gives the shimmer samples again.
