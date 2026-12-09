@@ -25,6 +25,9 @@ class DDSmokeTest : StaticEventHandler
 		PPShader.SetUniform1f("DDSmoke", "uAmount", amount);
 		PPShader.SetUniform1f("DDSmoke", "uThickness", CVar.FindCVar("dd_smoke_thickness").GetFloat());
 		PPShader.SetUniform1f("DDSmoke", "uLight", CVar.FindCVar("dd_smoke_light").GetFloat());
+		PPShader.SetUniform1f("DDSmoke", "uDensity", CVar.FindCVar("dd_smoke_density").GetFloat());
+		PPShader.SetUniform1f("DDSmoke", "uSheen", CVar.FindCVar("dd_smoke_sheen").GetFloat());
+		PPShader.SetUniform3f("DDSmoke", "uTint", (CVar.FindCVar("dd_smoke_r").GetFloat(), CVar.FindCVar("dd_smoke_g").GetFloat(), CVar.FindCVar("dd_smoke_b").GetFloat()));
 		PPShader.SetUniform2f("DDSmoke", "uSource", (CVar.FindCVar("dd_offgas_x").GetFloat(), CVar.FindCVar("dd_offgas_y").GetFloat()));
 	}
 }

@@ -115,3 +115,26 @@ Prototype: `tools/offgas/pack/shaders/smoke.fp`, shader `DDSmoke`.
   - amount 1 in a dark room (light .25)
   - amount 1 with double thickness
 - The output goes to `D:\dev\DoomDaggerfall-build\offgas-smoke`. `--set shimmer` gives the shimmer samples again.
+
+### Smoke review 1 and modes (2026-12-08)
+
+Owner review of the first smoke set:
+- The plume had big holes.
+- The owner asked whether to add puff sprites, and whether a search for references would help.
+- The owner wants a few smoke modes to mix with weapon materials: dark smoke, and smoke with a sheen.
+
+Changes:
+- **No holes.** The noise now only varies a filled core, where before it cut the plume off at a threshold. Domain
+  warping gives curling folds, and the edges still break into wisps.
+- **Modes from three settings:**
+  - `uTint`: colour, lit by the room.
+  - `uDensity`: soot is a dark tint at high density, so it covers what is behind it instead of lightening it.
+  - `uSheen`: oily thin-film colour bands on the folds.
+- `python tools/offgas/shots.py --set modes` renders six looks at amount 1:
+  - grey
+  - thick white (black powder)
+  - thin blue-grey (smokeless)
+  - soot
+  - grey with sheen
+  - soot with sheen
+- Which material gets which mode is the owner's call, for later.

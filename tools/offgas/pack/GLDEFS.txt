@@ -10,6 +10,7 @@ HardwareShader PostProcess beforebloom
 	Uniform float uLight = 0.6        // room light, 0-1; smoke is lit by the room, it does not glow
 	Uniform vec3 uTint = 0.75 0.75 0.78  // smoke colour (neutral grey by default)
 	Uniform float uDensity = 0.8      // opacity of the thickest smoke at amount 1
+	Uniform float uSheen = 0.0        // oily thin-film colour on the folds, 0-1
 }
 
 // Muzzle off-gassing shimmer (test pack). Runs before the weapon is drawn, so only the world behind the gas bends.

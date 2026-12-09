@@ -35,14 +35,26 @@ void main()
 	float side = (d.x - sway) / halfw;
 
 	vec2 p = vec2(d.x / w, d.y / w - t * 1.6) * 0.9;         // carried upward
-	float n = fbm(p + vec2(0.0, fbm(p * 0.7 + t * 0.15) * 1.5));
+	vec2 warp = vec2(fbm(p * 0.6 + vec2(t * 0.12, 3.1)), fbm(p * 0.6 + vec2(7.4, -t * 0.1)));
+	float n = fbm(p + (warp - 0.5) * 2.0);                   // curling, folded detail
 	float env = exp(-2.5 * side * side)
 	          * smoothstep(-0.05, 0.05, up)                  // starts at the source
 	          * (1.0 - smoothstep(0.55, 1.0, up))            // thins out to nothing at the top
 	          / (1.0 + 0.8 * clamp(up, 0.0, 1.0));           // spreads out, so less dense higher up
-	float density = smoothstep(0.22, 0.62, n) * env;
-	float alpha = clamp(density * uDensity * min(uAmount, 1.0), 0.0, 0.9);
+	// Noise only modulates a filled core (no hard threshold), so the plume has texture but no holes. Near the edges the
+	// envelope is low, so the noise still breaks the outline up into wisps.
+	float density = env * mix(0.45, 1.0, smoothstep(0.2, 0.75, n));
+	float alpha = clamp(density * uDensity * min(uAmount, 1.0), 0.0, 0.95);
 
-	vec3 smoke = uTint * uLight;
+	// Colour: the tint lit by the room. Dark smoke (soot) is just a dark tint with high density: it covers what is behind
+	// it instead of lightening it. Sheen is an oily thin-film shimmer: hue bands that follow the folds and drift slowly.
+	vec3 smoke = uTint * uLight * mix(0.8, 1.15, n);       // folds catch a little more light
+	if (uSheen > 0.0)
+	{
+		float h = n * 2.6 + up * 1.4 + t * 0.08;
+		vec3 film = 0.5 + 0.5 * cos(6.2832 * (h + vec3(0.0, 0.33, 0.67)));
+		float sheenMask = uSheen * smoothstep(0.35, 0.8, n);   // shows on the folds, not evenly
+		smoke = mix(smoke, film * uLight * max(0.5, dot(uTint, vec3(0.33)) + 0.4), sheenMask);
+	}
 	FragColor = vec4(mix(scene.rgb, smoke, alpha), scene.a);
 }

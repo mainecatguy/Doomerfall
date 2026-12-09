@@ -2,6 +2,7 @@
 
 usage: python tools/offgas/shots.py [--set shimmer|smoke] [--runs SPEC] [--exe UZDOOM] [--work DIR] [--map MAP01]
   --set shimmer   shimmer strengths 0, .1, .25, .5, .75, 1
+  --set modes     smoke looks at amount 1: grey, thick white, thin blue-grey, soot, sheen, soot with sheen
   --set smoke     smoke amounts 0, .25, .5, 1; smoke 1 with shimmer .5; smoke 1 in a dark room; thick smoke
   --runs SPEC     your own runs: "name:shimmer=.5,smoke=1,light=.3,thick=.03;name2:..."
 For each run: launches UZDoom (through quiet_run, on the hidden desktop), takes screenshots STEP tics apart, and writes
@@ -25,9 +26,17 @@ SETS = {
     'smoke': ('smoke_0:smoke=0;smoke_0.25:smoke=.25;smoke_0.5:smoke=.5;smoke_1:smoke=1;'
               'smoke_1_shimmer_0.5:smoke=1,shimmer=.5;smoke_1_dark:smoke=1,light=.25;smoke_1_thick:smoke=1,thick=.06',
               40, 2),
+    # Smoke modes for weapon materials to mix from (all at amount 1).
+    'modes': ('grey:smoke=1;'
+              'white_thick:smoke=1,r=.9,g=.9,b=.88,dens=.95,thick=.045;'
+              'blue_thin:smoke=1,r=.55,g=.62,b=.75,dens=.5;'
+              'soot:smoke=1,r=.1,g=.09,b=.08,dens=.95;'
+              'sheen:smoke=1,sheen=.6;'
+              'soot_sheen:smoke=1,r=.12,g=.11,b=.1,dens=.9,sheen=.7', 40, 2),
 }
 KEYS = {'shimmer': 'dd_offgas_strength', 'smoke': 'dd_smoke_amount', 'light': 'dd_smoke_light',
-        'thick': 'dd_smoke_thickness'}
+        'thick': 'dd_smoke_thickness', 'dens': 'dd_smoke_density', 'sheen': 'dd_smoke_sheen',
+        'r': 'dd_smoke_r', 'g': 'dd_smoke_g', 'b': 'dd_smoke_b'}
 
 
 def parse_runs(spec):
