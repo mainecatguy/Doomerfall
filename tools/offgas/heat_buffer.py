@@ -34,7 +34,8 @@ KEEP = np.exp(-RISE / LENGTH)
 SMOOTH = 0.0                            # vertical spread per frame (set per variant)
 SWEEP = False                           # lay heat along the gun's path between frames (set per variant)
 OVERHEAT = 54.0                         # max heat: 1.5x the strength-1 length (6 + 30) of heat_from_metal
-SHOTS = (60, 75, 90)                    # frames with a firing kick
+SHOTS = (60, 75, 90)
+STILL = False                           # --still: the gun does not move (owner: motion hid the effect)                    # frames with a firing kick
 
 
 def top_edge(area, length=LENGTH, edge=0.0):
@@ -52,6 +53,8 @@ def top_edge(area, length=LENGTH, edge=0.0):
 
 def gun_offset(i):
     """Weapon offset (dx, dy) in weapon px: bob while walking (first 1.5 s), then still, plus recoil kicks."""
+    if STILL:
+        return 0, 0
     t = i / FPS
     dx = dy = 0.0
     if t < 1.5:
@@ -156,6 +159,9 @@ def over_gun(a, bg):
         src0 = top_edge(metal > .5, OVERHEAT, 0.5)
         keep = np.exp(-RISE / OVERHEAT)
         fields, buf, prev = [], np.zeros(src0.shape), gun_offset(0)
+        if STILL:           # let the plume build up first, so every frame shown has the full plume
+            for _ in range(140):
+                buf = np.maximum(rise_step(buf, keep), src0)
         for i in range(FRAMES):
             o = gun_offset(i)
             buf = np.maximum(rise_step(buf, keep), deposit(src0, prev, o)); prev = o
@@ -182,7 +188,10 @@ def main():
     ap.add_argument('--out', default=r'D:\dev\DoomDaggerfall-build\heatbuffer')
     ap.add_argument('--guns', default='RLCombatShotgun,RLMinigun')
     ap.add_argument('--set', choices=('first', 'edge', 'smooth', 'over'), default='smooth')
+    ap.add_argument('--still', action='store_true', help='the gun does not move')
     a = ap.parse_args()
+    global STILL
+    STILL = a.still
     os.makedirs(a.out, exist_ok=True)
     bg = np.asarray(Image.open(a.bg).convert('RGB'))
     if a.set == 'over':
