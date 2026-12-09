@@ -378,6 +378,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // From DaggerfallInventoryWindow.EquipItem. True when Daggerfall must not equip this item.
         internal static bool BlockEquip(DaggerfallUnityItem item)
         {
+            if (item is DoomerfallLockpickItem) return true; // Same: a pick is spent at a lock, never equipped.
             if (item is DoomerfallAmmoItem) return true; // Nothing to equip, and its zero condition would read as "broken".
             DoomerfallDoomItem doom = item as DoomerfallDoomItem;
             if (doom == null) return false;

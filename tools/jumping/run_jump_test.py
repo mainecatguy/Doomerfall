@@ -3,7 +3,7 @@ in town (DDT07154) with DRLA, adds jump_probe.zs as its own pk3, and checks the 
   - jumping in place (with mid-air jumps) never does falling damage at any level and lands where it started;
   - mid-air jumps: 0 below 50, 1 at 50 to 99, 2 at 100;
   - the first rise grows with Jumping as the height factor 1 + s/100 + (s >= 25 ? 0.25 : 0) says (within 10%);
-  - the safe fall height is 1.5 times the measured jump height (first rise) at every level (jumpfollowup 01, owner Q&A
+  - the safe fall height is 3 times the measured jump height (first rise) at every level (jumpfollowup 01, owner Q&A
     item 6); below 75 a drop just under it does no damage, a drop 1.1 m over it does 5 HP, and a 9 m drop and a
     walk off a real ledge do 5 HP per metre past it; from 75 (the perk) none of them does damage
     (run_fall75_test.py drops from a deadly height at 74 and 75);
@@ -11,7 +11,7 @@ in town (DDT07154) with DRLA, adds jump_probe.zs as its own pk3, and checks the 
   - walking off the ledge without jumping still allows the double jump at 75 (none at 0) (Q&A item 8);
   - every jump, from the ground or in mid-air, adds one Jumping use in Daggerfall (Q&A item 7): Daggerfall's
     "skillxp: ... 1 uses of skill 3" lines match the jumps the probe made;
-  - with a high-jump power (Strength 2, as DRLA's Antigrav boots) at Jumping 0, the safe fall is still 1.5 times the
+  - with a high-jump power (Strength 2, as DRLA's Antigrav boots) at Jumping 0, the safe fall is still 3 times the
     measured (about 4 times higher) jump, with the same edge drops.
 
 usage: run_jump_test.py <play folder> <run dir>      (the run folder is deleted and recreated)"""
@@ -116,8 +116,8 @@ def check(all_test_lines):
         rule = 0 if s >= 75 else max(0, int(5 * ((fell - safe) / 30)))
         if dmg != want or want != rule: fails.append(f"{kind} at {s}: fell {fell}, safe {safe}, damage {dmg}, expected {want}, rule {rule}")
         if hp0 - hp1 != dmg: fails.append(f"{kind} at {s}: HP went {hp0}->{hp1}, not down by {dmg}")
-        if s in jumps and abs(safe - 1.5 * float(jumps[s].group(2))) > 1.0:
-            fails.append(f"{kind} at {s}: safe fall {safe}, not 1.5 x the jump height {jumps[s].group(2)}")
+        if s in jumps and abs(safe - 3.0 * float(jumps[s].group(2))) > 1.0:
+            fails.append(f"{kind} at {s}: safe fall {safe}, not 3 x the jump height {jumps[s].group(2)}")
         if kind == "edge":
             edges.setdefault(s, []).append((fell, safe, dmg))
         if kind != "edge" and s < 75 and dmg == 0: fails.append(f"{kind} at {s}: fell {fell} past the safe {safe} and did no damage")
@@ -162,7 +162,7 @@ def check_boots(lines):
         rule = max(0, int(5 * ((fell - safe) / 30)))
         if dmg != want or want != rule: fails.append(f"boots {kind}: fell {fell}, safe {safe}, damage {dmg}, expected {want}, rule {rule}")
         if hp0 - hp1 != dmg: fails.append(f"boots {kind}: HP went {hp0}->{hp1}, not down by {dmg}")
-        if abs(safe - 1.5 * rise) > 1.0: fails.append(f"boots {kind}: safe fall {safe}, not 1.5 x the jump height {rise}")
+        if abs(safe - 3.0 * rise) > 1.0: fails.append(f"boots {kind}: safe fall {safe}, not 3 x the jump height {rise}")
         if kind == "edge": edges.append((fell, safe, dmg))
     if len(edges) != 2 or edges[0][2] != 0 or edges[0][0] >= edges[0][1] or edges[1][2] != 5:
         fails.append(f"boots safe fall edge: {edges}, want no damage just under and 5 HP 1.1 m over")

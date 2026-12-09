@@ -3,7 +3,7 @@
 //   jump in place, pressing Jump again at each apex (three tries), and reports the first rise, the total rise, the
 //   mid-air jumps made and any falling damage ("JUMPTEST jump ...");
 //   drops the player from 9 m above the ground and reports the falling damage against the rule, with the safe fall
-//   height (1.5 jump heights) ("JUMPTEST drop ...");
+//   height (3 jump heights) ("JUMPTEST drop ...");
 //   drops the player from just under the safe height and from 1.1 m over it ("JUMPTEST edge ...");
 // and at 0 and 75 walks the player off a real ledge found near the start, pressing Jump once in mid-air, which is a
 // double jump at 75 ("JUMPTEST ledge ..."). Every jump the probe sees is counted ("JUMPTEST jumps total=N"), so the
