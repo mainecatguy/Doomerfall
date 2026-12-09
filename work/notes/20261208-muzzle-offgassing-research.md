@@ -188,3 +188,28 @@ small additive burst on firing, behind the flash.
 - **Not decided yet:**
   - How many puffs per shot, and a cap on live puffs (a cap matters for a chaingun).
   - Whether world smoke takes the gun's smoke mode (tint).
+
+### World smoke build-up and the distance view (2026-12-08)
+
+The owner wanted to see the smoke from a distance. They also suggested that smoke builds up over time: very small at
+first, growing if you keep firing in the same place.
+
+- **Build-up (`dd_wsmoke_build` 1):**
+  - Each shot within 48 units of the last one adds `dd_wsmoke_step` (0.08) to the build-up. It drains at 0.15 per
+    second, and moving away resets it.
+  - The build-up sets:
+    - puffs per shot: 1 to 4
+    - size: 0.3x to 1.2x
+    - density: 0.35x to 1x
+    - lifetime: 0.5x to 2x of `dd_wsmoke_life` (4 s, so up to 8 s)
+  - These numbers are test values. The real rules (heat, the gun, ammo) are the owner's design, for later.
+- **Test script:** fire for 5 s from tic 70, then back away 160 units over 2 s (`dd_wsmoke_fire`, `dd_wsmoke_back`).
+- **Samples:** `--set build` renders the whole screen at half size:
+  - rifle rate (4 shots/s)
+  - slow rate (1.7 shots/s)
+  - soot (subtractive)
+  - additive
+- **Measured against a run with no smoke:**
+  - From 160 units back, the cloud is a patch about 140 px across at 1280x720, with up to about 70 levels of change.
+  - It rises and is gone about 7 s after the last shot.
+  - Up close, inside your own cloud, a full build-up gets quite bright.

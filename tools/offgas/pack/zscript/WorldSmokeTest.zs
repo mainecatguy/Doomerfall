@@ -48,29 +48,65 @@ class DDGunSmoke : Actor
 
 class DDWorldSmokeTest : EventHandler
 {
+	// Build-up (dd_wsmoke_build 1): each shot near the last one adds to it, it drains while not firing, and
+	// moving away resets it. Puffs start tiny and few, and grow bigger, denser and longer-lived with it.
+	double buildup;
+	Vector3 lastShot;
+	int lastShotTime;
+
 	override void WorldTick()
 	{
 		CVar c = CVar.FindCVar("dd_wsmoke");
 		if (!c || c.GetFloat() <= 0) return;
 		PlayerPawn mo = players[consoleplayer].mo;
 		if (!mo) return;
-		int period = max(int(CVar.FindCVar("dd_smoke_puff_period").GetFloat() * TICRATE + 0.5), 4);
-		if (level.maptime % period != 0) return;
+		bool build = CVar.FindCVar("dd_wsmoke_build").GetInt() != 0;
+		int t = level.maptime;
+
+		// Test script: fire from tic 70 for dd_wsmoke_fire seconds (0 = forever), then back away dd_wsmoke_back
+		// units over 2 s so the cloud can be seen from a distance.
+		double fireSecs = CVar.FindCVar("dd_wsmoke_fire").GetFloat();
+		int fireEnd = fireSecs > 0 ? 70 + int(fireSecs * TICRATE) : int.max;
+		double back = CVar.FindCVar("dd_wsmoke_back").GetFloat();
+		if (back > 0 && t > fireEnd && t <= fireEnd + 70)
+		{
+			mo.TryMove(mo.pos.xy - Actor.AngleToVector(mo.angle, back / 70), false);
+			mo.vel = (0, 0, 0);
+		}
+		if (build) buildup = max(buildup - 0.15 / TICRATE, 0);   // drains over about 7 s from full
+
+		int period = max(int(CVar.FindCVar("dd_smoke_puff_period").GetFloat() * TICRATE + 0.5), 2);
+		if (t < 70 && fireSecs > 0) return;
+		if (t > fireEnd || t % period != 0) return;
 
 		double strength = c.GetFloat();
 		int style = CVar.FindCVar("dd_wsmoke_style").GetInt();
-		double life = max(CVar.FindCVar("dd_wsmoke_life").GetFloat(), 0.2) * TICRATE;
-		for (int i = 0; i < 4; i++)
+		double life = max(CVar.FindCVar("dd_wsmoke_life").GetFloat(), 0.2);
+		Vector3 muzzle = mo.Vec3Angle(30, mo.angle, mo.player.viewheight - 9);
+		int count = 4;
+		double size = 1, dens = 1;
+		if (build)
+		{
+			if ((muzzle - lastShot).Length() > 48) buildup = 0;   // moved: start over
+			buildup = min(buildup + CVar.FindCVar("dd_wsmoke_step").GetFloat(), 1);
+			lastShot = muzzle;
+			count = 1 + int(buildup * 3 + 0.5);
+			size = 0.3 + 0.9 * buildup;
+			dens = 0.35 + 0.65 * buildup;
+			life *= 0.5 + 1.5 * buildup;   // a full build-up lingers twice as long
+		}
+		for (int i = 0; i < count; i++)
 		{
 			// Just past the muzzle, a little below eye level.
 			Vector3 at = mo.Vec3Angle(frandom(26, 34), mo.angle + frandom(-4, 4), mo.player.viewheight - 9 + frandom(-1, 1));
 			let s = DDGunSmoke(Actor.Spawn("DDGunSmoke", at, NO_REPLACE));
 			if (!s) continue;
-			s.A_SetRenderStyle(strength, style == 1 ? STYLE_Add : style == 2 ? STYLE_Subtract : STYLE_Translucent);
-			s.scale = (1, 1) * frandom(0.14, 0.22);
+			double a = strength * dens;
+			s.A_SetRenderStyle(a, style == 1 ? STYLE_Add : style == 2 ? STYLE_Subtract : STYLE_Translucent);
+			s.scale = (1, 1) * frandom(0.14, 0.22) * size;
 			s.grow = 1.0 + frandom(0.004, 0.008);
-			s.fade = strength / life * frandom(0.8, 1.2);
-			s.vel = (Actor.AngleToVector(mo.angle + frandom(-25, 25), frandom(0.4, 1.4)), frandom(0.15, 0.45));
+			s.fade = a / (life * TICRATE) * frandom(0.8, 1.2);
+			s.vel = (Actor.AngleToVector(mo.angle + frandom(-25, 25), frandom(0.4, 1.4) * (0.5 + 0.5 * size)), frandom(0.15, 0.45));
 		}
 	}
 }

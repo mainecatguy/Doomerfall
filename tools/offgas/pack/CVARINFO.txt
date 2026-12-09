@@ -16,3 +16,7 @@ nosave float dd_smoke_puff_add = 0.0;
 nosave float dd_wsmoke = 0.0;
 nosave int dd_wsmoke_style = 0;
 nosave float dd_wsmoke_life = 3.0;
+nosave int dd_wsmoke_build = 0;
+nosave float dd_wsmoke_step = 0.08;
+nosave float dd_wsmoke_fire = 0.0;
+nosave float dd_wsmoke_back = 0.0;
