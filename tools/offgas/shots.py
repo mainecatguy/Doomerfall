@@ -45,10 +45,10 @@ SETS = {
               'firing_puff_add:puff=.35,padd=1;world_and_puff:world=.10,puff=.3,padd=1', 60, 3),
     # Smoke building up over sustained fire, then the camera backs off to see the cloud from a distance.
     # Fire 5 s, back off 160 units over 2 s, watch it linger.
-    'build': ('build_rifle:world=.08,build=1,period=.25,fire=5,back=160,wlife=4;'
-              'build_slow:world=.08,build=1,period=.6,fire=5,back=160,wlife=4;'
-              'build_soot:world=.07,build=1,wstyle=2,period=.25,fire=5,back=160,wlife=4;'
-              'build_add:world=.04,build=1,wstyle=1,period=.25,fire=5,back=160,wlife=4', 100, 5),
+    'build': ('build_medium:world=.22,build=1,period=.25,fire=5,back=160,wlife=14;'
+              'build_strong:world=.35,build=1,period=.25,fire=5,back=160,wlife=14;'
+              'build_slow:world=.22,build=1,period=.6,fire=5,back=160,wlife=14;'
+              'build_soot:world=.2,build=1,wstyle=2,period=.25,fire=5,back=160,wlife=14', 140, 5),
 }
 KEYS = {'shimmer': 'dd_offgas_strength', 'smoke': 'dd_smoke_amount', 'light': 'dd_smoke_light',
         'thick': 'dd_smoke_thickness', 'dens': 'dd_smoke_density', 'sheen': 'dd_smoke_sheen',

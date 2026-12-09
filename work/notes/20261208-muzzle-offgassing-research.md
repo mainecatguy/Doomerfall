@@ -213,3 +213,26 @@ first, growing if you keep firing in the same place.
   - From 160 units back, the cloud is a patch about 140 px across at 1280x720, with up to about 70 levels of change.
   - It rises and is gone about 7 s after the last shot.
   - Up close, inside your own cloud, a full build-up gets quite bright.
+
+### World smoke review: too subtle (2026-12-08)
+
+Owner: "too subtle", "nearly invisible and nearly immediately disappears".
+
+Changes:
+- Each puff now holds its density and thins out only over the second half of its life (smoothstep). Before, it faded
+  linearly from the start.
+- Life is 14 s at a full build-up, and 0.4x of that at the start.
+- Swelling slows with age, to about 3x in all.
+- Rising and drift are slower.
+
+Samples (`--set build`, 140 frames):
+- medium .22 (rifle rate)
+- strong .35 (rifle rate)
+- slow fire .22
+- soot .2
+
+Measured against a run with no smoke:
+- **medium:** from 160 units back, the cloud changes the image by up to about 140 levels. It lingers about 10 s after
+  the last shot.
+- **slow fire:** builds almost nothing. At 1.7 shots/s the drain (0.15/s) is larger than the 0.08 added per shot.
+- **soot (subtractive):** up close it is a near-black blob with reddish edges, too harsh.

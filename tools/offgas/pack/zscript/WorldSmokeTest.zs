@@ -4,6 +4,7 @@
 class DDGunSmoke : Actor
 {
 	double fade, spin, grow;
+	double startAlpha, life, age;   // life in tics; fade unused when life is set
 
 	Default
 	{
@@ -38,11 +39,24 @@ class DDGunSmoke : Actor
 		Super.Tick();
 		if (bDestroyed) return;
 		vel *= 0.94;               // the shot's push dies quickly
-		vel.z += 0.006;            // warm smoke keeps rising slowly
+		vel.xy *= 0.99;            // and the air settles
+		vel.z += 0.003;            // warm smoke keeps rising slowly
 		scale *= grow;
+		grow = 1 + (grow - 1) * 0.995;   // swelling slows: about 3x in all
 		roll += spin;
-		alpha -= fade;
-		if (alpha <= 0) Destroy();
+		if (life > 0)
+		{
+			// Hold most of the density, then thin out over the second half of its life.
+			age += 1;
+			double k = clamp((age / life - 0.35) / 0.65, 0, 1);
+			alpha = startAlpha * (1 - k * k * (3 - 2 * k));
+			if (age >= life) Destroy();
+		}
+		else
+		{
+			alpha -= fade;
+			if (alpha <= 0) Destroy();
+		}
 	}
 }
 
@@ -93,7 +107,7 @@ class DDWorldSmokeTest : EventHandler
 			count = 1 + int(buildup * 3 + 0.5);
 			size = 0.3 + 0.9 * buildup;
 			dens = 0.35 + 0.65 * buildup;
-			life *= 0.5 + 1.5 * buildup;   // a full build-up lingers twice as long
+			life *= 0.4 + 0.6 * buildup;   // a full build-up lingers the whole dd_wsmoke_life
 		}
 		for (int i = 0; i < count; i++)
 		{
@@ -105,7 +119,8 @@ class DDWorldSmokeTest : EventHandler
 			s.A_SetRenderStyle(a, style == 1 ? STYLE_Add : style == 2 ? STYLE_Subtract : STYLE_Translucent);
 			s.scale = (1, 1) * frandom(0.14, 0.22) * size;
 			s.grow = 1.0 + frandom(0.004, 0.008);
-			s.fade = a / (life * TICRATE) * frandom(0.8, 1.2);
+			s.startAlpha = a;
+			s.life = life * TICRATE * frandom(0.8, 1.2);
 			s.vel = (Actor.AngleToVector(mo.angle + frandom(-25, 25), frandom(0.4, 1.4) * (0.5 + 0.5 * size)), frandom(0.15, 0.45));
 		}
 	}
