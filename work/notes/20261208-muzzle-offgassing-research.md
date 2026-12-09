@@ -316,3 +316,24 @@ front-of-gun rule today.
 - In the game this needs a heat texture kept from frame to frame and read back each frame, which is a small engine
   addition (UZDoom post-process shaders have no persistent buffer). Turning would shift it by the view change. The same
   mechanism fits the smoke-trail motion problem (`work/backlog/weapon-smoke-plume.md`).
+
+### Shimmer heat buffer, review 1: edge boost, overheat, heat over the weapon, smoothing (2026-12-08)
+
+Owner asked for four things:
+- More travel for the lower side edges, but never above the top.
+- 50% more rise at max heat (an overheating minigun).
+- The effect over the weapon at 30%.
+- Smoothing so a bouncing gun leaves weaker heat, not empty gaps.
+
+`heat_buffer.py --set edge|smooth`:
+- **Edge boost:** a column whose top is `drop` px below the highest gets a source of exp(edge * drop / length). Heat
+  fades as exp(-rise/length), so that plume reaches edge * drop higher. edge = .5 makes up half the gap. With
+  edge <= 1 it never passes the highest plume.
+- **Overheat:** length 54 px, which is 1.5x the strength-1 length (36).
+- **Over the weapon (heat map only):** 30% of the larger of the metal's own heat and the heat passing over it.
+- **Smoothing:**
+  - Each frame the heat also spreads up and down by .12, so older heat is smoother.
+  - The gun's heat is laid along its whole path since the last frame, thinned by 1/sqrt(steps moved).
+  - Result: no gaps; the bob bands fade into weaker heat.
+- **Open:** a shimmer over the weapon may read as the sprite wobbling. It needs a shimmer render to judge. In the game
+  it would need a second pass after the weapon is drawn, because the current shader runs before it.

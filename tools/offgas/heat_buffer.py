@@ -31,14 +31,22 @@ FRAMES = 105                            # 3 s
 RISE = 1.2                              # weapon px per frame (about 150 px/s at 720p)
 LENGTH = 21.0                           # weapon px of rise to fade to 1/e (strength .5 in heat_from_metal)
 KEEP = np.exp(-RISE / LENGTH)
+SMOOTH = 0.0                            # vertical spread per frame (set per variant)
+SWEEP = False                           # lay heat along the gun's path between frames (set per variant)
+OVERHEAT = 54.0                         # max heat: 1.5x the strength-1 length (6 + 30) of heat_from_metal
 SHOTS = (60, 75, 90)                    # frames with a firing kick
 
 
-def top_edge(area):
+def top_edge(area, length=LENGTH, edge=0.0):
+    """Top pixel of every weapon column gives off heat. edge (0..1): columns that start lower get extra heat, so their
+    plume travels further, making up that fraction of the height gap to the highest column. Heat fades as
+    exp(-rise/length), so a source of exp(edge*drop/length) reaches edge*drop higher; with edge <= 1 it never passes
+    the top of the highest column's plume."""
     src = np.zeros(area.shape)
     cols = np.nonzero(area.any(0))[0]
     top = area.argmax(0)
-    src[top[cols], cols] = 1.0
+    drop = top[cols] - top[cols].min()
+    src[top[cols], cols] = np.exp(edge * drop / length)
     return src
 
 
@@ -66,18 +74,44 @@ def shifted(a, dx, dy):
     return out
 
 
-def rise_step(buf):
+def rise_step(buf, keep=KEEP):
     k = int(RISE); f = RISE - k
     up = (1 - f) * np.roll(buf, -k, 0) + f * np.roll(buf, -k - 1, 0)
     up[-(k + 1):] = 0
     up = 0.2 * np.roll(up, 1, 1) + 0.6 * up + 0.2 * np.roll(up, -1, 1)
-    return up * KEEP
+    if SMOOTH:      # heat also spreads up and down a little every frame, so older heat is smoother (spread grows with age)
+        up = SMOOTH * (np.roll(up, 1, 0) + np.roll(up, -1, 0)) + (1 - 2 * SMOOTH) * up
+    return up * keep
 
 
-def frame_image(bg, P, field, dx, dy):
+def deposit(src0, prev, cur):
+    """The gun's heat for this frame. With sweep on, it is laid along the whole path from the last position to this
+    one, and thinned by 1/sqrt(steps): a fast move gives weaker heat over a wider area, never a gap."""
+    if not SWEEP or prev == cur:
+        return shifted(src0, *cur)
+    n = max(abs(cur[0] - prev[0]), abs(cur[1] - prev[1]))
+    out = np.zeros_like(src0)
+    for k in range(1, n + 1):
+        t = k / n
+        o = (int(round(prev[0] + (cur[0] - prev[0]) * t)), int(round(prev[1] + (cur[1] - prev[1]) * t)))
+        out = np.maximum(out, shifted(src0, *o))
+    return out / np.sqrt(n)
+
+
+def to_fld(field):
+    return np.asarray(HM.to_screen((field.clip(0, 1) * 255).astype(np.uint8), order=1)).astype(float) / 255
+
+
+def frame_image(bg, P, field, dx, dy, over=0.0, metal=None):
     gun_s = HM.to_screen(shifted(P, dx, dy))
-    fld = np.asarray(HM.to_screen((field.clip(0, 1) * 255).astype(np.uint8), order=1)).astype(float) / 255
-    return HM.heat_view(Image.fromarray(bg), fld, gun_s)
+    im = HM.heat_view(Image.fromarray(bg), to_fld(field), gun_s)
+    if over:        # heat over the weapon: `over` of the metal's own heat or the heat passing over it, if more
+        on = np.maximum(field.clip(0, 1), shifted(metal, dx, dy)) * over
+        a = np.asarray(im).astype(float).copy()
+        k = to_fld(on) * (np.asarray(gun_s)[..., 3] > 0)
+        a[..., 0] = np.clip(a[..., 0] + k * 220, 0, 255)
+        im = Image.fromarray(a.astype(np.uint8))
+    return im
 
 
 def main():
@@ -85,31 +119,47 @@ def main():
     ap.add_argument('--bg', required=True)
     ap.add_argument('--out', default=r'D:\dev\DoomDaggerfall-build\heatbuffer')
     ap.add_argument('--guns', default='RLCombatShotgun,RLMinigun')
+    ap.add_argument('--set', choices=('first', 'edge', 'smooth'), default='smooth')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     bg = np.asarray(Image.open(a.bg).convert('RGB'))
     for gun in a.guns.split(','):
         P, metal, origin, F = HM.gun_data(gun)
         wood = HM.MT.analyse(P)['wd'] > .5
-        areas = {'buffer_metal': metal > .5, 'buffer_wood': (metal > .5) | wood, 'glued': metal > .5}
+        m = metal > .5
+        if a.set == 'first':
+            variants = {'buffer_metal': (m, LENGTH, 0, 0), 'buffer_wood': (m | wood, LENGTH, 0, 0),
+                        'glued': (m, LENGTH, 0, 0)}
+        else:       # owner review: edge boost, heat over the weapon, overheat (+50% rise at max heat)
+            variants = {'plain': (m, LENGTH, 0, 0), 'edge': (m, LENGTH, 0.5, 0), 'edge_over': (m, LENGTH, 0.5, 0.3),
+                        'overheat': (m, OVERHEAT, 0.5, 0.3)}
+        if a.set == 'smooth':   # owner: no empty gaps when the gun bounces; weaker heat, not none
+            variants = {'edge_over': (m, LENGTH, 0.5, 0.3, 0, False),
+                        'smooth': (m, LENGTH, 0.5, 0.3, 0.12, True),
+                        'smooth_overheat': (m, OVERHEAT, 0.5, 0.3, 0.12, True)}
+        else:
+            variants = {k: v + (0, False) for k, v in variants.items()}
+        global SMOOTH, SWEEP
         box = None
-        for var, area in areas.items():
-            src0 = top_edge(area)
+        for var, (area, length, edge, over, SMOOTH, SWEEP) in variants.items():
+            keep = np.exp(-RISE / length)
+            src0 = top_edge(area, length, edge)
             buf = np.zeros(src0.shape)
             imgs = []
+            prev = gun_offset(0)
             for i in range(FRAMES):
                 dx, dy = gun_offset(i)
-                src = shifted(src0, dx, dy)
+                src = deposit(src0, prev, (dx, dy)); prev = (dx, dy)
                 if var == 'glued':
                     field = shifted(HM.rise(src0, 0.5), dx, dy)          # the whole field moves with the gun
                 else:
-                    buf = np.maximum(rise_step(buf), src)
+                    buf = np.maximum(rise_step(buf, keep), src)
                     field = buf
-                im = frame_image(bg, P, field, dx, dy)
+                im = frame_image(bg, P, field, dx, dy, over, m.astype(float))
                 if box is None:
                     g = np.asarray(HM.to_screen(P))[..., 3] > 0
                     ys, xs = np.nonzero(g)
-                    box = (max(xs.min() - 120, 0), max(ys.min() - 260, 0), min(xs.max() + 120, HM.W), HM.H)
+                    box = (max(xs.min() - 120, 0), max(ys.min() - 340, 0), min(xs.max() + 120, HM.W), HM.H)
                 imgs.append(im.crop(box))
             HM.save(imgs, os.path.join(a.out, f'{gun}_{var}'))
             print(gun, var, 'top-edge px', int(src0.sum()))
