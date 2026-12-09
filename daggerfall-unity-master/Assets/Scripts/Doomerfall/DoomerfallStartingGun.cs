@@ -7,11 +7,11 @@
 //   Pistols    the starter pistol   N bullets         Shotguns    shotgun          N/3 shells
 //   Rifles     Bolt-Action Rifle    N bullets         Explosives  rocket launcher  N/5 rockets
 //   Automatics chaingun             N bullets         Melee       chainsaw         no ammo
+//   Energy Weapons  Plasma Rifle    N/2 energy cells
 //
 // DRLA's gun when DRLA is loaded, stock Doom's otherwise; the Bolt-Action Rifle is the Doomerfall mod's either way. Only these
-// six skills count, compared by value whether trained or not (not Hand-to-Hand, Daggerfall's weapon skills, or Energy
-// Weapons, which comes later). Class skill or not makes no difference (owner, 2026-11-27): a class with none of
-// the six gets its best untrained roll's gun. The starter pistol stays only when all six are 0. Ties give every tied
+// seven skills count, compared by value whether trained or not (not Hand-to-Hand or Daggerfall's weapon skills). Class skill or not makes no difference (owner, 2026-11-27): a class with none of
+// the seven gets its best untrained roll's gun. The starter pistol stays only when all seven are 0. Ties give every tied
 // gun; each ammo type comes once, the largest amount any tied gun gets, so a Pistols and Rifles tie gets N bullets, not
 // 2N. The first tied gun in the table's order is drawn. Every gun goes on its weapon slot key while that key has room.
 // Doom keeps only its fist; the kit is made of real Daggerfall items, and Daggerfall's ammo stacks set Doom's counters.
@@ -44,7 +44,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             { this.skill = skill; this.drla = drla; this.stock = stock; this.slot = slot; this.ammoType = ammoType; this.divisor = divisor; }
         }
 
-        const int Clip = 0, Shell = 1, Rocket = 2; // DoomerfallAmmo.Types
+        const int Clip = 0, Shell = 1, Rocket = 2, Cell = 3; // DoomerfallAmmo.Types
         static readonly Row[] Table =
         {
             new Row(DFCareer.Skills.Pistols, null, null, -1, -1, 1),
@@ -53,6 +53,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             new Row(DFCareer.Skills.Shotguns, "RLShotgunPickup", "Shotgun", 3, Shell, 3),
             new Row(DFCareer.Skills.Explosives, "RLRocketLauncherPickup", "RocketLauncher", 5, Rocket, 5),
             new Row(DFCareer.Skills.Melee, "RLChainsawPickup", "Chainsaw", 1, -1, 0),
+            new Row(DFCareer.Skills.EnergyWeapons, "RLPlasmaRiflePickup", "PlasmaRifle", 6, Cell, 2),
         };
 
         // How many kits were given this session.
@@ -73,7 +74,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             starterAmmo = (int)amount;
         }
 
-        // The kit for this character: the guns of the highest of the six skills (all of them on a tie).
+        // The kit for this character: the guns of the highest of the seven skills (all of them on a tie).
         internal static List<Gun> Kit(DaggerfallSkills skills, string pistol, int pistolSlot, int pistolAmmoType, int n, out string why)
         {
             bool drla = pistol.StartsWith("RL");
@@ -93,7 +94,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 else
                     kit.Add(new Gun { skill = r.skill, cls = drla ? r.drla : r.stock, slot = r.slot, ammoType = r.divisor > 0 ? r.ammoType : -1, ammo = r.divisor > 0 ? n / r.divisor : 0 });
             }
-            if (kit.Count == 0) // All six at 0: the starter pistol, as before.
+            if (kit.Count == 0) // All seven at 0: the starter pistol, as before.
                 kit.Add(new Gun { skill = DFCareer.Skills.Pistols, cls = pistol, slot = pistolSlot, ammoType = pistolAmmoType, ammo = n });
             why = string.Format("{0}; highest {1}{2}", s, best, kit.Count > 1 ? " (a tie: every tied gun)" : "");
             return kit;

@@ -4,8 +4,7 @@
 
 A case names the character's class skills, joined by '+', each optionally "=value" (default 40); every other gun skill
 keeps a realistic untrained value (3-6). "none": no gun class skill, so the highest untrained rolls (Rifles and Shotguns, 6) pick
-the guns. Default: all six skills, the Rifles+Pistols tie, "none", and "EnergyWeapons+Shotguns=30" (Energy Weapons is
-left out: the shotgun). Each case is one New Game through tools/new_game/run_new_game.py on a
+the guns. Default: all six skills, the Rifles+Pistols tie, "none", and "EnergyWeapons+Shotguns" (a tie: plasma rifle and shotgun). Each case is one New Game through tools/new_game/run_new_game.py on a
 private desktop, with Daggerfall's -dfstartguntest holding the skills. The DoomerfallStartingGunTest report must show
 exactly the owner's guns, the owner's ammo, the first gun drawn in Doom, and Doom's ammo counters agreeing.
 Writes every case's result to STAGE/test-run/startgun-<set>.txt.
@@ -18,7 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
-ORDER = ["Pistols", "Rifles", "Automatics", "Shotguns", "Explosives", "Melee"]
+ORDER = ["Pistols", "Rifles", "Automatics", "Shotguns", "Explosives", "Melee", "EnergyWeapons"]
 GUNS = {  # The owner's table: (DRLA gun, stock gun, ammo type 0-3 or None, divisor of N)
     "Pistols": ("RLPistolPickup", "Pistol", 0, 1),
     "Rifles": ("DoomerfallBoltActionRifle", "DoomerfallBoltActionRifle", 0, 1),
@@ -26,16 +25,17 @@ GUNS = {  # The owner's table: (DRLA gun, stock gun, ammo type 0-3 or None, divi
     "Shotguns": ("RLShotgunPickup", "Shotgun", 1, 3),
     "Explosives": ("RLRocketLauncherPickup", "RocketLauncher", 2, 5),
     "Melee": ("RLChainsawPickup", "Chainsaw", None, 1),
+    "EnergyWeapons": ("RLPlasmaRiflePickup", "PlasmaRifle", 3, 2),
 }
 N = {True: 60, False: 50}  # The starter pistol's bullets: DRLA's no-class pistol loadout, stock Doom's player.
 
 
-UNTRAINED = {"Pistols": 3, "Rifles": 6, "Automatics": 5, "Shotguns": 6, "Explosives": 4, "Melee": 5}  # As the test holds them.
+UNTRAINED = {"Pistols": 3, "Rifles": 6, "Automatics": 5, "Shotguns": 6, "Explosives": 4, "Melee": 5, "EnergyWeapons": 4}  # As the test holds them.
 
 
 def expected(case, drla):
     named = {} if case == "none" else {p.split("=")[0]: int(p.split("=")[1]) if "=" in p else 40 for p in case.split("+")}
-    values = {s: named.get(s, v) for s, v in UNTRAINED.items()}  # Energy Weapons is left out of the comparison.
+    values = {s: named.get(s, v) for s, v in UNTRAINED.items()}
     best = max(values.values())
     skills = sorted([s for s, v in values.items() if v == best], key=ORDER.index) if best > 0 else ["Pistols"]
     guns = [GUNS[s][0 if drla else 1] for s in skills]
@@ -89,7 +89,7 @@ def main():
     args = sys.argv[1:]
     stage = Path(args.pop(0))
     drla = "--drla" in args
-    cases = [a for a in args if a != "--drla"] or ORDER + ["Rifles+Pistols", "none", "EnergyWeapons+Shotguns=30"]
+    cases = [a for a in args if a != "--drla"] or ORDER + ["Rifles+Pistols", "none", "EnergyWeapons+Shotguns"]
     lines, passed = [], 0
     # run_new_game.py loads doomerfall-drla.pk3 whenever the stage has it, and it needs DRLA: set aside for stock runs.
     drla_pk3, aside = stage / "doomerfall-drla.pk3", stage / "doomerfall-drla.pk3.stock-run"
