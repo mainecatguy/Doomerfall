@@ -1,0 +1,10 @@
+// Muzzle off-gassing shimmer (test pack). Runs before the weapon is drawn, so only the world behind the gas bends.
+HardwareShader PostProcess beforebloom
+{
+	Name "DDOffgas"
+	Shader "shaders/offgas.fp" 330
+	Uniform float uStrength = 0.0     // shift scale; 0 = off, 1 = reference strength, not capped (build-up can go higher)
+	Uniform float uRadius = 0.12      // plume size, share of screen height
+	Uniform vec2 uMuzzle = 0.5 0.35   // plume origin in texture coordinates (0,0 = bottom left)
+	Uniform float uMaxShift = 0.004   // shift at strength 1, share of screen height
+}

@@ -1,0 +1,14 @@
+// Test-only driver for the DDOffgas shader: strength, radius and muzzle point come from cvars every tic.
+class DDOffgasTest : StaticEventHandler
+{
+	override void UiTick()
+	{
+		CVar s = CVar.FindCVar("dd_offgas_strength");
+		if (!s) return;
+		double strength = s.GetFloat();
+		PPShader.SetEnabled("DDOffgas", strength > 0);
+		PPShader.SetUniform1f("DDOffgas", "uStrength", strength);
+		PPShader.SetUniform1f("DDOffgas", "uRadius", CVar.FindCVar("dd_offgas_radius").GetFloat());
+		PPShader.SetUniform2f("DDOffgas", "uMuzzle", (CVar.FindCVar("dd_offgas_x").GetFloat(), CVar.FindCVar("dd_offgas_y").GetFloat()));
+	}
+}

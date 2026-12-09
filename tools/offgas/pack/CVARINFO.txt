@@ -1,0 +1,4 @@
+nosave float dd_offgas_strength = 0.0;
+nosave float dd_offgas_radius = 0.12;
+nosave float dd_offgas_x = 0.5;
+nosave float dd_offgas_y = 0.35;

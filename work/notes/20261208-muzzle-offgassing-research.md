@@ -49,11 +49,26 @@ Related: `tools/flash_layers/` gives each firing frame's flash layer. Its area a
 - Each shot sets the strength to the full value. It then fades over a set time. Optionally, sustained fire builds up
   extra "heat".
 
-## Questions for the owner (before building)
+## Owner answers (2026-12-08)
 
-1. Which look: true shimmer (A), smoke puffs (B), or both (C)?
-2. Should the shimmer bend the gun and the flash too (`scene`), or only the world behind them (`beforebloom`)?
-3. Does the ammo multiplier scale the off-gassing too (elven ammo = less gas)? Or only the gun's base flash, as asked?
-4. Should sustained fire build up a lasting barrel shimmer, or is each shot independent?
-5. Which guns? The flash work's first pass covers conventional ballistic guns only. Energy and projectile weapons are
-   exempt.
+1. Do what is optically correct. The gas sits in front of the muzzle and bends light by an angle, so the screen shift is
+   the same at any depth. Distant detail shows it more. The gun is between the eye and the gas, so it is not bent: the
+   shader runs at `beforebloom`.
+2. The ammo multiplier scales it too. Weaker ammo gives less gas and less heat build-up.
+3. It will build up over time. The build-up rules come later. For now, the shader takes a variable strength.
+4. Ballistic guns only.
+
+## Prototype (2026-12-08)
+
+`tools/offgas/`: test pack and capture script. Nothing here is in the mod.
+- `pack/shaders/offgas.fp` and `pack/GLDEFS.txt`: shader `DDOffgas`. Uniforms:
+  - `uStrength`: 0 is off, 1 is the reference strength, not capped.
+  - `uRadius`
+  - `uMuzzle`
+  - `uMaxShift`: the shift at strength 1 is 0.4% of the screen height.
+  - The engine supplies `InputTime`.
+- `pack/zscript/OffgasTest.zs`: test driver; sets the uniforms from `dd_offgas_*` cvars every tic.
+- `shots.py`: renders Doom II MAP01 at each strength on the hidden desktop. Writes a GIF of the plume area and a stills
+  sheet to `D:\dev\DoomDaggerfall-build\offgas`.
+- Rendered at strengths 0, .25, .5, 1, 2 and 4 (6 launches, all good). The pistol stays unbent; the world behind the
+  plume shimmers.
