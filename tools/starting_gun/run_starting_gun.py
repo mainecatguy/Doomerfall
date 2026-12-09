@@ -6,7 +6,7 @@ A case names the character's class skills, joined by '+', each optionally "=valu
 keeps a realistic untrained value (3-6). "none": no gun class skill, so the highest untrained rolls (Rifles and Shotguns, 6) pick
 the guns. Default: all six skills, the Rifles+Pistols tie, "none", and "EnergyWeapons+Shotguns" (a tie: plasma rifle and shotgun). Each case is one New Game through tools/new_game/run_new_game.py on a
 private desktop, with Daggerfall's -dfstartguntest holding the skills. The DoomerfallStartingGunTest report must show
-exactly the owner's guns, the owner's ammo, the first gun drawn in Doom, and Doom's ammo counters agreeing.
+exactly the owner's guns, the owner's ammo, Doom keeping only its fist, and Doom's ammo counters agreeing.
 Writes every case's result to STAGE/test-run/startgun-<set>.txt.
 """
 import re
@@ -73,8 +73,8 @@ def run_case(stage, case, drla):
     problems = []
     if sorted(held) != sorted(guns):
         problems.append(f"guns {held}, want {guns}")
-    if active != guns[0]:
-        problems.append(f"drawn {active}, want {guns[0]}")
+    if active != "none":  # Doom keeps only its fist; the kit is on the number keys.
+        problems.append(f"drawn {active}, want none (fist)")
     if got != totals:
         problems.append(f"ammo {got}, want {totals}")
     if settled != "True":

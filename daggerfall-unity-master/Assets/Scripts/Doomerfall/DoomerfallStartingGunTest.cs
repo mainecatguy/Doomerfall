@@ -2,7 +2,7 @@
 // <skills> is skills joined by '+', each optionally "=value" (default 40), for example "Rifles+Pistols" (a tie) or
 // "EnergyWeapons+Shotguns=30", or "none" (no gun class skill). Until the starting guns are given, the named skills are
 // the character's first class skills at those values and every other gun skill keeps an untrained 3-6 value (Hold).
-// Six seconds after Doom takes the drawn gun, writes one "startguntest: report" line with the active gun,
+// Six seconds after the kit is given, writes one "startguntest: report" line with the active gun,
 // the Doom items in Daggerfall's inventory, the hotkey table, and whether Doom's ammo counters agree with Daggerfall's
 // stacks, then "startguntest: done". tools/starting_gun/run_starting_gun.py checks the report against the owner's table.
 
@@ -84,8 +84,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Hold(GameManager.Instance.PlayerEntity);
                 return;
             }
-            if (hotkeys == null || hotkeys.ActiveGun == null || hotkeys.SwapInFlight)
-                return; // Doom has not taken the drawn gun yet.
+            if (hotkeys == null || hotkeys.SwapInFlight)
+                return; // Doom is still settling the kit. It keeps only its fist, so there is no active gun to wait for.
             if (reportAt < 0)
                 reportAt = Time.unscaledTime + 6f;
             if (Time.unscaledTime < reportAt)
@@ -100,7 +100,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (gun != null && gun.IsGun) guns.Add(gun.DoomClass);
             }
             bridge.LogLine(string.Format("startguntest: report active={0} guns={1} | table={2} | settled={3} totals={4},{5},{6},{7}",
-                hotkeys.ActiveGun.DoomClass, string.Join("+", guns.ToArray()), hotkeys.Describe(), ammo != null && ammo.Settled,
+                hotkeys.ActiveGun != null ? hotkeys.ActiveGun.DoomClass : "none", string.Join("+", guns.ToArray()), hotkeys.Describe(), ammo != null && ammo.Settled,
                 DoomerfallAmmo.Total(items, 0), DoomerfallAmmo.Total(items, 1), DoomerfallAmmo.Total(items, 2), DoomerfallAmmo.Total(items, 3)));
             bridge.LogLine("startguntest: done");
         }
