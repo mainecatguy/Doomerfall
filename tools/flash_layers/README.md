@@ -1,0 +1,70 @@
+# Flash layers (prototype)
+
+Splits each DRLA firing frame into layers, so ammo can change the muzzle flash: a smaller flash for weaker ammo, a larger one
+for stronger. Python reference; the game version will be a C++ port.
+
+Start here after a context reset. Everything that touches the flash goes through `decompose.py`. Nothing else re-derives
+which pixel is gun and which is flash.
+
+| File | What it does |
+|---|---|
+| `decompose.py` | **The model.** `decompose(F, P, gun_colours) -> Decomp` with layers gun, glow (signed change), flash and halo. `rebuild()` draws them. `checks()` returns the self-check numbers. `decompose_gun(name)` handles every firing frame of a gun. |
+| `resize.py` | `resize_flash(d, s)` scales the flash about the gun (s < 1 shrinks, s > 1 grows). `band_balance()` is the self-check for evenness. |
+| `sheet.py` | Review sheets: pre / fire / gun only / each size. Example: `python sheet.py OUTDIR RLShotgun,RLBattleRifle --sizes .65,.8,1.2` |
+| `check_all.py` | Self-checks on every gun (about an hour). Example: `python check_all.py OUTDIR [--only A,B]` |
+| `sprites.py` | DRLA data: sprite index, DECORATE frame sequences, firing/pre-shot pairs, PNG loading, sheet drawing. |
+| `imgops.py` | Colour (sRGB/linear/OKLab L, saturation, hue) and mask helpers. |
+
+Write sheets and check output **outside the repo**, because they contain game art.
+
+## The model (details in `decompose.py`'s docstring)
+
+- **Overlay** frame: the firing sprite is only the flash, drawn over the gun. Gun = the pre-shot frame. Halo = gold flash
+  touching the barrel. Flash = the rest.
+- **Baked** frame: the gun with the flash painted in.
+  - The pre-shot frame is moved by **one whole-gun shift** (recoil, 1–9 px down on the standard guns).
+  - Inside its outline, anything the shot changed is **glow**. Glow fades and never resizes.
+  - Outside the outline is **flash**, which resizes.
+  - Darker pixels that are still plain gun colours are **redrawn parts** (hand pose, spinning barrels) and come from the
+    firing frame itself.
+- **Redrawn** frame: the pre-shot can't explain it (a recoil pose drawn anew). The frame is its own gun.
+- **Pre-shot choice:** each firing frame uses the normal frame of the same sprite set that matches best. If nothing matches
+  (overlays), it keeps the sequence's nearest non-firing frame.
+
+## Owner decisions (2026-12-08)
+
+- The glow on the gun only fades with the flash. It is never shrunk ("the glow piece would just have less intensity").
+- The flash resizes in proportion: every band keeps its share. The owner liked band balance around 0.95.
+- 120% is wanted as well as smaller sizes.
+- The gold halo on RLShotgun's barrel is left alone at every size. A special case is acceptable; it is implemented as a
+  general rule (gold, touching the gun, at most 20% of the flash). It also fires on 14 other overlay guns; check those.
+- First pass covers conventional ballistic guns only. Projectile and energy weapons are exempt from ammo flash effects.
+- Planned next: off-gassing, a distortion near the flash, scaled to the base flash size.
+
+## Self-checks (`check_all.FLAGS`, `resize.band_balance`)
+
+| Check | Limit | Meaning |
+|---|---|---|
+| `rebuild_mean` | ≤ 2 | The layers give the firing frame back (mean max-channel error, 0–255). |
+| `ghost_share` | ≤ .05 | Flash pixels identical to the gun under them. |
+| `dark_share` | ≤ .05 | Dark gun-outline pixels labelled as flash. |
+| `redrawn` | ≤ .25 | Share of the frame redrawn. Above this, the pre-shot probably doesn't fit. |
+| `band_balance` | — | Per size. 1.0 means the rim, middle and core bands keep the same share; 0 means a band vanished. |
+
+All guns as of 2026-12-08: 1218 frames, 19 flagged (all `dark_share`, mostly energy weapons), 0 errors.
+
+## Tried and dropped
+
+- **Per-12-px-block alignment** (`tools/material_tint` method): bent barrels by up to 15 px, because blocks near the muzzle are
+  mostly flame.
+- **Peeling a fixed number of px off the flash edge:** thin bands vanished; the combat shotgun lost its white core at 4 px.
+- **One shared muzzle point for resizing:** flashes that wrap around the gun shrank behind it.
+- **Treating flame painted over the gun as flash:** it should be glow, because it fades rather than shrinks.
+
+## Cost (for the C++ port)
+
+- **Per firing frame, once.** Pre-shot choice and whole shift: 25×25 shifts × the frame's pixels, a few ms in C++. Plus the layer
+  split, which is one pass. Do it when the gun is first equipped; the owner said no disk cache.
+- **Per ammo change.** `resize_map` gives a lookup (destination pixel ← source pixel) that depends only on the gun outline and the
+  size. Building it is a nearest-outline search per flash-box pixel (a distance transform in C++, well under 1 ms per frame).
+  Applying it is a gather. Cache the map per (frame, size) in memory, because ammo types have fixed sizes.

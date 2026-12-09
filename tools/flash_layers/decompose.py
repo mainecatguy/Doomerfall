@@ -1,0 +1,193 @@
+"""Firing-frame decomposition: the one place that decides what is gun, glow, flash and halo (owner, 2026-12-08).
+Everything that changes the flash (resize, recolour, off-gassing) takes a Decomp and never re-derives these labels.
+Settings are arguments (Settings), never module globals.
+
+THE MODEL. A DRLA firing frame F is one of three kinds:
+
+  OVERLAY  F is only the flash; the game draws it on top of the gun (RLShotgun SHTFA0 over PKSGA0).
+           gun   = the pre-shot frame P as it is (plus gun parts the flash sprite redraws, e.g. barrel tips)
+           halo  = gold flash on the barrel, left alone at every flash size (find_halo)
+           flash = the rest of F
+  BAKED    F is the gun with the flash painted in. P moved by one whole-gun shift (recoil) = Pa. Each drawn pixel is one of:
+           gun       Pa unchanged by the shot (or a gun-outline pixel just outside Pa, or a part the artist redrew)
+           light     inside Pa's outline and changed by the shot: the glow. Stored as a signed change in linear RGB.
+                     It fades (scaled), it never shrinks (owner: "the glow piece would just have less intensity").
+           flash     outside Pa's outline: the flame. This is what resize.py shrinks or grows.
+  REDRAWN  P cannot explain F (a recoil pose drawn anew, RLMarksmanRifle MRKRC0): F is its own gun; flash = non-gun colours.
+
+  rebuild(d, light_scale, flash): gun, then gun + light_scale * change on the glow pixels, then flash, then halo.
+  light_scale = 1 with the Decomp's own flash gives F back exactly (checks() measures this).
+
+HOW THE PRE-SHOT IS FOUND. sprites.firing_pairs gives the sequence's nearest non-firing frame; pick_pre replaces it with the normal
+frame of the same sprite set that has the most identical pixels after its best whole shift, unless nothing matches (overlays)."""
+from dataclasses import dataclass, field
+import numpy as np
+import imgops as I
+import sprites as S
+
+
+@dataclass
+class Settings:
+    align_reach: int = 12         # px searched each way for the whole-gun shift (standard guns move 1-9 px down on firing)
+    overlay_match: float = .5     # baked if at least this share of pixels drawn in both frames keep the gun's lightness
+    match_dl: float = .06         # OKLab L: "kept the lightness" / "darker than the pre-shot"
+    light_min8: int = 6           # sRGB 0-255: a change smaller than this on every channel is noise, not glow
+    edge_reach: int = 2           # px outside the shifted outline that can still be gun outline
+    edge_max_L: float = .45       # gun outline pixels are dark (OKLab L below this)
+    overlay_gun_sat: float = .35  # overlay pixels in gun colours, darker than edge_max_L, less saturated than this, are gun parts
+    redrawn_sat: float = .1       # a darker pixel that gained more saturation than this is coloured light, not a redrawn part
+    max_unexplained: float = .12  # above this share of F unexplained by the pre-shot, the frame is REDRAWN
+    keep_halo: bool = True        # overlay frames: gold flash on the barrel is its own layer, never resized or faded
+    halo_hue: tuple = (15, 65)    # degrees: gold/orange; the red flame is near 0
+    halo_min_sat: float = .3
+    halo_max_share: float = .2    # a halo is at most this share of the overlay's flash pixels (RLShotgun: 10-11%)
+
+
+@dataclass
+class Decomp:
+    kind: str                     # 'overlay', 'baked' or 'redrawn'
+    match: float                  # share of pixels drawn in both frames that kept the gun's lightness
+    gun: np.ndarray               # RGBA: the gun with no flash and no glow (what the game shows with no shot)
+    change: np.ndarray            # HxWx3 linear RGB: the glow on the gun (signed), 0 elsewhere
+    flash: np.ndarray             # RGBA: the flame (resizable)
+    halo: np.ndarray              # RGBA: left alone at every flash size (empty unless an overlay has one)
+    pre_aligned: np.ndarray       # RGBA: the pre-shot frame after the whole shift (overlay: P itself)
+    labels: dict = field(default_factory=dict)   # name -> bool mask: gun, gun_edge, redrawn, light, flash, halo
+
+
+def _lin(a): return I.to_linear(a[..., :3])
+
+
+def align_whole(F, P, reach):
+    """(sy, sx): the one shift of P that makes the most pixels identical to F. A per-block warp was tried first and bent barrels
+    by up to 15 px, because near the muzzle the blocks are mostly flame."""
+    ys, xs = np.nonzero((F[..., 3] > 0) | (P[..., 3] > 0))
+    y0, x0 = max(ys.min() - reach, 0), max(xs.min() - reach, 0)
+    Fc, Pc = F[y0:ys.max() + reach + 1, x0:xs.max() + reach + 1], P[y0:ys.max() + reach + 1, x0:xs.max() + reach + 1]
+    of = Fc[..., 3] > 0; best = (-1, 0, 0)
+    for sy in range(-reach, reach + 1):
+        for sx in range(-reach, reach + 1):
+            Q = I.shift(Pc, sy, sx)
+            n = (of & (Q[..., 3] > 0) & ~I.differs(Fc, Q, 1)).sum()
+            if n > best[0]: best = (n, sy, sx)
+    return best[1], best[2]
+
+
+def pick_pre(F, candidates, reach=12, min_share=.3):
+    """Name of the candidate frame (name -> RGBA) with the most pixels identical to F after its whole shift, or None if even the
+    best matches under min_share of F (a flash-only overlay: nothing to choose by, so keep the sequence's pre-shot)."""
+    best = (-1, None); of = F[..., 3] > 0
+    for name, P in candidates.items():
+        Q = I.shift(P, *align_whole(F, P, reach))
+        n = (of & (Q[..., 3] > 0) & ~I.differs(F, Q, 1)).sum()
+        if n > best[0]: best = (n, name)
+    return best[1] if best[0] >= min_share * of.sum() else None
+
+
+def frame_kind(F, Pa, s):
+    both = (F[..., 3] > 0) & (Pa[..., 3] > 0)
+    if not both.any(): return 'overlay', 0.0
+    m = float((np.abs(I.lightness(F[..., :3]) - I.lightness(Pa[..., :3])) < s.match_dl)[both].mean())
+    return ('baked' if m >= s.overlay_match else 'overlay'), m
+
+
+def find_halo(F, flash_m, gun_m, s):
+    """Gold flash pixels touching the gun, plus the gold pixels connected to them (RLShotgun's gold halo on the barrel).
+    Not a per-gun special case: any overlay qualifies. Empty if the gold region is too big to be a halo."""
+    if not s.keep_halo: return np.zeros_like(flash_m)
+    h = I.hue(F[..., :3])
+    gold = flash_m & (h >= s.halo_hue[0]) & (h <= s.halo_hue[1]) & (I.saturation(F[..., :3]) > s.halo_min_sat)
+    halo = gold & I.grow(gun_m, 1)
+    while True:
+        more = I.grow(halo, 1) & gold
+        if (more == halo).all(): break
+        halo = more
+    return halo if halo.sum() <= s.halo_max_share * max(flash_m.sum(), 1) else np.zeros_like(halo)
+
+
+def _layer(F, m): return np.where(m[..., None], F, 0).astype(np.uint8)
+
+
+def decompose(F, P, gun_colours, s=Settings()):
+    """F: firing frame, P: pre-shot frame (both RGBA on the same canvas), gun_colours: sprites.gun_colour_table(normal frames)."""
+    drawn = F[..., 3] > 0
+    z = np.zeros_like(drawn); no_change = np.zeros(F.shape[:2] + (3,))
+    is_gun_colour = gun_colours[S.colour_key(F[..., :3])]
+    LF = I.lightness(F[..., :3])
+    sy, sx = align_whole(F, P, s.align_reach); Pa = I.shift(P, sy, sx)
+    kind, match = frame_kind(F, Pa, s)
+
+    if kind == 'overlay':
+        parts = drawn & is_gun_colour & (LF < s.edge_max_L) & (I.saturation(F[..., :3]) < s.overlay_gun_sat)
+        parts |= drawn & (P[..., 3] > 0) & ~I.differs(F, P, s.light_min8)        # same as the gun under it
+        halo = find_halo(F, drawn & ~parts, P[..., 3] > 0, s)
+        fm = drawn & ~parts & ~halo
+        gun = P.copy(); gun[parts] = F[parts]
+        return Decomp('overlay', match, gun, no_change, _layer(F, fm), _layer(F, halo), P,
+                      dict(gun=(P[..., 3] > 0) | parts, gun_edge=parts, redrawn=z, light=z, flash=fm, halo=halo))
+
+    inside = Pa[..., 3] > 0
+    LPa = I.lightness(Pa[..., :3])
+    gun_edge = drawn & I.grow(inside, s.edge_reach) & ~inside & is_gun_colour & (LF < s.edge_max_L)
+    # redrawn parts (hand pose, spinning barrels): darker than Pa and still a plain gun colour. Light only brightens or recolours.
+    redrawn = drawn & inside & (LPa - LF > s.match_dl) & is_gun_colour \
+              & (I.saturation(F[..., :3]) <= I.saturation(Pa[..., :3]) + s.redrawn_sat)
+    stray = drawn & ~inside & ~gun_edge & is_gun_colour & (LF < .3)            # gun outline that fell outside Pa
+    if (redrawn.sum() + stray.sum()) > s.max_unexplained * max(drawn.sum(), 1):
+        own = drawn & is_gun_colour
+        return Decomp('redrawn', match, _layer(F, own), no_change, _layer(F, drawn & ~own), _layer(F, z), Pa,
+                      dict(gun=own, gun_edge=z, redrawn=own, light=z, flash=drawn & ~own, halo=z))
+
+    flash_m = drawn & ~inside & ~gun_edge
+    light = drawn & inside & I.differs(F, Pa, s.light_min8) & ~redrawn
+    gun = Pa.copy(); gun[gun_edge | redrawn] = F[gun_edge | redrawn]
+    change = np.where(light[..., None], _lin(F) - _lin(Pa), 0.0)
+    return Decomp('baked', match, gun, change, _layer(F, flash_m), _layer(F, z), Pa,
+                  dict(gun=(inside & ~light) | gun_edge, gun_edge=gun_edge, redrawn=redrawn, light=light, flash=flash_m, halo=z))
+
+
+def rebuild(d, light_scale=1.0, flash=None, halo=True):
+    """gun + light_scale * glow + flash (the Decomp's own unless another flash layer is given) + halo."""
+    out = d.gun.copy()
+    L = d.labels['light']
+    if L.any(): out[L, :3] = I.to_srgb8(_lin(d.gun)[L] + light_scale * d.change[L])
+    fl = d.flash if flash is None else flash
+    m = fl[..., 3] > 0; out[m] = fl[m]
+    if halo:
+        h = d.halo[..., 3] > 0; out[h] = d.halo[h]
+    return out
+
+
+def checks(d, F, gun_colours):
+    """Numbers that must be small if the decomposition is right (see check_all.FLAGS for the limits)."""
+    drawn = F[..., 3] > 0
+    err = np.abs(rebuild(d)[..., :3].astype(int) - F[..., :3].astype(int)).max(-1)[drawn]
+    fl = d.flash[..., 3] > 0; n = max(fl.sum(), 1)
+    # ghost: flash pixels with the same colour as the gun under them (gun mislabelled as flash)
+    ghost = fl & (d.gun[..., 3] > 0) & ~I.differs(F, d.gun, 6)
+    # specks: dark gun-coloured flash pixels touching the gun (gun outline mislabelled as flash)
+    dark = fl & I.grow(d.gun[..., 3] > 0, 1) & gun_colours[S.colour_key(F[..., :3])] & (I.lightness(F[..., :3]) < .3) \
+        if d.kind == 'baked' else np.zeros_like(fl)
+    redrawn = float(d.labels['redrawn'].sum() / max(drawn.sum(), 1)) if d.kind == 'baked' else 0.0
+    return dict(kind=d.kind, match=round(d.match, 3),
+                rebuild_mean=round(float(err.mean()), 2) if err.size else 0, rebuild_max=int(err.max()) if err.size else 0,
+                flash_px=int(fl.sum()), light_px=int(d.labels['light'].sum()), halo_px=int(d.labels['halo'].sum()),
+                ghost_share=round(float(ghost.sum() / n), 3), dark_share=round(float(dark.sum() / n), 3), redrawn=round(redrawn, 3))
+
+
+def decompose_gun(name, s=Settings(), limit=None):
+    """Every firing frame of one gun: [(fire name, pre name, F, Decomp)], plus the gun colour table."""
+    seq = S.frame_sequence(S.actors[name][1]); pairs, normal = S.firing_pairs(seq)
+    gc = S.gun_colour_table(normal)
+    cands = {m: S.frame(m) for m in normal}
+    seen, out = set(), []
+    for k, pre in pairs:
+        if k in seen: continue
+        seen.add(k)
+        F = S.frame(k)
+        same_set = {m: v for m, v in cands.items() if m[:4] == k[:4]} or cands
+        pre = pick_pre(F, same_set, s.align_reach) or pre
+        P = cands[pre] if pre in cands else S.frame(pre)
+        out.append((k, pre, F, decompose(F, P, gc, s)))
+        if limit and len(out) >= limit: break
+    return out, gc
