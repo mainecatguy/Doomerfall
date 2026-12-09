@@ -89,6 +89,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             public float x, y, z;
         }
 
+        /// <summary>A quest foe's encounter in a dungeon or town building (questsfull 05): where its leader stands (Doom
+        /// units in the space) and its enemy type. Kept once the leader is dead, so Doom still plans the pack and its living
+        /// followers stay like any pack's, also after the quest has ended.</summary>
+        public sealed class QuestPack
+        {
+            public int mapId, building;
+            public bool interior;
+            public float x, y, z;
+            public int enemy;
+        }
+
         [fsObject("v1")]
         public sealed class LedgerData
         {
@@ -99,6 +110,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             // Outdoor quest ambushes: how many of a foe's quest items ("quest uid:foe symbol") a leader has dropped, so a
             // later wave brings no copy (owner, 2026-12-01).
             public Dictionary<string, int> questItemsDropped = new Dictionary<string, int>();
+            public Dictionary<string, QuestPack> questPacks = new Dictionary<string, QuestPack>();   // by leader id
         }
 
         /// <summary>Set only in a bridge session. CreateFoe calls it for each foe it placed near the player.</summary>
@@ -795,9 +807,22 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             bridge.LogLine(string.Format("monsters: hurt {0}, quest foe {1} injured", Key(id), foe.Symbol.Name));
         }
 
+        readonly HashSet<ulong> questRowIds = new HashSet<ulong>();
+
+        // A quest foe's encounter row, living or with a dead leader, remembered in the ledger for when its quest ends.
+        void AddQuestRow(ulong id, float x, float y, float z, int enemy)
+        {
+            rows.Add(new DfbMonster { id = id, state = Dfb.MONSTER_PLACE, x = x, y = y, z = z, enemyType = enemy });
+            questRowIds.Add(id);
+            string key = Key(id);
+            if (!ledger.questPacks.ContainsKey(key))
+                ledger.questPacks[key] = new QuestPack { mapId = placeMap, interior = placeInterior, building = placeBuilding, x = x, y = y, z = z, enemy = enemy };
+        }
+
         ulong CollectRows()
         {
             rows.Clear();
+            questRowIds.Clear();
             float units = DoomPerDaggerfall / MeshReader.GlobalScale;
             ForEachQuestFoe((foe, marker, hash) =>
             {
@@ -809,11 +834,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     // one foe do not start stuck inside each other.
                     float dx = (member % 3) * FoeMemberSpacing, dy = (member / 3) * FoeMemberSpacing;
                     if (Gone(foe))
-                        listed[id] = foe;   // removed by the quest: listed below as gone
-                    else if (!ledger.deaths.ContainsKey(Key(id)))
                     {
-                        listed[id] = foe;
-                        rows.Add(new DfbMonster { id = id, state = Dfb.MONSTER_PLACE, x = local.x * units + dx, y = local.z * units + dy, z = local.y * units, enemyType = (int)foe.FoeType });
+                        listed[id] = foe;   // removed by the quest: listed below as gone
+                        ledger.questPacks.Remove(Key(id));
+                    }
+                    else
+                    {
+                        // A dead leader's encounter is still listed (Doom also has the leader as dead), so its living
+                        // followers come back on the next visit like any pack's (questsfull 05).
+                        if (!ledger.deaths.ContainsKey(Key(id)))
+                            listed[id] = foe;
+                        AddQuestRow(id, local.x * units + dx, local.z * units + dy, local.y * units, (int)foe.FoeType);
                     }
                 }
             });
@@ -826,8 +857,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Foe foe = !a.outdoor && InPlace(a.mapId, a.interior, a.building) ? AmbushFoe(a) : null;
                 if (foe != null)
                     listed[Convert.ToUInt64(entry.Key, 16)] = foe;
-                if (foe != null && !Gone(foe) && !ledger.deaths.ContainsKey(entry.Key))
-                    rows.Add(new DfbMonster { id = Convert.ToUInt64(entry.Key, 16), state = Dfb.MONSTER_PLACE, x = a.x, y = a.y, z = a.z, enemyType = (int)foe.FoeType });
+                if (foe != null && Gone(foe))
+                    ledger.questPacks.Remove(entry.Key);
+                else if (foe != null)
+                    AddQuestRow(Convert.ToUInt64(entry.Key, 16), a.x, a.y, a.z, (int)foe.FoeType);
+            }
+            // Dead quest leaders whose quest no longer lists them (it ended): their packs stay.
+            foreach (KeyValuePair<string, QuestPack> entry in ledger.questPacks)
+            {
+                QuestPack q = entry.Value;
+                ulong id = Convert.ToUInt64(entry.Key, 16);
+                if (InPlace(q.mapId, q.interior, q.building) && !questRowIds.Contains(id) && ledger.deaths.ContainsKey(entry.Key))
+                    rows.Add(new DfbMonster { id = id, state = Dfb.MONSTER_PLACE, x = q.x, y = q.y, z = q.z, enemyType = q.enemy });
             }
             foreach (KeyValuePair<ulong, Foe> entry in listed)
                 if (Gone(entry.Value))
@@ -1134,6 +1175,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             foreach (KeyValuePair<string, QuestAmbush> entry in ledger.questAmbushes)
                 if (entry.Value.random || QuestMachine.Instance.GetQuest(entry.Value.questUid) != null)
                     saved.questAmbushes[entry.Key] = entry.Value;
+            foreach (KeyValuePair<string, QuestPack> entry in ledger.questPacks)
+                if (ledger.deaths.ContainsKey(entry.Key))
+                    saved.questPacks[entry.Key] = entry.Value;
             File.WriteAllText(Path.Combine(folder, LedgerFile), SaveLoadManager.Serialize(typeof(LedgerData), saved, false), new UTF8Encoding(false));
             bridge.LogLine(string.Format("monsters: ledger written with {0} deaths, {1} ambushes, {2} quest ambushes, {3} followers left to the location record, drops {4}",
                 saved.deaths.Count, saved.ambushes.Count, saved.questAmbushes.Count, left, DoomerfallItemCodec.Form));
@@ -1190,6 +1234,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 ledger.questAmbushes = new Dictionary<string, QuestAmbush>();
             if (ledger.questItemsDropped == null)
                 ledger.questItemsDropped = new Dictionary<string, int>();
+            if (ledger.questPacks == null)
+                ledger.questPacks = new Dictionary<string, QuestPack>();
             UnpackDrops(ledger, bridge.LogLine);
             IndexDeaths();
             LoadCount++;
