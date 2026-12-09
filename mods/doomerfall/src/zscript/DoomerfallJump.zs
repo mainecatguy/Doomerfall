@@ -9,7 +9,7 @@
 // The numbers are Doom's shared rules (DoomerfallRules.zs: JumpHeightFactor, AirJumps, JumpHeight, SafeFall,
 // FallDamage, NoFallDamage, JumpingUsesPerJump).
 // The fall is measured as in Daggerfall (AcrobatMotor.CheckFallingDamage): from where the player left the ground to
-// where they land. A fall up to 1.5 times the player's jump height is free and every metre past it costs 5 HP, so a
+// where they land. A fall up to 3 times the player's jump height is free and every metre past it costs 5 HP, so a
 // jump that lands where it started, double and triple jumps included, never hurts. From Jumping 75 (the perk) no
 // fall hurts at all. Daggerfall's two exemptions
 // come over the bridge (Actor.DD_PlayerFlags, DoomerfallFallState.cs): while Slowfall is active the fall starts over

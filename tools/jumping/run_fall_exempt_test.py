@@ -3,7 +3,7 @@ DoomerfallJump.zs). Runs a play folder made by scripts/play/install.py like run_
 Daggerfall's sync test character), with Daggerfall's -dffalltest (Slowfall on and off every 20 s, water tile reports)
 and fall_exempt_probe.zs. Checks, at Jumping 0, for 9 m drops:
   - with Slowfall reported by Daggerfall: no damage;
-  - after it ends: the falling damage rule (5 HP a metre past 1.5 jump heights: 36 HP at Jumping 0), and
+  - after it ends: the falling damage rule (5 HP a metre past 3 jump heights: 27 HP at Jumping 0), and
     Daggerfall's HP drops by it;
   - with --water DX DY (an offset in Doom units from the start, from an earlier run's "fall test: ... nearest" line):
     over outdoor water, no damage.

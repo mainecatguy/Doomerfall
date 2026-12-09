@@ -1,7 +1,7 @@
 """Paired test of the Jumping 75 perk, no fall damage: runs a play folder like run_jump_test.py, with fall75_probe.zs,
 and checks its FALL75TEST lines: from one deadly height (the fall curve gives more than the player's health),
   - at Jumping 75 the player takes no falling damage and keeps their HP;
-  - at Jumping 74 the damage is the curve's (5 HP per metre past 1.5 jump heights) and the player dies.
+  - at Jumping 74 the damage is the curve's (5 HP per metre past 3 jump heights) and the player dies.
 It also prints Daggerfall's death lines from df.log.
 
 usage: run_fall75_test.py <play folder> <run dir>      (the run folder is deleted and recreated)"""

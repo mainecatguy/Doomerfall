@@ -511,9 +511,9 @@ school skills.
 
 In Daggerfall's world, falls hurt:
 
-- A fall is measured from where you left the ground to where you land. A fall up to **1.5 times your jump height** is
-  free; every metre past that costs **5 HP**. The better you jump, the farther you can fall: the free fall is 1.8 m at
-  Jumping 0, 2.6 m at 25 and 3.1 m at 50. A 9 metre drop costs 36 HP at Jumping 0 and 29 HP at 50. Armor does not
+- A fall is measured from where you left the ground to where you land. A fall up to **3 times your jump height** is
+  free; every metre past that costs **5 HP**. The better you jump, the farther you can fall: the free fall is 3.6 m at
+  Jumping 0, 5.2 m at 25 and 6.2 m at 50. A 9 metre drop costs 27 HP at Jumping 0 and 14 HP at 50. Armor does not
   help.
 - From **Jumping 75** you take **no fall damage** at all, from any height.
 - A jump that lands where it started never hurts, however high it goes, double and triple jumps included.

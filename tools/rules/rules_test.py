@@ -74,7 +74,7 @@ def old_attr(v):
 def old_jump(s):
     k = max(0, min(100, s))
     f = 1.0 + k / 100.0 + (0.25 if k >= 25 else 0.0)
-    return f, 2 if s >= 100 else 1 if s >= 50 else 0, 1.5 * sim_height(8 * math.sqrt(f), 1)
+    return f, 2 if s >= 100 else 1 if s >= 50 else 0, 3 * sim_height(8 * math.sqrt(f), 1)
 
 
 def sim_height(v, g):
@@ -88,7 +88,7 @@ def sim_height(v, g):
 
 
 def new_fall(units, safe):
-    """Falling damage since jumpfollowup 01 (owner, Q&A item 6): 5 HP per metre past 1.5 jump heights."""
+    """Falling damage since jumpfollowup 01 (owner, Q&A item 6): 5 HP per metre past 3 jump heights."""
     m = (units - safe) / 30.0
     return int(5.0 * m) if m > 0 else 0
 
