@@ -118,6 +118,19 @@ exclude RLDRPG*                DoomRPG-summon
 exclude *Reborn                revive-product
 exclude RLAdaptive*            random-variant-selector
 exclude WolfensteinSS          not-one-of-the-17-kinds
+# DRLA developer joke actors (actors/misc/DevelopersDevelopersDevelopersDevelopers.txt). Owner, 2026-12-09: the
+# Agitating Revenant (5000 HP, splits in two when hurt) must never spawn from our tables. Its weapon may still spawn it.
+exclude RLAgitatingRevenant    developer-joke-actor
+exclude RLDisapprovingRenegade developer-joke-actor
+exclude RLDeveloper            developer-joke-actor
+exclude RLYuuka-sama           developer-joke-actor
+exclude RLSoloSpaghetti        developer-joke-actor
+exclude RLSgtShivers           developer-joke-actor
+exclude RLamv2k9               developer-joke-actor
+exclude RLSeryder              developer-joke-actor
+exclude RLKyle873              developer-joke-actor
+exclude RLRyanCordell          developer-joke-actor
+exclude RLMarrub*              developer-joke-actor
 exclude CommanderKeen          not-one-of-the-17-kinds
 exclude BossBrain              not-one-of-the-17-kinds
 # Other games' monsters that reuse Doom's art: the beta Lost Soul and Chex Quest.
