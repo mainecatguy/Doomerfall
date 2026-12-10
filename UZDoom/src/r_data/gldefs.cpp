@@ -1809,6 +1809,18 @@ class GLDefsParser
 
 					shaderdesc.Textures[textureName] = textureSource;
 				}
+				// Doomerfall: persistent buffer shaders (output kept from frame to frame, read by name).
+				else if (sc.Compare("buffer"))
+				{
+					shaderdesc.Buffer = true;
+				}
+				else if (sc.Compare("readbuffer"))
+				{
+					sc.MustGetString();
+					FString samplerName = sc.String;
+					sc.MustGetString();
+					shaderdesc.ReadBuffers[samplerName] = sc.String;
+				}
 				else if (sc.Compare("enabled"))
 				{
 					shaderdesc.Enabled = true;

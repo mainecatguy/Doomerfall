@@ -43,3 +43,25 @@ server noarchive int dd_rifles_test = 0;
 server noarchive bool dd_perklog = false;
 // Test only (+set dd_ruletest 1): lets a tools/ harness hand DoomerfallRules a hand-picked perk rule set.
 server noarchive bool dd_ruletest = false;
+// Weapon heat and heat shimmer (zscript/DoomerfallHeat.zs, work/backlog/weapon-heat-shimmer.md). The model options are
+// the owner's open choices; the review .bat presets set them. Values here are the card's suggested model, not a pick.
+server noarchive bool dd_heat = true;            // heat and its shimmer on
+server noarchive bool dd_heat_cap = true;        // 1: max heat is a hard cap; 0: heat after 15 s, climbs past it
+server noarchive float dd_heat_tau = 5.0;        // heating time constant, seconds (cap mode)
+server noarchive float dd_heat_climb_tau = 15.0; // heating time constant, seconds (climb mode)
+server noarchive float dd_heat_cool = 1.0;       // cooling is this many times slower than heating once firing stops
+// Max heat per weapon class (proposal; owner: pistol about 100, top guns about 300). Melee and fists have none.
+server noarchive float dd_heat_max_pistol = 100;
+server noarchive float dd_heat_max_shotgun = 150;
+server noarchive float dd_heat_max_rifle = 175;
+server noarchive float dd_heat_max_precision = 175;
+server noarchive float dd_heat_max_explosive = 200;
+server noarchive float dd_heat_max_automatic = 250;
+server noarchive float dd_heat_max_energy = 300;
+server noarchive float dd_heat_max_other = 150;
+server noarchive string dd_heat_overrides = "";  // per weapon class: "RLMinigun=300,RLPistol=90"
+server noarchive float dd_heat_shift_scale = 1.0; // multiplies the card's ripple shift (look option)
+server noarchive float dd_heat_gun_share = 0.3;  // shimmer on the gun itself, share of the air's
+// Test only (zscript/DoomerfallHeatTest.zs, review heat demo): weapons to give, and an on-screen heat readout.
+server noarchive string dd_heat_test = "";
+server noarchive bool dd_heat_test_readout = false;

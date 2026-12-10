@@ -1,0 +1,40 @@
+// Weapon heat shimmer (zscript/DoomerfallHeat.zs drives every uniform; work/backlog/weapon-heat-shimmer.md).
+// Uses the Doomerfall engine addition to postprocess shaders: Buffer (the shader's output is kept from frame to frame
+// in its own texture) and ReadBuffer <sampler> "<buffer shader name>".
+
+// 1. Heat in the air, kept from frame to frame: rises, spreads, fades, follows view turns; the gun adds heat along its
+//    path since the last frame.
+HardwareShader PostProcess beforebloom
+{
+	Name "DDHeatBuffer"
+	Shader "shaders/heat_buffer.fp" 330
+	Buffer
+	ReadBuffer HeatPrev "DDHeatBuffer"
+	Uniform vec4 uSource = 0.4 0.3 0.6 0.3       // heat source segment now (x0 y0 x1 y1, texture coordinates, y up)
+	Uniform vec4 uSourcePrev = 0.4 0.3 0.6 0.3   // the same last frame
+	Uniform vec2 uViewShift = 0.0 0.0            // view turn since last frame, texture coordinates
+	Uniform float uRise = 0.22                   // rise speed, texture heights per second
+	Uniform float uFade = 2.0                    // fade per second
+	Uniform float uInject = 0.0                  // 1 while the gun is hot
+	Uniform float uThickness = 0.0125            // source thickness, texture heights
+}
+
+// 2. The world behind the gun bends where there is heat (before the weapon is drawn, so the gun is not bent here).
+HardwareShader PostProcess beforebloom
+{
+	Name "DDHeatWarp"
+	Shader "shaders/heat_warp.fp" 330
+	ReadBuffer HeatBuf "DDHeatBuffer"
+	Uniform float uShiftPx = 1.3                 // ripple shift, px at 720p (scales with resolution)
+	Uniform float uCoverage = 1.0                // share of the hot air that shimmers (patchy below 30% visible)
+}
+
+// 3. The gun itself shimmers, weaker (after the weapon is drawn).
+HardwareShader PostProcess scene
+{
+	Name "DDHeatGun"
+	Shader "shaders/heat_gun.fp" 330
+	Uniform float uShiftPx = 0.39                // ripple shift on the gun, px at 720p
+	Uniform float uCoverage = 1.0
+	Uniform vec4 uBox = 0.4 0.3 0.6 0.0          // weapon sprite rectangle (x0 top x1 bottom, texture coordinates)
+}
