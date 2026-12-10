@@ -9,6 +9,8 @@ which pixel is gun and which is flash.
 | File | What it does |
 |---|---|
 | `decompose.py` | **The model.** `decompose(F, P, gun_colours) -> Decomp` with layers gun, glow (signed change), flash and halo. `rebuild()` draws them. `checks()` returns the self-check numbers. `decompose_gun(name)` handles every firing frame of a gun. |
+| `recolour.py` | `recolour(d, flash, preset)` turns the flash's colour in OKLab, keeping every pixel's lightness. Turns the flash, the halo and the glow's light (not the gun under it). Presets in `PRESETS`. |
+| `colour_sheet.py` | Review sheets, colour x size: `python colour_sheet.py OUTDIR RLCombatShotgun,RLMinigun [--sizes .6,.8,1,1.2,1.5]` |
 | `resize.py` | `resize_flash(d, s)` scales the flash about the gun (s < 1 shrinks, s > 1 grows). `band_balance()` is the self-check for evenness. |
 | `sheet.py` | Review sheets: pre / fire / gun only / each size. Example: `python sheet.py OUTDIR RLShotgun,RLBattleRifle --sizes .65,.8,1.2` |
 | `check_all.py` | Self-checks on every gun (about an hour). Example: `python check_all.py OUTDIR [--only A,B]` |
@@ -45,6 +47,18 @@ Write sheets and check output **outside the repo**, because they contain game ar
   `Settings.halo_guns`. The general gold rule also caught flame rays on other guns (RLBurstCannonChaingun).
 - First pass covers conventional ballistic guns only. Projectile and energy weapons are exempt from ammo flash effects.
 - Planned next: off-gassing, a distortion near the flash, scaled to the base flash size.
+
+## Colour (2026-12-09)
+
+- Owner goal: reloading with a different ammo changes the flash's colour and size, so ammo feels meaningful. Ballistic guns only:
+  no rockets, energy or nano weapons.
+- `recolour.py` turns each flash pixel's OKLab hue so the flash's main hue (chroma-weighted) lands on the target. The spread of
+  hues around it (red -> orange -> yellow in DRLA flames) is kept at half its width. Lightness is unchanged, so the white core
+  stays white. Out-of-gamut colours lose chroma, keeping hue and lightness.
+- Halo: same turn, still never resized. Glow: only the shot's change in a, b is turned, so metal and wood keep their colour.
+- The turn is measured on the frame's own flash, so all sizes of one frame turn by the same amount.
+- Presets: original, amber (70), green (142), cyan (200), blue (262), violet (305), white (hue kept, chroma x .15).
+- Sizes above 100% already worked (120% was an owner request); 150% also looks clean on the sample guns.
 
 ## Self-checks (`check_all.FLAGS`, `resize.band_balance`)
 
