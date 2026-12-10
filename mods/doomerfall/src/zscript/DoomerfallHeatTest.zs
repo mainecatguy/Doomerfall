@@ -35,6 +35,7 @@ class DoomerfallHeatTest : EventHandler
 		let mo = players[consoleplayer].mo;
 		if (!mo)
 			return;
+		MeasureRate(players[consoleplayer].ReadyWeapon); // before the refill below
 		for (let item = mo.Inv; item; item = item.Inv)
 		{
 			let w = Weapon(item);
@@ -45,10 +46,9 @@ class DoomerfallHeatTest : EventHandler
 			if (reserve)
 				reserve.Amount = max(reserve.Amount, reserve.MaxAmount);
 		}
-		MeasureRate(players[consoleplayer].ReadyWeapon);
 		if (CVar.GetCVar("dd_heat_test_readout").GetBool() && level.maptime % TICRATE == 0)
 		{
-			let h = DoomerfallHeat(EventHandler.Find("DoomerfallHeat"));
+			let h = DoomerfallHeat(StaticEventHandler.Find("DoomerfallHeat"));
 			let w = players[consoleplayer].ReadyWeapon;
 			if (h && w)
 				DDLog.Debug(String.Format("heat test: t %d %s heat %.1f max %.0f", level.maptime / TICRATE, w.GetClassName(), h.HeldHeat(), h.HeldMax()));
@@ -89,7 +89,7 @@ class DoomerfallHeatTest : EventHandler
 	{
 		if (!CVar.GetCVar("dd_heat_test_readout").GetBool())
 			return;
-		let h = DoomerfallHeat(EventHandler.Find("DoomerfallHeat"));
+		let h = DoomerfallHeat(StaticEventHandler.Find("DoomerfallHeat"));
 		let w = players[consoleplayer].ReadyWeapon;
 		if (!h || !w)
 			return;

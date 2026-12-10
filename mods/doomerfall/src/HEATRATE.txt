@@ -1,0 +1,8 @@
+// Measured by tools/heat/run.py --calibrate: weapon class, sustained ammo per second while the
+// trigger is held (magazine reloads included), longest pause between shots in seconds.
+Pistol 2.568 0.40
+Shotgun 1.014 1.06
+Chaingun 8.817 0.11
+RocketLauncher 1.817 0.57
+PlasmaRifle 11.734 0.09
+BFG9000 37.692 1.14

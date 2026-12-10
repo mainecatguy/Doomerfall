@@ -1,6 +1,6 @@
 // Weapon heat and heat shimmer (work/backlog/weapon-heat-shimmer.md). Heat is visual only: it drives the shimmer
 // shaders in GLDEFS.txt (shaders/heat_*.fp) and has no gameplay effect. It is live Doom-side state, kept per weapon
-// class, and is not saved.
+// class, kept across map changes (a static handler) and not saved.
 //
 // Heat model (owner, 2026-12-09):
 //   - Heat is a plain number. Nothing shows up to 50; above it the visible level is heat - 50, in percent.
@@ -14,7 +14,7 @@
 //                      (time constant dd_heat_climb_tau; it levels out at max / (1 - exp(-15 / tau))).
 //       dd_heat_cool:  how many times slower cooling is than heating, once the gun stops firing.
 //   - A holstered gun keeps cooling: its heat and the time are kept, and the time passed is applied on the way back.
-class DoomerfallHeat : EventHandler
+class DoomerfallHeat : StaticEventHandler
 {
 	const VISIBLE_FROM = 50.0;
 	const CALIBRATE_SECONDS = 15.0;
@@ -181,7 +181,10 @@ class DoomerfallHeat : EventHandler
 	{
 		int now = level.totaltime;
 		if (now <= mStamp[i])
+		{
+			mStamp[i] = now; // a loaded save can move the clock back
 			return;
+		}
 		double tau = HeatTau();
 		double slow = tau * max(1.0, CVar.GetCVar("dd_heat_cool").GetFloat());
 		int fireEnd = mLastShot[i] + int(mWindow[i] * TICRATE);
