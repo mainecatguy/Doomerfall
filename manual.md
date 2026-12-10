@@ -223,18 +223,18 @@ pistol. The pistol's usual starting bullets (60 with the Doom Roguelike Arsenal,
 | Shotguns | Shotgun | 20 shells (16) |
 | Explosives | Rocket launcher | 12 rockets (10) |
 | Melee | Chainsaw | none |
+| Energy Weapons | Plasma Rifle | 30 energy cells (25) |
 
 - With the Doom Roguelike Arsenal you get its version of the gun; without it, stock Doom's. The Bolt-Action Rifle is the
   same either way.
-- Only these six skills count. Hand-to-Hand, Energy Weapons and Daggerfall's old weapon skills don't. Energy weapons
-  as starting guns come later.
+- Only these seven skills count. Hand-to-Hand and Daggerfall's old weapon skills don't.
 - Your skill values decide, whether or not the skill is one of your class skills. A class with none of the six as a
   class skill gets the gun of whichever of them rolled highest.
 - **A tie gives you every tied gun.** Ammo of one kind is not doubled: Pistols and Rifles tied at 30 give a pistol, a
   Bolt-Action Rifle and 60 bullets. The first gun in the table's order is in your hands; the others are on their number
   keys.
 - Each starting gun goes on its usual number key (pistol 2, shotgun 3, chaingun and Bolt-Action Rifle 4, rocket launcher
-  5, chainsaw on 1 after your fists).
+  5, chainsaw on 1 after your fists, plasma rifle 6).
 
 ## Skill XP and the Skills menu
 
