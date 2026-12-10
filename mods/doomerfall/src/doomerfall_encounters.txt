@@ -628,8 +628,8 @@ list questleader_145 RLEliteCommandoMinigun,ChaingunGuy              # Knight: h
 list questleader_146 RLEliteCommandoMinigun,ChaingunGuy              # City Watch knight
 # In a town building's interior a quest leader must be narrower than this (owner, 2026-12-06: smaller than an
 # Arachnotron). A wider one gives way to a stand-in: an analogous monster first (the same kind, or a kind listed here
-# for its kind), by the closest point cost. If the leader does not fit at its marker anywhere, up to quest_leader_tries
-# stand-ins are tried there in turn; it is never moved.
+# for its kind), by the closest point cost. If the leader does not fit at its marker anywhere, stand-ins are tried there
+# in turn, up to quest_leader_tries different body sizes (same-sized variants count once); it is never moved.
 set quest_house_radius 64
 set quest_leader_tries 8
 list questkin_SpiderMastermind Arachnotron

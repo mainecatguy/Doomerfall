@@ -815,13 +815,29 @@ extend class DoomerfallEncounterPlanner
 		me.QuestStandIns(table, alt);
 		let k = p.mooks[0];
 		if (me.TooBigForHouse(table) && alt.Size()) alt.Delete(0);   // in a house the planned leader is already the first stand-in
-		if (attempt < 0 || attempt >= min(alt.Size(), int(me.data.Value("quest_leader_tries", 8)))) return 0;
+		if (attempt < 0 || attempt >= alt.Size() || QuestBodies(alt, attempt) > int(me.data.Value("quest_leader_tries", 8))) return 0;
 		int cost = Cost(alt[attempt]);
 		p.spent += cost - k.cost;
 		plan.spentPoints += cost - k.cost;
+		DDLog.Debug(String.Format("DDENC quest stand-in %d for %s: %s (radius %.0f height %.0f)", attempt, table.cls.GetClassName(), alt[attempt].cls.GetClassName(), alt[attempt].radius, alt[attempt].height));
 		k.m = alt[attempt];
 		k.cost = cost;
 		return 1;
+	}
+
+	// The number of different body sizes (radius and height) among stand-ins 0..last. A try is one body size: DRLA has
+	// several same-sized variants of a monster (Arachnotrons), and one that does not fit at the marker means none of its
+	// variants do, so they must not use up quest_leader_tries before a smaller monster gets its turn.
+	static int QuestBodies(Array<DoomerfallMonster> alt, int last)
+	{
+		int n = 0;
+		for (int i = 0; i <= last; i++)
+		{
+			bool seen = false;
+			for (int j = 0; j < i && !seen; j++) seen = alt[j].radius == alt[i].radius && alt[j].height == alt[i].height;
+			if (!seen) n++;
+		}
+		return n;
 	}
 
 	// Pitman-Yor: reuse squad k with weight (uses_k - d), or invent one with weight (theta + d * K). The squad novelty
