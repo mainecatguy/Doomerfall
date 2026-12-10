@@ -75,7 +75,7 @@ class DoomerfallEncounterBudgetTest : StaticEventHandler
 			p.y = (i / 10) * 512.0 + ((h >>> 8) & 63);
 			p.z = 0;
 			p.dfEnemyType = i % 40;
-			p.quest = i == 3;
+			p.quest = i % 7 == 3;   // a few quest packs of different Daggerfall types (questsfull 05)
 			p.walk = walk ? i * 400.0 + ((h >>> 16) & 255) : -1;
 			p.treasure = -1;
 			for (int t = 0; t < piles; t++)
@@ -165,6 +165,16 @@ class DoomerfallEncounterBudgetTest : StaticEventHandler
 		String why = p.titanWhy;
 		why.Replace(" ", "_");
 		for (int i = 0; i < p.placements.Size(); i++) { maxPack = max(maxPack, p.placements[i].mooks.Size()); lone += p.placements[i].mooks.Size() == 1; }
+		// Quest leaders (questsfull 05): bought first and may overspend, so leftover may go below 0 by at most their cost.
+		int questLead = 0;
+		for (int i = 0; i < p.placements.Size(); i++)
+		{
+			let q = p.placements[i];
+			if (!p.request.placements[i].quest) continue;
+			if (q.role == "quest" && q.mooks.Size()) questLead += q.mooks[0].cost;
+			Console.Printf("ENCBUD quest idx=%d p=%d dftype=%d role=%s leader=%s", index, i, p.request.placements[i].dfEnemyType, q.role, q.mooks.Size() ? "" .. q.mooks[0].m.cls.GetClassName() : "none");
+		}
+		Console.Printf("ENCBUD questlead idx=%d cost=%d", index, questLead);
 		Console.Printf("ENCBUD plan idx=%d type=%s level=%d n=%d walk=%d detail=%d civilwar=%d size=%d swing=%d novelty=%d exceptions=%d tierlean=%d avg=%d pool=%d reserve=%d boss=%d titan=%d split=%d spent=%d leftover=%d cheapest=%d normalpack=%d lonerate=%d giantrate=%d jitter=%d bossstyle=%s bosses=%s titanat=%d titanclass=%s titanwhy=%s emptywing=%d squads=%d mooks=%d maxpack=%d lone=%d digest=%d digest2=%d",
 			index, p.theme, level, count, walk, detail, p.civilWar, p.sizePermille, p.genes[7], p.genes[8], p.genes[9], p.tierLean,
 			p.avgPoints, p.poolPoints, p.reservePoints, p.bossPoints, p.titanPoints, p.splitPoints, p.spentPoints, p.leftoverPoints,

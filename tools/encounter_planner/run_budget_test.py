@@ -78,6 +78,11 @@ def parse(out):
         elif l.startswith('ENCBUD squad '):
             d = kv(l[13:])
             squads[int(d['idx'])].append(d)
+        elif l.startswith('ENCBUD quest '):
+            other.setdefault('quest', []).append(kv(l[13:]))
+        elif l.startswith('ENCBUD questlead '):
+            d = kv(l[17:])
+            other.setdefault('questlead', {})[int(d['idx'])] = int(d['cost'])
         elif l.startswith('ENCBUD warn '):
             warns.append(l)
         elif l.startswith('ENCBUD promote ') or l.startswith('ENCBUD movefull '):
@@ -97,7 +102,17 @@ def check(name, lines, out, checks, stock):
     checks.append((f'{name}: {len(plans)} plans printed', len(plans) >= 500))
     cost = {n: max(1, int(float(m['points']) * 100 + 0.5)) for n, m in pool.items() if 'points' in m}
 
-    bad_total = [i for i, p in plans.items() if not (0 <= I(p, 'leftover') < max(1, I(p, 'cheapest')) * 2) or I(p, 'pool') != I(p, 'avg') * I(p, 'n')]
+    # A quest leader is bought first and may overspend (owner, 2026-12-06): leftover may go below 0 by its cost.
+    qlead = other.get('questlead', {})
+    bad_total = [i for i, p in plans.items() if not (-qlead.get(i, 0) <= I(p, 'leftover') < max(1, I(p, 'cheapest')) * 2) or I(p, 'pool') != I(p, 'avg') * I(p, 'n')]
+    quests = other.get('quest', [])
+    leaders = defaultdict(set)
+    for q in quests:
+        leaders[q['dftype']].add(q['leader'])
+    badrole = sorted({q['idx'] for q in quests if q['role'] != 'quest'})
+    checks.append((f'{name}: {len(quests)} quest packs, every one a quest pack (never boss, titan, lone or surprise; bad: {badrole[:5]}), '
+                   f'and each Daggerfall type always has one leader: {dict((k, sorted(v)) for k, v in sorted(leaders.items()))}',
+                   len(quests) > 0 and not badrole and all(len(v) == 1 and 'none' not in v for v in leaders.values())))
     checks.append((f'{name}: every pool = average x placements, and spent matches it to within the cheapest monster '
                    f'(bad: {bad_total[:5]})', not bad_total))
     split_ok = [i for i, p in plans.items() if I(p, 'reserve') + I(p, 'boss') + I(p, 'titan') + I(p, 'split') != I(p, 'pool') and I(p, 'split') > 0]

@@ -161,7 +161,7 @@ def launch(name, extra_uz, extra_df, timeout, done, save=None, town=False):
     return console, uz_log, df_log
 
 
-def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=None, remove=None, outdoor=False, wild=False, prompt=False, settask=None, teleport=False, use=None, away=False, fail=False, setup=None, gone=False, finish=0, hold=None, calm=False):
+def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=None, remove=None, outdoor=False, wild=False, prompt=False, settask=None, teleport=False, use=None, away=False, fail=False, setup=None, gone=False, finish=0, hold=None, calm=False, house=None, leaderfirst=False, notarget=False):
     runs = REVIEW / "run"
     runs.mkdir(parents=True, exist_ok=True)
     harness = runs / f"{name}_harness.pk3"
@@ -179,8 +179,8 @@ def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=Non
         elif quest:
             ddtown = ddt_lumps(REVIEW / "data" / "cache" / f"T{SPACE}.ddt")["DDTOWN"].decode()
             exit_row = next(l.split()[1:6] for l in ddtown.splitlines() if l.startswith("exit "))
-            text = (HERE / "route.zs").read_text().replace("@EXIT@", ", ".join(exit_row)).replace("@KILLS@", str(kills)).replace("@STAY@", "40" if use else "8").replace("@MODE@", "dungeon" if town else "stay" if stay else "load" if load else "fresh").replace("@GONE@", "true" if gone else "false")
-            door = next(l.split() for l in ddt_lumps(REVIEW / "data" / "cache" / "T07154.ddt")["DDDOORS"].decode().splitlines() if l.startswith("1 187853213"))
+            text = (HERE / "route.zs").read_text().replace("@EXIT@", ", ".join(exit_row)).replace("@KILLS@", str(kills)).replace("@STAY@", "40" if use else "8").replace("@MODE@", "dungeon" if town else "stay" if stay else "load" if load else "fresh").replace("@GONE@", "true" if gone else "false").replace("@HOUSE@", "true" if house else "false").replace("@LEADERFIRST@", "true" if leaderfirst else "false").replace("@NOTARGET@", "true" if notarget else "false")
+            door = next(l.split() for l in ddt_lumps(REVIEW / "data" / "cache" / "T07154.ddt")["DDDOORS"].decode().splitlines() if l.startswith(f"0 {house} 0 " if house else "1 187853213"))
             text = text.replace("@DOOR@", ", ".join(door[3:8]))
             z.writestr("zscript.txt", text)
             z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "QFRoute" }\n')
@@ -198,7 +198,7 @@ def run(name, quest=None, kills=4, load=None, stay=False, town=False, turnin=Non
         (runs / "qa").mkdir(exist_ok=True)
         (runs / "qa" / "inbox.txt").write_text("")
     uz_extra = os.environ.get("QF_EXTRA_UZ", "").split()  # extra Doom test flags from a wrapper (tools/bridge_noloss)
-    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"] + uz_extra + (["-ddqa", str(runs / "qa")] if calm else []) + (["-dfsetuptest", setup] if setup else []) + ((["-dfquestmovefail"] + ([fail] if fail != "door" else [])) if fail else []), df, 260 if teleport else (420 if away else 300) if outdoor else 220 if quest else 110, "QFDONE", save, town)
+    console, uz_log, df_log = launch(name, ["-file", str(harness), "-ddmontest"] + uz_extra + (["-ddqa", str(runs / "qa")] if calm else []) + (["-dfsetuptest", setup] if setup else []) + ((["-dfquestmovefail"] + ([fail] if fail != "door" else [])) if fail else []), df, 260 if teleport else (420 if away else 300) if outdoor else 220 if quest else 110, "QFDONE", save, town or bool(house and not load))
     for line in read(console).splitlines():
         if line.startswith(("QF", "DDMON", "DDENC", "DDTRAVEL", "DDTRANSITION")) or any(k in line for k in FATAL):
             print(line[:400])
@@ -290,6 +290,9 @@ ap.add_argument("--fail", nargs="?", const="door", choices=("door", "travel", "b
 ap.add_argument("--gone", action="store_true", help="with --quest: route.zs destroys every corpse after the kills (a gone monster must stay gone)")
 ap.add_argument("--finish", type=int, default=0, help="with --teleport --fail: from 30 s in, ask for this many quest leader kills, 5 s apart (is the quest still finishable?)")
 ap.add_argument("--hold", help="with --teleport: Daggerfall gets -dfquestholdseconds S: its quest move hold runs out after S seconds (the timeout path)")
+ap.add_argument("--house", help="with --quest: a fresh session in Privateer's Hold's town (no save) that walks into this town building (its door id, e.g. 8325798, a House2) and starts the quest there; with --load, a save inside that building")
+ap.add_argument("--leaderfirst", action="store_true", help="with --quest: the first kill is a quest leader, not a follower (its followers live on)")
+ap.add_argument("--notarget", action="store_true", help="with --house: monsters cannot target the tester, so the pack stays idle")
 ap.add_argument("--setup", help="Doom gets -dfsetuptest MS: every map's setup waits this long (a slow arrival setup)")
 args = ap.parse_args()
 if args.command == "runtime":
@@ -297,7 +300,7 @@ if args.command == "runtime":
 elif args.command == "assemble":
     assemble(args.runtime)
 elif args.command == "run":
-    run(args.name, args.quest, args.kills, args.load, args.stay, args.town, args.turnin, args.remove, args.outdoor, args.wild, args.prompt, args.set, args.teleport, args.use, args.away, args.fail, args.setup, args.gone, args.finish, args.hold, args.calm)
+    run(args.name, args.quest, args.kills, args.load, args.stay, args.town, args.turnin, args.remove, args.outdoor, args.wild, args.prompt, args.set, args.teleport, args.use, args.away, args.fail, args.setup, args.gone, args.finish, args.hold, args.calm, args.house, args.leaderfirst, args.notarget)
 elif args.command == "full":
     full(args.name, args.guild)
 else:

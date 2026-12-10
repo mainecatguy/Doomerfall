@@ -228,6 +228,7 @@ std::vector<OutdoorWant> outdoorWanted;
 Facts outdoorFacts;	// the latest outdoor facts (encounter area and texts with generation 0)
 int watchTime;
 bool spaceValid, wantList, incomingReady, leadersPending, alertSeen;
+bool interiorSpace;	// the space is a town building's interior (DD_MonstersEnterInterior), not a dungeon
 bool incomingFull;	// incoming holds a whole list (DFB_KIND_MONSTERS_END), not only changes (DFB_KIND_MONSTERS_CHANGES)
 int dungeonMapId = -1;
 
@@ -364,6 +365,7 @@ bool PlaceMooks(FLevelLocals *Level, const std::vector<Placement> &list, std::ve
 	header.AppendFormat("area\t%d\t%d\t%d\t%.3f\t%.3f\t%s\t%d\t%d\n", a.dungeon_index, a.location_id, a.region_index, a.world_x, a.world_y,
 		use.type.GetChars(), a.area_level, a.seed_offset);
 	header.AppendFormat("location\t%s\nregion\t%s\n", use.location.GetChars(), use.region.GetChars());
+	if (interiorSpace && !outdoor) header += "interior\t1\n";	// questsfull 05: a smaller quest leader in a house
 	std::vector<DDEncPlacementIn> in;
 	for (const Placement &p : list) in.push_back({ p.placement, p.pos, p.enemyType, p.quest });
 	if (!DD_PlaceEncounters(Level, header, in, mooks, occupied, !occupied && !outdoor, outdoor)) return false;	// the entry zone shapes the dungeon army's request only
@@ -878,6 +880,7 @@ void DD_MonstersEnterDungeon(FLevelLocals *Level, int mapId, bool firstVisit, bo
 	armySpots.clear();
 	armySpotsValid = false;
 	dungeonMapId = mapId;
+	interiorSpace = false;
 	CollectMarkers(Level);
 	leadersPending = bridged;
 	DD_DebugPrintf("DDMON dungeon %d has %d encounter markers%s\n", mapId, int(markers.size()), firstVisit ? ", first visit" : "");
@@ -900,6 +903,7 @@ void DD_MonstersEnterInterior(FLevelLocals *Level, int spaceId)
 	claims.clear();
 	markers.clear();
 	dungeonMapId = spaceId;
+	interiorSpace = true;
 	leadersPending = true;
 	DD_DebugPrintf("DDMON interior %d: quest foes only\n", spaceId);
 }

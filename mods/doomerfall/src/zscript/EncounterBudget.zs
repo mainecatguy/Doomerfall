@@ -95,7 +95,7 @@ extend class DoomerfallEncounterPlanner
 		{
 			let p = new("DoomerfallPlannedPlacement");
 			p.index = i;
-			p.role = "normal";
+			p.role = req.placements[i].quest ? "quest" : "normal";   // a quest pack is never a boss, titan, lone or surprise room
 			p.surprise = "";
 			p.side = result.civilWar && result.b ? sideRng.Next(2) : 0;
 			p.squad = -1;
@@ -161,7 +161,7 @@ extend class DoomerfallEncounterPlanner
 			let at = req.placements[i];
 			bool near = false;
 			for (int n = 0; n < fx.Size() && !near; n++) near = ((at.x, at.y, at.z) - (fx[n], fy[n], fz[n])).Length() <= fr[n];
-			if (!near) continue;
+			if (!near || at.quest) continue;   // a quest's leader is the quest's (QuestLeader)
 			let p = result.placements[i];
 			if (i == result.titanPlacement) { result.titanPlacement = -1; result.titan = null; result.titanWhy = "start room"; }
 			int b = result.bosses.Find(i);
@@ -238,6 +238,7 @@ extend class DoomerfallEncounterPlanner
 	// In the entry zone and capped by it. Quest placements are left alone (owner, 2026-12-02): never cut, never kept from
 	// being a boss or titan for being by the way in, so a quest foe plans the same wherever it stands.
 	private bool Capped(int i) { return req.placements[i].entry && !req.placements[i].quest; }
+	private bool NoBoss(int i) { return Capped(i) || req.placements[i].quest; }
 
 	private int SpentNow()
 	{
@@ -342,11 +343,14 @@ extend class DoomerfallEncounterPlanner
 		if (style == 0) { result.bossStyle = "strong"; count = 1; }
 		else if (style == 1) { result.bossStyle = "minis"; count = clamp(max(count, n >= 4 ? 2 : 1), lo, hi); }
 		else result.bossStyle = "both";
-		count = min(count, n);
+		int eligible = 0;
+		for (int i = 0; i < n; i++) eligible += !req.placements[i].quest;
+		if (!eligible) { result.bossStyle = "-"; return; }   // quest packs only (owner, 2026-12-06: never a boss or surprise)
+		count = min(count, eligible);
 
 		// Where: the deepest boss at the far placement nearest treasure, others far-flung, near treasure, spaced apart.
 		double maxWalk = -1;
-		for (int i = 0; i < n; i++) maxWalk = max(maxWalk, req.placements[i].walk);
+		for (int i = 0; i < n; i++) if (!req.placements[i].quest) maxWalk = max(maxWalk, req.placements[i].walk);
 		Array<int> chosen;
 		if (maxWalk > 0)
 		{
@@ -355,18 +359,18 @@ extend class DoomerfallEncounterPlanner
 			for (int i = 0; i < n; i++)
 			{
 				let at = req.placements[i];
-				if (at.walk < maxWalk * 0.75 || at.treasure < 0) continue;
+				if (at.quest || at.walk < maxWalk * 0.75 || at.treasure < 0) continue;
 				if (deepest < 0 || at.treasure < bestT) { deepest = i; bestT = at.treasure; }
 			}
 			if (deepest < 0)
-				for (int i = 0; i < n; i++) if (req.placements[i].walk == maxWalk) { deepest = i; break; }
+				for (int i = 0; i < n; i++) if (!req.placements[i].quest && req.placements[i].walk == maxWalk) { deepest = i; break; }
 			chosen.Push(deepest);
 			while (chosen.Size() < count)
 			{
 				int best = -1, bestScore = -1;
 				for (int i = 0; i < n; i++)
 				{
-					if (chosen.Find(i) != chosen.Size() || Capped(i)) continue;   // no boss by the way in
+					if (chosen.Find(i) != chosen.Size() || NoBoss(i)) continue;   // no boss by the way in
 					let at = req.placements[i];
 					int score = int(max(0., at.walk) / maxWalk * 1000);
 					if (at.treasure >= 0) score += int(500 * (1 - min(at.treasure, 1024.) / 1024));
@@ -381,7 +385,7 @@ extend class DoomerfallEncounterPlanner
 		{
 			// No walking distance: random, spread-out placements.
 			int first = r.Next(n);
-			for (int k = 0; k < n && Capped(first); k++) first = (first + 1) % n;
+			for (int k = 0; k < n && NoBoss(first); k++) first = (first + 1) % n;
 			chosen.Push(first);
 			while (chosen.Size() < count)
 			{
@@ -389,7 +393,7 @@ extend class DoomerfallEncounterPlanner
 				double bestD = -1;
 				for (int i = 0; i < n; i++)
 				{
-					if (chosen.Find(i) != chosen.Size() || Capped(i)) continue;
+					if (chosen.Find(i) != chosen.Size() || NoBoss(i)) continue;
 					double d = NearestChosen(chosen, i);
 					if (d > bestD) { bestD = d; best = i; }
 				}
@@ -572,6 +576,7 @@ extend class DoomerfallEncounterPlanner
 				else w = max(50, 1000 - result.jitter + r.Next(2 * result.jitter + 1));
 				if (p.role != "lone" && sr.Next(1000) < surpriseRate) Surprise(p, sr, w);
 			}
+			else if (p.role == "quest") w = max(50, 1000 - result.jitter + r.Next(2 * result.jitter + 1));   // an ordinary pack's share
 			weight.Push(w);
 			sum += w;
 		}
@@ -694,6 +699,13 @@ extend class DoomerfallEncounterPlanner
 					if (leader) AddMook(p, leader);
 					budget -= p.spent;
 				}
+				else if (p.role == "quest")
+				{
+					// The quest's leader is bought first and may overspend: it then stands alone, and nothing is taken
+					// from other packs (owner, 2026-12-06). The rest of the pack comes from the squads as usual.
+					AddMook(p, QuestLeader(i));
+					budget = max(0, budget - p.spent);
+				}
 				carry = FillPlacement(p, budget, MOOK_MAX_MEMBERS, sq, fr);
 			}
 		}
@@ -731,6 +743,101 @@ extend class DoomerfallEncounterPlanner
 			if (Fits(m, req.placements[p.index]) && Cost(m) <= budget && (!best || Cost(m) > Cost(best))) best = m;
 		}
 		return best;
+	}
+
+	// ---- Quest leaders (questsfull 05) ----
+	// A quest foe's pack is led by the fixed Doom monster of the data file's table for its Daggerfall enemy type
+	// (list questleader_<MobileTypes value>: classes in order of preference, the first one in the pool wins), whatever
+	// the theme or the army. In a town building's interior the leader must be narrower than quest_house_radius (owner,
+	// 2026-12-06: smaller than an Arachnotron); a wider one gives way to its first stand-in. Null when the type has no
+	// row or none of its classes is loaded: the pack then gets an ordinary leader.
+	DoomerfallMonster TableLeader(int dfType)
+	{
+		Array<String> names;
+		data.GetList(String.Format("questleader_%d", dfType), names);
+		for (int n = 0; n < names.Size(); n++)
+			for (int i = 0; i < pool.monsters.Size(); i++)
+			{
+				String cn = pool.monsters[i].cls.GetClassName();
+				if (cn ~== names[n]) return pool.monsters[i];
+			}
+		return null;
+	}
+
+	bool TooBigForHouse(DoomerfallMonster m) { return req.interior && m.radius >= data.Value("quest_house_radius", 64); }
+
+	DoomerfallMonster QuestLeader(int i)
+	{
+		let m = TableLeader(req.placements[i].dfEnemyType);
+		if (m && TooBigForHouse(m))
+		{
+			Array<DoomerfallMonster> alt;
+			QuestStandIns(m, alt);
+			m = alt.Size() ? alt[0] : null;
+		}
+		return m;
+	}
+
+	// The monsters that may stand in for a table leader, best first: in a house only narrower ones; analogous ones first
+	// (the same kind, or a kind on its list questkin_<kind>), each group by the closest point cost (then the cheaper,
+	// then in pool order, so the order is fixed). Titans never stand in.
+	void QuestStandIns(DoomerfallMonster m, out Array<DoomerfallMonster> list)
+	{
+		list.Clear();
+		Array<String> kin;
+		data.GetList("questkin_" .. data.kindName[m.kind], kin);
+		Array<int> rank;
+		for (int i = 0; i < pool.monsters.Size(); i++)
+		{
+			let c = pool.monsters[i];
+			if (c == m || IsTitan(c) || TooBigForHouse(c)) continue;
+			bool analog = c.kind == m.kind;
+			for (int k = 0; k < kin.Size() && !analog; k++) analog = data.kindName[c.kind] ~== kin[k];
+			int key = (analog ? 0 : 1) * 1000000 + min(999999, abs(Cost(c) - Cost(m)));
+			int at = 0;
+			while (at < list.Size() && (rank[at] < key || (rank[at] == key && Cost(list[at]) <= Cost(c)))) at++;
+			list.Insert(at, c);
+			rank.Insert(at, key);
+		}
+	}
+
+	// The placer found the quest leader does not fit at its marker: the leader becomes stand-in number `attempt` (from
+	// 0), so the next call tries the next one. The leader is never moved (owner, 2026-12-06). Returns 0 when the table
+	// has no leader for this foe or the stand-ins (at most quest_leader_tries) are used up.
+	static int QuestLeaderNext(DoomerfallEncounterPlan plan, int placement, int attempt)
+	{
+		let me = Resume(plan);
+		if (!me || placement < 0 || placement >= plan.placements.Size()) return 0;
+		let p = plan.placements[placement];
+		let table = me.TableLeader(plan.request.placements[placement].dfEnemyType);
+		if (!table || !p.mooks.Size() || p.role != "quest") return 0;
+		Array<DoomerfallMonster> alt;
+		me.QuestStandIns(table, alt);
+		let k = p.mooks[0];
+		if (me.TooBigForHouse(table) && alt.Size()) alt.Delete(0);   // in a house the planned leader is already the first stand-in
+		if (attempt < 0 || attempt >= alt.Size() || QuestBodies(alt, attempt) > int(me.data.Value("quest_leader_tries", 8))) return 0;
+		int cost = Cost(alt[attempt]);
+		p.spent += cost - k.cost;
+		plan.spentPoints += cost - k.cost;
+		DDLog.Debug(String.Format("DDENC quest stand-in %d for %s: %s (radius %.0f height %.0f)", attempt, table.cls.GetClassName(), alt[attempt].cls.GetClassName(), alt[attempt].radius, alt[attempt].height));
+		k.m = alt[attempt];
+		k.cost = cost;
+		return 1;
+	}
+
+	// The number of different body sizes (radius and height) among stand-ins 0..last. A try is one body size: DRLA has
+	// several same-sized variants of a monster (Arachnotrons), and one that does not fit at the marker means none of its
+	// variants do, so they must not use up quest_leader_tries before a smaller monster gets its turn.
+	static int QuestBodies(Array<DoomerfallMonster> alt, int last)
+	{
+		int n = 0;
+		for (int i = 0; i <= last; i++)
+		{
+			bool seen = false;
+			for (int j = 0; j < i && !seen; j++) seen = alt[j].radius == alt[i].radius && alt[j].height == alt[i].height;
+			if (!seen) n++;
+		}
+		return n;
 	}
 
 	// Pitman-Yor: reuse squad k with weight (uses_k - d), or invent one with weight (theta + d * K). The squad novelty

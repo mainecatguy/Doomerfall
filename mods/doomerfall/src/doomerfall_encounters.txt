@@ -559,3 +559,80 @@ theme Humanoid            kinds=ZombieMan,ShotgunGuy,ChaingunGuy placement=choke
 # DRLA's three battle rifle Former Humans differ only in look and drop a battle rifle; the stock zombieman (pistol)
 # stands in without DRLA.
 theme PlainHumanoid       classes=Zombieman,ShotgunGuy,ChaingunGuy,RLFormerHumanPistol,RLFormerSergeantShotgun,RLFormerCommandoChaingun placement=chokepoints awareness=sentries only=1 seedas=Humanoid start=RLFormerHumanBattleRifle,RLFormerHumanBattleRifle2,RLFormerHumanBattleRifle3,Zombieman startat=510,1672,960;851,1049,381,100;1206,572,768,100 startradius=400
+
+# Quest leaders (questsfull 05, owner 2026-11-28 and 2026-12-02): a quest foe's pack is always led by the one Doom
+# monster this table names for its Daggerfall enemy type (MobileTypes value), chosen as a close match in what it is and
+# how it fights; the rest of the pack comes from the squads as usual. Classes are in order of preference: the DRLA
+# monster first, then the stock monster of the same kind for a game without DRLA. The leader is bought first and may
+# overspend the pack's points (owner, 2026-12-06). Table with reasons: work/notes/20261209-174109.md.
+list questleader_0   RLDemon,Demon                                   # Rat: a small biting beast
+list questleader_1   RLImp,DoomImp                                   # Imp
+list questleader_2   RLStealthDoomImp,DoomImp                        # Spriggan: a forest spirit that hides
+list questleader_3   RLLostSoul,LostSoul                             # Giant Bat: small, flying, bites
+list questleader_4   RLNightmareDemon,Demon                          # Grizzly Bear: a heavy biting beast
+list questleader_5   RLStealthDemon,Spectre                          # Sabretooth Tiger: a stalking beast
+list questleader_6   RLArachnotron,Arachnotron                       # Spider
+list questleader_7   RLFormerSergeantShotgun,ShotgunGuy              # Orc: an armed brute soldier
+list questleader_8   RLHellKnight,HellKnight                         # Centaur: a half-beast with hooves
+list questleader_9   RLNightmareDemon,Demon                          # Werewolf: a fast clawing beast
+list questleader_10  RLNightmareImp,DoomImp                          # Nymph: a spell-casting spirit
+list questleader_11  RLNightmareLostSoul,LostSoul                    # Slaughterfish: a darting biter
+list questleader_12  RLEliteSergeantAssaultShotgun,ShotgunGuy        # Orc Sergeant
+list questleader_13  RLCacodemon,Cacodemon                           # Harpy: a flying monster
+list questleader_14  RLCyberneticDemon,Demon                         # Wereboar: a tougher charging beast
+list questleader_15  RLRevenant,Revenant                             # Skeletal Warrior: a skeleton
+list questleader_16  RLBaronOfHell,BaronOfHell                       # Giant: a huge humanoid
+list questleader_17  RLFormerHumanPistol,ZombieMan                   # Zombie: a Zombieman
+list questleader_18  RLSpectre,Spectre                               # Ghost: half seen
+list questleader_19  RLNightmareRevenant,Revenant                    # Mummy: a stronger undead body
+list questleader_20  RLSpiderMastermind,SpiderMastermind             # Giant Scorpion: a giant arachnid
+list questleader_21  RLNightmareImp,DoomImp                          # Orc Shaman: a fire-throwing caster
+list questleader_22  RLNightmareCacodemon,Cacodemon                  # Gargoyle: a winged stone monster
+list questleader_23  RLNightmareSpectre,Spectre                      # Wraith: a stronger unseen undead
+list questleader_24  RLHellKnight,HellKnight                         # Orc Warlord: the big orc
+list questleader_25  RLNightmareBaronOfHell,BaronOfHell              # Frost Daedra: a greater daedra
+list questleader_26  RLNightmareHellKnight,HellKnight                # Fire Daedra: a daedra that throws fire
+list questleader_27  RLBaronOfHell,BaronOfHell                       # Daedroth: a brute daedra
+list questleader_28  RLArchvile,Archvile                             # Vampire: an undead lord who raises the dead
+list questleader_29  RLStealthArchvile,Archvile                      # Daedra Seducer: a deceiving caster
+list questleader_30  RLNightmareArchvile,Archvile                    # Ancient Vampire
+list questleader_31  RLCyberdemon,Cyberdemon                         # Daedra Lord: a demon lord
+list questleader_32  RLNightmareArchvile,Archvile                    # Lich: an undead caster
+list questleader_33  RLCyberneticArchvile,Archvile                   # Ancient Lich
+list questleader_34  RLNightmareCacodemon,Cacodemon                  # Dragonling: a small flying fire-breather
+list questleader_35  RLNightmareMancubus,Fatso                       # Fire Atronach: throws fire
+list questleader_36  RLCyberneticHellKnight,HellKnight               # Iron Atronach: a metal brute
+list questleader_37  RLMancubus,Fatso                                # Flesh Atronach: a hulk of flesh
+list questleader_38  RLNightmareHellKnight,HellKnight                # Ice Atronach
+list questleader_40  RLNightmareCacodemon,Cacodemon                  # Dragonling (the other one)
+list questleader_41  RLArachnotron,Arachnotron                       # Dreugh: a many-legged sea creature
+list questleader_42  RLNightmareImp,DoomImp                          # Lamia: a spell-casting water monster
+list questleader_128 RLFormerCaptainPlasmaRifle,ChaingunGuy          # Mage: bolts of energy
+list questleader_129 RLFormerCommandoBattleRifle,ChaingunGuy         # Spellsword
+list questleader_130 RLEliteSergeantPlasmaShotgun,ShotgunGuy         # Battlemage
+list questleader_131 RLEliteCaptainTristarBlaster,ChaingunGuy        # Sorcerer
+list questleader_132 RLFormerHumanPistol,ZombieMan                   # Healer
+list questleader_133 RLStealthChaingunguy,ChaingunGuy                # Nightblade: unseen, deadly
+list questleader_134 RLEliteHumanCombatPistol,ZombieMan              # Bard
+list questleader_135 RLStealthShotgunguy,ShotgunGuy                  # Burglar
+list questleader_136 RLFormerSergeantShotgun,ShotgunGuy              # Rogue
+list questleader_137 RLEliteHumanUzi,ZombieMan                       # Acrobat
+list questleader_138 RLStealthZombieman,ZombieMan                    # Thief
+list questleader_139 RLEliteHumanHandcannon,ZombieMan                # Assassin
+list questleader_140 RLEliteHumanBattleRifle,ZombieMan               # Monk
+list questleader_141 RLFormerHumanBattleRifle,ZombieMan              # Archer: a rifleman at range
+list questleader_142 RLFormerCyborgBattleRifle,ZombieMan             # Ranger
+list questleader_143 RLFormerSergeantCombatShotgun,ShotgunGuy        # Barbarian
+list questleader_144 RLEliteSergeantDoubleShotgun,ShotgunGuy         # Warrior
+list questleader_145 RLEliteCommandoMinigun,ChaingunGuy              # Knight: heavy armour, heavy gun
+list questleader_146 RLEliteCommandoMinigun,ChaingunGuy              # City Watch knight
+# In a town building's interior a quest leader must be narrower than this (owner, 2026-12-06: smaller than an
+# Arachnotron). A wider one gives way to a stand-in: an analogous monster first (the same kind, or a kind listed here
+# for its kind), by the closest point cost. If the leader does not fit at its marker anywhere, stand-ins are tried there
+# in turn, up to quest_leader_tries different body sizes (same-sized variants count once); it is never moved.
+set quest_house_radius 64
+set quest_leader_tries 8
+list questkin_SpiderMastermind Arachnotron
+list questkin_Cyberdemon BaronOfHell,HellKnight
+list questkin_Arachnotron SpiderMastermind
+list questkin_Fatso Arachnotron

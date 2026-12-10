@@ -115,6 +115,7 @@ public:
 	int skippedFull = 0, crowded = 0;
 	int checks = 0, promotes = 0, moves = 0, cheapestLeaders = 0, cheapestPoints = 0, stuckLeaders = 0, droppedPoints = 0;
 	VMFunction *fMooks = nullptr, *fMakeLeader = nullptr, *fCheapest = nullptr, *fPromote = nullptr, *fDrop = nullptr, *fMove = nullptr;
+	VMFunction *fQuestNext = nullptr;	// questsfull 05: a quest leader's next stand-in where it does not fit
 
 	explicit Placer(FLevelLocals *l) : Level(l) {}
 
@@ -556,6 +557,11 @@ public:
 		std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return s.mooks[a].cost > s.mooks[b].cost; });
 		std::unordered_map<PClassActor *, bool> fit;
 		int which = -1;
+		// A quest's leader (member 0, the planner's table leader) stays the leader where it fits; where it does not,
+		// the planner offers its stand-ins in turn (QuestLeaderNext). It is never moved off the marker.
+		if (s.role.CompareNoCase("quest") == 0 && fQuestNext)
+			for (int k = 0; !(fit[s.mooks[0].cls] = FitsAtOrigin(s, s.mooks[0].cls)) && CallInt(fQuestNext, p, k, 3); k++) ReadMooks(p);
+		if (s.role.CompareNoCase("quest") == 0 && fit[s.mooks[0].cls]) order.insert(order.begin(), 0);
 		for (int m : order)
 		{
 			auto it = fit.find(s.mooks[m].cls);
@@ -621,6 +627,7 @@ bool DD_PlaceEncounters(FLevelLocals *Level, const FString &header, const std::v
 	pl.fPromote = pl.Find("Promote");
 	pl.fDrop = pl.Find("Drop");
 	pl.fMove = pl.Find("Move");
+	pl.fQuestNext = pl.Find("QuestLeaderNext");
 	VMFunction *fFaction = pl.Find("Faction");	// card 6: Civil War side and stance
 	VMFunction *fRank = pl.Find("SpellRank");	// magic 6: titans and quest foes are immune to spells on enemies
 	if (!pl.fMooks || !pl.fMakeLeader || !pl.fCheapest || !pl.fPromote || !pl.fDrop || !pl.fMove) return false;

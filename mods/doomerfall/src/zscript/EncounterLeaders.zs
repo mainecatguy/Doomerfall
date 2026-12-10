@@ -6,6 +6,7 @@
 //
 // Request, one record per line, fields separated by tabs:
 //   area      dungeonIndex locationId regionIndex worldX worldY dungeonType areaLevel seedOffset
+//   interior  1                 (only in a town building)
 //   location  name
 //   region    name
 //   p         idHi idLo x y z dfEnemyType quest walk treasure fitRadius fitHeight entry   (one per placement, in order)
@@ -35,6 +36,7 @@ class DoomerfallEncounterLeaders play
 				req.areaLevel = f[7].ToInt();
 				req.seedOffset = f[8].ToInt();
 			}
+			else if (f[0] == "interior") req.interior = f[1].ToInt() != 0;
 			else if (f[0] == "location") req.locationName = f[1];
 			else if (f[0] == "region") req.regionName = f[1];
 			else if (f[0] == "p" && f.Size() >= 8)
@@ -123,6 +125,7 @@ class DoomerfallEncounterLeaders play
 
 	static void MakeLeader(DoomerfallEncounterPlan plan, int index, int which) { DoomerfallEncounterPlanner.MakeLeader(plan, index, which); }
 	static int CheapestLeader(DoomerfallEncounterPlan plan, int index) { return DoomerfallEncounterPlanner.CheapestLeader(plan, index); }
+	static int QuestLeaderNext(DoomerfallEncounterPlan plan, int index, int attempt) { return DoomerfallEncounterPlanner.QuestLeaderNext(plan, index, attempt); }
 	static int Promote(DoomerfallEncounterPlan plan, int index, int maxCount) { return DoomerfallEncounterPlanner.Promote(plan, index, maxCount); }
 	static int Drop(DoomerfallEncounterPlan plan, int index, int keep) { return DoomerfallEncounterPlanner.Drop(plan, index, keep); }
 
