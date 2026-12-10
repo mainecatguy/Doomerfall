@@ -7,8 +7,11 @@ dungeon maps are) and MAP01 (a standard map). Each has the player in one room an
 see, DRLA monsters: three RLStealthChaingunguy (the owner's save54 had seven), RLStealthDoomImp, RLNightmareSpectre,
 RLCyberneticSpectre, and two controls that stay as they are (RLSpectre, fuzzy, and RLFormerCommandoChaingun). Each map
 is played to tic 70, saved, and the save is loaded. A test-only event handler in the WAD prints every monster's
-STEALTH flag and alpha once a second. Pass: on DDSINVIS the stealth monsters are invisible before the save and fully
-visible after the load; on MAP01 (a standard WAD map) nothing changes. Runs under quiet_run (private desktop).
+STEALTH flag and alpha once a second. At tic 2 it undoes what Doomerfall does at spawn (takes DoomerfallStayVisible,
+restores the class's STEALTH flag and render style), so the save is like one made before the fix. After the load, at
+tic 100, it spawns an RLNightmareSpectreReborn (what a Nightmare Arch-vile's raise makes) and an RLStealthShotgunguy.
+Pass: on DDSINVIS the stealth monsters are invisible before the save and fully visible after the load, and the two
+spawned ones are visible; on MAP01 (a standard WAD map) nothing changes. Runs under quiet_run (private desktop).
 """
 import argparse
 import os
@@ -30,6 +33,7 @@ FATAL = re.compile(r'Script error, "doomerfall|doomerfall/src/zscript/\S+, line 
 MONSTERS = [(30901, 'RLStealthChaingunguy', 3), (30902, 'RLStealthDoomImp', 1), (30903, 'RLNightmareSpectre', 1),
             (30904, 'RLCyberneticSpectre', 1), (30905, 'RLSpectre', 1), (30906, 'RLFormerCommandoChaingun', 1)]
 INVISIBLE = {'RLStealthChaingunguy', 'RLStealthDoomImp', 'RLNightmareSpectre', 'RLCyberneticSpectre'}
+SPAWNED = {'RLNightmareSpectreReborn', 'RLStealthShotgunguy'}   # made by the test handler at tic 100, after the load
 
 ZSCRIPT = '''version "4.10"
 class DDNoInvisibleTestDump : EventHandler
@@ -38,6 +42,24 @@ class DDNoInvisibleTestDump : EventHandler
 	{
 		let it = ThinkerIterator.Create("Actor");
 		Actor mo;
+		if (level.maptime == 2)    // make this a save from before the fix: undo what Doomerfall did at spawn
+		{
+			while (mo = Actor(it.Next()))
+			{
+				if (!mo.bIsMonster) continue;
+				mo.TakeInventory("DoomerfallStayVisible", 1);
+				let def = GetDefaultByType(mo.GetClass());
+				mo.bStealth = def.bStealth;
+				mo.A_SetRenderStyle(def.Alpha, def.GetRenderStyle());
+			}
+			return;
+		}
+		if (level.maptime == 100)  // after the load: monsters made in play (as an Arch-vile's raise makes a Reborn)
+		{
+			Actor.Spawn("RLNightmareSpectreReborn", (2900, 300, 0));
+			Actor.Spawn("RLStealthShotgunguy", (2900, -300, 0));
+			return;
+		}
 		if (level.maptime == 92)   // after the load (saved at 70): wake every monster so it runs its chase (fade) states
 		{
 			while (mo = Actor(it.Next()))
@@ -132,7 +154,15 @@ def main():
                        f"({len(inv_before)} rows, visible ones {seen[:3]})",
                        inv_before and all(r[4] < 0.35 for r in inv_before)))
         inv_after = [r for r in l if r[2] in INVISIBLE]
-        others = [r for r in l if r[2] not in INVISIBLE]
+        others = [r for r in l if r[2] not in INVISIBLE | SPAWNED]
+        made = [r for r in l if r[2] in SPAWNED and r[1] > 105]
+        if daggerfall:
+            dim = [r for r in made if r[4] < 0.85 or r[3]]
+            checks.append((f"{mapname}: monsters made after the load (a raised RLNightmareSpectreReborn, an RLStealthShotgunguy) "
+                           f"are visible ({len(made)} rows, dim ones {dim[:3]})", len({r[2] for r in made}) == 2 and not dim))
+        else:
+            st = [r for r in made if r[2] == 'RLStealthShotgunguy']
+            checks.append((f"{mapname}: a monster made on a standard map keeps STEALTH ({len(st)} rows)", st and all(r[3] == 1 for r in st)))
         if daggerfall:
             # Rows from tic 115 on are taken while they chase (woken at 92), when the Spectres' own fade code runs.
             dim = [r for r in inv_after if r[4] < 0.85 or r[3]]

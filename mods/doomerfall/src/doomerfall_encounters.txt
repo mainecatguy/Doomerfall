@@ -171,6 +171,11 @@ exclude Stealth*               zdoom-extra
 # translucent style below this alpha (DRLA's Nightmare Spectre, alpha 0 additive). Fuzzy and normal styles stay, so
 # the Spectre's shimmer stays.
 set invisible_alpha 0.35
+# Colourful Hell monsters that start visible but cloak from their own state code while hunting. The reason word
+# "invisible" also makes old saves and raised or summoned copies show (DoomerfallNoInvisible).
+exclude AbyssCGuy2             invisible   # Abyss Captain: fades to alpha 0.10 while chasing until it attacks or is hurt
+exclude AbyssLSoul2            invisible   # hides in the floor or ceiling at alpha 0.20 and stalks
+exclude YellowCaco             invisible   # beyond 1000 units it roams at alpha 0.1 to 0.3 ("SeekAndKill")
 
 # ---------------------------------------------------------------------------------------------
 # Tier ladder (section 8.2). Colours are Colourful Hell's, families are DRLA's.

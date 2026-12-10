@@ -201,6 +201,16 @@ class DoomerfallEncounterData
 		return fallback;
 	}
 
+	// No invisible enemies (owner, 2026-12-06): a class that starts invisible (DoomerfallEncounterPool.IsInvisible) or
+	// is excluded with the reason "invisible" because it cloaks from its own state code.
+	bool Invisible(class<Actor> cls)
+	{
+		if (DoomerfallEncounterPool.IsInvisible(cls, Value("invisible_alpha", 0.35))) return true;
+		String name = cls.GetClassName();
+		int ex = FirstMatch(excludePat, name.MakeLower());
+		return ex >= 0 && excludeWhy[ex] == "invisible";
+	}
+
 	// A named list from a 'list' line, split on commas into out. Empty when absent.
 	void GetList(String key, out Array<String> result)
 	{
@@ -310,7 +320,7 @@ class DoomerfallEncounterPool play
 	// A class that starts invisible or nearly so: Doom's STEALTH flag (unseen until it attacks or is hurt, then it
 	// fades out again), render style None, or a translucent style below minAlpha. Normal and fuzzy styles ignore alpha,
 	// so the Spectre's shimmer stays.
-	static bool IsInvisible(class<Actor> cls, double minAlpha)
+	clearscope static bool IsInvisible(class<Actor> cls, double minAlpha)
 	{
 		let def = GetDefaultByType(cls);
 		if (def.bStealth) return true;

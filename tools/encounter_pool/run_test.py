@@ -219,6 +219,9 @@ def main():
         chs = ['PurpleSpectre', 'YellowSpectre', 'RedSpectre', 'FireBluSpectre2']
         checks.append((f'chdrla: Colourful Hell STEALTH Spectres skipped as invisible {sorted(inv & set(chs))}',
                        all(n in inv for n in chs)))
+        cloaks = ['AbyssCGuy2', 'AbyssLSoul2', 'YellowCaco', 'AbyssDemon2']   # cloak from state code, or start at alpha 0.1
+        checks.append((f'chdrla: Colourful Hell cloakers skipped as invisible {sorted(inv & set(cloaks))}',
+                       all(n in inv for n in cloaks) and not any(n in mons for n in cloaks)))
 
     for name, iwad_files in (('e1m1', [mod]), ('e1m1drla', drla + [mod])):
         if want and name not in want:
