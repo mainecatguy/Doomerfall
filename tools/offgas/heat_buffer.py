@@ -290,8 +290,8 @@ def split_target(h):
 
 
 # heat -> shift (screen px). Measured by split_calibrate (minigun + shotgun, 2026-12-09), then set by the owner for
-# 30-100% (measured: 1.355, 1.607, 1.796, 1.985); 150% and 200% as measured.
-SPLIT_AMP = {0.3: 1.2, 0.5: 1.4, 0.7: 1.6, 1.0: 2.0, 1.5: 2.362, 2.0: 2.678}
+# 30-100% (measured: 1.355, 1.607, 1.796, 1.985; 30% tried at 1.2, then 1.3); 150% and 200% as measured.
+SPLIT_AMP = {0.3: 1.3, 0.5: 1.4, 0.7: 1.6, 1.0: 2.0, 1.5: 2.362, 2.0: 2.678}
 
 
 def split_calibrate(a, bg, levels=LEVELS):
@@ -322,7 +322,7 @@ def heat_levels(a, bg):
         ys, xs = np.nonzero(g)
         box = (max(xs.min() - 120, 0), max(ys.min() - 380, 0), min(xs.max() + 120, HM.W), HM.H)
         zoom = (int(xs.mean()) - 110, ys.min() - 40, int(xs.mean()) + 110, ys.min() + 130)
-        for h in LEVELS:
+        for h in (a.only or LEVELS):
             if a.split:
                 length, amp = split_length(h), SPLIT_AMP[h]
             else:
@@ -354,6 +354,7 @@ def main():
     ap.add_argument('--set', choices=('first', 'edge', 'smooth', 'over', 'weapon', 'levels', 'calibrate'), default='smooth')
     ap.add_argument('--still', action='store_true', help='the gun does not move')
     ap.add_argument('--perceived', action='store_true', help='levels: heat level as the eye sees it')
+    ap.add_argument('--only', type=float, nargs='*', help='levels: render only these heat levels (e.g. 0.3)')
     ap.add_argument('--no-zoom', action='store_true', help='levels: skip the barrel close-ups')
     ap.add_argument('--split', action='store_true', help='levels: height and strength split, strength calibrated first')
     a = ap.parse_args()
