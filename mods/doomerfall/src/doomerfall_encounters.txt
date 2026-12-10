@@ -136,7 +136,6 @@ block RLStealthArachnotron     invisible
 block RLStealthRevenant        invisible
 block RLStealthMancubus        invisible
 block RLStealthArchvile        invisible
-block RLStealthLostSoul        invisible   # not counted as a kill, so never a pool candidate; listed so a summoned one shows
 # DRLA: drawn at alpha 0 (Nightmare Spectre additive, Mechtre translucent and fading itself back out while it chases).
 block RLNightmareSpectre       invisible
 block RLCyberneticSpectre      invisible
