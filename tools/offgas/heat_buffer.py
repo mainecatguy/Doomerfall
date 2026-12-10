@@ -228,6 +228,54 @@ def level_params(h):
     return length, HM.MAX_SHIFT * h
 
 
+CAL_X = (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.2, 1.4, 1.7, 2.0, 2.4, 2.8)
+
+
+def visibility(bg, P, metal, x, frames=10, gap=3):
+    """How much the eye sees at internal heat x: mean change in brightness between frames `gap` apart (35 fps), over
+    the gun and the air above it, with the gun still. The shimmer is the only thing moving, so this is its motion."""
+    length, amp = level_params(x)
+    weap = weapon_area(P, metal)
+    gw = gun_weights(P, 'flat30_weapon', weap)
+    keep = np.exp(-RISE / length)
+    src0 = open_top_edge(metal > .5, P[..., 3] > 0, length, 0.5)
+    buf = np.zeros(src0.shape)
+    for _ in range(200):
+        buf = np.maximum(rise_step(buf, keep), src0)
+    g = np.asarray(HM.to_screen(P))[..., 3] > 0
+    ys, xs = np.nonzero(g)
+    box = (max(xs.min() - 120, 0), max(ys.min() - 380, 0), min(xs.max() + 120, HM.W), HM.H)
+    lum = []
+    for i in range(frames + gap):
+        f = np.asarray(shimmer_frame(bg, P, buf, gw, 0, 0, i / FPS, amp).crop(box)).astype(float)
+        lum.append(f @ np.array([.299, .587, .114]))
+    d = [np.abs(lum[i + gap] - lum[i]) for i in range(frames)]
+    # mean change, then the share of pixels changing noticeably (more than 4, 8, 16 of 255): the eye misses tiny changes
+    return [float(np.mean([x.mean() for x in d]))] + [float(np.mean([(x > t).mean() for x in d])) * 100 for t in (4, 8, 16)]
+
+
+def calibrate(a, bg):
+    rows = {}
+    for gun in a.guns.split(','):
+        P, metal, origin, F = HM.gun_data(gun)
+        rows[gun] = [visibility(bg, P, metal, x) for x in CAL_X]
+        for k, name in enumerate(('mean', '>4', '>8', '>16')):
+            print(gun, name, ' '.join(f'{x:g}:{v[k]:.3f}' for x, v in zip(CAL_X, rows[gun])), flush=True)
+
+
+# Owner: heat level is "as the eye sees", 0% = nothing visible. Measured (--set calibrate, minigun and shotgun): the
+# share of pixels whose brightness changes by more than 16/255 between frames, relative to internal heat 1.0. That
+# measure matches the owner's view of the old scale (internal .7 = 43% as visible as 1.0). The table inverts it:
+# perceived heat -> internal heat. The old linear scale's 100% stays 100%.
+PERCEIVED = ((0, 0), (0.1, 0.432), (0.2, 0.538), (0.3, 0.619), (0.5, 0.747), (0.7, 0.855), (1.0, 1.0), (1.5, 1.209),
+             (2.0, 1.4))
+
+
+def perceived_to_internal(h):
+    p, x = zip(*PERCEIVED)
+    return float(np.interp(h, p, x))
+
+
 def heat_levels(a, bg):
     """Owner: preview the metal-anchored shimmer (flat 30% over the weapon) at heat levels 30%..200%."""
     global SMOOTH, SWEEP
@@ -241,7 +289,7 @@ def heat_levels(a, bg):
         box = (max(xs.min() - 120, 0), max(ys.min() - 380, 0), min(xs.max() + 120, HM.W), HM.H)
         zoom = (int(xs.mean()) - 110, ys.min() - 40, int(xs.mean()) + 110, ys.min() + 130)
         for h in LEVELS:
-            length, amp = level_params(h)
+            length, amp = level_params(perceived_to_internal(h) if a.perceived else h)
             keep = np.exp(-RISE / length)
             src0 = open_top_edge(metal > .5, P[..., 3] > 0, length, 0.5)
             buf = np.zeros(src0.shape)
@@ -264,8 +312,9 @@ def main():
     ap.add_argument('--bg', required=True)
     ap.add_argument('--out', default=r'D:\dev\DoomDaggerfall-build\heatbuffer')
     ap.add_argument('--guns', default='RLCombatShotgun,RLMinigun')
-    ap.add_argument('--set', choices=('first', 'edge', 'smooth', 'over', 'weapon', 'levels'), default='smooth')
+    ap.add_argument('--set', choices=('first', 'edge', 'smooth', 'over', 'weapon', 'levels', 'calibrate'), default='smooth')
     ap.add_argument('--still', action='store_true', help='the gun does not move')
+    ap.add_argument('--perceived', action='store_true', help='levels: heat level as the eye sees it')
     a = ap.parse_args()
     global STILL
     STILL = a.still
@@ -273,6 +322,8 @@ def main():
     bg = np.asarray(Image.open(a.bg).convert('RGB'))
     if a.set == 'over':
         return over_gun(a, bg)
+    if a.set == 'calibrate':
+        return calibrate(a, bg)
     if a.set == 'levels':
         return heat_levels(a, bg)
     if a.set == 'weapon':   # owner: flat 30%, but anchored on the weapon, not the hand
