@@ -1,0 +1,12 @@
+// Measured by tools/heat/run.py --calibrate: weapon class, sustained ammo per second while the
+// trigger is held (magazine reloads included), longest pause between shots in seconds.
+RLPistol 1.831 1.49
+RLShotgun 1.098 0.97
+RLCombatShotgun 0.881 1.57
+RLDoubleShotgun 1.341 1.66
+RLChaingun 7.347 1.37
+RLBattleRifle 6.145 1.26
+RLMinigun 25.709 3.86
+RLRocketLauncher 0.556 2.06
+RLPlasmaRifle 8.879 1.74
+RLBFG9000 21.429 3.89

@@ -916,11 +916,36 @@ void PPCustomShaders::Run(PPRenderState *renderstate, FString target)
 		mLastHeight = height;
 	}
 
+	UpdateBuffers(renderstate);
+
 	for (auto &shader : mShaders)
 	{
 		if (shader->Desc->Target == target && shader->Desc->Enabled)
 		{
 			shader->Run(renderstate);
+		}
+	}
+}
+
+// Doomerfall: makes (or remakes at a new size, cleared) the persistent texture of every enabled Buffer shader, so
+// every ReadBuffer sampler has a texture before any shader that reads it runs.
+void PPCustomShaders::UpdateBuffers(PPRenderState *renderstate)
+{
+	int width = screen->mScreenViewport.width;
+	int height = screen->mScreenViewport.height;
+	if (width <= 0 || height <= 0 || width > 16384 || height > 16384)
+		return;
+
+	for (auto &shader : mShaders)
+	{
+		if (!shader->Desc->Buffer || !shader->Desc->Enabled)
+			continue;
+		auto &buffer = mBuffers[shader->Desc->Name.GetChars()];
+		if (!buffer || buffer->GetRead()->Width != width || buffer->GetRead()->Height != height)
+		{
+			size_t bytes = (size_t)width * height * 8; // Rgba16f
+			std::shared_ptr<void> zero(new uint8_t[bytes](), [](void *p) { delete[](uint8_t*)p; });
+			buffer = std::make_unique<PPPersistentBuffer>(width, height, PixelFormat::Rgba16f, zero);
 		}
 	}
 }
@@ -955,6 +980,7 @@ void PPCustomShaders::CreateShaders()
 	for (unsigned int i = 0; i < PostProcessShaders.Size(); i++)
 	{
 		mShaders.push_back(std::make_unique<PPCustomShaderInstance>(&PostProcessShaders[i], &mLastInputTexture));
+		mShaders.back()->Buffers = &mBuffers; // Doomerfall
 	}
 }
 
@@ -1011,6 +1037,15 @@ PPCustomShaderInstance::PPCustomShaderInstance(PostProcessShader *desc, std::uni
 	LastInputTextureBinding = binding;
 	uniformTextures.AppendFormat("layout(binding=%d) uniform sampler2D LastInputTexture;\n", LastInputTextureBinding);
 
+	// Doomerfall: samplers for persistent buffers of Buffer shaders.
+	TMap<FString, FString>::Iterator itBuffers(Desc->ReadBuffers);
+	TMap<FString, FString>::Pair *pairBuffers;
+	while (itBuffers.NextPair(pairBuffers))
+	{
+		ReadBufferBindings.push_back({ ++binding, pairBuffers->Value });
+		uniformTextures.AppendFormat("layout(binding=%d) uniform sampler2D %s;\n", binding, pairBuffers->Key.GetChars());
+	}
+
 	FString prolog;
 	prolog += uniformTextures;
 	prolog += pipelineInOut;
@@ -1027,13 +1062,31 @@ void PPCustomShaderInstance::Run(PPRenderState *renderstate)
 	renderstate->Shader = &Shader;
 	renderstate->Viewport = screen->mScreenViewport;
 	renderstate->SetNoBlend();
-	renderstate->SetOutputNext();
+	PPPersistentBuffer *ownBuffer = nullptr; // Doomerfall: a Buffer shader draws into its own persistent texture
+	if (Desc->Buffer && Buffers)
+	{
+		auto it = Buffers->find(Desc->Name.GetChars());
+		if (it != Buffers->end() && it->second)
+			ownBuffer = it->second.get();
+	}
+	if (ownBuffer)
+	{
+		renderstate->Viewport = IntRect{ 0, 0, ownBuffer->GetWrite()->Width, ownBuffer->GetWrite()->Height };
+		renderstate->SetOutputTexture(ownBuffer->GetWrite());
+	}
+	else
+		renderstate->SetOutputNext();
 	//renderstate->SetDebugName(Desc->ShaderLumpName.GetChars());
 
 	SetTextures(renderstate);
 	SetUniforms(renderstate);
 
 	renderstate->Draw();
+	if (ownBuffer)
+	{
+		ownBuffer->Swap();
+		renderstate->Viewport = screen->mScreenViewport;
+	}
 
 	renderstate->PopGroup();
 }
@@ -1090,6 +1143,15 @@ void PPCustomShaderInstance::SetTextures(PPRenderState *renderstate)
 		{
 			renderstate->SetInputTexture(LastInputTextureBinding, texture, PPFilterMode::Linear, PPWrapMode::Clamp);
 		}
+	}
+
+	for (auto &binding : ReadBufferBindings) // Doomerfall
+	{
+		if (!Buffers)
+			break;
+		auto it = Buffers->find(binding.second.GetChars());
+		if (it != Buffers->end() && it->second)
+			renderstate->SetInputTexture(binding.first, it->second->GetRead(), PPFilterMode::Linear, PPWrapMode::Clamp);
 	}
 }
 

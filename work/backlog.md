@@ -196,3 +196,4 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 - [Town cache version key](backlog/town-cache-version-key.md): pre-release; rebuild cached places when the converter changes.
 - [Sinking-floor traps recheck](backlog/sinking-floor-traps.md): check with the exact-shape converter.
 - [Material tint converter profiling](backlog/material-tint-profiling.md): later; profile and speed up once Phase 2 is built and play-tested.
+- [Weapon heat and heat shimmer](backlog/weapon-heat-shimmer.md): test build with presets made (2026-12-09); waiting on the owner's picks (cap, cooling, max heat), then metal-mask heat sources.

@@ -25,6 +25,7 @@
 #include "hwrenderer/data/shaderuniforms.h"
 #include <memory>
 #include <map>
+#include <string>
 #include "intrect.h"
 
 #include "hwrenderer/postprocessing/hw_postprocessshader.h"
@@ -815,10 +816,10 @@ class PPPersistentBuffer
 {
 public:
 	PPPersistentBuffer() = default;
-	PPPersistentBuffer(int width, int height, PixelFormat format)
+	PPPersistentBuffer(int width, int height, PixelFormat format, std::shared_ptr<void> data = {})
 	{
-		Buffers[0] = PPTexture(width, height, format);
-		Buffers[1] = PPTexture(width, height, format);
+		Buffers[0] = PPTexture(width, height, format, data);
+		Buffers[1] = PPTexture(width, height, format, data);
 	}
 
 	void Swap() { CurrentIndex = 1 - CurrentIndex; }
@@ -853,6 +854,12 @@ private:
 
 	std::unique_ptr<PPPersistentBuffer> *LastInputTexture;
 	int LastInputTextureBinding = -1;
+
+public:
+	// Doomerfall: persistent buffers of Buffer shaders, by shader name (owned by PPCustomShaders).
+	std::map<std::string, std::unique_ptr<PPPersistentBuffer>> *Buffers = nullptr;
+private:
+	std::vector<std::pair<int, FString>> ReadBufferBindings;
 };
 
 class PPCustomShaders
@@ -863,7 +870,9 @@ public:
 
 private:
 	void CreateShaders();
+	void UpdateBuffers(PPRenderState *renderstate); // Doomerfall
 
+	std::map<std::string, std::unique_ptr<PPPersistentBuffer>> mBuffers; // Doomerfall
 	std::vector<std::unique_ptr<PPCustomShaderInstance>> mShaders;
 	std::unique_ptr<PPPersistentBuffer> mLastInputTexture;
 	int mLastWidth = 0;

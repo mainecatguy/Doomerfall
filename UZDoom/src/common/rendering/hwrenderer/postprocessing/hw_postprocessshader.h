@@ -61,6 +61,11 @@ struct PostProcessShader
 
 	TMap<FString, PostProcessUniformValue> Uniforms;
 	TMap<FString, FString> Textures;
+
+	// Doomerfall: Buffer shaders draw into their own persistent texture instead of the scene; ReadBuffers maps a
+	// sampler name to the Name of a Buffer shader whose last output it reads (a Buffer shader may read its own).
+	bool Buffer = false;
+	TMap<FString, FString> ReadBuffers;
 };
 
 extern TArray<PostProcessShader> PostProcessShaders;
