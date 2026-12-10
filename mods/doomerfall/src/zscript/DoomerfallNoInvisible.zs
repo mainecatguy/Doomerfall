@@ -18,7 +18,7 @@ class DoomerfallNoInvisible : StaticEventHandler
 		Actor mo;
 		int n = 0;
 		while (mo = Actor(it.Next())) if (mo.bIsMonster) n += Reveal(pool, mo);
-		if (n) DDLog.Debug(String.Format("NoInvisible: made %d invisible monsters visible on load", n));
+		if (n) DDLog.Debug(String.Format("NoInvisible: made %d invisible monsters visible as the map loaded", n));
 	}
 
 	override void WorldUnloaded(WorldEvent e) { pool = null; }
