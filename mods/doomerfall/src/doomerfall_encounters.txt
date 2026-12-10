@@ -164,8 +164,13 @@ include RLTechnophobiaHellmine
 include RLArmageddonImp
 include RLArmageddonLostSoul
 include RLArmageddonBaronOfHell
-# ZDoom's stealth versions of the stock monsters are not among Doom's 17 (DRLA's RLStealth* are kept).
+# ZDoom's stealth versions of the stock monsters are not among Doom's 17.
 exclude Stealth*               zdoom-extra
+# No invisible enemies (owner, 2026-12-06). The pool also skips, as "invisible", every class that starts with Doom's
+# STEALTH flag (DRLA's RLStealth*, Colourful Hell's Purple, Yellow, Red and FireBlu Spectres), render style None, or a
+# translucent style below this alpha (DRLA's Nightmare Spectre, alpha 0 additive). Fuzzy and normal styles stay, so
+# the Spectre's shimmer stays.
+set invisible_alpha 0.35
 
 # ---------------------------------------------------------------------------------------------
 # Tier ladder (section 8.2). Colours are Colourful Hell's, families are DRLA's.
@@ -202,7 +207,6 @@ tier Gray*           Gray
 tier Grey*           Gray
 tier Red*            Red
 tier Abyss*          Abyss
-tier RLStealth*      Standard
 tier RLNightmare*    Nightmare
 tier RLElite*        Nightmare
 tier RLCybernetic*   Technophobia
@@ -275,8 +279,7 @@ own RLAbominant       DRLABoss fixed 117.6
 # read from the class flags (FLOAT or NOGRAVITY, SHADOW or STEALTH or fuzzy rendering).
 #   trait <pattern> <traits>
 # ---------------------------------------------------------------------------------------------
-trait RLStealth*     stealthy
-trait RLNightmareSpectre stealthy
+# The Nightmare Imp fades to alpha 0.1 while no player can see it and back in when seen (DRLA's A_CheckSight loop).
 trait RLNightmareImp stealthy
 trait RLTechnophobiaHellmine explosive
 trait RLCyberneticLostSoul explosive
@@ -373,7 +376,6 @@ unsafe RLCyberneticArchvile          radiusgive-resurrect
 unsafe RLCyberneticLostSoul          radiusgive-hellmine
 unsafe RLFinalTechvile               radiusgive-resurrect
 unsafe RLLostSoul                    radiusgive-counterattack
-unsafe RLStealthLostSoul             radiusgive-counterattack
 unsafe RLSpiderMastermindBFG         radiusgive-bfg
 unsafe RLNightmareArchvile           radiusgive-resurrect
 unsafe RLNightmareBaronOfHell        radiusgive-command
@@ -521,7 +523,7 @@ set guarantee_share 100
 # ---------------------------------------------------------------------------------------------
 theme Crypt               kinds=Revenant,Archvile,LostSoul awareness=asleep placement=deadends
 theme Cemetery            kinds=Revenant,Archvile,LostSoul awareness=asleep placement=deadends
-theme VampireHaunt        kinds=Spectre,DoomImp classes=RLStealth*,RLNightmareImp traits=stealthy awareness=asleep
+theme VampireHaunt        kinds=Spectre,DoomImp classes=RLNightmareImp traits=stealthy awareness=asleep
 theme Coven               kinds=Archvile,PainElemental traits=summons placement=central
 theme DesecratedTemple    kinds=HellKnight,BaronOfHell placement=garrisoned
 theme DragonsDen          kinds=Cyberdemon,Fatso size=titan placement=central titan=always
@@ -567,10 +569,10 @@ theme PlainHumanoid       classes=Zombieman,ShotgunGuy,ChaingunGuy,RLFormerHuman
 # overspend the pack's points (owner, 2026-12-06). Table with reasons: work/notes/20261209-174109.md.
 list questleader_0   RLDemon,Demon                                   # Rat: a small biting beast
 list questleader_1   RLImp,DoomImp                                   # Imp
-list questleader_2   RLStealthDoomImp,DoomImp                        # Spriggan: a forest spirit that hides
+list questleader_2   RLImp,DoomImp                                   # Spriggan: a forest spirit that hides
 list questleader_3   RLLostSoul,LostSoul                             # Giant Bat: small, flying, bites
 list questleader_4   RLNightmareDemon,Demon                          # Grizzly Bear: a heavy biting beast
-list questleader_5   RLStealthDemon,Spectre                          # Sabretooth Tiger: a stalking beast
+list questleader_5   RLSpectre,Spectre                       # Sabretooth Tiger: a stalking beast
 list questleader_6   RLArachnotron,Arachnotron                       # Spider
 list questleader_7   RLFormerSergeantShotgun,ShotgunGuy              # Orc: an armed brute soldier
 list questleader_8   RLHellKnight,HellKnight                         # Centaur: a half-beast with hooves
@@ -588,13 +590,13 @@ list questleader_19  RLNightmareRevenant,Revenant                    # Mummy: a 
 list questleader_20  RLSpiderMastermind,SpiderMastermind             # Giant Scorpion: a giant arachnid
 list questleader_21  RLNightmareImp,DoomImp                          # Orc Shaman: a fire-throwing caster
 list questleader_22  RLNightmareCacodemon,Cacodemon                  # Gargoyle: a winged stone monster
-list questleader_23  RLNightmareSpectre,Spectre                      # Wraith: a stronger unseen undead
+list questleader_23  RLNightmareDemon,Spectre                  # Wraith: a stronger unseen undead
 list questleader_24  RLHellKnight,HellKnight                         # Orc Warlord: the big orc
 list questleader_25  RLNightmareBaronOfHell,BaronOfHell              # Frost Daedra: a greater daedra
 list questleader_26  RLNightmareHellKnight,HellKnight                # Fire Daedra: a daedra that throws fire
 list questleader_27  RLBaronOfHell,BaronOfHell                       # Daedroth: a brute daedra
 list questleader_28  RLArchvile,Archvile                             # Vampire: an undead lord who raises the dead
-list questleader_29  RLStealthArchvile,Archvile                      # Daedra Seducer: a deceiving caster
+list questleader_29  RLArchvile,Archvile                 # Daedra Seducer: a deceiving caster
 list questleader_30  RLNightmareArchvile,Archvile                    # Ancient Vampire
 list questleader_31  RLCyberdemon,Cyberdemon                         # Daedra Lord: a demon lord
 list questleader_32  RLNightmareArchvile,Archvile                    # Lich: an undead caster
@@ -612,12 +614,12 @@ list questleader_129 RLFormerCommandoBattleRifle,ChaingunGuy         # Spellswor
 list questleader_130 RLEliteSergeantPlasmaShotgun,ShotgunGuy         # Battlemage
 list questleader_131 RLEliteCaptainTristarBlaster,ChaingunGuy        # Sorcerer
 list questleader_132 RLFormerHumanPistol,ZombieMan                   # Healer
-list questleader_133 RLStealthChaingunguy,ChaingunGuy                # Nightblade: unseen, deadly
+list questleader_133 RLFormerCommandoChaingun,ChaingunGuy        # Nightblade: unseen, deadly
 list questleader_134 RLEliteHumanCombatPistol,ZombieMan              # Bard
-list questleader_135 RLStealthShotgunguy,ShotgunGuy                  # Burglar
+list questleader_135 RLFormerSergeantShotgun,ShotgunGuy        # Burglar
 list questleader_136 RLFormerSergeantShotgun,ShotgunGuy              # Rogue
 list questleader_137 RLEliteHumanUzi,ZombieMan                       # Acrobat
-list questleader_138 RLStealthZombieman,ZombieMan                    # Thief
+list questleader_138 RLFormerHumanBattleRifle,ZombieMan        # Thief
 list questleader_139 RLEliteHumanHandcannon,ZombieMan                # Assassin
 list questleader_140 RLEliteHumanBattleRifle,ZombieMan               # Monk
 list questleader_141 RLFormerHumanBattleRifle,ZombieMan              # Archer: a rifleman at range

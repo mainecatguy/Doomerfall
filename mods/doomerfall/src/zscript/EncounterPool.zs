@@ -307,6 +307,19 @@ class DoomerfallEncounterPool play
 
 	private void Skip(String name, String why) { excludedName.Push(name); excludedWhy.Push(why); }
 
+	// A class that starts invisible or nearly so: Doom's STEALTH flag (unseen until it attacks or is hurt, then it
+	// fades out again), render style None, or a translucent style below minAlpha. Normal and fuzzy styles ignore alpha,
+	// so the Spectre's shimmer stays.
+	static bool IsInvisible(class<Actor> cls, double minAlpha)
+	{
+		let def = GetDefaultByType(cls);
+		if (def.bStealth) return true;
+		int style = def.GetRenderStyle();
+		if (style == STYLE_None) return true;
+		if (style == STYLE_Normal || style == STYLE_Fuzzy || style == STYLE_OptFuzzy) return false;
+		return def.Alpha < minAlpha;
+	}
+
 	// The pool must not depend on the skill, so the planner gives every player the same army. Skill ReplaceActor rules
 	// can fail at some skills (DRLA's baby skill names spawner classes that do not exist, which leaves the stock Former
 	// Humans unreplaced at skill 1 only). So a stock class stays only when no other class of its kind is in the pool.
@@ -337,6 +350,8 @@ class DoomerfallEncounterPool play
 		if (Actor.GetReplacement(cls) != cls) { Skip(name, "replaced-by-" .. Actor.GetReplacement(cls).GetClassName()); return; }
 		// The engine defines every game's monsters (Heretic, Hexen, ID24 and so on). Keep those whose art is loaded.
 		if (!HasArt(def.SpawnState) && !HasArt(def.SeeState)) { Skip(name, "no-sprites"); return; }
+		// No invisible enemies (owner, 2026-12-06). Monsters that cloak while playing are excluded by name in the data.
+		if (IsInvisible(cls, data.Value("invisible_alpha", 0.35))) { Skip(name, "invisible"); return; }
 
 		int kind = KindOf(cls, low);
 		if (kind < 0) { Skip(name, "no-kind"); return; }
