@@ -38,6 +38,7 @@ class QFRoute : StaticEventHandler
 	Array<Actor> attackers;
 	Array<Actor> hitters;
 	Array<int> dealt;
+	int puffs;
 
 	override void OnRegister() { load = "@MODE@" ~== "load"; dungeon = "@MODE@" ~== "dungeon"; house = @HOUSE@; stay = dungeon || "@MODE@" ~== "stay"; }
 
@@ -85,6 +86,9 @@ class QFRoute : StaticEventHandler
 	override void WorldThingSpawned(WorldEvent e)
 	{
 		let t = e.thing;
+		String cn = "";
+		if (t) cn = t.GetClassName();
+		if (house && !t.bMISSILE && !t.bISMONSTER && cn.IndexOf("Puff") >= 0) puffs++;	// hitscan shots spawn no missile
 		if (!house || !t || !t.bMISSILE || !t.target || !t.target.bISMONSTER) return;
 		int i = shooters.Find(t.target);
 		if (i == shooters.Size()) { shooters.Push(t.target); shots.Push(0); }
@@ -124,14 +128,15 @@ class QFRoute : StaticEventHandler
 		Console.Printf("QFSTEP no open spot (tester floor %.1f ceiling %.1f at %.0f,%.0f; not level %d, low %d, blocked %d, unseen %d)", p.floorz, p.ceilingz, p.pos.x, p.pos.y, level_, low, blocked, unseen);
 	}
 
-	// Monsters seen in their missile or melee attack states (a hitscan or melee attack spawns no missile).
+	// Monsters seen in their missile or melee attack states, or in a bright (muzzle-flash) frame: DRLA attack states
+	// jump to their own labels, outside MissileState's sequence.
 	void WatchAttacks()
 	{
 		let it = ThinkerIterator.Create("Actor");
 		Actor mo;
 		while (mo = Actor(it.Next()))
 			if (mo.bISMONSTER && mo.health > 0 && !mo.player && attackers.Find(mo) == attackers.Size()
-				&& (mo.InStateSequence(mo.CurState, mo.MissileState) || mo.InStateSequence(mo.CurState, mo.MeleeState)))
+				&& (mo.InStateSequence(mo.CurState, mo.MissileState) || mo.InStateSequence(mo.CurState, mo.MeleeState) || mo.CurState.bFullbright))
 				attackers.Push(mo);
 	}
 
@@ -152,8 +157,8 @@ class QFRoute : StaticEventHandler
 			if (mo.bISMONSTER && mo.health > 0 && !mo.player)
 			{
 				int i = shooters.Find(mo);
-				Console.Printf("QFFIGHT %s radius %.0f height %.0f at %.1f,%.1f health %d target %s shots %d attacked %s damage dealt %d", mo.GetClassName(), mo.radius, mo.height, mo.pos.x, mo.pos.y, mo.health,
-					mo.target ? mo.target.GetClassName() : 'None', i < shooters.Size() ? shots[i] : 0, attackers.Find(mo) < attackers.Size() ? "yes" : "no", hitters.Find(mo) < hitters.Size() ? dealt[hitters.Find(mo)] : 0);
+				Console.Printf("QFFIGHT %s radius %.0f height %.0f at %.1f,%.1f health %d target %s shots %d attacked %s damage dealt %d (bullet puffs in the room so far %d)", mo.GetClassName(), mo.radius, mo.height, mo.pos.x, mo.pos.y, mo.health,
+					mo.target ? mo.target.GetClassName() : 'None', i < shooters.Size() ? shots[i] : 0, attackers.Find(mo) < attackers.Size() ? "yes" : "no", hitters.Find(mo) < hitters.Size() ? dealt[hitters.Find(mo)] : 0, puffs);
 			}
 	}
 
@@ -177,7 +182,7 @@ class QFRoute : StaticEventHandler
 		bool inside = level.MapName.Left(3) ~== "DDS" || level.MapName ~== "MAP01";	// MAP01: Privateer's Hold
 		bool town = level.MapName.Left(3) ~== "DDT";
 		if (house) p.bSOLID = phase != 0 || !inside;
-		if (house && inside && phase <= 1 && level.maptime % 2 == 0) WatchAttacks();
+		if (house && inside && phase <= 1) WatchAttacks();
 		timer++;
 		if (level.maptime % 350 == 1) Console.Printf("QF status phase %d timer %d map %s living %d", phase, timer, level.MapName, Living());
 		switch (phase)
@@ -206,7 +211,7 @@ class QFRoute : StaticEventHandler
 			// in a small house only fits in some directions.
 			p.angle += 2;
 			if (timer == 35 * 3) Hurt(p);
-			if (house && timer == 35 * 6) Fight();
+			if (house && (timer == 35 * 6 || timer == 35 * 14)) Fight();	// 14 s: a second report, with --kills 0 the leader is still alive
 			if (timer % EVERY != 1 || (KILLCOUNT == 0 && timer < 35 * 15)) break;	// No kills: time for the hurt and what the quest does after it.
 			if (kills < KILLCOUNT)
 			{
