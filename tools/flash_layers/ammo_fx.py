@@ -4,6 +4,8 @@ Steps only read the layers decompose.py made; they never relabel pixels.
   size      resize.resize_flash (the glow fades with the kept share, as everywhere else)
   rim_tint  turn the hue of the flash's outer (darker) band, fading to nothing toward the white core. Optionally lift its
             lightness and drain some chroma (pinker = lighter and softer than red).
+  sparks    short streaks flying out of the flash's outer edge: a bright head on the outside, a tail that dims back into
+            the flame, and a faint glow round the head, so each spark is a few pixels and points away from the muzzle
   speckles  scatter a few small coloured sparks over the flash, like powder burning (fixed seed per frame, so a sheet is stable;
             a game would reseed each shot)
 
@@ -20,6 +22,8 @@ AMMO = {
     'silver_tint':    [('rim_tint', dict(turn=-16, lift=-.02, chroma=.85))],
     'silver_speckle': [('speckles', dict(hue=255, share=.05, L=.82, chroma=.10))],
     'silver':         [('rim_tint', dict(turn=-16, lift=-.02, chroma=.85)), ('speckles', dict(hue=255, share=.05, L=.82, chroma=.10))],
+    'silver_sparks':  [('sparks', dict())],
+    'silver_tint_sparks': [('rim_tint', dict(turn=-16, lift=-.02, chroma=.85)), ('sparks', dict())],
     'elvish': [('size', .65), ('rim_tint', dict(turn=-14, lift=.05, chroma=.8))],
 }
 
@@ -63,6 +67,49 @@ def speckles(flash, hue, share, L, chroma, seed=1):
     return out
 
 
+def sparks(flash, gun, count=8, length=(5, 10), hue=250, head=(.97, .05), tail=(.70, .15), seed=3):
+    """Streak sparks along the flash's outer edge, pointing away from the flash's white core.
+    Each streak: a bright head on the outside (the head and the pixel behind it at full strength), then a tail that fades out
+    back toward the flame, blending into the flame colour inside it and turning transparent outside it.
+    head/tail: (OKLab lightness, chroma) at the outer end and at the inner end."""
+    m = flash[..., 3] > 0
+    if m.sum() < 30: return flash
+    rng = np.random.default_rng(seed); H, W = m.shape
+    Lf = I.lightness(flash[..., :3])
+    ys, xs = np.nonzero(m & (Lf >= np.percentile(Lf[m], 90)))
+    oy, ox = ys.mean(), xs.mean()                                    # the white core: sparks fly away from it
+    edge = m & I.grow(~m, 1) & ~I.grow(gun, 3)
+    ey, ex = np.nonzero(edge)
+    if len(ey) == 0: return flash
+    order = rng.permutation(len(ey)); picked = []
+    for i in order:                                                  # spread out: at least 6 px apart
+        if all((ey[i] - py) ** 2 + (ex[i] - px) ** 2 >= 36 for py, px in picked): picked.append((ey[i], ex[i]))
+        if len(picked) >= count: break
+    out = flash.copy().astype(float); r = np.radians(hue)
+    def col(L, Ch): return I.to_linear(I.to_srgb8(C.fit_gamut(np.array([[L, Ch * np.cos(r), Ch * np.sin(r)]]))))[0]
+    for py, px in picked:
+        ang = np.arctan2(py - oy, px - ox) + rng.uniform(-.3, .3); dy, dx = np.sin(ang), np.cos(ang)
+        n = int(rng.integers(length[0], length[1] + 1)); bright = rng.uniform(.75, 1.0)
+        hy, hx = py + dy * rng.uniform(2, 5), px + dx * rng.uniform(2, 5)          # the head flies just past the edge
+        done = set(); pts = []
+        for t in range(n):                                            # t = 0 head ... n-1 end of tail
+            y, x = int(round(hy - dy * t)), int(round(hx - dx * t))
+            if not (0 <= y < H and 0 <= x < W) or (y, x) in done: continue
+            done.add((y, x)); f = t / max(n - 1, 1); pts.append((y, x, t, f))
+        # the head is two pixels wide: one beside it, across the direction of flight, at half strength
+        side = [(int(round(hy + dx * k)), int(round(hx - dy * k)), 0, 0.0, .5) for k in (1,)]
+        for y, x, t, f, *w in [p + (1.0,) for p in pts] + side:
+            if not (0 <= y < H and 0 <= x < W): continue
+            a = bright * w[0] * (1.0 if t <= 1 else (1 - f) ** 1.5)          # strength: full at the head, fading along the tail
+            c = col(head[0] + (tail[0] - head[0]) * f, head[1] + (tail[1] - head[1]) * f)
+            if out[y, x, 3] > 0:                                       # over flame: mix into it
+                under = I.to_linear(out[y, x, :3].astype(np.uint8)[None])[0]
+                out[y, x, :3] = I.to_srgb8((under * (1 - a) + c * a)[None])[0]
+            else:                                                     # outside the flame: see-through tail
+                out[y, x, :3] = I.to_srgb8(c[None])[0]; out[y, x, 3] = 255 * a
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
 def apply(d, ammo):
     """-> the frame drawn with this ammo's flash."""
     import decompose as D
@@ -71,4 +118,5 @@ def apply(d, ammo):
         if step == 'size': flash, kept = R.resize_flash(d, arg)
         elif step == 'rim_tint': flash = rim_tint(flash, d.flash, **arg)
         elif step == 'speckles': flash = speckles(flash, **arg)
+        elif step == 'sparks': flash = sparks(flash, d.gun[..., 3] > 0, **arg)
     return D.rebuild(d, min(kept, 1.0), flash)
