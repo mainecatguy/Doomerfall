@@ -231,10 +231,10 @@ def level_params(h):
 CAL_X = (0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.2, 1.4, 1.7, 2.0, 2.4, 2.8)
 
 
-def visibility(bg, P, metal, x, frames=10, gap=3):
+def visibility(bg, P, metal, x, frames=10, gap=3, params=None):
     """How much the eye sees at internal heat x: mean change in brightness between frames `gap` apart (35 fps), over
     the gun and the air above it, with the gun still. The shimmer is the only thing moving, so this is its motion."""
-    length, amp = level_params(x)
+    length, amp = params or level_params(x)
     weap = weapon_area(P, metal)
     gw = gun_weights(P, 'flat30_weapon', weap)
     keep = np.exp(-RISE / length)
@@ -276,6 +276,38 @@ def perceived_to_internal(h):
     return float(np.interp(h, p, x))
 
 
+# Owner, review of the perceived scale: low levels rose too high, and should be a little more visible. So height and
+# strength are split:
+# - height: rise length = 36 x heat (150% = 54, the overheat +50%), at least 8 weapon px
+# - strength: the shift that gives the target visibility at that height, found by bisection (--set split)
+# - target: heat^0.8 of 100%'s visibility below 100% (a little more than proportional), heat itself above it
+def split_length(h):
+    return max(8.0, 36.0 * h)
+
+
+def split_target(h):
+    return h ** 0.8 if h < 1 else h
+
+
+SPLIT_AMP = {0.3: 1.355, 0.5: 1.607, 0.7: 1.796, 1.0: 1.985, 1.5: 2.362, 2.0: 2.678}   # heat -> shift (screen px), measured by split_calibrate (minigun + shotgun, 2026-12-09)
+
+
+def split_calibrate(a, bg, levels=LEVELS):
+    guns = [HM.gun_data(g) for g in a.guns.split(',')]
+    vis = lambda length, amp: np.mean([visibility(bg, P, m, 0, frames=6, params=(length, amp))[3] for P, m, _, _ in guns])
+    ref = vis(36.0, HM.MAX_SHIFT)
+    out = {}
+    for h in levels:
+        length, want = split_length(h), split_target(h) * ref
+        lo, hi = 0.0, 4 * HM.MAX_SHIFT
+        for _ in range(7):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if vis(length, mid) < want else (lo, mid)
+        out[h] = round((lo + hi) / 2, 3)
+        print(f'heat {h:g}: length {length:g}, shift {out[h]} px (old 100% = {HM.MAX_SHIFT:.2f})', flush=True)
+    return out
+
+
 def heat_levels(a, bg):
     """Owner: preview the metal-anchored shimmer (flat 30% over the weapon) at heat levels 30%..200%."""
     global SMOOTH, SWEEP
@@ -289,7 +321,10 @@ def heat_levels(a, bg):
         box = (max(xs.min() - 120, 0), max(ys.min() - 380, 0), min(xs.max() + 120, HM.W), HM.H)
         zoom = (int(xs.mean()) - 110, ys.min() - 40, int(xs.mean()) + 110, ys.min() + 130)
         for h in LEVELS:
-            length, amp = level_params(perceived_to_internal(h) if a.perceived else h)
+            if a.split:
+                length, amp = split_length(h), SPLIT_AMP[h]
+            else:
+                length, amp = level_params(perceived_to_internal(h) if a.perceived else h)
             keep = np.exp(-RISE / length)
             src0 = open_top_edge(metal > .5, P[..., 3] > 0, length, 0.5)
             buf = np.zeros(src0.shape)
@@ -315,6 +350,7 @@ def main():
     ap.add_argument('--set', choices=('first', 'edge', 'smooth', 'over', 'weapon', 'levels', 'calibrate'), default='smooth')
     ap.add_argument('--still', action='store_true', help='the gun does not move')
     ap.add_argument('--perceived', action='store_true', help='levels: heat level as the eye sees it')
+    ap.add_argument('--split', action='store_true', help='levels: height and strength split, strength calibrated first')
     a = ap.parse_args()
     global STILL
     STILL = a.still
@@ -325,6 +361,8 @@ def main():
     if a.set == 'calibrate':
         return calibrate(a, bg)
     if a.set == 'levels':
+        if a.split and not SPLIT_AMP:
+            SPLIT_AMP.update(split_calibrate(a, bg))
         return heat_levels(a, bg)
     if a.set == 'weapon':   # owner: flat 30%, but anchored on the weapon, not the hand
         return over_gun(a, bg, (('flat30', 'metal'), ('flat30_weapon', 'weapon')))

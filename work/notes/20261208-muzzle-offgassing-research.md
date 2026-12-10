@@ -393,3 +393,21 @@ weapon-heat attribute card (rises when fired, falls over time, drives only this 
 - **Rise length:** 6 + 30h below 100%, 36h above it, so 150% is the earlier overheat look (+50% rise).
 - **Shift:** grows in proportion to heat.
 - Both mappings are my choice and open to change.
+
+### Shimmer heat levels: as the eye sees, then height and strength split (2026-12-09)
+
+- **Owner, on the first preview:** 70% was barely visible and 100% very prominent. Heat level should be "as the eye
+  sees", with 0% meaning nothing visible.
+  - **Plain average:** the mean brightness change was nearly linear, with 70% at 67% of 100%. That does not match what
+    the eye sees.
+  - **Noticeable pixels:** the share of pixels changing by more than 16/255 between frames gave 70% at 43% of 100%. That
+    matches the owner's view, so it is the visibility measure (`--set calibrate`).
+  - **First fix (`--perceived`):** a table from perceived heat to the old internal heat.
+- **Owner, on that:** low levels rose too high, and should be a little more visible.
+  - **Fix (`--set levels --split`):** height and strength are now separate.
+    - Rise length is 36 x heat, at least 8 weapon px.
+    - The shift is found by bisection so that visibility = heat^0.8 of 100% below 100%, and = heat above it.
+  - **Result:** 30% = length 10.8, shift 1.36 px; 50% = 18, 1.61; 70% = 25, 1.80; 100% = 36, 1.99; 150% = 54, 2.36;
+    200% = 72, 2.68.
+  - Above 100% the height carries most of the extra visibility, so the shift grows slowly. The table is in
+    `SPLIT_AMP`.
