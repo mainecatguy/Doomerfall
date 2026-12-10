@@ -132,12 +132,29 @@ def data_class_refs():
     return refs
 
 
+def data_blocks():
+    """The data file's blocked monsters: {pattern: reason} from its 'block' lines."""
+    out = {}
+    with open(os.path.join(REPO, 'mods', 'doomerfall', 'src', 'doomerfall_encounters.txt'), encoding='utf-8') as f:
+        for line in f:
+            s = line.split('#')[0].split()
+            if len(s) >= 3 and s[0] == 'block':
+                out[s[1]] = s[2]
+    return out
+
+
 def invisible_checks(name, pool, mons, checks):
-    """No invisible enemies (owner, 2026-12-06): stealth and near-invisible classes are skipped, none in any theme."""
+    """No invisible enemies (owner, 2026-12-06): every invisible class is blocked by name in the data's block list."""
     sk = skipped(pool)
     inv = {n for n, why in sk.items() if why == 'invisible'}
+    listed = {p for p, why in data_blocks().items() if why == 'invisible'}
+    unlisted = sorted(n for n, why in sk.items() if why == 'invisible-unlisted')
+    checks.append((f'{name}: no class starts invisible without being on the block list {unlisted[:5]}', not unlisted))
+    checks.append((f'{name}: every invisible block line names one exact class (no wildcards)', not any('*' in p for p in listed)))
+    stray = sorted(inv - listed)
+    checks.append((f'{name}: every class skipped as invisible is on the block list {stray[:5]}', not stray))
     rlstealth = [n for n in sk if n.startswith('RLStealth')]
-    leaked = [n for n in mons if n.lower().startswith(('rlstealth', 'stealth')) or n in ('RLNightmareSpectre',)]
+    leaked = [n for n in mons if n.lower().startswith(('rlstealth', 'stealth')) or n in listed]
     checks.append((f'{name}: no stealth or near-invisible class in the pool {leaked[:5]}', not leaked))
     checks.append((f'{name}: all 12 RLStealth classes skipped as invisible ({len(rlstealth)} skipped)',
                    len(rlstealth) == 12 and all(sk[n] == 'invisible' for n in rlstealth)))
@@ -189,6 +206,9 @@ def main():
         mons = common_checks('drla', lines, pool, checks)
         checks.append(('drla: no stock class left in the pool (DRLA replaces them)',
                        not any(n in mons for n in ('Zombieman', 'DoomImp', 'Cyberdemon'))))
+        jokes = {n for n, why in skipped(pool).items() if why == 'developer-joke-actor'}
+        checks.append((f'drla: the Agitating Revenant is blocked as a developer joke actor {sorted(jokes)}',
+                       'RLAgitatingRevenant' in jokes and 'RLAgitatingRevenant' not in mons))
         checks.append(('drla: RLCyberneticLostSoul is capped and unsafe', mons.get('RLCyberneticLostSoul', {}).get('capped') == '1'
                        and mons['RLCyberneticLostSoul']['civilwar'].startswith('unsafe')))
         invisible_checks('drla', pool, mons, checks)

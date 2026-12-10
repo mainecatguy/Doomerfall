@@ -109,63 +109,115 @@ kindclass RLTerminator           Cyberdemon
 kindclass RLAbominant            Fatso
 
 # ---------------------------------------------------------------------------------------------
-# Not spawn candidates (section 5.1 and 8.5). Classes not flagged as counted, hostile monsters,
-# and stock classes that another loaded class replaces, are left out automatically.
-#   exclude <pattern> [reason]
+# Blocked monsters: the one definition of which monster classes may never come from our tables.
+# Player-facing list and reasons: gamedesign/blocked-monsters.md (keep the two in step).
+#   block <pattern> <reason>        first match wins
+# Read once when the pool is built. Each class's result is worked out then and kept: the pool
+# leaves it out, and a class blocked as "invisible" is also stored by name, so a copy that still
+# appears in play (an Arch-vile's raise, a summon, an old save) is drawn visible after a single
+# name lookup (DoomerfallNoInvisible). Nothing here is matched again during play.
+# Besides this list, the pool leaves out on its own: classes that are not hostile monsters, that
+# are not counted as kills (unless an 'include' rule below names them), that another loaded class
+# replaces, that have no loaded art, or whose kind cannot be found (section 5.1 and 8.5).
 # ---------------------------------------------------------------------------------------------
-exclude RLCC*                  end-credits-cast
-exclude RLDRPG*                DoomRPG-summon
-exclude *Reborn                revive-product
-exclude RLAdaptive*            random-variant-selector
-exclude WolfensteinSS          not-one-of-the-17-kinds
+# No invisible enemies (owner, 2026-12-06; gamedesign/decisions/20261206-no-invisible-enemies-owner.md).
+# Listed by exact name, so every blocked class is written down here. Fuzzy and normal styles are not invisible,
+# so the Spectre's shimmer stays (stock Spectre, RLSpectre, Colourful Hell's BlackSpectre2).
+# DRLA: Doom's STEALTH flag (unseen until it attacks or is hurt, then it fades out again).
+block RLStealthZombieman       invisible
+block RLStealthShotgunguy      invisible
+block RLStealthChaingunguy     invisible
+block RLStealthDoomImp         invisible
+block RLStealthDemon           invisible
+block RLStealthCacodemon       invisible
+block RLStealthHellKnight      invisible
+block RLStealthBaronOfHell     invisible
+block RLStealthArachnotron     invisible
+block RLStealthRevenant        invisible
+block RLStealthMancubus        invisible
+block RLStealthArchvile        invisible
+block RLStealthLostSoul        invisible   # not counted as a kill, so never a pool candidate; listed so a summoned one shows
+# DRLA: drawn at alpha 0 (Nightmare Spectre additive, Mechtre translucent and fading itself back out while it chases).
+block RLNightmareSpectre       invisible
+block RLCyberneticSpectre      invisible
+# What DRLA's Nightmare and Cybernetic Arch-viles raise a dead Spectre into (uv/Spectre.txt), alpha 0. Never pool
+# candidates (revive products); listed so a raised one shows.
+block RLNightmareSpectreReborn invisible
+block RLCyberneticSpectreReborn invisible
+# Colourful Hell: STEALTH flag.
+block PurpleSpectre            invisible
+block YellowSpectre            invisible
+block RedSpectre               invisible
+block FireBluSpectre2          invisible
+# Colourful Hell: drawn translucent or additive below alpha 0.35 from the start.
+block BrownSpectre2            invisible   # translucent 0.15
+block GraySpectre2             invisible   # additive 0.25
+block GreenSpectre             invisible   # additive 0.20
+block AbyssDemon2              invisible   # additive 0.10
+# Colourful Hell: start visible but cloak from their own state code while hunting.
+block AbyssCGuy2               invisible   # Abyss Captain: fades to alpha 0.10 while chasing until it attacks or is hurt
+block AbyssLSoul2              invisible   # hides in the floor or ceiling at alpha 0.20 and stalks
+block YellowCaco               invisible   # beyond 1000 units it roams at alpha 0.1 to 0.3 ("SeekAndKill")
+# Safety net for a mod that is not listed here: a class whose defaults have the STEALTH flag, render style None, or a
+# translucent or additive style below this alpha is blocked as "invisible-unlisted" when the pool is built, and is
+# revealed like the listed ones. The encounter pool test fails if any class lands there: add it to the list above.
+set invisible_alpha 0.35
+
 # DRLA developer joke actors (actors/misc/DevelopersDevelopersDevelopersDevelopers.txt). Owner, 2026-12-09: the
 # Agitating Revenant (5000 HP, splits in two when hurt) must never spawn from our tables. Its weapon may still spawn it.
-exclude RLAgitatingRevenant    developer-joke-actor
-exclude RLDisapprovingRenegade developer-joke-actor
-exclude RLDeveloper            developer-joke-actor
-exclude RLYuuka-sama           developer-joke-actor
-exclude RLSoloSpaghetti        developer-joke-actor
-exclude RLSgtShivers           developer-joke-actor
-exclude RLamv2k9               developer-joke-actor
-exclude RLSeryder              developer-joke-actor
-exclude RLKyle873              developer-joke-actor
-exclude RLRyanCordell          developer-joke-actor
-exclude RLMarrub*              developer-joke-actor
-exclude CommanderKeen          not-one-of-the-17-kinds
-exclude BossBrain              not-one-of-the-17-kinds
-# Other games' monsters that reuse Doom's art: the beta Lost Soul and Chex Quest.
-exclude BetaSkull              other-game
-exclude Flemoidus*             other-game
-exclude ArmoredFlemoidus*      other-game
-exclude Flembrane              other-game
-exclude ChexSoul               other-game
+block RLAgitatingRevenant      developer-joke-actor
+block RLDisapprovingRenegade   developer-joke-actor
+block RLDeveloper              developer-joke-actor
+block RLYuuka-sama             developer-joke-actor
+block RLSoloSpaghetti          developer-joke-actor
+block RLSgtShivers             developer-joke-actor
+block RLamv2k9                 developer-joke-actor
+block RLSeryder                developer-joke-actor
+block RLKyle873                developer-joke-actor
+block RLRyanCordell            developer-joke-actor
+block RLMarrub*                developer-joke-actor
+
+# Not real monsters of their own: cast lists, summons, revive products, selectors and debug classes.
+block RLCC*                    end-credits-cast
+block RLDRPG*                  DoomRPG-summon
+block *Reborn                  revive-product
+block RLAdaptive*              random-variant-selector
+block RLTestVMAbort            debug-class
+block RLSkullOfTheAbyss        summoned-by-RLArmageddonBaronOfHell
 # Colourful Hell monsters that only appear as another monster's summon or later phase, or that
 # nothing spawns. Found by reading the mod's actor code; spawning the parent brings them in.
-exclude BlackSG2               summoned-by-BlackSG3
-exclude Volativecaco           summoned-by-WhiteCguy2
-exclude BabyCaco               summoned-by-Volativecaco
-exclude SpliceBaron            summoned-by-WhiteCguy2
-exclude WhiteCacoOrb1          summoned-by-WhiteCacoREAL
-exclude WhiteCacoREAL          phase-of-WhiteCaco2
-exclude SpecialSpectre2        summoned-by-WhiteHK3
-exclude WhiteHK2               phase-of-WhiteHK3
-exclude MiniSP1                summoned-by-WhiteSP11Old
-exclude WhiteSP11Old           unused-old-version
-exclude WhiteSP2               phase-of-WhiteSP11Old
-exclude WhiteSP3               phase-of-WhiteSP11Old
-exclude AbyssPortalVile        summoned-by-AbyssVile
-exclude RomeroBaronsCH         summoned-by-WhiteCybie2
-exclude RedBaron2              phase-of-RedBaron3
-exclude BlackLSoulOld3         unused-old-version
-exclude WhitePE3               phase-of-WhitePE2
-exclude PinkDemon              nothing-spawns-it
-exclude SpecialSoul            summoned-by-YellowRevenant
-exclude SummonPortalCybie      summoned-by-RedCybie
-# DRLA debug class and summons.
-exclude RLTestVMAbort          debug-class
-exclude RLSkullOfTheAbyss      summoned-by-RLArmageddonBaronOfHell
-# ID24 (Legacy of Rust) monsters, such as the Tyrant, reuse Doom's art but are not among the 17.
-exclude ID24*                  not-one-of-the-17-kinds
+block BlackSG2                 summoned-by-BlackSG3
+block Volativecaco             summoned-by-WhiteCguy2
+block BabyCaco                 summoned-by-Volativecaco
+block SpliceBaron              summoned-by-WhiteCguy2
+block WhiteCacoOrb1            summoned-by-WhiteCacoREAL
+block WhiteCacoREAL            phase-of-WhiteCaco2
+block SpecialSpectre2          summoned-by-WhiteHK3
+block WhiteHK2                 phase-of-WhiteHK3
+block MiniSP1                  summoned-by-WhiteSP11Old
+block WhiteSP11Old             unused-old-version
+block WhiteSP2                 phase-of-WhiteSP11Old
+block WhiteSP3                 phase-of-WhiteSP11Old
+block AbyssPortalVile          summoned-by-AbyssVile
+block RomeroBaronsCH           summoned-by-WhiteCybie2
+block RedBaron2                phase-of-RedBaron3
+block BlackLSoulOld3           unused-old-version
+block WhitePE3                 phase-of-WhitePE2
+block PinkDemon                nothing-spawns-it
+block SpecialSoul              summoned-by-YellowRevenant
+block SummonPortalCybie        summoned-by-RedCybie
+
+# Not one of Doom's 17 kinds, or from another game.
+block WolfensteinSS            not-one-of-the-17-kinds
+block CommanderKeen            not-one-of-the-17-kinds
+block BossBrain                not-one-of-the-17-kinds
+block ID24*                    not-one-of-the-17-kinds   # ID24 (Legacy of Rust) monsters, such as the Tyrant
+block Stealth*                 zdoom-extra               # ZDoom's stealth versions of the stock monsters
+block BetaSkull                other-game                # the beta Lost Soul
+block Flemoidus*               other-game                # Chex Quest
+block ArmoredFlemoidus*        other-game
+block Flembrane                other-game
+block ChexSoul                 other-game
 
 # Monsters not counted as kills are left out (mostly summoned helpers, such as Pain Elemental
 # skulls), except these real spawn candidates.
@@ -177,18 +229,6 @@ include RLTechnophobiaHellmine
 include RLArmageddonImp
 include RLArmageddonLostSoul
 include RLArmageddonBaronOfHell
-# ZDoom's stealth versions of the stock monsters are not among Doom's 17.
-exclude Stealth*               zdoom-extra
-# No invisible enemies (owner, 2026-12-06). The pool also skips, as "invisible", every class that starts with Doom's
-# STEALTH flag (DRLA's RLStealth*, Colourful Hell's Purple, Yellow, Red and FireBlu Spectres), render style None, or a
-# translucent style below this alpha (DRLA's Nightmare Spectre, alpha 0 additive). Fuzzy and normal styles stay, so
-# the Spectre's shimmer stays.
-set invisible_alpha 0.35
-# Colourful Hell monsters that start visible but cloak from their own state code while hunting. The reason word
-# "invisible" also makes old saves and raised or summoned copies show (DoomerfallNoInvisible).
-exclude AbyssCGuy2             invisible   # Abyss Captain: fades to alpha 0.10 while chasing until it attacks or is hurt
-exclude AbyssLSoul2            invisible   # hides in the floor or ceiling at alpha 0.20 and stalks
-exclude YellowCaco             invisible   # beyond 1000 units it roams at alpha 0.1 to 0.3 ("SeekAndKill")
 
 # ---------------------------------------------------------------------------------------------
 # Tier ladder (section 8.2). Colours are Colourful Hell's, families are DRLA's.

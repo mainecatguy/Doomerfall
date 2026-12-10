@@ -1,35 +1,38 @@
-// No invisible enemies (owner, 2026-12-06). The encounter pool no longer picks invisible classes, but two paths can
-// still put one on a Daggerfall map: a save made before that (the owner's save54: seven RLStealthChaingunguy in
-// DDSHD732), and monsters other monsters create (DRLA's Nightmare and Cybernetic Arch-viles raise a dead Spectre as
-// the invisible RLNightmareSpectreReborn or RLCyberneticSpectreReborn). Every living monster of a class the pool data
-// calls invisible (DoomerfallEncounterData.Invisible) is given DoomerfallStayVisible when a save loads or when it
-// spawns. Other maps (standard WADs) are left alone. Static, because a level's own (non-static) handlers get no
-// WorldLoaded when a save is restored.
+// No invisible enemies (owner, 2026-12-06). The encounter pool never picks a class the data file blocks as invisible,
+// but some can still appear on a Daggerfall map: a save made before the fix (the owner's save54: seven
+// RLStealthChaingunguy in DDSHD732), and monsters other monsters create (DRLA's Nightmare and Cybernetic Arch-viles
+// raise a dead Spectre as the invisible RLNightmareSpectreReborn or RLCyberneticSpectreReborn; summoners). Such a
+// monster is given DoomerfallStayVisible. Whether a class is invisible was decided once, when the pool was built
+// (DoomerfallEncounterPool.invisibleClasses); here it is one name lookup per monster. Standard WAD maps are left alone.
+// Static, because a level's own (non-static) handlers get no WorldLoaded when a save is restored.
 class DoomerfallNoInvisible : StaticEventHandler
 {
+	DoomerfallEncounterPool pool;   // set on a Daggerfall map, null elsewhere
+
+	// Each map start and save load: things placed by the map or restored from the save exist before this runs.
 	override void WorldLoaded(WorldEvent e)
 	{
-		if (!e.IsSaveGame || !Actor.DD_OnDaggerfallMap()) return;
-		let pool = DoomerfallEncounterPool.Get();
+		pool = Actor.DD_OnDaggerfallMap() ? DoomerfallEncounterPool.Get() : null;
 		if (!pool) return;
 		let it = ThinkerIterator.Create("Actor", Thinker.STAT_DEFAULT);
 		Actor mo;
 		int n = 0;
-		while (mo = Actor(it.Next())) n += Reveal(pool.data, mo);
+		while (mo = Actor(it.Next())) if (mo.bIsMonster) n += Reveal(pool, mo);
 		if (n) DDLog.Debug(String.Format("NoInvisible: made %d invisible monsters visible on load", n));
 	}
 
+	override void WorldUnloaded(WorldEvent e) { pool = null; }
+
+	// Monsters made during play. The cost per spawn is a pointer test, a flag test and, for a monster, one lookup.
 	override void WorldThingSpawned(WorldEvent e)
 	{
-		if (!e.Thing || !e.Thing.bIsMonster || !Actor.DD_OnDaggerfallMap()) return;
-		let pool = DoomerfallEncounterPool.Get();
-		if (pool && Reveal(pool.data, e.Thing)) DDLog.Debug("NoInvisible: made a spawned " .. e.Thing.GetClassName() .. " visible");
+		if (pool && e.Thing && e.Thing.bIsMonster && Reveal(pool, e.Thing))
+			DDLog.Debug("NoInvisible: made a spawned " .. e.Thing.GetClassName() .. " visible");
 	}
 
-	static int Reveal(DoomerfallEncounterData data, Actor mo)
+	static int Reveal(DoomerfallEncounterPool pool, Actor mo)
 	{
-		if (!mo.bIsMonster || mo.health <= 0 || mo.FindInventory("DoomerfallStayVisible")) return 0;
-		if (!data.Invisible((class<Actor>)(mo.GetClass()))) return 0;
+		if (!pool.IsBlockedInvisible(mo.GetClassName()) || mo.health <= 0 || mo.FindInventory("DoomerfallStayVisible")) return 0;
 		mo.GiveInventory("DoomerfallStayVisible", 1);
 		return 1;
 	}
