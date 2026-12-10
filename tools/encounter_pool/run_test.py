@@ -107,6 +107,54 @@ def common_checks(name, lines, pool, checks):
     return mons
 
 
+def skipped(pool):
+    out = {}
+    for l in pool:
+        m = re.match(r'ENCPOOL skipped (\S+) (\S+)', l)
+        if m:
+            out[m.group(1)] = m.group(2)
+    return out
+
+
+def data_class_refs():
+    """Class patterns the data file names directly: theme classes=/start= and questleader lists."""
+    refs = []
+    with open(os.path.join(REPO, 'mods', 'doomerfall', 'src', 'doomerfall_encounters.txt'), encoding='utf-8') as f:
+        for line in f:
+            s = line.split('#')[0].split()
+            if len(s) >= 3 and s[0] == 'theme':
+                for kv in s[2:]:
+                    k, _, v = kv.partition('=')
+                    if k in ('classes', 'start'):
+                        refs += [(f'theme {s[1]}', p) for p in v.split(',') if p]
+            elif len(s) >= 3 and s[0] == 'list' and s[1].startswith('questleader_'):
+                refs += [(s[1], p) for p in s[2].split(',') if p]
+    return refs
+
+
+def invisible_checks(name, pool, mons, checks):
+    """No invisible enemies (owner, 2026-12-06): stealth and near-invisible classes are skipped, none in any theme."""
+    sk = skipped(pool)
+    inv = {n for n, why in sk.items() if why == 'invisible'}
+    rlstealth = [n for n in sk if n.startswith('RLStealth')]
+    leaked = [n for n in mons if n.lower().startswith(('rlstealth', 'stealth')) or n in ('RLNightmareSpectre',)]
+    checks.append((f'{name}: no stealth or near-invisible class in the pool {leaked[:5]}', not leaked))
+    checks.append((f'{name}: all 12 RLStealth classes skipped as invisible ({len(rlstealth)} skipped)',
+                   len(rlstealth) == 12 and all(sk[n] == 'invisible' for n in rlstealth)))
+    checks.append((f'{name}: RLNightmareSpectre skipped as invisible', sk.get('RLNightmareSpectre') == 'invisible'))
+    checks.append((f'{name}: Spectres that only shimmer stay (RLSpectre in the pool)', 'RLSpectre' in mons))
+    # A name must not be an invisible class; a wildcard may also match invisible ones (the pool drops those) but must
+    # still match a visible class in the pool.
+    lowinv, lowpool = {n.lower() for n in inv}, {n.lower() for n in mons}
+    bad = []
+    for where, p in data_class_refs():
+        rx = re.compile(re.escape(p.lower()).replace(r'\*', '.*'))
+        if any(rx.fullmatch(n) for n in lowinv) and ('*' not in p or not any(rx.fullmatch(n) for n in lowpool)):
+            bad.append((where, p))
+    checks.append((f'{name}: no theme or quest leader names an invisible class {bad[:5]}', not bad))
+    return inv
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('exe')
@@ -143,8 +191,14 @@ def main():
                        not any(n in mons for n in ('Zombieman', 'DoomImp', 'Cyberdemon'))))
         checks.append(('drla: RLCyberneticLostSoul is capped and unsafe', mons.get('RLCyberneticLostSoul', {}).get('capped') == '1'
                        and mons['RLCyberneticLostSoul']['civilwar'].startswith('unsafe')))
-        checks.append(('drla: RLStealth classes are stealthy', any(n.startswith('RLStealth') for n in mons)
-                       and all('stealthy' in m['traits'] for n, m in mons.items() if n.startswith('RLStealth'))))
+        invisible_checks('drla', pool, mons, checks)
+        lowpool = {n.lower() for n in mons}
+        firsts = {}
+        for where, p in data_class_refs():
+            if where.startswith('questleader_'):
+                firsts.setdefault(where, p)
+        missing = [(w, p) for w, p in firsts.items() if p.lower() not in lowpool]
+        checks.append((f'drla: every quest leader\'s first (DRLA) choice is in the pool {missing[:5]}', not missing))
         checks.append(('drla: family tiers present (Standard 1, Nightmare 4, Technophobia 6, Armageddon 7)',
                        mons.get('RLImp', {}).get('tier') == '1' and mons.get('RLNightmareImp', {}).get('tier') == '4'
                        and mons.get('RLCyberneticImp', {}).get('tier') == '6' and mons.get('RLArmageddonImp', {}).get('tier') == '7'))
@@ -161,6 +215,13 @@ def main():
         checks.append(('chdrla: BlackImpEX is a tier 8 titan of 140 points', mons.get('BlackImpEX', {}).get('tier') == '8'
                        and abs(float(mons['BlackImpEX']['points']) - 140) < 0.01))
         checks.append(('chdrla: DRLA monsters still in the pool', 'RLImp' in mons and 'RLCyberneticLostSoul' in mons))
+        inv = invisible_checks('chdrla', pool, mons, checks)
+        chs = ['PurpleSpectre', 'YellowSpectre', 'RedSpectre', 'FireBluSpectre2']
+        checks.append((f'chdrla: Colourful Hell STEALTH Spectres skipped as invisible {sorted(inv & set(chs))}',
+                       all(n in inv for n in chs)))
+        cloaks = ['AbyssCGuy2', 'AbyssLSoul2', 'YellowCaco', 'AbyssDemon2']   # cloak from state code, or start at alpha 0.1
+        checks.append((f'chdrla: Colourful Hell cloakers skipped as invisible {sorted(inv & set(cloaks))}',
+                       all(n in inv for n in cloaks) and not any(n in mons for n in cloaks)))
 
     for name, iwad_files in (('e1m1', [mod]), ('e1m1drla', drla + [mod])):
         if want and name not in want:

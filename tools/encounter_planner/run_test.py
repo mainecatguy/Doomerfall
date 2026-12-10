@@ -141,7 +141,7 @@ def check_standin(name, pool, plans, armies, warns, out, checks):
     # checks cover them (only theme members, no warnings), so this rule is checked in the other themes.
     with open(os.path.join(REPO, 'mods', 'doomerfall', 'src', 'doomerfall_encounters.txt'), encoding='utf-8') as f:
         story = {l.split()[1] for l in f if l.startswith('theme ') and ' only=1' in l}
-    problems, standins, themed, fits = [], 0, 0, 0
+    problems, standins, themed, fits, fallbacks = [], 0, 0, 0, []
     for idx, plan in plans.items():
         a = armies[idx].get('A')
         if not a or plan['regionkind'] == '-' or plan['type'] in story:
@@ -163,8 +163,6 @@ def check_standin(name, pool, plans, armies, warns, out, checks):
             problems.append(f'{idx} standin entries {len(top)} ref {a["regionref"]}')
             continue
         s = top[0]
-        if s['kind'] == kind or any(cost(pool[e['cls']]) > afford for e in st):
-            problems.append(f'{idx} standin {[e["cls"] for e in st]} for {a["regionref"]} at afford {afford}')
         # Theme: the army as it stood before the stand-in, then every eligible affordable candidate.
         before = [e for e in a['list'] if e['role'] != 'standin']
         colour = {}
@@ -174,12 +172,22 @@ def check_standin(name, pool, plans, armies, warns, out, checks):
         famkinds = {e['kind'] for e in before if e['group'] in FAMILIES}
         inarmy = {e['cls'] for e in before}
         th = themes.get(plan['type'])
-        def eligible(c, pm):
-            if pm['kind'] == kind or not ok_use(pm) or cost(pm) > afford or c in inarmy:
+        def usable(c, pm):
+            if pm['kind'] == kind or not ok_use(pm) or c in inarmy:
                 return False
             if is_colour(pm) and colour.get(pm['kind'], pm['group']) != pm['group']:
                 return False
             return not (pm['group'] in FAMILIES and pm['kind'] in famkinds)
+        def eligible(c, pm):
+            return usable(c, pm) and cost(pm) <= afford
+        # The planner's documented fallback (RegionStandIn): when no usable candidate is affordable, the cheapest
+        # usable one stands in. Allowed only when no affordable one exists and the stand-in is that cheapest one.
+        fallback = (not any(eligible(c, pm) for c, pm in pool.items()) and len(st) == 1
+                    and cost(pool[s['cls']]) == min(cost(pm) for c, pm in pool.items() if usable(c, pm)))
+        if s['kind'] == kind or (any(cost(pool[e['cls']]) > afford for e in st) and not fallback):
+            problems.append(f'{idx} standin {[e["cls"] for e in st]} for {a["regionref"]} at afford {afford}')
+        elif cost(pool[s['cls']]) > afford:
+            fallbacks.append(f'{idx}:{s["cls"]}')
         if th and any(eligible(c, pm) and theme_matches(th, c, pm) for c, pm in pool.items()):
             if not theme_matches(th, s['cls'], pool[s['cls']]):
                 problems.append(f'{idx} {plan["type"]} standin {s["cls"]} misses the theme though a fitting one was affordable')
@@ -187,7 +195,8 @@ def check_standin(name, pool, plans, armies, warns, out, checks):
         fits += ref['group'] == s['group'] or ring_distance(kind, s['kind']) <= 2
     checks.append((f'{name}: an unpurchasable favourite kind (and only that) gets one affordable stand-in of another kind, '
                    f'theme-fitting whenever one is available ({standins} stand-ins, {themed} with a theme fit available, '
-                   f'{fits} share colour/family or sit within 2 on the kind ring) {problems[:4]}',
+                   f'{fits} share colour/family or sit within 2 on the kind ring; cheapest-when-none-affordable '
+                   f'fallback {fallbacks[:4]}) {problems[:4]}',
                    not problems and standins > 0))
     rw = [w for w in warns if 'region' in w]
     checks.append((f'{name}: no regional favourite warnings {rw[:3]}', not rw))
