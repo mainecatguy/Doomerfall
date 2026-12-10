@@ -67,7 +67,7 @@ class DoomerfallEncounterData
 	Array<int> kindTraits, kindHealth;
 	Array<String> kindPat;   Array<int> kindPatKind;
 	Array<String> kindClass; Array<int> kindClassKind;
-	Array<String> excludePat, excludeWhy;
+	Array<String> blockPat, blockWhy;   // blocked monsters (the data file's 'block' rules), first match wins
 	Array<String> includePat;
 	Array<String> groupName; Array<int> groupTier; Array<double> groupMult;
 	Array<String> tierPat;   Array<int> tierGroup;
@@ -149,7 +149,7 @@ class DoomerfallEncounterData
 			else { kindClass.Push(w[1].MakeLower()); kindClassKind.Push(k); }
 		}
 		else if (rule == "include" && n >= 2) includePat.Push(w[1].MakeLower());
-		else if (rule == "exclude" && n >= 2) { excludePat.Push(w[1].MakeLower()); excludeWhy.Push(n >= 3 ? w[2] : "excluded"); }
+		else if (rule == "block" && n >= 3) { blockPat.Push(w[1].MakeLower()); blockWhy.Push(w[2]); }
 		else if (rule == "group" && n >= 4) { groupName.Push(w[1]); groupTier.Push(w[2].ToInt()); groupMult.Push(w[3].ToDouble()); }
 		else if (rule == "tier" && n >= 3)
 		{
@@ -199,16 +199,6 @@ class DoomerfallEncounterData
 		key = key.MakeLower();
 		for (int i = 0; i < setKey.Size(); i++) if (setKey[i] == key) return setValue[i];
 		return fallback;
-	}
-
-	// No invisible enemies (owner, 2026-12-06): a class that starts invisible (DoomerfallEncounterPool.IsInvisible) or
-	// is excluded with the reason "invisible" because it cloaks from its own state code.
-	bool Invisible(class<Actor> cls)
-	{
-		if (DoomerfallEncounterPool.IsInvisible(cls, Value("invisible_alpha", 0.35))) return true;
-		String name = cls.GetClassName();
-		int ex = FirstMatch(excludePat, name.MakeLower());
-		return ex >= 0 && excludeWhy[ex] == "invisible";
 	}
 
 	// A named list from a 'list' line, split on commas into out. Empty when absent.
@@ -297,6 +287,15 @@ class DoomerfallEncounterPool play
 	Array<DoomerfallMonster> monsters;
 	// Classes that were monster-like but left out, for the test dump.
 	Array<String> excludedName, excludedWhy;
+	// Every monster class blocked as invisible, by exact class name, worked out once in Build. DoomerfallNoInvisible
+	// asks it about monsters that still appear in play (raised, summoned, or from an old save): one lookup each.
+	Dictionary invisibleClasses;
+
+	bool IsBlockedInvisible(Name cls)
+	{
+		String key = cls;
+		return invisibleClasses.At(key) != "";
+	}
 
 	static play DoomerfallEncounterPool Get()
 	{
@@ -310,6 +309,7 @@ class DoomerfallEncounterPool play
 	{
 		let p = new("DoomerfallEncounterPool");
 		p.data = DoomerfallEncounterData.Load();
+		p.invisibleClasses = Dictionary.Create();
 		for (int i = 0; i < AllActorClasses.Size(); i++) p.Consider(AllActorClasses[i]);
 		p.DropShadowedStock();
 		return p;
@@ -348,20 +348,30 @@ class DoomerfallEncounterPool play
 	private void Consider(class<Actor> cls)
 	{
 		let def = GetDefaultByType(cls);
-		// Only hostile monsters that can act. This drops Colourful Hell's wrapper stubs (not monsters), spawners and
-		// decorations. Monsters not counted as kills are mostly summoned helpers, so they need an 'include' rule.
-		if (!def.bIsMonster || def.bFriendly || def.health <= 0 || !def.SeeState) return;
+		if (!def.bIsMonster) return;
 		String name = cls.GetClassName();
 		String low = name.MakeLower();
+		// Blocked monsters: the data file's 'block' list decides first. A class blocked as invisible is remembered even
+		// when it could never be a candidate (a revive product, a summon), because it can still appear in play.
+		int b = data.FirstMatch(data.blockPat, low);
+		if (b >= 0 && data.blockWhy[b] == "invisible") invisibleClasses.Insert(name, "1");
+		// Only hostile monsters that can act. This drops Colourful Hell's wrapper stubs (not monsters), spawners and
+		// decorations. Monsters not counted as kills are mostly summoned helpers, so they need an 'include' rule.
+		if (def.bFriendly || def.health <= 0 || !def.SeeState) return;
+		if (b >= 0) { Skip(name, data.blockWhy[b]); return; }
 		if (!def.bCountKill && data.FirstMatch(data.includePat, low) < 0) { Skip(name, "not-counted"); return; }
 		if (data.noEncounter.At(low) != "") { Skip(name, "other-mod"); return; }
-		int ex = data.FirstMatch(data.excludePat, low);
-		if (ex >= 0) { Skip(name, data.excludeWhy[ex]); return; }
 		if (Actor.GetReplacement(cls) != cls) { Skip(name, "replaced-by-" .. Actor.GetReplacement(cls).GetClassName()); return; }
 		// The engine defines every game's monsters (Heretic, Hexen, ID24 and so on). Keep those whose art is loaded.
 		if (!HasArt(def.SpawnState) && !HasArt(def.SeeState)) { Skip(name, "no-sprites"); return; }
-		// No invisible enemies (owner, 2026-12-06). Monsters that cloak while playing are excluded by name in the data.
-		if (IsInvisible(cls, data.Value("invisible_alpha", 0.35))) { Skip(name, "invisible"); return; }
+		// Safety net for a mod the block list does not cover yet: a candidate that starts invisible is blocked the same
+		// way, under its own reason so the encounter pool test shows that the list needs it.
+		if (IsInvisible(cls, data.Value("invisible_alpha", 0.35)))
+		{
+			invisibleClasses.Insert(name, "1");
+			Skip(name, "invisible-unlisted");
+			return;
+		}
 
 		int kind = KindOf(cls, low);
 		if (kind < 0) { Skip(name, "no-kind"); return; }
