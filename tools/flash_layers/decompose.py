@@ -133,7 +133,11 @@ def decompose(F, P, gun_colours, s=Settings(), halo=False):
         flame = drawn & (I.saturation(F[..., :3]) > s.flame_sat) & (F[..., :3].max(-1) > s.flame_min8)
         if flame.sum() < s.flame_min_share * max(drawn.sum(), 1):
             parts = drawn.copy()          # no vivid flame: not a flash (RLHighPowerMinigun's ammo-belt sprites QMINI0-QMINK0: 0.4%)
-        halo = find_halo(F, drawn & ~parts, P[..., 3] > 0, s) if halo else z
+        if halo:
+            # RLShotgun's sprite paints the lit muzzle: the gold bead plus flame down the barrel's edges. Both sit on the gun, and
+            # both are drawn unchanged at every flash size (resize only redraws flash off the gun, so the strip would vanish).
+            halo = find_halo(F, drawn & ~parts, P[..., 3] > 0, s) | (drawn & ~parts & (P[..., 3] > 0))
+        else: halo = z
         fm = drawn & ~parts & ~halo
         gun = P.copy(); gun[parts] = F[parts]
         return Decomp('overlay', match, gun, no_change, _layer(F, fm), _layer(F, halo), P,
