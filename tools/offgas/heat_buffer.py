@@ -289,7 +289,9 @@ def split_target(h):
     return h ** 0.8 if h < 1 else h
 
 
-SPLIT_AMP = {0.3: 1.355, 0.5: 1.607, 0.7: 1.796, 1.0: 1.985, 1.5: 2.362, 2.0: 2.678}   # heat -> shift (screen px), measured by split_calibrate (minigun + shotgun, 2026-12-09)
+# heat -> shift (screen px). Measured by split_calibrate (minigun + shotgun, 2026-12-09), then set by the owner for
+# 30-100% (measured: 1.355, 1.607, 1.796, 1.985); 150% and 200% as measured.
+SPLIT_AMP = {0.3: 1.2, 0.5: 1.4, 0.7: 1.6, 1.0: 2.0, 1.5: 2.362, 2.0: 2.678}
 
 
 def split_calibrate(a, bg, levels=LEVELS):
@@ -335,10 +337,12 @@ def heat_levels(a, bg):
                 buf = np.maximum(rise_step(buf, keep), src0)
                 f = shimmer_frame(bg, P, buf, gw, 0, 0, i / FPS, amp)
                 imgs.append(f.crop(box))
-                zim.append(f.crop(zoom).resize(((zoom[2] - zoom[0]) * 3, (zoom[3] - zoom[1]) * 3), Image.NEAREST))
+                if not a.no_zoom:
+                    zim.append(f.crop(zoom).resize(((zoom[2] - zoom[0]) * 3, (zoom[3] - zoom[1]) * 3), Image.NEAREST))
             tag = f'{gun}_heat{int(round(h * 100))}'
             HM.save(imgs, os.path.join(a.out, tag))
-            HM.save(zim, os.path.join(a.out, tag + '_zoom'))
+            if zim:
+                HM.save(zim, os.path.join(a.out, tag + '_zoom'))
             print(tag, 'length', round(length, 1), 'shift px', round(amp, 2))
 
 
@@ -350,6 +354,7 @@ def main():
     ap.add_argument('--set', choices=('first', 'edge', 'smooth', 'over', 'weapon', 'levels', 'calibrate'), default='smooth')
     ap.add_argument('--still', action='store_true', help='the gun does not move')
     ap.add_argument('--perceived', action='store_true', help='levels: heat level as the eye sees it')
+    ap.add_argument('--no-zoom', action='store_true', help='levels: skip the barrel close-ups')
     ap.add_argument('--split', action='store_true', help='levels: height and strength split, strength calibrated first')
     a = ap.parse_args()
     global STILL
