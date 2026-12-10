@@ -411,3 +411,15 @@ weapon-heat attribute card (rises when fired, falls over time, drives only this 
     200% = 72, 2.68.
   - Above 100% the height carries most of the extra visibility, so the shift grows slowly. The table is in
     `SPLIT_AMP`.
+
+### Shimmer below 30%: patchy fade instead of a cutoff (2026-12-09)
+
+- **Owner-set shift:** 30% = 1.3, 50% = 1.4, 70% = 1.6, 100% = 2.0. 150% and 200% stay as measured (2.36, 2.68).
+- **Owner's question:** is shimmer vanishing below about 1.3 px realistic?
+  - There is a real visibility limit, but for each ripple, not a cutoff of the whole effect.
+  - Faint real heat haze gets shorter, patchier and rarer, while each ripple stays about as distinct.
+- **Below 30% (`split_cover`, `patch_gate`):**
+  - The shift stays 1.3 and the height stays 36 x heat (at least 4 weapon px).
+  - The share of the air that shimmers is heat / 0.3: drifting, rising pockets from a noise threshold, so 1/3 at 10%,
+    2/3 at 20%, all at 30%, none at 0%.
+- **Preview:** `--set levels --split --no-zoom --only 0 0.1 0.2 0.3`.

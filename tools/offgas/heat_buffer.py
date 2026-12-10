@@ -160,11 +160,25 @@ def gun_weights(P, mode, weap=None):
     return 0.55 * np.clip(1 - d / third, 0, 1) * al
 
 
-def shimmer_frame(bg, P, field, gunw, dx, dy, t, amp):
+def patch_gate(t, cover):
+    """Below 30% heat the shimmer gets patchy instead of weaker (owner, 2026-12-09): drifting pockets of warm air,
+    rising with the heat, cover `cover` of the screen; the rest does not shimmer. Each ripple keeps its full size."""
+    if cover >= 1:
+        return 1.0
+    if cover <= 0:
+        return 0.0
+    n = HM.noise(t * 0.8, 7, 34) + 0.4 * HM.noise(t * 0.8, 8, 15)
+    thr = np.quantile(n, 1 - cover)
+    k = np.clip((n - thr) / 0.06 + 0.5, 0, 1)
+    return k * k * (3 - 2 * k)
+
+
+def shimmer_frame(bg, P, field, gunw, dx, dy, t, amp, cover=1.0):
     """World warped by the rising heat; the gun drawn on top, itself warped by gunw (the second pass in the game)."""
     n1 = HM.noise(t, 1, 14) + 0.5 * HM.noise(t * 1.3, 2, 6)
     n2 = HM.noise(t, 3, 14) + 0.5 * HM.noise(t * 1.3, 4, 6)
-    ux, uy = (n1 / 1.5 - 0.5) * 2 * amp, (n2 / 1.5 - 0.5) * 2 * amp
+    gate = patch_gate(t, cover)
+    ux, uy = (n1 / 1.5 - 0.5) * 2 * amp * gate, (n2 / 1.5 - 0.5) * 2 * amp * gate
     fld = to_fld(field)
     f = Image.fromarray(HM.warp(bg, ux * fld, uy * fld))
     gun_s = np.asarray(HM.to_screen(shifted(P, dx, dy)))
@@ -282,7 +296,12 @@ def perceived_to_internal(h):
 # - strength: the shift that gives the target visibility at that height, found by bisection (--set split)
 # - target: heat^0.8 of 100%'s visibility below 100% (a little more than proportional), heat itself above it
 def split_length(h):
-    return max(8.0, 36.0 * h)
+    return max(4.0, 36.0 * h)
+
+
+def split_cover(h):
+    """Share of the air that shimmers: all of it from 30% heat up, fading to none at 0%."""
+    return min(h / 0.3, 1.0)
 
 
 def split_target(h):
@@ -291,7 +310,7 @@ def split_target(h):
 
 # heat -> shift (screen px). Measured by split_calibrate (minigun + shotgun, 2026-12-09), then set by the owner for
 # 30-100% (measured: 1.355, 1.607, 1.796, 1.985; 30% tried at 1.2, then 1.3); 150% and 200% as measured.
-SPLIT_AMP = {0.3: 1.3, 0.5: 1.4, 0.7: 1.6, 1.0: 2.0, 1.5: 2.362, 2.0: 2.678}
+SPLIT_AMP = {0.0: 1.3, 0.1: 1.3, 0.2: 1.3, 0.3: 1.3, 0.5: 1.4, 0.7: 1.6, 1.0: 2.0, 1.5: 2.362, 2.0: 2.678}
 
 
 def split_calibrate(a, bg, levels=LEVELS):
@@ -335,7 +354,7 @@ def heat_levels(a, bg):
             imgs, zim = [], []
             for i in range(FRAMES):
                 buf = np.maximum(rise_step(buf, keep), src0)
-                f = shimmer_frame(bg, P, buf, gw, 0, 0, i / FPS, amp)
+                f = shimmer_frame(bg, P, buf, gw, 0, 0, i / FPS, amp, split_cover(h) if a.split else 1.0)
                 imgs.append(f.crop(box))
                 if not a.no_zoom:
                     zim.append(f.crop(zoom).resize(((zoom[2] - zoom[0]) * 3, (zoom[3] - zoom[1]) * 3), Image.NEAREST))
