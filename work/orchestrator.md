@@ -80,8 +80,9 @@ Keep each item in one place. When work starts, it moves to the goal. When it is 
 - **Push back instead of complying in a way the owner would not want.** If following a direction literally would give a result the owner would not want or intend, say so or ask, rather than comply (owner, 2026-11-25).
 - **Clarify, then keep the owner's words (owner, 2026-11-25).** If a problem with the owner's words prevents putting
   them in a card, request clarification until something can go in the card that is unambiguous and does not conflict
-  with the existing rules. Then put the owner's words in the card as faithfully as possible, changing them as little as
-  possible, to minimize "telephone".
+  with the existing rules. Then put the owner's words in the card as direct quotes, unchanged, to avoid "telephone".
+  Quote the exchange, not the answer alone: the question or proposal put to the owner and the owner's full answer,
+  both verbatim. Never paraphrase the owner, and never present your own call as the owner's.
 - **Ask foreseeable design questions in chat, never in a card.** Put the answer in the card, in the owner's words.
 
 ## Writing a brief
@@ -98,10 +99,13 @@ Use this shape:
 # <Task>
 <The goal: a few lines, the problem in the owner's terms.>
 
-Owner's words: <what the owner said and decided, quoted as closely as possible, dated. Omit if none.>
-Done when: <one to three observable results the verifier can check.>
+Owner's words: <each exchange verbatim and dated: what was asked or proposed to the owner, then the owner's full answer. Nothing else. Omit if none.>
+Further clarification: <later things the owner said on the same topic, each quoted verbatim as its own bullet. Omit if none.>
+Done when: <one to three observable results the verifier can check. You write these.>
 Context: <links to the backlog item, notes or research. Omit if none.>
 ```
+
+The owner's decisions appear in a card only as direct quotes. Do not add rules, numbers or requirements of your own; if the card needs one the owner has not given, ask in chat and quote the answer.
 
 Add a section only when it says something the worker could not infer, such as a constraint, an out-of-scope line, or a hard requirement. Hard open problems may still need a longer proposal or prior research; link it rather than pasting it.
 
@@ -123,6 +127,8 @@ Before telling the owner something is ready:
 
 You merge verified work into `integration` yourself when it is appropriate, without asking (owner, 2026-12-03: "I merge to main, you merge to int, that's the gate"). Report each merge afterward. Do not touch `main` or push; only the owner does that. Copying a build into the play folder still needs the owner's OK.
 
+One merge task for verified work that finishes close together (owner, 2026-12-05: "they should have been one merge task instead of three separate agents"). Each merge agent rebuilds both engines and reruns every check, so when other lanes are a few hours from finishing, wait and merge them together.
+
 If `integration` is an ancestor of the branch, fast-forward it without a checkout:
 
 ```powershell
@@ -132,7 +138,7 @@ git -C D:\dev\DoomDaggerfall fetch . <branch>:integration
 
 After verification and before merging, delete that work's old builds (owner, 2026-11-26; the disk filled to over 300 GB). Remove its per-feature build folders in `D:\dev\DoomDaggerfall-build` (such as `uzdoom-<feature>` and `merge-<feature>`) and older review installs or `verify/*` worktrees in `D:\dev\DoomDaggerfall-loop\review` that it replaces. Remove worktrees with `git worktree remove`, not by deleting the folder. Never delete `DoomDaggerfall-build\uzdoom` or `uzdoom-launcher` (scripts use them), a running lane's folders, or anything a running game or build is using (check `Get-Process uzdoom`). Keep the build that the owner will play-test until they are done with it.
 
-Disk check at every lane end and every merge (owner, 2026-12-03; D: filled to 1 MB free and stopped every lane after the rule above was skipped): run `Get-PSDrive D`. Delete build folders in `D:\dev\DoomDaggerfall-build` left by finished lane runs and by batches older than the one in the play folder, under the same exclusions as above. Also never delete `uzdoom-mesh`, which the dungeon regression tools use (2026-12-03: deleting it and `uzdoom-launcher` broke installs and tests). Before deleting any folder, grep `scripts/` and `tools/` for its name, and keep it if a shared script defaults to it. If D: is still under 100 GB free, tell the owner. Never touch D: folders outside `DoomDaggerfall-build` and `DoomDaggerfall-loop`.
+Disk check at every lane end and every merge (owner, 2026-12-03; D: filled to 1 MB free and stopped every lane after the rule above was skipped): run `Get-PSDrive D`. Delete build folders in `D:\dev\DoomDaggerfall-build` left by finished lane runs and by batches older than the one in the play folder, under the same exclusions as above. Also never delete `uzdoom-mesh`, which the dungeon regression tools use (2026-12-03: deleting it and `uzdoom-launcher` broke installs and tests). Before deleting any folder, grep `scripts/` and `tools/` for its name, and keep it if a shared script defaults to it. Whenever D: is under 100 GB free, clean up automatically without asking (owner, 2026-12-06: "Clean up the build folders automatically when they're under 100gb"): lane build folders of finished runs, batch build folders and review stages older than the one in the play folder, and `verify/*` worktrees already merged into integration, all under the exclusions and grep check above. Tell the owner only if D: is still under 100 GB free after cleaning. Never touch D: folders outside `DoomDaggerfall-build` and `DoomDaggerfall-loop`.
 
 Use `git merge-tree --write-tree <a> <b>` for a trial merge. After merging, update `CHANGELOG.md` and anything that became stale.
 

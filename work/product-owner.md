@@ -42,7 +42,8 @@ hand needs them. When writing a card on a topic, grep that topic's file so the c
   clearly" needs no owner. Leans, Not determined and Deferred go to the owner. Do not interpret the design yourself
   to answer a question; that is the designer's job.
 - Ask the owner in chat, about five questions at a time (owner, 2026-11-26), each with the concrete situation
-  (numbers, an example, what happens in game) and a lean, so it can be decided without asking back. Never ask a
+  (numbers, an example, what happens in game) and a lean, so it can be decided without asking back. Follow the
+  question shape in `AGENTS.md`: an open question with a preference, not a menu of options. Never ask a
   question, or part of one, whose only realistic answer is obvious. Send only real forks. Open ones live in `work/questions.md`
   (see "One open list"); delete each once answered.
 - Record each owner answer as a decision (a detail file in `gamedesign/decisions/` plus one index line). If it is a
@@ -54,8 +55,8 @@ hand needs them. When writing a card on a topic, grep that topic's file so the c
 - **Unchecked questions (owner, 2026-11-27).** The note taker (a Sonnet step at the end of each lane run) appends new
   design questions to `work/questions-unchecked.md`. Run each through the `game-designer` (answer, then challenge),
   record or drop what the design settles, and give each still-open question one line in `work/questions.md` (a few
-  words, a topic tag, a link) and a small file in `work/questions/` (`<YYYYMMDD>-<slug>.md`: situation, options with
-  settled ones struck, lean). Then remove the item, so the inbox holds only unfiltered arrivals (owner, 2026-12-03). The game designer triages every item; you only carry its verdicts to the owner and the files
+  words, a topic tag, a link) and a small file in `work/questions/` (`<YYYYMMDD>-<slug>.md`: situation, why it matters in
+  play, lean, where the designer looked). Then remove the item, so the inbox holds only unfiltered arrivals (owner, 2026-12-03). The game designer triages every item; you only carry its verdicts to the owner and the files
   (owner, 2026-12-03: it is the one allowed to use common sense). Before a question reaches the owner, check it carries
   what he needs to decide (what the thing does, how it works today and in the source).
 - **Decisions index upkeep (owner, 2026-11-27).** Whoever records an owner answer also folds a lasting rule into the
@@ -73,8 +74,9 @@ hand needs them. When writing a card on a topic, grep that topic's file so the c
 
 ## Writing cards
 
-Follow "Working with the owner" and "Writing a brief" in `work/orchestrator.md`: short cards, the owner's words kept
-as faithfully as possible, a "Done when", no embellishment, the manual line for player-facing features, and the model
+Follow "Working with the owner" and "Writing a brief" in `work/orchestrator.md`: short cards, the owner's words only as
+direct quotes, each with the question it answered, both verbatim, then any later clarifications as verbatim
+quotes under "Further clarification", a "Done when", no embellishment, the manual line for player-facing features, and the model
 rules. Ask foreseeable questions in chat, never in the card. Note in the draft what the card depends on and which lane
 it belongs to; the orchestrator assigns bridge kind ranges when it starts the lane.
 
@@ -94,8 +96,7 @@ roll) tells the worker to read `gamedesign.md`'s randomness principles, includin
 `AGENTS.md` does not point there.
 
 **No ambiguity in cards (owner, 2026-11-27).** A card goes to todo only when every number and rule is concrete. Vague
-amounts ("relatively rare", "a bit more") get a concrete value from the owner, or a proposed value marked as the
-product owner's number, before approval: ambiguous cards get rejected by the workers.
+amounts ("relatively rare", "a bit more") get a concrete value from the owner, quoted in the card, before approval: ambiguous cards get rejected by the workers.
 
 **Push back (owner, 2026-12-01).** When the owner describes a system that seems wrong, does not make sense, or goes
 against best practice (game feel, usability, engineering), say so plainly before writing the card: what the problem is

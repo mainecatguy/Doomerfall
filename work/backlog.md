@@ -10,6 +10,9 @@ This is a one-line-per-item index. Open an item's file only when you need its de
 
 ## MVP
 
+- [Crowd spell gold price as Daggerfall (extremely low priority)](backlog/crowd-spell-gold-price.md): Price from magicka cost (owner, 2026-12-10).
+- [Avoid Death 10% or 30% (extremely low priority)](backlog/avoid-death-hp.md): Stays 10%; parked (owner, 2026-12-10).
+- [Make some billboard flats solid (low priority)](backlog/solid-flats.md): Deferred indefinitely (owner, 2026-12-10).
 - [First dungeon visit too slow](backlog/first-dungeon-visit-speed.md): 7-47 s converting on first visit; revisit (owner, 2026-11-27).
 - [Remove the city return freeze](backlog/city-return-freeze.md): Returning to the City of Daggerfall still freezes for about 1.2 s.
 - [Run the trapdoor checks on every dungeon (low priority)](backlog/run-all-trapdoors.md): Full run across all dungeons. Not now (owner, 2026-11-24).
@@ -95,7 +98,6 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 - [Better floor gun label](backlog/floor-gun-label.md): Plain Doom name shows for a few frames before Daggerfall's; revisit (owner, 2026-11-26).
 - [DRLA recipes as Daggerfall rewards](backlog/drla-recipes-as-daggerfall-rewards.md): Make PDA recipes an item Daggerfall can award, only when DRLA is loaded.
 - [Hotkey clothing](backlog/hotkey-clothing.md): Allow clothing on hotkeys later.
-- [Doom items replace most weapon loot](backlog/doom-weapons-in-weapon-loot.md): 80% of weapon rolls, including 5% modpacks and 1% recipes. Revisit the rate later.
 - [DRLA rarity tiers](backlog/drla-rarity-tiers.md): Five tiers, rarer per weapon in each tier. Proposal needs the owner's yes.
 - [DRLA drops from a fixed Daggerfall seed](backlog/drla-fixed-drop-seed.md): Same drop every rebuild, so drops need no storage. Waits on the lightweight location record.
 - [Doom weapons have a Daggerfall material](backlog/doom-weapon-materials.md): Material metadata on Doom weapons, rolled with the approved odds.
@@ -195,5 +197,12 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 - [Remove all sources of Doom armor](backlog/remove-doom-armor.md): Doom armor is non-functional; remove pickups, drops, stock and kit.
 - [Town cache version key](backlog/town-cache-version-key.md): pre-release; rebuild cached places when the converter changes.
 - [Sinking-floor traps recheck](backlog/sinking-floor-traps.md): check with the exact-shape converter.
-- [Material tint converter profiling](backlog/material-tint-profiling.md): later; profile and speed up once Phase 2 is built and play-tested.
+- [Spent casings from DRLA guns](backlog/drla-gun-casings.md): later; eject Schism's brass and shells from DRLA ballistic guns, capped on the floor.
+- [Lingering world gun smoke](backlog/world-gun-smoke.md): fairly high (smoke work), after the weapon plume; faint puffs left in the world that build up with sustained fire.
+- [Rising weapon smoke plume](backlog/weapon-smoke-plume.md): later; screen-space smoke from each barrel that trails when barrels spin or the player turns/moves.
+- [Rename materials: Moonstone, Dwemer, Orichalcum](backlog/rename-materials.md): card filled out, ready for todo if the owner decides to do it.
 - [Weapon heat and heat shimmer](backlog/weapon-heat-shimmer.md): test build with presets made (2026-12-09); waiting on the owner's picks (cap, cooling, max heat), then metal-mask heat sources.
+- [Weapon cook-off](backlog/weapon-cook-off.md): magazine-fed guns fire off their magazine at about 200 heat; needs the heat model; threshold and behaviour open.
+- [Soul Bound forced powers on guns](backlog/soulbound-forced-gun-powers.md): some souls force a power that does nothing on a gun; leave, drop it, or don't offer those souls.
+- [Monsters on moving platforms get stuck](backlog/moving-platform-monsters.md): leaders and escorts placed on platforms that move after load; owner doesn't care for now.
+- [Skills for the Duke 2 Rifle and Mother-in-Law](backlog/duke2-mother-in-law-skills.md): card complete; extremely low priority.

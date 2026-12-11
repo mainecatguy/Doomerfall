@@ -18,61 +18,83 @@ to `work/refinement/` with a "Sent back" note.
 
 ## Status
 
-- Play runs integration 8bcf5355 (batch 24). Integration is 1ad5d00c (batch 35, 2026-12-04: quest travel and teleports, calmed foes, Doomguy endurance; batch 34 landed 2026-12-04 by the manager: townspeople walk through real doors; batch 33 before it: exact-shape exteriors behind DD_EXACT_SHAPE=1); copying it to play needs the owner's OK.
+- Play runs integration 38505dad (batch 39, copied 2026-12-06 06:33 with the owner's OK). Integration is 01777331; everything after 38505dad is test tools and docs only, so play is current.
 - Keep 4 lanes going (owner, 2026-12-01).
-- Stopped by the owner 2026-12-04: the `bugfix` 05c run (branch `agent/bugfix-20261204-202150`, stop note in `work/notes/20261204-202150.md`). The card is trimmed to dungeon rest ambushes and held in `held/` until the outdoor packs redo is merged (owner: they could conflict); the bugfix lane is idle. Running: outdoor packs redo (lane-items, `work/queue/outdoorredo/01.opus.outdoor-packs-redo.md`; second run, continuing `agent/outdoorredo-20261204-213815` after the first stopped at its budget). Running: `bugfix` 12, 13, 14, 16 (lane-dungeon) and `magic` 02, 03 (main loop dir); low cards `bugfix` 15 and `magic` 04, 05 moved to `held/`. Merged 2026-12-04 as batch 35 (integration 1ad5d00c): `questsfull` 02b (travel and teleports) and 03 (calmed foes), and `skillcore` 11. Running: `questrewards` 02 (lane-quiet). Sent back to refinement: `playercollision` 01 (`work/refinement/playercollision-01.daggerfall-map-player-collision.md`). Stopped: `seeds` 01 (owner 2026-12-04: no tokens this week for medium and lower work; all seeds cards in `held/`). Exact exteriors and exact building interiors by default: `work/refinement/mapshape-wire-exteriors.md`.
-- `outdoorpacks` 02 REJECTED by the owner 2026-12-03 (`agent/outdoorpacks-20261203-135151`, not merged): it stores packs as JSON records plus one record per death instead of the existing monster id and save codec system. Owner approved a redo 2026-12-04, **top priority**: `bugfix` 07 runs next in the bugfix lane (renamed `05a`), the redo was sent back to refinement and re-approved 2026-12-04 with the owner's new design (grid of wandering herds; item 1).
-- `questsfull` paused: its branches are built on the rejected outdoor packs branch (state below). 04 and 05 are in `held/`.
+- No high or critical card can start (2026-12-06): questsfull 02 was blocked on an owner question, answered 2026-12-06 (leaders in houses: smaller monsters, see the card); crowd spells through walls (high, owner: "Doom rules") is with the PO in `work/refinement/magic-06b-crowd-spell-followups.md`.
+- Priority not set by the owner yet: `bugfix` b7 look reach +30% (`work/queue/bugfix/b7.sonnet.look-reach-30-percent.md`) and `materials` 01 world-placed guns get a material (`work/queue/materials/01.opus.weapon-material-tints.md`; tint part removed, runs after `materialtint` 02).
 - Open owner questions from merged work: Doomguy borrows the Warrior's attributes, biography and broadsword; picking a self spell casts it at once.
-- `dungeonshape` 03 verified 2026-12-03 (`agent/dungeonshape-20261203-183658`), merged as batch 26 behind its off-by-default switch. Owner demo: `review\exact-shape-paired-20261203-3\play.bat`.
 
 ## Ready, highest priority first
+00. `levelup` 02 (`work/queue/levelup/02.opus.clean-loads.md`), approved by the owner, 2026-12-10, **critical priority**: loads must not carry past game state (known: unspent level-up via the close key, windows left open by Doom's load).
+00b. `levelup` 03 (`work/queue/levelup/03.opus.load-and-death-audit.md`), approved by the owner, 2026-12-10, **critical priority**, after levelup 02: audit clean loads and death sync, fix what it finds, report what it passes on.
+00b2. `droppiles` 01 (`work/queue/droppiles/01.opus.drop-piles-persist.md`), approved by the owner, 2026-12-10, **critical priority**: monster-drop piles vanish across visits and loads.
+00b3. `oversightfix` 01 (`work/queue/oversightfix/01.opus.shop-guns-after-load.md`), approved by the owner, 2026-12-10, **critical priority**: shops sell no guns after a fresh-session load.
+00b4. `oversightfix` 02 (`work/queue/oversightfix/02.opus.building-doors-lock.md`), approved by the owner, 2026-12-10, **critical priority**: Doom doesn't lock building doors (owner confirmed).
+00b5. `oversightfix` 06 (`work/queue/oversightfix/06.sonnet.overnight-commits-only-work.md`), approved by the owner, 2026-12-10, **critical priority**: overnight lane saves commit only their work, never logs with machine or license details.
+00c. `cleanup` 01 (`work/queue/cleanup/01.sonnet.remove-old-random-pack-code.md`), approved by the owner, 2026-12-10, **high priority**: delete the old random outdoor pack code the redo left behind.
+00d. `oversightfix` 03 (`work/queue/oversightfix/03.opus.quest-targets-ignore-monsters.md`), approved by the owner, 2026-12-10, **high priority**: quest targets don't fight or take damage from other monsters.
+0b. `magic` 08 (`work/queue/magic/08.opus.touch-spells-centre.md`), approved by the owner, 2026-12-09, **high priority**: touch spells land on the touched monster or at Doom punch reach in front of the player, through one common point.
+0c. `magic` 09 (`work/queue/magic/09.opus.crowd-spells-line-of-sight.md`), approved by the owner, 2026-12-09, **high priority, after `magic` 08**: crowd spells affect the nearest X monsters Doom's splash would reach (sight and distance), so walls block them.
+0d. `testsaves` 01 (`work/queue/testsaves/01.opus.gun-test.md`), approved by the owner, 2026-12-09, **high priority**: generator plus gun test setup, every supported gun in every material with lots of ammo in every ammo material, split as the engine allows.
+0e. `testsaves` 02 (`work/queue/testsaves/02.opus.magic.md`), approved by the owner, 2026-12-09, **high priority, after `testsaves` 01**: magic test save, every spell gathered by script, full spellmaker access, lots of gold, maxed magic skills, awake monsters.
+0f. `heat` 02 (`work/queue/heat/02.opus.per-gun-heat-test-batch.md`, **high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`.
+0g. `weaponloot` 01 (`work/queue/weaponloot/01.opus.doom-weapons-replace-all.md`), approved by the owner, 2026-12-09, **high priority**: every Daggerfall weapon becomes a playable Doom weapon (or Doom item) at its rarity, keeping its material, through the existing loot systems.
+0h. `storeammo` 02 (`work/queue/storeammo/02.opus.shop-ammo-lots.md`), approved by the owner, 2026-12-10, **high priority**: much more shop ammo through shop lots; specialty stocks, general stores about 200 of basic types, quality shapes amount and rarity.
+0i. `ammoprices` 02 (`work/queue/ammoprices/02.sonnet.triple-ammo-prices.md`), approved by the owner, 2026-12-10, **high priority**: triple every ammo price from where it is now, all tiers; reprice on load.
+0j. `townspeople` 04 (`work/queue/townspeople/04.opus.hangouts-by-size.md`), approved by the owner, 2026-12-10, **high priority**: haunts include houses weighted by size; natural standing groups; agent has creative liberty and reports back.
+0k. `civilwar` 01 (`work/queue/civilwar/01.opus.normal-enemies.md`), approved by the owner, 2026-12-10, **high priority**: Civil War armies are normal enemies that also fight each other; stances removed.
 
-1. outdoor packs redo, old `bugfix` 05b (`work/queue/outdoorredo/01.opus.outdoor-packs-redo.md`, running in lane-items since 2026-12-04), approved by the owner, 2026-12-04, **top priority**:
-   outdoor packs redo with the owner's new design (grid of wandering herds, packs never expire, dead stay dead). Bugfix lane, from
-   its last branch (`agent/bugfix-20261204-192912`).
-2. `bugfix` 05c, HELD until the outdoor packs redo is merged (owner, 2026-12-04) (`work/queue/bugfix/held/05c.opus.encounter-trigger-and-spot-seeds.md`), approved by the owner, 2026-12-04, high priority: deterministic dungeon rest ambushes only (owner, 2026-12-04: outdoor part dropped, replaced by the outdoor redo); bugfix lane.
+##Medium 
 3. `seeds` 01 (`work/queue/seeds/01.opus.quest-foes-and-quest-rolls.md`), approved by the owner, 2026-12-04, **medium priority**: deterministic quest foe names and quest rolls.
-4. `mapshape` 02 (`work/queue/mapshape/02.opus.wire-exact-exteriors.md`), approved by the owner, 2026-12-04: use
-   exact-shape exteriors (towns, dungeon exteriors, wilderness) in the game, behind `DD_EXACT_SHAPE`.
-5. `bugfix` 12 (`work/queue/bugfix/12.opus.paired-load-freeze.md`), approved by the owner, 2026-12-04, **high (critical bug) priority**: loading a save can leave paired games frozen.
-6. `bugfix` 13 (`work/queue/bugfix/13.opus.load-in-building-quest-stall.md`), approved by the owner, 2026-12-04, **high priority**: loading a save inside a building stalls quests.
-7. `bugfix` 14 (`work/queue/bugfix/14.opus.coven-doors.md`), approved by the owner, 2026-12-04, **high priority**: covens may have no dungeon door.
-8. `bugfix` 16 (`work/queue/bugfix/16.opus.menu-background-disappears.md`), approved by the owner, 2026-12-04, **high priority**: the Doom game behind many Daggerfall menus disappears; make every menu show it.
-9. `magic` 02 (`work/queue/magic/02.opus.mark-and-recall.md`), approved by the owner, 2026-12-04, **high priority**: Mark and Recall.
-10. `magic` 03 (`work/queue/magic/03.sonnet.hp-restoration-3x.md`), approved by the owner, 2026-12-04, **high priority**: every HP restoration source is 3x.
-11. `questrewards` 02 (`work/queue/questrewards/02.opus.doom-weapon-rewards.md`), approved by the owner, 2026-12-04, **high priority**: quest weapon rewards become Doom weapons.
-12. `questsfull` 01 (`work/queue/questsfull/01.opus.people-and-items.md`), owner 2026-12-02, high priority, after
-   `bugfix` 05b: people and items.
-15. `questsfull` 05 (`work/queue/questsfull/05.opus.quest-leaders-and-packs.md`), owner 2026-12-02, high priority, after
-   `bugfix` 05b: quest leaders and their packs.
-16. `questsfull` 04 (`work/queue/questsfull/04.opus.never-exercised-commands.md`), owner 2026-12-02, high priority, after
-   `bugfix` 05b: commands never exercised (after 1-3).
-
-17. `corpsedecay` 01 (`work/queue/corpsedecay/01.opus.corpses-decay.md`), approved by the owner, 2026-12-04, **medium priority**: corpses decay after 3 game days; deaths are never forgotten.
-18. `rifles` 02 (`work/queue/rifles/02.opus.common-rifles.md`), approved by the owner, 2026-12-04, **medium priority**: common rifles from Realm667 (Bolt-Action, Infantry, Lever-Action), uncommon Hunting Rifle, rare Schism Heavy Rifle; Light Carbine removed; credits.txt in every distribution.
-19. `mainquest` 02 (`work/queue/mainquest/02.opus.main-quest-pass.md`), owner 2026-12-02, medium-low priority: play every
+15j. `bugfix` b9 (`work/queue/bugfix/b9.opus.drla-assembly-keeps-material.md`), approved by the owner, 2026-12-06, **medium priority**: DRLA assemblies keep the source weapon's material.
+18. `mainquest` 02 (`work/queue/mainquest/02.opus.main-quest-pass.md`), owner 2026-12-02, medium-low priority: play every
    main quest stage and list blockers, with fast scripted runs that become a weekly health test (owner, 2026-12-04). **Runs only after the known quest issues are fixed (`questsfull`) and magic works (`magic` cards for Mark and Recall and
    3x HP restoration; damage spells not needed)** (owner, 2026-12-04: otherwise too many reports to triage).
 
-21. `skillperks` 12 (`work/queue/skillperks/12.sonnet.jumping-75-no-fall-damage.md`), owner 2026-12-03: Jumping 75 negates fall damage.
-22. `skillperks` 13 (`work/queue/skillperks/13.opus.energy-weapons-explosions.md`), approved by the owner, 2026-12-04:
+19. `skillperks` 12 (`work/queue/skillperks/12.sonnet.jumping-75-no-fall-damage.md`), owner 2026-12-03: Jumping 75 negates fall damage.
+20. `skillperks` 13 (`work/queue/skillperks/13.opus.energy-weapons-explosions.md`), approved by the owner, 2026-12-04:
     Energy Weapons burn conversion and explosions at 50, 75 and 100.
-23. `townspeople` 02 (`work/queue/townspeople/02.opus.walk-through-real-doors.md`), owner 2026-12-03: townspeople walk through real doors; check schedules.
+21. `townspeople` 02 (`work/queue/townspeople/02.opus.walk-through-real-doors.md`), owner 2026-12-03: townspeople walk through real doors; check schedules.
 
-24. `testtools` 01 (`work/queue/testtools/01.sonnet.test-games-outlive-timeout.md`), approved by the owner, 2026-12-04, **low priority**: test games must not outlive their quiet_run timeout.
+15k. `supplycrates` 01 (`work/queue/supplycrates/01.opus.remove-supply-crate-piles.md`), approved by the owner, 2026-12-09, **medium priority**: remove supply crate piles (1 to 3 items stacked on one spot) from dungeons.
+15l. `launcher` 01 (`work/queue/launcher/01.sonnet.fullscreen-as-uzdoom.md`), approved by the owner, 2026-12-10, **medium priority**: player install starts fullscreen or windowed as UZDoom saved it.
+15m. `oversightfix` 04 (`work/queue/oversightfix/04.opus.outdoor-npc-use.md`), approved by the owner, 2026-12-10, **medium priority**: Use works on outdoor faction NPCs (covens).
+15n. `netevents` 01 (`work/queue/netevents/01.opus.no-bridge-data-through-netcode.md`), approved by the owner, 2026-12-10, **medium priority**: find why bridge data goes through Doom's netcode; move it to the bridge and forbid it unless there's a real reason.
+15o. `oversightfix` 05 (`work/queue/oversightfix/05.opus.fast-travel-position-handshake.md`), approved by the owner, 2026-12-10, **medium priority**: fast travel can't pull the player back.
 
-25. `bugfix` 15 (`work/queue/bugfix/15.sonnet.teleport-failed-message.md`), approved by the owner, 2026-12-04, **low priority**: "Teleport failed" bug-report message.
-26. `magic` 05 (`work/queue/magic/05.opus.soul-trap.md`), approved by the owner, 2026-12-04, **low priority**: Soul Trap gives the killed Doom monster's soul.
-27. `magic` 04 (`work/queue/magic/04.opus.damage-spells-proposal.md`), approved by the owner, 2026-12-04, **lower priority**: proposal for damage spells on Schism spell weapons (proposal only).
-28. `seeds` 02 (`work/queue/seeds/held/02.opus.loot-outside-lootseed.md`), approved by the owner, 2026-12-04, **low priority**: loot rolled outside a LootSeed scope.
-29. `seeds` 04 (`work/queue/seeds/held/04.opus.remaining-random-audit.md`), approved by the owner, 2026-12-04, **low priority**: finish the seed audit.
-30. `seeds` 03 (`work/queue/seeds/held/03.sonnet.guard-and-creature-ids.md`), approved by the owner, 2026-12-04, **very low priority**: guard and creature ids from the clock.
+## Medium-low
 
-All seeds cards sit in `held/` (owner, 2026-12-04: "We need to work on more important things than seeds 1-4").
+21a. `lockpick` 06 (`work/queue/lockpick/06.opus.several-targets.md`), approved by the owner, 2026-12-09, **medium-low priority**: lockpicking minigame with 1 to 5 arcs by lock difficulty, Use or Fire to pick, retries by skill, input held until done, Escape quits.
+21a2. `lockpick` 07 (`work/queue/lockpick/07.opus.minigame-sounds.md`), approved by the owner, 2026-12-09, **medium-low priority, after `lockpick` 06**: propose candidate sounds for the four lockpicking moments (hit, win, miss, pick breaks) for the owner to choose.
+21a3. `mainquestlevels` 04 (`work/queue/mainquestlevels/04.opus.main-quest-dungeon-themes.md`), approved by the owner, 2026-12-09, **medium-low priority**: proposal of main quest dungeon enemy themes, with what Daggerfall had there.
 
-31. `bugfix` 09b (`work/queue/bugfix/held/09b.opus.autosave-ammo-tier-investigation.md`), approved by the owner, 2026-12-04, **low priority**: investigate why map-change autosaves may skip ammo tiers and report to the owner (no fix).
-32. `testtools` 02 (`work/queue/testtools/02.sonnet.paired-tests-gpu-without-display.md`), approved by the owner, 2026-12-04, **low priority**: paired tests on the RTX 5080 with the display off.
+## Low
+
+21b0. `graveyards` 01 (`work/queue/graveyards/01.opus.skip-random-quests.md`), approved by the owner, 2026-12-09, **low priority**: quests that pick a random dungeon skip the 28 graveyards with no entrance.
+21b01. `mainquestlevels` 05 (`work/queue/mainquestlevels/05.opus.relevel-story-revisits-research.md`), approved by the owner, 2026-12-09, **low priority**: research which main quest revisits have a story reason and new Daggerfall enemies; report back, no game change.
+21b02. `reflex` 01 (`work/queue/reflex/01.sonnet.remove-reflex-list.md`), approved by the owner, 2026-12-10, **low priority**: remove the reflex list from the New Game summary sheet.
+
+21b. `bugfix` c1 (`work/queue/bugfix/c1.sonnet.look-registry-dangling-pointer.md`), approved by the owner, 2026-12-06, **low priority**: look registry keeps no dangling actor pointer.
+
+22. `testtools` 01 (`work/queue/testtools/01.sonnet.test-games-outlive-timeout.md`), approved by the owner, 2026-12-04, **low priority**: test games must not outlive their quiet_run timeout.
+
+23. `bugfix` 15 (`work/queue/bugfix/15.sonnet.teleport-failed-message.md`), approved by the owner, 2026-12-04, **low priority**: "Teleport failed" bug-report message.
+24. `magic` 05 (`work/queue/magic/05.opus.soul-trap.md`), approved by the owner, 2026-12-04, **low priority**: Soul Trap gives the killed Doom monster's soul.
+25. `magic` 04 (`work/queue/magic/04.opus.damage-spells-proposal.md`), approved by the owner, 2026-12-04, **lower priority**: proposal for damage spells on Schism spell weapons (proposal only).
+25a. `magic` 07 (`work/queue/magic/07.sonnet.fractional-magicka-saved.md`), approved by the owner, 2026-12-09, **low priority**: leftover fractional magicka is saved.
+26. `seeds` 02 (`work/queue/seeds/held/02.opus.loot-outside-lootseed.md`), approved by the owner, 2026-12-04, **low priority**: loot rolled outside a LootSeed scope.
+27. `seeds` 04 (`work/queue/seeds/held/04.opus.remaining-random-audit.md`), approved by the owner, 2026-12-04, **low priority**: finish the seed audit.
+28. `seeds` 03 (`work/queue/seeds/held/03.sonnet.guard-and-creature-ids.md`), approved by the owner, 2026-12-04, **very low priority**: guard and creature ids from the clock.
+
+29. `bugfix` 09b (`work/queue/bugfix/held/09b.opus.autosave-ammo-tier-investigation.md`), approved by the owner, 2026-12-04, **low priority**: investigate why map-change autosaves may skip ammo tiers and report to the owner (no fix).
+30c. `bugfix` 29 (`work/queue/bugfix/held/29.sonnet.loot-polls-scan-whole-dungeon.md`), approved by the owner, 2026-12-05, **low priority**: two loot polls stop scanning the whole dungeon four times a second (after bugfix 22).
+30d. `bugfix` 28 (`work/queue/bugfix/held/28.sonnet.drop-duplicate-shop-shelves.md`), approved by the owner, 2026-12-05, **low priority**: Daggerfall's save stops keeping a second copy of shop shelves that the pile ledger holds. Making sure it won't break the game is part of the task; a report with no change is acceptable. **Paused (owner, 2026-12-06)**: a run was stopped after 3 minutes; partial work on branch `held/bugfix-28-shop-shelves-partial`.
+
+## Very low
+
+30. `corpses` 01 (`work/queue/corpses/01.sonnet.all-corpses-decay.md`), approved by the owner, 2026-12-10, **very low priority**: every corpse decays; never-decay list removed.
+31. `bfg` 01 (`work/queue/bfg/01.sonnet.bfg-uncommon.md`), approved by the owner, 2026-12-10, **very low priority**: BFG 9000 uncommon everywhere; no quest reward always a BFG.
+32. `facing` 01 (`work/queue/facing/01.opus.monster-facing-doorway.md`), approved by the owner, 2026-12-10, **very low priority**: placed monsters face the nearest doorway, random fallback.
 
 ## Held until a condition is met (may start without asking once it is)
 
@@ -84,11 +106,3 @@ All seeds cards sit in `held/` (owner, 2026-12-04: "We need to work on more impo
 25. `townoverhangs` 01 (`work/queue/townoverhangs/held/01.opus.town-overhang-3d-floors.md`): solid tops for town
    overhangs. Held until the owner reads the `mapgen` 01 proposal, which may solve it another way. May also be
    overtaken by `dungeonshape` 02.
-
-## Quests full, state 2026-12-03 (all on the rejected `outdoorpacks` 02 base)
-
-- 01 people and items: unfinished, out of budget (`agent/questsfull-20261203-150901`); waits on an owner answer about forcing the social offer.
-- 02 travel and teleports: verified (`agent/questsfull-20261203-163829`); cannot merge until it is moved off the rejected base.
-- 03 calmed foes: unfinished (`agent/questsfull-20261203-181655`); three owner questions (pass-through when calm, frozen pose, immune to non-player damage).
-- 05 quest leaders and packs: started on $3.20, untested (`agent/questsfull-20261203-185854`); held in `held/` until outdoor packs are redone, since it changes pack sending.
-

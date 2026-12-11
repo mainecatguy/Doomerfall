@@ -9,6 +9,10 @@ Line format: `- <sheet item or decision file> answered: <card> can continue (<on
 ## Pending
 
 - New in todo: skillperks 10, Rifles perks (owner approved 2026-11-28, normal priority).
+- Owner (2026-12-10): agents must report a known broken state they leave behind, not only note it in a code comment. Example: the agent that built Doom's close key for Daggerfall windows left a comment (`DoomerfallSkillXp.cs:62-65`) that a level-up sheet can close with points unspent, and never reported it; it became the critical `levelup` 02. Probably already a rule: check that it is, and that it reaches worker agents.
+- Suspected oversights now carded (2026-12-10), remove from `suspectedoversights.md`: monster-drop piles vanish → `droppiles` 01 (critical); Doom item lost after load, net command misparse after long save, loading pause releases after 60 s, load during Recall, WorldLoaded skipped after load → `levelup` 03 audit (critical); graveyard dungeons with no entrance → `graveyards` 01. Town cache version key is already backlog (`backlog/town-cache-version-key.md`).
+- More oversights carded (2026-12-10), remove from `suspectedoversights.md`: shop GunSet after load, Doom does not lock building doors, Civil War kills quest target, outdoor NPC use fails → `oversightfix` 01-04. Recheck of the rest: `work/notes/20261210-oversights-recheck.md` (2 stale, 1 covered).
+- More oversights carded (2026-12-10), remove from `suspectedoversights.md`: fast travel outlasts 30 s → `oversightfix` 05 (medium); loop WIP commit sweeps untracked files → `oversightfix` 06 (critical). Guard bots trigger action records struck by the owner (archived). Joined town maps is stale: the owner confirms towns and dungeons are seamed into separate maps (archived).
 ## Sent
 
 ### 2026-11-28

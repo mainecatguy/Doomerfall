@@ -2,7 +2,7 @@
 
 ## What we are making
 
-This software project combines Daggerfall Unity with UZDoom. The design goal is simple: "daggerfall, but oops we replaced all the monsters with slaughter map sized packs from doom, and that ebony mace that dropped got converted to an energy machinegun from the doom roguelike arsenal extended mod, and when NPCs get angry at you they behave like Doom NPCs."
+This software project combines Daggerfall Unity with UZDoom.
 
 **Current status:** Early pre-alpha.
 
@@ -30,6 +30,7 @@ These pillars must survive every decision:
 | `work/backlog.md` | One-line index of work that needs owner input or depends on unfinished work. |
 | `work/backlog/` | One detail file per backlog item. Open only the items you need. |
 | `work/future-ideas.md` | Unplanned ideas for after the initial release. Never start these unless the owner asks. |
+| `work/least-priority.md` | Known issues the owner says will almost certainly never be done, one file each in `work/least-priority/`. Never start these unless the owner asks. |
 | `work/notes/` | Plans, findings, and play-test lists, one file per run. |
 | `work/agent-reports/` | Raw questions and oversights from overnight agents, one file per run, awaiting orchestrator triage. Not committed. |
 | `work/questions.md` | Triaged open questions for the owner. Managed by the orchestrator and not committed. |
@@ -45,18 +46,6 @@ These pillars must survive every decision:
 - If you are a manager or orchestrator, read `work/orchestrator.md`.
 - If you are the product owner, read `work/product-owner.md`.
 - **Todo** is ready: approved by the owner, needing no owner input, and depending only on finished work or earlier todo items. Automated loops take work only from `work/todo.md`.
-- **Backlog** is not ready. Never start backlog work unless the owner asks. New ideas and owner-accepted discovered work go here, as one index line in `work/backlog.md` plus a detail file in `work/backlog/`.
-- Only the owner approves moving an item from backlog to todo. If a todo item turns out to be blocked, move it to the backlog and say what it is waiting on.
-
-## Current milestone
-
-Reach the MVP in `architecture.md`. First prove these hurdles are solvable:
-
-1. Load generated Daggerfall areas into a running UZDoom without restarting.
-2. Keep coordinates and world interactions in sync between engines.
-3. Coordinate save, load, and death without desyncing.
-4. Turn off Daggerfall's 3D world while its logic and 2D UI keep running.
-
 
 ## Engine ownership
 
@@ -76,35 +65,44 @@ Do not make wholesale game system design choices without the owner's preferences
 `gamedesign/decisions.md` and the topic files in `gamedesign/` (grep for the topic; do not read them whole). Ask only
 if you find no clear answer.
 
-If you are talking with the owner and `work/questions.md` is not empty, present its questions at the start of the conversation. Remove each question once it is answered.
+**Ask only real design questions.** Test: would a player notice which way it went? If not, it is an engineering call:
+make it and note it. Write each question so the owner can answer without asking back:
 
-Worker agents never edit this file. In an overnight run, report questions through the `questions` status field. Otherwise, put them in a "Questions for the owner" section of your final report. The orchestrator triages them into this file.
+- What the thing is, in one or two plain sentences, with no card IDs or internal terms left unexplained.
+- Why it matters in play: what the player would see or feel.
+- Your preference and why, if you have one.
+- Where you already looked for the answer.
+
+Ask an open question, not a menu: never "should it be A, B or C?" (owner, 2026-12-10).
+
+Worker agents never edit this file. In an overnight run, report questions through the `questions` status field. Otherwise, put them in a "Questions for the owner" section of your final report.
 
 @work/questions.md
 
 ## Suspected oversights
 
-Report only major missed dependencies, missed gaps, or critical bugs that are outside your current task. Do not report minor issues, style, or ideas. Give what is wrong, the evidence, what it could break, and your confidence. Do not investigate further or fix it.
+Report only major missed dependencies, missed gaps, or critical bugs that are outside your current task. Check `work/least-priority.md` first and do not report what is already listed there. Genuine but  minor issues may be reported. Give what is wrong, the evidence, what it could break, and your confidence. Do not investigate work that is not in the scope of your task.
 
 In an overnight run, use the `oversights` status field. Otherwise, use a "Suspected oversights" section of your final report. Worker agents never edit `work/suspectedoversights.md`. The orchestrator triages reports into it.
 
 ## Working rules
 
-- A known serious flaw and misalignment in Opus models is a tendency to generalize a one-time direction into a rule. Try not to do this.
+- **Hard rule: an owner instruction or correction applies to the case it was given for.** It becomes a standing rule only when the owner says to make it one. A short reply such as "sure" approves that one thing. Do not write it into rules, cards or memory as a general policy.
+- **Hard rule: licensing is the owner's call.** Do what the owner asks with art and assets. Do not add copyright caveats, restrictions or workarounds to the request or to cards. The game data rule below still holds by default.
 - Solve the assigned task and avoid unrelated refactors.
 - Prefer the simplest approach that solves the problem.
 - Inspect the real code and data before relying on an assumption.
 - Report uncertainty and failed approaches honestly. A clear negative result is useful.
+- When reasonable, keep complicated new code or complicated new systems decoupled from existing systems.
 - Keep vendored engine changes small and easy to identify.
 - Never write to the player's screen or game console, except for Daggerfall's messages, messages that inform the player, and output behind your own test flags. Diagnostics go through `DD_DebugPrintf` (C++) or `DDLog.Debug` (ZScript), which reach stdout and log files but not the player.
 - Test hooks in game code are allowed behind a command-line flag, but use them sparingly. Put the test logic in its own file, such as a separate test component or a derived class, and keep the hook in a main class to a line or two, so agents reading that class do not load test code.
 - Unless told to by the owner, never commit game data or files derived from it, including generated maps and textures. Generally, if game data is bundled with Daggerfall or Doom base wad, assume they will be included as separate resources the game installs, and pull from there.
 - Code changes go to the `integration` branch. Agents never push to or merge into `main`. Only the owner does that.
 - The project owner is one person on a limited budget. Avoid wasteful builds, broad searches, and unnecessary subagents.
-- The owner may be using the computer. Start every program that opens a window (UZDoom, Daggerfall Unity, the launcher, Unity builds, and any test script that starts them) through `python D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py --timeout <seconds> [--cwd <dir>] -- <program> <args>`. It runs the program and everything it starts on a private desktop the owner never sees, where nothing can show a window, take focus, or touch the mouse, and it adds `-noactivate -nosound` for UZDoom and `-dfmute` for Daggerfall Unity. A whole test script may be wrapped the same way. UZDoom pauses in background, so add `+i_pauseinbackground 0 +vid_activeinbackground 1 +vid_lowerinbackground 0`. Start paired games through the launcher with `--minimized`. Use `--user-desktop` only for something that cannot work on a private desktop, and say why in your notes. Minimized frame rates are not necessarily real performance. Routine launches need no checking. `tools/quiet_probe/quiet_probe.py` is only for finding out what reached the owner when something did. Between 2AM and 7AM, consider this rule relaxed.
+- The owner may be using the computer. Start every program that opens a window through `python D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py --timeout <seconds> [--cwd <dir>] -- <program> <args>`. It runs the program and everything it starts on a private desktop the owner never see, that does not touch the mouse, and it adds `-noactivate -nosound` for UZDoom and `-dfmute` for Daggerfall Unity. A whole test script may be wrapped the same way. UZDoom pauses in background, so add `+i_pauseinbackground 0 +vid_activeinbackground 1 +vid_lowerinbackground 0`. Start paired games through the launcher with `--minimized`. Use `--user-desktop` only for something that cannot work on a private desktop, and say why in your notes. Minimized frame rates are not necessarily real performance. Routine launches need no checking. `tools/quiet_probe/quiet_probe.py` is only for finding out what reached the owner when something did. Between 2AM and 7AM, consider this rule relaxed.
 - The author's display device is turned off at night.
-- Keep in mind that your dev machine has an RTX 5080 and the fastest available solid state drive on the entire hardware market, so performances are kind of an upper bound, it's the best it's gonna do on any machine.
-
+- Keep in mind that your dev machine has an RTX 5080 and the fastest available solid state drive on the entire hardware market, so performances are an upper bound.
 ## Building
 
 Run from the repo root. Build output stays outside the repo, in `../DoomDaggerfall-build`.
@@ -126,7 +124,7 @@ Start-Process Unity.exe -Wait -ArgumentList '-projectPath daggerfall-unity-maste
 
 Success means `daggerfall-unity-master/Logs/cli-build.log` contains `CliBuild result: Succeeded`. The game is written to `daggerfall-unity-master/Builds/Windows64/`, which git ignores.
 
-**Unity licensing is handled by quiet_run.** Before every Unity editor launch (`Unity.exe` from `PATH`, or the full `...\Editor\Unity.exe` path) it makes sure Unity Hub's licensing helper serves the license, starting it outside every lane if needed, and retries once on a license failure (`tools/unity_license/`). Do not work around a license failure any other way: no signing in, no manual activation, no killing Hub, no ULF edits. If quiet_run still reports a license failure after its retry, report `BLOCKED` with the quiet_run output.
+**Unity licensing:** quiet_run handles it for every Unity editor launch. Never work around a license failure yourself (no signing in, manual activation, killing Hub or editing license files). If quiet_run still reports one, report `BLOCKED` with its output.
 
 ## Verification
 

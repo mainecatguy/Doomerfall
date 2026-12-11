@@ -1,4 +1,6 @@
 ﻿
+
+> Moved to `work/queue/mapshape/03.opus.exact-shape-by-default.md` (owner 2026-12-05: urgent).
 Also (batch 29 merge agent, 2026-12-04): building interiors convert exact only with `DD_EXACT_SHAPE=1` (`CityExport.cs:81`). Batch 29 made exact the default for dungeons and removed `play-exact.bat`, so no launcher gives exact interiors any more. A small card could make interiors follow the new default (grid behind `DD_GRID_SHAPE=1`), with their paired building-load check.
 
 ## Update (manager, 2026-12-04): `mapshape` 02 verified (`agent/mapshape-20261204-053642`)

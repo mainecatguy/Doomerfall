@@ -1,0 +1,25 @@
+{
+  "hooks": {
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Keep in the summary which role this session holds (orchestrator, product owner or worker) and what work is in flight.'"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'If you are the orchestrator, reread work/orchestrator.md now. If you are the product owner, reread work/product-owner.md and follow its After each compaction steps.'"
+          }
+        ]
+      }
+    ]
+  }
+}
