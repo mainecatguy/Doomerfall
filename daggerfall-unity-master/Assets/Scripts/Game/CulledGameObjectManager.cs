@@ -101,6 +101,13 @@ namespace DaggerfallWorkshop.Game
         {
             return obj && culledObjects.ContainsKey(obj.GetInstanceID());
         }
+
+        // [Doomerfall] The parent a culled object had before it was culled, or null when it is not culled.
+        public Transform CulledOriginalParent(GameObject obj)
+        {
+            CulledGameObject culled;
+            return obj && culledObjects.TryGetValue(obj.GetInstanceID(), out culled) ? culled.originalParent : null;
+        }
         private void UpdateAllCullableObjects(Vector3 playerPosition, bool skipDoors = true)
         {
             // prevent multiple calls updating all cullable objects in the same frame

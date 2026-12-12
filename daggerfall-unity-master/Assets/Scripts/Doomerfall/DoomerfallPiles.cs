@@ -111,6 +111,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         void Indoor(Transform space, uint kind, int map, int key, bool saving)
         {
             space.GetComponentsInChildren(true, found);
+            DoomerfallCulledLoot.AddCulled(space, found);   // a far pile is culled out of the space, not gone
             if (space.GetInstanceID() != restoredSpace)
             {
                 restoredSpace = space.GetInstanceID();
@@ -125,7 +126,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     }
                 bridge.LogLine(string.Format("piles: {0} {1}:{2} has {3} dropped piles in its record, {4} put back", kind == Dfb.PLACE_DUNGEON ? "dungeon" : "building", map, key, recorded.Count, back));
                 if (back > 0)
+                {
                     space.GetComponentsInChildren(true, found);
+                    DoomerfallCulledLoot.AddCulled(space, found);
+                }
             }
             List<DoomerfallLocations.PileData> now = new List<DoomerfallLocations.PileData>();
             ulong hash = 17;

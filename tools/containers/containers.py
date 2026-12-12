@@ -131,6 +131,25 @@ class CTDemoStart : StaticEventHandler
         newline="")
 
 
+def other_dungeon(data):
+    """--group other than 7154: the first dungeon door of that town map, and the first exit of its dungeon, which is
+    converted into the cache first (as tools/runtime_dungeons/run_entries.py) so the door press finds it ready."""
+    cache = data / "cache"
+    converter = data / "converter" / "DungeonConverter.exe"
+    arena2 = str(GAME / "DAGGER" / "ARENA2")
+    town = cache / f"T{GROUP:05d}W.ddt"  # the test character's date is in winter
+    if not town.exists():
+        subprocess.check_call([str(converter), "--group", str(GROUP), "--ddt", str(town), "--out", str(cache / f"work-{GROUP}"), "--arena2", arena2, "--winter"], stdin=subprocess.DEVNULL)
+    doors = [l.split() for l in lumps(town)["DDDOORS"].decode().splitlines() if l.startswith("1 ")]
+    door = doors[0]  # the first one (the lowest, at Castle Daggerfall, did not open from the harness spot)
+    dungeon = cache / f"T{30000000 + (int(door[1]) & 0xFFFFF)}.ddt"
+    if not dungeon.exists():
+        subprocess.check_call([str(converter), "--group", str(30000000 + (int(door[1]) & 0xFFFFF)), "--ddt", str(dungeon), "--out", str(cache / f"work-{door[1]}"), "--arena2", arena2], stdin=subprocess.DEVNULL)
+    exit_row = next(l.split()[1:] for l in lumps(dungeon)["DDDUNGN"].decode().splitlines() if l.startswith("exit "))
+    print("group", GROUP, "dungeon", door[1], "door", " ".join(door[3:8]))
+    return door, exit_row
+
+
 def run(name, load, building, target, stock_mods):
     data, runs = REVIEW / "data", REVIEW / "run"
     saves = runs / "saves"
@@ -142,12 +161,14 @@ def run(name, load, building, target, stock_mods):
         door, kinds = building_door(building)
         print("building types here:", " ".join(kinds))
         exit_row = ["0"] * 5
-    else:
+    elif GROUP == 7154:
         door = next(l.split() for l in lumps(data / "cache" / f"T{GROUP:05d}.ddt")["DDDOORS"].decode().splitlines() if l.startswith("1 187853213"))
         with zipfile.ZipFile(data / "privateershold_doors.pk3") as z:
             exit_row = next(l.split()[1:] for l in z.read("DDDUNGN").decode().splitlines() if l.startswith("exit"))
+    else:
+        door, exit_row = other_dungeon(data)
     text = (HERE / "harness.zs").read_text()
-    for key, value in (("@DOOR@", ", ".join(door[3:8])), ("@EXIT@", ", ".join(exit_row[:5])), ("@MODE@", "building" if building else "dungeon"), ("@TARGET@", target), ("@PICK@", str(args.pick)), ("@TARGETID@", args.target_id), ("@CROUCH@", "true" if args.crouch else "false"), ("@STAY@", "true" if args.stay else "false")):
+    for key, value in (("@DOOR@", ", ".join(door[3:8])), ("@EXIT@", ", ".join(exit_row[:5])), ("@MODE@", "building" if building else "dungeon"), ("@TARGET@", target), ("@PICK@", str(args.pick)), ("@TARGETID@", args.target_id), ("@CROUCH@", "true" if args.crouch else "false"), ("@STAY@", "true" if args.stay else "false"), ("@KILL@", "true" if args.kill else "false")):
         text = text.replace(key, value)
     harness = runs / f"{name}_harness.pk3"
     with zipfile.ZipFile(harness, "w") as z:
@@ -168,7 +189,7 @@ def run(name, load, building, target, stock_mods):
         for old in saves.glob("*.zds"):
             old.unlink()
     df = ["-dfbridgelog", str(df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfloottest", "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"] + args.df_arg
-    timeout = 75 if not args.until else 100
+    timeout = args.timeout or (75 if not args.until else 100)
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
                "--uzdoom-cwd", str(runs), "--log", str(launcher)]
@@ -245,9 +266,12 @@ ap.add_argument("--df-arg", action="append", default=[], help="an extra Daggerfa
 ap.add_argument("--stay", action="store_true", help="building mode: stay after the target, without god mode, then kill the guard bots (with -dfguardtest)")
 ap.add_argument("--until", help="keep running after the route until the UZDoom console shows this text")
 ap.add_argument("--show", default="", help="also print UZDoom console and Daggerfall log lines matching this regular expression")
+ap.add_argument("--group", type=int, default=GROUP, help="dungeon mode: the town map whose first dungeon door is used (default 7154, Privateer's Hold); 9183 is Castle Daggerfall's dungeon")
+ap.add_argument("--kill", action="store_true", help="kill every monster on arrival and wait for the drops, for more piles")
+ap.add_argument("--timeout", type=int, help="seconds before the run is stopped (default 75, or 100 with --until)")
 args = ap.parse_args()
 DFU_BUILD = args.dfu_build
-REVIEW, UZ_BUILD, SOURCE, BRIDGE_DLL, LAUNCHER = args.review, args.uz_build, args.source, args.bridge_dll, args.launcher
+REVIEW, UZ_BUILD, SOURCE, BRIDGE_DLL, LAUNCHER, GROUP = args.review, args.uz_build, args.source, args.bridge_dll, args.launcher, args.group
 if args.command == "assemble":
     assemble()
 elif args.command == "run":

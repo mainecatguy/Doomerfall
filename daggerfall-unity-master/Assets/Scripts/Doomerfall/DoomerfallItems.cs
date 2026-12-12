@@ -212,6 +212,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             // A pile's object can briefly leave the space's hierarchy while staying intact, so each pile is
             // remembered for the whole visit. Only emptying or destroying it takes it off the list.
             space.GetComponentsInChildren(true, found);
+            DoomerfallCulledLoot.AddCulled(space, found);   // far piles Daggerfall's culling moved out of the space
             foreach (DaggerfallLoot candidate in found)
             {
                 if (candidate.ContainerType == LootContainerTypes.Nothing)
