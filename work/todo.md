@@ -40,8 +40,6 @@ to `work/refinement/` with a "Sent back" note.
 
 ## Medium-low
 
-21a. `lockpick` 06 (`work/queue/lockpick/06.opus.several-targets.md`), approved by the owner, 2026-12-09, **medium-low priority**: lockpicking minigame with 1 to 5 arcs by lock difficulty, Use or Fire to pick, retries by skill, input held until done, Escape quits.
-21a2. `lockpick` 07 (`work/queue/lockpick/07.opus.minigame-sounds.md`), approved by the owner, 2026-12-09, **medium-low priority, after `lockpick` 06**: propose candidate sounds for the four lockpicking moments (hit, win, miss, pick breaks) for the owner to choose.
 
 ## Low
 
