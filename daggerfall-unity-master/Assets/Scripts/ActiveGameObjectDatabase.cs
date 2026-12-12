@@ -349,9 +349,12 @@ namespace DaggerfallWorkshop
             return lootCache.GetActiveComponents<DaggerfallLoot>(includeInactive);
         }
 
+        public static int LootRegistrations { get; private set; }
+
         // Registers a loot object to the loot cache. Does not have to be active
         public static void RegisterLoot(GameObject loot)
         {
+            LootRegistrations++;   // Doomerfall: lets its polls know the set of loot changed
             lootCache.AddObject(loot);
         }
 

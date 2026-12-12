@@ -33,7 +33,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         float nextPoll;
         int restoredSpace;                 // the indoor space whose recorded piles were put back
         ulong lastHash;
-        readonly List<DaggerfallLoot> found = new List<DaggerfallLoot>();
         // Outdoors: piles seen this stint, with whether they were empty when last seen.
         readonly Dictionary<ulong, bool> seenEmpty = new Dictionary<ulong, bool>();
         // Outdoors: piles Daggerfall's loot window has had open since a poll last saw them in the scene with the window
@@ -110,8 +109,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         void Indoor(Transform space, uint kind, int map, int key, bool saving)
         {
-            space.GetComponentsInChildren(true, found);
-            DoomerfallCulledLoot.AddCulled(space, found);   // a far pile is culled out of the space, not gone
+            List<DaggerfallLoot> found = DoomerfallLootIndex.Get(space);   // culled piles included; searched again only when loot was created
             if (space.GetInstanceID() != restoredSpace)
             {
                 restoredSpace = space.GetInstanceID();
@@ -126,16 +124,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     }
                 bridge.LogLine(string.Format("piles: {0} {1}:{2} has {3} dropped piles in its record, {4} put back", kind == Dfb.PLACE_DUNGEON ? "dungeon" : "building", map, key, recorded.Count, back));
                 if (back > 0)
-                {
-                    space.GetComponentsInChildren(true, found);
-                    DoomerfallCulledLoot.AddCulled(space, found);
-                }
+                    found = DoomerfallLootIndex.Get(space);   // the put-back piles registered, so this searches again
             }
             List<DoomerfallLocations.PileData> now = new List<DoomerfallLocations.PileData>();
             ulong hash = 17;
             foreach (DaggerfallLoot loot in found)
             {
-                if (!IsDropped(loot) || loot.Items.Count == 0)
+                if (!IsDropped(loot) || loot.Items.Count == 0)   // IsDropped is false for a destroyed pile
                     continue;
                 Vector3 local = space.InverseTransformPoint(loot.transform.position) / MeshReader.GlobalScale;
                 hash = Hash(hash, loot, local);
