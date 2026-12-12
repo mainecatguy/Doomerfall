@@ -427,7 +427,7 @@ def shop_checks(console, df_body):
 
 # The approved tier table (work/queue/ammotiers/done/04, owner 2026-11-27 Q&A item 36): price per round is the tier's
 # multiple of the type's base reference. Nothing is 1x; Regular is 3x. Kept apart from DoomerfallAmmoTiers.cs on purpose.
-PRICE_BASE = {"Bullets": 1, "Shells": 3, "Rockets": 10, "Energy Cells": 10}
+PRICE_BASE = {"Bullets": 3, "Shells": 9, "Rockets": 30, "Energy Cells": 30}
 PRICE_MUL = {"Regular": 3, "Steel": 5, "Silver": 7, "Moonstone": 14, "Dwemer": 15, "Adamantium": 28, "Orichalcum": 32,
              "Mithril": 40, "Ebony": 45, "Daedric": 75}
 
@@ -448,8 +448,8 @@ def quote_checks(df_body):
             seen += 1
             print(f"  quote {kind:13} {tier:10} value {value:>4} (table {want:>4}) shop cost {cost:>5} (formula {want_cost:>5}) trade {trade:>5} {'PASS' if good else 'FAIL'}")
     rep = re.search(r"shopammo: reprice: .* became (\d+) gold", df_body)
-    rep_ok = bool(rep) and int(rep.group(1)) == 30
-    print("  reprice of a saved 10-gold Regular cell stack:", rep.group(1) if rep else "missing", "PASS" if rep_ok else "FAIL")
+    rep_ok = bool(rep) and int(rep.group(1)) == 90
+    print("  reprice of a saved 30-gold Regular cell stack:", rep.group(1) if rep else "missing", "PASS" if rep_ok else "FAIL")
     full = seen == len(PRICE_BASE) * len(PRICE_MUL)
     print("prices:", "PASS" if ok and full and rep_ok else "FAIL", f"({seen} of {len(PRICE_BASE) * len(PRICE_MUL)} type/tier quotes)")
     return ok and full and rep_ok
