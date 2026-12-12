@@ -137,14 +137,12 @@ def bake(game, base, work):
         s.ask("con dd_qa_closeui", 2)
         mark = len(g.read(s.console)) if s.console.exists() else 0
         s.ask("con netevent mtbake_spawn")
-        time.sleep(3)
-        monsters = s.ask("actors 2000 60 monster").get("actors", [])
-        lines.append(f"placed {len(monsters)} monsters: " + ", ".join(m["class"] for m in monsters))
-        roles = re.findall(r"MTBAKE (\w+) (\w+) boss (\d) rank (\d)", g.read(s.console)[mark:] + g.read(s.uz_log))
-        if roles:
-            lines.append("roles: " + "; ".join(f"{r} {c} (boss {b}, immune {k})" for r, c, b, k in roles))
-        if len(monsters) < len(ROLES):
-            return False, None, lines + [f"FAIL: want {len(ROLES)} monsters"]
+        # The monsters are awake and may hurt each other, so the save follows within a second of their roles.
+        s.wait(lambda: len(re.findall(r"MTBAKE \w+ \w+ boss", g.read(s.console)[mark:])) >= len(ROLES), 10)
+        roles = re.findall(r"MTBAKE (\w+) (\w+) boss (\d) rank (\d)", g.read(s.console)[mark:])
+        lines.append(f"placed {len(roles)} monsters: " + "; ".join(f"{r} {c} (boss flag {b}, spell-immune {k})" for r, c, b, k in roles))
+        if [r for r, *_ in roles] != ROLES:
+            return False, None, lines + [f"FAIL: want the roles {ROLES}"]
         before = g.read(s.console).count("Game saved")
         s.ask(f'con save {FILE} "{TITLE}"')
         if not s.wait(lambda: g.read(s.console).count("Game saved") > before, 60):
@@ -155,18 +153,52 @@ def bake(game, base, work):
         s.ask(f"con load {FILE}")
         if not s.wait(lambda: "both games resumed" in g.read(s.console)[mark_con:], 90):
             return False, bundle, lines + [f"FAIL: the bundle did not load back ({s.fatal() or 'timeout'})"]
+        loaded_monsters = s.ask("actors 2000 60 monster")  # at once, before the awake monsters can change the count
         time.sleep(3)
         s.ask("con dd_qa_closeui", 2)
-        lines += check(bundle, spells_logged(g.read(magic_log)), s.ask("actors 2000 60 monster"), s.ask("pos"),
+        lines += check(bundle, spells_logged(g.read(magic_log)), loaded_monsters, len(ROLES), s.ask("pos"),
                        g.read(s.uz_log) + g.read(s.console)[mark_con:], g.read(s.df_log)[mark_df:])
+        ok = not any(l.startswith("FAIL") or "  FAIL" in l for l in lines)
+    finally:
+        s.close()
+    if ok:
+        lines += fresh_load(bake_dir, data_args, work / "fresh", bundle, len(ROLES))
+    return not any(l.startswith("FAIL") or "  FAIL" in l for l in lines), bundle, lines
+
+
+def fresh_load(bake_dir, data_args, run, bundle, saved_count):
+    """Loads the finished bundle in a new session with only the install's own mods (no bake mod, no test flag), as the
+    owner's play.bat would, and checks it. The session first loads the plain save (the only way the test session starts
+    a game), then the bundle through Doom's console load."""
+    lines = []
+    if run.exists():
+        shutil.rmtree(run)
+    s = g.Session(bake_dir, data_args, run, "MagicTest")
+    try:
+        if not s.wait(lambda: "plain load: both games running" in g.read(s.df_log) and "flags 0 done" in g.read(s.df_log), 150):
+            return [f"FAIL: fresh session: the game did not start ({s.fatal() or 'timeout'})"]
+        time.sleep(3)
+        shutil.copy2(bundle, run / "saves" / bundle.name)
+        mark_con = len(g.read(s.console))
+        s.ask(f"con load {bundle.stem}")
+        if not s.wait(lambda: "both games resumed" in g.read(s.console)[mark_con:], 90):
+            return [f"FAIL: fresh session: the save did not load ({s.fatal() or 'timeout'})"]
+        monsters = s.ask("actors 2000 60 monster").get("actors", [])
+        time.sleep(2)
+        s.ask("con dd_qa_closeui", 2)
+        pos = s.ask("pos")
+        bad = [l for l in (g.read(s.uz_log) + g.read(s.console)[mark_con:]).splitlines() if re.search(r"desync|FAILED|load failed|mismatch|Unknown class|unknown actor", l, re.I)]
+        lines.append(f"fresh session without the bake mod: loaded into {pos.get('map')}, {len(monsters)} monsters (saved {saved_count}), "
+                     f"desync or failure lines {len(bad)}"
+                     + ("" if len(monsters) == saved_count and str(pos.get("map", "")).upper().startswith("DDS") and not bad else f"  FAIL: {bad[:3]}"))
         s.ask(f'con screenshot "{(run / "loaded.png").as_posix()}"')
         time.sleep(2)
-        return not any(l.startswith("FAIL") or "  FAIL" in l for l in lines), bundle, lines
+        return lines
     finally:
         s.close()
 
 
-def check(bundle, logged, actors, pos, uz_text, df_after):
+def check(bundle, logged, actors, saved_count, pos, uz_text, df_after):
     out = []
     with zipfile.ZipFile(bundle) as z:
         data = json.loads(z.read("doomerfall/daggerfall/SaveData.txt"))
@@ -186,13 +218,14 @@ def check(bundle, logged, actors, pos, uz_text, df_after):
     out.append(f"bundle Intelligence {stats['Intelligence']}, Willpower {stats['Willpower']}, spell points x{player['careerTemplate']['SpellPointMultiplierValue']}, "
                f"magicka {player['currentMagicka']}, gold {player['goldPieces']}"
                + ("" if player["goldPieces"] == GOLD and stats["Intelligence"] == 100 and player["currentMagicka"] >= 300 else "  FAIL: stats, magicka or gold"))
-    mages = next((v for k, v in (pd.get("guildMemberships") or {}).items() if str(k) in ("MagesGuild", "40")), None)
+    # Saved as [{"Key": FactionFile.GuildGroups, "Value": membership}]; MagesGuild = 10.
+    mages = next((m["Value"] for m in pd.get("guildMemberships") or [] if m.get("Key") in (10, "MagesGuild")), None)
     out.append(f"bundle Mages Guild membership {json.dumps(mages)[:120]}" + ("" if mages else "  FAIL: not a member"))
     out.append(f"bundle title \"{title}\", inside building {pd['playerPosition'].get('insideBuilding')}"
                + ("" if pd["playerPosition"].get("insideBuilding") else "  FAIL: not inside the guild"))
     monsters = actors.get("actors", [])
-    out.append(f"after load: Doom map {pos.get('map')}, {len(monsters)} monsters within 2000 units: " + ", ".join(m["class"] for m in monsters)
-               + ("" if len(monsters) >= len(ROLES) else f"  FAIL: want {len(ROLES)}"))
+    out.append(f"after load: Doom map {pos.get('map')}, {len(monsters)} monsters within 2000 units (saved {saved_count}): " + ", ".join(m["class"] for m in monsters)
+               + ("" if len(monsters) == saved_count == len(ROLES) else f"  FAIL: want {len(ROLES)} saved and loaded"))
     bad = [l for l in uz_text.splitlines() if re.search(r"desync|FAILED|load failed|mismatch", l, re.I)]
     out.append(f"desync or failure lines: {len(bad)}" + (f"  FAIL: {bad[:3]}" if bad else ""))
     return out

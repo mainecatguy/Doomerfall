@@ -49,45 +49,57 @@ class MTBake : StaticEventHandler
 		players[0].cheats &= ~CF_GODMODE;
 		p.bNOTARGET = false;
 		int n = 0;
-		n += Put(p, "ZombieMan", "pack", 0);
-		n += Put(p, "ShotgunGuy", "pack", 0);
-		n += Put(p, "DoomImp", "pack", 0);
-		n += Put(p, "Demon", "pack", 0);
-		n += Put(p, "HellKnight", "leader", 0);
-		n += Put(p, "Cyberdemon", "boss", 0);
-		int titan = Put(p, "BlackImp1", "titan", 0);	// a titan is one of the Black and White monsters (doomerfall_encounters.txt)
-		if (!titan) titan = Put(p, "WhiteImp2", "titan", 0);
-		if (!titan) titan = Put(p, "BaronOfHell", "titan", 0);
-		n += titan;
-		n += Put(p, "ChaingunGuy", "quest", 0);
+		// DRLA's own classes first, so the set is the same every time (its replacement of a stock monster is a random
+		// pick, and the Cyberdemon's can be two Bruiser Brothers); stock names for a set without DRLA.
+		n += Put(p, "RLFormerHumanPistol,ZombieMan,DoomImp", "pack");
+		n += Put(p, "RLFormerSergeantShotgun,ShotgunGuy,DoomImp", "pack");
+		n += Put(p, "RLImp,DoomImp", "pack");
+		n += Put(p, "RLDemon,Demon,DoomImp", "pack");
+		n += Put(p, "RLHellKnight,HellKnight,ShotgunGuy", "leader");
+		n += Put(p, "RLCyberdemon,Cyberdemon,RLBaronOfHell,BaronOfHell,HellKnight", "boss");
+		// A titan is a Black and White monster (doomerfall_encounters.txt). Those classes come from a monster mod the play
+		// set does not load today, so the first listed class that exists and fits is used.
+		n += Put(p, "BlackImp1,WhiteImp2,RLBaronOfHell,BaronOfHell,HellKnight", "titan");
+		n += Put(p, "RLFormerCommandoBattleRifle,ChaingunGuy,DoomImp", "quest");
 		DDLog.Debug(String.Format("MTBAKE spawned %d", n));
 	}
 
-	// Places one monster in sight of the player, trying a ring of spots from near to far. DRLA's replacements spawn
-	// through a spawner, so the role is given to the monster that stands on the spot a moment later (MTBakeRole).
-	int Put(PlayerPawn p, Name cls, String role, int unused)
+	// Places one monster of the first listed class that fits: a spot in sight of the player if there is one, else any
+	// spot that fits, from near to far. DRLA's replacements spawn through a spawner, so the role is given to the
+	// monster that stands on the spot a moment later (MTBakeRole).
+	int Put(PlayerPawn p, String classes, String role)
 	{
-		class<Actor> type = cls;
-		if (!type) { DDLog.Debug(String.Format("MTBAKE no class %s", cls)); return 0; }
-		for (int dist = 160; dist <= 640; dist += 96)
-			for (int i = 0; i < 12; i++)
-			{
-				double ang = p.angle + (i % 2 ? 1 : -1) * (i / 2) * 30;
-				Vector3 at = (p.pos.xy + AngleToVector(ang, dist), p.pos.z);
-				let a = Actor.Spawn(type, at, ALLOW_REPLACE);
-				if (!a) continue;
-				a.SetZ(a.floorz);
-				if (!a.TestMobjLocation() || !p.CheckSight(a, SF_IGNOREVISIBILITY) || abs(a.pos.z - p.pos.z) > 64 || Crowded(a))
-				{
-					a.Destroy();
-					continue;
-				}
-				let mark = MTBakeRole(Actor.Spawn("MTBakeRole", a.pos));
-				mark.role = role;
-				mark.player = p;
-				return 1;
-			}
-		DDLog.Debug(String.Format("MTBAKE no room for %s", cls));
+		Array<String> names;
+		classes.Split(names, ",");
+		for (int k = 0; k < names.Size(); k++)
+		{
+			class<Actor> type = names[k];
+			if (!type) { DDLog.Debug(String.Format("MTBAKE no class %s", names[k])); continue; }
+			let def = GetDefaultByType(type);
+			for (int pass = 0; pass < 2; pass++)
+				for (int dist = 96; dist <= 1280; dist += 64)
+					for (int i = 0; i < 24; i++)
+					{
+						double ang = p.angle + (i % 2 ? 1 : -1) * (i / 2) * 15;
+						Vector3 at = (p.pos.xy + Actor.AngleToVector(ang, dist), p.pos.z);
+						let a = Actor.Spawn(type, at, ALLOW_REPLACE);
+						if (!a) continue;
+						a.SetZ(a.floorz);
+						bool fits = a.TestMobjLocation() && a.ceilingz - a.floorz >= max(def.height, a.height) && abs(a.pos.z - p.pos.z) <= 64
+							&& !Crowded(a) && (pass == 1 || p.CheckSight(a, SF_IGNOREVISIBILITY));
+						if (!fits)
+						{
+							a.Destroy();
+							continue;
+						}
+						let mark = MTBakeRole(Actor.Spawn("MTBakeRole", a.pos));
+						mark.role = role;
+						mark.player = p;
+						DDLog.Debug(String.Format("MTBAKE put %s for %s at %d units%s", names[k], role, dist, pass ? " (out of sight)" : ""));
+						return 1;
+					}
+			DDLog.Debug(String.Format("MTBAKE no room for %s", names[k]));
+		}
 		return 0;
 	}
 
@@ -122,7 +134,7 @@ class MTBakeRole : Actor
 			// Stand-ins for the roles the encounter placer gives (DoomerfallCrowd.zs DoomerfallCrowdHold.Rank): the crowd
 			// rules give a boss or a pack leader half the seconds (here the boss flag), a titan and a quest's foe none
 			// (DoomerfallCrowdTestRank, the game's own test stand-in). The quest monster also carries the quest shield.
-			if (role == "leader") best.bBoss = true;
+			if (role == "leader" || role == "boss") best.bBoss = true;
 			if (role == "titan" || role == "quest") best.GiveInventory("DoomerfallCrowdTestRank", 1);
 			if (role == "quest") best.GiveInventory("DoomerfallQuestShield", 1);
 			best.target = player;

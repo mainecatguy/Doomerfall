@@ -6,9 +6,10 @@ member, with every spell you can get, all magic skills 100, 300 spell points and
 and hunting you as soon as the save loads, so be ready to cast. The bake's spell list, with each spell's target, cost and
 whether Doomerfall casts it, is in `D:\dev\DoomDaggerfall-loop\review\test-saves\work-magic\run\testsave-magic.txt`.
 
-The monsters: four of a mixed pack (Zombieman, Shotgunner, Imp, Demon, as DRLA replaces them), a pack leader (Hell
-Knight), a boss (Cyberdemon), a titan (a Black and White monster) and a quest monster (Chaingunner). The roles are
-stand-ins (see the README): they follow the spell rules of their role, but the quest monster belongs to no quest.
+The monsters (DRLA's): four of a mixed pack (pistol former human, shotgun sergeant, Imp, Demon), a pack leader (Hell
+Knight), a boss (Cyberdemon), a titan (Baron of Hell standing in, since the play set has no Black and White titans)
+and a quest monster (battle-rifle commando). The roles are stand-ins (see the README): they follow the spell rules of
+their role, but the quest monster belongs to no quest. They fight each other too, so cast early.
 
 1. Load it. No message about a damaged or mismatched save; you are inside the guild and the monsters come at you.
 2. Character sheet (P): Destruction, Restoration, Illusion, Alteration, Thaumaturgy and Mysticism are 100; Intelligence

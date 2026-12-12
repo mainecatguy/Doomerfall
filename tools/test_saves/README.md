@@ -65,7 +65,9 @@ It replaces `magictest*.zds` in `D:\dev\DoomDaggerfall-loop\play\run\saves\` and
 fails, the folder is left as it was. Report: `D:\dev\DoomDaggerfall-loop\review\test-saves\work-magic\report.txt`, logs
 in `work-magic\run\` (`testsave-magic.txt` lists every spell with its target, cost and whether Doomerfall casts it).
 Options: `--game DIR`, `--saves DIR`, `--base ZDS`, `--work DIR`, as for the Gun Test. The install's Daggerfall build must
-include `DoomerfallTestSaveMagic.cs` (any build from this branch on).
+include `DoomerfallTestSaveMagic.cs`. Without it the run stops at "the spellbook was not filled" and changes nothing.
+After a Daggerfall build, copy the whole `Builds/Windows64` folder, not only `Assembly-CSharp.dll`: Unity lists the
+flag-started test components in its data files.
 
 **How it works.** The script writes a plain Daggerfall save from the base save (skills, attributes, spell points, gold)
 and bakes it as the Gun Test does, with two test-only additions. Daggerfall runs with `-dftestsavemagic <log>`
@@ -77,11 +79,15 @@ Hold and in through the guild's door (Daggerfall follows, as in play), and place
 The bake mod is never in the save: its handler is static and the monsters are the mod set's own classes, so the save
 loads with the normal `play.bat`. Then Doom saves, loads the bundle back, and the script checks the spellbook against
 the logged list, the skills, attributes, magicka, gold, guild membership, that you are inside the guild, the monster
-count, and that there are no desync or failure lines.
+count, and that there are no desync or failure lines. A second session without the bake mod then loads the save, as the
+normal `play.bat` would, and checks the map, the eight monsters and the failure lines again. The save is made within a
+few tics of placing the monsters, because they are awake and fight each other.
 
-The roles are stand-ins, because only the encounter placer makes real ones (in a converted dungeon): the pack leader is
-a Hell Knight with Doom's boss flag (so spells on enemies give it half the seconds, as a leader); the boss is a
-Cyberdemon; the titan is a Black and White monster and the quest monster a Chaingunner, both carrying
+The roles are stand-ins, because only the encounter placer makes real ones (in a converted dungeon). The pack is DRLA's
+pistol former human, shotgun sergeant, Imp and Demon. The pack leader is a Hell Knight with Doom's boss flag, so spells on
+enemies give it half the seconds, as a leader. The boss is a Cyberdemon (also boss-flagged). The titan would be a Black
+and White monster, but the play set does not load those classes, so it is a Baron of Hell. The quest monster is a
+battle-rifle commando. The titan and the quest monster both carry
 `DoomerfallCrowdTestRank` (immune to spells on enemies, as titans and quest foes are), and the quest monster also the
 quest shield. The quest monster belongs to no Daggerfall quest.
 
