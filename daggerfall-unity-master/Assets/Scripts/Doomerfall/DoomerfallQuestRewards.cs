@@ -8,8 +8,8 @@
 //   tier      from the weapon's Daggerfall material, two materials a tier: Iron, Steel common; Silver, Elven uncommon;
 //             Dwarven, Mithril rare; Adamantium, Ebony very rare; Orcish, Daedric legendary. A tier the loaded set has no
 //             guns in falls to the nearest lower tier with guns, then the nearest higher.
-//   gun       within the tier, a gun whose WeaponValues role uses this weapon kind as its Daggerfall template (Longsword:
-//             rifle; Broadsword: shotgun; Katana: energy...), else any gun in the tier.
+//   gun       within the tier, half the time a gun whose WeaponValues role uses this weapon kind as its Daggerfall template
+//             (Longsword: rifle; Broadsword: shotgun; Katana: energy...), otherwise any gun in the tier.
 //   pick      seeded by the quest's name, the item's symbol, the weapon kind and its material, so the same quest and
 //             Daggerfall rolls always give the same gun.
 //   material  the weapon's own; enchantments and a MAGIC.DEF or typed name go with it (DoomerfallGunCarry.TakeDaggerfallIdentity).
@@ -90,15 +90,21 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             string tierName = DoomerfallShopLots.Tiers[tier];
             List<DoomerfallWeaponValues.Entry> inTier = guns.FindAll(g => g.tier == tierName);
             List<DoomerfallWeaponValues.Entry> sameKind = shield ? new List<DoomerfallWeaponValues.Entry>() : inTier.FindAll(g => (int)g.template == weapon.TemplateIndex);
-            List<DoomerfallWeaponValues.Entry> from = sameKind.Count > 0 ? sameKind : inTier;
             DoomerfallWeaponValues.Entry pick;
+            bool kindPick;
             using (new LootSeed.Scope(LootSeed.Of(SeedKind, questName + "|" + symbol, weapon.TemplateIndex, (long)material)))
+            {
+                // The same kind is a lean, not a rule: half the time the whole tier is open, so no weapon type always gives one gun
+                // (the Iron Dai-Katana always gave the BFG 9000, the tier's only superweapon).
+                kindPick = sameKind.Count > 0 && UnityEngine.Random.value < 0.5f;
+                List<DoomerfallWeaponValues.Entry> from = kindPick ? sameKind : inTier;
                 pick = from[UnityEngine.Random.Range(0, from.Count)];
+            }
             DoomerfallDoomItem gun = DoomerfallDoomItem.Create(pick.pickup, Dfb.DOOM_ITEM_GUN, 0, (int)material);
             DoomerfallWeaponLoot.KeepIdentity(gun, weapon);
             note = string.Format("{0} {1} ({2}) became {3} {4} tier {5}{6}{7} (role {8}{9})" + (isArtifact ? ", artifact" : ""), material, kind, weapon.LongName, pick.pickup, gun.LongName,
                 tierName, tier != want ? " (wanted " + DoomerfallShopLots.Tiers[want] + ", none in set)" : "", weapon.HasLegacyEnchantments ? ", enchanted" : "",
-                pick.role, sameKind.Count > 0 ? ", same kind" : ", no gun of this kind in the tier");
+                pick.role, kindPick ? ", same kind" : ", any gun in the tier");
             return gun;
         }
     }
