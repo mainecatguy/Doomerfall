@@ -210,10 +210,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Call(trade, typeof(DaggerfallTradeWindow), "UpdateCostAndGold");
             ItemCollection old = new ItemCollection();
             DoomerfallAmmoItem cells = new DoomerfallAmmoItem(3, DoomerfallAmmoTiers.Regular, 5);
-            cells.value = 10; // the price before Regular went back to 3x
+            cells.value = 30; // the price before all ammo prices tripled
             old.AddItem(cells);
             int changed = DoomerfallAmmoTiers.Reprice(old);
-            Log(string.Format("reprice: a saved Regular cell stack at 10 gold became {0} gold ({1} stack changed)", cells.value, changed));
+            Log(string.Format("reprice: a saved Regular cell stack at 30 gold became {0} gold ({1} stack changed)", cells.value, changed));
         }
 
         static int RegionPrice()
