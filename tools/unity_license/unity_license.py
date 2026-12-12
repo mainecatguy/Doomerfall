@@ -9,9 +9,9 @@ process can serve that pipe. Two helpers can:
     nobody serves the pipe. Once it holds the pipe, Hub's helper cannot start.
 So before an editor launch the preflight makes sure Hub's helper serves the pipe, started with package identity
 (Invoke-CommandInDesktopPackage). Package activation puts it outside every quiet_run job and on the user's desktop,
-so it outlives the lane, and it shows no window. A cross-process lock keeps two lanes from racing. Processes are
-stopped only by pid, and only ones a quiet_run lane started (or the old helper when no editor outside the lanes uses
-it). All output goes to stdout.
+so it outlives the lane; start_hub_helper keeps its console window from showing. A cross-process lock keeps two lanes
+from racing. Processes are stopped only by pid, and only ones a quiet_run lane started (or the old helper when no
+editor outside the lanes uses it). All output goes to stdout.
 """
 import ctypes
 import json
@@ -62,6 +62,7 @@ user32.CloseDesktop.argtypes = [wintypes.HANDLE]
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 JOB_OBJECT_QUERY = 0x4
 NO_WINDOW = subprocess.CREATE_NO_WINDOW
+START_WITHOUT_WINDOW = "--start-without-window"
 
 
 def say(message):
@@ -338,12 +339,24 @@ def start_hub_helper():
     """Starts Hub's helper with the Hub package's identity (method 1a in the notes)."""
     path = hub_helper_path()
     say(f"starting Hub's helper with package identity: {path} --namedPipe {channel()}")
+    # The helper is a console program. Started directly, it gets a console window on the user's desktop ("Starting IPC
+    # server", in Windows Terminal), because Invoke-CommandInDesktopPackage cannot hide it. So pythonw, which has no
+    # console, runs in the package instead and starts the helper without a window (start_without_window).
+    pythonw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    arguments = subprocess.list2cmdline([os.path.abspath(__file__), START_WITHOUT_WINDOW, path, "--namedPipe",
+                                         channel(), "--cloudEnvironment", "production"]).replace("'", "''")
     result = powershell(f"Invoke-CommandInDesktopPackage -PackageFamilyName {HUB_FAMILY} -AppId {HUB_APP_ID} "
-                        f"-Command '{path}' -Args '--namedPipe {channel()} --cloudEnvironment production'")
+                        f"-Command '{pythonw}' -Args '{arguments}'")
     if result.returncode:
         say(f"Invoke-CommandInDesktopPackage failed ({result.returncode}): {result.stderr.strip()[:300]}")
         return False
     return True
+
+
+def start_without_window(command):
+    """Runs in the Hub package (see start_hub_helper). The child inherits the package identity and outlives this."""
+    subprocess.Popen(command, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL)
 
 
 def start_hub():
@@ -658,3 +671,7 @@ def report_job_hubs(job_pids):
         say(f"Unity Hub started inside this lane's job: {describe(p)}. Closing the job ends it; the next preflight "
             "starts Hub's helper outside every job.")
     return bool(hubs)
+
+
+if __name__ == "__main__" and sys.argv[1:2] == [START_WITHOUT_WINDOW]:
+    start_without_window(sys.argv[2:])
