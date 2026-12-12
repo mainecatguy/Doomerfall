@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- Report only, no game change: the autosave made on entering a dungeon is written before its ammo gets tiers, so loading it leaves that ammo Regular. Fix options wait on the owner. ([report](work/notes/20261212-144646.md))
 - Quests that pick a random dungeon skip the 28 graveyards with no entrance. Stock quests could not pick them before either, so this only guards added quests. ([notes](work/notes/20261212-132718.md))
 - If a quest teleport fails before you leave, the game now says "Teleport failed. This shouldn't happen, please report a bug." and where to find the log file to upload. ([notes](work/notes/20261212-135505.md))
 - Proposal only, no game change: which Schism or Walpurgis effect each Daggerfall damage spell uses, with damage numbers next to the guns. Waits on the owner. ([proposal](work/notes/20261212-damage-spells-mapping-proposal.md))
