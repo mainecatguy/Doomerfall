@@ -39,10 +39,6 @@ to `work/refinement/` with a "Sent back" note.
    main quest stage and list blockers, with fast scripted runs that become a weekly health test (owner, 2026-12-04). **Runs only after the known quest issues are fixed (`questsfull`) and magic works (`magic` cards for Mark and Recall and
    3x HP restoration; damage spells not needed)** (owner, 2026-12-04: otherwise too many reports to triage).
 
-19. `skillperks` 12 (`work/queue/skillperks/12.sonnet.jumping-75-no-fall-damage.md`), owner 2026-12-03: Jumping 75 negates fall damage.
-20. `skillperks` 13 (`work/queue/skillperks/13.opus.energy-weapons-explosions.md`), approved by the owner, 2026-12-04:
-    Energy Weapons burn conversion and explosions at 50, 75 and 100.
-21. `townspeople` 02 (`work/queue/townspeople/02.opus.walk-through-real-doors.md`), owner 2026-12-03: townspeople walk through real doors; check schedules.
 
 15k. `supplycrates` 01 (`work/queue/supplycrates/01.opus.remove-supply-crate-piles.md`), approved by the owner, 2026-12-09, **medium priority**: remove supply crate piles (1 to 3 items stacked on one spot) from dungeons.
 15l. `launcher` 01 (`work/queue/launcher/01.sonnet.fullscreen-as-uzdoom.md`), approved by the owner, 2026-12-10, **medium priority**: player install starts fullscreen or windowed as UZDoom saved it.
