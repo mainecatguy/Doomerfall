@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- Fast travel to a town Doom takes over 30 seconds to build no longer pulls you back to where you left: Daggerfall waits for as long as Doom is still working. ([notes](work/notes/20261212-130927.md))
 - Research only, no game change: proposed enemy themes for the main quest dungeons ([notes](work/notes/20261212-131340.md)) and which main quest places get new enemies on a story return ([notes](work/notes/20261212-132012.md)). Both wait on the owner.
 - Test saves for people: `tools/test_saves/` makes 55 Gun Test saves (every gun in every material, five skill levels) and one Magic Test save (144 spells, spellmaker access, 8 awake monsters). Not yet in the play folder, which needs a newer build first. ([gun notes](work/notes/20261212-105217.md), [magic notes](work/notes/20261212-124604.md))
 - Daggerfall's data no longer goes through Doom's network stream, so moving many guns or looting many piles in one visit can't crash with "Attempted to write past end of stream"; the build fails if new code sends it there again. ([notes](work/notes/20261212-124212.md))

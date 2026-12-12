@@ -37,7 +37,6 @@ to `work/refinement/` with a "Sent back" note.
 
 
 15m. `oversightfix` 04 (`work/queue/oversightfix/04.opus.outdoor-npc-use.md`), approved by the owner, 2026-12-10, **medium priority**: Use works on outdoor faction NPCs (covens).
-15o. `oversightfix` 05 (`work/queue/fasttravel/05.opus.fast-travel-position-handshake.md`), approved by the owner, 2026-12-10, **medium priority**: fast travel can't pull the player back.
 
 ## Medium-low
 
