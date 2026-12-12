@@ -26,7 +26,8 @@ struct Registry
 	int builtAt = -1;
 };
 
-std::unordered_map<FLevelLocals *, Registry> registries;
+// Never destroyed: actors can still unregister during static destruction at exit, in any order.
+auto &registries = *new std::unordered_map<FLevelLocals *, Registry>;
 
 // By class, which is fixed: Daggerfall's piles, containers and NPCs, and anything Inventory (items, Doom guns and ammo).
 bool PickableClass(PClass *cls)

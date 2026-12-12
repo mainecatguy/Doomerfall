@@ -84,7 +84,6 @@
 #include "g_levellocals.h"
 #include "playsim/dd_treadmill.h" // [Doomerfall]
 #include "playsim/dd_log.h" // [Doomerfall]
-#include "dd_lookreg.h" // [Doomerfall]
 bool DD_OnDaggerfallMap(FLevelLocals *Level); // [Doomerfall] dd_monsters.cpp
 #include "actorinlines.h"
 #include "i_time.h"
@@ -1936,7 +1935,6 @@ FLevelLocals::FLevelLocals() : Behaviors(this), tagManager(this)
 
 FLevelLocals::~FLevelLocals()
 {
-	DD_LookLevelGone(this); // [Doomerfall]
 	if (localEventManager) delete localEventManager;
 	if (aabbTree) delete aabbTree;
 }
