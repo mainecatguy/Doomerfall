@@ -24,6 +24,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         DoomerfallBridge bridge;
         DoomerfallAmmo ammo;
         int step, frames, settled, goldBefore, baseValue;
+        float started;
         int[] before = new int[4];
         GameObject holder;
         DaggerfallTradeWindow trade;
@@ -46,7 +47,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             PlayerEntity player = GameManager.Instance.PlayerEntity;
             frames++;
             settled = ammo.Settled ? settled + 1 : 0;
-            if (frames > 3000) { Log("gave up at step " + step); step = -1; return; }
+            if (started == 0) started = Time.realtimeSinceStartup;
+            // Real seconds, not frames: a minimized test game runs at hundreds of frames a second.
+            if (Time.realtimeSinceStartup - started > 60) { Log("gave up at step " + step); step = -1; return; }
             try
             {
                 switch (step)

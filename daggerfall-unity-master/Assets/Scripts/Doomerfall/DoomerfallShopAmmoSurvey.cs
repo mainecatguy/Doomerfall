@@ -149,9 +149,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             List<DoomerfallShopAmmo.Stock> storeBasic = stores.SelectMany(s => s.plan).Where(x => x.tier == DoomerfallAmmoTiers.Regular && !x.special).ToList();
             float storeMean = storeBasic.Count > 0 ? storeBasic.Average(Bullets) : 0;
             Check(report, storeMean >= 170 && storeMean <= 230, string.Format("general store basic stacks average about 200 bullets-eq ({0:0})", storeMean));
-            Func<List<Shop>, double> regularShare = list => { var st = list.SelectMany(s => s.plan).ToList(); return st.Count == 0 ? 0 : (double)st.Count(x => x.tier == DoomerfallAmmoTiers.Regular) / st.Count; };
+            // Basic ammo: Regular and the cheap tiers (Steel, Silver: 5x and 7x the base price).
+            Func<List<Shop>, double> regularShare = list => { var st = list.SelectMany(s => s.plan).ToList(); return st.Count == 0 ? 0 : (double)st.Count(x => DoomerfallAmmoTiers.Tiers[x.tier].priceMul <= 7) / st.Count; };
             Check(report, regularShare(stores) > 2 * regularShare(smiths) && regularShare(stores) > 2 * regularShare(armorers),
-                string.Format("general stores far more basic than weapon smiths and armourers (Regular share of stacks {0:0%} vs {1:0%} and {2:0%})", regularShare(stores), regularShare(smiths), regularShare(armorers)));
+                string.Format("general stores far more basic than weapon smiths and armourers (Regular, Steel and Silver share of stacks {0:0%} vs {1:0%} and {2:0%})", regularShare(stores), regularShare(smiths), regularShare(armorers)));
+            double before = all.Sum(s => OldBullets(s.type, s.quality)), after = all.Sum(s => s.plan.Sum(Bullets));
+            Check(report, after > 1.25 * before, string.Format("significantly more ammo overall: {0:0} bullets-eq on all surveyed shelves, against {1:0} from storeammo 01's rules ({2:+0%;-0%})", after, before, after / before - 1));
             double armorerRareOnly = armorers.Count == 0 ? 0 : (double)armorers.Count(s => regularKinds(s) == 0) / armorers.Count;
             Check(report, armorerRareOnly > 0.5, string.Format("most armourers carry only tiered ammo ({0:0%})", armorerRareOnly));
             List<DoomerfallShopAmmo.Stock> specials = smiths.Concat(armorers).SelectMany(s => s.plan).Where(x => x.special).ToList();
@@ -174,6 +177,22 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     string.Format("{0}: quality 15-20 holds more ({1:0} vs {2:0} bullets-eq at quality 1-7) and dearer tiers (mean price multiple {3:0.0} vs {4:0.0})",
                         list[0].type, highAmount, lowAmount, price(high), price(low)));
             }
+        }
+
+        // What storeammo 01 stocked on average, in bullets-eq, for the comparison: Regular 300 a kind (1,200) at general
+        // stores and weapon smiths, half at armourers, times 0.7-1.3 by quality; weapon smiths also rolled each higher
+        // tier per kind with its old chance x (0.5 + quality/20), capped at 95%, in 1-2 packs (80 bullets, 20 shells,
+        // 8 rockets, 100 cells: 310 bullets-eq for the four kinds). Other shops had none.
+        static readonly int[] OldSmithChance = { 0, 50, 45, 35, 35, 12, 6, 25, 25, 10 };
+        static double OldBullets(string type, int quality)
+        {
+            double sells = type == "GeneralStore" || type == "WeaponSmith" ? 1 : type == "Armorer" ? 0.5 : 0;
+            int q = Mathf.Clamp(quality, 1, 20);
+            double total = 1200 * sells * (0.7 + 0.6 * (q - 1) / 19.0);
+            if (type == "WeaponSmith")
+                for (int k = 1; k < OldSmithChance.Length; k++)
+                    total += Math.Min(95, Mathf.RoundToInt(OldSmithChance[k] * (0.5f + q / 20f))) / 100.0 * 1.5 * 310;
+            return total;
         }
 
         static IEnumerable<Shop> Shops(DFLocation location)
