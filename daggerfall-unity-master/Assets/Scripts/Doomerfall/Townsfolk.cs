@@ -346,7 +346,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 // A watch patrol: a loop of four stops, by day or by night.
                 p.habit = TownPerson.Habit.Guard;
-                p.haunts = new[] { Near(ref r, p.home, work), Near(ref r, p.home, work), Hangout(ref r, p.home), Near(ref r, p.home, work) };
+                p.haunts = new[] { Near(r, p.home, work), Near(r, p.home, work), Near(r, p.home, Sites), Near(r, p.home, work) };
                 bool night = r.Next(3) == 0;
                 p.wake = night ? 18 + r.Range(-0.5, 0.5) : 6 + r.Range(-0.5, 0.5);
                 p.sleep = p.wake + 12;
@@ -356,9 +356,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             else if (roll < 0.36)
             {
                 p.habit = TownPerson.Habit.Worker;
-                // The workplace is drawn like a hangout (houses included: crafts worked from home), so the staff of
-                // one shop or tavern stays a handful; the evening's place is another hangout.
-                p.haunts = new[] { Hangout(ref r, p.home), Hangout(ref r, p.home) };
+                p.haunts = new[] { Near(r, p.home, work), taverns.Count > 0 ? Near(r, p.home, taverns) : Near(r, p.home, work) };
                 p.workEnd = r.Normal(17.5, 0.8, 15.5, 20);
             }
             else if (roll < 0.58)
@@ -379,13 +377,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 p.habit = TownPerson.Habit.NightOwl;
                 p.wake = r.Normal(15, 1.2, 12, 18);
                 p.sleep = p.wake + r.Range(10, 13);
-                p.haunts = new[] { taverns.Count > 0 ? Near(ref r, p.home, taverns) : Near(ref r, p.home, work), Hangout(ref r, p.home) };
+                p.haunts = new[] { taverns.Count > 0 ? Near(r, p.home, taverns) : Near(r, p.home, work), Hangout(ref r, p.home) };
             }
             else
             {
                 // A restless walker who crosses town between two far places at all hours.
                 p.habit = TownPerson.Habit.Pacer;
-                p.haunts = new[] { hangouts[r.Next(hangouts.Count)], Near(ref r, p.home, work) };
+                p.haunts = new[] { hangouts[r.Next(hangouts.Count)], Near(r, p.home, work) };
                 p.wake = r.Range(0, 6);
                 p.sleep = p.wake + r.Range(17, 21);
                 p.outdoors = 0.95;
@@ -394,13 +392,25 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         // The nearest of three random candidates: people keep to their own part of town without being bound to it.
-        // (By ref: a copy of the generator made every call draw the same candidates.)
-        int Near(ref Rng r, int from, List<int> pool)
+        // (The generator is a copy here, so every call draws the same candidates: research bug B1, left for the owner.)
+        int Near(Rng r, int from, List<int> pool)
         {
             int best = pool[r.Next(pool.Count)];
             for (int k = 0; k < 2; k++)
             {
                 int c = pool[r.Next(pool.Count)];
+                if (SiteDistance(from, c) < SiteDistance(from, best))
+                    best = c;
+            }
+            return best;
+        }
+
+        int Near(Rng r, int from, List<Site> all)
+        {
+            int best = r.Next(all.Count);
+            for (int k = 0; k < 2; k++)
+            {
+                int c = r.Next(all.Count);
                 if (SiteDistance(from, c) < SiteDistance(from, best))
                     best = c;
             }
