@@ -96,12 +96,11 @@ gunrarity common=4 uncommon=8 rare=12 veryrare=16 legendary=20
 #       stock; special_more is the chance of each further specialty (at most 3)
 #   grab=<stacks> grab_amount=<lo-hi> grab_tiers=<tiers>   a grab bag of odd stacks, any kind
 # Ammo shops: weapon smiths always carry at least 2 basic kinds, then rare themes and big specialties. Armourers mostly
-# carry only rare ammo. General stores are cheap and basic (about 200 a stack: Regular and the cheap Steel and Silver
-# tiers; they are half of all shops, so their many cheap stacks carry most of the "more ammo overall"). Every other
+# carry only rare ammo. General stores are cheap and basic (Regular only, about 200 a kind). Every other
 # shop has a small grab bag (30-50).
 ammo WeaponSmith   basic=2-3 basic_amount=200 themes=2-4 theme_kinds=2-4 theme_amount=200 theme_tiers=Moonstone,Dwemer,Adamantium,Orichalcum,Mithril,Ebony,Daedric special=85 special_more=35 special_amount=300-2000 special_in=theme
 ammo Armorer       basic=1-2 basic_chance=35 basic_amount=200 themes=1-3 theme_kinds=2-3 theme_amount=200 theme_tiers=Moonstone,Dwemer,Adamantium,Orichalcum,Mithril,Ebony,Daedric special=60 special_more=20 special_amount=300-2000 special_in=theme
-ammo GeneralStore  basic=3-4 basic_amount=200 themes=1-2 theme_kinds=2-3 theme_amount=200 theme_tiers=Steel,Silver special=30 special_amount=300-600 special_in=basic
+ammo GeneralStore  basic=3-4 basic_amount=200 special=30 special_amount=300-600 special_in=basic
 ammo PawnShop      grab=2-4 grab_amount=30-50 grab_tiers=Regular,Steel,Silver,Moonstone,Dwemer,Adamantium,Orichalcum,Mithril,Ebony,Daedric
 ammo Alchemist     grab=1-3 grab_amount=30-50 grab_tiers=Regular,Steel,Silver,Moonstone,Dwemer,Adamantium,Orichalcum,Mithril,Ebony,Daedric
 ammo Bookseller    grab=1-3 grab_amount=30-50 grab_tiers=Regular,Steel,Silver,Moonstone,Dwemer,Adamantium,Orichalcum,Mithril,Ebony,Daedric

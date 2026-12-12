@@ -676,8 +676,8 @@ are rarer, but a pickup of any tier holds the same amount as a Regular one: a cl
 half (at least 1).
 
 **Shops are where you buy ammo.** Every shop sells some, and restocks it every day. General stores are cheap and
-basic: three or four kinds of Regular ammo, about 200 bullets, 80 shells, 20 rockets or 200 cells of each, a few
-stacks of cheap Steel or Silver ammo in similar amounts, and sometimes a big stock of one Regular kind. Weapon smiths always have at least two kinds of
+basic: three or four kinds of Regular ammo, about 200 bullets, 80 shells, 20 rockets or 200 cells of each, and
+sometimes a big stock of one Regular kind. Weapon smiths always have at least two kinds of
 Regular ammo, but they deal mostly in higher tiers: lots of one material in several kinds (say Dwemer bullets, shells
 and cells, about 200 bullets' worth each), and most have a specialty they carry a lot of, from 300 up to 2,000 bullets'
 worth. Armorers are like weapon smiths, but most carry no Regular ammo at all. Other shops keep a small grab bag of a

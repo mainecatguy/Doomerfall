@@ -149,10 +149,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             List<DoomerfallShopAmmo.Stock> storeBasic = stores.SelectMany(s => s.plan).Where(x => x.tier == DoomerfallAmmoTiers.Regular && !x.special).ToList();
             float storeMean = storeBasic.Count > 0 ? storeBasic.Average(Bullets) : 0;
             Check(report, storeMean >= 170 && storeMean <= 230, string.Format("general store basic stacks average about 200 bullets-eq ({0:0})", storeMean));
-            // Basic ammo: Regular and the cheap tiers (Steel, Silver: 5x and 7x the base price).
-            Func<List<Shop>, double> regularShare = list => { var st = list.SelectMany(s => s.plan).ToList(); return st.Count == 0 ? 0 : (double)st.Count(x => DoomerfallAmmoTiers.Tiers[x.tier].priceMul <= 7) / st.Count; };
+            Func<List<Shop>, double> regularShare = list => { var st = list.SelectMany(s => s.plan).ToList(); return st.Count == 0 ? 0 : (double)st.Count(x => x.tier == DoomerfallAmmoTiers.Regular) / st.Count; };
             Check(report, regularShare(stores) > 2 * regularShare(smiths) && regularShare(stores) > 2 * regularShare(armorers),
-                string.Format("general stores far more basic than weapon smiths and armourers (Regular, Steel and Silver share of stacks {0:0%} vs {1:0%} and {2:0%})", regularShare(stores), regularShare(smiths), regularShare(armorers)));
+                string.Format("general stores far more basic than weapon smiths and armourers (Regular share of stacks {0:0%} vs {1:0%} and {2:0%})", regularShare(stores), regularShare(smiths), regularShare(armorers)));
             double before = all.Sum(s => OldBullets(s.type, s.quality)), after = all.Sum(s => s.plan.Sum(Bullets));
             Check(report, after > 1.25 * before, string.Format("significantly more ammo overall: {0:0} bullets-eq on all surveyed shelves, against {1:0} from storeammo 01's rules ({2:+0%;-0%})", after, before, after / before - 1));
             double armorerRareOnly = armorers.Count == 0 ? 0 : (double)armorers.Count(s => regularKinds(s) == 0) / armorers.Count;

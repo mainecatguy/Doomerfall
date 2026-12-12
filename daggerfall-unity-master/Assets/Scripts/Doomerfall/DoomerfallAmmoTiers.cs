@@ -125,8 +125,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return DaggerfallUnity.Instance.TextProvider.CreateTokens(TextFile.Formatting.JustifyCenter,
                 string.Format("{0} ({1})", Name(type, tier), count),
                 what,
-                string.Format("Each round weighs {0:0.###} kg and is worth {1} gold.", Weight(type, tier), Price(type, tier)),
-                string.Format("One pack holds {0}.", Stack(type)));
+                string.Format("Each round weighs {0:0.###} kg and is worth {1} gold.", Weight(type, tier), Price(type, tier)));
         }
 
         // ---- Colour tints ------------------------------------------------------------------------------------------
