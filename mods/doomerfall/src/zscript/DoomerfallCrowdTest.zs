@@ -15,11 +15,13 @@ class DoomerfallCrowdTest : StaticEventHandler
 	Array<double> startX, startY;
 	Array<int> wantTid;
 	Array<double> wantX, wantY;
+	DoomerfallCrowdWallTest walls;
 
 	override void WorldTick()
 	{
 		let on = CVar.FindCVar("dd_crowdtest");
 		if (on && on.GetInt() == 2 && level.maptime == 50 && playeringame[consoleplayer]) { RankProbe(players[consoleplayer].mo); return; }
+		if (on && on.GetInt() == 3 && playeringame[consoleplayer]) { if (!walls) walls = new("DoomerfallCrowdWallTest"); walls.Tick(); return; }	// DoomerfallCrowdWallTest.zs
 		if (!on || on.GetInt() != 1 || !playeringame[consoleplayer] || Actor.DD_SheetValue(2) != 1) return;
 		let mo = players[consoleplayer].mo;
 		if (!mo) return;

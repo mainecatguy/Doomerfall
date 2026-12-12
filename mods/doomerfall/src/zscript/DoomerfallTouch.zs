@@ -21,8 +21,10 @@ class DoomerfallTouch play
 		FLineTraceData data;
 		mo.LineTrace(mo.angle, Reach, mo.pitch, TRF_THRUACTORS, z, 0, 0, data);
 		double c = cos(mo.pitch);
-		Vector3 at = data.HitType != TRACE_HitNone ? data.HitLocation
-			: mo.Vec3Offset(c * cos(mo.angle) * Reach, c * sin(mo.angle) * Reach, z - sin(mo.pitch) * Reach);
+		Vector3 dir = (c * cos(mo.angle), c * sin(mo.angle), -sin(mo.pitch));
+		// A wall or floor hit stops just short of it, on the player's side, as a missile does (a point on a wall's line
+		// may count as the far side's for the sight check in DoomerfallCrowdHold.Cast).
+		Vector3 at = data.HitType != TRACE_HitNone ? data.HitLocation - dir * 2 : mo.Vec3Offset(dir.x * Reach, dir.y * Reach, z + dir.z * Reach);
 		DDLog.Debug(String.Format("DFCC touch at reach %.0f,%.0f,%.0f dist %.0f hit %d", at.x, at.y, at.z, level.Vec3Diff(mo.pos + (0, 0, z), at).Length(), data.HitType));
 		return at;
 	}
