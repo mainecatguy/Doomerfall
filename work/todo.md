@@ -38,7 +38,6 @@ to `work/refinement/` with a "Sent back" note.
    3x HP restoration; damage spells not needed)** (owner, 2026-12-04: otherwise too many reports to triage).
 
 
-15k. `supplycrates` 01 (`work/queue/supplycrates/01.opus.remove-supply-crate-piles.md`), approved by the owner, 2026-12-09, **medium priority**: remove supply crate piles (1 to 3 items stacked on one spot) from dungeons.
 15l. `launcher` 01 (`work/queue/launcher/01.sonnet.fullscreen-as-uzdoom.md`), approved by the owner, 2026-12-10, **medium priority**: player install starts fullscreen or windowed as UZDoom saved it.
 15m. `oversightfix` 04 (`work/queue/oversightfix/held/04.opus.outdoor-npc-use.md`), approved by the owner, 2026-12-10, **medium priority**: Use works on outdoor faction NPCs (covens).
 15n. `netevents` 01 (`work/queue/netevents/01.opus.no-bridge-data-through-netcode.md`), approved by the owner, 2026-12-10, **medium priority**: find why bridge data goes through Doom's netcode; move it to the bridge and forbid it unless there's a real reason.
