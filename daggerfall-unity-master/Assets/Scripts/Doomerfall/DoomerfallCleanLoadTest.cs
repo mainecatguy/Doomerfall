@@ -1,8 +1,8 @@
 // Doomerfall test only (-dfcleanloadtest <file> close|dead), read by tools/clean_load. Starts itself from the flag; no
 // game class calls it.
-//   close: 3 s into play, marks the character ready to level up (Daggerfall's own flag, with its level formula lined up
-//          so no second level follows), without opening anything. The driver opens the sheet with Doom's character key,
-//          so the level-up runs inside a Doom menu, then presses that key again (Doom's close key).
+//   close: half a second into play, marks the character ready to level up (Daggerfall's own flag, with its level formula
+//          lined up so no second level follows), without opening anything. Doom's -dfuitest then opens the sheet through
+//          its character command, so the level-up runs inside a Doom menu, and the driver presses that key (Doom's close key).
 //   dead:  when Daggerfall's player first dies (Doom's -dfloadtest death made a save just before), raises a level-up as
 //          Daggerfall's skill check does (ready flag and the posted sheet). Doom cannot show it while dead, so the sheet is
 //          kept open with its points unspent; then Doom's death screen loads the save.
@@ -92,7 +92,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             else
             {
                 if (readyAt == 0)
-                    readyAt = Time.realtimeSinceStartup + 3f;
+                    readyAt = Time.realtimeSinceStartup + 0.5f; // before Doom's -dfuitest opens the sheet (3 s into play)
                 if (Time.realtimeSinceStartup < readyAt)
                     return;
             }

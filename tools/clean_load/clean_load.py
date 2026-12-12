@@ -63,14 +63,19 @@ def parse(line):
 
 def assemble():
     subprocess.check_call([sys.executable, str(REPO / "scripts" / "play" / "install.py"), str(REVIEW), "--build-dir", str(BUILD_DIR)])
+    write_demo()
+    print("assembled", REVIEW)
+
+
+def write_demo():
     play = (REVIEW / "play.bat").read_text()
     demo = play.replace("--dfu-arg -dfflow", "--dfu-arg -dfcleanloadtest --dfu-arg \"%HERE%run\\cleanload.log\" --dfu-arg close --dfu-arg -dfflow", 1)
-    note = ("@echo off\r\nrem Clean loads demo: a New Game (or a loaded save) is marked ready to level up 3 s into play. Press P: the character\r\n"
-            "rem sheet opens with the level-up's bonus points. Press P again (Doom's close key): Daggerfall keeps the sheet and says to\r\n"
-            "rem distribute the points, as its own Exit does. Spend them (click a stat, then its small up arrow) and press P or Exit.\r\n"
-            "rem Then save, level up again (reload: it re-arms), and load with the points unspent: the loaded save's stats come back.\r\n")
-    (REVIEW / "play-levelup.bat").write_text(note + demo.replace("@echo off\r\n", "", 1).replace("@echo off\n", "", 1), newline="")
-    print("assembled", REVIEW)
+    note = ("@echo off\r\nrem Clean loads demo. Choose New Game (or load a save). Half a second into play a test hook marks the character ready\r\n"
+            "rem to level up, once per launch. Press P: the character sheet opens with the level-up's bonus points. Press P again\r\n"
+            "rem (Doom's close key): the sheet stays and Daggerfall says to distribute the points, as its own Exit does. Spend them\r\n"
+            "rem (click a stat, then its small up arrow) and press P or Exit: the sheet closes with the stats you chose.\r\n")
+    body = demo.split("\n", 1)[1] if demo.startswith("@echo off") else demo
+    (REVIEW / "play-levelup.bat").write_text(note + body, newline="")
 
 
 class Doom:
@@ -121,7 +126,9 @@ class Doom:
             buf = ctypes.create_unicode_buffer(128)
             self.user.GetClassNameW(h, buf, 128)
             info.append((h, buf.value))
-        self.hwnd = next((h for h, c in info if "doom" in c.lower()), None) or found[0]
+        self.hwnd = next((h for h, c in info if "doom" in c.lower() or c == "MainWindow"), None) or next(
+            (h for h, c in info if not c.startswith(("NV", "IME", "MSCTF", "Default IME", "temp_"))), found[0])
+        print("  doom window classes:", [c for _, c in info])
 
     def point(self, x, y):
         width, height = self.surface
@@ -177,7 +184,8 @@ class Run:
             path.unlink(missing_ok=True)
         uz = ["-noactivate", "-config", str(self.dir / "uz.ini"), "-savedir", str(self.dir / "saves"), "-dfbridgelog", str(self.uz_log), "-nosound", "-noautoload", "-skill", "3",
               "-ddtowncache", str(REVIEW / "data" / "cache"), "-ddconverter", str(REVIEW / "data" / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
-              "-dfuitest", "0", "+dd_ui_test_menu", "1", "+logfile", "cleanload", "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0",
+              # close: -dfuitest opens the character sheet (menu 11) through Doom's own command, 3 s into play.
+              "-dfuitest", "1" if self.mode == "close" else "0", "+dd_ui_test_menu", "11", "+logfile", "cleanload", "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0",
               "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+bind", "p", "netevent df_character", "+map", f"DDT{GROUP:05d}"]
         if self.mode == "dead":
             uz += ["-dfloadtest", f"death:{self.dir / 'saves' / 'cleanload.zds'}"]
@@ -209,9 +217,8 @@ class Run:
             return
         time.sleep(0.5)
         start = self.states()[-1]
+        shown = self.wait(self.views, rf"top {SHEET} sheet leveling True", 30)
         doom = Doom(self.launcher)
-        doom.press(VK_P)
-        shown = self.wait(self.views, rf"top {SHEET} sheet leveling True", 15)
         time.sleep(1.0)
         size = re.findall(r"opened menu \d+ at (\d+)x(\d+)", read(self.uz_log))
         if size:
@@ -306,11 +313,13 @@ def check():
 
 
 ap = argparse.ArgumentParser()
-ap.add_argument("command", choices=("assemble", "run", "check"))
+ap.add_argument("command", choices=("assemble", "demo", "run", "check"))
 ap.add_argument("mode", nargs="?", choices=("close", "dead"))
 args = ap.parse_args()
 if args.command == "assemble":
     assemble()
+elif args.command == "demo":
+    write_demo()
 elif args.command == "check":
     check()
 else:
