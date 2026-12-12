@@ -23,7 +23,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal static Verdict Check(ulong id, out int lockValue, out string why)
         {
             lockValue = 0;
-            int mapId = (int)(uint)(id >> 32), key = (int)(uint)id;
+            int mapId = (int)(uint)(id >> 32), key = (int)(uint)id, bx, by, record;
+            // Doom's place key is the plain layout key; Daggerfall names block 0,0 record 0 BuildingDirectory.buildingKey0.
+            BuildingDirectory.ReverseBuildingKey(key, out bx, out by, out record);
+            key = BuildingDirectory.MakeBuildingKey((byte)bx, (byte)by, (byte)record);
             BuildingDirectory directory = GameManager.Instance.StreamingWorld.GetCurrentBuildingDirectory();
             BuildingSummary summary;
             if (!directory || directory.MapID != mapId || !directory.GetBuildingSummary(key, out summary))

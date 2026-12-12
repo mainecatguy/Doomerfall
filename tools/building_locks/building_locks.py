@@ -6,9 +6,9 @@ assemble: makes D:\\dev\\DoomDaggerfall-loop\\review\\building-locks from the sh
           launcher from D:\\dev\\DoomDaggerfall-build\\bdoors, Daggerfall Unity from this worktree. Writes play.bat.
 run MODE: both real games on quiet_run's private desktop, with DRLA, in the test town, Daggerfall's clock set with the
           -dftownhour test flag. Presses Use at one town door:
-          shop-night  a general store at 22:00: expects the door to stay shut.
+          shop-night  a general store at 02:00: expects the door to stay shut.
           shop-day    the same store at 12:00: expects Doom to enter it.
-          house-night a House1-4 building at 22:00: expects the door to stay shut.
+          house-night a House1-4 building at 02:00: expects the door to stay shut.
 wad:      DOOM.WAD E1M1 with no bridge, stock and with the DRLA set, with the Doomerfall mod loaded.
 """
 import argparse
@@ -35,7 +35,7 @@ DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.
 DATA = ["ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_mesh.pk3", "privateershold_doors.pk3"]
 GROUP = 7154
 FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
-MODES = {"shop-night": ("shop", 22), "shop-day": ("shop", 12), "house-night": ("house", 22)}
+MODES = {"shop-night": ("shop", 2), "shop-day": ("shop", 12), "house-night": ("house", 2)}
 WANT = {"shop": lambda k: k == "GeneralStore", "house": lambda k: re.fullmatch(r"House[1-4]", k) is not None}
 
 
@@ -76,6 +76,8 @@ def assemble():
             shutil.copytree(src, REVIEW / "uzdoom" / item.name)
         elif src.exists():
             shutil.copy2(src, REVIEW / "uzdoom" / item.name)
+        elif item.is_file() and item.suffix == ".dll":
+            shutil.copy2(item, REVIEW / "uzdoom" / item.name)  # sound libraries the build does not produce
         else:
             raise SystemExit(f"missing from the UZDoom build: {src}")
     shutil.copytree(REPO / "daggerfall-unity-master" / "Builds" / "Windows64", REVIEW / "dfu", ignore=shutil.ignore_patterns("Player*.log", "*.pdb"))
@@ -131,9 +133,9 @@ class BLDemoStart : StaticEventHandler
             "if not exist \"%HERE%play\\uzdoom.ini\" set BINDS=--uzdoom-arg +bind --uzdoom-arg q --uzdoom-arg \"netevent df_info\" "
             "--uzdoom-arg +bind --uzdoom-arg i --uzdoom-arg \"netevent df_inventory\" --uzdoom-arg +bind --uzdoom-arg k --uzdoom-arg \"netevent df_fast_travel\"\r\n")
     (REVIEW / "play.bat").write_text(
-        "@echo off\r\nrem Building locks (oversightfix 02). Night (22:00, set by the -dftownhour test flag), in town facing a general store.\r\n"
+        "@echo off\r\nrem Building locks (oversightfix 02). Night (02:00, set by the -dftownhour test flag), in town facing a general store.\r\n"
         "rem Press Use (E) on the door: it stays shut and Daggerfall says \"Locked.\" Houses are locked at night too.\r\n"
-        "rem play-day.bat starts the same place at noon: the store lets you in.\r\n" + head + launch_line("demo_start.pk3", 22), newline="")
+        "rem play-day.bat starts the same place at noon: the store lets you in.\r\n" + head + launch_line("demo_start.pk3", 2), newline="")
     (REVIEW / "play-day.bat").write_text(
         "@echo off\r\nrem Building locks: the same general store at noon (12:00). Press Use (E) on the door: you walk in.\r\n" + head + launch_line("demo_start.pk3", 12), newline="")
 
