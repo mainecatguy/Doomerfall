@@ -90,16 +90,19 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 yield break;
             }
             Log("{0} stage(s), enter {1}", stages.Length, enter);
-            foreach (string stage in stages)
-            {
-                float t0 = Time.realtimeSinceStartup;
-                yield return Stage(stage);
-                Log("{0} end ({1:F1} s)", stage, Time.realtimeSinceStartup - t0);
-            }
+            // Every stage starts from the starting town first (a remote Place picks its site from the player's region),
+            // then, with -dfmainquestenter, a second pass moves into each stage's dungeon.
+            foreach (bool move in enter ? new[] { false, true } : new[] { false })
+                foreach (string stage in stages)
+                {
+                    float t0 = Time.realtimeSinceStartup;
+                    yield return Stage(stage, move);
+                    Log("{0} end ({1:F1} s)", stage, Time.realtimeSinceStartup - t0);
+                }
             Log("done");
         }
 
-        IEnumerator Stage(string name)
+        IEnumerator Stage(string name, bool move)
         {
             var player = GameManager.Instance.PlayerEntity;
             var globals = player.GlobalVars.SerializeGlobalVars();
@@ -118,30 +121,35 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             if (quest == null || why != null)
             {
-                Log("{0} START FAIL {1}", name, why ?? "parse failed (see the quest log)");
+                Log(move ? "{0} enter skipped, no start: {1}" : "{0} START FAIL {1}", name, why ?? "parse failed (see the quest log)");
                 yield break;
             }
-            Log("{0} started: {1}", name, quest.DisplayName);
+            if (!move)
+                Log("{0} started: {1}", name, quest.DisplayName);
             yield return new WaitForSecondsRealtime(RunSeconds);
-            try
+            if (!move)
             {
-                Report(name, quest);
+                try
+                {
+                    Report(name, quest);
+                }
+                catch (Exception ex)
+                {
+                    Log("{0} REPORT FAIL {1}: {2} | {3}", name, ex.GetType().Name, ex.Message, (ex.StackTrace ?? "").Split('\n')[0].Trim());
+                }
             }
-            catch (Exception ex)
-            {
-                Log("{0} REPORT FAIL {1}: {2}", name, ex.GetType().Name, ex.Message);
-            }
-            foreach (ulong uid in QuestMachine.Instance.GetAllQuests().Where(u => !before.Contains(u) && u != quest.UID))
+            foreach (ulong uid in QuestMachine.Instance.GetAllQuests().Where(u => !before.Contains(u) && u != quest.UID && !move))
                 Log("{0} started quest {1}", name, QuestMachine.Instance.GetQuest(uid).QuestName);
             // The stage's own message boxes pause Doom while open; a player would read and close them.
             for (int i = 0; i < 8 && !(DaggerfallUI.UIManager.TopWindow is UserInterfaceWindows.DaggerfallHUD); i++)
             {
-                Log("{0} closes window {1}", name, DaggerfallUI.UIManager.TopWindow.GetType().Name);
+                if (!move)
+                    Log("{0} closes window {1}", name, DaggerfallUI.UIManager.TopWindow.GetType().Name);
                 DaggerfallUI.UIManager.PopWindow();
                 yield return null;
             }
 
-            if (enter && !quest.QuestTombstoned)
+            if (move && !quest.QuestTombstoned)
             {
                 Place dungeon = quest.GetAllResources(typeof(Place)).Cast<Place>()
                     .FirstOrDefault(p => p.SiteDetails.siteType == SiteTypes.Dungeon && p.SiteDetails.questSpawnMarkers != null && p.SiteDetails.questSpawnMarkers.Length > 0);
@@ -160,6 +168,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         void Report(string name, Quest quest)
         {
+            if (quest.QuestTombstoned)
+            {
+                Log("{0} state: ended itself (tombstoned)", name);
+                return;
+            }
             Log("{0} state: complete {1}, tombstoned {2}, log entries {3}, tasks set: {4}", name, quest.QuestComplete, quest.QuestTombstoned,
                 quest.GetLogMessages().Length, string.Join(" ", quest.GetTaskStates().Where(t => t.set).Select(t => t.symbol.Name).ToArray()));
             foreach (Place p in quest.GetAllResources(typeof(Place)).Cast<Place>())
