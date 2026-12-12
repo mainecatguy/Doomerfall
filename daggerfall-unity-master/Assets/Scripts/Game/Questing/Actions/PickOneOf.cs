@@ -82,8 +82,9 @@ namespace DaggerfallWorkshop.Game.Questing.Actions
             bool success = false;
             if(ParentQuest != null)
             {
-                UnityEngine.Random.InitState(GameManager.Instance.QuestMachine.InternalSeed);
-                selected = taskSymbols[UnityEngine.Random.Range(0, taskSymbols.Length)];
+                // Doomerfall: from the quest's seed, this task and the game minute (QuestSeed)
+                using (new Items.LootSeed.Scope(Items.LootSeed.Of(QuestSeed.PickOneOf, caller.Symbol.Name, ParentQuest.Seed, QuestSeed.Minute)))
+                    selected = taskSymbols[UnityEngine.Random.Range(0, taskSymbols.Length)];
                 Task task = ParentQuest.GetTask(selected);
 
                 if (task != null)

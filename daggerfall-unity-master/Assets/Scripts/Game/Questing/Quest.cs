@@ -47,6 +47,7 @@ namespace DaggerfallWorkshop.Game.Questing
         Dictionary<string, QuestorData> questors = new Dictionary<string, QuestorData>();
 
         ulong uid;
+        int seed;   // Doomerfall: QuestSeed, kept in the save
         bool questComplete = false;
         bool questSuccess = false;
         Dictionary<int, LogEntry> activeLogMessages = new Dictionary<int, LogEntry>();
@@ -119,6 +120,12 @@ namespace DaggerfallWorkshop.Game.Questing
         public ulong UID
         {
             get { return uid; }
+        }
+
+        /// <summary>Doomerfall: the quest's fixed seed (QuestSeed), set when it is built and kept in the save.</summary>
+        public int Seed
+        {
+            get { return seed; }
         }
 
         /// <summary>
@@ -268,6 +275,7 @@ namespace DaggerfallWorkshop.Game.Questing
         public Quest()
         {
             uid = DaggerfallUnity.NextUID;
+            seed = QuestSeed.Parsing;
         }
 
         #endregion
@@ -917,6 +925,7 @@ namespace DaggerfallWorkshop.Game.Questing
             public Dictionary<string, QuestorData> questors;
             public Task.TaskSaveData_v1[] tasks;
             public int[] oneTimeDisplayedMessages;
+            public int doomerfallSeed;
         }
 
         public QuestSaveData_v1 GetSaveData()
@@ -935,6 +944,7 @@ namespace DaggerfallWorkshop.Game.Questing
             data.smallerDungeonsState = smallerDungeonsState;
             data.compiledByVersion = compiledByVersion;
             data.oneTimeDisplayedMessages = oneTimeDisplayedMessages.ToArray();
+            data.doomerfallSeed = seed;
 
             // Save active log messages
             List<LogEntry> activeLogMessagesSaveDataList = new List<LogEntry>();
@@ -989,6 +999,7 @@ namespace DaggerfallWorkshop.Game.Questing
             questTombstoneTime = data.questTombstoneTime;
             smallerDungeonsState = data.smallerDungeonsState;
             compiledByVersion = data.compiledByVersion;
+            seed = data.doomerfallSeed != 0 ? data.doomerfallSeed : QuestSeed.ForRestored(this);
 
             // Restore active log messages
             activeLogMessages.Clear();

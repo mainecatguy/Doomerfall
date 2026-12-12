@@ -277,22 +277,24 @@ namespace DaggerfallWorkshop.Game.Questing
             else
                 typeName = foeType.ToString();
 
-            // Monster types get a random monster name
-            // Always treating monsters as male for now as they don't have any gender in game files
-            if (!DaggerfallEntity.IsClassEnemyId((int)foeType))
+            // Doomerfall: gender and name come from the quest's seed and this foe's symbol (QuestSeed), not the clock
+            using (new Items.LootSeed.Scope(Items.LootSeed.Of(QuestSeed.FoeName, Symbol.Name, ParentQuest != null ? ParentQuest.Seed : 0)))
             {
-                DFRandom.srand(DateTime.Now.Millisecond + DFRandom.random_range(1, 1000000));
-                displayName = DaggerfallUnity.Instance.NameHelper.MonsterName();
-                return;
+                // Monster types get a random monster name
+                // Always treating monsters as male for now as they don't have any gender in game files
+                if (!DaggerfallEntity.IsClassEnemyId((int)foeType))
+                {
+                    displayName = DaggerfallUnity.Instance.NameHelper.MonsterName();
+                    return;
+                }
+
+                // Randomly assign a gender for humanoid foes
+                humanoidGender = (UnityEngine.Random.Range(0.0f, 1.0f) < 0.55f) ? Genders.Male : Genders.Female;
+
+                // Create a random display name for humanoid foes
+                NameHelper.BankTypes nameBank = GameManager.Instance.PlayerGPS.GetNameBankOfCurrentRegion();
+                displayName = DaggerfallUnity.Instance.NameHelper.FullName(nameBank, humanoidGender);
             }
-
-            // Randomly assign a gender for humanoid foes
-            humanoidGender = (UnityEngine.Random.Range(0.0f, 1.0f) < 0.55f) ? Genders.Male : Genders.Female;
-
-            // Create a random display name for humanoid foes
-            DFRandom.srand(DateTime.Now.Millisecond);
-            NameHelper.BankTypes nameBank = GameManager.Instance.PlayerGPS.GetNameBankOfCurrentRegion();
-            displayName = DaggerfallUnity.Instance.NameHelper.FullName(nameBank, humanoidGender);
         }
 
         #endregion

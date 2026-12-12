@@ -619,8 +619,9 @@ namespace DaggerfallWorkshop.Game.Questing
             else
             {
                 // Set a name seed if not configured
+                // Doomerfall: from the quest's seed and this person's symbol (QuestSeed), not the clock
                 if (nameSeed == -1)
-                    nameSeed = DateTime.Now.Millisecond;
+                    nameSeed = Items.LootSeed.Of(QuestSeed.PersonName, Symbol.Name, ParentQuest != null ? ParentQuest.Seed : 0) & 0x7fffffff;
 
                 // Generate a random name based on gender and race name bank
                 DFRandom.srand(nameSeed);

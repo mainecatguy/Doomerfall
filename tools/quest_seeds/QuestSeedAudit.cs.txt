@@ -1,0 +1,465 @@
+// Audit build only. quest_seeds.py copies this into the Unity project, builds a separate audit game, and removes it, so
+// the shipped game has no audit code. Started with -dfquestseedaudit <output file> <arena2 folder>.
+//
+// It starts Daggerfall Unity with no bridge (Void start), puts the player in Daggerfall (the city), scrambles Unity's
+// and DFRandom's shared state from the clock before every roll, and writes:
+//  OFFER  the quest a Fighters Guild, Mages Guild and commoner giver offer at fixed game minutes (the real
+//         QuestListsManager offer path inside WorldLevel.ForQuestGiver), each quest's seed, every foe's and person's
+//         gender and name, and a hash of every resource's save data (sites, people, foes, items, clocks).
+//  QUEST  a test quest built at a fixed minute: seed, foes, people, resources.
+//  SPAWN  "create foe" on that quest, ticked once a game minute for 2000 minutes: first offset and every spawn.
+//  PICK   "pick one of" on that quest at 200 fixed minutes.
+//  RATE   classic odds: offers picked, male share of humanoid foes, spawn chance, pick spread.
+//  CHECK  the same minute in the same run gives the same offer; the quest, its spawns and picks are the same after a
+//         real save and load; seeded rolls leave the shared state as it was.
+// Two runs of this build must write the same OFFER, QUEST, SPAWN, PICK, RATE and CHECK lines.
+
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using DaggerfallConnect;
+using DaggerfallConnect.Arena2;
+using DaggerfallConnect.Utility;
+using DaggerfallWorkshop.Game.Entity;
+using DaggerfallWorkshop.Game.Guilds;
+using DaggerfallWorkshop.Game.Items;
+using DaggerfallWorkshop.Game.Questing;
+using DaggerfallWorkshop.Game.Questing.Actions;
+using DaggerfallWorkshop.Game.Serialization;
+using DaggerfallWorkshop.Game.Utility;
+using DaggerfallWorkshop.Utility;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace DaggerfallWorkshop.Game.Doomerfall
+{
+    internal sealed class QuestSeedAudit : MonoBehaviour
+    {
+        const uint M0 = 1440 * 400 + 600;  // an arbitrary fixed day, 10:00
+        const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+        static readonly string[] Source =
+        {
+            "Quest: QSEEDT01",
+            "DisplayName: Quest seed test",
+            "QRC:",
+            "",
+            "QBN:",
+            "Person _guard_ face 1 factiontype Knightly_Guard remote",
+            "Person _girl_ face 1 group Spellcaster female remote",
+            "Foe _knight_ is Knight",
+            "Foe _thief_ is 2 Thief",
+            "Foe _rat_ is Giant_rat",
+            "Clock _clk_ 1.00:00 3.00:00",
+            "",
+            "--\tQuest start-up:",
+            "",
+            "_a_ task:",
+            "\tkilled _rat_",
+            "",
+            "_b_ task:",
+            "\tkilled _knight_",
+            "",
+            "_c_ task:",
+            "\tkilled _thief_",
+            "",
+            "_d_ task:",
+            "\tkilled 2 _thief_",
+            "",
+            "_pick_ task:",
+            "\tkilled 3 _thief_",
+        };
+
+        string path, daggerfallPath;
+        readonly StringBuilder output = new StringBuilder();
+        int failures;
+        int cityX, cityY, wildX, wildY;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int at = Array.IndexOf(args, "-dfquestseedaudit");
+            if (at < 0 || at + 2 >= args.Length)
+                return;
+            if (!DaggerfallUnityApplication.IsPortableInstall)
+            {
+                Debug.LogError("QSEED refused: needs a portable install.");
+                Application.Quit(2);
+                return;
+            }
+            GameObject go = new GameObject("Quest seed audit");
+            DontDestroyOnLoad(go);
+            QuestSeedAudit audit = go.AddComponent<QuestSeedAudit>();
+            audit.path = args[at + 1];
+            audit.daggerfallPath = args[at + 2];
+        }
+
+        void Line(string text) { output.Append(text).Append('\n'); }
+        void Fail(string text) { failures++; Line("FAIL " + text); }
+
+        IEnumerator Start()
+        {
+            var settings = DaggerfallUnity.Settings;
+            settings.MyDaggerfallPath = daggerfallPath;
+            settings.Fullscreen = false;
+            settings.ExclusiveFullscreen = false;
+            settings.ResolutionWidth = 640;
+            settings.ResolutionHeight = 480;
+            settings.RunInBackground = true;
+            settings.SoundVolume = 0;
+            settings.MusicVolume = 0;
+            Application.runInBackground = true;
+
+            yield return SceneManager.LoadSceneAsync(1);
+            while (!DaggerfallUnity.Instance.IsReady || !GameManager.Instance.IsReady)
+                yield return null;
+            var start = FindObjectOfType<StartGameBehaviour>();
+            start.EnableVideos = false;
+            start.StartMethod = StartGameBehaviour.StartMethods.Void;
+            for (int i = 0; i < 5; i++)
+                yield return null;
+            DaggerfallUI.Instance.PopToHUD();
+            // The audit sets the game time itself, so nothing else may move it between rolls.
+            GameManager.Instance.QuestMachine.enabled = false;
+
+            List<string> before = null;
+            ulong uid = 0;
+            try
+            {
+                Line("INFO ambient seed " + Scramble(0));
+                FindPlaces();
+                Offers();
+                Rates();
+                uid = BuildAndStart(out before);
+            }
+            catch (Exception e)
+            {
+                Fail("exception " + e);
+            }
+
+            if (uid != 0)
+            {
+                yield return SaveAndLoad("quest");
+                try
+                {
+                    Quest loaded = QuestMachine.Instance.GetQuest(uid);
+                    if (loaded == null)
+                        Fail("quest not found after the save was loaded");
+                    else
+                        Same(before, Describe(loaded, "QUEST"), "quest, spawns and picks", "after a save and load");
+                }
+                catch (Exception e)
+                {
+                    Fail("exception after load " + e);
+                }
+            }
+
+            Line(failures == 0 ? "AUDIT PASS" : "AUDIT FAIL " + failures);
+            File.WriteAllText(path, output.ToString());
+            Application.Quit(failures == 0 ? 0 : 1);
+        }
+
+        // Unity's and DFRandom's shared state from the clock, so nothing seeded can lean on it.
+        static int Scramble(int salt)
+        {
+            int clock = Environment.TickCount + salt * 7919;
+            UnityEngine.Random.InitState(clock);
+            DFRandom.Seed = (uint)clock * 2654435761u;
+            return clock;
+        }
+
+        static string State()
+        {
+            return JsonUtility.ToJson(UnityEngine.Random.state) + "/" + DFRandom.Seed;
+        }
+
+        static void SetMinute(uint minute)
+        {
+            DaggerfallUnity.Instance.WorldTime.Now.FromClassicDaggerfallTime(minute);
+        }
+
+        void FindPlaces()
+        {
+            DFLocation city;
+            if (!DaggerfallUnity.Instance.ContentReader.GetLocation("Daggerfall", "Daggerfall", out city))
+                throw new Exception("Daggerfall (city) not found");
+            DFPosition pixel = MapsFile.LongitudeLatitudeToMapPixel(city.MapTableData.Longitude, city.MapTableData.Latitude);
+            cityX = pixel.X;
+            cityY = pixel.Y;
+            At(cityX, cityY);
+            if (!GameManager.Instance.PlayerGPS.IsPlayerInLocationRect)
+                throw new Exception("not inside Daggerfall's location rectangle");
+            // A pixel with no town, for ticking "create foe" with nowhere to place anything.
+            for (int d = 3; d < 40; d++)
+            {
+                At(cityX + d, cityY + d);
+                if (!GameManager.Instance.PlayerGPS.HasCurrentLocation && !GameManager.Instance.PlayerGPS.IsPlayerInLocationRect)
+                {
+                    wildX = cityX + d;
+                    wildY = cityY + d;
+                    break;
+                }
+            }
+            if (wildX == 0)
+                throw new Exception("no wilderness pixel found");
+            At(cityX, cityY);
+            Line(string.Format("INFO city {0} at pixel {1},{2} (map {3}), wilderness pixel {4},{5}", city.Name, cityX, cityY, city.MapTableData.MapId, wildX, wildY));
+        }
+
+        Quest Offer(int giver)
+        {
+            QuestListsManager lists = GameManager.Instance.QuestListsManager;
+            using (WorldLevel.ForQuestGiver())
+            {
+                if (giver == 0)
+                    return lists.GetGuildQuest(FactionFile.GuildGroups.FightersGuild, MembershipStatus.Nonmember, GameManager.Instance.GuildManager.GetGuildFactionId(FactionFile.GuildGroups.FightersGuild), 0, 0);
+                if (giver == 1)
+                    return lists.GetGuildQuest(FactionFile.GuildGroups.MagesGuild, MembershipStatus.Nonmember, GameManager.Instance.GuildManager.GetGuildFactionId(FactionFile.GuildGroups.MagesGuild), 0, 0);
+                return lists.GetSocialQuest(FactionFile.SocialGroups.Commoners, 0, Genders.Male, 0, 1);
+            }
+        }
+
+        static readonly string[] GiverNames = { "FightersGuild", "MagesGuild", "Commoner" };
+
+        void Offers()
+        {
+            At(cityX, cityY);
+            uint[] minutes = { M0, M0 + 1, M0 + 60, M0 + 1440, M0 + 1440 * 30 };
+            foreach (uint m in minutes)
+                for (int g = 0; g < 3; g++)
+                {
+                    List<string> first = null;
+                    for (int again = 0; again < 2; again++)
+                    {
+                        SetMinute(m);
+                        Scramble(again + 1);
+                        Quest q = Offer(g);
+                        List<string> lines = Describe(q, string.Format("OFFER m={0} {1}", m - M0, GiverNames[g]), false);
+                        if (q != null)
+                            q.Dispose();
+                        if (first == null)
+                        {
+                            first = lines;
+                            foreach (string l in lines)
+                                Line(l);
+                        }
+                        else if (!first.SequenceEqual(lines))
+                            Fail("offer changed at the same minute: " + GiverNames[g] + " m=" + (m - M0));
+                    }
+                }
+            Line("CHECK every offer above came out the same when asked twice at its minute, with the shared state scrambled in between");
+        }
+
+        // Every resource the quest rolled while it was built, then (for the test quest) its spawns and picks.
+        List<string> Describe(Quest q, string tag, bool live = true)
+        {
+            var lines = new List<string>();
+            if (q == null)
+            {
+                lines.Add(tag + " none");
+                return lines;
+            }
+            lines.Add(string.Format("{0} {1} \"{2}\" seed {3}", tag, q.QuestName, q.DisplayName, q.Seed));
+            foreach (QuestResource r in q.GetAllResources())
+            {
+                Foe foe = r as Foe;
+                Person person = r as Person;
+                if (foe != null)
+                    lines.Add(string.Format("{0}  foe {1} {2} {3} \"{4}\"", tag, r.Symbol.Name, foe.FoeType, foe.Gender, typeof(Foe).GetField("displayName", Any).GetValue(foe)));
+                else if (person != null)
+                    lines.Add(string.Format("{0}  person {1} {2} \"{3}\" home {4}", tag, r.Symbol.Name, person.Gender, person.DisplayName, person.HomeTownName));
+                // Quest and item UIDs count up with play by design; everything else must match.
+                string json = SaveLoadManager.Serialize(typeof(object), r.GetResourceSaveData().resourceSpecific, false);
+                json = System.Text.RegularExpressions.Regex.Replace(json, "\"\\w*(uid|UID|Uid)\":\\s*\\d+", "\"uid\":_");
+                lines.Add(string.Format("{0}  data {1} {2} {3:x8}", tag, r.GetType().Name, r.Symbol.Name, LootSeed.Of(0, json)));
+            }
+            if (live)
+            {
+                lines.AddRange(Spawns(q, tag));
+                lines.AddRange(Picks(q, tag));
+            }
+            return lines;
+        }
+
+        // "create foe" ticked once a game minute in the wilderness; as a "send" action it never places anything there,
+        // so each spawn the chance roll lets through is read and cleared before the next tick.
+        List<string> Spawns(Quest q, string tag)
+        {
+            var lines = new List<string>();
+            At(wildX, wildY);
+            CreateFoe action = (CreateFoe)new CreateFoe(q).CreateNew("create foe _rat_ every 10 minutes 100000 times with 40% success", q);
+            FieldInfo last = typeof(CreateFoe).GetField("lastSpawnTime", Any), busy = typeof(CreateFoe).GetField("spawnInProgress", Any),
+                pending = typeof(CreateFoe).GetField("pendingFoeGameObjects", Any), send = typeof(CreateFoe).GetField("isSendAction", Any);
+            send.SetValue(action, true);
+            uint start = M0 + 5000;
+            int spawns = 0, ticks = 2000;
+            var at = new List<uint>();
+            for (uint t = 0; t < ticks; t++)
+            {
+                SetMinute(start + t);
+                Scramble((int)t);
+                action.Update(null);
+                if (t == 0)
+                    lines.Add(string.Format("{0} SPAWN first offset {1} s", tag, (long)DaggerfallUnity.Instance.WorldTime.Now.ToSeconds() - (long)(ulong)last.GetValue(action)));
+                if ((bool)busy.GetValue(action))
+                {
+                    spawns++;
+                    at.Add(t);
+                    foreach (GameObject go in (GameObject[])pending.GetValue(action) ?? new GameObject[0])
+                        if (go)
+                            DestroyImmediate(go);
+                    busy.SetValue(action, false);
+                }
+            }
+            lines.Add(string.Format("{0} SPAWN {1} spawns in {2} minutes at minutes {3}", tag, spawns, ticks, string.Join(",", at.Select(x => x.ToString()).ToArray())));
+            lines.Add(string.Format("{0} RATE spawn chance 40%: {1} of {2} rolls ({3:0.0}%)", tag, spawns, ticks / 10, 100.0 * spawns / (ticks / 10)));
+            At(cityX, cityY);
+            return lines;
+        }
+
+        List<string> Picks(Quest q, string tag)
+        {
+            var lines = new List<string>();
+            PickOneOf action = (PickOneOf)new PickOneOf(q).CreateNew("pick one of _a_ _b_ _c_ _d_", q);
+            Task caller = q.GetTask(new Symbol("_pick_"));
+            string[] names = { "_a_", "_b_", "_c_", "_d_" };
+            var counts = new int[4];
+            var picks = new StringBuilder();
+            for (uint i = 0; i < 200; i++)
+            {
+                foreach (string n in names)
+                    q.GetTask(new Symbol(n)).Clear();
+                SetMinute(M0 + 9000 + i * 7);
+                Scramble((int)i);
+                action.Update(caller);
+                for (int k = 0; k < 4; k++)
+                    if (q.GetTask(new Symbol(names[k])).IsTriggered)
+                    {
+                        counts[k]++;
+                        picks.Append("abcd"[k]);
+                    }
+            }
+            foreach (string n in names)
+                q.GetTask(new Symbol(n)).Clear();
+            lines.Add(tag + " PICK " + picks);
+            lines.Add(string.Format("{0} RATE pick one of 4 over 200 minutes: {1}", tag, string.Join(" ", counts.Select(c => c.ToString()).ToArray())));
+            return lines;
+        }
+
+        void Rates()
+        {
+            At(cityX, cityY);
+            var picked = new SortedDictionary<string, int>();
+            for (uint i = 0; i < 150; i++)
+            {
+                SetMinute(M0 + 20000 + i * 13);
+                Scramble((int)i);
+                Quest q = Offer(0);
+                string n = q != null ? q.QuestName : "none";
+                picked[n] = picked.ContainsKey(n) ? picked[n] + 1 : 1;
+                if (q != null)
+                    q.Dispose();
+            }
+            Line("RATE Fighters Guild offers over 150 minutes: " + string.Join(" ", picked.Select(kv => kv.Key + "=" + kv.Value).ToArray()));
+
+            int male = 0, humanoid = 0;
+            for (uint i = 0; i < 200; i++)
+            {
+                SetMinute(M0 + 40000 + i * 11);
+                Scramble((int)i);
+                Quest q = QuestMachine.Instance.ParseQuest("QSEEDT01", Source);
+                foreach (Foe f in q.GetAllResources(typeof(Foe)).Cast<Foe>())
+                    if (DaggerfallEntity.IsClassEnemyId((int)f.FoeType))
+                    {
+                        humanoid++;
+                        if (f.Gender == Genders.Male)
+                            male++;
+                    }
+                q.Dispose();
+            }
+            Line(string.Format("RATE male humanoid foes: {0} of {1} ({2:0.0}%, Daggerfall's odds 55%)", male, humanoid, 100.0 * male / humanoid));
+
+            Scramble(5);
+            string s0 = State();
+            SetMinute(M0);
+            Quest t = QuestMachine.Instance.ParseQuest("QSEEDT01", Source);
+            t.Dispose();
+            if (State() != s0)
+                Fail("building a quest changed the shared random state");
+            else
+                Line("CHECK building a quest leaves the shared random state as it was");
+        }
+
+        ulong BuildAndStart(out List<string> lines)
+        {
+            At(cityX, cityY);
+            SetMinute(M0 + 3);
+            Scramble(11);
+            Quest a = QuestMachine.Instance.ParseQuest("QSEEDT01", Source);
+            List<string> first = Describe(a, "QUEST");
+            a.Dispose();
+            SetMinute(M0 + 3);
+            Scramble(12);
+            Quest q = QuestMachine.Instance.ParseQuest("QSEEDT01", Source);
+            lines = Describe(q, "QUEST");
+            foreach (string l in lines)
+                Line(l);
+            Same(first, lines, "quest, spawns and picks", "when built again at the same minute");
+            SetMinute(M0 + 3);
+            QuestMachine.Instance.StartQuest(q);
+            return q.UID;
+        }
+
+        // A real save, then time and the shared generators move on, then the save is loaded.
+        IEnumerator SaveAndLoad(string name)
+        {
+            At(cityX, cityY);
+            SaveLoadManager.Instance.Save("QuestSeedAudit", name);
+            for (int i = 0; i < 30; i++)
+                yield return null;
+            DaggerfallUnity.Instance.WorldTime.Now.RaiseTime(3 * 3600);
+            Scramble(99);
+            SaveLoadManager.Instance.Load("QuestSeedAudit", name);
+            float until = Time.realtimeSinceStartup + 30;
+            for (int i = 0; i < 10; i++)
+                yield return null;
+            while (SaveLoadManager.Instance.LoadInProgress && Time.realtimeSinceStartup < until)
+                yield return null;
+            for (int i = 0; i < 20; i++)
+                yield return null;
+            GameManager.Instance.QuestMachine.enabled = false;
+            Line("INFO loaded save " + name + ", load in progress " + SaveLoadManager.Instance.LoadInProgress);
+        }
+
+        void Same(List<string> a, List<string> b, string what, string when)
+        {
+            if (a.SequenceEqual(b))
+            {
+                Line("CHECK all " + a.Count + " lines of " + what + " identical " + when);
+                return;
+            }
+            Fail(what + " changed " + when);
+            foreach (string l in b.Except(a))
+                Line("AFTER " + l);
+        }
+
+        // Puts Daggerfall's position at the centre of a map pixel, in this frame (PlayerGPS moves it back next frame).
+        static void At(int pixelX, int pixelY)
+        {
+            PlayerGPS gps = GameManager.Instance.PlayerGPS;
+            DFPosition world = MapsFile.MapPixelToWorldCoord(pixelX, pixelY);
+            gps.WorldX = world.X + 16384;
+            gps.WorldZ = world.Y + 16384;
+            gps.UpdateWorldInfo();
+            typeof(PlayerGPS).GetMethod("PlayerLocationRectCheck", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(gps, null);
+            DFPosition now = gps.CurrentMapPixel;
+            if (now.X != pixelX || now.Y != pixelY)
+                throw new Exception("placed at pixel " + now.X + "," + now.Y + " instead of " + pixelX + "," + pixelY);
+        }
+    }
+}

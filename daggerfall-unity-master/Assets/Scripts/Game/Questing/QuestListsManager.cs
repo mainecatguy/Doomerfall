@@ -394,7 +394,10 @@ namespace DaggerfallWorkshop.Game.Questing
             // Choose random quest from pool and try to parse it
             if (pool.Count > 0)
             {
-                QuestData questData = pool[UnityEngine.Random.Range(0, pool.Count)];
+                // Doomerfall: the pick comes from the giver, the place and the game minute (QuestSeed)
+                QuestData questData;
+                using (new Items.LootSeed.Scope(QuestSeed.Here(QuestSeed.Pick, null)))
+                    questData = pool[UnityEngine.Random.Range(0, pool.Count)];
                 try
                 {
                     return LoadQuest(questData, factionId);
