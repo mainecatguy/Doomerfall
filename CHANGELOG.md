@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- The leftover fraction of a magicka point is saved with your character, so saving and loading no longer changes what you can spend. ([notes](work/notes/20261212-142617.md))
 - Report only, no game change: the autosave made on entering a dungeon is written before its ammo gets tiers, so loading it leaves that ammo Regular. Fix options wait on the owner. ([report](work/notes/20261212-144646.md))
 - Quests that pick a random dungeon skip the 28 graveyards with no entrance. Stock quests could not pick them before either, so this only guards added quests. ([notes](work/notes/20261212-132718.md))
 - If a quest teleport fails before you leave, the game now says "Teleport failed. This shouldn't happen, please report a bug." and where to find the log file to upload. ([notes](work/notes/20261212-135505.md))
