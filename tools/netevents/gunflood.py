@@ -27,7 +27,7 @@ ap.add_argument("rest", nargs="*")
 args = ap.parse_args()
 
 command = [sys.executable, str(CONTAINERS), "--review", str(args.review), "run", args.name, "--timeout", "110", "--until", "CTNEVER",
-           "--df-arg", "-dfgunflood", "--df-arg", str(args.guns), "--df-arg", "-dfextrapiles", "--df-arg", str(args.piles)] + args.rest
+           "--df-arg=-dfgunflood", f"--df-arg={args.guns}", "--df-arg=-dfextrapiles", f"--df-arg={args.piles}"] + args.rest
 print(" ".join(command))
 subprocess.call(command)
 
@@ -38,7 +38,7 @@ uz = (runs / f"{args.name}-uz.log").read_text(errors="replace") if (runs / f"{ar
 fatal = [k for k in FATAL if k in console or k in uz]
 sent = re.search(r"gunflood: dropped (\d+) modded guns", df)
 looted = re.search(r"gunflood: looted (\d+) piles \((\d+) items\)", df)
-answered = len(re.findall(r"doomitems: dropped \d+ \"RLShotgunPickup\"", df))
+answered = len(re.findall(r"doomitems: dropped \d+ \"RLShotgunPickup\w*\": status 0", df))
 burst = re.findall(r"DDLOCALEVENTS (\d+) events in one tic", console + uz)
 print(f"fatal: {fatal or 'none'}")
 print(f"guns sent: {sent.group(1) if sent else 0}, answered by Doom: {answered}")
