@@ -9,6 +9,8 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- Closed shops and locked houses stay shut, by Daggerfall's hours and lock rules. Lockpicks (the dungeon minigame) and the Open spell are the ways in. ([notes](work/notes/20261212-093945.md))
+- Lane builds no longer open the "Starting IPC server" window on the owner's screen. ([notes](work/notes/20261212-ipc-popup.md))
 - Monster-drop piles and player-dropped piles far from the entrance survive leaving and loading, and all of a dungeon's own treasure piles are listed on arrival. ([notes](work/notes/20261212-084900.md))
 - Shops stock Doom guns after loading a save in a fresh session. ([notes](work/notes/20261212-084905.md))
 - Loading closes any open Daggerfall window and drops a pending level-up from the game being left. Doom's close key keeps the level-up sheet open until its points are spent. ([notes](work/notes/20261212-084855.md))

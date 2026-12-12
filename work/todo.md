@@ -26,7 +26,6 @@ to `work/refinement/` with a "Sent back" note.
 
 ## Ready, highest priority first
 00b. `levelup` 03 (`work/queue/levelup/03.opus.load-and-death-audit.md`), approved by the owner, 2026-12-10, **critical priority**, after levelup 02: audit clean loads and death sync, fix what it finds, report what it passes on.
-00b4. `oversightfix` 02 (`work/queue/oversightfix/02.opus.building-doors-lock.md`), approved by the owner, 2026-12-10, **critical priority**: Doom doesn't lock building doors (owner confirmed).
 00b5. `oversightfix` 06 (`work/queue/oversightfix/held/06.sonnet.overnight-commits-only-work.md`), approved by the owner, 2026-12-10, **critical priority**: overnight lane saves commit only their work, never logs with machine or license details. Cannot run in a lane: lanes may not change `scripts/overnight/`, so the Manager runs it outside the queue.
 00c. `cleanup` 01 (`work/queue/cleanup/01.sonnet.remove-old-random-pack-code.md`), approved by the owner, 2026-12-10, **high priority**: delete the old random outdoor pack code the redo left behind.
 00d. `oversightfix` 03 (`work/queue/oversightfix/03.opus.quest-targets-ignore-monsters.md`), approved by the owner, 2026-12-10, **high priority**: quest targets don't fight or take damage from other monsters.
