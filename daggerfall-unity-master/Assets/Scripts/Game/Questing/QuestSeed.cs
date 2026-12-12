@@ -11,6 +11,8 @@
 //  - "create foe" first spawn offset: the quest's seed, the foe's symbol and the action's numbers; each spawn chance
 //    roll: the quest's seed, the foe's symbol and the game minute of the roll. "pick one of": the quest's seed, the
 //    task's symbol and the game minute.
+//  - Seeds 04: where a placed quest item, foe or person stands in its site; "train pc"'s tally; a message's variant;
+//    quest text's fallback divine; the townsperson "any work?" picks (see the kinds below).
 // Rolls run inside LootSeed.Scope, which puts Unity's and DFRandom's shared state back afterwards. The odds are
 // Daggerfall's own; only where the random numbers come from changed.
 
@@ -20,7 +22,12 @@ namespace DaggerfallWorkshop.Game.Questing
     {
         // Kinds, mixed into LootSeed.Of so these streams never meet the loot streams.
         public const long Pick = 0x51550001, Parse = 0x51550002, Restored = 0x51550003, FoeName = 0x51550004,
-            FoeStart = 0x51550005, FoeChance = 0x51550006, PickOneOf = 0x51550007, PersonName = 0x51550008;
+            FoeStart = 0x51550005, FoeChance = 0x51550006, PickOneOf = 0x51550007, PersonName = 0x51550008,
+            // Seeds 04: the marker a quest resource takes in its site (quest seed, place and resource symbols), the
+            // "train pc" tally (quest seed, skill), a message's text variant (quest seed, message id, minute), the
+            // divine named when no temple is near (quest seed), and which townsperson has work (place and minute).
+            SiteMarker = 0x51550009, TrainTally = 0x5155000A, MessageVariant = 0x5155000B, Divine = 0x5155000C,
+            Questor = 0x5155000D;
 
         /// <summary>The seed a quest being parsed takes (Quest's constructor reads it), or 0 outside a parse.</summary>
         internal static int Parsing;

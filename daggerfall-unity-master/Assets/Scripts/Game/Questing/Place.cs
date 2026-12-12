@@ -486,7 +486,10 @@ namespace DaggerfallWorkshop.Game.Questing
                 QuestMachine.Instance.CullResourceTarget(resource, Symbol);
 
             // Get marker for new resource and assign resource to marker
-            if (GetSiteMarker(resource, markerIndex, markerIndexPreference))
+            bool found;
+            using (new Items.LootSeed.Scope(Items.LootSeed.Of(QuestSeed.SiteMarker, Symbol.Name + "|" + targetSymbol.Name, ParentQuest.Seed)))   // Doomerfall: fixed seed (QuestSeed)
+                found = GetSiteMarker(resource, markerIndex, markerIndexPreference);
+            if (found)
                 AssignResourceToMarker(targetSymbol.Clone(), ref siteDetails.selectedMarker);
 
             // Output debug information

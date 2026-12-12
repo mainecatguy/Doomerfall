@@ -2578,8 +2578,9 @@ namespace DaggerfallWorkshop.Game
             {
                 return;
             }
-            System.Random rand = new System.Random();
-            selectedNpcWorkKey = npcsWithWork.Keys.ToList()[rand.Next(npcsWithWork.Count)];
+            // Doomerfall: the place and the game minute pick, not a clock-seeded generator (QuestSeed.Questor)
+            int pick = (QuestSeed.Here(QuestSeed.Questor, null) & 0x7fffffff) % npcsWithWork.Count;
+            selectedNpcWorkKey = npcsWithWork.Keys.OrderBy(k => k).ToList()[pick];
             Debug.Log("TalkManager: Picked random questor. Key: " + selectedNpcWorkKey + ", Pool Size: " + npcsWithWork.Keys.Count);
         }
 
