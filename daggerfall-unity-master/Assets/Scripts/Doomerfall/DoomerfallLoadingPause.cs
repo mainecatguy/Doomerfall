@@ -21,6 +21,35 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             this.bridge = bridge;
         }
 
+        const long FreshNs = 60000000000L;     // a state this recent counts without checking Doom's process
+        uint checkedPid;
+        bool pidRunning;
+        float pidCheckedAt = -1;
+
+        // Doom does not publish while a hold blocks its main thread (a big dungeon spawn, a conversion of 150 s), so its
+        // LOADING state can be far older than the heartbeat limit. It is believed while the state is under 60 s old, and
+        // after that while Doom's process (the bridge's attached peer) still runs: only a Doom that is gone releases it.
+        internal bool DoomLoading(long ageNs, uint phase, uint peerPid)
+        {
+            if (ageNs < 0 || phase != Dfb.UZ_PHASE_LOADING)
+                return false;
+            if (ageNs < FreshNs)
+                return true;
+            if (peerPid == 0)
+                return false;
+            if (peerPid != checkedPid || UnityEngine.Time.unscaledTime - pidCheckedAt >= 1f)
+            {
+                bool changedPid = peerPid != checkedPid, was = pidRunning;
+                checkedPid = peerPid;
+                pidCheckedAt = UnityEngine.Time.unscaledTime;
+                try { pidRunning = !System.Diagnostics.Process.GetProcessById((int)peerPid).HasExited; }
+                catch (System.Exception) { pidRunning = false; }
+                if (changedPid || was != pidRunning)
+                    bridge.LogLine(string.Format("loading: Doom's state is {0:F0} s old, its process {1} {2}", ageNs / 1e9, peerPid, pidRunning ? "still runs, the pause holds" : "is gone"));
+            }
+            return pidRunning;
+        }
+
         // Each bridge frame: loading is true while Doom is live and publishes uz_phase LOADING.
         internal void Tick(bool loading)
         {

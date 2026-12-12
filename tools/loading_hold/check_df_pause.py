@@ -13,7 +13,9 @@ With UZ_LOG it also matches the two logs on their shared clock (both stamp lines
 Daggerfall release must come at or after the end of the Doom hold it belongs to, so Daggerfall's clock cannot have
 moved while Doom still held the game, including through a block where Doom published nothing (-ddloadingblock).
 --dead-doom instead checks a block longer than 60 s, standing in for a dead Doom: Daggerfall must release on its own,
-between 60 and 65 s after the block began, while Doom is still blocked.
+between 60 and 65 s after the block began, while Doom is still blocked. That was the rule before 2026-12-12; Daggerfall
+now holds while Doom's process still runs (DoomerfallLoadingPause.DoomLoading), so a blocked Doom must pass the normal
+mode, and this mode fits only a run whose Doom process really ended.
 """
 import math
 import re

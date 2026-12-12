@@ -120,6 +120,13 @@ class DoomerfallGunMagicPools : StaticEventHandler
 		DDLog.Debug(String.Format("gunmagic: %s", msg));
 	}
 
+	// A load or New Game (no next map: not a map change): points spent in the game being left are not reported.
+	override void WorldUnloaded(WorldEvent e)
+	{
+		if (e.NextMap != "") return;
+		for (int k = 0; k < Slots; k++) spent[k] = 0;
+	}
+
 	override void WorldTick()
 	{
 		if (consoleplayer < 0 || !players[consoleplayer].mo) return;
