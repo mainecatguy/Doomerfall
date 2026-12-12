@@ -2,7 +2,8 @@
 // owns the spell: its spellmaker numbers, the magicka and the school skills (DoomerfallMagic.cs, DoomerfallCrowdSpells.cs).
 // Each cast lands on the character sheet (DFB_SHEET_CROWD_*): for Paralyze, Ranged Attack Suppression (Silence), Pacify
 // and Charm (Turncoat), the X nearest monsters within Z metres are affected for Y seconds. No Chance roll and no saving
-// throw. A range spell flies from the player and centers where it hits; a caster or touch spell centers on the player.
+// throw. A range spell flies from the player and centers where it hits; a caster spell centers on the player; a touch
+// spell centers on the monster touched, or at touch reach in front of the player (DoomerfallTouch.zs).
 // - Big monsters (a pack's leader, and Doom's bosses) get half the seconds; titans and quests' foes are immune
 //   (Actor.DD_SpellRank, UZDoom/src/dd_spellrank.cpp). Immune monsters do not use up one of the X.
 // - Paralyze: holds still on its current frame, cannot attack; it takes damage, and damage does not end it.
@@ -372,7 +373,7 @@ class DoomerfallCrowd : EventHandler
 			DDLog.Debug(String.Format("DFCC bolt fired from %.0f,%.0f,%.0f", mo.pos.x, mo.pos.y, mo.pos.z));
 			return;
 		}
-		Vector3 center = mo.pos + (0, 0, mo.height / 2);
+		Vector3 center = Actor.DD_SheetValue(SheetAtRange) == 2 ? DoomerfallTouch.Center(mo) : mo.pos + (0, 0, mo.height / 2);
 		for (int e = 0; e < 4; e++)
 		{
 			int enemies = Actor.DD_SheetValue(SheetEffects + e * 3);

@@ -1,12 +1,13 @@
 """Magic 6 (spells on enemies) in a paired run with both real games on quiet_run's private desktop.
 
 usage: crowd.py assemble | run | report | check
-run: outside Privateer's Hold with DRLA. Daggerfall's -dfcrowdtest logs the price table and the effect editor, gives five
+run: outside Privateer's Hold with DRLA. Daggerfall's -dfcrowdtest logs the price table and the effect editor, gives six
   test spells on enemies and arms them one by one; DoomerfallCrowdTest.zs (+set dd_crowdtest 1) spawns a DRLA pack for each
   step, sends the cast key, pokes the monsters and logs what it sees. Steps: 1 Paralyze (3 nearest in 10 m, 4 s; a boss
-  at half, a stand-in titan immune), 2 Silence (touch, 8 in 10 m, 5 s), 3 Pacify (8 s; the player's hit wakes one, a
+  at half, a stand-in titan immune), 2 Silence (8 in 10 m, 5 s), 3 Pacify (8 s; the player's hit wakes one, a
   monster's hit does not), 4 Charm (2 nearest, 10 s; the pack's hit keeps it, the player's ends it), 5 Paralyze at range
-  (2 nearest the bolt's landing within 4 m, 3 s), 6 the cast key recasts it.
+  (2 nearest the bolt's landing within 4 m, 3 s), 6 Paralyze by touch (1 nearest within 2 m, 3 s) with a monster in punch
+  reach ahead, 7 the cast key recasts it with nothing in reach (it lands at punch reach ahead).
 check: DOOM.WAD E1M1 with no bridge, stock and with the DRLA set, and -norun.
 """
 import os
@@ -57,8 +58,9 @@ def write_demo():
     head = [
         "@echo off",
         "rem Magic 6: spells on enemies. Starts outside Privateer's Hold with DRLA. A second after the game starts, a test hook gives",
-        "rem you a spellbook with five spells on enemies and full magicka:",
-        "rem   Test Paralyze (3 nearest within 10 m, 4 s, around you)    Test Silence (8 within 10 m, 5 s, by touch: around you)",
+        "rem you a spellbook with six spells on enemies and full magicka:",
+        "rem   Test Paralyze (3 nearest within 10 m, 4 s, around you)    Test Silence (8 within 10 m, 5 s)",
+        "rem   Test Touch Paralyze (the nearest within 2 m of the monster you touch, or of the spot a punch's reach ahead, 3 s)",
         "rem   Test Pacify (8 within 10 m, 8 s)    Test Charm (2 nearest, 10 s)    Test Range Paralyze (2 nearest where the bolt lands, 4 m, 3 s)",
         "rem Walk into Privateer's Hold (the dungeon door is close by) to find monsters. Press Backspace for the spellbook and double",
         "rem click a spell to cast it; X casts your last spell again. Costs are fractions of a point of magicka. Pack leaders get half",
@@ -153,9 +155,9 @@ def report():
     case(ed and ed.group(2) == "Seconds Enemies Radius" and ed.group(3) == "hidden" and re.fullmatch(r"\d+\.\d\d", ed.group(1) or ""),
          f"the effect editor relabels its sliders, shows one radius and a fractional cost ({ed and ed.group(0)})")
     sb = re.findall(r"spellbook (Test [^:]+): (\S+)", v)
-    case(len(sb) == 5 and all("." in x for _, x in sb), f"the spellbook lists fractional costs ({sb})")
-    casts = re.findall(r"magic: crowd cast (\d+) '([^']+)' (.*?), (around the caster|at range), cost ([\d.]+), magicka ([\d.]+)", df)
-    case(len(casts) >= 6 and all(0 < float(x[4]) < 5 for x in casts), f"six crowd casts from the cast key, each costing a fraction ({[(x[1], x[4], x[5]) for x in casts]})")
+    case(len(sb) == 6 and all("." in x for _, x in sb), f"the spellbook lists fractional costs ({sb})")
+    casts = re.findall(r"magic: crowd cast (\d+) '([^']+)' (.*?), (around the caster|at range|by touch), cost ([\d.]+), magicka ([\d.]+)", df)
+    case(len(casts) >= 7 and all(0 < float(x[4]) < 5 for x in casts), f"seven crowd casts from the cast key, each costing a fraction ({[(x[1], x[4], x[5]) for x in casts]})")
     pools = [float(x[5]) for x in casts]
     case(any(abs(p - round(p)) > 0.001 for p in pools), f"the magicka pool holds fractions after a cast ({pools})")
 
@@ -195,15 +197,25 @@ def report():
     case("DFCC charm" in "\n".join(s4) and not any("targets the player" in l for l in s4), "Charm: hunts its pack and never targets the player")
     case("DFCCTEST pack hit charmed tid 5: charmed 1" in c and e.get(5, (0, ""))[1] == "player damage" and e.get(3, (0, ""))[1] in ("time", "death"),  # tid 3 may die to the pack it fights
          f"Charm breaks on the player's damage, not its pack's ({e})")
-    # Step 5 and 6: Paralyze at range, 2 nearest the landing within 4 m, 3 s; then the cast key recasts it.
-    for k in (5, 6):
-        sk = st.get(k, [])
-        p, e = starts(sk, "paralyze"), ends(sk, "paralyze")
-        landed = re.search(r"DFCC bolt landed at ([-\d]+),([-\d]+),([-\d]+)", "\n".join(sk))
-        case(landed and len(p) == 2 and set(p) <= {115, 116, 117} and all(x[1] <= 120 for x in p.values()) and all(x[0] == 105 for x in p.values())
-             and len(e) == 2, f"step {k}: Paralyze at range centers where the bolt lands ({landed and landed.group(0)}; {p}; ends {e})")
+    # Step 5: Paralyze at range, 2 nearest the landing within 4 m, 3 s.
+    sk = st.get(5, [])
+    p, e = starts(sk, "paralyze"), ends(sk, "paralyze")
+    landed = re.search(r"DFCC bolt landed at ([-\d]+),([-\d]+),([-\d]+)", "\n".join(sk))
+    case(landed and len(p) == 2 and set(p) <= {115, 116, 117} and all(x[1] <= 120 for x in p.values()) and all(x[0] == 105 for x in p.values())
+         and len(e) == 2, f"step 5: Paralyze at range centers where the bolt lands ({landed and landed.group(0)}; {p}; ends {e})")
+    # Steps 6 and 7: Touch Paralyze (1 nearest within 2 m, 3 s). Step 6 lands on the monster in punch reach ahead (tid 122),
+    # not the one nearer behind (123); step 7 (the cast key recasts) has nothing in reach and lands at punch reach (84
+    # units) ahead, on tid 124, not 125 behind.
+    s6, s7 = st.get(6, []), st.get(7, [])
+    p6, p7 = starts(s6, "paralyze"), starts(s7, "paralyze")
+    on = re.search(r"DFCC touch on \S+ tid (\d+)", "\n".join(s6))
+    case(on and on.group(1) == "122" and set(p6) == {122} and p6[122][0] == 105, f"step 6: a touch lands on the monster in punch reach ({on and on.group(0)}; {p6})")
+    reach = re.search(r"DFCC touch at reach \S+ dist ([\d.]+) hit (\d+)", "\n".join(s7))
+    case(reach and abs(float(reach.group(1)) - 84) <= 1 and set(p7) == {124} and not re.search(r"DFCC touch on", "\n".join(s7)),
+         f"step 7: a touch with nothing in reach lands at punch reach ahead ({reach and reach.group(0)}; {p7})")
     names = [x[1] for x in casts]
-    case(names.count("Test Range Paralyze") >= 2, f"the cast key recasts the last spell on enemies ({names})")
+    by_touch = [x for x in casts if x[1] == "Test Touch Paralyze"]
+    case(len(by_touch) >= 2 and all(x[3] == "by touch" for x in by_touch), f"the cast key recasts the last spell on enemies, a touch spell ({names})")
 
     for line in c.splitlines():
         if "Script error" in line or any(k in line for k in FATAL):

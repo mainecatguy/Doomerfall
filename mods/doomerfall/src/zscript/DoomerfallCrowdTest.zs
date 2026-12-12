@@ -1,6 +1,6 @@
-// Test only (tools/magic/crowd.py): does nothing unless "+set dd_crowdtest 1". Runs six steps of spells on enemies
-// against a DRLA pack (DoomImp and ZombieMan, replaced by DRLA's): each step spawns a fresh pack around the player (the
-// last two ahead of the player), sends the cast key after a second (Daggerfall's test arms the spell), pokes the
+// Test only (tools/magic/crowd.py): does nothing unless "+set dd_crowdtest 1". Runs seven steps of spells on enemies
+// against a DRLA pack (DoomImp and ZombieMan, replaced by DRLA's): each step spawns a fresh pack around the player (step 5
+// ahead of the player; steps 6 and 7, for touch, one ahead and one behind), sends the cast key after a second (Daggerfall's test arms the spell), pokes the
 // monsters as the step needs, logs what it sees, and removes the pack. The player is in god mode. Monster tids are
 // their distance in metres (and 100 + distance ahead), so the log says which is which.
 class DoomerfallCrowdTestRank : Inventory	// 2: stands in for a titan or quest foe (DoomerfallCrowdHold.Rank)
@@ -42,12 +42,20 @@ class DoomerfallCrowdTest : StaticEventHandler
 		casts = Actor.DD_SheetValue(210);
 		step++;
 		stepAt = level.maptime;
-		if (step > 6) { if (step == 7) DDLog.Debug("DFCCTEST done"); return; }
+		if (step > 7) { if (step == 8) DDLog.Debug("DFCCTEST done"); return; }
 		DDLog.Debug(String.Format("DFCCTEST step %d", step));
 		if (step <= 4)
 		{
 			static const int dist[] = { 3, 4, 5, 6, 7, 8, 9, 14 };
 			for (int i = 0; i < 8; i++) Place(mo, dist[i], dist[i], mo.angle + 45 * i, i % 2 ? "DoomImp" : "ZombieMan");
+		}
+		else if (step >= 6)
+		{
+			// Touch Paralyze (1 nearest within 2 m). Step 6: one 1.5 m ahead, in punch reach; step 7 (the key recasts):
+			// one 3.8 m ahead, past reach. Each has one 1.3 m behind, nearer the player, which a cast on the player takes.
+			mo.pitch = 0;
+			Place(mo, step == 6 ? 1.5 : 3.8, step == 6 ? 122 : 124, mo.angle, "ZombieMan");
+			Place(mo, 1.3, step == 6 ? 123 : 125, mo.angle + 180, "ZombieMan");
 		}
 		else
 		{

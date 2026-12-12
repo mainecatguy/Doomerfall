@@ -369,7 +369,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const int SHEET_SHIELD_LEFT = 208;  // Shield's absorb pool left, in HP; 0 for no shield
         public const int SHEET_SHIELD_MAX = 209;  // the pool it started with
         public const int SHEET_CROWD_CASTS = 210;  // crowd-control casts released since Daggerfall started; Doom applies the one below when it rises
-        public const int SHEET_CROWD_AT_RANGE = 211;  // 1: the cast flies from the player and centers where it hits; 0: it centers on the caster
+        public const int SHEET_CROWD_AT_RANGE = 211;  // 1: the cast flies from the player and centers where it hits; 2: touch, centers on what the player touches; 0: it centers on the caster
         public const int SHEET_CROWD_EFFECTS = 212;  // DFB_CROWD_COUNT groups of 3 in DFB_CROWD_* order: enemies, seconds, radius in metres; enemies 0 when that effect is not in the cast
         public const int CROWD_PARALYZE = 0;
         public const int CROWD_SILENCE = 1;  // Ranged Attack Suppression
