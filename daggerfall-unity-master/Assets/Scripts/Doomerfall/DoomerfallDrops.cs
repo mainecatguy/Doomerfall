@@ -219,6 +219,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     if (enemy.ItemEquipTable.GetItem((EquipSlots)i) != null)
                         enemy.ItemEquipTable.UnequipItem((EquipSlots)i);
                 result.TransferAll(enemy.Items);
+                DoomerfallWeaponLoot.ConvertAll(result, DoomerfallWeaponLoot.AnyShop, lootSeed); // equipment weapons become Doom guns
             }
             if (queued != null)
                 result.AddItems(queued);

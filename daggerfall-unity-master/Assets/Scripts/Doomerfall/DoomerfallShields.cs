@@ -10,8 +10,8 @@
 // - Nothing can equip one (ItemEquipTable.EquipItem); the inventory says why.
 // - A save that already holds a shield keeps it as an ordinary item the player can carry, drop or sell. If it was
 //   equipped, loading takes it off (OnLoad), and Daggerfall recomputes armor without it.
-// Known gap: the two artifact shields a quest places (Auriel's Shield, Spell Breaker) still exist, so those quests
-// keep working; they cannot be equipped either.
+// The two artifact shields a quest places (Auriel's Shield, Spell Breaker) become legendary Doom guns with guns on
+// (DoomerfallQuestRewards, weaponloot 01); with guns off they still exist and cannot be equipped.
 
 using System;
 using DaggerfallWorkshop.Game.Entity;

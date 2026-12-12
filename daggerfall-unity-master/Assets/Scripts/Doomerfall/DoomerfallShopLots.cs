@@ -201,6 +201,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             // Leather and chain armor sit outside the stock limit (DoomerfallShopLedger.CountsAgainstStock): they ride
             // along with a lot that arrives and never take its room.
             lot.items.RemoveAll(DoomerfallShields.Banned);   // no shields in a bridge session (DoomerfallShields)
+            DoomerfallWeaponLoot.ConvertAll(lot.items, building.quality); // Daggerfall weapons arrive as Doom guns
             int counted = Counted(lot.items);
             if (lot.items.Count == 0 || (!lot.exception && (room <= 0 || room < Mathf.Min(lot.core, counted))))
                 return 0;
@@ -629,6 +630,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return null;
         }
 
+        internal static string SettingText(string key, string fallback) { return Setting(key, fallback); }
         static string Setting(string key, string fallback) { Load(); string v; return settings.TryGetValue(key, out v) ? v : fallback; }
         static int Setting(string key, int fallback) { int v; return int.TryParse(Setting(key, ""), NumberStyles.Integer, CultureInfo.InvariantCulture, out v) ? v : fallback; }
         static float SettingFloat(string key, float fallback) { float v; return float.TryParse(Setting(key, ""), NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : fallback; }

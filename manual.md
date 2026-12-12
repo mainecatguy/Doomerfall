@@ -637,8 +637,17 @@ drop them, and no new character starts with one. A shield in an older save stays
 carry, drop or sell it, but you can't equip it ("Shields cannot be used."). If it was in your hand, loading the save
 takes it off. A shield on a hotkey only shows the same message.
 
-Two quest rewards are still shields for now, so their quests keep working: Auriel's Shield and Spell Breaker. You can
-get and carry them, but not equip them.
+The two quest shields, Auriel's Shield and Spell Breaker, now come as legendary Doom guns that keep the shield's
+name, material and enchantments (see "Every weapon is a Doom gun").
+
+## Every weapon is a Doom gun
+
+With guns on, you never find, buy or receive a Daggerfall weapon. Wherever Daggerfall would give you one (treasure, a
+corpse, a shop shelf, a house's chest, a guild's magic items, the Create Item spell, your new character's starting
+weapon) you get a Doom gun of the same material instead. Common guns are the most frequent and legendary ones the
+rarest; a poor shop never stocks a gun rarer than its quality allows. A magic weapon's enchantments and name go with
+the gun, a worn weapon becomes an equally worn gun, and an unidentified one stays unidentified. Arrows come as the same
+number of bullets. Your character's starting weapon becomes a common gun beside the starting kit.
 
 ## Rifles
 
@@ -985,7 +994,9 @@ the weapon's material, the rarer the gun: Iron and Steel give common guns, Silve
 Mithril rare, Adamantium and Ebony very rare, and Orcish and Daedric legendary. The gun keeps the weapon's material, and
 a magic weapon's enchantments and name go with it. A gun of the same kind is chosen when there is one (a longsword
 becomes a rifle, a broadsword a shotgun, a katana an energy weapon). The same quest with the same weapon always gives
-the same gun. Artifacts and arrows stay as they are, and in a game without guns quest weapons stay Daggerfall weapons.
+the same gun. An artifact weapon or shield becomes a legendary gun that keeps the artifact's name, material and
+enchantments (its special power does not work on the gun yet). Arrows stay as they are, and in a game without guns
+quest weapons stay Daggerfall weapons.
 
 ## Entering a place
 

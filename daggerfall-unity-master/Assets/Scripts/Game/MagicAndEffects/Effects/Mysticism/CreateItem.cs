@@ -237,6 +237,8 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects.MagicEffects
                     break;
             }
 
+            item = Doomerfall.DoomerfallWeaponLoot.Convert(item); // [Doomerfall] a weapon becomes a Doom gun (bridge session only)
+
             // Set lifetime of item based on spell duration
             uint gameMinutes = DaggerfallUnity.Instance.WorldTime.DaggerfallDateTime.ToClassicDaggerfallTime();
             item.TimeForItemToDisappear = (uint)(gameMinutes + RoundsRemaining);

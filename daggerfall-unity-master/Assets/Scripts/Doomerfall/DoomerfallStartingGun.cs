@@ -122,6 +122,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     items.RemoveItem(item);
                 }
             }
+            DoomerfallWeaponLoot.ConvertStartingGear(player); // Daggerfall's starting weapons become common Doom guns (weaponloot 01)
             int[] rounds = new int[DoomerfallAmmo.Types.Length];
             List<DoomerfallDoomItem> guns = new List<DoomerfallDoomItem>();
             List<int> slots = new List<int>();
