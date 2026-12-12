@@ -1,6 +1,6 @@
 // Doomerfall: quest weapons become Doom guns (goal questrewards, owner 2026-12-04). Work notes 20261204-233432.
 //
-// A Daggerfall weapon a quest makes (a reward item, a quest item that is a weapon, or a weapon Daggerfall's "magic_item"
+// A Daggerfall weapon or shield a quest makes (a reward item, a quest item that is a weapon, or a weapon Daggerfall's "magic_item"
 // roll picked) is swapped for a Doom gun as the quest's Item resource is created, so the quest's text, its checks
 // ("toting _weapon_") and its reward all name and use the gun. Rewards other than weapons stay Daggerfall's.
 //
@@ -13,7 +13,10 @@
 //   pick      seeded by the quest's name, the item's symbol, the weapon kind and its material, so the same quest and
 //             Daggerfall rolls always give the same gun.
 //   material  the weapon's own; enchantments and a MAGIC.DEF or typed name go with it (DoomerfallGunCarry.TakeDaggerfallIdentity).
-// Exceptions (kept as Daggerfall items): artifacts, arrows, and any weapon when guns are off or the loaded set has none.
+// Artifacts (weaponloot 01) become legendary guns that keep the artifact's name, enchantments and artifact flag
+// (DoomerfallWeaponLoot.KeepIdentity); a quest's shield (Auriel's Shield, Spell Breaker) becomes a gun of its plate
+// material the same way. Exceptions (kept as Daggerfall items): arrows, and any weapon when guns are off or the loaded
+// set has none.
 //
 // The hook is null outside a bridge session, so plain Daggerfall Unity is unchanged.
 
@@ -61,15 +64,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal static DoomerfallDoomItem GunFor(string questName, string symbol, DaggerfallUnityItem weapon, bool artifact, out string note)
         {
             note = null;
-            if (weapon == null || weapon.ItemGroup != ItemGroups.Weapons)
+            bool shield = weapon != null && weapon.ItemGroup == ItemGroups.Armor && weapon.IsShield;
+            if (weapon == null || (weapon.ItemGroup != ItemGroups.Weapons && !shield) || weapon is DoomerfallDoomItem)
                 return null;
-            string kind = ((Weapons)weapon.TemplateIndex).ToString();
-            if (artifact || weapon.IsArtifact)
-            {
-                note = "kept " + weapon.LongName + " (artifact)";
-                return null;
-            }
-            if (weapon.TemplateIndex == (int)Weapons.Arrow)
+            string kind = shield ? ((Armor)weapon.TemplateIndex).ToString() : ((Weapons)weapon.TemplateIndex).ToString();
+            bool isArtifact = artifact || weapon.IsArtifact;
+            if (!shield && weapon.TemplateIndex == (int)Weapons.Arrow)
             {
                 note = "kept arrows (ammunition, not a weapon)";
                 return null;
@@ -80,8 +80,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 note = "kept " + weapon.LongName + " (guns off, or the loaded set has none)";
                 return null;
             }
-            WeaponMaterialTypes material = (WeaponMaterialTypes)Mathf.Clamp(weapon.nativeMaterialValue, 0, (int)WeaponMaterialTypes.Daedric);
-            int want = TierFor(material);
+            WeaponMaterialTypes material = DoomerfallWeaponLoot.MaterialOf(weapon);
+            int want = isArtifact ? DoomerfallShopLots.Tiers.Length - 1 : TierFor(material); // weaponloot 01: an artifact is legendary
             int tier = -1;
             for (int step = 0; step < DoomerfallShopLots.Tiers.Length && tier < 0; step++)
                 foreach (int t in new[] { want - step, want + step })
@@ -89,14 +89,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         tier = t;
             string tierName = DoomerfallShopLots.Tiers[tier];
             List<DoomerfallWeaponValues.Entry> inTier = guns.FindAll(g => g.tier == tierName);
-            List<DoomerfallWeaponValues.Entry> sameKind = inTier.FindAll(g => (int)g.template == weapon.TemplateIndex);
+            List<DoomerfallWeaponValues.Entry> sameKind = shield ? new List<DoomerfallWeaponValues.Entry>() : inTier.FindAll(g => (int)g.template == weapon.TemplateIndex);
             List<DoomerfallWeaponValues.Entry> from = sameKind.Count > 0 ? sameKind : inTier;
             DoomerfallWeaponValues.Entry pick;
             using (new LootSeed.Scope(LootSeed.Of(SeedKind, questName + "|" + symbol, weapon.TemplateIndex, (long)material)))
                 pick = from[UnityEngine.Random.Range(0, from.Count)];
             DoomerfallDoomItem gun = DoomerfallDoomItem.Create(pick.pickup, Dfb.DOOM_ITEM_GUN, 0, (int)material);
-            DoomerfallGunCarry.TakeDaggerfallIdentity(gun, weapon);
-            note = string.Format("{0} {1} ({2}) became {3} {4} tier {5}{6}{7} (role {8}{9})", material, kind, weapon.LongName, pick.pickup, gun.LongName,
+            DoomerfallWeaponLoot.KeepIdentity(gun, weapon);
+            note = string.Format("{0} {1} ({2}) became {3} {4} tier {5}{6}{7} (role {8}{9})" + (isArtifact ? ", artifact" : ""), material, kind, weapon.LongName, pick.pickup, gun.LongName,
                 tierName, tier != want ? " (wanted " + DoomerfallShopLots.Tiers[want] + ", none in set)" : "", weapon.HasLegacyEnchantments ? ", enchanted" : "",
                 pick.role, sameKind.Count > 0 ? ", same kind" : ", no gun of this kind in the tier");
             return gun;

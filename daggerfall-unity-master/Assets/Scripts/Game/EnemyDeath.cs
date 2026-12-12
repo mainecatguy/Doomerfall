@@ -121,6 +121,7 @@ namespace DaggerfallWorkshop.Game
             // Many quests will stash a reward in enemy inventory for player to find
             // This will be in addition to normal random loot table generation
             loot.Items.TransferAll(entityBehaviour.Entity.Items);
+            Doomerfall.DoomerfallWeaponLoot.ConvertAll(loot.Items); // [Doomerfall] equipment weapons become Doom guns (bridge session only)
 
             // Play body collapse sound
             if (DaggerfallUI.Instance.DaggerfallAudioSource)

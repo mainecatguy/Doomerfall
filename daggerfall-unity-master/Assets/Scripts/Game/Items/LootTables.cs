@@ -267,6 +267,7 @@ namespace DaggerfallWorkshop.Game.Items
                 chance *= 0.5f;
             }
 
+            Doomerfall.DoomerfallWeaponLoot.ConvertAll(items); // [Doomerfall] weapons become Doom guns (bridge session only)
 
             return items.ToArray();
         }

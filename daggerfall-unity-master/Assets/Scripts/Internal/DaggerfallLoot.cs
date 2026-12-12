@@ -293,6 +293,7 @@ namespace DaggerfallWorkshop
                     }
                 }
             }
+            Game.Doomerfall.DoomerfallWeaponLoot.ConvertAll(into, shopQuality); // [Doomerfall] weapons become Doom guns
             Game.Doomerfall.DoomerfallAmmoTiers.StockShop(buildingData, into); // [Doomerfall] Doom ammo
             Game.Doomerfall.DoomerfallLockpick.StockShop(buildingType, shopQuality, into); // [Doomerfall] lockpicks
         }
@@ -381,6 +382,7 @@ namespace DaggerfallWorkshop
                     items.AddItem(item);
                 }
             }
+            Game.Doomerfall.DoomerfallWeaponLoot.ConvertAll(items); // [Doomerfall] weapons become Doom guns (bridge session only)
         }
     }
 }

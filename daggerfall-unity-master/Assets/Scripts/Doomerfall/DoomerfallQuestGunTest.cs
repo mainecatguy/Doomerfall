@@ -6,7 +6,8 @@
 //   quest   a test quest with the shipped quests' reward lines ("Item _reward_ weapon", "Item _magic_ magic_item",
 //           an artifact, gold), parsed by Daggerfall's quest parser at several fixed seeds and area levels, each item
 //           given by Daggerfall's own "give pc X silently" action. Each Daggerfall weapon must reach the inventory as a
-//           gun of its material's tier, still linked to the quest; other items unchanged; the artifact kept. The same
+//           gun of its material's tier, still linked to the quest; other items unchanged; the artifact a legendary gun
+//           that is still the artifact (weaponloot 01). The same
 //           quest with a copy of the same Daggerfall weapon must give the same gun, and a quest save round trip must
 //           keep the gun.
 //   control the same quest with the hook off (plain Daggerfall Unity) gives Daggerfall weapons.
@@ -126,6 +127,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return "none";
         }
 
+        static string ExpectedArtifactTier()
+        {
+            List<DoomerfallWeaponValues.Entry> guns = DoomerfallShopLots.Guns();
+            for (int t = DoomerfallShopLots.Tiers.Length - 1; t >= 0; t--)
+                if (guns.Exists(g => g.tier == DoomerfallShopLots.Tiers[t]))
+                    return DoomerfallShopLots.Tiers[t];
+            return "none";
+        }
+
         void Matrix(string set)
         {
             Dictionary<string, int> tierCounts = new Dictionary<string, int>();
@@ -191,11 +201,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         DaggerfallUnityItem got = inventory.GetItem(now.UID);
                         bool inInventory = got != null && inventory.Contains(resource);
                         string label = string.Format("quest {0} level {1} seed {2} {3}", set, level, seed, name);
-                        if (was.ItemGroup == ItemGroups.Weapons && name != "_art_" && was.TemplateIndex != (int)Weapons.Arrow)
+                        bool shield = was.ItemGroup == ItemGroups.Armor && was.IsShield; // weaponloot 01: shields become guns too
+                        if ((was.ItemGroup == ItemGroups.Weapons || shield) && name != "_art_" && (shield || was.TemplateIndex != (int)Weapons.Arrow))
                         {
                             weapons++;
                             if (was.HasLegacyEnchantments) enchanted++;
-                            WeaponMaterialTypes material = (WeaponMaterialTypes)was.nativeMaterialValue;
+                            WeaponMaterialTypes material = DoomerfallWeaponLoot.MaterialOf(was);
                             DoomerfallDoomItem gun = got as DoomerfallDoomItem;
                             string tier = TierOf(gun);
                             bool magicKept = !was.HasLegacyEnchantments || (gun != null && gun.HasLegacyEnchantments);
@@ -206,6 +217,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                                 gun != null ? gun.LongName : "", tier, Expected(material), gun != null ? gun.Material.ToString() : "-", inInventory, got != null && got.IsQuestItem && got.QuestUID == quest.UID);
                             if (gun != null && seed < 4)
                                 SaveRoundTrip(quest, resource, label);
+                        }
+                        else if (name == "_art_")
+                        {
+                            // weaponloot 01: the artifact becomes a legendary gun (or the nearest tier) that is still the artifact.
+                            DoomerfallDoomItem gun = got as DoomerfallDoomItem;
+                            WeaponMaterialTypes material = (WeaponMaterialTypes)was.nativeMaterialValue;
+                            Check(gun != null && gun.IsGun && inInventory && gun.IsArtifact && gun.Material == material && gun.LongName == was.LongName
+                                && gun.HasLegacyEnchantments && gun.IsQuestItem && TierOf(gun) == ExpectedArtifactTier(),
+                                "{0}: artifact {1} ({2}) -> {3} \"{4}\" tier {5} (want {6}), artifact flag {7}, material {8}",
+                                label, was.LongName, material, gun != null ? gun.DoomClass : "kept", got != null ? got.LongName : "none",
+                                TierOf(gun), ExpectedArtifactTier(), gun != null && gun.IsArtifact, gun != null ? gun.Material.ToString() : "-");
                         }
                         else
                             Check(now == was && !(now is DoomerfallDoomItem), "{0}: {1} unchanged ({2})", label, was.LongName, was.ItemGroup);

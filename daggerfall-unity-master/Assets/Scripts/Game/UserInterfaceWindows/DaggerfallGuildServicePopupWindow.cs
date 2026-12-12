@@ -240,7 +240,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
                 for (int i = 0; i <= numOfItems; i++)
                 {
                     // Create magic item which is already identified
-                    DaggerfallUnityItem magicItem = ItemBuilder.CreateRandomMagicItem(WorldLevel.Current, playerEntity.Gender, playerEntity.Race);   // Doomerfall: area level in a bridge session
+                    DaggerfallUnityItem magicItem = Doomerfall.DoomerfallWeaponLoot.Convert(ItemBuilder.CreateRandomMagicItem(WorldLevel.Current, playerEntity.Gender, playerEntity.Race));   // Doomerfall: area level in a bridge session; a weapon becomes a Doom gun
                     magicItem.IdentifyItem();
                     items.AddItem(magicItem);
                 }
