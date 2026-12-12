@@ -1,0 +1,8 @@
+56780.990 load 1: restoring Daggerfall from the bundle
+56780.991 items: ledger restored with 0 piles
+56780.993 monsters: ledger restored with 0 deaths
+56780.996 locations: ledger restored with 3 places, 8 facts, 0 dropped piles, 0 follower deaths back in the death ledger
+56780.997 town: ledger restored with 0 deaths and 0 corpses
+56780.997 guards: ledger restored with 0 buildings
+56781.449 load 1: Daggerfall ready, hp 100/100, position 3592070,11184389
+56782.183 load 1: Doom could not restore, holding paused
