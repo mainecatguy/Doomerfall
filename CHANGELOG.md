@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- More of the world is the same at the same place and time: where quest items are hidden, who has work, houses for sale, bookshelves, region events and prices, and a coven's daedra of the day. Weather is not included yet. ([notes](work/notes/20261212-150803.md))
 - The BFG 9000 is uncommon in shops, quest rewards and dungeon loot. A Dai-Katana quest reward can become any gun of its tier instead of always a BFG. Dungeon maps converted before this must be made again (a play install does that). ([notes](work/notes/20261212-150241.md))
 - The same enemy or house container at the same place and time now holds the same loot, including random encounters, guards and summoned enemies. ([notes](work/notes/20261212-142322.md))
 - Soul Trap works on Doom monsters: one that dies while trapped fills an empty soul gem with its own soul, which the item maker accepts. A worn, empty Azura's Star fills from any kill you make. The bridge changed, so both games must be rebuilt together. ([notes](work/notes/20261212-141557.md), [star fix](work/notes/20261212-144801.md))
