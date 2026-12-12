@@ -38,8 +38,7 @@ to `work/refinement/` with a "Sent back" note.
 
 
 15m. `oversightfix` 04 (`work/queue/oversightfix/04.opus.outdoor-npc-use.md`), approved by the owner, 2026-12-10, **medium priority**: Use works on outdoor faction NPCs (covens).
-15n. `netevents` 01 (`work/queue/netevents/01.opus.no-bridge-data-through-netcode.md`), approved by the owner, 2026-12-10, **medium priority**: find why bridge data goes through Doom's netcode; move it to the bridge and forbid it unless there's a real reason.
-15o. `oversightfix` 05 (`work/queue/oversightfix/held/05.opus.fast-travel-position-handshake.md`), approved by the owner, 2026-12-10, **medium priority**: fast travel can't pull the player back.
+15o. `oversightfix` 05 (`work/queue/fasttravel/05.opus.fast-travel-position-handshake.md`), approved by the owner, 2026-12-10, **medium priority**: fast travel can't pull the player back.
 
 ## Medium-low
 

@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- Daggerfall's data no longer goes through Doom's network stream, so moving many guns or looting many piles in one visit can't crash with "Attempted to write past end of stream"; the build fails if new code sends it there again. ([notes](work/notes/20261212-124212.md))
 - Quests repeat: the same giver at the same place and game minute offers the same quest, with the same people, foes, names and foe spawn rolls, also after a save and load. ([notes](work/notes/20261212-121915.md))
 - The player install no longer forces Doom into a window: it starts fullscreen or windowed as last set in Options. Not yet tried in a real install. ([notes](work/notes/20261212-124034.md))
 - Supply crate piles are gone from dungeons; all other dungeon loot stays where it was. A save made inside a dungeon no longer loads if that dungeon's map is rebuilt. ([notes](work/notes/20261212-122335.md))
