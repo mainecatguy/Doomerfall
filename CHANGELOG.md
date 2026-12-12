@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- Civil War armies are normal enemies: either side attacks you on sight or sound, and they still fight each other. The stances that ignored you are gone. ([notes](work/notes/20261212-120803.md))
 - Touch spells land on the monster in punch reach, or at punch reach in front of you. ([notes](work/notes/20261212-105207.md))
 - Crowd spells (Paralyze, Silence, Pacify, Charm) reach only what Doom's splash would, so walls and closed doors stop them. ([notes](work/notes/20261212-115319.md))
 - Every Daggerfall weapon or shield in loot, shops, rewards and starting gear is now a Doom gun of the same material, with its enchantments and name; arrows become bullets. Artifact powers do not work on the guns yet. ([notes](work/notes/20261212-105532.md))
