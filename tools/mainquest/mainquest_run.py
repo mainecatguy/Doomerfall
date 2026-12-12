@@ -42,6 +42,7 @@ MODS = GAME.parent / "GameMods"
 DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3"]
 DATA = ("ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_mesh.pk3", "privateershold_doors.pk3")
 TOWN = os.environ.get("MQ_TOWN", "DDT09183")  # the City of Daggerfall's generated town map
+STALL = 300  # seconds with no test line: longer than a dungeon conversion plus a video
 FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
 
 TITLES = {
@@ -78,6 +79,33 @@ def world_steps(name):
         steps.append((key, n, status, note))
     places = [l for l in quest_sweep.qbn_lines(name) if l.startswith("place ") and " npc " not in l and " item " not in l and " foe " not in l]
     return sorted(steps, key=lambda s: {"stuck": 0, "stand-in": 1, "?": 2}.get(s[2], 3)), places
+
+
+HEADER = re.compile(r"^(?:(_[\w.]+_)\s+task:|variable\s+(_[\w.]+_)|[A-Za-z]\w*\s+(_[\w.]+_))\s*$")
+WORLD = re.compile(r"^(clicked |toting |killed |dropped |when pc (enters|exits) |level \S+ completed)", re.I)
+PC_AT = re.compile(r"\bpc at (?:any )?\w+ set ([\w.]+)", re.I)
+
+
+def world_tasks(name):
+    """The stage's tasks a world event sets (the player clicking a person or item, delivering, killing, dropping,
+    arriving at a place), in script order: what --steps sets one by one. Injured-foe tasks (a line said on the first
+    hit) and timer, variable and 'when' tasks are left to the quest machine."""
+    text = (Path(quest_sweep.QUESTS) / f"{name}.txt").read_text(encoding="latin-1")
+    text = text[text.find("\nQBN:") + 5:]
+    current, found = None, []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("--"):
+            continue
+        m = HEADER.match(line)
+        if m and not raw[:1].isspace():
+            current = next(g for g in m.groups() if g)
+            continue
+        target = PC_AT.search(line)
+        task = target.group(1) if target else (current if WORLD.match(line) else None)
+        if task and task not in found:
+            found.append(task)
+    return found
 
 
 def table():
@@ -149,7 +177,7 @@ def run(name, which, enter, timeout):
           "-ddtowncache", str(data / "cache"), "-ddconverter", str(data / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
           "+logfile", name, "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1",
           "+vid_lowerinbackground", "0", "+map", TOWN]
-    if enter:  # a stage's dungeon guards can kill the player on arrival, and a dead player stops every later move
+    if enter or os.environ.get("MQ_SET"):  # dungeon guards and step foes can kill the player, and a dead player stops every later move
         uz.append("+god")
     df = ["-dfsynctest", str(GAME / "DAGGER"), "-dfbridgelog", str(df_log), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360",
           "-dfmainquesttest", which] + (["-dfmainquestenter"] if enter else []) \
@@ -166,10 +194,18 @@ def run(name, which, enter, timeout):
     start = time.time()
     proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     reason, end = "timeout", time.time() + timeout + 3
+    seen, quiet_since = 0, time.time()
     while time.time() < end and proc.poll() is None:
         time.sleep(1)
-        if "mainquesttest: done" in read(df_log):
+        text = read(df_log)
+        if "mainquesttest: done" in text:
             reason = "test finished"
+            break
+        lines = text.count("mainquesttest: ")
+        if lines != seen:
+            seen, quiet_since = lines, time.time()
+        elif seen and time.time() - quiet_since > STALL:  # the test stopped (see Daggerfall's Player.log for an exception)
+            reason = f"stalled: no test line for {STALL} s"
             break
         if any(k in read(console) for k in FATAL):
             reason = "fatal"
@@ -202,7 +238,7 @@ def report(df_log):
     print(f"Run log: {df_log} ({'finished' if done else 'DID NOT FINISH'})\n")
     print("| Stage | Title | Started | Places | Entered by Doom | Blockers |")
     print("|---|---|---|---|---|---|")
-    total, blocked = 0, []
+    total, blocked, steps_rows = 0, [], []
     count = next((int(l.split()[0]) for l in lines if " stage(s), enter " in l), len(stages()))
     chosen = stages() if count >= len(stages()) else [n for n in stages() if n in by_stage]
     for name in chosen:
@@ -231,12 +267,29 @@ def report(df_log):
             blockers.append("Doom did not arrive: " + enter.split("enter result: ", 1)[1])
         if entered and arrived[name] > 60:
             blockers.append(f"warning, not a blocker: Doom took {arrived[name]:.0f} s to arrive (runtime conversion)")
-        total += bool([b for b in blockers if not b.startswith("warning")])
+        # --steps: a step blocks when its task is missing, Daggerfall logs an error, a video never closes, or Doom never
+        # finishes a quest move the step made.
+        step_lines = [l for l in got if " step " in l or " steps settle" in l]
+        for l in step_lines:
+            if re.search(r"SET FAIL|MOVE FAIL| ERROR |VIDEO STILL OPEN|QUEST MOVE STILL HELD", l):
+                blockers.append(l.split(" ", 1)[1][:200])
+        if step_lines:
+            steps_rows.append((name, step_lines))
+        total +=bool([b for b in blockers if not b.startswith("warning")])
         if [b for b in blockers if not b.startswith("warning")]:
             blocked.append(name)
         place_text = "; ".join(re.sub(r"^\S+ place (\S+): (\w+) ([^,]*),.*$", r"\1 \2 \3", p) for p in places) or "-"
         enter_text = "-" if not enter else (f"yes, {arrived[name]:.0f} s" if entered else "NO")
         print(f"| {name} | {TITLES.get(name, 'untitled')} | {'yes' if started else 'NO'} | {place_text} | {enter_text} | {'; '.join(blockers) or '-'} |")
+    if steps_rows:
+        print("\n### Steps (each task set as its world event would; how the player reaches it is not tested here)\n")
+        print("| Stage | Step | What it did |")
+        print("|---|---|---|")
+        for name, rows in steps_rows:
+            for l in rows:
+                m = re.match(r"\S+ steps? (\S+) (.*)$", l)
+                if m and not m.group(2) == "set":
+                    print(f"| {name} | {m.group(1)} | {m.group(2)[:220].replace('|', '/')} |")
     print(f"\nStages with a blocker: {total} of {len(chosen)}")
     known = {l.split()[0] for l in read(HERE / "baseline.txt").splitlines() if l.strip() and not l.startswith("#")}
     new = [n for n in blocked if n not in known]
@@ -247,12 +300,20 @@ def report(df_log):
     return len(new) + (0 if done else 1)
 
 
+# The New Game play, after Daggerfall has started _BRISIEN and the backbone in Privateer's Hold: the letter's task, meeting
+# Lady Brisienna, the backbone's level 5 gate (which starts S0000001 the way the game does), then S0000001's main path:
+# accept, the Underking's agent in the tavern, into the crypt (a quest move Doom follows), the death certificate, and
+# delivering it to Prince Lhotun. Setting a task stands in for how the player reaches it (walk, talk, level up).
+NEWGAME_PLAY = "_BRISIEN:_invitepc_+_meetladyb_;S0000999:_S.15_;S0000001:yes+_S.14_+@_ukcrypt_+_S.10_+_S.00_"
+
+
 def newgame():
     """A real New Game (tools/new_game/run_new_game.py makes a character through Daggerfall's wizard and arrives in
     Privateer's Hold), then -dfmainquesttest running reports the main quest stages Daggerfall itself started."""
-    cmd = [sys.executable, QUIET, "--timeout", "200", "--", sys.executable, str(REPO / "tools" / "new_game" / "run_new_game.py"), "create",
+    play = os.environ.get("MQ_SET") or NEWGAME_PLAY
+    cmd = [sys.executable, QUIET, "--timeout", "420", "--", sys.executable, str(REPO / "tools" / "new_game" / "run_new_game.py"), "create",
            "--review", str(REVIEW), "--inside-quiet", "--drla", "--dfu-flag", "-dfmainquesttest", "--dfu-flag", "running",
-           "--wait-df", "mainquesttest: done", "--limit", "180"]
+           "--dfu-flag", "-dfmainquestset", "--dfu-flag", play, "--uz-flag", "+god", "--wait-df", "mainquesttest: done", "--limit", "400"]  # god: a level 1 character in the crypt
     code = subprocess.call(cmd)
     log = REVIEW / "test-run" / "create-df.log"
     print(f"new game run exit {code}; log {log}")
@@ -272,15 +333,25 @@ def check():
 
 
 ap = argparse.ArgumentParser()
-ap.add_argument("command", choices=("table", "build", "assemble", "run", "report", "newgame", "check"))
+ap.add_argument("command", choices=("table", "steps", "build", "assemble", "run", "report", "newgame", "check"))
 ap.add_argument("arg", nargs="?")
 ap.add_argument("--enter", action="store_true", help="also move into each stage's dungeon and require Doom to arrive")
 ap.add_argument("--name", default="mq")
 ap.add_argument("--timeout", type=int, default=0, help="seconds; default 300, or 2400 with --enter")
-ap.add_argument("--set", help="tasks to set after a stage starts, e.g. S0000022:_S.05_ (its video task)")
+ap.add_argument("--set", help="tasks to set after a stage starts, e.g. S0000022:_S.05_ (its video task); with --steps, these come after the stage's world tasks")
+ap.add_argument("--steps", action="store_true", help="after each stage starts, set its world tasks one by one (world_tasks) and log what each did")
 args = ap.parse_args()
+if args.steps:
+    chosen = stages() if (args.arg or "all") == "all" else args.arg.split(",")
+    extra = dict(p.split(":", 1) for p in (args.set or "").split(";") if ":" in p)
+    args.set = ";".join(f"{s}:{'+'.join(world_tasks(s) + [t for t in extra.get(s, '').split('+') if t])}" for s in chosen
+                        if world_tasks(s) or extra.get(s))
 if args.set:
     os.environ["MQ_SET"] = args.set
+if args.command == "steps":
+    for s in stages():
+        print(s, " ".join(world_tasks(s)) or "-")
+    sys.exit(0)
 if args.command == "table":
     table()
 elif args.command == "build":
@@ -288,7 +359,7 @@ elif args.command == "build":
 elif args.command == "assemble":
     assemble()
 elif args.command == "run":
-    log = run(args.name, args.arg or "all", args.enter, args.timeout or (2400 if args.enter else 300))
+    log = run(args.name, args.arg or "all", args.enter, args.timeout or (2400 if args.enter or args.steps else 300))
     sys.exit(1 if report(log) else 0)
 elif args.command == "report":
     sys.exit(1 if report(Path(args.arg) if args.arg else Path(read(REVIEW / "run" / "last.txt").strip())) else 0)
