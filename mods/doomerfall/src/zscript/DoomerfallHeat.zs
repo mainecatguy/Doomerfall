@@ -215,6 +215,10 @@ class DoomerfallHeat : StaticEventHandler
 	override void WorldUnloaded(WorldEvent e)
 	{
 		if (e.NextMap != "") return;
+		double hottest = 0;
+		for (int i = 0; i < mClass.Size(); i++)
+			hottest = max(hottest, mHeat[i]);
+		DDLog.Debug(String.Format("heat: a load or New Game cooled %d guns, hottest %.1f", mClass.Size(), hottest));
 		for (int i = 0; i < mClass.Size(); i++)
 		{
 			mHeat[i] = 0;

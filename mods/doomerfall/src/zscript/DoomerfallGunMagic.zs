@@ -124,7 +124,9 @@ class DoomerfallGunMagicPools : StaticEventHandler
 	override void WorldUnloaded(WorldEvent e)
 	{
 		if (e.NextMap != "") return;
-		for (int k = 0; k < Slots; k++) spent[k] = 0;
+		int dropped = 0;
+		for (int k = 0; k < Slots; k++) { dropped += spent[k]; spent[k] = 0; }
+		DDLog.Debug(String.Format("gunmagic: a load or New Game dropped %d unreported points", dropped));
 	}
 
 	override void WorldTick()

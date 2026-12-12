@@ -102,6 +102,13 @@ def main(mode):
         df_after = [l for l in dft[released.end():].splitlines() if "quest move:" in l] if released else []
         case(not df_after, f"Daggerfall did nothing of the move after the load ({df_after[:3]})")
         case(re.search(r"load test: PASS", uzt), "Doom's own load test passed (hp and position as saved)")
+        con = read(console)
+        # The static handlers' resets must run at the synchronized load (the last such line comes after the map's start).
+        # The run deals no damage and fires nothing, so the values they clear are 0 here.
+        heat = re.findall(r"heat: a load or New Game cooled (\d+) guns, hottest ([\d.]+)", con)
+        case(len(heat) >= 1 and int(heat[-1][0]) >= 1, f"the load reset the heat of every tracked gun (static heat handler: {heat})")
+        case(re.search(r"skillxp: a load or New Game dropped", con) and re.search(r"gunmagic: a load or New Game dropped", con),
+             "the load dropped the unreported XP and gun-magic remainders: " + "; ".join(re.findall(r"(?:skillxp|gunmagic): a load or New Game dropped[^\n]*", con)[-2:]))
     bad = results.count(False)
     print(f"RESULT load_audit {mode}: {len(results) - bad} passed, {bad} failed")
     return 1 if bad else 0

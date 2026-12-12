@@ -48,8 +48,10 @@ class DoomerfallSkillXp : StaticEventHandler
 	override void WorldUnloaded(WorldEvent e)
 	{
 		if (e.NextMap != "") return;
+		int uses = 0;
+		for (int i = 0; i < MaxSkills; i++) { uses += useHp[i]; useHp[i] = 0; }
+		DDLog.Debug(String.Format("skillxp: a load or New Game dropped %d HP of unreported XP and %d HP of weapon uses", xpHp, uses));
 		xpHp = 0;
-		for (int i = 0; i < MaxSkills; i++) useHp[i] = 0;
 	}
 
 	override void WorldTick()
