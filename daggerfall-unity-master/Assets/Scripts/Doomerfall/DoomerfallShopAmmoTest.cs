@@ -1,5 +1,6 @@
-// Doomerfall test only (-dfshopammotest): once Doom's ammo counts have reached Daggerfall, logs the seeded general store
-// ammo (DoomerfallShopAmmo) over 2,000 stores, restocks one general store shelf through Daggerfall's own StockShopShelf,
+// Doomerfall test only (-dfshopammotest): once Doom's ammo counts have reached Daggerfall, restocks a weapon smith with a
+// big specialty and logs its ammo lots (storeammo 02; the whole seeded survey is -dfshopammosurvey), restocks one
+// general store shelf through Daggerfall's own StockShopShelf,
 // opens Daggerfall's trade window on it in Buy mode, buys every ammo stack through the window's own handlers and Yes,
 // and logs what the inventory gained. Doom's harness (tools/ammo, shop run) then fires the bought bullets and cells.
 
@@ -17,7 +18,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     internal sealed class DoomerfallShopAmmoTest : MonoBehaviour
     {
         const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-        const int Stores = 2000, TestGold = 200000; // Regular ammo at 3x the base reference: a store's stock costs about 20,000.
+        const int TestGold = 200000; // Regular ammo at 3x the base reference: a store's stock costs about 20,000.
         static readonly string[] Names = { "bullets", "shotgun shells", "rockets", "energy cells" };
 
         DoomerfallBridge bridge;
@@ -108,48 +109,46 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         void Next() { step++; frames = 0; }
 
-        // The fixed stock of many general stores, quality 1-20 in turn, one restock each.
+        // storeammo 02: a weapon smith with a specialty, stocked through Daggerfall's own StockShopShelf, logged lot by lot.
         void Stats()
         {
-            int n = Names.Length;
-            double[] sum = new double[n], sq = new double[n];
-            int[] min = new int[n], max = new int[n];
-            int leaning = 0;
-            for (int t = 0; t < n; t++) { min[t] = int.MaxValue; max[t] = 0; }
-            for (int i = 0; i < Stores; i++)
-            {
-                int[] a = DoomerfallShopAmmo.Restock(DFLocation.BuildingTypes.GeneralStore, i % 20 + 1, 1000 + i / 7, i % 7 + 1);
-                bool lean = false;
-                for (int t = 0; t < n; t++)
-                {
-                    sum[t] += a[t]; sq[t] += (double)a[t] * a[t];
-                    min[t] = Math.Min(min[t], a[t]); max[t] = Math.Max(max[t], a[t]);
-                    lean |= a[t] > 2 * DoomerfallShopAmmo.Average[t];
-                }
-                if (lean) leaning++;
-                if (i < 8)
-                    Log(string.Format("store {0} (quality {1}): {2} bullets, {3} shells, {4} rockets, {5} cells", i, i % 20 + 1, a[0], a[1], a[2], a[3]));
-            }
-            for (int t = 0; t < n; t++)
-            {
-                double mean = sum[t] / Stores;
-                Log(string.Format("stats {0}: mean {1:0.0} min {2} max {3} sd {4:0.0}", Names[t], mean, min[t], max[t], Math.Sqrt(sq[t] / Stores - mean * mean)));
-            }
-            Log(string.Format("{0} of {1} stores hold over twice the average of some type", leaning, Stores));
-            int[] again = DoomerfallShopAmmo.Restock(DFLocation.BuildingTypes.GeneralStore, 10, 1234, 5);
-            float[] fixedA = DoomerfallShopAmmo.Expected(DFLocation.BuildingTypes.GeneralStore, 10, 1234, 5);
-            float[] fixedB = DoomerfallShopAmmo.Expected(DFLocation.BuildingTypes.GeneralStore, 10, 1234, 5);
-            Log(string.Format("same store twice: fixed amounts {0}, a restock {1} bullets", fixedA[0] == fixedB[0] && fixedA[3] == fixedB[3] ? "equal" : "DIFFERENT", again[0]));
-            Log(string.Format("other shops: armorer {0}, pawn shop {1}, alchemist {2}",
-                DoomerfallShopAmmo.Sells(DFLocation.BuildingTypes.Armorer), DoomerfallShopAmmo.Sells(DFLocation.BuildingTypes.PawnShop), DoomerfallShopAmmo.Sells(DFLocation.BuildingTypes.Alchemist)));
+            PlayerGPS.DiscoveredBuilding smith = Find(DFLocation.BuildingTypes.WeaponSmith, 14, plan => plan.Exists(s => s.special && s.rounds >= 600));
+            GameObject temp = new GameObject("Doomerfall shop ammo test smith");
+            DoomerfallShopLots.AmmoObserver = lot => Log(string.Format("weapon smith lot {0}: {1}", lot.detail, Stacks(lot.items)));
+            try { temp.AddComponent<DaggerfallLoot>().StockShopShelf(smith); }
+            finally { DoomerfallShopLots.AmmoObserver = null; Destroy(temp); }
+        }
+
+        // The first building key of this type and quality in the current town whose ammo plan passes the test.
+        static PlayerGPS.DiscoveredBuilding Find(DFLocation.BuildingTypes type, int quality, Predicate<System.Collections.Generic.List<DoomerfallShopAmmo.Stock>> test)
+        {
+            PlayerGPS gps = GameManager.Instance.PlayerGPS;
+            PlayerGPS.DiscoveredBuilding b = new PlayerGPS.DiscoveredBuilding { buildingType = type, quality = quality, displayName = "Test " + type };
+            for (b.buildingKey = 77; b.buildingKey < 1000; b.buildingKey++)
+                if (test(DoomerfallShopLots.AmmoPlan(b, gps.CurrentMapID, gps.CurrentRegionName)))
+                    break;
+            return b;
+        }
+
+        static string Stacks(System.Collections.Generic.IEnumerable<DaggerfallUnityItem> items)
+        {
+            string text = "";
+            foreach (DaggerfallUnityItem item in items)
+                if (item is DoomerfallAmmoItem)
+                    text += string.Format(" [{0} x{1} {2} gold]", item.ItemName, item.stackCount, item.value);
+            return text;
         }
 
         void OpenShop(PlayerEntity player)
         {
             holder = new GameObject("Doomerfall shop ammo test");
             DaggerfallLoot shelf = holder.AddComponent<DaggerfallLoot>();
-            PlayerGPS.DiscoveredBuilding building = new PlayerGPS.DiscoveredBuilding { buildingType = DFLocation.BuildingTypes.GeneralStore, quality = 10, buildingKey = 77, displayName = "Test General Store" };
-            shelf.StockShopShelf(building);
+            // A general store with Regular bullets and cells, which Doom's harness fires after the purchase.
+            PlayerGPS.DiscoveredBuilding building = Find(DFLocation.BuildingTypes.GeneralStore, 10,
+                plan => plan.Exists(s => s.type == 0 && s.tier == DoomerfallAmmoTiers.Regular) && plan.Exists(s => s.type == 3 && s.tier == DoomerfallAmmoTiers.Regular));
+            DoomerfallShopLots.AmmoObserver = lot => Log(string.Format("general store lot {0}: {1}", lot.detail, Stacks(lot.items)));
+            try { shelf.StockShopShelf(building); }
+            finally { DoomerfallShopLots.AmmoObserver = null; }
             string text = "";
             for (int i = 0; i < shelf.Items.Count; i++)
             {

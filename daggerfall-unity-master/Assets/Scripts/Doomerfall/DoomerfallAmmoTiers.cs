@@ -162,45 +162,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         // ---- Shop stock --------------------------------------------------------------------------------------------
 
-        // My numbers: percent chance per ammo type at each restock of a weapon smith of quality 10, in tier order. The
-        // owner's "where you get it" column decides the order: Regular is common, Adamantium uncommon, Orichalcum rare
-        // except in the Orsinium Area, and Daedric rare. Regular is not rolled: DoomerfallShopAmmo stocks it always.
-        static readonly int[] SmithChance = { 0, 50, 45, 35, 35, 12, 6, 25, 25, 10 };
-        const int OrsiniumOrichalcumChance = 50;
-
-        // Adds ammo to a shop shelf being restocked (DaggerfallLoot.StockShopShelf). Shops that sell ammo
-        // (DoomerfallShopAmmo.Sells) always stock Regular, in amounts set by the shop's own seed; weapon smiths also roll
-        // the higher tiers. Other shops stock none.
-        // The shop's level (DoomerfallShopLevels) is available here as WorldLevel.Current; odds ignore it for now.
+        // Adds ammo to a shop shelf being restocked (DaggerfallLoot.StockShopShelf and the shop ledger). The ammo comes as
+        // shop lots (DoomerfallShopLots.StockAmmo, storeammo 02): which shops carry which ammo, and how much, is the
+        // "ammo" records in Resources/Doomerfall/ShopLots.txt.
         internal static void StockShop(PlayerGPS.DiscoveredBuilding building, ItemCollection items)
         {
             if (!DoomerfallAmmo.IsRegistered || items == null)
                 return;
-            DFLocation.BuildingTypes buildingType = building.buildingType;
-            int quality = building.quality;
-            int mapID = GameManager.HasInstance && GameManager.Instance.PlayerGPS != null ? GameManager.Instance.PlayerGPS.CurrentMapID : 0;
-            int[] regular = DoomerfallShopAmmo.Restock(buildingType, quality, mapID, building.buildingKey);
-            if (regular == null)
-                return;
-            for (int type = 0; type < regular.Length; type++)
-                if (regular[type] > 0)
-                    items.AddItem(new DoomerfallAmmoItem(type, Regular, regular[type]));
-            if (buildingType != DFLocation.BuildingTypes.WeaponSmith)
-                return;
-            bool orsinium = GameManager.HasInstance && GameManager.Instance.PlayerGPS != null
-                && GameManager.Instance.PlayerGPS.CurrentRegionName == "Orsinium Area";
-            float qualityScale = 0.5f + Mathf.Clamp(quality, 1, 20) / 20f;
-            for (int type = 0; type < DoomerfallAmmo.Types.Length; type++)
-            {
-                for (int tier = Regular + 1; tier < Tiers.Length; tier++)
-                {
-                    int chance = tier == 6 && orsinium ? OrsiniumOrichalcumChance : SmithChance[tier];
-                    chance = Mathf.Min(95, Mathf.RoundToInt(chance * qualityScale));
-                    if (chance <= 0 || UnityEngine.Random.Range(0, 100) >= chance)
-                        continue;
-                    items.AddItem(new DoomerfallAmmoItem(type, tier, UnityEngine.Random.Range(1, 3) * Stack(type)));
-                }
-            }
+            PlayerGPS gps = GameManager.HasInstance ? GameManager.Instance.PlayerGPS : null;
+            DoomerfallShopLots.StockAmmo(building, gps != null ? gps.CurrentMapID : 0, gps != null ? gps.CurrentRegionName : "", items);
         }
     }
 }

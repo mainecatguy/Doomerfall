@@ -85,6 +85,34 @@ setting gun_tier_keep 100,100,50,50,67
 setting convert_tier_weights 60,30,10,5,4
 gunrarity common=4 uncommon=8 rare=12 veryrare=16 legendary=20
 
+# Doom ammo lots (storeammo 02, owner 2026-12-10). Each day a shop's first shelf is topped up to its fixed ammo plan
+# (DoomerfallShopAmmo, from the shop's own seed), give or take 10%. Ammo is outside the stock limit. Amounts are in
+# bullets; shells are 0.4x, rockets 0.1x, cells 1x (Doom's pickup ratio). Shop quality (1-20) multiplies the basic and
+# theme amounts by 0.8-1.2x, makes specialties bigger and tilts tiers toward the rare, dear ones.
+#   basic=<kinds> basic_chance=<%> basic_amount=<bullets>   a lot of Regular ammo of that many kinds (of 4)
+#   themes=<lots> theme_kinds=<kinds> theme_amount=<bullets> theme_tiers=<tiers>   lots of one material each
+#       (default tiers: all but Regular), tiers picked by ammo_tier_weights after the quality tilt, never twice
+#   special=<%> special_more=<%> special_amount=<lo-hi> special_in=theme|basic|any   one kind in one lot in a big
+#       stock; special_more is the chance of each further specialty (at most 3)
+#   grab=<stacks> grab_amount=<lo-hi> grab_tiers=<tiers>   a grab bag of odd stacks, any kind
+# Ammo shops: weapon smiths always carry at least 2 basic kinds, then rare themes and big specialties. Armourers mostly
+# carry only rare ammo. General stores are cheap and basic (about 200 a kind, sometimes Steel or Silver). Every other
+# shop has a small grab bag (30-50).
+ammo WeaponSmith   basic=2-3 basic_amount=200 themes=2-4 theme_kinds=2-4 theme_amount=200 special=85 special_more=35 special_amount=300-2000 special_in=theme
+ammo Armorer       basic=1-2 basic_chance=35 basic_amount=200 themes=1-3 theme_kinds=2-3 theme_amount=200 special=60 special_more=20 special_amount=300-2000 special_in=theme
+ammo GeneralStore  basic=3-4 basic_amount=200 themes=0-1 theme_kinds=1-2 theme_amount=150 theme_tiers=Steel,Silver special=30 special_amount=300-600 special_in=basic
+ammo PawnShop      grab=2-4 grab_amount=30-50 grab_tiers=Regular,Steel,Silver,Moonstone,Dwemer,Adamantium,Orichalcum,Mithril,Ebony,Daedric
+ammo Alchemist     grab=1-3 grab_amount=30-50 grab_tiers=Regular,Steel,Silver,Moonstone,Dwemer,Adamantium,Orichalcum,Mithril,Ebony,Daedric
+ammo Bookseller    grab=1-3 grab_amount=30-50 grab_tiers=Regular,Steel,Silver,Moonstone,Dwemer,Adamantium,Orichalcum,Mithril,Ebony,Daedric
+ammo ClothingStore grab=1-3 grab_amount=30-50 grab_tiers=Regular,Steel,Silver,Moonstone,Dwemer,Adamantium,Orichalcum,Mithril,Ebony,Daedric
+ammo GemStore      grab=1-3 grab_amount=30-50 grab_tiers=Regular,Steel,Silver,Moonstone,Dwemer,Adamantium,Orichalcum,Mithril,Ebony,Daedric
+ammo FurnitureStore grab=1-3 grab_amount=30-50 grab_tiers=Regular,Steel,Silver,Moonstone,Dwemer,Adamantium,Orichalcum,Mithril,Ebony,Daedric
+# Base tier weights in tier order Regular,Steel,Silver,Moonstone,Dwemer,Adamantium,Orichalcum,Mithril,Ebony,Daedric (the
+# old weapon smith odds; owner's "where you get it" column: Adamantium uncommon, Orichalcum rare outside the Orsinium
+# Area, Daedric rare). Regular is used only where a record lists it (grab bags).
+setting ammo_tier_weights 60,50,45,35,35,12,6,25,25,10
+setting ammo_orsinium_orichalcum 50
+
 # Rare exceptions: a small fixed share of deliveries breaks the shop's pattern. Each building's days are cut into
 # windows of window_days; a window is an exception window with chance share (the same in every game, from the
 # building and the window number, never from the player). once = one shipment on the window's first day, on the
