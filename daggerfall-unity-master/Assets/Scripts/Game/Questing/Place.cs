@@ -1421,6 +1421,10 @@ namespace DaggerfallWorkshop.Game.Questing
                 if (!IsDungeonType(regionData.MapTable[i].LocationType))
                     continue;
 
+                // Doomerfall: skip the dungeons Daggerfall's data gives no entrance
+                if (Doomerfall.DoomerfallNoEntranceDungeons.Skip(regionData.MapTable[i].MapId))
+                    continue;
+
                 // Dungeon must not be involved in any other quests
                 if (IsDungeonAssigned(activeQuestSites, parentQuestPlaceResources, regionData.MapTable[i].MapId))
                     continue;
