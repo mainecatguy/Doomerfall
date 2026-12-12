@@ -27,3 +27,5 @@ Owner decisions (2026-11-25):
 - Damage spells and new effects may cost under one magicka point per target; see "Fractional magicka".
 - Dispel Undead and Dispel Daedra left this plan for `work/future-ideas.md`.
 - Drain and Transfer "could still work". Facts: Drain lowers one of the target's attributes until healed; Transfer does the same and raises the caster's same attribute by the amount taken (Transfer Health instead damages the target and heals the caster each magic round). Both target others only. Doom monsters have no attributes, so on monsters each attribute needs a Doom meaning (for example Strength to monster damage, Speed to monster speed) for the drain half; the caster's half already works in Daggerfall.
+
+**Proposal ready (2026-12-12):** `work/notes/20261212-damage-spells-mapping-proposal.md` (mapping, damage numbers). Its open questions are in `work/questions-unchecked.md`.
