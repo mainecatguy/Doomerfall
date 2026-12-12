@@ -4,6 +4,7 @@ Fixed, stale, not-major and duplicate items removed from `work/suspectedoversigh
 
 ## Fixed already
 
+- 28 graveyard dungeons have no entrance but quests can pick them. [fixed: quests skip them (graveyards 01, 2026-12-12); stock quests could never pick a graveyard anyway, `work/notes/20261212-132718.md`]
 - L11 A detected theft spawns hidden Daggerfall guards. [fixed: outdoor crime guards (CHANGELOG outdoorguards 01)]
 - L41 Attribute help text is a second hard-coded copy of the Doom-side attribute formulas (`DoomerfallAttributeHelp.cs:102-163 [fixed: attribute help drift check (f8980c70)]
 - L48 Outdoor crimes (murdering a townsperson, failed pickpocket, illegal rest in town) register in Daggerfall and spawn inert [fixed: outdoorguards 01]
