@@ -10,6 +10,10 @@ Then, with quiet_console.py's paired session (New Game straight into Privateer's
   2. new map: New Game, arrive, then "load oldsave" (copied in from step 1): it must resume both games in Privateer's
      Hold with no fatal error, and the player's position must match the one saved.
 Prints PASS or FAIL lines; screenshots and logs stay in each session's run folder.
+
+Known result (2026-12-12): step 2 fails with UZDoom's "Savegame is from a different level" (p_saveg.cpp): a Doom save
+holds the map's MD5, and any converter change to a map's TEXTMAP changes it. With --kept-map, step 2 keeps the map
+the player already had converted (what the town cache does) and installs the new converter: that load passes.
 """
 import json
 import re
@@ -87,7 +91,7 @@ def main():
     try:
         if arrived:
             before = qc.read(s.console).count("Game saved")
-            s.con("save oldsave before the change")
+            s.con("save oldsave before")  # save <filename> [description]: one word each
             s.wait(lambda: qc.read(s.console).count("Game saved") > before, 30, "Game saved")
             saved_pos = s.ask("pos")
             print("saved at", json.dumps(saved_pos))
@@ -101,7 +105,12 @@ def main():
         sys.exit(1)
 
     # 2. After the change: load that save with the new map.
-    s, arrived = session("oldsave-after", work / "new" / (SLUG + ".wad"))
+    # --kept-map: the player's map is the one already converted before the change (the town cache keeps converted
+    # dungeons; it has no version key), with the new converter installed for every place not yet converted.
+    kept = "--kept-map" in sys.argv
+    if kept:
+        shutil.copytree(Path(option("--new")).parent, data / "converter", dirs_exist_ok=True)
+    s, arrived = session("oldsave-after-kept" if kept else "oldsave-after", work / ("old" if kept else "new") / (SLUG + ".wad"))
     loaded, pos = False, {}
     try:
         if arrived:
@@ -119,7 +128,7 @@ def main():
     fatal = [l for l in qc.read(s.console).splitlines() if any(k in l for k in qc.FATAL)]
     same = bool(pos) and pos.get("map") == saved_pos.get("map") and all(
         abs(float(pos.get(k, 0)) - float(saved_pos.get(k, 0))) < 2 for k in ("x", "y", "z"))
-    print("PASS" if loaded and not fatal else "FAIL", "old save loads with the new map; fatal:", fatal[:3])
+    print("PASS" if loaded and not fatal else "FAIL", "old save loads (" + ("player's map kept, new converter installed" if kept else "map reconverted by the new converter") + "); fatal:", fatal[:3])
     print("PASS" if same else "FAIL", "player where the save put them:", saved_pos, "->", pos)
     sys.exit(0 if ok and loaded and not fatal and same else 1)
 
