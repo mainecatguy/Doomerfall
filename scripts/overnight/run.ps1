@@ -66,6 +66,7 @@ function Write-Text([string]$Path, [string]$Text) {
 # Each child runs in a Windows job and inherits only its log files. When it is done, what it left behind (such as a
 # test game) is closed, except build helpers meant to stay open. Leftover games otherwise kept lanes from finishing.
 . (Join-Path $PSScriptRoot 'lane_job.ps1')
+. (Join-Path $PSScriptRoot 'save_work.ps1')
 
 function Invoke-Logged([string]$Exe, [string]$ArgLine, [string]$InputText, [string]$Log) {
     $in = "$Log.in"; Write-Text $in $InputText
@@ -104,13 +105,8 @@ function Save-Work {
             RepoGit $Worktree restore --source=HEAD --staged --worktree -- $artifact | Out-Null
         }
     }
-    if (RepoGit $Worktree status --porcelain) {
-        RepoGit $Worktree add -A | Out-Null
-        # Line-ending-only changes can disappear when staged, and an empty commit would stop the run.
-        if (RepoGit $Worktree diff --cached --name-only) {
-            RepoGit $Worktree commit -q -m "overnight: save work in progress" | Out-Null
-        }
-    }
+    # Logs, build output and the like are moved to the run's log folder and named in the lane log (save_work.ps1).
+    Save-LaneWork $Worktree (Join-Path $Logs 'left-out') 'overnight: save work in progress'
 }
 
 # Collects raw agent reports in the main checkout for the note taker (take_notes.ps1), one new file per round,

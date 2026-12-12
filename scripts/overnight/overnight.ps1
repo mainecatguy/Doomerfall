@@ -21,6 +21,7 @@ param(
 
 $Culture = [Globalization.CultureInfo]::InvariantCulture
 $Repo = (& git -C $PSScriptRoot rev-parse --show-toplevel)
+. (Join-Path $PSScriptRoot 'save_work.ps1')
 if (-not $QueueRoot) { $QueueRoot = Join-Path $Repo 'work\queue' }
 if (-not $PSBoundParameters.ContainsKey('Until')) {
     $Until = [datetime]::MaxValue
@@ -79,8 +80,8 @@ function Save-CrashedWork($Lane) {
         & git -C $wt restore --source=HEAD --staged --worktree -- $artifact
     }
     if (& git -C $wt status --porcelain) {
-        & git -C $wt add -A
-        & git -C $wt commit -q -m 'overnight: save work after a lane crash'
+        try { Save-LaneWork $wt (Join-Path $Lane.RunDir 'left-out') 'overnight: save work after a lane crash' }
+        catch { Write-Warning "[$($Lane.Name)] $_" }
     }
 }
 
