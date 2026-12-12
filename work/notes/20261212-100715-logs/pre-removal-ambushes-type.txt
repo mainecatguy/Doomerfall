@@ -1,0 +1,2 @@
+            public List<Ambush> ambushes = new List<Ambush>();               // random encounters (rest ambushes)
+                ledger.ambushes = new List<Ambush>();

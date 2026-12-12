@@ -1,0 +1,19 @@
+DDENC outdoor grid b0001b6555a5c000 enemy 4 at 3592469,11189893: planned, 2 planned, 2 spawned, 0 restored, 0 already here, 1.2 ms
+GP pack here
+GP member untouched RLLostSoul living 25 at 3472,13732
+GP member untouched RLFormerHumanPistol living 20 at 3584,13728
+GP state untouched: 2 living, 0 dead
+DDMON died b0001b6555a5c001 target -1
+GP acted on 2 (hurt one, killed one)
+GP member marked RLLostSoul living 13 at 3472,13732
+GP member marked RLFormerHumanPistol dead 0 at 3584,13728
+GP state marked: 1 living, 1 dead
+GP member after18 RLLostSoul living 13 at 3472,13732
+GP member after18 RLFormerHumanPistol dead 0 at 3584,13728
+GP state after18: 1 living, 1 dead
+DDMON died b0001b6555a5c000 target -1
+GP acted on 1 (killed all)
+GP member cleared RLLostSoul dead 0 at 3472,13732
+GP member cleared RLFormerHumanPistol dead 0 at 3584,13728
+GP state cleared: 0 living, 2 dead
+GPDONE

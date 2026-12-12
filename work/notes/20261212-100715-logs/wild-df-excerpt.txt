@@ -1,0 +1,14 @@
+54717.765 encounters: outdoor b0001b6555a5c000 GrizzlyBear sent at 3592469,11189893 (Wilderness 'Wilderness' area level 1)
+54717.841 encounters: outdoor b0001b6555a5c000 has a living member (Doom)
+54720.929 items: ledger written with 0 piles, compact
+54720.931 monsters: ledger written with 0 deaths, 0 ambushes, 0 quest ambushes, 0 followers left to the location record, drops compact
+54720.933 locations: ledger written, 0 places, 0 facts (0 corpses, 0 mook tombstones, 0 loose items, 0 gone pickups, 0 full facts, 0 bytes), 0 dropped piles, 29 bytes, 0.78 ms
+54728.035 monsters: death b0001b6555a5c001, outdoor grid pack member 1
+54773.770 items: ledger written with 0 piles, compact
+54773.770 monsters: ledger written with 0 deaths, 0 ambushes, 0 quest ambushes, 0 followers left to the location record, drops compact
+54773.785 locations: ledger written, 1 places, 4 facts (1 corpses, 0 mook tombstones, 1 loose items, 0 gone pickups, 2 full facts, 183 bytes), 0 dropped piles, 468 bytes, 14.97 ms
+54780.741 monsters: death b0001b6555a5c000, outdoor grid pack member 0
+54780.786 encounters: outdoor b0001b6555a5c000 all dead (Doom)
+54784.824 items: ledger written with 0 piles, compact
+54784.824 monsters: ledger written with 0 deaths, 0 ambushes, 0 quest ambushes, 0 followers left to the location record, drops compact
+54784.825 locations: ledger written, 1 places, 4 facts (2 corpses, 0 mook tombstones, 1 loose items, 0 gone pickups, 1 full facts, 158 bytes), 0 dropped piles, 436 bytes, 0.36 ms

@@ -1,0 +1,21 @@
+55162.600 load 1: restoring Daggerfall from the bundle
+55162.601 items: ledger restored with 0 piles
+55162.603 monsters: ledger restored with 0 deaths
+55162.605 locations: ledger restored with 0 places, 0 facts, 0 dropped piles, 0 follower deaths back in the death ledger
+55162.608 town: ledger restored with 0 deaths and 0 corpses
+55162.608 guards: ledger restored with 0 buildings
+55163.077 load 1: Daggerfall ready, hp 100/100, position 3592070,11189893
+55164.639 load 1: both games ready, resuming, hp 100, paused False
+55164.759 locations: sent the exterior ledger to Doom: 0 chunks, 0 facts, 2 events, 1.01 ms
+55164.904 monsters: outdoor ambush ba51eef8e3c02000 gone (Bard)
+55164.904 monsters: outdoor ambush ba51eef8e3c02001 gone (Thief)
+55178.915 encounters: outdoor b0001b6555a5c000 GrizzlyBear sent at 3592469,11189893 (Wilderness 'Wilderness' area level 1)
+55178.915 encounters: outdoor b0001b6555a5c000 came near: waiting for Doom's living check
+55179.072 encounters: outdoor b0001b6555a5c000 has a living member (Doom)
+55179.073 encounters: outdoor b0001b6555a5c000 living check: encounter (ends a rest)
+55227.693 monsters: death b0001b6555a5c000, outdoor grid pack member 0
+55227.694 monsters: death b0001b6555a5c001, outdoor grid pack member 1
+55227.790 encounters: outdoor b0001b6555a5c000 all dead (Doom)
+55231.881 items: ledger written with 0 piles, compact
+55231.883 monsters: ledger written with 0 deaths, 0 ambushes, 0 quest ambushes, 0 followers left to the location record, drops compact
+55231.894 locations: ledger written, 1 places, 4 facts (2 corpses, 0 mook tombstones, 1 loose items, 0 gone pickups, 1 full facts, 158 bytes), 0 dropped piles, 436 bytes, 10.18 ms

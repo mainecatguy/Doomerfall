@@ -1,0 +1,4 @@
+54896.521 load 1: restoring Daggerfall from the bundle
+54896.522 items: ledger restored with 0 piles
+54926.517 load 1: Doom could not restore, holding paused
+54926.519 encounters: outdoor b0001b6555a5c000 GrizzlyBear sent at 3592469,11189893 (Wilderness 'Wilderness' area level 1)
