@@ -543,9 +543,8 @@ list tierlean_settings 1,1,2,2,3,3,4,4,5,5,6,6,7
 list size_settings 4,32,89,168,268,380,500,620,732,832,911,968,996
 list placement_settings scattered,scattered,garrisoned,garrisoned,chokepoints,chokepoints,central,central,deepend,deepend,entrance,entrance,scattered
 list awareness_settings asleep,asleep,mostlyasleep,mostlyasleep,mixed,mixed,ambush,ambush,mostlyalert,mostlyalert,alert,alert,mixed
-# Factions: the last civil_war_settings settings are Civil War. Each names side A's and side B's
-# stance toward the player (appendix B): hunt (Thing_Hate 3), untilshot (1), ignore (5).
-list civilwar_stances hunt/hunt,hunt/untilshot,untilshot/untilshot,hunt/ignore,untilshot/ignore
+# Factions: the last civil_war_settings settings are Civil War. Both armies are normal enemies to the
+# player and also fight each other (owner, 2026-12-10); there is no per-army stance.
 # DRLA families: variants of one kind with their own art, never colour locked (5.4).
 list families Standard,Nightmare,Technophobia,Armageddon
 # Titan groups: Black and White monsters. Left to the titan rule (6.3), never picked for an
