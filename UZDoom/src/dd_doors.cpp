@@ -12,6 +12,9 @@
 //   DFB_KIND_ACTION_ANSWER                   -> DFActionRules.AnswerAccepted (a riddle was answered right)
 // Daggerfall's answers are applied in the playsim tick (DD_DoorsTick), not sent as network events, which stall while
 // Doom is paused and share one tic's limited buffer.
+// Town building doors (DFB_DOOR_BUILDING): Daggerfall owns their locks (open hours, guilds, quests). dd_treadmill.cpp
+// TickTownDoors asks through DD_DoorsBuildingLet before entering, and enters only on Daggerfall's _OPEN; a _PICK answer
+// runs the minigame, whose result goes back as a building LOCKPICK and gets another answer.
 // Locks hold only in a bridge session (dd_bridge_session, door_objects.zs DFDoorHandler.LocksHold).
 
 #include <cstdio>
@@ -38,7 +41,7 @@ namespace
 // One answer from Daggerfall, waiting for the playsim tick.
 struct DoorAnswer
 {
-	enum { Pick, Open, Riddle } what;
+	enum { Pick, Open, Riddle, BuildingPick } what;
 	uint64_t id;
 	int chance;
 };
@@ -47,7 +50,15 @@ std::string pendingText;
 uint32_t lastContext = ~0u;
 int32_t lastTarget = -2;
 bool lastInSpace;
+// The building door asked about (0 none), Daggerfall's answer (-1 waiting, 0 stay out, 1 enter), and the minigame
+// token of its pick (the minigame keeps an int id; a building key fits in the low 24 bits).
+uint64_t buildingAsked;
+int buildingAnswer = -1;
+int buildingToken;
+int buildingAskedTic;
 }
+
+bool DD_BridgeSendEvent(const dfb_event &e);
 
 // From DD_BridgeItemNetEvent. True for the door and minigame events.
 bool DD_DoorsNetEvent(dfb_session *session, const char *name)
@@ -83,6 +94,22 @@ bool DD_DoorsNetEvent(dfb_session *session, const char *name)
 		return true;
 	}
 	if (!ask && !pick) return false;
+	if (pick && buildingToken != 0 && strtol(name + 12, nullptr, 10) == buildingToken)
+	{
+		const char *result = strchr(name + 12, ':');
+		dfb_door d{};
+		d.kind = DFB_DOOR_BUILDING;
+		d.id = buildingAsked;
+		d.state = result && !strcmp(result + 1, "hit") ? DFB_PICK_HIT : result && !strcmp(result + 1, "miss") ? DFB_PICK_MISS : DFB_PICK_CANCEL;
+		buildingToken = 0;
+		dfb_event e{};
+		e.kind = DFB_KIND_LOCKPICK;
+		e.tic = gametic;
+		memcpy(e.payload, &d, sizeof(d));
+		dfb_send(session, &e);
+		DD_BridgeLog(FStringf("doors: building %llu lockpick state %u", (unsigned long long)d.id, d.state).GetChars());
+		return true;
+	}
 	dfb_door d{};
 	d.kind = DFB_DOOR_DUNGEON;
 	char *end = nullptr;
@@ -124,6 +151,14 @@ bool DD_DoorsEvent(const dfb_event &e)
 	dfb_door d;
 	memcpy(&d, e.payload, sizeof(d));
 	const unsigned long long id = d.id;
+	if (d.kind == DFB_DOOR_BUILDING)
+	{
+		if (id != buildingAsked || buildingAsked == 0) return true;	// an answer for a door given up on
+		if (d.flags & DFB_DOOR_PICK) answers.push_back({ DoorAnswer::BuildingPick, id, d.chance });
+		else buildingAnswer = (d.flags & DFB_DOOR_OPEN) ? 1 : 0;
+		DD_BridgeLog(FStringf("doors: building %llu answer flags %u chance %d", id, d.flags, d.chance).GetChars());
+		return true;
+	}
 	if (id == 0) return true;
 	else if (d.flags & DFB_DOOR_PICK) answers.push_back({ DoorAnswer::Pick, id, d.chance });
 	else if (d.flags & DFB_DOOR_OPEN) answers.push_back({ DoorAnswer::Open, id, 0 });
@@ -174,7 +209,16 @@ void DD_DoorsTick(FLevelLocals *Level)
 	{
 		const DoorAnswer a = answers.front();
 		answers.pop_front();
-		if (a.what == DoorAnswer::Pick)
+		if (a.what == DoorAnswer::BuildingPick)
+		{
+			if (a.id != buildingAsked) continue;
+			buildingToken = 0x40000000 | int(uint32_t(a.id) & 0xFFFFFF);
+			VMValue params[] = { consoleplayer, a.chance, buildingToken };
+			const int started = CallInt("DoomerfallLockpick", "StartFromEngine", params, 3);
+			if (started != 1) { buildingToken = 0; buildingAnswer = 0; }
+			DD_BridgeLog(FStringf("doors: building lockpick %llu at %d%%: %s", (unsigned long long)a.id, a.chance, started == 1 ? "started" : "not started").GetChars());
+		}
+		else if (a.what == DoorAnswer::Pick)
 		{
 			// The lockpicking minigame (DoomerfallLockpick.zs) for the local player.
 			VMValue params[] = { consoleplayer, a.chance, int(uint32_t(a.id)) };
@@ -202,4 +246,42 @@ void DD_DoorsTick(FLevelLocals *Level)
 			DD_BridgeLog(FStringf("actions: record %llu answer applied: %s", (unsigned long long)a.id, record ? "yes" : "no such record").GetChars());
 		}
 	}
+}
+
+// [Doomerfall] dd_treadmill.cpp TickTownDoors: may the player go in through this building door (DFB_DOOR_BUILDING id)?
+// Asks Daggerfall once per door; -1 while waiting (or the minigame runs), 0 when Daggerfall keeps it shut, 1 to enter.
+int DD_DoorsBuildingLet(uint64_t id)
+{
+	if (id == buildingAsked)
+	{
+		if (buildingToken != 0) return -1;
+		if (buildingAnswer < 0 && gametic - buildingAskedTic > 3 * TICRATE)
+		{
+			DD_BridgeLog(FStringf("doors: building %llu: no answer from Daggerfall; the door stays shut", (unsigned long long)id).GetChars());
+			return 0;
+		}
+		return buildingAnswer;
+	}
+	buildingAsked = id;
+	buildingAskedTic = gametic;
+	buildingAnswer = -1;
+	buildingToken = 0;
+	dfb_door d{};
+	d.kind = DFB_DOOR_BUILDING;
+	d.id = id;
+	dfb_event e{};
+	e.kind = DFB_KIND_DOOR_USE;
+	e.tic = gametic;
+	memcpy(e.payload, &d, sizeof(d));
+	if (!DD_BridgeSendEvent(e)) buildingAnswer = 1;	// no Daggerfall: Doom's own rules, which have no building locks
+	DD_BridgeLog(FStringf("doors: building %llu asked", (unsigned long long)id).GetChars());
+	return buildingAnswer;
+}
+
+// The door was entered, given up on, or kept shut: the next Use asks again.
+void DD_DoorsBuildingForget()
+{
+	buildingAsked = 0;
+	buildingAnswer = -1;
+	buildingToken = 0;
 }

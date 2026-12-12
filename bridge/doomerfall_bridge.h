@@ -230,6 +230,10 @@ extern "C" {
 #define DFB_KIND_ACTION_ANSWER  197 /* DF to UZ; the riddle record id was answered right, Doom continues its chain; payload: dfb_dungeon_action */
 #define DFB_KIND_DOOR_TEXT     194  /* DF to UZ; a HUD message about a door (Daggerfall's words); payload: dfb_info_text; DFB_INFO_MORE as on INFO_TEXT */
 #define DFB_DOOR_DUNGEON   1u
+/* A town building's street door (Daggerfall owns its lock: open hours, guilds, quests). Doom asks with DOOR_USE before it
+   enters (id: map id << 32 | building key, state 0); the answer is DOOR_STATE with _OPEN (enter), _PICK (the minigame;
+   its LOCKPICK result gets another answer) or no flag (stay out; Daggerfall said why). */
+#define DFB_DOOR_BUILDING  2u
 #define DFB_PICK_MISS      0u  /* dfb_door.state on DFB_KIND_LOCKPICK */
 #define DFB_PICK_HIT       1u
 #define DFB_PICK_CANCEL    2u

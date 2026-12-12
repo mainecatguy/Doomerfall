@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x8da85dcf02378db9UL;
+        public const ulong SchemaHash = 0x4753ff811d401cdeUL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -142,6 +142,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_ACTION_ANSWER = 197;  // DF to UZ; the riddle record id was answered right, Doom continues its chain; payload: dfb_dungeon_action
         public const ushort KIND_DOOR_TEXT = 194;  // DF to UZ; a HUD message about a door (Daggerfall's words); payload: dfb_info_text; DFB_INFO_MORE as on INFO_TEXT
         public const uint DOOR_DUNGEON = 1;
+        public const uint DOOR_BUILDING = 2;
         public const uint PICK_MISS = 0;  // dfb_door.state on DFB_KIND_LOCKPICK
         public const uint PICK_HIT = 1;
         public const uint PICK_CANCEL = 2;

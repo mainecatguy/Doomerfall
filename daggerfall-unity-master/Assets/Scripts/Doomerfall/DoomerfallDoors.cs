@@ -25,6 +25,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         DoomerfallPositionSync sync;
         DoomerfallInfo info;
         ulong pickDoor; // the door the minigame runs on; only its result is accepted
+        bool pickBuilding; // pickDoor is a building (DFB_DOOR_BUILDING), not a dungeon door
 
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync, DoomerfallInfo infoSender)
         {
@@ -44,9 +45,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             get { return !sync.LoadRunning && GameManager.HasInstance && sync.InGame; }
         }
 
-        // Use on a shut door whose live lock (in Doom) is lockValue.
-        internal void OnUse(ulong id, uint lockValue)
+        // Use on a shut door whose live lock (in Doom) is lockValue, or Doom asking to enter a building (DFB_DOOR_BUILDING).
+        internal void OnUse(ulong id, uint lockValue, uint kind)
         {
+            if (kind == Dfb.DOOR_BUILDING)
+            {
+                OnBuilding(id);
+                return;
+            }
             if (!InGame)
                 return;
             int lockAt = (int)lockValue;
@@ -67,6 +73,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return;
             }
             pickDoor = id;
+            pickBuilding = false;
             Send(id, Dfb.DOOR_PICK, 0, DoomerfallLocks.Chance(lockAt), picks);
         }
 
@@ -82,32 +89,76 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         // The minigame's result for the door named in the last DFB_DOOR_PICK. A cancel costs nothing. Doom opens the door
         // itself on a hit, so Daggerfall only does its bookkeeping; the door's new lock reaches the location record.
-        internal void OnLockpick(ulong id, uint result)
+        internal void OnLockpick(ulong id, uint result, uint kind)
         {
-            if (id != pickDoor || pickDoor == 0)
+            bool building = kind == Dfb.DOOR_BUILDING;
+            if (id != pickDoor || pickDoor == 0 || building != pickBuilding)
             {
                 bridge.LogLine(string.Format("doors: ignored lockpick result {0} for {1} (expected {2})", result, id, pickDoor));
+                if (building)
+                    Send(id, 0, 0, 0, 0, Dfb.DOOR_BUILDING); // Doom stays out
                 return;
             }
             pickDoor = 0;
             if (result == Dfb.PICK_CANCEL || !InGame)
             {
                 bridge.LogLine(string.Format("doors: lockpick on {0} cancelled", id));
+                if (building)
+                    Send(id, 0, 0, 0, 0, Dfb.DOOR_BUILDING);
                 return;
             }
             bool hit = result == Dfb.PICK_HIT;
             DoomerfallLocks.ApplyAttempt(hit);
             bridge.LogLine(string.Format("doors: lockpick on {0} {1}, picks {2}", id, hit ? "hit" : "miss", DoomerfallLockpick.Count(GameManager.Instance.PlayerEntity.Items)));
             Text(TextManager.Instance.GetLocalizedText(hit ? "lockpickingSuccess" : "lockpickingFailure"));
+            if (!building)
+                return;
+            // Daggerfall's bookkeeping for a picked building (PlayerActivate.ActivateStaticDoor). Entering it is breaking
+            // in: the transition's greeting gets isBrokenIn from Daggerfall's lock rule (DoomerfallTransition.Greet).
+            if (hit)
+                GameManager.Instance.PlayerEntity.TallyCrimeGuildRequirements(true, 1);
+            Send(id, hit ? Dfb.DOOR_OPEN : 0, 0, 0, 0, Dfb.DOOR_BUILDING);
         }
 
-        void Send(ulong id, uint flags, uint lockValue, int chance, int picks)
+        // Doom asks to enter a town building through its street door. Daggerfall's lock rule answers: in, the minigame
+        // (lockpicks held), or stay out with Daggerfall's "Locked." message.
+        void OnBuilding(ulong id)
+        {
+            if (!InGame)
+            {
+                bridge.LogLine(string.Format("doors: building {0} asked outside a game; letting Doom in", id));
+                Send(id, Dfb.DOOR_OPEN, 0, 0, 0, Dfb.DOOR_BUILDING);
+                return;
+            }
+            int lockValue;
+            string why;
+            DoomerfallBuildingLocks.Verdict verdict = DoomerfallBuildingLocks.Check(id, out lockValue, out why);
+            int picks = DoomerfallLockpick.Count(GameManager.Instance.PlayerEntity.Items);
+            bridge.LogLine(string.Format("doors: building {0}: {1}: {2}, picks {3}", id, verdict, why, picks));
+            if (verdict != DoomerfallBuildingLocks.Verdict.Locked)
+            {
+                // Unknown: Daggerfall cannot read the building here, so it keeps the earlier behaviour (Doom enters).
+                Send(id, Dfb.DOOR_OPEN, 0, 0, 0, Dfb.DOOR_BUILDING);
+                return;
+            }
+            if (picks <= 0)
+            {
+                Text(TextManager.Instance.GetLocalizedText("lockedExteriorDoor")); // as a dungeon door: the locked message only
+                Send(id, 0, 0, 0, 0, Dfb.DOOR_BUILDING);
+                return;
+            }
+            pickDoor = id;
+            pickBuilding = true;
+            Send(id, Dfb.DOOR_PICK, (uint)lockValue, DoomerfallBuildingLocks.Chance(lockValue), picks, Dfb.DOOR_BUILDING);
+        }
+
+        void Send(ulong id, uint flags, uint lockValue, int chance, int picks, uint kind = Dfb.DOOR_DUNGEON)
         {
             DfbEvent e = default(DfbEvent);
             e.kind = Dfb.KIND_DOOR_STATE;
             e.tic = (uint)Time.frameCount;
             e.door.id = id;
-            e.door.kind = Dfb.DOOR_DUNGEON;
+            e.door.kind = kind;
             e.door.state = lockValue;
             e.door.flags = flags;
             e.door.chance = chance;
@@ -131,6 +182,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal void ForgetWorld()
         {
             pickDoor = 0;
+            pickBuilding = false;
         }
     }
 }
