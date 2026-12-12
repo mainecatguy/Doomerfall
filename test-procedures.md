@@ -26,6 +26,26 @@ Saves from older versions do not need to load (owner, 2026-12-02: pre-release).
 - Also run a full sweep about once a week if any batch merged that week, to catch regressions the file check missed.
   Skip it in weeks with no merges. (Owner, 2026-12-02: "not every night"; how often is still open.)
 
+## Weekly: main quest health (owner, 2026-12-04)
+
+Once a week, on the integration build, run the main quest stage run (`tools/mainquest/mainquest_run.py`, mainquest 02).
+It drives every main quest script (`_BRISIEN`, `S0000001` to the endings, `S0000999` backbone) in one minimized
+paired session from the "Bugged" save, and prints a blockers list per stage with the log it came from. From the repo
+root, after building Daggerfall Unity (AGENTS.md, Building):
+
+```
+python tools/mainquest/mainquest_run.py build          # this checkout's UZDoom, bridge, launcher (*-mainquest)
+python tools/mainquest/mainquest_run.py assemble       # review/mainquest-run
+python tools/mainquest/mainquest_run.py run all        # every stage starts and places its world (about 3 minutes)
+python tools/mainquest/mainquest_run.py run all --enter --name enter   # also Doom enters each stage's dungeon (ENTER_TIME)
+python tools/mainquest/mainquest_run.py newgame        # a real New Game: Daggerfall starts _BRISIEN and the backbone
+python tools/mainquest/mainquest_run.py check          # DOOM.WAD E1M1, stock and with DRLA
+```
+
+`run` exits 1 when a stage has a blocker. Compare the list with the last week's (the baseline is in
+`work/notes/20261212-154909.md`); a new blocker is a regression and gets a bug card. `table` prints each stage's
+world steps without the game.
+
 ## On a failure
 
 The merge agent reports it. The Manager decides whether it came from the batch (fix before landing) or was already

@@ -54,7 +54,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             if (started || !GameManager.HasInstance || !DaggerfallUI.Instance || QuestMachine.Instance == null)
                 return;
-            if (!(DaggerfallUI.UIManager.TopWindow is UserInterfaceWindows.DaggerfallHUD) || !GameManager.Instance.PlayerGPS.CurrentLocation.Loaded)
+            // With moves, Doom must have finished loading its side first (a move sent during the load waits forever).
+            bool doomReady = !enter || (bridge.PositionSync.Engaged && !bridge.PositionSync.LoadRunning);
+            if (!(DaggerfallUI.UIManager.TopWindow is UserInterfaceWindows.DaggerfallHUD) || !GameManager.Instance.PlayerGPS.CurrentLocation.Loaded || !doomReady)
             {
                 hudSince = -1;
                 return;
@@ -131,6 +133,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             foreach (ulong uid in QuestMachine.Instance.GetAllQuests().Where(u => !before.Contains(u) && u != quest.UID))
                 Log("{0} started quest {1}", name, QuestMachine.Instance.GetQuest(uid).QuestName);
+            // The stage's own message boxes pause Doom while open; a player would read and close them.
+            for (int i = 0; i < 8 && !(DaggerfallUI.UIManager.TopWindow is UserInterfaceWindows.DaggerfallHUD); i++)
+            {
+                Log("{0} closes window {1}", name, DaggerfallUI.UIManager.TopWindow.GetType().Name);
+                DaggerfallUI.UIManager.PopWindow();
+                yield return null;
+            }
 
             if (enter && !quest.QuestTombstoned)
             {

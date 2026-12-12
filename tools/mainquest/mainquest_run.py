@@ -41,6 +41,7 @@ GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
 MODS = GAME.parent / "GameMods"
 DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3"]
 DATA = ("ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_mesh.pk3", "privateershold_doors.pk3")
+TOWN = os.environ.get("MQ_TOWN", "DDT09183")  # the City of Daggerfall's generated town map
 FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
 
 TITLES = {
@@ -142,11 +143,13 @@ def run(name, which, enter, timeout):
     for path in (uz_log, df_log, console, launcher):
         path.unlink(missing_ok=True)
     data = REVIEW / "data"
-    uz = ["-noactivate", "-dfflow", "-config", str(runs / f"{name}.ini"), "-savedir", str(saves), "-dfbridgelog", str(uz_log), "-nosound",
+    # A fresh session on the town map (as quest_parse.py --map): -dfflow on both sides or neither. The Bugged save is
+    # not used: with this build Doom stays frozen on its load (sync never engages), so Doom could not follow a move.
+    uz = ["-noactivate", "-config", str(runs / f"{name}.ini"), "-savedir", str(saves), "-dfbridgelog", str(uz_log), "-nosound",
           "-ddtowncache", str(data / "cache"), "-ddconverter", str(data / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
-          "+logfile", f"log-{name}.txt", "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1",
-          "+vid_lowerinbackground", "0", "-loadgame", "bugged.zds"]
-    df = ["-dfflow", str(GAME / "DAGGER"), "-dfbridgelog", str(df_log), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360",
+          "+logfile", name, "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1",
+          "+vid_lowerinbackground", "0", "+map", TOWN]
+    df = ["-dfsynctest", str(GAME / "DAGGER"), "-dfbridgelog", str(df_log), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360",
           "-dfmainquesttest", which] + (["-dfmainquestenter"] if enter else [])
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
@@ -184,12 +187,22 @@ def report(df_log):
     by_stage = collections.defaultdict(list)
     for l in lines:
         by_stage[l.split(" ", 1)[0]].append(l)
+    # Doom's side of each stage's move: the hold also ends when Doom reports a failure, so look for its arrival.
+    arrived, moving = set(), None
+    for l in read(df_log).splitlines():
+        m = re.search(r"mainquesttest: (\S+) enter ", l)
+        if m:
+            moving = m.group(1)
+        elif moving and "position sync released, Doom arrived" in l:
+            arrived.add(moving)
     done = any(l == "done" for l in lines)
     print(f"Run log: {df_log} ({'finished' if done else 'DID NOT FINISH'})\n")
     print("| Stage | Title | Started | Places | Entered by Doom | Blockers |")
     print("|---|---|---|---|---|---|")
-    total = 0
-    for name in stages():
+    total, blocked = 0, []
+    count = next((int(l.split()[0]) for l in lines if " stage(s), enter " in l), len(stages()))
+    chosen = stages() if count >= len(stages()) else [n for n in stages() if n in by_stage]
+    for name in chosen:
         got = by_stage.get(name, [])
         steps, _ = world_steps(name)
         blockers = [f"script uses '{k}' ({s}: {n})" for k, _, s, n in steps if s == "stuck"]
@@ -210,14 +223,23 @@ def report(df_log):
                 blockers.append(f"{sym} resolves to no site")
             elif kind == "Dungeon" and spawn == "0" and items == "0":
                 blockers.append(f"{sym} ({where}) has no quest markers")
-        if enter and not ("hold released True" in enter and "inside dungeon True" in enter):
+        entered = bool(enter) and "hold released True" in enter and "inside dungeon True" in enter and name in arrived
+        if enter and not entered:
             blockers.append("Doom did not arrive: " + enter.split("enter result: ", 1)[1])
         total += bool(blockers)
+        if blockers:
+            blocked.append(name)
         place_text = "; ".join(re.sub(r"^\S+ place (\S+): (\w+) ([^,]*),.*$", r"\1 \2 \3", p) for p in places) or "-"
-        enter_text = "-" if not enter else ("yes" if "hold released True" in enter and "inside dungeon True" in enter else "NO")
+        enter_text = "-" if not enter else ("yes" if entered else "NO")
         print(f"| {name} | {TITLES.get(name, 'untitled')} | {'yes' if started else 'NO'} | {place_text} | {enter_text} | {'; '.join(blockers) or '-'} |")
-    print(f"\nStages with a blocker: {total} of {len(stages())}")
-    return total
+    print(f"\nStages with a blocker: {total} of {len(chosen)}")
+    known = {l.split()[0] for l in read(HERE / "baseline.txt").splitlines() if l.strip() and not l.startswith("#")}
+    new = [n for n in blocked if n not in known]
+    print("New blockers (not in tools/mainquest/baseline.txt): " + (" ".join(new) if new else "none"))
+    gone = sorted(known & set(chosen) - set(blocked))
+    if gone:
+        print("Baseline stages that no longer block (update baseline.txt): " + " ".join(gone))
+    return len(new) + (0 if done else 1)
 
 
 def newgame():
