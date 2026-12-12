@@ -45,7 +45,6 @@ to `work/refinement/` with a "Sent back" note.
 21b0. `graveyards` 01 (`work/queue/graveyards/01.opus.skip-random-quests.md`), approved by the owner, 2026-12-09, **low priority**: quests that pick a random dungeon skip the 28 graveyards with no entrance.
 21b02. `reflex` 01 (`work/queue/reflex/01.sonnet.remove-reflex-list.md`), approved by the owner, 2026-12-10, **low priority**: remove the reflex list from the New Game summary sheet.
 
-21b. `bugfix` c1 (`work/queue/bugfix/c1.sonnet.look-registry-dangling-pointer.md`), approved by the owner, 2026-12-06, **low priority**: look registry keeps no dangling actor pointer.
 
 
 23. `bugfix` 15 (`work/queue/teleport/15.sonnet.teleport-failed-message.md`), approved by the owner, 2026-12-04, **low priority**: "Teleport failed" bug-report message.
