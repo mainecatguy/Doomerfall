@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- The New Game summary sheet no longer shows Daggerfall's reflex list; plain stone fills the space. ([notes](work/notes/20261212-133336.md))
 - The list behind the look label can no longer point at something that was removed after changing maps, which could have crashed Doom; the list is dropped on every map change. ([notes](work/notes/20261212-134302.md))
 - Test tools: games left running after a test's time limit could not be reproduced and the cause is unknown; `quiet_run.py` now names and ends any of its own programs that survive. ([notes](work/notes/20261212-134848.md))
 - Use works on witches at covens: outdoor people and objects hidden for being far away come back after you walk into the next map area, where they used to stay hidden for good. ([notes](work/notes/20261212-124212-oversightfix.md))

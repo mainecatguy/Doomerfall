@@ -43,13 +43,12 @@ to `work/refinement/` with a "Sent back" note.
 ## Low
 
 21b0. `graveyards` 01 (`work/queue/graveyards/01.opus.skip-random-quests.md`), approved by the owner, 2026-12-09, **low priority**: quests that pick a random dungeon skip the 28 graveyards with no entrance.
-21b02. `reflex` 01 (`work/queue/reflex/01.sonnet.remove-reflex-list.md`), approved by the owner, 2026-12-10, **low priority**: remove the reflex list from the New Game summary sheet.
 
 
 
 23. `bugfix` 15 (`work/queue/teleport/15.sonnet.teleport-failed-message.md`), approved by the owner, 2026-12-04, **low priority**: "Teleport failed" bug-report message.
 24. `magic` 05 (`work/queue/magic/05.opus.soul-trap.md`), approved by the owner, 2026-12-04, **low priority**: Soul Trap gives the killed Doom monster's soul.
-25. `magic` 04 (`work/queue/magic/04.opus.damage-spells-proposal.md`), approved by the owner, 2026-12-04, **lower priority**: proposal for damage spells on Schism spell weapons (proposal only).
+25. `magic` 04 (`work/queue/damagespells/04.opus.damage-spells-proposal.md`), approved by the owner, 2026-12-04, **lower priority**: proposal for damage spells on Schism spell weapons (proposal only).
 25a. `magic` 07 (`work/queue/magic/held/07.sonnet.fractional-magicka-saved.md`), approved by the owner, 2026-12-09, **low priority**: leftover fractional magicka is saved.
 26. `seeds` 02 (`work/queue/seeds/held/02.opus.loot-outside-lootseed.md`), approved by the owner, 2026-12-04, **low priority**: loot rolled outside a LootSeed scope.
 27. `seeds` 04 (`work/queue/seeds/held/04.opus.remaining-random-audit.md`), approved by the owner, 2026-12-04, **low priority**: finish the seed audit.
