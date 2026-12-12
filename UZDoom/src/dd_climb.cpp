@@ -17,6 +17,7 @@
 
 const int32_t *DD_BridgeSheet();
 void DD_BridgeLog(const char *text);
+void DD_LocalEventPost(const FString &name);	// dd_localevents.cpp: delivered in the next game tic, never over the network
 
 namespace
 {
@@ -41,11 +42,9 @@ void DD_ClimbFrame(dfb_session *session)
 		pending = text;
 	}
 	if (pending.IsEmpty() || gamestate != GS_LEVEL || !primaryLevel) return;
-	if (primaryLevel->localEventManager->SendNetworkEvent(pending, 0, 0, 0, false))
-	{
-		DD_BridgeLog(FStringf("climb: sent %s", pending.GetChars()).GetChars());
-		pending = "";
-	}
+	DD_LocalEventPost(pending);
+	DD_BridgeLog(FStringf("climb: sent %s", pending.GetChars()).GetChars());
+	pending = "";
 }
 
 // From DD_BridgeItemNetEvent. True for the climb mod's own events.

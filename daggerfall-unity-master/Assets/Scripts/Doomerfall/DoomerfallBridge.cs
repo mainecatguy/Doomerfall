@@ -268,6 +268,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             gameObject.AddComponent<DoomerfallPiles>().Init(this, sync, locations);
             DoomerfallPilesTest.Attach(this, sync, locations); // test only: -dfpilestest
             DoomerfallGunDropTest.Attach(this, sync); // test only: -dfgundroptest
+            DoomerfallGunFloodTest.Attach(this); // test only: -dfgunflood N
             save.Locations = locations;
             newGame.Locations = locations;
             npcs = gameObject.AddComponent<DoomerfallNpcs>();

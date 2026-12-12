@@ -51,10 +51,10 @@ bool DD_PickupNeedsUse(AActor *special);
 bool DD_PickupVisible(AActor *special);
 bool DD_BridgeMapPixel(int &x, int &y);
 bool DD_BridgeTownCell(uint32_t &cell);
+void DD_LocalEventPost(const FString &name);	// dd_localevents.cpp
 
 namespace
 {
-constexpr int MaxEventsPerFrame = 16; // Keeps a long list from overflowing one tic's network buffer.
 constexpr double UseReach = 96.0;     // Daggerfall's 128-unit treasure reach at the 75% world scale.
 constexpr double MinAim = 0.90;       // About 25 degrees around the crosshair.
 constexpr double FloorDrop = 64.0;    // How far below the eye an item in front of the player still counts.
@@ -91,7 +91,7 @@ struct PendingTake
 };
 constexpr int PendingTics = 5 * TICRATE; // An unanswered request stops blocking presses after this.
 std::deque<PendingTake> pendingTakes;
-std::deque<FString> doomOutgoing; // Answers that must act inside the playsim, sent as network events.
+std::deque<FString> doomOutgoing; // Answers that must act inside the playsim, delivered by dd_localevents.cpp in the next tic.
 uint32_t nextDoomRequest = 1;
 TMap<FName, FTextureID> seenArt; // The sprite each class showed when the player took it.
 // The token a gun dropped from Daggerfall's inventory carries (DoomerfallGuns.zs): its Daggerfall material plus 1.
@@ -1142,16 +1142,11 @@ void DD_ItemsFrame(dfb_session *session, uint32_t context, bool inSpace, int32_t
 		SendRequest(session);
 	}
 	if (gamestate != GS_LEVEL || !primaryLevel) return;
-	for (int i = 0; i < MaxEventsPerFrame && !outgoing.empty(); i++)
-	{
-		if (!primaryLevel->localEventManager->SendNetworkEvent(outgoing.front(), 0, 0, 0, false)) break;
-		outgoing.pop_front();
-	}
-	for (int i = 0; i < MaxEventsPerFrame && !doomOutgoing.empty(); i++)
-	{
-		if (!primaryLevel->localEventManager->SendNetworkEvent(doomOutgoing.front(), 0, 0, 0, false)) break;
-		doomOutgoing.pop_front();
-	}
+	// To the mod's handlers in the next game tic, never over Doom's network stream (dd_localevents.cpp).
+	for (const FString &event : outgoing) DD_LocalEventPost(event);
+	for (const FString &event : doomOutgoing) DD_LocalEventPost(event);
+	outgoing.clear();
+	doomOutgoing.clear();
 	ReportAmmo();
 }
 
