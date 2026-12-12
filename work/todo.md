@@ -25,7 +25,7 @@ to `work/refinement/` with a "Sent back" note.
 - Open owner questions from merged work: Doomguy borrows the Warrior's attributes, biography and broadsword; picking a self spell casts it at once.
 
 ## Ready, highest priority first
-00b5. `oversightfix` 06 (`work/queue/oversightfix/held/06.sonnet.overnight-commits-only-work.md`), approved by the owner, 2026-12-10, **critical priority**: overnight lane saves commit only their work, never logs with machine or license details. Cannot run in a lane: lanes may not change `scripts/overnight/`, so the Manager runs it outside the queue.
+00b5. `oversightfix` 06 (`work/queue/oversightfix/held/06.sonnet.overnight-commits-only-work.md`), approved by the owner, 2026-12-10, **critical priority**: the script part is merged (2026-12-12). Left: rewrite local branch `agent/questrewards-20261204-233432` so it no longer holds commit 13c715ee's build log. The Manager does this; asked the owner for a go-ahead first.
 0b. `magic` 08 (`work/queue/magic/08.opus.touch-spells-centre.md`), approved by the owner, 2026-12-09, **high priority**: touch spells land on the touched monster or at Doom punch reach in front of the player, through one common point.
 0c. `magic` 09 (`work/queue/magic/09.opus.crowd-spells-line-of-sight.md`), approved by the owner, 2026-12-09, **high priority, after `magic` 08**: crowd spells affect the nearest X monsters Doom's splash would reach (sight and distance), so walls block them.
 0d. `testsaves` 01 (`work/queue/testsaves/01.opus.gun-test.md`), approved by the owner, 2026-12-09, **high priority**: generator plus gun test setup, every supported gun in every material with lots of ammo in every ammo material, split as the engine allows.
