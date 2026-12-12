@@ -9,6 +9,8 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- Quest targets stay out of other monsters' fights: neither side can hurt or target the other, and they join no Civil War army. ([notes](work/notes/20261212-101516.md))
+- Removed the unused code for the old random outdoor packs; play is unchanged. ([notes](work/notes/20261212-100715.md))
 - Closed shops and locked houses stay shut, by Daggerfall's hours and lock rules. Lockpicks (the dungeon minigame) and the Open spell are the ways in. ([notes](work/notes/20261212-093945.md))
 - Lane builds no longer open the "Starting IPC server" window on the owner's screen. ([notes](work/notes/20261212-ipc-popup.md))
 - Monster-drop piles and player-dropped piles far from the entrance survive leaving and loading, and all of a dungeon's own treasure piles are listed on arrival. ([notes](work/notes/20261212-084900.md))
