@@ -1019,6 +1019,9 @@ the same gun. Artifacts and arrows stay as they are, and in a game without guns 
   enemy carry no copy.
 - The same goes indoors and in dungeons: of all the packs and waves of one quest enemy, only the first leader whose
   loot you see carries the quest item. The others carry no copy.
+- A quest leader stays out of other monsters' fights. Other monsters cannot hurt it, even with explosions, and it cannot
+  hurt them. Neither turns on the other, and it never joins a side when a dungeon is at war with itself. It still
+  fights you, so a quest kill is always yours.
 - Hurting a quest leader for the first time counts too, for quests that react to it. When a quest takes an enemy away,
   its whole pack leaves.
 - When a quest teleports you, "You are transported." appears once you arrive.

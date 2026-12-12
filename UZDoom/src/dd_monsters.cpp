@@ -150,6 +150,8 @@ bool DD_IsDrlaSpawner(AActor *mo)
 	return mo && (mo->flags3 & MF3_ISMONSTER) && DD_BridgeHasSession() && mo->IsKindOf(hungry);
 }
 
+void DD_MonstersShieldQuestFoe(AActor *mo);
+
 void DD_SpawnerHandoff(AActor *mo)
 {
 	AActor *from = DD_ActingActor;
@@ -172,6 +174,7 @@ void DD_SpawnerHandoff(AActor *mo)
 		mo->ddRecordId = id;
 		mo->SpawnPoint = mo->Pos();	// So the world table can tell it has not moved.
 		DD_DebugPrintf("DDMON spawner %s gave %016" PRIx64 " to %s\n", from->GetClass()->TypeName.GetChars(), id, mo->GetClass()->TypeName.GetChars());
+		DD_MonstersShieldQuestFoe(mo);
 	}
 }
 
@@ -259,8 +262,10 @@ AActor *FindById(FLevelLocals *Level, uint64_t id)
 }
 
 // Card 6: joins a Civil War army (CivilWar.zs). side < 0 is a united dungeon, which is left exactly as it was.
+// A quest foe's leader joins no army: it is shielded from the other monsters instead (DoomerfallQuestShield.zs).
 void RigFaction(AActor *mo, int side, int stance)
 {
+	if (mo && questLeaders.count(mo->ddRecordId)) { DD_MonstersShieldQuestFoe(mo); return; }
 	if (side < 0 || !mo) return;
 	VMFunction *func = nullptr;
 	PClass::FindFunction(&func, "DoomerfallCivilWar", "Rig");
@@ -572,7 +577,9 @@ void WatchLeaders(dfb_session *session, FLevelLocals *Level, uint32_t context, i
 	while (AActor *mo = it.Next())
 	{
 		const uint64_t id = mo->ddRecordId;
-		if (!id || mo->health <= 0 || !questLeaders.count(id) || hurtReported.count(id)) continue;
+		if (!id || mo->health <= 0 || !questLeaders.count(id)) continue;
+		DD_MonstersShieldQuestFoe(mo);	// a leader the world table brought back has lost its shield
+		if (hurtReported.count(id)) continue;
 		auto seen = leaderHealth.emplace(id, max(mo->health, mo->SpawnHealth())).first;
 		if (mo->health >= seen->second) continue;
 		hurtReported.insert(id);
@@ -775,6 +782,7 @@ void SpawnOutdoor(FLevelLocals *Level)
 			const std::vector<Placement> list{ { PlacementOf(id), spot, want.enemyType, want.quest } };
 			std::vector<DDEncMookOut> mooks;
 			int spawned = 0, leaders = 0;
+			if (want.quest) questLeaders.insert(id);	// before spawning, so the leader is shielded as it spawns
 			if (PlaceMooks(Level, list, mooks, nullptr, want.facts, true))
 			{
 				for (const DDEncMookOut &m : mooks)
@@ -785,7 +793,6 @@ void SpawnOutdoor(FLevelLocals *Level)
 				PClassActor *cls = want.quest ? PClass::FindActor("DoomImp") : RosterClass(PlacementOf(id));
 				spawned = leaders = SpawnLeader(Level, cls, id, spot, true, "outdoor, no plan");
 			}
-			if (want.quest) questLeaders.insert(id);
 			const auto &a = want.facts.area;
 			DD_DebugPrintf("DDENC outdoor %s %016" PRIx64 " enemy %d leader spot %.1f,%.1f,%.1f: spawned %d mooks (%d leaders) of %d planned, '%s' region %d area level %d genome %d, %.1f ms\n",
 				want.quest ? "quest ambush" : "encounter", id, want.enemyType, spot.X, spot.Y, spot.Z, spawned, leaders, int(mooks.size()),
@@ -806,6 +813,9 @@ void ApplyRows(FLevelLocals *Level)
 	const bool mapLeaders = leadersPending && incomingFull && facts.have && facts.area.map_id == dungeonMapId;
 	if (mapLeaders) leadersPending = false;
 	const auto t0 = std::chrono::steady_clock::now();
+	// Known before spawning, so a quest leader is shielded as it spawns (RigFaction).
+	for (const Row &r : incoming)
+		if (r.state == DFB_MONSTER_PLACE && (r.id & MemberMask) == 0) questLeaders.insert(r.id);
 	SpawnEncounters(Level, mapLeaders);
 	if (mapLeaders) spawnMs[dungeonMapId] = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
 	DD_LoadingHold("dungeon spawn", false);
@@ -815,7 +825,6 @@ void ApplyRows(FLevelLocals *Level)
 	bool indexed = false;
 	for (const Row &r : incoming)
 	{
-		if (r.state == DFB_MONSTER_PLACE && (r.id & MemberMask) == 0) questLeaders.insert(r.id);
 		if (r.state == DFB_MONSTER_GONE) RemovePack(Level, r.id);
 		if (r.state != DFB_MONSTER_DEAD || reported.count(r.id)) continue;
 		if (!indexed)
@@ -870,6 +879,17 @@ FString PayloadText(const char *text, size_t size)
 }
 
 void DD_MonstersRunClaimsForTest(FLevelLocals *Level) { RunClaims(Level); }	// -ddloottest only (dd_encounter_test.cpp).
+
+// Owner, 2026-12-10: a quest target neither fights the other monsters nor takes their damage (DoomerfallQuestShield.zs).
+// Only for a listed quest leader, so a map without Daggerfall's quest foes never sees the item.
+void DD_MonstersShieldQuestFoe(AActor *mo)
+{
+	if (!mo || mo->health <= 0 || !questLeaders.count(mo->ddRecordId)) return;
+	PClassActor *shield = PClass::FindActor("DoomerfallQuestShield");
+	if (!shield || mo->FindInventory(shield)) return;
+	mo->GiveInventoryType(shield);
+	DD_DebugPrintf("DDMON quest foe %016" PRIx64 " %s shielded from other monsters\n", mo->ddRecordId, mo->GetClass()->TypeName.GetChars());
+}
 
 // Called when a dungeon starts, after the world table has brought back the changed monsters. The map's markers are read
 // on every visit, so the request stays the same; once Daggerfall's facts arrive, every mook that is neither dead nor
@@ -967,6 +987,7 @@ void DD_MonstersTestEncounters(FLevelLocals *Level, const dfb_encounter_area &a,
 	armySpotsValid = false;
 	incoming.clear();
 	if (quest) incoming.push_back({ quest->id, DFB_MONSTER_PLACE, DVector3(quest->x, quest->y, quest->z), quest->enemy_type });
+	if (quest) questLeaders.insert(quest->id);	// as ApplyRows does
 	CollectMarkers(Level);
 	SpawnEncounters(Level, true);
 }
