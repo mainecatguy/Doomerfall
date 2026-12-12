@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x4753ff811d401cdeUL;
+        public const ulong SchemaHash = 0x0628f5ec14d65238UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -143,11 +143,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_DOOR_TEXT = 194;  // DF to UZ; a HUD message about a door (Daggerfall's words); payload: dfb_info_text; DFB_INFO_MORE as on INFO_TEXT
         public const uint DOOR_DUNGEON = 1;
         public const uint DOOR_BUILDING = 2;
-        public const uint PICK_MISS = 0;  // dfb_door.state on DFB_KIND_LOCKPICK
+        public const uint PICK_MISS = 0;  // dfb_door.state on DFB_KIND_LOCKPICK: a pick broke and the attempt ended (the player's last pick)
         public const uint PICK_HIT = 1;
         public const uint PICK_CANCEL = 2;
+        public const uint PICK_BREAK = 3;  // a pick broke and the minigame goes on with the next one; another result follows
         public const uint DOOR_OPEN = 1;  // dfb_door.flags: unlock this door and open it, not as the player's toggle (Castle Daggerfall's foyer doors)
-        public const uint DOOR_PICK = 2;  // start the minigame with chance; picks is the count held
+        public const uint DOOR_PICK = 2;  // start the minigame with chance, targets and retries; picks is the count held
         public const ushort KIND_PLAIN_LOAD = 220;  // DF to UZ; payload: dfb_plain_load
         public const ushort KIND_QUEST_MOVE = 222;  // DF to UZ; a quest moved the player ('teleport pc', 'transfer pc'); Doom goes to that place as a plain load does, and Daggerfall holds its position sync until Doom reports it; payload: dfb_plain_load
         public const ushort KIND_QUEST_MOVE_END = 223;  // UZ to DF; Doom finished following a QUEST_MOVE: it arrived, or it gave up (stuck), and Daggerfall ends its hold at once; payload: dfb_quest_move_end
@@ -991,7 +992,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(16)] public int chance;  // Daggerfall's lockpicking chance, 5 to 95
         [FieldOffset(20)] public int picks;  // Lockpicks the player holds
         [FieldOffset(24)] public uint flags;  // DFB_DOOR_OPEN, _PICK, _ARM, _FACT
-        [FieldOffset(28)] public uint pad;
+        [FieldOffset(28)] public ushort targets;  // on a _PICK answer: the minigame's targets, 1 to 5, from the lock value
+        [FieldOffset(30)] public ushort retries;  // on a _PICK answer: misses allowed per pick before it breaks, 0 to 4, from Lockpicking
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 464)]

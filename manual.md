@@ -892,11 +892,18 @@ A door you have picked open reads **Door**.
 - Press **Use (E)** on a locked door while you carry **lockpicks** (shown in your inventory, 25 gold each at general
   stores and pawn shops on most days, now and then at weapon smiths and armorers, and sometimes in treasure or on
   enemies that carry gold, such as bandits, orcs and undead; every new character starts with a few) to start
-  lockpicking. Press **Fire** when the gold chevron is over the white arc. Your Lockpicking skill and your level make
-  the arc wider and the chevron slower, as Daggerfall's lockpicking chance would.
-- A **hit** opens the door and keeps your pick. A **miss** breaks one pick. Each attempt trains Lockpicking, and you may
-  try again as often as you have picks.
-- Getting hit, walking away or pressing Use again cancels the attempt for free.
+  lockpicking. A ring shows 1 to 5 white marks: the harder the lock, the more marks (your skill does not change how
+  many). Press **Use** or **Fire** when the gold chevron is over a white mark: it turns green. Turn every mark green to
+  open the lock. Your Lockpicking skill and your level make the marks wider and the chevron slower, as Daggerfall's
+  lockpicking chance would.
+- While you pick, you cannot move, look around, shoot or do anything else, and the look label is hidden. Monsters keep
+  coming and can hurt or kill you.
+- A **miss** (pressing when the chevron is not over a white mark) costs a retry, and the ring flashes red. Lockpicking
+  gives you retries before a pick breaks: none below 25, then one more at 25, 50, 75 and 100. With no retries left,
+  the pick **breaks**: you lose it and start over with the next pick, every mark white again and in new places.
+- A lock that opens keeps your pick. Each attempt (an opened lock or a broken pick) trains Lockpicking, and you may try
+  again as often as you have picks.
+- **Escape** stops picking for free. So does being pushed out of reach of the door.
 - Without lockpicks, Use only tells you the door is locked. A **magically held** door cannot be picked.
 - A door you picked open **stays unlocked**: after saving and loading, and after you leave the dungeon and come back.
 - Levers and other switches in a dungeon can still lock, unlock, open and close doors, as in Daggerfall.

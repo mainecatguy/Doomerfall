@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0x4753ff811d401cdeULL
+#define DFB_SCHEMA_HASH 0x0628f5ec14d65238ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -146,6 +146,7 @@ static_assert((DFB_DOOR_BUILDING) == (2u), DFB_STALE);
 static_assert((DFB_PICK_MISS) == (0u), DFB_STALE);
 static_assert((DFB_PICK_HIT) == (1u), DFB_STALE);
 static_assert((DFB_PICK_CANCEL) == (2u), DFB_STALE);
+static_assert((DFB_PICK_BREAK) == (3u), DFB_STALE);
 static_assert((DFB_DOOR_OPEN) == (1u), DFB_STALE);
 static_assert((DFB_DOOR_PICK) == (2u), DFB_STALE);
 static_assert((DFB_KIND_PLAIN_LOAD) == (220), DFB_STALE);
@@ -807,8 +808,10 @@ static_assert(offsetof(dfb_door, picks) == 20, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_door::picks), int32_t>::value, DFB_STALE);
 static_assert(offsetof(dfb_door, flags) == 24, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_door::flags), uint32_t>::value, DFB_STALE);
-static_assert(offsetof(dfb_door, pad) == 28, DFB_STALE);
-static_assert(std::is_same<decltype(dfb_door::pad), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_door, targets) == 28, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_door::targets), uint16_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_door, retries) == 30, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_door::retries), uint16_t>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_item_art) == 464, DFB_STALE);
 static_assert(offsetof(dfb_item_art, request) == 0, DFB_STALE);

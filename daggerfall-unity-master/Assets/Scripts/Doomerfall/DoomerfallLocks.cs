@@ -33,9 +33,27 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 player.Skills.GetLiveSkillValue(DFCareer.Skills.Lockpicking));
         }
 
-        // One finished minigame attempt (a cancel is not an attempt). Daggerfall's bookkeeping, as in
-        // DaggerfallActionDoor.AttemptLockpicking: one Lockpicking tally per attempt. A hit keeps the pick; a miss breaks
-        // one. The owner's rule replaces Daggerfall's "no retry at the same skill level" (FailedSkillLevel), so it is not
+        // The minigame's targets for a lock, 1 to 5 (owner, 2026-12-06): by the lock's difficulty only, linear over the
+        // lock's real range, so skill never changes the count. A dungeon door's pickable locks run 1 to 19 (20 or more is
+        // magically held); a building's lock is its quality / 2 (PlayerActivate.GetBuildingLockValue), 0 to 10.
+        internal static int Targets(int lockValue, bool building)
+        {
+            int low = building ? 0 : 1, high = building ? 10 : 19;
+            int at = Mathf.Clamp(lockValue, low, high) - low;
+            return 1 + Mathf.RoundToInt(4f * at / (high - low));
+        }
+
+        // Misses allowed on one pick before it breaks (owner, 2026-12-06): 0 below Lockpicking 25, then one more at each
+        // of 25, 50, 75 and 100.
+        internal static int Retries()
+        {
+            int skill = GameManager.Instance.PlayerEntity.Skills.GetLiveSkillValue(DFCareer.Skills.Lockpicking);
+            return Mathf.Clamp(skill / 25, 0, 4);
+        }
+
+        // One attempt in the minigame: the lock opened, or a pick broke after its retries (a cancel is not an attempt).
+        // Daggerfall's bookkeeping, as in DaggerfallActionDoor.AttemptLockpicking: one Lockpicking tally per attempt. A hit
+        // keeps the pick; a miss breaks one. The owner's rule replaces Daggerfall's "no retry at the same skill level" (FailedSkillLevel), so it is not
         // kept. Doom unlocks and opens the door itself on a hit.
         internal static void ApplyAttempt(bool hit)
         {

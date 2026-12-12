@@ -37,7 +37,7 @@ def main():
         if re.search(r"LPTEST|DFLOCKPICK|Script error|ZScript|error", line):
             print(line)
     m = re.search(r"LPTEST done (\d+)/(\d+)", text)
-    ok = bool(m) and m.group(1) == m.group(2) == "6"
+    ok = bool(m) and m.group(1) == m.group(2) == "10"  # nine cases and the menu check
     if not ok:
         print(chr(10).join(text.splitlines()[-15:]))
     print("RESULT", name, "PASS" if ok else "FAIL")

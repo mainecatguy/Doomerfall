@@ -166,7 +166,7 @@ class DGTest : EventHandler
 			break;
 		case 4: // a miss
 			Back(p);
-			if (g && g.Off(g.pointer) >= 120) presser.press = BT_ATTACK;
+			if (g && g.Off(g.pointer, 0) >= 120) EventHandler.SendNetworkEvent("dflp_place"); // the minigame menu's Use or Fire
 			if (timer < 35 * 4) break;
 			Check(started && !g && door.IsShut() && door.lockValue == door.startingLock, "a miss leaves it locked and shut");
 			EventHandler.SendNetworkEvent(String.Format("dflp_start:50:%d", id));
@@ -183,7 +183,7 @@ class DGTest : EventHandler
 			break;
 		case 6: // a hit
 			Back(p);
-			if (g && g.Off(g.pointer) <= g.arc / 2 - 0.01) presser.press = BT_ATTACK;
+			if (g && g.Off(g.pointer, 0) <= g.arc / 2 - 0.01) EventHandler.SendNetworkEvent("dflp_place");
 			if (timer < 35 * 4) break;
 			Check(started && !g && door.lockValue == 0 && door.swung > 0 && rec.calls == "D", String.Format("a hit unlocks it and toggles it as the player: door trigger once, no direct trigger (%s)", rec.calls));
 			Next();

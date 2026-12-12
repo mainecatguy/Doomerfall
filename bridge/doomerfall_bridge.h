@@ -234,11 +234,12 @@ extern "C" {
    enters (id: map id << 32 | building key, state 0); the answer is DOOR_STATE with _OPEN (enter), _PICK (the minigame;
    its LOCKPICK result gets another answer) or no flag (stay out; Daggerfall said why). */
 #define DFB_DOOR_BUILDING  2u
-#define DFB_PICK_MISS      0u  /* dfb_door.state on DFB_KIND_LOCKPICK */
+#define DFB_PICK_MISS      0u  /* dfb_door.state on DFB_KIND_LOCKPICK: a pick broke and the attempt ended (the player's last pick) */
 #define DFB_PICK_HIT       1u
 #define DFB_PICK_CANCEL    2u
+#define DFB_PICK_BREAK     3u  /* a pick broke and the minigame goes on with the next one; another result follows */
 #define DFB_DOOR_OPEN      1u  /* dfb_door.flags: unlock this door and open it, not as the player's toggle (Castle Daggerfall's foyer doors) */
-#define DFB_DOOR_PICK      2u  /* start the minigame with chance; picks is the count held */
+#define DFB_DOOR_PICK      2u  /* start the minigame with chance, targets and retries; picks is the count held */
 
 /* A plain Daggerfall save (no Doom half) loaded from DFB_UI_LOAD_GAME. Daggerfall holds the game; Doom starts a game of
    its default class through the New Game chain, goes to the saved place, sends STARTER, then DFB_KIND_NEWGAME_ARRIVED.
@@ -912,7 +913,8 @@ typedef struct dfb_door
 	int32_t chance;       /* Daggerfall's lockpicking chance, 5 to 95 */
 	int32_t picks;        /* Lockpicks the player holds */
 	uint32_t flags;       /* DFB_DOOR_OPEN, _PICK, _ARM, _FACT */
-	uint32_t pad;
+	uint16_t targets;     /* on a _PICK answer: the minigame's targets, 1 to 5, from the lock value */
+	uint16_t retries;     /* on a _PICK answer: misses allowed per pick before it breaks, 0 to 4, from Lockpicking */
 } dfb_door;
 
 /* Header of DFB_ITEM_ART_SLOT. tag is the item's display name, UTF-8, terminated. For a weapon, types names the weapon

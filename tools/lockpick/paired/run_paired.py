@@ -107,7 +107,7 @@ def run(name):
         df.append("-dfheldopenstest")
     if "--skilllog" in sys.argv:  # tools/skillbasics: Daggerfall logs each Lockpicking tally to <runs>/<tag>-skills.log
         df += ["-dfskillbasicstest", str(runs / f"{tag}-skills.log")]
-    timeout = 130 if name == "take" else 60 if name == "entry" else 150
+    timeout = 150 if name == "take" else 60 if name == "entry" else 150
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--", str(ROOT / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                "--uzdoom", str(ROOT / "uzdoom" / "uzdoom.exe"), "--dfu", str(ROOT / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
                "--uzdoom-cwd", str(runs), "--log", str(launcher)]
