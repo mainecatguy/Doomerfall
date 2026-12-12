@@ -11,6 +11,7 @@
 // it left (OnPlace), so it comes back there. Copies Daggerfall destroys (the location unloads) are forgotten.
 
 using DaggerfallWorkshop.Game.Entity;
+using DaggerfallWorkshop.Game.Items;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -42,9 +43,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         const float ScanSeconds = 0.5f;
         float nextScan;
         bool resend;
-        // Guard ids end up in saves (a kept corpse is keyed by its guard's id), so the serial starts from the clock: a new
-        // session never reuses an id an earlier session saved.
-        ulong serial = (ulong)System.DateTime.UtcNow.Ticks;
+        // Guard ids end up in saves (a kept corpse is keyed by its guard's id). An id comes from fixed inputs, never the
+        // clock: the place, the game minute, and how many guards were called there that minute (LootSeed.IdForHere).
+        // Doom's weapon roll for the guard follows from it, so the same guard at the same place and time is armed the same.
+        static ulong NewGuardId()
+        {
+            return ((ulong)Dfb.GUARD_TAG << 61) | LootSeed.IdForHere(LootSeed.GuardId, 0);
+        }
         // How many guards each building has called in this game. Doom seeds a guard's Luck drop roll from its building
         // and this running number, so a second call in the same building rolls new guards instead of repeating the first.
         // It is part of the game: saved in the bundle (WriteLedger), restored on load (ReadLedger), and emptied for a
@@ -236,7 +241,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 GameObject guard = pending[i];
                 if (!guard)
                     continue;
-                ulong id = ((ulong)Dfb.GUARD_TAG << 61) | (++serial & ((1UL << 61) - 1));
+                ulong id = NewGuardId();
                 copies[id] = guard;
                 corpses[id] = CorpseTexture(guard);
                 Vector3 local = space.InverseTransformPoint(guard.transform.position);
@@ -275,7 +280,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 if (!guard)
                     continue;
-                ulong id = ((ulong)Dfb.GUARD_TAG << 61) | (++serial & ((1UL << 61) - 1));
+                ulong id = NewGuardId();
                 copies[id] = guard;
                 corpses[id] = CorpseTexture(guard);
                 outdoorWorld[id] = WorldOf(guard);

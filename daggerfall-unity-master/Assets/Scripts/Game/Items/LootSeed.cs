@@ -29,6 +29,8 @@ namespace DaggerfallWorkshop.Game.Items
         // coven's daedra of the day, and a knightly order's armor and house gifts.
         public const long DungeonEnemyPick = 16, PileIcon = 17, Bookshelf = 18, HousesForSale = 19, DiscoverLocation = 20,
             RegionUpdate = 21, CovenDaedra = 22, KnightArmor = 23, KnightHouse = 24, RegionPrices = 25;
+        // A city guard's id (DoomerfallGuards): place, game minute, call order.
+        public const long GuardId = 26;
 
         /// <summary>How many loot table rolls reached that fallback this session (diagnostics).</summary>
         public static int UnscopedRolls;
@@ -168,17 +170,34 @@ namespace DaggerfallWorkshop.Game.Items
         /// <summary>Seed from the place, the game minute, an id, and how many such seeds were taken here this minute.</summary>
         public static int ForHere(long kind, long id)
         {
+            int ordinal;
+            return ForHere(kind, id, out ordinal);
+        }
+
+        /// <summary>
+        /// A 61-bit id from the same fixed inputs as ForHere (place, game minute, how many such ids were taken here this
+        /// minute). Two ids at one place and minute differ; the same place and time gives the same id.
+        /// </summary>
+        public static ulong IdForHere(long kind, long id)
+        {
+            int ordinal;
+            int here = ForHere(kind, id, out ordinal);
+            ulong high = (uint)Of(kind, null, here, 1), low = (uint)here;
+            return ((high << 32) | low) & ((1UL << 61) - 1);
+        }
+
+        static int ForHere(long kind, long id, out int ordinal)
+        {
             long minute = GameMinute();
             if (minute != spawnedMinute)
             {
                 spawnedThisMinute.Clear();
                 spawnedMinute = minute;
             }
-            int here = Of(kind, null, PlaceKey(), minute, id);
-            int ordinal;
-            spawnedThisMinute.TryGetValue(here, out ordinal);
-            spawnedThisMinute[here] = ordinal + 1;
-            return Of(kind, null, here, ordinal);
+            int at = Of(kind, null, PlaceKey(), minute, id);
+            spawnedThisMinute.TryGetValue(at, out ordinal);
+            spawnedThisMinute[at] = ordinal + 1;
+            return Of(kind, null, at, ordinal);
         }
 
         /// <summary>Seed for a house container or a plain shop shelf: the place, its LoadID, and the game day.</summary>
