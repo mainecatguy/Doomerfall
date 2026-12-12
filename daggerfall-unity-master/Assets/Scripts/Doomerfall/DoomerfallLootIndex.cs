@@ -11,9 +11,7 @@
 // pile's old parent in the same call, so a search never sees a pile that is in neither place. A pile found once stays
 // in the list whatever its parent, so culling after the search cannot lose it.
 
-using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using UnityEngine;
 
 namespace DaggerfallWorkshop.Game.Doomerfall
@@ -22,11 +20,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     {
         const float ReportSeconds = 10f;
 
-        // Test only: search on every poll, as the code did before this index, to measure the difference.
-        static readonly bool searchEveryPoll = Array.IndexOf(Environment.GetCommandLineArgs(), "-dflootindexoff") >= 0;
-
         static readonly List<DaggerfallLoot> cache = new List<DaggerfallLoot>();
-        static readonly Stopwatch searchTime = new Stopwatch();
         static int cachedSpace, cachedChildren;
         static int cachedRegistrations = -1;
         static int polls, searches, visited;
@@ -37,30 +31,29 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             polls++;
             // The space's own child count catches a pile moved directly under it without a new registration.
-            if (searchEveryPoll || space.GetInstanceID() != cachedSpace || ActiveGameObjectDatabase.LootRegistrations != cachedRegistrations || space.childCount != cachedChildren)
+            if (DoomerfallLootIndexTest.Force || space.GetInstanceID() != cachedSpace || ActiveGameObjectDatabase.LootRegistrations != cachedRegistrations || space.childCount != cachedChildren)
             {
-                searchTime.Start();
+                DoomerfallLootIndexTest.Begin();   // test only (-dflootindextime)
                 cachedSpace = space.GetInstanceID();
                 cachedChildren = space.childCount;
                 cachedRegistrations = ActiveGameObjectDatabase.LootRegistrations;
                 space.GetComponentsInChildren(true, cache);
                 DoomerfallCulledLoot.AddCulled(space, cache);   // far piles Daggerfall's culling moved out of the space
-                searchTime.Stop();
+                DoomerfallLootIndexTest.End();
                 searches++;
                 visited += cache.Count;
             }
             return cache;
         }
 
-        /// <summary>Every ten seconds, a line for the bridge log: how often the polls asked, how often the hierarchy was really searched and how long the searches took. Otherwise null.</summary>
+        /// <summary>Every ten seconds, a line for the bridge log: how often the polls asked and how often the hierarchy was really searched. Otherwise null.</summary>
         internal static string TakeReport()
         {
             if (Time.unscaledTime < reportAt)
                 return null;
-            string line = reportAt > 0f ? string.Format("lootindex: last {0:0}s: {1} polls, {2} hierarchy searches, {3} loot containers found by them, {4} listed now, {5:0.000} ms searching{6}",
-                ReportSeconds, polls, searches, visited, cache.Count, searchTime.Elapsed.TotalMilliseconds, searchEveryPoll ? " (-dflootindexoff)" : "") : null;
+            string line = reportAt > 0f ? string.Format("lootindex: last {0:0}s: {1} polls, {2} hierarchy searches, {3} loot containers found by them, {4} listed now",
+                ReportSeconds, polls, searches, visited, cache.Count) + DoomerfallLootIndexTest.TakeReport() : null;
             polls = searches = visited = 0;
-            searchTime.Reset();
             reportAt = Time.unscaledTime + ReportSeconds;
             return line;
         }
