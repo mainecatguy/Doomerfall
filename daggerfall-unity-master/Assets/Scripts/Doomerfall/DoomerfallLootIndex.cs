@@ -17,7 +17,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         const float ReportSeconds = 10f;
 
         static readonly List<DaggerfallLoot> cache = new List<DaggerfallLoot>();
-        static int cachedSpace;
+        static int cachedSpace, cachedChildren;
         static int cachedRegistrations = -1;
         static int polls, searches, visited;
         static float reportAt;
@@ -26,9 +26,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal static List<DaggerfallLoot> Get(Transform space)
         {
             polls++;
-            if (space.GetInstanceID() != cachedSpace || ActiveGameObjectDatabase.LootRegistrations != cachedRegistrations)
+            // The space's own child count catches a pile moved directly under it without a new registration.
+            if (space.GetInstanceID() != cachedSpace || ActiveGameObjectDatabase.LootRegistrations != cachedRegistrations || space.childCount != cachedChildren)
             {
                 cachedSpace = space.GetInstanceID();
+                cachedChildren = space.childCount;
                 cachedRegistrations = ActiveGameObjectDatabase.LootRegistrations;
                 space.GetComponentsInChildren(true, cache);
                 DoomerfallCulledLoot.AddCulled(space, cache);   // far piles Daggerfall's culling moved out of the space
