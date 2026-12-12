@@ -1066,8 +1066,8 @@ quest weapons stay Daggerfall weapons.
 - When a quest teleports you (for example, into a dungeon), the game loads that place and puts you where the quest
   sent you. Saving waits until you have arrived ("Cannot save during a teleport."). If the place cannot be reached,
   you can play and save again within a few seconds, and a message says where you are: "The teleport falls short. You
-  are outside your destination." when you got to the place's location but not inside it, or "The teleport fails. You
-  remain where you were." when you never left. The autosave for the teleport is made once it ends either way.
+  are outside your destination." when you got to the place's location but not inside it, or "Teleport failed. This
+  shouldn't happen, please report a bug." (followed by where to find the log file to upload) when you never left. The autosave for the teleport is made once it ends either way.
   If the quest needs a place you cannot travel to (Mantellan Crux), the teleport is tried again about 20 seconds later,
   until it works, so the quest can still be finished. A save made in between keeps that retry.
 - An autosave that cannot be made says "Autosave skipped: the game was not ready to save."
