@@ -31,7 +31,6 @@ to `work/refinement/` with a "Sent back" note.
 0f. `heat` 02 (`work/queue/heat/02.opus.per-gun-heat-test-batch.md`, **high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`.
 0h. `storeammo` 02 (`work/queue/storeammo/02.opus.shop-ammo-lots.md`), approved by the owner, 2026-12-10, **high priority**: much more shop ammo through shop lots; specialty stocks, general stores about 200 of basic types, quality shapes amount and rarity.
 0i. `ammoprices` 02 (`work/queue/ammoprices/02.sonnet.triple-ammo-prices.md`), approved by the owner, 2026-12-10, **high priority**: triple every ammo price from where it is now, all tiers; reprice on load.
-0j. `townspeople` 04 (`work/queue/townspeople/04.opus.hangouts-by-size.md`), approved by the owner, 2026-12-10, **high priority**: haunts include houses weighted by size; natural standing groups; agent has creative liberty and reports back.
 0k. `civilwar` 01 (`work/queue/civilwar/01.opus.normal-enemies.md`), approved by the owner, 2026-12-10, **high priority**: Civil War armies are normal enemies that also fight each other; stances removed.
 
 ##Medium 
