@@ -1377,6 +1377,7 @@ void G_Ticker ()
 			Printf("%s is turbo!\n", players[client].userinfo.GetName());
 		}
 	}
+	{ void DD_LocalEventsRun(); DD_LocalEventsRun(); } // [Doomerfall] the bridge session's events, in place of network events (dd_localevents.cpp)
 
 	C_RunDelayedCommands();
 

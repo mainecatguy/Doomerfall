@@ -19,6 +19,7 @@
 #include "printf.h"
 
 void DD_BridgeLog(const char *text);
+void DD_LocalEventPost(const FString &name);	// dd_localevents.cpp: delivered in the next game tic, never over the network
 void DD_ArrivalTestSetupStarted();
 
 namespace
@@ -40,7 +41,7 @@ void DD_SetupLevelLoaded(bool fromSave)
 	readyNs = 0;
 	active = !fromSave && primaryLevel && primaryLevel->localEventManager;
 	settled = !active; // A restored map was saved after its setup, or the save was taken without it.
-	if (active) primaryLevel->localEventManager->SendNetworkEvent(SettledEvent, 0, 0, 0, false);
+	if (active) DD_LocalEventPost(SettledEvent);	// a round trip through the next game tic (dd_localevents.cpp)
 	if (active) DD_ArrivalTestSetupStarted(); // Test only, nothing without -dfsetuptest (dd_arrival_test.cpp).
 }
 

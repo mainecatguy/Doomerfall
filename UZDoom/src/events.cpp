@@ -381,6 +381,8 @@ bool EventManager::SendNetworkEvent(FString name, int arg1, int arg2, int arg3, 
 {
 	if (gamestate != GS_LEVEL && gamestate != GS_TITLELEVEL)
 		return false;
+	bool DD_LocalEventCapture(const FString &, int, int, int, bool); // [Doomerfall] a bridge session keeps events off the network (dd_localevents.cpp)
+	if (DD_LocalEventCapture(name, arg1, arg2, arg3, manual)) return true;
 
 	Net_WriteInt8(DEM_NETEVENT);
 	Net_WriteString(name.GetChars());
