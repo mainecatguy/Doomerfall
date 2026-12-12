@@ -25,12 +25,9 @@ to `work/refinement/` with a "Sent back" note.
 - Open owner questions from merged work: Doomguy borrows the Warrior's attributes, biography and broadsword; picking a self spell casts it at once.
 
 ## Ready, highest priority first
-00. `levelup` 02 (`work/queue/levelup/02.opus.clean-loads.md`), approved by the owner, 2026-12-10, **critical priority**: loads must not carry past game state (known: unspent level-up via the close key, windows left open by Doom's load).
 00b. `levelup` 03 (`work/queue/levelup/03.opus.load-and-death-audit.md`), approved by the owner, 2026-12-10, **critical priority**, after levelup 02: audit clean loads and death sync, fix what it finds, report what it passes on.
-00b2. `droppiles` 01 (`work/queue/droppiles/01.opus.drop-piles-persist.md`), approved by the owner, 2026-12-10, **critical priority**: monster-drop piles vanish across visits and loads.
-00b3. `oversightfix` 01 (`work/queue/oversightfix/01.opus.shop-guns-after-load.md`), approved by the owner, 2026-12-10, **critical priority**: shops sell no guns after a fresh-session load.
 00b4. `oversightfix` 02 (`work/queue/oversightfix/02.opus.building-doors-lock.md`), approved by the owner, 2026-12-10, **critical priority**: Doom doesn't lock building doors (owner confirmed).
-00b5. `oversightfix` 06 (`work/queue/oversightfix/06.sonnet.overnight-commits-only-work.md`), approved by the owner, 2026-12-10, **critical priority**: overnight lane saves commit only their work, never logs with machine or license details.
+00b5. `oversightfix` 06 (`work/queue/oversightfix/held/06.sonnet.overnight-commits-only-work.md`), approved by the owner, 2026-12-10, **critical priority**: overnight lane saves commit only their work, never logs with machine or license details. Cannot run in a lane: lanes may not change `scripts/overnight/`, so the Manager runs it outside the queue.
 00c. `cleanup` 01 (`work/queue/cleanup/01.sonnet.remove-old-random-pack-code.md`), approved by the owner, 2026-12-10, **high priority**: delete the old random outdoor pack code the redo left behind.
 00d. `oversightfix` 03 (`work/queue/oversightfix/03.opus.quest-targets-ignore-monsters.md`), approved by the owner, 2026-12-10, **high priority**: quest targets don't fight or take damage from other monsters.
 0b. `magic` 08 (`work/queue/magic/08.opus.touch-spells-centre.md`), approved by the owner, 2026-12-09, **high priority**: touch spells land on the touched monster or at Doom punch reach in front of the player, through one common point.
@@ -58,9 +55,9 @@ to `work/refinement/` with a "Sent back" note.
 
 15k. `supplycrates` 01 (`work/queue/supplycrates/01.opus.remove-supply-crate-piles.md`), approved by the owner, 2026-12-09, **medium priority**: remove supply crate piles (1 to 3 items stacked on one spot) from dungeons.
 15l. `launcher` 01 (`work/queue/launcher/01.sonnet.fullscreen-as-uzdoom.md`), approved by the owner, 2026-12-10, **medium priority**: player install starts fullscreen or windowed as UZDoom saved it.
-15m. `oversightfix` 04 (`work/queue/oversightfix/04.opus.outdoor-npc-use.md`), approved by the owner, 2026-12-10, **medium priority**: Use works on outdoor faction NPCs (covens).
+15m. `oversightfix` 04 (`work/queue/oversightfix/held/04.opus.outdoor-npc-use.md`), approved by the owner, 2026-12-10, **medium priority**: Use works on outdoor faction NPCs (covens).
 15n. `netevents` 01 (`work/queue/netevents/01.opus.no-bridge-data-through-netcode.md`), approved by the owner, 2026-12-10, **medium priority**: find why bridge data goes through Doom's netcode; move it to the bridge and forbid it unless there's a real reason.
-15o. `oversightfix` 05 (`work/queue/oversightfix/05.opus.fast-travel-position-handshake.md`), approved by the owner, 2026-12-10, **medium priority**: fast travel can't pull the player back.
+15o. `oversightfix` 05 (`work/queue/oversightfix/held/05.opus.fast-travel-position-handshake.md`), approved by the owner, 2026-12-10, **medium priority**: fast travel can't pull the player back.
 
 ## Medium-low
 

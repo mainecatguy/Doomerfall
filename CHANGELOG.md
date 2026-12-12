@@ -7,6 +7,12 @@ What is done on the project, newest first. Agents do not need to read this unles
 - **Current game:** run `D:\dev\DoomDaggerfall-loop\play\play.bat`, then choose New Game. It is built from `integration` at `8bcf5355` (batch 24). Rebuild it with `python scripts/play/install.py` (copying a newer build there needs the owner's OK).
 - **Integration:** `f4027660` (batch 34, 2026-12-04). Each batch below says what it added.
 
+## 2026-12-12
+
+- Monster-drop piles and player-dropped piles far from the entrance survive leaving and loading, and all of a dungeon's own treasure piles are listed on arrival. ([notes](work/notes/20261212-084900.md))
+- Shops stock Doom guns after loading a save in a fresh session. ([notes](work/notes/20261212-084905.md))
+- Loading closes any open Daggerfall window and drops a pending level-up from the game being left. Doom's close key keeps the level-up sheet open until its points are spent. ([notes](work/notes/20261212-084855.md))
+
 ## 2026-12-04
 
 Batch 35 (verify/batch35).
