@@ -221,8 +221,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // The message Daggerfall shows on walking in (PlayerActivate.PresentBuildingGreeting): an open home's greeting or a
         // shop's quality, as a message box that Doom shows (DoomerfallUi asks for it) or as HUD text, per Daggerfall's
         // ShopQualityPresentation setting. Daggerfall shows it before the player steps in; here the player is already in.
-        // Doom does not lock building doors yet, so entering one Daggerfall holds locked counts as breaking in, the only
-        // way in Daggerfall to be inside it: a shop still shows its quality, a home gives no greeting.
+        // Doom enters a building only when Daggerfall lets it (DoomerfallDoors.OnBuilding), so entering one Daggerfall holds
+        // locked means it was picked or opened by magic, which is breaking in: a shop still shows its quality, a home gives no greeting.
         void Greet(GameManager game, int buildingKey, DFLocation.BuildingTypes type, bool unlocked)
         {
             DaggerfallWorkshop.Game.UserInterfaceWindows.DaggerfallMessageBox box = game.PlayerActivate.PresentBuildingGreeting(buildingKey, type, true, !unlocked);

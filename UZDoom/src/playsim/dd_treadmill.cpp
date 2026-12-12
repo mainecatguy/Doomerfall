@@ -93,6 +93,8 @@ void DD_ItemsTick(FLevelLocals *Level);	// dd_items.cpp: Daggerfall's piles and 
 void DD_DoorsTick(FLevelLocals *Level);	// dd_doors.cpp: Daggerfall's door and riddle answers, applied in the playsim
 void DD_TownsfolkTick(FLevelLocals *Level);
 bool DD_BridgeHasSession();
+int DD_DoorsBuildingLet(uint64_t id);	// dd_doors.cpp
+void DD_DoorsBuildingForget();
 uint32_t DD_CorpseClock();	// dd_corpsedecay.cpp: Daggerfall's game minutes, 0 without a session
 bool DD_CorpseDecayed(FName cls, uint32_t died, uint32_t now);
 bool DD_BridgeArrivalFrozen();	// dd_bridge.cpp: a map change waits for its setup; Use and townspeople are held
@@ -2219,6 +2221,26 @@ namespace
 		return true;
 	}
 
+	// [Doomerfall] Daggerfall's lock on a building's street door (dd_doors.cpp DD_DoorsBuildingLet), asked once its
+	// interior is converted (its place key names the building). 1 entered, 0 not yet, -1 Daggerfall keeps it shut.
+	int TryTownDoor(FLevelLocals *Level, AActor *pmo, const DoorSpot &d)
+	{
+		if (d.kind == 0 && DD_BridgeHasSession())
+		{
+			if (DDTownCache::Status(d.target) != DDTownCache::State::Ready) return 0;
+			const int index = TownForSpace(d.target, DDTownCache::Get(d.target));
+			if (index >= 0 && towns[index].buildingKey >= 0)
+			{
+				const int let = DD_DoorsBuildingLet((uint64_t(uint32_t(towns[index].buildingMapId)) << 32) | uint32_t(towns[index].buildingKey));
+				if (let < 0) return 0;
+				if (let == 0) { DD_DoorsBuildingForget(); return -1; }
+			}
+		}
+		if (!EnterDoor(Level, pmo, d)) return 0;
+		DD_DoorsBuildingForget();
+		return 1;
+	}
+
 	void TickTownDoors(FLevelLocals *Level, AActor *pmo)
 	{
 		const bool down = (pmo->player->cmd.buttons & BT_USE) != 0, fresh = down && !useHeld;
@@ -2274,9 +2296,9 @@ namespace
 		if (pendingDoor >= 0)
 		{
 			const DoorSpot d = townDoors[pendingDoor];
-			if ((DVector2(d.x, d.y) - pmo->Pos().XY()).Length() > DOOR_CANCEL) { Printf(PRINT_HIGH, "You left the door.\n"); pendingDoor = -1; }
+			if ((DVector2(d.x, d.y) - pmo->Pos().XY()).Length() > DOOR_CANCEL) { Printf(PRINT_HIGH, "You left the door.\n"); pendingDoor = -1; DD_DoorsBuildingForget(); }
 			else if (DDTownCache::Status(DoorGroup(d)) == DDTownCache::State::Failed) { Printf(PRINT_HIGH, "This door will not open.\n"); pendingDoor = -1; }
-			else if (EnterDoor(Level, pmo, d)) pendingDoor = -1;
+			else if (TryTownDoor(Level, pmo, d) != 0) pendingDoor = -1;
 			return;
 		}
 		if (!pressed) return;
@@ -2290,7 +2312,7 @@ namespace
 		if (best < 0) { if (fresh) DD_UseWall(pmo->player); return; }	// Use on a building's wall names it, as Daggerfall's Info does.
 		const DoorSpot d = townDoors[best];
 		if (d.kind == 1 && DungeonTown(d.target) < 0 && !runtimeTowns) { Printf(PRINT_HIGH, "This dungeon is not available yet.\n"); return; }
-		if (EnterDoor(Level, pmo, d)) return;
+		if (TryTownDoor(Level, pmo, d) != 0) return;
 		pendingDoor = best;
 		DDTownCache::Request(DoorGroup(d), 0);
 		DD_DebugPrintf("DDTM door: opening, waiting for the area to be converted\n");

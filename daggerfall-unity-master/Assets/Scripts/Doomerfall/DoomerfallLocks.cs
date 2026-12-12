@@ -3,8 +3,8 @@
 // 20 or more magically held). These answer from that value and the player: the label, the lockpicking chance, and the
 // bookkeeping of one attempt.
 //
-// DoomerfallDoors connects it to the bridge. Exterior building doors use PlayerActivate's building lock and are not
-// handled here yet.
+// DoomerfallDoors connects it to the bridge. Exterior building doors use PlayerActivate's building lock
+// (DoomerfallBuildingLocks); a pick of one still uses ApplyAttempt.
 
 using DaggerfallConnect;
 using DaggerfallWorkshop.Game.Entity;

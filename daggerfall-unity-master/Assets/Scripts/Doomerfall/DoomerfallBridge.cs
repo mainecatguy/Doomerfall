@@ -642,10 +642,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         ammo.OnAreaLevelRequest(ev.doomItem.request);
                         break;
                     case Dfb.KIND_DOOR_USE:
-                        doors.OnUse(ev.door.id, ev.door.state);
+                        doors.OnUse(ev.door.id, ev.door.state, ev.door.kind);
                         break;
                     case Dfb.KIND_LOCKPICK:
-                        doors.OnLockpick(ev.door.id, ev.door.state);
+                        doors.OnLockpick(ev.door.id, ev.door.state, ev.door.kind);
                         break;
                     case Dfb.KIND_CLIMB_USES:
                         DoomerfallClimb.OnUses(this, ev.climbUses.uses);
