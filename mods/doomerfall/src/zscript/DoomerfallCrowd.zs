@@ -2,7 +2,8 @@
 // owns the spell: its spellmaker numbers, the magicka and the school skills (DoomerfallMagic.cs, DoomerfallCrowdSpells.cs).
 // Each cast lands on the character sheet (DFB_SHEET_CROWD_*): for Paralyze, Ranged Attack Suppression (Silence), Pacify
 // and Charm (Turncoat), the X nearest monsters within Z metres are affected for Y seconds. No Chance roll and no saving
-// throw. A range spell flies from the player and centers where it hits; a caster or touch spell centers on the player.
+// throw. A range spell flies from the player and centers where it hits; a caster spell centers on the player; a touch
+// spell centers on the monster touched, or at touch reach in front of the player (DoomerfallTouch.zs).
 // - Big monsters (a pack's leader, and Doom's bosses) get half the seconds; titans and quests' foes are immune
 //   (Actor.DD_SpellRank, UZDoom/src/dd_spellrank.cpp). Immune monsters do not use up one of the X.
 // - Paralyze: holds still on its current frame, cannot attack; it takes damage, and damage does not end it.
@@ -20,6 +21,7 @@ class DoomerfallCrowdHold : Inventory
 	const Silence = 1;
 	const Pacify = 2;
 	const Charm = 3;
+	const FullSplash = 1 << 20;	// SplashDistance's damage: fine enough steps of distance
 
 	int left[4];		// tics left on each effect, 0 for off
 	int begun[4];		// level.maptime it started
@@ -59,20 +61,29 @@ class DoomerfallCrowdHold : Inventory
 		return a && a.bIsMonster && a.health > 0 && !a.player && a != caster && !a.bFriendly && !a.FindInventory("DoomerfallCalm");
 	}
 
-	// One effect of a cast: the X nearest monsters within the radius of the center.
+	// One effect of a cast: the X nearest monsters that Doom's splash damage from the center with the spell's radius
+	// would reach (owner, 2026-12-09): P_RadiusAttack's distance (GetRadiusDamage: square, to the monster's edge) and
+	// its sight check, so walls and closed doors stop it.
 	static int Cast(Actor caster, Vector3 center, int effect, int enemies, int seconds, int radius)
 	{
 		double r = radius * DoomerfallRules.UnitsPerMetre;
+		let spot = Actor.Spawn("DoomerfallCrowdSpot", center);
+		if (!spot) return 0;
 		Array<Actor> found;
 		Array<double> dist;
 		int immune = 0;
-		let it = ThinkerIterator.Create("Actor", Thinker.STAT_DEFAULT);
-		Actor a;
-		while (a = Actor(it.Next()))
+		let it = BlockThingsIterator.CreateFromPos(center.x, center.y, center.z - r, 2 * r, r, false);
+		while (it.Next())
 		{
-			if (!Eligible(a, caster)) continue;
-			double d = level.Vec3Diff(center, a.pos + (0, 0, a.height / 2)).Length();
-			if (d > r) continue;
+			let a = it.thing;
+			if (!Eligible(a, caster) || !(a.bShootable || a.bVulnerable) || found.Find(a) < found.Size()) continue;
+			double d = SplashDistance(spot, a, r);
+			if (d < 0) continue;
+			if (!a.CheckSight(spot, SF_IGNOREVISIBILITY | SF_IGNOREWATERBOUNDARY))
+			{
+				DDLog.Debug(String.Format("DFCC unseen %s %s tid %d dist %.0f", EffectName(effect), a.GetClassName(), a.tid, d));
+				continue;
+			}
 			if (Rank(a) == 2)
 			{
 				immune++;
@@ -84,6 +95,7 @@ class DoomerfallCrowdHold : Inventory
 			found.Insert(i, a);
 			dist.Insert(i, d);
 		}
+		spot.Destroy();
 		int n = min(enemies, found.Size());
 		DDLog.Debug(String.Format("DFCC cast %s enemies %d seconds %d radius %d at %.0f,%.0f,%.0f: %d in range, %d affected, %d immune",
 			EffectName(effect), enemies, seconds, radius, center.x, center.y, center.z, found.Size(), n, immune));
@@ -94,6 +106,14 @@ class DoomerfallCrowdHold : Inventory
 			Start(found[i], effect, tics, caster, dist[i]);
 		}
 		return n;
+	}
+
+	// Doom's splash distance from the spot to the monster, from the engine's own falloff (Actor.GetRadiusDamage, as
+	// P_RadiusAttack measures it, barrels' and brains' old way included), or -1 when out of reach.
+	static double SplashDistance(Actor spot, Actor a, double r)
+	{
+		int points = spot.GetRadiusDamage(a, FullSplash, r, 0, a.bOldRadiusDmg);
+		return points > 0 ? r * (1. - double(points) / FullSplash) : -1;
 	}
 
 	static void Start(Actor a, int effect, int tics, Actor caster, double d)
@@ -321,6 +341,21 @@ class DoomerfallCrowdBolt : Actor
 	}
 }
 
+// The point a crowd spell centers on, for Doom's splash distance and sight check; it lives for one call.
+class DoomerfallCrowdSpot : Actor
+{
+	Default
+	{
+		Radius 0.5;
+		Height 2;	// sight needs a height (P_SightCheckLine stops when the slopes meet)
+		+NOBLOCKMAP
+		+NOGRAVITY
+		+NOINTERACTION
+		+DONTSPLASH
+		+NOTONAUTOMAP
+	}
+}
+
 class DoomerfallDetectMark : MapMarker
 {
 	Default
@@ -372,7 +407,7 @@ class DoomerfallCrowd : EventHandler
 			DDLog.Debug(String.Format("DFCC bolt fired from %.0f,%.0f,%.0f", mo.pos.x, mo.pos.y, mo.pos.z));
 			return;
 		}
-		Vector3 center = mo.pos + (0, 0, mo.height / 2);
+		Vector3 center = Actor.DD_SheetValue(SheetAtRange) == 2 ? DoomerfallTouch.Center(mo) : mo.pos + (0, 0, mo.height / 2);
 		for (int e = 0; e < 4; e++)
 		{
 			int enemies = Actor.DD_SheetValue(SheetEffects + e * 3);

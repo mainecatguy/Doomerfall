@@ -591,7 +591,7 @@ typedef struct dfb_hotkey_entry
 #define DFB_SHEET_SHIELD_MAX           209  /* the pool it started with */
 /* Spells on enemies (goal magic 6): Daggerfall spends the magicka and fills one cast here; Doom picks the monsters. */
 #define DFB_SHEET_CROWD_CASTS          210  /* crowd-control casts released since Daggerfall started; Doom applies the one below when it rises */
-#define DFB_SHEET_CROWD_AT_RANGE       211  /* 1: the cast flies from the player and centers where it hits; 0: it centers on the caster */
+#define DFB_SHEET_CROWD_AT_RANGE       211  /* 1: the cast flies from the player and centers where it hits; 2: touch, centers on what the player touches; 0: it centers on the caster */
 #define DFB_SHEET_CROWD_EFFECTS        212  /* DFB_CROWD_COUNT groups of 3 in DFB_CROWD_* order: enemies, seconds, radius in metres; enemies 0 when that effect is not in the cast */
 #define DFB_CROWD_PARALYZE   0
 #define DFB_CROWD_SILENCE    1  /* Ranged Attack Suppression */

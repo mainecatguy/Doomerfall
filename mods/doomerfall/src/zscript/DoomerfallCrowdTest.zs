@@ -1,6 +1,6 @@
-// Test only (tools/magic/crowd.py): does nothing unless "+set dd_crowdtest 1". Runs six steps of spells on enemies
-// against a DRLA pack (DoomImp and ZombieMan, replaced by DRLA's): each step spawns a fresh pack around the player (the
-// last two ahead of the player), sends the cast key after a second (Daggerfall's test arms the spell), pokes the
+// Test only (tools/magic/crowd.py): does nothing unless "+set dd_crowdtest 1". Runs seven steps of spells on enemies
+// against a DRLA pack (DoomImp and ZombieMan, replaced by DRLA's): each step spawns a fresh pack around the player (step 5
+// ahead of the player; steps 6 and 7, for touch, one ahead and one behind), sends the cast key after a second (Daggerfall's test arms the spell), pokes the
 // monsters as the step needs, logs what it sees, and removes the pack. The player is in god mode. Monster tids are
 // their distance in metres (and 100 + distance ahead), so the log says which is which.
 class DoomerfallCrowdTestRank : Inventory	// 2: stands in for a titan or quest foe (DoomerfallCrowdHold.Rank)
@@ -15,11 +15,13 @@ class DoomerfallCrowdTest : StaticEventHandler
 	Array<double> startX, startY;
 	Array<int> wantTid;
 	Array<double> wantX, wantY;
+	DoomerfallCrowdWallTest walls;
 
 	override void WorldTick()
 	{
 		let on = CVar.FindCVar("dd_crowdtest");
 		if (on && on.GetInt() == 2 && level.maptime == 50 && playeringame[consoleplayer]) { RankProbe(players[consoleplayer].mo); return; }
+		if (on && on.GetInt() == 3 && playeringame[consoleplayer]) { if (!walls) walls = new("DoomerfallCrowdWallTest"); walls.Tick(); return; }	// DoomerfallCrowdWallTest.zs
 		if (!on || on.GetInt() != 1 || !playeringame[consoleplayer] || Actor.DD_SheetValue(2) != 1) return;
 		let mo = players[consoleplayer].mo;
 		if (!mo) return;
@@ -42,12 +44,20 @@ class DoomerfallCrowdTest : StaticEventHandler
 		casts = Actor.DD_SheetValue(210);
 		step++;
 		stepAt = level.maptime;
-		if (step > 6) { if (step == 7) DDLog.Debug("DFCCTEST done"); return; }
+		if (step > 7) { if (step == 8) DDLog.Debug("DFCCTEST done"); return; }
 		DDLog.Debug(String.Format("DFCCTEST step %d", step));
 		if (step <= 4)
 		{
-			static const int dist[] = { 3, 4, 5, 6, 7, 8, 9, 14 };
+			static const int dist[] = { 3, 4, 5, 6, 7, 8, 9, 16 };	// 16 m on a diagonal is still past 10 m by Doom's square splash distance
 			for (int i = 0; i < 8; i++) Place(mo, dist[i], dist[i], mo.angle + 45 * i, i % 2 ? "DoomImp" : "ZombieMan");
+		}
+		else if (step >= 6)
+		{
+			// Touch Paralyze (1 nearest within 2 m). Step 6: one 1.5 m ahead, in punch reach; step 7 (the key recasts):
+			// one 3.8 m ahead, past reach. Each has one 1.3 m behind, nearer the player, which a cast on the player takes.
+			mo.pitch = 0;
+			Place(mo, step == 6 ? 1.5 : 3.8, step == 6 ? 122 : 124, mo.angle, "ZombieMan");
+			Place(mo, 1.3, step == 6 ? 123 : 125, mo.angle + 180, "ZombieMan");
 		}
 		else
 		{
@@ -189,8 +199,8 @@ class DoomerfallCrowdTest : StaticEventHandler
 			for (int i = 0; i < pack.Size(); i++)
 				if (pack[i] && Has(pack[i], 3) && pack[i].target && pack[i].target.player)
 					DDLog.Debug(String.Format("DFCCTEST charmed tid %d targets the player", pack[i].tid));
-			if (t == 50) { let a = Tid(5), b = Tid(7); if (a && b) { a.DamageMobj(b, b, 1, 'None'); DDLog.Debug(String.Format("DFCCTEST pack hit charmed tid 5: charmed %d", Has(a, 3))); } }
-			if (t == 70) { let a = Tid(5); if (a) { a.DamageMobj(mo, mo, 1, 'None'); DDLog.Debug(String.Format("DFCCTEST player hurt charmed tid 5: charmed %d", Has(a, 3))); } }
+			if (t == 50) { let a = Tid(6), b = Tid(7); if (a && b) { a.DamageMobj(b, b, 1, 'None'); DDLog.Debug(String.Format("DFCCTEST pack hit charmed tid 6: charmed %d", Has(a, 3))); } }
+			if (t == 70) { let a = Tid(6); if (a) { a.DamageMobj(mo, mo, 1, 'None'); DDLog.Debug(String.Format("DFCCTEST player hurt charmed tid 6: charmed %d", Has(a, 3))); } }
 			if (t % 35 == 0) for (int i = 0; i < pack.Size(); i++) if (pack[i] && Has(pack[i], 3))
 				DDLog.Debug(String.Format("DFCCTEST charmed tid %d target tid %d player %d", pack[i].tid, pack[i].target ? pack[i].target.tid : -1, pack[i].target && pack[i].target.player));
 		}
