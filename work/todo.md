@@ -47,9 +47,8 @@ to `work/refinement/` with a "Sent back" note.
 
 21b. `bugfix` c1 (`work/queue/bugfix/c1.sonnet.look-registry-dangling-pointer.md`), approved by the owner, 2026-12-06, **low priority**: look registry keeps no dangling actor pointer.
 
-22. `testtools` 01 (`work/queue/testtools/01.sonnet.test-games-outlive-timeout.md`), approved by the owner, 2026-12-04, **low priority**: test games must not outlive their quiet_run timeout.
 
-23. `bugfix` 15 (`work/queue/bugfix/15.sonnet.teleport-failed-message.md`), approved by the owner, 2026-12-04, **low priority**: "Teleport failed" bug-report message.
+23. `bugfix` 15 (`work/queue/teleport/15.sonnet.teleport-failed-message.md`), approved by the owner, 2026-12-04, **low priority**: "Teleport failed" bug-report message.
 24. `magic` 05 (`work/queue/magic/05.opus.soul-trap.md`), approved by the owner, 2026-12-04, **low priority**: Soul Trap gives the killed Doom monster's soul.
 25. `magic` 04 (`work/queue/magic/04.opus.damage-spells-proposal.md`), approved by the owner, 2026-12-04, **lower priority**: proposal for damage spells on Schism spell weapons (proposal only).
 25a. `magic` 07 (`work/queue/magic/held/07.sonnet.fractional-magicka-saved.md`), approved by the owner, 2026-12-09, **low priority**: leftover fractional magicka is saved.
