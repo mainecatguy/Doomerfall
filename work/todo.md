@@ -54,7 +54,6 @@ to `work/refinement/` with a "Sent back" note.
 ## Very low
 
 30. `corpses` 01 (`work/queue/corpses/01.sonnet.all-corpses-decay.md`), approved by the owner, 2026-12-10, **very low priority**: every corpse decays; never-decay list removed.
-31. `bfg` 01 (`work/queue/bfg/01.sonnet.bfg-uncommon.md`), approved by the owner, 2026-12-10, **very low priority**: BFG 9000 uncommon everywhere; no quest reward always a BFG.
 32. `facing` 01 (`work/queue/facing/01.opus.monster-facing-doorway.md`), approved by the owner, 2026-12-10, **very low priority**: placed monsters face the nearest doorway, random fallback.
 
 ## Held until a condition is met (may start without asking once it is)
