@@ -48,6 +48,10 @@ run did not finish. A Doom move slower than 60 s is printed as a warning. Compar
 `work/notes/20261212-154909.md`); a new blocker is a regression and gets a bug card. `table` prints each stage's
 world steps without the game.
 
+What it covers: each stage starts, its places resolve to real sites with quest markers, and Doom can enter each
+stage's dungeon. It does **not** advance a stage's tasks: NPC talk, deliveries, kills and the main quest videos are not
+tested by it (mainquest 02 notes, "Blockers list").
+
 ## On a failure
 
 The merge agent reports it. The Manager decides whether it came from the batch (fix before landing) or was already
