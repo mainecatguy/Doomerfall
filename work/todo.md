@@ -29,7 +29,6 @@ to `work/refinement/` with a "Sent back" note.
 0d. `testsaves` 01 (`work/queue/testsaves/01.opus.gun-test.md`), approved by the owner, 2026-12-09, **high priority**: generator plus gun test setup, every supported gun in every material with lots of ammo in every ammo material, split as the engine allows.
 0e. `testsaves` 02 (`work/queue/testsaves/02.opus.magic.md`), approved by the owner, 2026-12-09, **high priority, after `testsaves` 01**: magic test save, every spell gathered by script, full spellmaker access, lots of gold, maxed magic skills, awake monsters.
 0f. `heat` 02 (`work/queue/heat/02.opus.per-gun-heat-test-batch.md`, **high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`.
-0h. `storeammo` 02 (`work/queue/storeammo/02.opus.shop-ammo-lots.md`), approved by the owner, 2026-12-10, **high priority**: much more shop ammo through shop lots; specialty stocks, general stores about 200 of basic types, quality shapes amount and rarity.
 0i. `ammoprices` 02 (`work/queue/ammoprices/02.sonnet.triple-ammo-prices.md`), approved by the owner, 2026-12-10, **high priority**: triple every ammo price from where it is now, all tiers; reprice on load.
 
 ##Medium 
