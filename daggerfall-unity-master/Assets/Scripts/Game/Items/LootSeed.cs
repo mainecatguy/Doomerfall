@@ -19,6 +19,14 @@ namespace DaggerfallWorkshop.Game.Items
         public const long DoomPickupLean = 8;
         // A place's gizmo identity (also copied by the converter) and a treasure pile's gizmo roll (DoomerfallGizmos).
         public const long GizmoIdentity = 9, GizmoPile = 10;
+        // An enemy spawned at no fixed marker (encounter, guard, quest foe, summon), an enemy rebuilt from a save, and
+        // a house container or a shop shelf outside a bridge session (both restock by game day).
+        public const long SpawnedEnemy = 11, RestoredEnemy = 12, HouseContainer = 13, PlainShopShelf = 14;
+        // A loot table roll that reached LootTables' fallback with no scope open (logged; no live path should).
+        public const long UnscopedRoll = 15;
+
+        /// <summary>How many loot table rolls reached that fallback this session (diagnostics).</summary>
+        public static int UnscopedRolls;
         // Separate streams for the rolls Daggerfall makes after an enemy's spells are set.
         public const long EnemyExtras = 101;
 
@@ -130,6 +138,79 @@ namespace DaggerfallWorkshop.Game.Items
             bool had = hasEnemy;
             hasEnemy = false;
             return had;
+        }
+
+        // How many enemies of each kind were already seeded at this place in this game minute, so a pack of three
+        // guards gets three different rolls. Starts again every game minute.
+        static readonly System.Collections.Generic.Dictionary<int, int> spawnedThisMinute = new System.Collections.Generic.Dictionary<int, int>();
+        static long spawnedMinute = long.MinValue;
+
+        // A load starts the count again, so a loaded game counts as a fresh one does.
+        static LootSeed()
+        {
+            Serialization.SaveLoadManager.OnStartLoad += saveData => spawnedMinute = long.MinValue;
+        }
+
+        /// <summary>
+        /// Seed for an enemy that no layout placed: the place (map pixel, map id, building, inside a dungeon), the
+        /// game minute, the enemy's type, and how many of that type were already seeded here this minute.
+        /// </summary>
+        public static int ForSpawnedEnemy(int mobileId)
+        {
+            return ForHere(SpawnedEnemy, mobileId);
+        }
+
+        /// <summary>Seed from the place, the game minute, an id, and how many such seeds were taken here this minute.</summary>
+        public static int ForHere(long kind, long id)
+        {
+            long minute = GameMinute();
+            if (minute != spawnedMinute)
+            {
+                spawnedThisMinute.Clear();
+                spawnedMinute = minute;
+            }
+            int here = Of(kind, null, PlaceKey(), minute, id);
+            int ordinal;
+            spawnedThisMinute.TryGetValue(here, out ordinal);
+            spawnedThisMinute[here] = ordinal + 1;
+            return Of(kind, null, here, ordinal);
+        }
+
+        /// <summary>Seed for a house container or a plain shop shelf: the place, its LoadID, and the game day.</summary>
+        public static int ForFurniture(long kind, ulong loadId, int stockedDate)
+        {
+            return Of(kind, null, PlaceKey(), (long)loadId, stockedDate);
+        }
+
+        static long GameMinute()
+        {
+            if (!DaggerfallUnity.HasInstance || DaggerfallUnity.Instance.WorldTime == null)
+                return 0;
+            return DaggerfallUnity.Instance.WorldTime.DaggerfallDateTime.ToClassicDaggerfallTime();
+        }
+
+        // The place the player is in, from fixed facts only.
+        static long PlaceKey()
+        {
+            long mapId = 0, pixelX = 0, pixelY = 0, building = 0, dungeon = 0;
+            if (GameManager.HasInstance)
+            {
+                PlayerGPS gps = GameManager.Instance.PlayerGPS;
+                if (gps)
+                {
+                    pixelX = gps.CurrentMapPixel.X;
+                    pixelY = gps.CurrentMapPixel.Y;
+                    mapId = gps.HasCurrentLocation ? gps.CurrentLocation.MapTableData.MapId : -1;
+                }
+                PlayerEnterExit enterExit = GameManager.Instance.PlayerEnterExit;
+                if (enterExit)
+                {
+                    if (enterExit.IsPlayerInsideBuilding)
+                        building = enterExit.BuildingDiscoveryData.buildingKey;
+                    dungeon = enterExit.IsPlayerInsideDungeon ? 1 : 0;
+                }
+            }
+            return Of(0, null, mapId, pixelX, pixelY, building, dungeon);
         }
     }
 }

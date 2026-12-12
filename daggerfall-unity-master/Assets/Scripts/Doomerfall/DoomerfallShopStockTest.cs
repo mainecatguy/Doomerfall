@@ -20,6 +20,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallShopLotsTest.Attach(owner);         // -dfshoplotstest
             DoomerfallShopIdentityTest.Attach(owner);     // -dfshopidentitytest
             DoomerfallLockpickSurveyTest.Attach(owner);   // -dflockpicksurvey
+            DoomerfallLootSeedTest.Attach(owner);         // -dflootseedtest <log>
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfshoptest") >= 0)
                 owner.gameObject.AddComponent<DoomerfallShopStockTest>().bridge = owner;
         }

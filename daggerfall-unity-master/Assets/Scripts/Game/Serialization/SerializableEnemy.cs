@@ -154,7 +154,10 @@ namespace DaggerfallWorkshop.Game.Serialization
             if (entity == null || entity.EntityType != data.entityType || entity.CareerIndex != data.careerIndex)
             {
                 SetupDemoEnemy setupEnemy = enemy.GetComponent<SetupDemoEnemy>();
-                setupEnemy.ApplyEnemySettings(data.entityType, data.careerIndex, data.mobileGender, data.isHostile, alliedToPlayer: data.alliedToPlayer);
+                // Doomerfall: the saved items below replace this roll; a fixed seed keeps it off the spawn count.
+                DaggerfallWorkshop.Game.Items.LootSeed.SetEnemy(DaggerfallWorkshop.Game.Items.LootSeed.Of(DaggerfallWorkshop.Game.Items.LootSeed.RestoredEnemy, null, (long)data.loadID));
+                try { setupEnemy.ApplyEnemySettings(data.entityType, data.careerIndex, data.mobileGender, data.isHostile, alliedToPlayer: data.alliedToPlayer); }
+                finally { DaggerfallWorkshop.Game.Items.LootSeed.ClearEnemy(); }
                 setupEnemy.AlignToGround();
 
                 if (entity == null)

@@ -247,9 +247,11 @@ namespace DaggerfallWorkshop.Game.Entity
         /// </summary>
         public void SetEnemyCareer(MobileEnemy mobileEnemy, EntityTypes entityType)
         {
-            // Doomerfall: a placed enemy's loot and equipment roll from its fixed loot seed. Nothing else here is seeded.
+            // Doomerfall: loot and equipment roll from a fixed loot seed. Nothing else here is seeded. A placed enemy's
+            // seed is its marker; any other enemy's is the place, the game minute, and its type (LootSeed.ForSpawnedEnemy).
             int lootSeed;
-            bool seeded = LootSeed.TakeEnemy(out lootSeed);
+            if (!LootSeed.TakeEnemy(out lootSeed))
+                lootSeed = LootSeed.ForSpawnedEnemy(mobileEnemy.ID);
 
             // Try custom career first
             career = GetCustomCareerTemplate(mobileEnemy.ID);
@@ -331,7 +333,7 @@ namespace DaggerfallWorkshop.Game.Entity
                 skills.SetPermanentSkillValue(i, skillsLevel);
             }
 
-            LootSeed.Scope lootScope = seeded ? new LootSeed.Scope(lootSeed) : default(LootSeed.Scope);
+            LootSeed.Scope lootScope = new LootSeed.Scope(lootSeed);
             try
             {
             // Generate loot table items
@@ -397,7 +399,7 @@ namespace DaggerfallWorkshop.Game.Entity
                 SetEnemySpells(EnemyClassSpells[spellListLevel]);
             }
 
-            lootScope = seeded ? new LootSeed.Scope(LootSeed.Of(LootSeed.EnemyExtras, null, lootSeed)) : default(LootSeed.Scope);
+            lootScope = new LootSeed.Scope(LootSeed.Of(LootSeed.EnemyExtras, null, lootSeed));
             try
             {
             // Chance of adding map

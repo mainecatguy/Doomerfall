@@ -861,6 +861,7 @@ namespace DaggerfallWorkshop.Game
                     if (loot.stockedDate < DaggerfallLoot.CreateStockedDate(DaggerfallUnity.Instance.WorldTime.Now))
                     {
                         using (WorldLevel.ForShop(playerEnterExit.BuildingDiscoveryData))   // Doomerfall: the shop's level in a bridge session
+                        using (new LootSeed.Scope(LootSeed.ForFurniture(LootSeed.PlainShopShelf, loot.LoadID, DaggerfallLoot.CreateStockedDate(DaggerfallUnity.Instance.WorldTime.Now))))   // Doomerfall: fixed seed
                             loot.StockShopShelf(playerEnterExit.BuildingDiscoveryData);
                         OnLootSpawned?.Invoke(this, new ContainerLootSpawnedEventArgs { ContainerType = loot.ContainerType, Loot = loot.Items });
                     }
@@ -890,7 +891,8 @@ namespace DaggerfallWorkshop.Game
                     // Stock house container on first access
                     if (loot.stockedDate < DaggerfallLoot.CreateStockedDate(DaggerfallUnity.Instance.WorldTime.Now))
                     {
-                        loot.StockHouseContainer(playerEnterExit.BuildingDiscoveryData);
+                        using (new LootSeed.Scope(LootSeed.ForFurniture(LootSeed.HouseContainer, loot.LoadID, DaggerfallLoot.CreateStockedDate(DaggerfallUnity.Instance.WorldTime.Now))))   // Doomerfall: fixed seed
+                            loot.StockHouseContainer(playerEnterExit.BuildingDiscoveryData);
                         OnLootSpawned?.Invoke(this, new ContainerLootSpawnedEventArgs { ContainerType = loot.ContainerType, Loot = loot.Items });
                     }
                     // If no contents, do nothing

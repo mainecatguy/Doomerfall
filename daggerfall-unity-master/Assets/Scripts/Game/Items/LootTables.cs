@@ -196,9 +196,14 @@ namespace DaggerfallWorkshop.Game.Items
             float chance;
             List<DaggerfallUnityItem> items = new List<DaggerfallUnityItem>();
 
-            // Reseed random. Doomerfall: a roll at a fixed place is already seeded by LootSeed.
+            // Reseed random. Doomerfall: every live roll is already seeded by LootSeed. Anything that still gets here is
+            // logged and seeded from the place and the game minute, never a per-object hash.
             if (!LootSeed.Active)
-                Random.InitState(items.GetHashCode());
+            {
+                LootSeed.UnscopedRolls++;
+                Debug.LogWarning("Doomerfall loot: a loot table roll ran with no LootSeed scope; seeded from place and game minute\n" + System.Environment.StackTrace);
+                Random.InitState(LootSeed.ForHere(LootSeed.UnscopedRoll, matrix.MinGold * 1000 + matrix.MaxGold));
+            }
 
             // Doomerfall: the area level in a bridge session, the player's level otherwise.
             int worldLevel = WorldLevel.Current;
