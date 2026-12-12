@@ -63,7 +63,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
         protected override void Setup()
         {
             // Load native texture
-            nativeTexture = DaggerfallUI.GetTextureFromImg(nativeImgName);
+            nativeTexture = DaggerfallUI.GetTextureFromImg(nativeImgName, TextureFormat.ARGB32, !Doomerfall.DoomerfallNewGame.FixedReflexes);
             if (!nativeTexture)
                 throw new Exception("CreateCharSummary: Could not load native texture.");
 
@@ -76,9 +76,14 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             // Add skills rollout
             NativePanel.Components.Add(skillsRollout);
 
-            // Add reflex picker
-            reflexPicker.Position = new Vector2(246, 95);
-            NativePanel.Components.Add(reflexPicker);
+            // Add reflex picker (Doomerfall: reflexes are fixed, so the list is painted out of the sheet instead)
+            if (Doomerfall.DoomerfallNewGame.FixedReflexes)
+                Doomerfall.DoomerfallSummarySheet.HideReflexList(nativeTexture);
+            else
+            {
+                reflexPicker.Position = new Vector2(246, 95);
+                NativePanel.Components.Add(reflexPicker);
+            }
 
             // Add face picker
             NativePanel.Components.Add(facePicker);
