@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- Use works on witches at covens: outdoor people and objects hidden for being far away come back after you walk into the next map area, where they used to stay hidden for good. ([notes](work/notes/20261212-124212-oversightfix.md))
 - Lockpicking minigame: 1 to 5 marks by how hard the lock is, placed with Use or Fire; Lockpicking gives up to 4 retries before a pick breaks; nothing else works until it ends, Escape quits, and being hurt no longer stops it. Sounds wait on the owner's choice. ([notes](work/notes/20261212-130305.md), [sound candidates](work/notes/20261212-133750.md))
 - Fast travel to a town Doom takes over 30 seconds to build no longer pulls you back to where you left: Daggerfall waits for as long as Doom is still working. ([notes](work/notes/20261212-130927.md))
 - Research only, no game change: proposed enemy themes for the main quest dungeons ([notes](work/notes/20261212-131340.md)) and which main quest places get new enemies on a story return ([notes](work/notes/20261212-132012.md)). Both wait on the owner.

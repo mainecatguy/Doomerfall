@@ -36,7 +36,6 @@ to `work/refinement/` with a "Sent back" note.
    3x HP restoration; damage spells not needed)** (owner, 2026-12-04: otherwise too many reports to triage).
 
 
-15m. `oversightfix` 04 (`work/queue/oversightfix/04.opus.outdoor-npc-use.md`), approved by the owner, 2026-12-10, **medium priority**: Use works on outdoor faction NPCs (covens).
 
 ## Medium-low
 
