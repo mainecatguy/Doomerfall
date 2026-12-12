@@ -126,6 +126,7 @@ namespace DaggerfallWorkshop.Game.Serialization
             data.playerEntity.skillsRecentlyRaised = entity.SkillsRecentlyRaised;
             data.playerEntity.timeOfLastSkillTraining = entity.TimeOfLastSkillTraining;
             data.playerEntity.skillXp = entity.SkillXp; // Doomerfall
+            data.playerEntity.magickaDebt = entity.MagickaDebt; // Doomerfall
             data.playerEntity.startingLevelUpSkillSum = entity.StartingLevelUpSkillSum;
             data.playerEntity.currentLevelUpSkillSum = entity.CurrentLevelUpSkillSum;
             data.playerEntity.equipTable = entity.ItemEquipTable.SerializeEquipTable();
@@ -299,6 +300,7 @@ namespace DaggerfallWorkshop.Game.Serialization
             entity.TimeOfLastSkillIncreaseCheck = data.playerEntity.timeOfLastSkillIncreaseCheck;
             entity.TimeOfLastSkillTraining = data.playerEntity.timeOfLastSkillTraining;
             entity.SkillXp = data.playerEntity.skillXp; // Doomerfall
+            entity.MagickaDebt = Math.Min(1, Math.Max(0, data.playerEntity.magickaDebt)); // Doomerfall: 0 in an old save
             entity.StartingLevelUpSkillSum = data.playerEntity.startingLevelUpSkillSum;
             if ((entity.CurrentLevelUpSkillSum = data.playerEntity.currentLevelUpSkillSum) == 0)
                 entity.SetCurrentLevelUpSkillSum();
