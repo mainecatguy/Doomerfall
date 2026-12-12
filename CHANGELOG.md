@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- Test saves for people: `tools/test_saves/` makes 55 Gun Test saves (every gun in every material, five skill levels) and one Magic Test save (144 spells, spellmaker access, 8 awake monsters). Not yet in the play folder, which needs a newer build first. ([gun notes](work/notes/20261212-105217.md), [magic notes](work/notes/20261212-124604.md))
 - Daggerfall's data no longer goes through Doom's network stream, so moving many guns or looting many piles in one visit can't crash with "Attempted to write past end of stream"; the build fails if new code sends it there again. ([notes](work/notes/20261212-124212.md))
 - Quests repeat: the same giver at the same place and game minute offers the same quest, with the same people, foes, names and foe spawn rolls, also after a save and load. ([notes](work/notes/20261212-121915.md))
 - The player install no longer forces Doom into a window: it starts fullscreen or windowed as last set in Options. Not yet tried in a real install. ([notes](work/notes/20261212-124034.md))
