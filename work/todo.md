@@ -45,7 +45,7 @@ to `work/refinement/` with a "Sent back" note.
 
 
 
-28. `seeds` 03 (`work/queue/seeds/03.sonnet.guard-and-creature-ids.md`), approved by the owner, 2026-12-04, **very low priority**: guard and creature ids from the clock.
+28. `seeds` 03 (`work/queue/seeds/03.opus.guard-and-creature-ids.md`), approved by the owner, 2026-12-04, **very low priority**: guard and creature ids from the clock.
 
 30d. `bugfix` 28 (`work/queue/bugfix/held/28.sonnet.drop-duplicate-shop-shelves.md`), approved by the owner, 2026-12-05, **low priority**: Daggerfall's save stops keeping a second copy of shop shelves that the pile ledger holds. Making sure it won't break the game is part of the task; a report with no change is acceptable. **Paused (owner, 2026-12-06)**: a run was stopped after 3 minutes; partial work on branch `held/bugfix-28-shop-shelves-partial`.
 
