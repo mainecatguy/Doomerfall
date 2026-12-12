@@ -21,10 +21,12 @@ class DoomerfallCrowdHold : Inventory
 	const Silence = 1;
 	const Pacify = 2;
 	const Charm = 3;
+	const SoulTrap = 4;	// goal magic 5: no behaviour here; its death sends the soul (DoomerfallSouls.zs)
+	const Effects = 5;
 	const FullSplash = 1 << 20;	// SplashDistance's damage: fine enough steps of distance
 
-	int left[4];		// tics left on each effect, 0 for off
-	int begun[4];		// level.maptime it started
+	int left[5];		// tics left on each effect (Effects), 0 for off
+	int begun[5];		// level.maptime it started
 	Actor caster;
 	State frozen;		// Paralyze: the frame it is held on
 	Vector2 spot;		// Paralyze: where it is held (damage thrust does not move it)
@@ -44,8 +46,8 @@ class DoomerfallCrowdHold : Inventory
 
 	static String EffectName(int effect)
 	{
-		static const String names[] = { "paralyze", "silence", "pacify", "charm" };
-		return names[clamp(effect, 0, 3)];
+		static const String names[] = { "paralyze", "silence", "pacify", "charm", "soultrap" };
+		return names[clamp(effect, 0, Effects - 1)];
 	}
 
 	// 2 immune, 1 half the seconds, 0 otherwise.
@@ -84,7 +86,7 @@ class DoomerfallCrowdHold : Inventory
 				DDLog.Debug(String.Format("DFCC unseen %s %s tid %d dist %.0f", EffectName(effect), a.GetClassName(), a.tid, d));
 				continue;
 			}
-			if (Rank(a) == 2)
+			if (effect != SoulTrap && Rank(a) == 2)	// Soul Trap takes any monster's soul, as Daggerfall's does
 			{
 				immune++;
 				DDLog.Debug(String.Format("DFCC immune %s %s tid %d dist %.0f", EffectName(effect), a.GetClassName(), a.tid, d));
@@ -102,7 +104,7 @@ class DoomerfallCrowdHold : Inventory
 		for (int i = 0; i < n; i++)
 		{
 			int tics = seconds * TICRATE;
-			if (Rank(found[i]) == 1) tics /= 2;
+			if (effect != SoulTrap && Rank(found[i]) == 1) tics /= 2;
 			Start(found[i], effect, tics, caster, dist[i]);
 		}
 		return n;
@@ -176,18 +178,18 @@ class DoomerfallCrowdHold : Inventory
 		if (!owner || done) return;
 		if (owner.health <= 0)
 		{
-			for (int i = 0; i < 4; i++) if (left[i] > 0) Finish(i, "death");
+			for (int i = 0; i < Effects; i++) if (left[i] > 0) Finish(i, "death");
 			done = true;
 			return;
 		}
-		for (int i = 0; i < 4; i++)
+		for (int i = 0; i < Effects; i++)
 			if (left[i] > 0 && --left[i] == 0) Finish(i, "time");
 		if (left[Paralyze] > 0) HoldStill();
 		else if (left[Pacify] > 0) HoldIdle();
 		else if (left[Charm] > 0) Turn();
 		if (left[Silence] > 0 && left[Paralyze] <= 0 && owner.MissileState && owner.SeeState && owner.InStateSequence(owner.CurState, owner.MissileState))
 			owner.SetState(owner.SeeState);
-		if (left[0] <= 0 && left[1] <= 0 && left[2] <= 0 && left[3] <= 0) done = true;
+		if (left[0] <= 0 && left[1] <= 0 && left[2] <= 0 && left[3] <= 0 && left[SoulTrap] <= 0) done = true;
 	}
 
 	override void Tick()
@@ -295,7 +297,7 @@ class DoomerfallCrowdHold : Inventory
 // about 70 m.
 class DoomerfallCrowdBolt : Actor
 {
-	int fx[12];
+	int fx[15];		// DoomerfallCrowdHold.Effects groups of 3
 	int age;
 
 	Default
@@ -336,7 +338,7 @@ class DoomerfallCrowdBolt : Actor
 	{
 		DDLog.Debug(String.Format("DFCC bolt landed at %.0f,%.0f,%.0f after %d tics", pos.x, pos.y, pos.z, age));
 		Vector3 center = pos + (0, 0, height / 2);
-		for (int e = 0; e < 4; e++)
+		for (int e = 0; e < DoomerfallCrowdHold.Effects; e++)
 			if (fx[e * 3] > 0) DoomerfallCrowdHold.Cast(target, center, e, fx[e * 3], fx[e * 3 + 1], fx[e * 3 + 2]);
 	}
 }
@@ -403,12 +405,12 @@ class DoomerfallCrowd : EventHandler
 		{
 			let bolt = DoomerfallCrowdBolt(mo.SpawnPlayerMissile("DoomerfallCrowdBolt"));
 			if (!bolt) return;
-			for (int i = 0; i < 12; i++) bolt.fx[i] = Actor.DD_SheetValue(SheetEffects + i);
+			for (int i = 0; i < DoomerfallCrowdHold.Effects * 3; i++) bolt.fx[i] = Actor.DD_SheetValue(SheetEffects + i);
 			DDLog.Debug(String.Format("DFCC bolt fired from %.0f,%.0f,%.0f", mo.pos.x, mo.pos.y, mo.pos.z));
 			return;
 		}
 		Vector3 center = Actor.DD_SheetValue(SheetAtRange) == 2 ? DoomerfallTouch.Center(mo) : mo.pos + (0, 0, mo.height / 2);
-		for (int e = 0; e < 4; e++)
+		for (int e = 0; e < DoomerfallCrowdHold.Effects; e++)
 		{
 			int enemies = Actor.DD_SheetValue(SheetEffects + e * 3);
 			if (enemies > 0) DoomerfallCrowdHold.Cast(mo, center, e, enemies, Actor.DD_SheetValue(SheetEffects + e * 3 + 1), Actor.DD_SheetValue(SheetEffects + e * 3 + 2));

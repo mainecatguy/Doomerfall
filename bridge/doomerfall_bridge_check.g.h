@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0x0628f5ec14d65238ULL
+#define DFB_SCHEMA_HASH 0x326d583282058a17ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -134,6 +134,8 @@ static_assert((DFB_KIND_FIST_STAMINA) == (182), DFB_STALE);
 static_assert((DFB_KIND_MAGIC) == (183), DFB_STALE);
 static_assert((DFB_MAGIC_CAST) == (1u), DFB_STALE);
 static_assert((DFB_MAGIC_HIT) == (2u), DFB_STALE);
+static_assert((DFB_MAGIC_SOUL) == (3u), DFB_STALE);
+static_assert((DFB_MAGIC_SOUL_STAR) == (4u), DFB_STALE);
 static_assert((DFB_KIND_DOOR_USE) == (190), DFB_STALE);
 static_assert((DFB_KIND_DOOR_STATE) == (191), DFB_STALE);
 static_assert((DFB_KIND_LOCKPICK) == (192), DFB_STALE);
@@ -271,7 +273,7 @@ static_assert((DFB_HOTKEY_FIST) == (1u), DFB_STALE);
 static_assert((DFB_HOTKEY_HAND) == (2u), DFB_STALE);
 static_assert((DFB_SHEET_SLOT) == (0u), DFB_STALE);
 static_assert((DFB_SHEET_FORMAT_VERSION) == (14), DFB_STALE);
-static_assert((DFB_SHEET_INTS) == (224), DFB_STALE);
+static_assert((DFB_SHEET_INTS) == (227), DFB_STALE);
 static_assert((DFB_SHEET_FORMAT) == (0), DFB_STALE);
 static_assert((DFB_SHEET_EPOCH) == (1), DFB_STALE);
 static_assert((DFB_SHEET_VALID) == (2), DFB_STALE);
@@ -376,7 +378,8 @@ static_assert((DFB_CROWD_PARALYZE) == (0), DFB_STALE);
 static_assert((DFB_CROWD_SILENCE) == (1), DFB_STALE);
 static_assert((DFB_CROWD_PACIFY) == (2), DFB_STALE);
 static_assert((DFB_CROWD_CHARM) == (3), DFB_STALE);
-static_assert((DFB_CROWD_COUNT) == (4), DFB_STALE);
+static_assert((DFB_CROWD_SOUL_TRAP) == (4), DFB_STALE);
+static_assert((DFB_CROWD_COUNT) == (5), DFB_STALE);
 static_assert((DFB_MAGIC_F_LEVITATE) == (0x1), DFB_STALE);
 static_assert((DFB_MAGIC_F_SLOWFALL) == (0x2), DFB_STALE);
 static_assert((DFB_MAGIC_F_CONCEAL_NORMAL) == (0x4), DFB_STALE);
@@ -390,6 +393,7 @@ static_assert((DFB_MAGIC_F_INVISIBLE) == (0x200), DFB_STALE);
 static_assert((DFB_MAGIC_F_DETECT_ENEMY) == (0x400), DFB_STALE);
 static_assert((DFB_MAGIC_F_DETECT_TREASURE) == (0x800), DFB_STALE);
 static_assert((DFB_MAGIC_F_DETECT_MAGIC) == (0x1000), DFB_STALE);
+static_assert((DFB_MAGIC_F_AZURAS_STAR) == (0x2000), DFB_STALE);
 static_assert((DFB_UI_NONE) == (0u), DFB_STALE);
 static_assert((DFB_UI_TRAVEL_MAP) == (1u), DFB_STALE);
 static_assert((DFB_UI_INVENTORY) == (2u), DFB_STALE);

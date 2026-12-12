@@ -294,14 +294,14 @@ namespace DaggerfallWorkshop.Game.Items
 
             // Return the shortName if item is an artifact
             if (item.IsArtifact)
-                return item.shortName;
+                return Doomerfall.DoomerfallSouls.Shown(item, item.shortName);   // Doomerfall: Azura's Star shows its Doom soul
 
             // Books are handled differently
             if (item.ItemGroup == ItemGroups.Books)
                 return DaggerfallUnity.Instance.ItemHelper.GetBookTitle(item.message, item.shortName);
 
             // Start with base name
-            string result = item.shortName;
+            string result = Doomerfall.DoomerfallSouls.Shown(item, item.shortName);   // Doomerfall: a soul gem shows its Doom soul
 
             // Resolve %it parameter
             if (!string.IsNullOrEmpty(templateName))

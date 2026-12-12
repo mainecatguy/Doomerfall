@@ -67,6 +67,7 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects.MagicEffects
 
                 enchantments.Add(enchantment);
             }
+            enchantments.AddRange(Doomerfall.DoomerfallSouls.Enchantments(EffectKey, GroupName));   // Doomerfall: Doom souls (goal magic 5)
 
             return enchantments.ToArray();
         }
@@ -96,7 +97,7 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects.MagicEffects
                 RemoveFilledTrap(param.Value.ClassicParam);
 
             // Spawn enemy for trapped soul when item breaks
-            if (param != null && context == EnchantmentPayloadFlags.Breaks)
+            if (param != null && context == EnchantmentPayloadFlags.Breaks && !Doomerfall.DoomerfallSouls.IsDoomSoul(param.Value.ClassicParam))   // Doomerfall: a Doom soul cannot spawn here
                 GameObjectHelper.CreateFoeSpawner(false, (MobileTypes)param.Value.ClassicParam, 1);
 
             return null;
@@ -121,13 +122,16 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects.MagicEffects
             List<DaggerfallUnityItem> amulets = GameManager.Instance.PlayerEntity.Items.SearchItems(ItemGroups.Jewellery, (int)Jewellery.Amulet);
             foreach (DaggerfallUnityItem amulet in amulets)
             {
-                if (amulet.ContainsEnchantment(EnchantmentTypes.SpecialArtifactEffect, (short)ArtifactsSubTypes.Azuras_Star) && amulet.TrappedSoulType != MobileTypes.None)
+                if (amulet.ContainsEnchantment(EnchantmentTypes.SpecialArtifactEffect, (short)ArtifactsSubTypes.Azuras_Star) && amulet.TrappedSoulType != MobileTypes.None
+                    && (int)amulet.TrappedSoulType < monsterIDCount)   // Doomerfall: Doom souls are listed by DoomerfallSouls
                     enumeratedTraps[(int)amulet.TrappedSoulType]++;
             }
         }
 
         void RemoveFilledTrap(int monsterID)
         {
+            if (Doomerfall.DoomerfallSouls.RemoveFilled(monsterID))   // Doomerfall: a Doom soul
+                return;
             if (monsterID < 0 || monsterID >= monsterIDCount)
                 return;
 

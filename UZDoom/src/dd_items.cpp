@@ -1381,6 +1381,19 @@ bool DD_ItemsNetEvent(dfb_session *session, const char *name)
 		DD_DebugPrintf("magic: %s (rules %d, session %d)\n", name, int(useRules), int(session != nullptr));
 		return true;
 	}
+	// Soul Trap (goal magic 5): DoomerfallSouls.zs reports a soul, dfm_soul:<DFB_MAGIC_SOUL or _STAR>:<value>:<name>.
+	if (!strncmp(name, "dfm_soul:", 9))
+	{
+		char *end;
+		const uint32_t request = uint32_t(strtoul(name + 9, &end, 10));
+		if (*end == ':' && (request == DFB_MAGIC_SOUL || request == DFB_MAGIC_SOUL_STAR))
+		{
+			const uint32_t value = uint32_t(strtoul(end + 1, &end, 10));
+			if (*end == ':' && useRules && session) SendDoomItem(DFB_KIND_MAGIC, request, value, end + 1);
+			DD_DebugPrintf("magic: soul %u value %u (rules %d, session %d)\n", request, value, int(useRules), int(session != nullptr));
+		}
+		return true;
+	}
 	// DoomerfallAmmo.zs: the player touched a tiered pickup, dfa_take:<tier>:<rounds>:<reserve class>.
 	if (!strncmp(name, "dfa_take:", 9))
 	{

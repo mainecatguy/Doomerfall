@@ -486,8 +486,13 @@ school skills.
   - **Silence:** the monster cannot use ranged attacks.
   - **Pacify:** the monster stands idle. It wakes only when you hit it, and the others stay calm.
   - **Charm:** the monster fights its own pack and never you. It ends when you hurt it.
+  - **Soul Trap** works the same way (enemies, seconds, radius). A trapped monster that dies while the trap lasts, by
+    any hand, fills an empty Azura's Star or soul gem with its soul. Every monster has a soul, the pack's small fry
+    included, and the gem shows the monster's name, for example "Soul Trap (Former Human)". Stronger monsters have
+    stronger souls, which give more points in the item maker (Soul Bound). With no empty gem the soul is lost.
   - Spells you already had (from an older save) and the guild's spells get standard settings for their effect,
     because Daggerfall's old Chance and Duration numbers do not translate.
+- **Azura's Star:** while you wear it empty, every monster you kill fills it, with no spell. Use it to release the soul.
 - **Detect Enemy, Treasure and Magic** put marks on your automap for things within 40 m of you while the spell lasts.
 - **Mark and Recall (Teleport)** work as in Daggerfall. Casting a Teleport spell asks **Set Anchor** or **Teleport**.
   Set Anchor marks where you stand: in a town, the wilderness, a building or a dungeon. You have one anchor, and a new

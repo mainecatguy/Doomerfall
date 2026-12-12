@@ -632,7 +632,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         ammo.OnTake(DoomerfallDoomItems.ClassOf(ev.doomItem), (int)ev.doomItem.request, ev.doomItem.status);
                         break;
                     case Dfb.KIND_MAGIC:
-                        DoomerfallMagic.OnEvent(this, ev.doomItem.request);
+                        if (!DoomerfallSouls.OnEvent(this, ev.doomItem))
+                            DoomerfallMagic.OnEvent(this, ev.doomItem.request);
                         break;
                     case Dfb.KIND_AMMO_CHANGE:
                         ammo.OnChangeKey();

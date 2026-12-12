@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x0628f5ec14d65238UL;
+        public const ulong SchemaHash = 0x326d583282058a17UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -134,6 +134,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_MAGIC = 183;  // UZ to DF; payload: dfb_doom_item, request DFB_MAGIC_*
         public const uint MAGIC_CAST = 1;  // the cast key: cast the ready spell, or ready the last spell again (Daggerfall's Recast)
         public const uint MAGIC_HIT = 2;  // the player damaged a monster; ends Normal invisibility, chameleon and shadow
+        public const uint MAGIC_SOUL = 3;  // a monster under the player's Soul Trap died
+        public const uint MAGIC_SOUL_STAR = 4;  // the player killed an untrapped monster while DFB_MAGIC_F_AZURAS_STAR was on
         public const ushort KIND_DOOR_USE = 190;  // UZ to DF; Use on a shut door Doom holds locked; state is its live lock value; payload: dfb_door
         public const ushort KIND_DOOR_STATE = 191;  // DF to UZ; an answer to DOOR_USE (flags DFB_DOOR_PICK or _OPEN); payload: dfb_door
         public const ushort KIND_LOCKPICK = 192;  // UZ to DF; the minigame result for a DFB_DOOR_PICK answer; state is DFB_PICK_*; Doom opens the door itself on a hit; payload: dfb_door
@@ -271,7 +273,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint HOTKEY_HAND = 2;  // the item in hand: the gun Doom holds (or the fist) came from this square
         public const uint SHEET_SLOT = 0;
         public const int SHEET_FORMAT_VERSION = 14;  // 14: magic fields 203-209; 3: skill slots 4-6 are the gun skills, 7-12 unused; 4: slot 7 is Pistols; 5: slot 8 is Rifles; 6: slots 9-10 are Energy Weapons and Melee; 7: Automatics perk rules; 8: Explosives perk rules; 9: Shotguns perk rules; 10: Energy Weapons perk rules; 11: Energy Weapons burn rules; 12: Pistols perk rules; 13: Automatics bands, free shot, suppression
-        public const int SHEET_INTS = 224;
+        public const int SHEET_INTS = 227;
         public const int SHEET_FORMAT = 0;  // DFB_SHEET_FORMAT_VERSION
         public const int SHEET_EPOCH = 1;
         public const int SHEET_VALID = 2;  // 1 when this describes the current, fully loaded character
@@ -376,7 +378,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const int CROWD_SILENCE = 1;  // Ranged Attack Suppression
         public const int CROWD_PACIFY = 2;
         public const int CROWD_CHARM = 3;  // Turncoat
-        public const int CROWD_COUNT = 4;
+        public const int CROWD_SOUL_TRAP = 4;  // goal magic 5: a trapped monster's death sends DFB_MAGIC_SOUL
+        public const int CROWD_COUNT = 5;
         public const int MAGIC_F_LEVITATE = 0x1;
         public const int MAGIC_F_SLOWFALL = 0x2;
         public const int MAGIC_F_CONCEAL_NORMAL = 0x4;  // invisibility, chameleon or shadow, Normal: monsters aim badly
@@ -390,6 +393,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const int MAGIC_F_DETECT_ENEMY = 0x400;  // Detect Enemy: the automap marks monsters within 40 m
         public const int MAGIC_F_DETECT_TREASURE = 0x800;  // Detect Treasure: the automap marks items within 40 m
         public const int MAGIC_F_DETECT_MAGIC = 0x1000;  // Detect Magic: the automap marks magic items within 40 m
+        public const int MAGIC_F_AZURAS_STAR = 0x2000;  // Azura's Star is equipped and empty: Doom reports the player's kills (DFB_MAGIC_SOUL_STAR)
         public const uint UI_NONE = 0;
         public const uint UI_TRAVEL_MAP = 1;
         public const uint UI_INVENTORY = 2;

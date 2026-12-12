@@ -213,6 +213,10 @@ extern "C" {
 #define DFB_KIND_MAGIC         183  /* UZ to DF; payload: dfb_doom_item, request DFB_MAGIC_* */
 #define DFB_MAGIC_CAST          1u  /* the cast key: cast the ready spell, or ready the last spell again (Daggerfall's Recast) */
 #define DFB_MAGIC_HIT           2u  /* the player damaged a monster; ends Normal invisibility, chameleon and shadow */
+/* Soul Trap (goal magic 5). The soul is the Doom monster: cls is its Doom name, status its soul value in Daggerfall's
+   enchantment points (DoomerfallSouls.zs). Daggerfall fills the gem (DoomerfallSouls.cs). */
+#define DFB_MAGIC_SOUL          3u  /* a monster under the player's Soul Trap died */
+#define DFB_MAGIC_SOUL_STAR     4u  /* the player killed an untrapped monster while DFB_MAGIC_F_AZURAS_STAR was on */
 
 /* Locked doors. Doom owns each live lock on the current map (its door's lock value: the converted map's starting lock,
    then action records and picks) and runs Daggerfall's door order itself. Daggerfall owns the rules and the player: it is
@@ -471,7 +475,7 @@ typedef struct dfb_hotkey_entry
 
 #define DFB_SHEET_SLOT   0u
 #define DFB_SHEET_FORMAT_VERSION 14 /* 14: magic fields 203-209; 3: skill slots 4-6 are the gun skills, 7-12 unused; 4: slot 7 is Pistols; 5: slot 8 is Rifles; 6: slots 9-10 are Energy Weapons and Melee; 7: Automatics perk rules; 8: Explosives perk rules; 9: Shotguns perk rules; 10: Energy Weapons perk rules; 11: Energy Weapons burn rules; 12: Pistols perk rules; 13: Automatics bands, free shot, suppression */
-#define DFB_SHEET_INTS   224
+#define DFB_SHEET_INTS   227
 #define DFB_SHEET_FORMAT 0    /* DFB_SHEET_FORMAT_VERSION */
 #define DFB_SHEET_EPOCH  1
 #define DFB_SHEET_VALID  2    /* 1 when this describes the current, fully loaded character */
@@ -598,7 +602,8 @@ typedef struct dfb_hotkey_entry
 #define DFB_CROWD_SILENCE    1  /* Ranged Attack Suppression */
 #define DFB_CROWD_PACIFY     2
 #define DFB_CROWD_CHARM      3  /* Turncoat */
-#define DFB_CROWD_COUNT      4
+#define DFB_CROWD_SOUL_TRAP  4  /* goal magic 5: a trapped monster's death sends DFB_MAGIC_SOUL */
+#define DFB_CROWD_COUNT      5
 #define DFB_MAGIC_F_LEVITATE        0x1
 #define DFB_MAGIC_F_SLOWFALL        0x2
 #define DFB_MAGIC_F_CONCEAL_NORMAL  0x4    /* invisibility, chameleon or shadow, Normal: monsters aim badly */
@@ -612,6 +617,7 @@ typedef struct dfb_hotkey_entry
 #define DFB_MAGIC_F_DETECT_ENEMY    0x400  /* Detect Enemy: the automap marks monsters within 40 m */
 #define DFB_MAGIC_F_DETECT_TREASURE 0x800  /* Detect Treasure: the automap marks items within 40 m */
 #define DFB_MAGIC_F_DETECT_MAGIC    0x1000 /* Detect Magic: the automap marks magic items within 40 m */
+#define DFB_MAGIC_F_AZURAS_STAR     0x2000 /* Azura's Star is equipped and empty: Doom reports the player's kills (DFB_MAGIC_SOUL_STAR) */
 
 /* Daggerfall screens Doom can ask for. Add new menus here. */
 #define DFB_UI_NONE        0u

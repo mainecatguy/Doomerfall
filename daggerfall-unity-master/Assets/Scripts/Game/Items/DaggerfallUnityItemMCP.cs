@@ -292,7 +292,8 @@ namespace DaggerfallWorkshop.Game.Items
 
                         if (parent.legacyMagic[i].type == EnchantmentTypes.SoulBound && parent.legacyMagic[i].param != -1)
                         {
-                            magicPowersTokens.Add(TextFile.CreateTextToken(firstPart + TextManager.Instance.GetLocalizedTextList("enemyNames")[parent.legacyMagic[i].param]));
+                            magicPowersTokens.Add(TextFile.CreateTextToken(firstPart + (Doomerfall.DoomerfallSouls.IsDoomSoul(parent.legacyMagic[i].param)   // Doomerfall: Doom soul
+                                ? Doomerfall.DoomerfallSouls.BoundName(parent.legacyMagic[i].param) : TextManager.Instance.GetLocalizedTextList("enemyNames")[parent.legacyMagic[i].param])));
                         }
                         else if (parent.legacyMagic[i].type == EnchantmentTypes.ExtraSpellPts)
                         {

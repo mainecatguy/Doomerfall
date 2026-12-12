@@ -42,9 +42,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             reason = null;
             int n = DoomerfallCrowdSpells.CrowdCount(settings.Effects);
             if (n > 0 && n < settings.Effects.Length)
-                reason = "Spells that mix Paralyze, Silence, Pacify or Charm with other effects do not work yet.";
+                reason = "Spells that mix Paralyze, Silence, Pacify, Charm or Soul Trap with other effects do not work yet.";
             else if (n == 0 && settings.TargetType != TargetTypes.CasterOnly)
-                reason = "Only spells cast on yourself, and Paralyze, Silence, Pacify and Charm, work for now.";
+                reason = "Only spells cast on yourself, and Paralyze, Silence, Pacify, Charm and Soul Trap, work for now.";
             return reason == null;
         }
 
@@ -236,6 +236,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (manager.FindIncumbentEffect<DetectEnemy>() != null) flags |= Dfb.MAGIC_F_DETECT_ENEMY;
             if (manager.FindIncumbentEffect<DetectTreasure>() != null) flags |= Dfb.MAGIC_F_DETECT_TREASURE;
             if (manager.FindIncumbentEffect<DetectMagic>() != null) flags |= Dfb.MAGIC_F_DETECT_MAGIC;
+            if (DoomerfallSouls.StarWaiting(player)) flags |= Dfb.MAGIC_F_AZURAS_STAR;
             values[Dfb.SHEET_MAGIC_FLAGS] = flags;
 
             // Daggerfall flies at LevitateMoveSpeed whatever the player's speed; Doom keeps that share of its own speed.

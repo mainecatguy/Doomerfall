@@ -22,9 +22,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     internal static class DoomerfallCrowdSpells
     {
         internal const int EnemiesCap = 100, RadiusCap = 20;
-        static readonly int[] SecondsCap = { 60, 120, 120, 120 };       // Dfb.CROWD_* order
-        static readonly double[] CostShare = { 1.0, 0.5, 1.0 / 3, 0.75 };
-        static readonly string[] Names = { "Paralyze", "Silence", "Pacify", "Charm" };
+        // Soul Trap (goal magic 5) is the fifth: it uses the same numbers, and a trapped monster's death fills a soul gem
+        // (DoomerfallSouls). Its share is Pacify's: it does nothing to the fight.
+        static readonly int[] SecondsCap = { 60, 120, 120, 120, 120 };       // Dfb.CROWD_* order
+        static readonly double[] CostShare = { 1.0, 0.5, 1.0 / 3, 0.75, 1.0 / 3 };
+        static readonly string[] Names = { "Paralyze", "Silence", "Pacify", "Charm", "Soul Trap" };
 
         // Standard settings (shops and converted spells): base, plus, per N levels for enemies, seconds, radius.
         static readonly int[][] Standard =
@@ -33,6 +35,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             new[] { 4, 1, 2, 6, 1, 2, 6, 1, 4 },    // Ranged Attack Suppression
             new[] { 3, 1, 2, 20, 2, 1, 6, 1, 4 },   // Pacify
             new[] { 1, 1, 4, 8, 1, 2, 4, 1, 4 },    // Charm
+            new[] { 1, 1, 4, 10, 2, 1, 4, 1, 4 },   // Soul Trap
         };
 
         internal static bool Active { get { return DoomerfallBridge.SessionActive; } }
@@ -45,6 +48,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (key == "Silence") return Dfb.CROWD_SILENCE;
             if (key.StartsWith("Pacify-")) return Dfb.CROWD_PACIFY;
             if (key == "Charm") return Dfb.CROWD_CHARM;
+            if (key == "SoulTrap") return Dfb.CROWD_SOUL_TRAP;
             return -1;
         }
 
