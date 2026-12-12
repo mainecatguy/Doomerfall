@@ -97,6 +97,47 @@ function Get-Spent { $script:PriorSessionUsd + $script:SessionUsd + $script:Veri
 # The agent's own spend. MaxUsd and the soft limit apply to this; the verifier and reviewer have their own budgets.
 function Get-AgentSpent { $script:PriorSessionUsd + $script:SessionUsd }
 
+# Paths a save commit never takes when they are new (untracked): logs, build output, caches, binaries.
+$SaveDenyPath = '(^|/)(Logs?|Builds?|Library|Temp|obj|bin|\.vs|node_modules|__pycache__|UserSettings|MemoryCaptures)/', '\.(log|tmp|pdb|ilk|obj|exe|dll|pyc|ulf|dmp|zip|7z|rar|bak)$'
+# Text that marks a file as holding machine or license details. Checked on every line a save would add.
+$SaveDenyContent = '\[Licensing', 'Machine ?Bindings?', 'Entitlement', '\.ulf\b', '(?i)[A-Z]:\\Users\\[^\\\s]+\\AppData'
+$SaveMaxBytes = 5MB
+
+# Decides which of the staged changes a save commit may keep. Returns objects with Path and Reason for those it
+# must leave out. Modified and deleted tracked files are only checked for content; new files also for path and size.
+function Get-SaveRejects([string]$Dir) {
+    $rejects = @(); $keptNew = @{}; $newMeta = @()
+    foreach ($line in @(RepoGit $Dir diff --cached --name-status --no-renames)) {
+        $status, $path = $line -split "`t", 2
+        if (-not $path -or $status -eq 'D') { continue }
+        $isNew = $status -eq 'A'
+        $reason = $null
+        if ($isNew) {
+            $base = $path -replace '\.meta$', ''
+            foreach ($rx in $SaveDenyPath) { if ($base -match $rx) { $reason = 'log, build output or cache path'; break } }
+            $full = Join-Path $Dir $path
+            if (-not $reason -and (Test-Path -LiteralPath $full -PathType Leaf) -and (Get-Item -LiteralPath $full).Length -gt $SaveMaxBytes) { $reason = 'over 5 MB' }
+        }
+        if (-not $reason) {
+            $added = @(RepoGit $Dir diff --cached -U0 --no-color -- $path | Where-Object { $_ -match '^\+(?!\+\+)' })
+            foreach ($rx in $SaveDenyContent) { if ($added | Where-Object { $_ -match $rx }) { $reason = 'looks like machine or license details'; break } }
+        }
+        if ($reason) { $rejects += [pscustomobject]@{ Path = $path; Reason = $reason } }
+        elseif ($isNew -and $path -like '*.meta') { $newMeta += $path }
+        elseif ($isNew) { $keptNew[$path] = $true }
+    }
+    # A new .meta file is kept only with the thing it describes: its file, or at least one kept file in its folder.
+    foreach ($m in $newMeta) {
+        $target = $m -replace '\.meta$', ''
+        $keep = $keptNew.ContainsKey($target) -or (Test-Path -LiteralPath (Join-Path $Dir $target) -PathType Leaf) -and -not ($rejects.Path -contains $target)
+        if (-not $keep -and (Test-Path -LiteralPath (Join-Path $Dir $target) -PathType Container)) {
+            $keep = [bool]($keptNew.Keys | Where-Object { $_.StartsWith("$target/") })
+        }
+        if (-not $keep) { $rejects += [pscustomobject]@{ Path = $m; Reason = 'metadata for something left out' } }
+    }
+    $rejects
+}
+
 function Save-Work {
     # Every Unity build rewrites these files, so they must never ride along in an automatic commit.
     foreach ($artifact in $UnityArtifacts) {
@@ -106,6 +147,13 @@ function Save-Work {
     }
     if (RepoGit $Worktree status --porcelain) {
         RepoGit $Worktree add -A | Out-Null
+        # The agent's real work is kept, including new files; logs, build output and anything that looks like
+        # machine or license details stay out of the commit. What is left out is named in the lane log.
+        $rejects = @(Get-SaveRejects $Worktree)
+        foreach ($r in $rejects) {
+            RepoGit $Worktree reset -q HEAD -- $r.Path | Out-Null
+            Write-Host "Save left out $($r.Path) ($($r.Reason))."
+        }
         # Line-ending-only changes can disappear when staged, and an empty commit would stop the run.
         if (RepoGit $Worktree diff --cached --name-only) {
             RepoGit $Worktree commit -q -m "overnight: save work in progress" | Out-Null
