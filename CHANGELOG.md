@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- The player install no longer forces Doom into a window: it starts fullscreen or windowed as last set in Options. Not yet tried in a real install. ([notes](work/notes/20261212-124034.md))
 - Supply crate piles are gone from dungeons; all other dungeon loot stays where it was. A save made inside a dungeon no longer loads if that dungeon's map is rebuilt. ([notes](work/notes/20261212-122335.md))
 - All ammo prices tripled in every tier (Regular: 9 gold a bullet, 27 a shell, 90 a rocket or cell); ammo in old saves and shop stock is repriced on load. ([notes](work/notes/20261212-122823.md))
 - Shop ammo comes as shop lots: weapon smiths and armourers carry lots of one rare material and often a big specialty (300 to 2000), general stores about 200 of each basic kind, other shops a few odd stacks. Total shop ammo is 12% lower than before; how to raise it is open. ([notes](work/notes/20261212-111857.md))
