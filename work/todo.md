@@ -43,12 +43,10 @@ to `work/refinement/` with a "Sent back" note.
 
 21a. `lockpick` 06 (`work/queue/lockpick/06.opus.several-targets.md`), approved by the owner, 2026-12-09, **medium-low priority**: lockpicking minigame with 1 to 5 arcs by lock difficulty, Use or Fire to pick, retries by skill, input held until done, Escape quits.
 21a2. `lockpick` 07 (`work/queue/lockpick/07.opus.minigame-sounds.md`), approved by the owner, 2026-12-09, **medium-low priority, after `lockpick` 06**: propose candidate sounds for the four lockpicking moments (hit, win, miss, pick breaks) for the owner to choose.
-21a3. `mainquestlevels` 04 (`work/queue/mainquestlevels/04.opus.main-quest-dungeon-themes.md`), approved by the owner, 2026-12-09, **medium-low priority**: proposal of main quest dungeon enemy themes, with what Daggerfall had there.
 
 ## Low
 
 21b0. `graveyards` 01 (`work/queue/graveyards/01.opus.skip-random-quests.md`), approved by the owner, 2026-12-09, **low priority**: quests that pick a random dungeon skip the 28 graveyards with no entrance.
-21b01. `mainquestlevels` 05 (`work/queue/mainquestlevels/05.opus.relevel-story-revisits-research.md`), approved by the owner, 2026-12-09, **low priority**: research which main quest revisits have a story reason and new Daggerfall enemies; report back, no game change.
 21b02. `reflex` 01 (`work/queue/reflex/01.sonnet.remove-reflex-list.md`), approved by the owner, 2026-12-10, **low priority**: remove the reflex list from the New Game summary sheet.
 
 21b. `bugfix` c1 (`work/queue/bugfix/c1.sonnet.look-registry-dangling-pointer.md`), approved by the owner, 2026-12-06, **low priority**: look registry keeps no dangling actor pointer.
