@@ -1,6 +1,7 @@
 // Doomerfall test only (-dfcorpsedecaytest <days> <times>): each of the first <times> times Daggerfall follows the
-// player out of a dungeon, this passes <days> game days on Daggerfall's clock, one second later, so corpses left inside
-// are older when the player returns (tools/corpse_decay/corpse_decay.py).
+// player out of a dungeon or out of a town's area, this passes <days> game days on Daggerfall's clock, one second later,
+// so corpses left behind are older when the player returns (tools/corpse_decay/corpse_decay.py,
+// tools/town_corpses/town_corpses.py).
 //
 // Logs one "corpsedecaytest:" line to the bridge log for each step.
 
@@ -32,13 +33,42 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             test.times = wantedTimes;
         }
 
-        void Awake() { PlayerEnterExit.OnTransitionDungeonExterior += OnLeftDungeon; }
-        void OnDestroy() { PlayerEnterExit.OnTransitionDungeonExterior -= OnLeftDungeon; }
+        void Awake()
+        {
+            PlayerEnterExit.OnTransitionDungeonExterior += OnLeftDungeon;
+            PlayerGPS.OnEnterLocationRect += OnEnteredTown;
+            PlayerGPS.OnExitLocationRect += OnLeftTown;
+        }
 
-        void OnLeftDungeon(PlayerEnterExit.TransitionEventArgs args)
+        void OnDestroy()
+        {
+            PlayerEnterExit.OnTransitionDungeonExterior -= OnLeftDungeon;
+            PlayerGPS.OnEnterLocationRect -= OnEnteredTown;
+            PlayerGPS.OnExitLocationRect -= OnLeftTown;
+        }
+
+        // A town counts only after 10 s inside it: the start's sync can step the player over a location's edge.
+        float enteredTown = float.MaxValue;
+
+        void OnLeftDungeon(PlayerEnterExit.TransitionEventArgs args) { Pass("left dungeon"); }
+        void OnEnteredTown(DaggerfallConnect.DFLocation location) { enteredTown = Time.unscaledTime; }
+
+        void OnLeftTown()   // tools/town_corpses/town_corpses.py run NAME decay
+        {
+            if (Time.unscaledTime - enteredTown > 10f)
+                Pass("left town");
+            enteredTown = float.MaxValue;
+        }
+
+        string why;
+
+        void Pass(string reason)
         {
             if (done < times)
+            {
                 at = Time.unscaledTime + 1f;
+                why = reason;
+            }
         }
 
         void Update()
@@ -51,8 +81,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             string before = now.LongDateTimeString();
             uint minutesBefore = now.ToClassicDaggerfallTime();
             now.RaiseTime(days * DaggerfallDateTime.SecondsPerDay);
-            string line = string.Format("corpsedecaytest: left dungeon ({0} of {1}), clock {2} -> {3} (game minute {4} -> {5})",
-                done, times, before, now.LongDateTimeString(), minutesBefore, now.ToClassicDaggerfallTime());
+            string line = string.Format("corpsedecaytest: {6} ({0} of {1}), clock {2} -> {3} (game minute {4} -> {5})",
+                done, times, before, now.LongDateTimeString(), minutesBefore, now.ToClassicDaggerfallTime(), why);
             Debug.Log(line);
             DoomerfallBridge bridge = FindObjectOfType<DoomerfallBridge>();
             if (bridge)

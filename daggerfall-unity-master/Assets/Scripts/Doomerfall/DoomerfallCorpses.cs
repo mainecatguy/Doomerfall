@@ -5,7 +5,7 @@
 // the ones in sight inside its townsfolk lists, and Doom draws them (UZDoom/src/dd_townsfolk.cpp).
 //
 // Corpses decay (owner, 2026-12-04): when the ledger is read for the corpses in sight, a corpse that died more than its
-// type's lifetime ago (3 game days; never for the types in NeverDecays) is dropped. Only the body goes: the death
+// type's lifetime ago (3 game days, for every type) is dropped. Only the body goes: the death
 // stays in the townspeople ledger's dead list and the guards' and creatures' own records.
 
 using System;
@@ -30,17 +30,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
     internal static class DoomerfallCorpses
     {
-        const ulong LifeSeconds = 3 * DaggerfallDateTime.SecondsPerDay;
-
-        // Creatures whose bodies would not rot: metal, bare bone, or already preserved. Listed for the owner to check.
-        static readonly HashSet<int> NeverDecays = new HashSet<int>
-        {
-            (int)MobileTypes.IronAtronach,      // metal
-            (int)MobileTypes.SkeletalWarrior,   // bare bone
-            (int)MobileTypes.Lich,              // a robed skeleton
-            (int)MobileTypes.AncientLich,       // a robed skeleton
-            (int)MobileTypes.Mummy,             // already preserved
-        };
+        const ulong LifeSeconds = 3 * DaggerfallDateTime.SecondsPerDay;   // every type (owner, 2026-12-10)
 
         // Drops the corpses that have decayed by game second `now`, and stamps any without a time of death.
         internal static int Decay(List<DoomerfallCorpse> corpses, ulong now)
@@ -51,7 +41,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 DoomerfallCorpse c = corpses[i];
                 if (c.died == 0)
                     c.died = now;
-                else if (now > c.died + LifeSeconds && !NeverDecays.Contains(c.mobile))
+                else if (now > c.died + LifeSeconds)
                 {
                     corpses.RemoveAt(i);
                     dropped++;

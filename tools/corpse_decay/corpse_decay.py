@@ -1,6 +1,6 @@
 """Corpses decay after 3 game days (owner, 2026-12-04), in Privateer's Hold with stock monsters at area level 30.
 
-usage: corpse_decay.py setup | run NAME [--load] | report NAME FIRST
+usage: corpse_decay.py setup [UZDOOM_RELEASE BRIDGE_DLL LAUNCHER_EXE] | run NAME [--load] | report NAME FIRST
 
 setup:  copies the location record's paired folder (review\\locrecord\\paired; game data stays outside the repo) to
         review\\corpsedecay without its runs, then this worktree's UZDoom, bridge, launcher and Daggerfall Unity builds,
@@ -8,8 +8,8 @@ setup:  copies the location record's paired folder (review\\locrecord\\paired; g
 run:    the location ledger's dungeon route (tools/location_ledger/ledger2.zs, a real kill quest): enter, kill all but
         every tenth monster, leave. Daggerfall then passes 2 game days (-dfcorpsedecaytest 2 2), the player comes back
         (signature "reentry": every corpse still there), saves, leaves, and Daggerfall passes 2 more days (4 in all);
-        the player saves outside. --load loads that save, enters (signature "loaded": only the types that never decay
-        still lie there, and no killed monster is back), leaves, comes back again (signature "return"), leaves and
+        the player saves outside. --load loads that save, enters (signature "loaded": no corpse still lies there, a
+        Revenant and an Arachnotron included, and no killed monster is back), leaves, comes back again (signature "return"), leaves and
         saves outside. --load --again loads that last save, enters ("loaded") and comes back once more ("return").
 report: checks the load run NAME against the first run FIRST and prints PASS or FAIL lines.
 """
@@ -32,7 +32,7 @@ BUILDS = Path(os.environ.get("DD_BUILD", r"D:\dev\DoomDaggerfall-build"))
 UZ_TREE = Path(os.environ["DD_UZ_BUILD"]) if "DD_UZ_BUILD" in os.environ else BUILDS / "uzdoom-questsbasic" / "Release"        # these three are configured from this worktree
 BRIDGE = Path(os.environ["DD_BRIDGE_DLL"]) if "DD_BRIDGE_DLL" in os.environ else BUILDS / "bridge-questsfull" / "Release" / "doomerfall_bridge.dll"
 LAUNCHER = Path(os.environ["DD_LAUNCHER"]) if "DD_LAUNCHER" in os.environ else BUILDS / "launcher-questsfull" / "Release" / "doomerfall-launcher.exe"
-NEVER = {"Revenant", "Arachnotron", "SpiderMastermind"}   # mods/doomerfall/src/doomerfall_corpses.txt, stock classes
+FORMER = {"Revenant", "Arachnotron"}   # on the never-decay list until the owner removed it (2026-12-10); the route kills one of each
 
 ledger2.REVIEW = REVIEW
 for module in (ledger2.ef, ledger2.md, ledger2.pickup, ledger2.base):
@@ -105,13 +105,13 @@ def route(mode):
                    "\t\tcase 9: // Outside: save")
     text = replace(text, 'if (st.timer == 35) { Console.Printf("MDSAVE outside"); level.MakeAutoSave(); }\n\t\t\tif (st.timer > 35 * 2) Finish("passed");',
                    'if (st.timer == 35 * 4) { Console.Printf("MDSAVE outside"); level.MakeAutoSave(); }\n\t\t\tif (st.timer > 35 * 6) Finish("passed");')
-    # The pack at this level is all zombies, so the route also kills a Revenant and an Arachnotron (types that never
-    # decay) beside the player. They have no Daggerfall id: their corpses are kept as Doom's own rows.
+    # The pack at this level is all zombies, so the route also kills a Revenant and an Arachnotron (once on the
+    # never-decay list) beside the player. They have no Daggerfall id: their corpses are kept as Doom's own rows.
     text = replace(text, "\t\t\tChangeItems(p);\n",
                    "\t\t\tChangeItems(p);\n"
                    "\t\t\tfor (int k = 0; k < 2; k++)\n\t\t\t{\n"
                    "\t\t\t\tlet nv = Actor.Spawn(k == 0 ? \"Revenant\" : \"Arachnotron\", p.pos + (k == 0 ? 96 : -96, 96, 0));\n"
-                   "\t\t\t\tif (nv) { nv.DamageMobj(p, p, nv.health + 1, 'None', DMG_FORCED); Console.Printf(\"CDNEVER killed %s\", nv.GetClassName()); }\n"
+                   "\t\t\t\tif (nv) { nv.DamageMobj(p, p, nv.health + 1, 'None', DMG_FORCED); Console.Printf(\"CDFORMER killed %s\", nv.GetClassName()); }\n"
                    "\t\t\t}\n")
     if mode == "again":   # ends at the return, so it never reaches its own phase 17
         text = replace(text, "if (st.phase == 14) { st.phase = 15; st.timer = 0; break; }", 'if (st.phase == 14) { Finish("passed"); break; }')
@@ -140,15 +140,13 @@ def report(name, first):
     _, day2, alive_day2 = dead(first, "reentry")
     _, day4, alive_day4 = dead(name, "loaded")
     _, back, alive_back = dead(name, "return")
-    never_leave = {c: n for c, n in leave.items() if c in NEVER}
     print(f"at leaving: {sum(leave.values())} corpses ({dict(leave)}), {alive_leave} alive")
     print(f"2 days:     {sum(day2.values())} corpses, {alive_day2} alive")
     print(f"4 days:     {sum(day4.values())} corpses ({dict(day4)}), {alive_day4} alive")
     print(f"returned:   {sum(back.values())} corpses ({dict(back)}), {alive_back} alive")
-    decaying = sum(n for c, n in leave.items() if c not in NEVER)
-    check(decaying > 0 and sum(n for c, n in day2.items() if c not in NEVER) == decaying, f"2 days: all {decaying} decaying corpses still lie there")
-    check(sum(n for c, n in day4.items() if c not in NEVER) == 0, "4 days: no decaying corpse is left")
-    check(never_leave and {c: n for c, n in day4.items() if c in NEVER} == never_leave, f"4 days: the never-decaying corpses are all there {never_leave}")
+    decaying = sum(leave.values())
+    check(decaying > 0 and sum(day2.values()) == decaying, f"2 days: all {decaying} corpses still lie there")
+    check(sum(day4.values()) == 0 and FORMER <= set(leave), f"4 days: every corpse is gone, the formerly never-decaying Revenant and Arachnotron too (at leaving: {dict(leave)})")
     check(alive_day4 <= alive_leave and alive_back <= alive_leave, f"no killed monster came back (alive {alive_leave} at leaving, {alive_day4} loaded, {alive_back} returned)")
     check(day4 == back, "leaving and returning after the decay changes nothing")
     for line in ledger2.log(name).splitlines() + ledger2.log(first).splitlines():
@@ -166,6 +164,8 @@ def report(name, first):
 if __name__ == "__main__":
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "setup":
+        # setup [UZDoom Release folder] [bridge dll] [launcher exe]: in place of DD_UZ_BUILD, DD_BRIDGE_DLL, DD_LAUNCHER
+        UZ_TREE, BRIDGE, LAUNCHER = [Path(a) for a in sys.argv[2:5]] + [UZ_TREE, BRIDGE, LAUNCHER][len(sys.argv[2:5]):]
         setup()
     elif command == "run":
         subprocess.Popen = _popen_pk3
@@ -176,7 +176,7 @@ if __name__ == "__main__":
             ledger2.stage_first_save()
         md.run(sys.argv[2], load)
         for line in ledger2.log(sys.argv[2]).splitlines():
-            if line.startswith("CDNEVER"):
+            if line.startswith("CDFORMER"):
                 print(line)
         if not load:
             ledger2.keep_first_save()

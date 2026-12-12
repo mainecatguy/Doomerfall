@@ -10,5 +10,6 @@
   read and the timestamp is more than 3 game days old, the corpse is dropped. This applies to every corpse that can
   decay. Enemies that do not look like they would decay (for example, completely made of metal) last forever. Possibly
   a per-type expiration time.
+  **Replaced 2026-12-10:** every corpse decays; there are no never-decay types (owner, 2026-12-10: "changed my mind, everything decays" ([details](20261210-ui-encounter-batch-owner.md))).
 - **Fast travel** works like Daggerfall's: if fast travel can be interrupted by an encounter in Daggerfall, it can be
   interrupted here in the same way. Fast travel encounters are not implemented yet.

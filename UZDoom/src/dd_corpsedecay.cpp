@@ -6,7 +6,7 @@
 // lifetime is not restored: its row becomes a tombstone. Only the body goes; the death stays, so the monster is never
 // placed again and its pack stays cleared. Items it dropped are their own rows and stay.
 //
-// Lifetimes come from doomerfall_corpses.txt in the Doomerfall mod: a default, and types that never decay. Without a
+// Lifetimes come from doomerfall_corpses.txt in the Doomerfall mod: a default, and optional per-type lifetimes. Without a
 // Daggerfall session there is no game clock, and nothing decays.
 
 #include <unordered_map>
@@ -24,7 +24,6 @@ uint32_t DD_BridgeGameMinutes();
 
 namespace
 {
-	constexpr int NEVER = -1;
 	constexpr int MINUTES_PER_DAY = 24 * 60;
 	struct Rule { FString pattern; int minutes; };
 
@@ -33,7 +32,7 @@ namespace
 	std::vector<Rule> rules;
 	std::unordered_map<int, int> lifeOf;	// by FName index
 
-	// "default <days>", "never <pattern>", "days <pattern> <days>"; '#' starts a comment. First match wins.
+	// "default <days>", "days <pattern> <days>"; '#' starts a comment. First match wins.
 	void Load()
 	{
 		loaded = true;
@@ -50,13 +49,12 @@ namespace
 			auto words = line.Split(" ", FString::TOK_SKIPEMPTY);
 			for (auto &w : words) w.StripLeftRight();
 			if (words.Size() == 2 && words[0].CompareNoCase("default") == 0) defaultMinutes = int(atof(words[1].GetChars()) * MINUTES_PER_DAY);
-			else if (words.Size() == 2 && words[0].CompareNoCase("never") == 0) rules.push_back({ words[1], NEVER });
 			else if (words.Size() == 3 && words[0].CompareNoCase("days") == 0) rules.push_back({ words[1], int(atof(words[2].GetChars()) * MINUTES_PER_DAY) });
 		}
 		DD_DebugPrintf("DDCORPSE lifetimes: default %d minutes, %d rules\n", defaultMinutes, int(rules.size()));
 	}
 
-	// A corpse's lifetime in game minutes, or NEVER. A rule matches the class's name or any of its ancestors'.
+	// A corpse's lifetime in game minutes. A rule matches the class's name or any of its ancestors'.
 	int LifeMinutes(FName cls)
 	{
 		if (!loaded) Load();
@@ -83,5 +81,5 @@ bool DD_CorpseDecayed(FName cls, uint32_t died, uint32_t now)
 {
 	if (!now || !died || now <= died) return false;
 	const int life = LifeMinutes(cls);
-	return life != NEVER && now - died > uint32_t(life);
+	return now - died > uint32_t(life);
 }
