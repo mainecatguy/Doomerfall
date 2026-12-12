@@ -36,6 +36,8 @@ KINDS = {
     "sword": 4.5, "greatsword": 7.5, "axe": 6.0, "hammer": 7.0, "mace": 4.5, "staff": 2.0, "crossbow": 3.0,
     "spell": 0.5, "grenade": 1.0, "flamethrower": 9.0,
 }
+# Owner (2026-12-10): the BFG 9000 is uncommon, though DRLA lists it as standard.
+TIER_OVERRIDE = {"RLBFG9000": "uncommon"}
 TIERS = {"common": 1, "uncommon": 2, "rare": 3, "veryrare": 6, "legendary": 10}
 # Every value x SCALE (owner 2026-11-27, Q&A item 37): a legendary costs 2x its base Daggerfall weapon; proportions stay.
 SCALE = 2 / TIERS["legendary"]
@@ -181,6 +183,7 @@ def main():
         if r["set"] in ("DRLA", "DRLAX"):
             kind, role = drla_kind(r)
             tier = DRLA_TIERS[r["tier"]] if r["set"] == "DRLA" else "common"
+            tier = TIER_OVERRIDE.get(cls, tier)
             pickups = [r["pickup"], r["pickup"] + "Modded"]
         elif r["set"] == "Schism":
             if cls in SCHISM_SKIP:

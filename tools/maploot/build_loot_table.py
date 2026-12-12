@@ -83,6 +83,13 @@ def main():
     by_kind = {}
     for r in rows:
         by_kind.setdefault(r[0], []).append(r)
+    # Owner (2026-12-10): the BFG 9000 is uncommon. DRLA spawns it as a common gun; here it drops as an exotic one, as
+    # often as the Nuclear BFG 9000 (weight 4), the other plain BFG in that group.
+    for r in by_kind["GunCommon"]:
+        if r[1] == "RLBFG9000Pickup":
+            r[0], r[2] = "GunExotic", 4
+    by_kind["GunCommon"] = [r for r in by_kind["GunCommon"] if r[0] == "GunCommon"]
+    by_kind["GunExotic"] += [r for r in rows if r[1] == "RLBFG9000Pickup"]
     table = []
     for kind, items in by_kind.items():
         counted = sum(r[2] for r in items) >= 50

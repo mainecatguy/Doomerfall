@@ -9,7 +9,8 @@
 //             Dwarven, Mithril rare; Adamantium, Ebony very rare; Orcish, Daedric legendary. A tier the loaded set has no
 //             guns in falls to the nearest lower tier with guns, then the nearest higher.
 //   gun       within the tier, a gun whose WeaponValues role uses this weapon kind as its Daggerfall template (Longsword:
-//             rifle; Broadsword: shotgun; Katana: energy...), else any gun in the tier.
+//             rifle; Broadsword: shotgun; Katana: energy...), else any gun in the tier. The Dai-Katana (superweapon role, so only BFGs
+//             in most tiers) has no kind, so it never always gives a BFG (owner 2026-12-10, bfg 01).
 //   pick      seeded by the quest's name, the item's symbol, the weapon kind and its material, so the same quest and
 //             Daggerfall rolls always give the same gun.
 //   material  the weapon's own; enchantments and a MAGIC.DEF or typed name go with it (DoomerfallGunCarry.TakeDaggerfallIdentity).
@@ -89,7 +90,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         tier = t;
             string tierName = DoomerfallShopLots.Tiers[tier];
             List<DoomerfallWeaponValues.Entry> inTier = guns.FindAll(g => g.tier == tierName);
-            List<DoomerfallWeaponValues.Entry> sameKind = shield ? new List<DoomerfallWeaponValues.Entry>() : inTier.FindAll(g => (int)g.template == weapon.TemplateIndex);
+            List<DoomerfallWeaponValues.Entry> sameKind = shield || weapon.TemplateIndex == (int)Weapons.Dai_Katana ? new List<DoomerfallWeaponValues.Entry>() : inTier.FindAll(g => (int)g.template == weapon.TemplateIndex);
             List<DoomerfallWeaponValues.Entry> from = sameKind.Count > 0 ? sameKind : inTier;
             DoomerfallWeaponValues.Entry pick;
             using (new LootSeed.Scope(LootSeed.Of(SeedKind, questName + "|" + symbol, weapon.TemplateIndex, (long)material)))
