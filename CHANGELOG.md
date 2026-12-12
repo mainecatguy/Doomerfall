@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- All ammo prices tripled in every tier (Regular: 9 gold a bullet, 27 a shell, 90 a rocket or cell); ammo in old saves and shop stock is repriced on load. ([notes](work/notes/20261212-122823.md))
 - Shop ammo comes as shop lots: weapon smiths and armourers carry lots of one rare material and often a big specialty (300 to 2000), general stores about 200 of each basic kind, other shops a few odd stacks. Total shop ammo is 12% lower than before; how to raise it is open. ([notes](work/notes/20261212-111857.md))
 - Civil War armies are normal enemies: either side attacks you on sight or sound, and they still fight each other. The stances that ignored you are gone. ([notes](work/notes/20261212-120803.md))
 - Touch spells land on the monster in punch reach, or at punch reach in front of you. ([notes](work/notes/20261212-105207.md))
