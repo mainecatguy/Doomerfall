@@ -1,7 +1,7 @@
 // Where a touch spell lands (owner, 2026-12-09, gamedesign/decisions/20261206-crowd-spells-walls-and-choices-owner.md):
 // on the monster the player touches, or right in front of the player. Touch reach is Doom's basic punch (A_Punch: the
 // default melee range plus MELEEDELTA, 84 units), aimed as the punch aims. Every touch spell finds its point here.
-class DoomerfallTouch
+class DoomerfallTouch play
 {
 	const Reach = DEFMELEERANGE + Actor.MELEEDELTA;
 
