@@ -18,6 +18,7 @@
 **
 */
 
+#include "dd_lookreg.h" // [Doomerfall]
 #include "playsim/dd_treadmill.h" // [Doomerfall]
 #include <math.h>
 #ifdef _MSC_VER
@@ -295,6 +296,7 @@ void FLevelLocals::ClearLevelData(bool fullgc)
 	interpolator.ClearInterpolations();	// [RH] Nothing to interpolate on a fresh level.
 	Thinkers.DestroyAllThinkers(fullgc);
 	ClientSideThinkers.DestroyAllThinkers(fullgc);
+	DD_LookLevelGone(this); // [Doomerfall] the map is unloaded: drop its look registry
 	ClearAllSubsectorLinks(); // can't be done as part of the polyobj deletion process.
 
 	total_monsters = total_items = total_secrets =

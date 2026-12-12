@@ -26,7 +26,8 @@ struct Registry
 	int builtAt = -1;
 };
 
-std::unordered_map<FLevelLocals *, Registry> registries;
+// Never destroyed: actors can still unregister during static destruction at exit, in any order.
+auto &registries = *new std::unordered_map<FLevelLocals *, Registry>;
 
 // By class, which is fixed: Daggerfall's piles, containers and NPCs, and anything Inventory (items, Doom guns and ammo).
 bool PickableClass(PClass *cls)
@@ -50,13 +51,15 @@ bool Wanted(AActor *mo)
 void Rebuild(FLevelLocals *level, Registry &r)
 {
 	for (AActor *mo : r.actors)
-		if (mo) mo->ddLookSlot = -1;
+		if (mo) { mo->ddLookSlot = -1; mo->ddLookLevel = nullptr; }
 	r.actors.clear();
 	r.gaps = 0;
 	TThinkerIterator<AActor> it(level);
 	while (AActor *mo = it.Next())
 	{
 		if (!Wanted(mo)) continue;
+		if (mo->ddLookLevel && mo->ddLookLevel != level) DD_LookUnregister(mo);	// Travelled in from another level.
+		mo->ddLookLevel = level;
 		mo->ddLookSlot = int(r.actors.size());
 		r.actors.push_back(mo);
 	}
@@ -66,24 +69,34 @@ void Rebuild(FLevelLocals *level, Registry &r)
 
 void DD_LookRegister(AActor *mo)
 {
-	if (mo->ddLookSlot >= 0 || !mo->Level || !Wanted(mo)) return;
+	if (!mo->Level || !Wanted(mo)) return;
+	if (mo->ddLookSlot >= 0)
+	{
+		if (mo->ddLookLevel == mo->Level) return;
+		DD_LookUnregister(mo);	// Travelled: leave the old level's list first.
+	}
 	Registry &r = registries[mo->Level];
+	mo->ddLookLevel = mo->Level;
 	mo->ddLookSlot = int(r.actors.size());
 	r.actors.push_back(mo);
 }
 
 void DD_LookUnregister(AActor *mo)
 {
-	if (mo->ddLookSlot < 0 || !mo->Level) return;
-	auto it = registries.find(mo->Level);
-	if (it == registries.end()) return;
-	Registry &r = it->second;
-	if (size_t(mo->ddLookSlot) < r.actors.size() && r.actors[mo->ddLookSlot] == mo)
+	if (mo->ddLookSlot < 0) return;
+	// By the level that holds the slot, not mo->Level: that can be null or another level by now.
+	auto it = registries.find(mo->ddLookLevel);
+	if (it != registries.end())
 	{
-		r.actors[mo->ddLookSlot] = nullptr;
-		r.gaps++;
+		Registry &r = it->second;
+		if (size_t(mo->ddLookSlot) < r.actors.size() && r.actors[mo->ddLookSlot] == mo)
+		{
+			r.actors[mo->ddLookSlot] = nullptr;
+			r.gaps++;
+		}
 	}
-	mo->ddLookSlot = -1;	// Never shrinks the list here: a caller may be walking it.
+	mo->ddLookSlot = -1;
+	mo->ddLookLevel = nullptr;	// Never shrinks the list here: a caller may be walking it.
 }
 
 const std::vector<AActor *> &DD_LookCandidates(FLevelLocals *level, bool fresh)
@@ -99,4 +112,14 @@ const std::vector<AActor *> &DD_LookCandidates(FLevelLocals *level, bool fresh)
 		r.gaps = 0;
 	}
 	return r.actors;
+}
+
+// The level is being freed: its list goes, and any actor still in it (one that travelled out) forgets it.
+void DD_LookLevelGone(FLevelLocals *level)
+{
+	auto it = registries.find(level);
+	if (it == registries.end()) return;
+	for (AActor *mo : it->second.actors)
+		if (mo && mo->ddLookLevel == level) { mo->ddLookSlot = -1; mo->ddLookLevel = nullptr; }
+	registries.erase(it);
 }
