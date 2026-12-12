@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- If a quest teleport fails before you leave, the game now says "Teleport failed. This shouldn't happen, please report a bug." and where to find the log file to upload. ([notes](work/notes/20261212-135505.md))
 - Proposal only, no game change: which Schism or Walpurgis effect each Daggerfall damage spell uses, with damage numbers next to the guns. Waits on the owner. ([proposal](work/notes/20261212-damage-spells-mapping-proposal.md))
 - The New Game summary sheet no longer shows Daggerfall's reflex list; plain stone fills the space. ([notes](work/notes/20261212-133336.md))
 - The list behind the look label can no longer point at something that was removed after changing maps, which could have crashed Doom; the list is dropped on every map change. ([notes](work/notes/20261212-134302.md))
