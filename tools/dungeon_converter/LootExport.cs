@@ -8,10 +8,9 @@
 // each kind on its own, from the unit's fixed seed. Fights are not a basis: an encounter's size follows the area level
 // (one dungeon held 91 monsters at level 1 and 2,040 at level 30), and kills already drop their own gear.
 //
-// Supply crates are placed as their contents, a small cache of guns and extras on one spot. DRLA's crates roll their
-// contents with Doom's live dice and would come back unbroken on a revisit, so they cannot be seeded or stay taken.
-// The guns and packs in caches are part of the targets, not added on top: the loose rates are the targets minus what
-// caches give.
+// Supply crates were placed as their contents, a pile of guns and extras on one spot. The owner removed the piles
+// (2026-12-09: they looked bugged, and their introduction was a miscommunication). The other loot stays as it was: the
+// loose rates are still the targets minus what the piles gave, so the targets below now overstate what dungeons hold.
 //
 // Each dungeon leans (Bayesian surprise; owner rules 2026-12-01): within guns toward one family (pistols, shotguns,
 // bullet guns, launchers, energy, melee), within each mod pack tier toward one pack, within the added powerups toward one
@@ -58,8 +57,9 @@ static partial class Program
     static readonly (double room, double hall) LootCacheTarget = (0.028, 0.011);
     const double LootGizmoRoom = LootDrlaxShare * 0.010 * 5 / 6; // Spots' part; treasure piles give the other sixth.
 
-    // One cache (a DRLA supply crate's contents, part 1: 1.60 guns a crate, 57% common): one gun, a second 60% of the
-    // time; each gun exotic 43%, unique 0.8% (demonic or legendary 1/11 of that), else common; and these extras.
+    // The removed pile (a DRLA supply crate's contents, part 1: 1.60 guns a crate, 57% common): one gun, a second 60% of
+    // the time; each gun exotic 43%, unique 0.8% (demonic or legendary 1/11 of that), else common; and these extras.
+    // Kept only because the loose rates are worked out from it (LooseRate); nothing places a pile.
     const double CacheSecondGun = 0.6, CacheExotic = 0.43, CacheUnique = 0.008;
     static readonly (LootKind kind, double chance)[] CacheExtras =
     {
@@ -144,7 +144,7 @@ static partial class Program
         return last;
     }
 
-    // The loose rate of a kind: its target less what caches give.
+    // The loose rate of a kind: its target less what the removed piles gave (unchanged by their removal).
     static double LooseRate(LootKind kind, bool hall)
     {
         double target = hall ? LootTargets[kind].hall : LootTargets[kind].room;
@@ -163,7 +163,7 @@ static partial class Program
         return Math.Max(0, target - cache * perCache);
     }
 
-    // One placed group: things on one spot (a single item, or a cache's contents). Each thing is (type, arg0).
+    // One placed group: things on one spot (a single item, or none for a removed pile's spot). Each thing is (type, arg0).
     static List<(bool cache, List<(int type, int arg)> things)> LootRollUnit(ulong seed, bool hall, bool room)
     {
         var groups = new List<(bool, List<(int, int)>)>();
@@ -184,35 +184,11 @@ static partial class Program
             ulong r = R();
             if (PickupUnit(r) < p) groups.Add((false, new List<(int, int)> { (LootPowerupType(PickupMix(r, 7)), 0) }));
         }
-        // Caches.
+        // Supply crate piles are removed (owner, 2026-12-09). Their roll is still drawn and a rolled pile still takes its
+        // spot, left empty, so every other item keeps the roll and the spot it had: the map is the old map less the piles.
         {
-            double p = hall ? LootCacheTarget.hall : LootCacheTarget.room;
-            Expect("Cache", p);
-            double guns = 1 + CacheSecondGun;
-            Expect(LootKind.GunCommon.ToString(), p * guns * (1 - CacheExotic - CacheUnique * 12 / 11));
-            Expect(LootKind.GunExotic.ToString(), p * guns * CacheExotic);
-            Expect(LootKind.GunUnique.ToString(), p * guns * CacheUnique);
-            Expect(LootKind.GunDemonic.ToString(), p * guns * CacheUnique / 11 * 4 / 11);
-            Expect(LootKind.GunLegendary.ToString(), p * guns * CacheUnique / 11 * 7 / 11);
-            foreach (var e in CacheExtras) Expect(e.kind.ToString(), p * e.chance);
             ulong r = R();
-            if (PickupUnit(r) < p)
-            {
-                var g = new List<(int, int)>();
-                int count = PickupUnit(PickupMix(r, 1)) < CacheSecondGun ? 2 : 1;
-                for (int k = 0; k < count; k++)
-                {
-                    double u = PickupUnit(PickupMix(r, 10 + k));
-                    double legendary = CacheUnique * (1 + 7.0 / 121), demonic = CacheUnique * 12 / 11;
-                    LootKind kind = u < CacheUnique ? LootKind.GunUnique : u < legendary ? LootKind.GunLegendary
-                        : u < demonic ? LootKind.GunDemonic : u < demonic + CacheExotic ? LootKind.GunExotic : LootKind.GunCommon;
-                    g.Add((LootMarkerType, LootPick(kind, PickupMix(r, 20 + k))));
-                }
-                for (int k = 0; k < CacheExtras.Length; k++)
-                    if (PickupUnit(PickupMix(r, 30 + k)) < CacheExtras[k].chance)
-                        g.Add((LootMarkerType, LootPick(CacheExtras[k].kind, PickupMix(r, 40 + k))));
-                groups.Add((true, g));
-            }
+            if (PickupUnit(r) < (hall ? LootCacheTarget.hall : LootCacheTarget.room)) groups.Add((true, new List<(int, int)>()));
         }
         if (room)
         {
@@ -335,14 +311,11 @@ static partial class Program
             var span = spans.FirstOrDefault(s => s.F == n.F && s.C - s.F >= ActorHeight);
             if (span == null || span.Door >= 0 || (span.Water != NoWater && (span.Water == WaterToCeiling || span.Water > span.F))) continue;
             var (cache, group) = groups[g++];
-            if (cache) lootPlaced["Cache"] = lootPlaced.GetValueOrDefault("Cache") + 1;
-            for (int k = 0; k < group.Count; k++)
+            if (cache) lootPlaced["Removed pile spot"] = lootPlaced.GetValueOrDefault("Removed pile spot") + 1;
+            foreach (var (type, arg) in group)
             {
-                // A cache's things sit side by side, a quarter cell apart around the spot.
-                double ox = k == 0 ? 0 : (k % 2 == 1 ? 1 : -1) * cell * 0.5, oy = k < 3 ? 0 : (k % 2 == 1 ? 1 : -1) * cell * 0.5;
-                if (k >= 3) ox = 0;
-                map.Append(LootThing(x + ox, y + oy, ThingFloor(x + ox, y + oy, span.F, spans[0].F), group[k].type, group[k].arg));
-                CountLoot(group[k].type, group[k].arg);
+                map.Append(LootThing(x, y, ThingFloor(x, y, span.F, spans[0].F), type, arg));
+                CountLoot(type, arg);
             }
             spots.Add((x, y, n.F));
         }

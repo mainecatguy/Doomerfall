@@ -716,9 +716,9 @@ cell caches. About 1 pickup in 50 is a powerup: Berserk, Partial Invisibility or
 rarely a Soulsphere, and very rarely a Megasphere or Invulnerability. A dungeon's leaning is the same in every game.
 
 Dungeons also hold Doom gear, in rooms and along long hallways, at about two thirds of the DRLA X rate (the rest of a
-dungeon's loot is Daggerfall's): about one gun every eight rooms, mostly common with an exotic now and then and the
+dungeon's loot is Daggerfall's): about one gun every twelve rooms, mostly common with an exotic now and then and the
 rare tiers rarer still, plus weapon mod packs, extra powerups, backpacks, now and then a skull or a DRLA X item, and,
-very rarely, a gizmo kit. Sometimes a small cache of a gun or two and an extra lies on one spot. Take them with Use.
+very rarely, a gizmo kit. Each lies on its own spot. Take them with Use.
 Each dungeon leans toward one family of guns (pistols, shotguns, bullet guns, launchers, energy weapons or melee), and
 a few are armories, where some health and ammo is a gun or mod pack instead. Shops are still the likeliest place to
 find the rarest guns.

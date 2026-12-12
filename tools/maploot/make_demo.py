@@ -39,8 +39,8 @@ def main():
         bat.write_text(f'@echo off\r\ncd /d "%~dp0"\r\nstart "" uzdoom\\uzdoom.exe -iwad "{G / "GameResources/wads/DOOM.WAD"}" -config demo.ini '
                        f'-noautoload -nomonsters -skill 3 -file {mods} doomerfall.pk3 "dungeon{n}\\{wad.name}" +map {mapname}\r\n')
         readme += [f"{bat.name}: {target}", *("  " + l for l in lines), ""]
-    readme += ["Look for: guns (more of the leaned family), mod packs, powerups, backpacks, small caches of 1-3 items on one",
-               "spot (supply crate contents), in rooms and in long hallways, on top of the usual health and ammo."]
+    readme += ["Look for: guns (more of the leaned family), mod packs, powerups and backpacks, each on its own spot,",
+               "in rooms and in long hallways, on top of the usual health and ammo. Supply crate piles are removed."]
     (OUT / "README.txt").write_text("\n".join(readme))  # text mode writes Windows line ends
     print((OUT / "README.txt").read_text())
 

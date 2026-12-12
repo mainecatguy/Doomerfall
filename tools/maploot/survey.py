@@ -19,14 +19,15 @@ from pathlib import Path
 
 NEW = r"D:\dev\DoomDaggerfall-build\maploot2\converter\DungeonConverter.exe"
 ARENA2 = r"D:\dev\DoomDaggerfall\GameResources\DAGGER\ARENA2"
-# Goal card (maploot 02): part 1's section 2 at 66%, per room / per hallway. Caches (supply crates) are counted as
-# their own kind; their guns and packs are inside the gun and pack totals.
+# Goal card (maploot 02): part 1's section 2 at 66%, per room / per hallway. The gun and pack totals included the
+# supply crate piles' contents; the owner removed the piles (2026-12-09) and kept the loose rates, so guns, packs and
+# DRLA X items now come out below these targets by what the piles gave (LootExport.cs LooseRate).
 TARGETS = {
     "GunCommon": (0.099, 0.066), "GunExotic": (0.026, 0.017),
     "GunSuperior+GunAssembled": (0.0026, 0.0013),
     "GunUnique": (0.0006, 0.0002), "GunDemonic+GunLegendary": (0.0006 / 11, 0.0002 / 11),
     "ModBasic": (0.0145, 0.011), "ModExotic": (0.0022, 0.0017),
-    "Powerup": (0.064, 0.018), "Backpack": (0.013, 0.018), "Cache": (0.028, 0.011),
+    "Powerup": (0.064, 0.018), "Backpack": (0.013, 0.018),
     "Skull": (0.66 * 0.029 / 48, 0.66 * 0.029 / 48 * 2 / 3), "DrlaxItem": (0.66 * 0.23 / 48, 0.66 * 0.23 / 48 * 2 / 3),
     "Gizmo (spots: 5/6 of 0.0066)": (0.0066 * 5 / 6, 0.0),
 }
