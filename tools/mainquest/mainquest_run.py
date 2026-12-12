@@ -6,8 +6,8 @@ table     no game: each of the 36 main quest scripts (_BRISIEN, S0000*), its wor
 build     this checkout's UZDoom, bridge and launcher into DoomDaggerfall-build/*-MQ_BUILD (default mainquest). Build
           Daggerfall Unity first (AGENTS.md, Building).
 assemble  REVIEW gets those builds, this checkout's Daggerfall Unity player and doomerfall.pk3, and review/quests-full's
-          generated data and "Bugged" save.
-run       loads the Bugged save (a paired session, minimized, on quiet_run's private desktop). Daggerfall's
+          generated data.
+run       a fresh paired session on the City of Daggerfall's town map (MQ_TOWN), minimized, on quiet_run's private desktop. Daggerfall's
           -dfmainquesttest starts each stage in turn (STAGES: comma list, default all), logs where its places, people,
           foes and items went, and puts the quest state back. --enter also moves the player into each stage's dungeon
           the way the stage's own 'teleport pc' does, and Doom must arrive. Writes run/<name>-df.log, then the report.
@@ -190,13 +190,13 @@ def report(df_log):
     for l in lines:
         by_stage[l.split(" ", 1)[0]].append(l)
     # Doom's side of each stage's move: the hold also ends when Doom reports a failure, so look for its arrival.
-    arrived, moving = set(), None
+    arrived, moving, since = {}, None, 0.0
     for l in read(df_log).splitlines():
-        m = re.search(r"mainquesttest: (\S+) enter ", l)
+        m = re.search(r"^([\d.]+) mainquesttest: (\S+) enter \S+ \(", l)
         if m:
-            moving = m.group(1)
-        elif moving and "position sync released, Doom arrived" in l:
-            arrived.add(moving)
+            moving, since = m.group(2), float(m.group(1))
+        elif moving and "position sync released, Doom arrived" in l and moving not in arrived:
+            arrived[moving] = float(l.split()[0]) - since
     done = any(l == "done" for l in lines)
     print(f"Run log: {df_log} ({'finished' if done else 'DID NOT FINISH'})\n")
     print("| Stage | Title | Started | Places | Entered by Doom | Blockers |")
@@ -225,14 +225,16 @@ def report(df_log):
                 blockers.append(f"{sym} resolves to no site")
             elif kind == "Dungeon" and spawn == "0" and items == "0":
                 blockers.append(f"{sym} ({where}) has no quest markers")
-        entered = bool(enter) and "hold released True" in enter and "inside dungeon True" in enter and name in arrived
+        entered = bool(enter) and "inside dungeon True" in enter and name in arrived
         if enter and not entered:
             blockers.append("Doom did not arrive: " + enter.split("enter result: ", 1)[1])
-        total += bool(blockers)
-        if blockers:
+        if entered and arrived[name] > 60:
+            blockers.append(f"warning, not a blocker: Doom took {arrived[name]:.0f} s to arrive (runtime conversion)")
+        total += bool([b for b in blockers if not b.startswith("warning")])
+        if [b for b in blockers if not b.startswith("warning")]:
             blocked.append(name)
         place_text = "; ".join(re.sub(r"^\S+ place (\S+): (\w+) ([^,]*),.*$", r"\1 \2 \3", p) for p in places) or "-"
-        enter_text = "-" if not enter else ("yes" if entered else "NO")
+        enter_text = "-" if not enter else (f"yes, {arrived[name]:.0f} s" if entered else "NO")
         print(f"| {name} | {TITLES.get(name, 'untitled')} | {'yes' if started else 'NO'} | {place_text} | {enter_text} | {'; '.join(blockers) or '-'} |")
     print(f"\nStages with a blocker: {total} of {len(chosen)}")
     known = {l.split()[0] for l in read(HERE / "baseline.txt").splitlines() if l.strip() and not l.startswith("#")}
