@@ -1,0 +1,19 @@
+[bridge] load 1: bundle checked (17 Daggerfall files, hp 100/100, map DDT07154), Doom frozen
+[bridge] load 1: Doom restored map DDT07154 at tic 154, hp 100
+[bridge] load 1: both games resumed, 2186.9 ms frozen, map DDT07154
+DDLOC exterior ledger received
+GP pack here
+GP member loaded RLLostSoul living 25 at 3472,13732
+GP member loaded RLFormerHumanPistol living 20 at 3584,13728
+GP state loaded: 2 living, 0 dead
+DDENC outdoor grid b0001b6555a5c000 enemy 4 at 3592469,11189893: planned, 2 planned, 0 spawned, 0 restored, 2 already here, 8.6 ms
+GP member after6 RLLostSoul living 25 at 3472,13732
+GP member after6 RLFormerHumanPistol living 20 at 3584,13728
+GP state after6: 2 living, 0 dead
+DDMON died b0001b6555a5c000 target -1
+DDMON died b0001b6555a5c001 target -1
+GP acted on 2 (killed all)
+GP member cleared RLLostSoul dead 0 at 3472,13732
+GP member cleared RLFormerHumanPistol dead 0 at 3584,13728
+GP state cleared: 0 living, 2 dead
+GPDONE

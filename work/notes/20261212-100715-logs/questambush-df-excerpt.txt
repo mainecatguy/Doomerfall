@@ -1,0 +1,59 @@
+54829.901 encounters: outdoor b0001bf54fa5c000 Spriggan sent at 3579250,11183433 (Wilderness 'Wilderness' area level 1)
+54829.902 encounters: outdoor b0001b1558a5c000 Spriggan sent at 3576975,11182683 (Wilderness 'Wilderness' area level 1)
+54829.902 encounters: outdoor b0001b2558a5c000 Knight sent at 3589057,11173598 (Wilderness 'Wilderness' area level 1)
+54830.881 encounters: outdoor b0001b5558a5c000 GiantBat sent at 3603058,11177140 (Wilderness 'Wilderness' area level 1)
+54830.882 encounters: outdoor b0001b5558a5c000 came near: waiting for Doom's living check
+54830.882 encounters: outdoor b0001b755aa5c000 GrizzlyBear sent at 3612572,11199652 (Wilderness 'Wilderness' area level 1)
+54830.882 encounters: outdoor b0001b055ba5c000 Spriggan sent at 3575299,11202260 (Wilderness 'Wilderness' area level 1)
+54830.882 encounters: outdoor b0001b155ba5c000 Orc sent at 3573141,11203264 (Wilderness 'Wilderness' area level 1)
+54831.613 questfoetest: C0B10Y07 running: thief kills 0, spellsword kills 0, 33554439 triggered (time scale 1; hour 13, letter gate False; load False in game True peer context 1 target 0 space False building False dungeon False window DaggerfallHUD df map 1878
+54832.275 monsters: ambush b9f6c60660062000 quest C0B10Y07 foe spellsword wave 0 member 0 at doom 0.0,0.0,0.0 in outdoors 187853213 building 0
+54832.276 monsters: outdoor ambush b9f6c60660062000 asked for (spellsword)
+54832.316 monsters: ambush a77f9bf8f89e4000 quest C0B10Y07 foe thief wave 0 member 0 at doom 0.0,0.0,0.0 in outdoors 187853213 building 0
+54832.316 monsters: outdoor ambush a77f9bf8f89e4000 asked for (thief)
+54835.882 encounters: outdoor b0001bf54fa5c000 Spriggan sent at 3579418,11183227 (Wilderness 'Wilderness' area level 1)
+54835.882 encounters: outdoor b0001b2558a5c000 Knight sent at 3589185,11173358 (Wilderness 'Wilderness' area level 1)
+54835.882 encounters: outdoor b0001b755aa5c000 GrizzlyBear sent at 3612688,11199420 (Wilderness 'Wilderness' area level 1)
+54835.882 encounters: outdoor b0001b155ba5c000 Orc sent at 3573295,11203057 (Wilderness 'Wilderness' area level 1)
+54837.118 monsters: ambush a630c08c21a06000 quest C0B10Y07 foe spellsword wave 1 member 0 at doom 0.0,0.0,0.0 in outdoors 187853213 building 0
+54837.118 monsters: outdoor ambush a630c08c21a06000 asked for (spellsword)
+54837.258 monsters: ambush b403d4c853a8d000 quest C0B10Y07 foe thief wave 1 member 0 at doom 0.0,0.0,0.0 in outdoors 187853213 building 0
+54837.258 monsters: outdoor ambush b403d4c853a8d000 asked for (thief)
+54837.884 encounters: outdoor b0001b5558a5c000 GiantBat sent at 3603241,11176941 (Wilderness 'Wilderness' area level 1)
+54839.885 encounters: outdoor b0001b055ba5c000 Spriggan sent at 3575430,11202019 (Wilderness 'Wilderness' area level 1)
+54840.886 encounters: outdoor b0001b755aa5c000 GrizzlyBear sent at 3612804,11199187 (Wilderness 'Wilderness' area level 1)
+54840.886 encounters: outdoor b0001b155ba5c000 Orc sent at 3573448,11202850 (Wilderness 'Wilderness' area level 1)
+54841.799 questfoetest: C0B10Y07 running: thief kills 0, spellsword kills 0, 33554439 triggered, S.02 triggered (time scale 0; hour 13, letter gate False; load False in game True peer context 1 target 0 space False building False dungeon False window Daggerfal
+54841.886 encounters: outdoor b0001bf54fa5c000 Spriggan sent at 3579585,11183024 (Wilderness 'Wilderness' area level 1)
+54841.886 encounters: outdoor b0001b2558a5c000 Knight sent at 3589310,11173122 (Wilderness 'Wilderness' area level 1)
+54843.800 questfoetest: C0B10Y07 running: thief kills 0, spellsword kills 0, 33554439 triggered, S.02 triggered (time scale 1; hour 13, letter gate False; load False in game True peer context 1 target 0 space False building False dungeon False window Daggerfal
+54845.866 monsters: death b403d4c853a8d002 target -1, follower 2, recorded only
+54846.027 monsters: death b9f6c60660062000 target -1, leader, quest foe spellsword, kills 1
+54846.027 monsters: death a77f9bf8f89e4000 target -1, leader, quest foe thief, kills 1
+54846.027 monsters: death a77f9bf8f89e4001 target -1, follower 1, recorded only
+54846.027 monsters: death a77f9bf8f89e4002 target -1, follower 2, recorded only
+54846.027 monsters: death a630c08c21a06000 target -1, leader, quest foe spellsword, kills 2
+54846.027 monsters: death b403d4c853a8d000 target -1, leader, quest foe thief, kills 2
+54846.027 monsters: death b403d4c853a8d001 target -1, follower 1, recorded only
+54846.027 questfoetest: C0B10Y07 running: thief kills 2, spellsword kills 2, 33554439 triggered, S.02 triggered (time scale 1; hour 13, letter gate False; load False in game True peer context 1 target 0 space False building False dungeon False window Daggerfal
+54846.890 encounters: outdoor b0001b5558a5c000 GiantBat sent at 3603426,11176745 (Wilderness 'Wilderness' area level 1)
+54847.891 encounters: outdoor b0001b755aa5c000 GrizzlyBear sent at 3612920,11198955 (Wilderness 'Wilderness' area level 1)
+54847.891 encounters: outdoor b0001b155ba5c000 Orc sent at 3573602,11202644 (Wilderness 'Wilderness' area level 1)
+54849.892 encounters: outdoor b0001bf54fa5c000 Spriggan sent at 3579758,11182816 (Wilderness 'Wilderness' area level 1)
+54849.892 encounters: outdoor b0001b2558a5c000 Knight sent at 3589437,11172880 (Wilderness 'Wilderness' area level 1)
+54850.895 encounters: outdoor b0001b055ba5c000 Spriggan sent at 3575559,11201783 (Wilderness 'Wilderness' area level 1)
+54852.897 encounters: outdoor b0001b1558a5c000 Spriggan sent at 3576940,11182424 (Wilderness 'Wilderness' area level 1)
+54852.897 encounters: outdoor b0001b755aa5c000 GrizzlyBear sent at 3613037,11198723 (Wilderness 'Wilderness' area level 1)
+54853.897 encounters: outdoor b0001b5558a5c000 GiantBat sent at 3603613,11176551 (Wilderness 'Wilderness' area level 1)
+54853.897 encounters: outdoor b0001b155ba5c000 Orc sent at 3573786,11202399 (Wilderness 'Wilderness' area level 1)
+54855.897 encounters: outdoor b0001bf54fa5c000 Spriggan sent at 3579931,11182612 (Wilderness 'Wilderness' area level 1)
+54855.898 encounters: outdoor b0001bf54fa5c000 came near: waiting for Doom's living check
+54855.898 encounters: outdoor b0001b2558a5c000 Knight sent at 3589562,11172642 (Wilderness 'Wilderness' area level 1)
+54857.899 encounters: outdoor b0001b755aa5c000 GrizzlyBear sent at 3613155,11198491 (Wilderness 'Wilderness' area level 1)
+54859.900 encounters: outdoor b0001b055ba5c000 Spriggan sent at 3575686,11201549 (Wilderness 'Wilderness' area level 1)
+54859.900 encounters: outdoor b0001b155ba5c000 Orc sent at 3573972,11202151 (Wilderness 'Wilderness' area level 1)
+54860.900 encounters: outdoor b0001b5558a5c000 GiantBat sent at 3603804,11176357 (Wilderness 'Wilderness' area level 1)
+54861.902 encounters: outdoor b0001bf54fa5c000 Spriggan sent at 3580108,11182406 (Wilderness 'Wilderness' area level 1)
+54861.902 encounters: outdoor b0001b2558a5c000 Knight sent at 3589686,11172402 (Wilderness 'Wilderness' area level 1)
+54862.904 encounters: outdoor b0001b755aa5c000 GrizzlyBear sent at 3613274,11198255 (Wilderness 'Wilderness' area level 1)
+54865.905 encounters: outdoor b0001b155ba5c000 Orc sent at 3574155,11201909 (Wilderness 'Wilderness' area level 1)

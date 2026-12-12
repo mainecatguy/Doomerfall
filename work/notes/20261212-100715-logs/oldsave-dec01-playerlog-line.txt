@@ -1,0 +1,4 @@
+The Player.log line was overwritten by later runs, so it is not kept. It read (post-removal build, first Dec 1 load):
+System.Exception: fsIEnumerableConverter expected Array but got Object in {"ba51eef8e3c02000":{"questUid":0,"foe":"Bard",...
+  at DaggerfallWorkshop.Game.Doomerfall.DoomerfallMonsters.ReadLedger (System.String folder)
+The committed evidence is the Daggerfall-log pair PRE-/POST-oldsave-dec01-df.txt: both builds stop after "items: ledger restored" and never log "monsters: ledger restored".

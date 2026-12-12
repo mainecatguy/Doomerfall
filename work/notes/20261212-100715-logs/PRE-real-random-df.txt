@@ -1,0 +1,9 @@
+56550.512 load 1: restoring Daggerfall from the bundle
+56550.513 items: ledger restored with 0 piles
+56550.515 monsters: ledger restored with 1 deaths
+56550.518 locations: ledger restored with 3 places, 9 facts, 0 dropped piles, 0 follower deaths back in the death ledger
+56550.518 town: ledger restored with 0 deaths and 0 corpses
+56550.519 guards: ledger restored with 0 buildings
+56550.755 load 1: Daggerfall ready, hp 100/100, position 3592070,11181893
+56551.238 load 1: Doom could not restore, holding paused
+56605.781 encounters: an outdoor roll at minute 524023 is not used; outdoor packs come from the place and game time
