@@ -9,6 +9,7 @@ usage: guard_ids.py assemble        builds review\\guard-ids: town data, dfitems
                                     the harness (guard_ids.zs) kills them, autosaves with their corpses kept, the driver
                                     loads that save, Daggerfall calls guards again at 12:05, and the harness kills those.
        guard_ids.py compare         runs fresh1 and fresh2 and checks them against each other.
+       guard_ids.py recheck         compare's checks again on the existing fresh1 and fresh2 logs.
        guard_ids.py check           DOOM.WAD E1M1 with no bridge, stock and with DRLA.
 Wrap the script in quiet_run.py: it starts the launcher.
 """
@@ -118,7 +119,13 @@ def run(name):
         if proc.poll() is None:
             subprocess.call(["taskkill", "/F", "/T", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             proc.wait()
-    body = tc.read(console)
+    return parse(name, reason)
+
+
+def parse(name, reason="done"):
+    """What a run's logs show; reason is how the launch ended (parse alone assumes it ended normally)."""
+    runs = REVIEW / "run" / name
+    body = tc.read(runs / "log-console.txt")
     uzl = tc.read(runs / "uz.log")
     dfl = tc.read(runs / "df.log")
     for line in body.splitlines():
@@ -136,7 +143,8 @@ def run(name):
         "kept": [KEPT.findall(first_df), KEPT.findall(second_df)],
         "taken": len(re.findall(r"guards: id \S+ is taken", second_df)),
         "notkept": len(re.findall(r"not kept \(no location, not inside, or already kept\)", dfl)),
-        "restored": re.findall(r"town: ledger restored with \d+ deaths and (\d+) corpses", second_df),
+        "restored": re.findall(r"town: ledger restored with \d+ deaths and (\d+) corpses", dfl),
+        "listed": (re.findall(r"town: at home in building .*", second_df) or [""])[-1],
         "clock": re.findall(r"guardtest: clock set to (.*)", dfl),
         "spawned": SPAWNED.findall(spawned_text),
         "kills": len(re.findall(r"^GIKILL ", body, re.M)),
@@ -155,6 +163,7 @@ def judge(label, r):
         (f"{label}: every call was at 12:05", len(r["clock"]) >= 2 and all("12:05" in c for c in r["clock"])),
         (f"{label}: corpses of the first call kept ({len(k1)})", len(k1) > 0),
         (f"{label}: the load restored them ({r['restored']})", r["restored"] and int(r["restored"][-1]) >= len(k1)),
+        (f"{label}: after the load, Daggerfall still lists the first call's corpses to Doom", k1 and all(i in r["listed"] for i in k1)),
         (f"{label}: no guard after the load has a kept corpse's or an earlier guard's id", not (set(s2) & set(s1)) and not (set(s2) & set(k1))),
         (f"{label}: taken ids were skipped ({r['taken']})", r["taken"] > 0),
         (f"{label}: no ids repeat inside a pass", len(set(s1)) == len(s1) and len(set(s2)) == len(s2)),
@@ -165,15 +174,24 @@ def judge(label, r):
     return checks
 
 
-def compare():
-    a, b = run("fresh1"), run("fresh2")
+def prefix(x, y):
+    n = min(len(x), len(y))
+    return n > 0 and x[:n] == y[:n]
+
+
+def compare(again=False):
+    a, b = (parse("fresh1"), parse("fresh2")) if again else (run("fresh1"), run("fresh2"))
     checks = judge("fresh1", a) + judge("fresh2", b)
     wa, wb = dict(a["spawned"]), dict(b["spawned"])
     print("fresh1 ids/weapons", [(i, wa.get(i)) for i in a["sent"][0] + a["sent"][1]])
     print("fresh2 ids/weapons", [(i, wb.get(i)) for i in b["sent"][0] + b["sent"][1]])
     checks += [
-        ("two fresh runs: the same guard ids before the load", a["sent"][0] == b["sent"][0] and len(a["sent"][0]) > 0),
-        ("two fresh runs: the same guard ids after the load", a["sent"][1] == b["sent"][1] and len(a["sent"][1]) > 0),
+        # How many guards one call brings is Daggerfall's own live roll (PlayerEntity.SpawnCityGuards, 2 to 5; a crime
+        # reaction the seed audit leaves live), so runs may call different numbers. The ids are one fixed sequence for
+        # this place and minute (a load skips the ids its corpses hold), so one run's ids must start the other's.
+        ("two fresh runs: the guard ids, both calls in order, are one sequence (one run's start the other's)",
+         prefix(a["sent"][0] + a["sent"][1], b["sent"][0] + b["sent"][1])),
+        ("two fresh runs: the first call starts with the same ids", prefix(a["sent"][0], b["sent"][0])),
         ("two fresh runs: each guard id carries the same weapon in Doom",
          all(wa.get(i) == wb.get(i) and wa.get(i) for i in a["sent"][0] + a["sent"][1] if i in b["sent"][0] + b["sent"][1])),
     ]
@@ -199,6 +217,8 @@ if __name__ == "__main__":
             print("PASS" if ok else "FAIL", label)
     elif command == "compare":
         compare()
+    elif command == "recheck":  # compare's checks on the logs of the last compare, without launching
+        compare(True)
     elif command == "playbat":
         write_demo()
     elif command == "check":
