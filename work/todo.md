@@ -31,7 +31,6 @@ to `work/refinement/` with a "Sent back" note.
 0f. `heat` 02 (`work/queue/heat/02.opus.per-gun-heat-test-batch.md`, **high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`.
 
 ##Medium 
-3. `seeds` 01 (`work/queue/seeds/01.opus.quest-foes-and-quest-rolls.md`), approved by the owner, 2026-12-04, **medium priority**: deterministic quest foe names and quest rolls.
 15j. `bugfix` b9 (`work/queue/bugfix/b9.opus.drla-assembly-keeps-material.md`), approved by the owner, 2026-12-06, **medium priority**: DRLA assemblies keep the source weapon's material.
 18. `mainquest` 02 (`work/queue/mainquest/02.opus.main-quest-pass.md`), owner 2026-12-02, medium-low priority: play every
    main quest stage and list blockers, with fast scripted runs that become a weekly health test (owner, 2026-12-04). **Runs only after the known quest issues are fixed (`questsfull`) and magic works (`magic` cards for Mark and Recall and
