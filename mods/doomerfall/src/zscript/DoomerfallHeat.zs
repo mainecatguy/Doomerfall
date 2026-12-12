@@ -210,6 +210,25 @@ class DoomerfallHeat : StaticEventHandler
 		return a ? a.Amount : -1;
 	}
 
+	// A load or New Game (no next map: not a map change) starts every gun cold: heat is not saved, and the level clock
+	// the stamps count in starts again.
+	override void WorldUnloaded(WorldEvent e)
+	{
+		if (e.NextMap != "") return;
+		double hottest = 0;
+		for (int i = 0; i < mClass.Size(); i++)
+			hottest = max(hottest, mHeat[i]);
+		DDLog.Debug(String.Format("heat: a load or New Game cooled %d guns, hottest %.1f", mClass.Size(), hottest));
+		for (int i = 0; i < mClass.Size(); i++)
+		{
+			mHeat[i] = 0;
+			mStamp[i] = 0;
+			mLastShot[i] = -100000;
+		}
+		mWeapon = null;
+		mVisible = 0;
+	}
+
 	override void WorldTick()
 	{
 		if (!CVar.GetCVar("dd_heat").GetBool())

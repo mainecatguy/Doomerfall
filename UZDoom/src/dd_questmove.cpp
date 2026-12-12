@@ -105,6 +105,16 @@ bool DD_QuestMoveEvent(const dfb_event &e, int64_t now)
 
 bool DD_QuestMoveRunning() { return state != QmIdle; }
 
+// A synchronized load is restoring Doom (dd_bridge.cpp LoadRestoreDoom): a move under way belongs to the game being left.
+// Daggerfall has already dropped its side (DoomerfallQuestStandIns.OnGameLoaded), so nothing is sent.
+void DD_QuestMoveDropForLoad()
+{
+	if (state == QmIdle) return;
+	Log("quest move: dropped at stage %d, a game is being loaded", int(state));
+	state = QmIdle;
+	quietSince = 0;
+}
+
 void DD_QuestMovePump(int64_t now)
 {
 	DD_QuestMoveTestFrame(now); // Test only: -dfquestmovefail

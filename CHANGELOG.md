@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- Loading a save drops a quest teleport or Recall under way, weapon heat and unreported XP from the game being left; Daggerfall stays paused for as long as Doom is loading. ([notes](work/notes/20261212-092935.md))
 - Quest targets stay out of other monsters' fights: neither side can hurt or target the other, and they join no Civil War army. ([notes](work/notes/20261212-101516.md))
 - Removed the unused code for the old random outdoor packs; play is unchanged. ([notes](work/notes/20261212-100715.md))
 - Closed shops and locked houses stay shut, by Daggerfall's hours and lock rules. Lockpicks (the dungeon minigame) and the Open spell are the ways in. ([notes](work/notes/20261212-093945.md))

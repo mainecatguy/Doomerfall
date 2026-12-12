@@ -3052,6 +3052,9 @@ void DDTreadmill_Serialize(FLevelLocals *Level, FSerializer &arc)
 	townActive = false;
 	dd_tm_intown = 0;
 	handoff.pending = false;
+	travel.pending = buildingRequest.pending = false;	// [Doomerfall] requests from the game being left (a quest move, a door)
+	dungeonRequest = pendingDoor = -1;
+	DD_DoorsBuildingForget();	// and the lock question or lockpicking that went with the door
 	resumePending = false;
 	resumeTown = -1;
 	int format = 0;

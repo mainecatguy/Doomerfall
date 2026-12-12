@@ -44,6 +44,16 @@ class DoomerfallSkillXp : StaticEventHandler
 		if (skill >= 0 && skill < MaxSkills) useHp[skill] = min(useHp[skill] + counted, 0x3FFFFFFF);
 	}
 
+	// A load or New Game (no next map: not a map change) leaves the game the remainders were earned in.
+	override void WorldUnloaded(WorldEvent e)
+	{
+		if (e.NextMap != "") return;
+		int uses = 0;
+		for (int i = 0; i < MaxSkills; i++) { uses += useHp[i]; useHp[i] = 0; }
+		DDLog.Debug(String.Format("skillxp: a load or New Game dropped %d HP of unreported XP and %d HP of weapon uses", xpHp, uses));
+		xpHp = 0;
+	}
+
 	override void WorldTick()
 	{
 		if (level.maptime % FlushTics) return;

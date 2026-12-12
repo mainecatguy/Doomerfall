@@ -25,7 +25,6 @@ to `work/refinement/` with a "Sent back" note.
 - Open owner questions from merged work: Doomguy borrows the Warrior's attributes, biography and broadsword; picking a self spell casts it at once.
 
 ## Ready, highest priority first
-00b. `levelup` 03 (`work/queue/levelup/03.opus.load-and-death-audit.md`), approved by the owner, 2026-12-10, **critical priority**, after levelup 02: audit clean loads and death sync, fix what it finds, report what it passes on.
 00b5. `oversightfix` 06 (`work/queue/oversightfix/held/06.sonnet.overnight-commits-only-work.md`), approved by the owner, 2026-12-10, **critical priority**: overnight lane saves commit only their work, never logs with machine or license details. Cannot run in a lane: lanes may not change `scripts/overnight/`, so the Manager runs it outside the queue.
 0b. `magic` 08 (`work/queue/magic/08.opus.touch-spells-centre.md`), approved by the owner, 2026-12-09, **high priority**: touch spells land on the touched monster or at Doom punch reach in front of the player, through one common point.
 0c. `magic` 09 (`work/queue/magic/09.opus.crowd-spells-line-of-sight.md`), approved by the owner, 2026-12-09, **high priority, after `magic` 08**: crowd spells affect the nearest X monsters Doom's splash would reach (sight and distance), so walls block them.

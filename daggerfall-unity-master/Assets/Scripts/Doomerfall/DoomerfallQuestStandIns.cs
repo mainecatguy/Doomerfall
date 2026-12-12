@@ -164,8 +164,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             retryAction = null;
             retryAt = -1;
-            if (spellMove)
-                Release("a game was loaded during the Recall, which is dropped");   // the loaded game keeps its own anchor
+            retried = null;
+            // Any move under way belongs to the game being left (Doom drops its side when it restores, dd_questmove.cpp
+            // DD_QuestMoveDropForLoad). A quest's teleport is dropped as a Recall is: the loaded game keeps its own place
+            // and anchor, and the position sync follows Doom's restored place again.
+            sendIn = -1;
+            if (sync.QuestMoveHold)
+                Release(spellMove ? "a game was loaded during the Recall, which is dropped" : "a game was loaded during the quest's teleport, which is dropped");
         }
 
         bool OnRetryWait(IQuestAction action)

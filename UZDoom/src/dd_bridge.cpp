@@ -106,6 +106,7 @@ bool DD_DoorsEvent(const dfb_event &e);
 bool DD_QuestMoveEvent(const dfb_event &e, int64_t now); // [Doomerfall] dd_questmove.cpp
 void DD_QuestMovePump(int64_t now);
 bool DD_QuestMoveRunning(); // no save while Doom follows a quest's teleport (Daggerfall holds its side)
+void DD_QuestMoveDropForLoad();
 bool DD_DoorsNetEvent(dfb_session *session, const char *name);
 void DD_DoorsFrame(uint32_t context, bool inSpace, int32_t target);
 void DD_SetupLevelLoaded(bool fromSave);
@@ -862,7 +863,9 @@ bool DD_BridgeSaveActive();
 
 static bool UiCanOpen()
 {
-	if (gamestate != GS_LEVEL || flowHold || players[consoleplayer].health <= 0 || DDTreadmill_HandoffPending() || DD_BridgeSaveActive()) return false; // Not while going through a door or map seam, or saving.
+	// Not while going through a door or map seam, or saving, or dead in either game: Daggerfall's death reaches Doom's pawn
+	// only on its next think, so a paused Doom (its menus) could otherwise open Daggerfall's windows for a dead player.
+	if (gamestate != GS_LEVEL || flowHold || players[consoleplayer].health <= 0 || (peerState.hp_flags & DFB_HPF_DEAD) || DDTreadmill_HandoffPending() || DD_BridgeSaveActive()) return false;
 	if (!peerSeen || peerStale || peerState.df_phase != DFB_DF_PHASE_PLAY)
 	{
 		Printf("Daggerfall is not ready to show that menu.\n");
@@ -881,6 +884,7 @@ static const char *UiBlockReason(bool &never)
 	never = true;
 	if (flowHold) return "no game both halves agree on (title or failed load)";
 	if (players[consoleplayer].health <= 0) return "Doom's player is dead";
+	if (peerState.hp_flags & DFB_HPF_DEAD) return "Daggerfall's player is dead";
 	never = false;
 	if (DDTreadmill_HandoffPending()) return "going through a door or map seam";
 	if (DD_BridgeSaveActive()) return "saving";
@@ -2202,6 +2206,8 @@ void SendLoadDone(bool ok)
 void LoadRestoreDoom()
 {
 	hpMirroredPawn = nullptr;
+	DD_QuestMoveDropForLoad(); // a quest's teleport or a Recall from the game being left
+	questMoveSaveOwed = false;
 	bool ok = false;
 	try
 	{
