@@ -1,6 +1,6 @@
 """Corpses decay after 3 game days (owner, 2026-12-04), in Privateer's Hold with stock monsters at area level 30.
 
-usage: corpse_decay.py setup | run NAME [--load] | report NAME FIRST
+usage: corpse_decay.py setup [UZDOOM_RELEASE BRIDGE_DLL LAUNCHER_EXE] | run NAME [--load] | report NAME FIRST
 
 setup:  copies the location record's paired folder (review\\locrecord\\paired; game data stays outside the repo) to
         review\\corpsedecay without its runs, then this worktree's UZDoom, bridge, launcher and Daggerfall Unity builds,
@@ -164,6 +164,8 @@ def report(name, first):
 if __name__ == "__main__":
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "setup":
+        # setup [UZDoom Release folder] [bridge dll] [launcher exe]: in place of DD_UZ_BUILD, DD_BRIDGE_DLL, DD_LAUNCHER
+        UZ_TREE, BRIDGE, LAUNCHER = [Path(a) for a in sys.argv[2:5]] + [UZ_TREE, BRIDGE, LAUNCHER][len(sys.argv[2:5]):]
         setup()
     elif command == "run":
         subprocess.Popen = _popen_pk3

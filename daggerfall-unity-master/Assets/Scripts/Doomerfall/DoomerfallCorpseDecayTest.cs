@@ -36,17 +36,29 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         void Awake()
         {
             PlayerEnterExit.OnTransitionDungeonExterior += OnLeftDungeon;
+            PlayerGPS.OnEnterLocationRect += OnEnteredTown;
             PlayerGPS.OnExitLocationRect += OnLeftTown;
         }
 
         void OnDestroy()
         {
             PlayerEnterExit.OnTransitionDungeonExterior -= OnLeftDungeon;
+            PlayerGPS.OnEnterLocationRect -= OnEnteredTown;
             PlayerGPS.OnExitLocationRect -= OnLeftTown;
         }
 
+        // A town counts only after 10 s inside it: the start's sync can step the player over a location's edge.
+        float enteredTown = float.MaxValue;
+
         void OnLeftDungeon(PlayerEnterExit.TransitionEventArgs args) { Pass("left dungeon"); }
-        void OnLeftTown() { Pass("left town"); }   // tools/town_corpses/town_corpses.py run NAME decay
+        void OnEnteredTown(DaggerfallConnect.DFLocation location) { enteredTown = Time.unscaledTime; }
+
+        void OnLeftTown()   // tools/town_corpses/town_corpses.py run NAME decay
+        {
+            if (Time.unscaledTime - enteredTown > 10f)
+                Pass("left town");
+            enteredTown = float.MaxValue;
+        }
 
         string why;
 
