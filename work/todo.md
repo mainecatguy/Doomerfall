@@ -51,7 +51,7 @@ to `work/refinement/` with a "Sent back" note.
 
 ## Very low
 
-30. `corpses` 01 (`work/queue/corpses/01.sonnet.all-corpses-decay.md`), approved by the owner, 2026-12-10, **very low priority**: every corpse decays; never-decay list removed.
+30. `corpses` 01 (`work/queue/corpses/01.opus.all-corpses-decay.md`), approved by the owner, 2026-12-10, **very low priority**: every corpse decays; never-decay list removed.
 
 ## Held until a condition is met (may start without asking once it is)
 
