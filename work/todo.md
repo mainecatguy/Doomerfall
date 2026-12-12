@@ -45,7 +45,7 @@ to `work/refinement/` with a "Sent back" note.
 
 
 
-27. `seeds` 04 (`work/queue/seeds/held/04.opus.remaining-random-audit.md`), approved by the owner, 2026-12-04, **low priority**: finish the seed audit.
+27. `seeds` 04 (`work/queue/seeds/04.opus.remaining-random-audit.md`), approved by the owner, 2026-12-04, **low priority**: finish the seed audit.
 28. `seeds` 03 (`work/queue/seeds/held/03.sonnet.guard-and-creature-ids.md`), approved by the owner, 2026-12-04, **very low priority**: guard and creature ids from the clock.
 
 30c. `bugfix` 29 (`work/queue/bugfix/29.sonnet.loot-polls-scan-whole-dungeon.md`), approved by the owner, 2026-12-05, **low priority**: two loot polls stop scanning the whole dungeon four times a second (after bugfix 22).
