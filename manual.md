@@ -686,10 +686,10 @@ Regular ammo, but they deal mostly in higher tiers: lots of one material in seve
 and cells, about 200 bullets' worth each), and most have a specialty they carry a lot of, from 300 up to 2,000 bullets'
 worth. Armorers are like weapon smiths, but most carry no Regular ammo at all. Other shops keep a small grab bag of a
 few odd stacks, 30 to 50 bullets' worth each, of any kind and tier. Each shop has its own habits, which stay the same in
-every game. Better shops stock more, bigger specialties and rarer tiers. Regular ammo costs 3 gold a bullet, 9 a shell,
-30 a rocket and 30 a cell, before the shop's own prices. Energy cells are expensive on purpose. Higher tiers cost more per round. A cell or a rocket costs 30 gold at
-Regular, 50 Steel, 70 Silver, 140 Moonstone, 150 Dwemer, 280 Adamantium, 320 Orichalcum, 400 Mithril, 450 Ebony and
-750 Daedric. A bullet costs a tenth of that and a shell three tenths.
+every game. Better shops stock more, bigger specialties and rarer tiers. Regular ammo costs 9 gold a bullet, 27 a shell,
+90 a rocket and 90 a cell, before the shop's own prices. Energy cells are expensive on purpose. Higher tiers cost more per round. A cell or a rocket costs 90 gold at
+Regular, 150 Steel, 210 Silver, 420 Moonstone, 450 Dwemer, 840 Adamantium, 960 Orichalcum, 1,200 Mithril, 1,350 Ebony and
+2,250 Daedric. A bullet costs a tenth of that and a shell three tenths.
 
 **Every shop has its own rhythm, the same in every game.** Some get a small delivery every few days; others get one
 big delivery on a fixed day each week, fortnight or month, and their shelves thin out in between, so it pays to learn
