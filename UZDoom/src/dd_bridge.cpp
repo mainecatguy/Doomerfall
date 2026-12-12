@@ -2216,6 +2216,7 @@ void LoadRestoreDoom()
 	int doorAction, doorTarget;
 	double doorX, doorY;
 	if (ok && DDTreadmill_CurrentDoor(doorAction, doorX, doorY, doorTarget)) DD_BridgeTransition(doorAction, doorX, doorY, doorTarget);
+	if (ok) DD_ItemsSendStarter(); // The loaded mods' gun set, for shop stock: a fresh session never had a New Game to send it.
 	SendLoadDone(ok);
 	if (!ok)
 	{

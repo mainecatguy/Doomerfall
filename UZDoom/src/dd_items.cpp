@@ -1170,7 +1170,7 @@ void DD_ItemsResync()
 	sentLevel = -2;
 }
 
-// New Game and plain Daggerfall load arrivals (NgSendArrived): tells Daggerfall the starter gun, the loaded mods' pistol (DRLA's RLPistol, else
+// New Game and plain Daggerfall load arrivals (NgSendArrived), and Doomerfall save loads (LoadRestoreDoom, for the gun set shops stock): tells Daggerfall the starter gun, the loaded mods' pistol (DRLA's RLPistol, else
 // stock Pistol) by its world pickup class, its weapon slot, and the player class's start amount of its reserve ammo.
 void DD_ItemsSendStarter()
 {
