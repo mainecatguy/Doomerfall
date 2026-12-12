@@ -371,6 +371,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             if (PlayerEntity.ReadyToLevelUp)
             {
                 leveling = true;
+                Serialization.SaveLoadManager.OnStartLoad -= DiscardLevelUp; Serialization.SaveLoadManager.OnStartLoad += DiscardLevelUp; // Doomerfall: a load ends it
                 DaggerfallUI.Instance.PlayOneShot(levelUpSound);
 
                 int bonusPool;
@@ -432,7 +433,19 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             }
         }
 
-        public bool DoomerfallTryClose() { return CheckIfDoneLeveling(); } // Doomerfall: the journal's travel closes the sheet as Exit does
+        public bool DoomerfallTryClose() { return CheckIfDoneLeveling(); } // Doomerfall: the journal's travel and Doom's close key close the sheet as Exit does
+
+        // Doomerfall: this sheet is kept for the whole session (DaggerfallUI), so a level-up's rollout would outlive a load
+        // and its Exit would write the old game's stats over the loaded character. A load ends the rollout unspent: the
+        // level-up belonged to the game being left, and the loaded save has its own level and stats.
+        void DiscardLevelUp(Serialization.SaveData_v1 saveData)
+        {
+            Serialization.SaveLoadManager.OnStartLoad -= DiscardLevelUp;
+            if (!leveling)
+                return;
+            leveling = false;
+            NativePanel.Components.Remove(statsRollout);
+        }
 
         bool CheckIfDoneLeveling()
         {

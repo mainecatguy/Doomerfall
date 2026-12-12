@@ -60,8 +60,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         /// <summary>True while Daggerfall's character sheet holds a level-up whose attribute points are not yet
-        /// assigned (set from the sheet's SKILLS button hook). The sheet may have been closed by Doom's close key with
-        /// the points still in its stat rollout; another level-up would re-roll them, so buying waits.</summary>
+        /// assigned (set from the sheet's SKILLS button hook). Doom's close key and travel from the journal keep that
+        /// sheet open (DoomerfallUi.CloseToHud), and a load ends the rollout, so this is a guard: if a window were ever
+        /// popped with the points still in its rollout, another level-up would re-roll them, so buying waits.</summary>
         internal static System.Func<bool> AttributePointsPending = () => false;
 
         /// <summary>Buys one point. True when bought; the menu checks Capped, the pool and AttributePointsPending first.</summary>

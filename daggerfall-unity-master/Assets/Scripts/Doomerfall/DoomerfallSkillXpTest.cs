@@ -240,8 +240,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             P.SkillXp -= 100000;
             Log(string.Format("SXLEVELINGAFTER top {0} level {1}", Top.GetType().Name, P.Level));
 
-            // Doom's close key on the leveling sheet: DoomerfallUi.OnClose pops to the HUD without the sheet's own
-            // close, so the points stay unassigned in its rollout. Then the menu opens as Doom's skills key opens it
+            // A forced pop of the leveling sheet (Doom's close key no longer does this: DoomerfallUi.CloseToHud keeps the
+            // sheet), so the points stay unassigned in its rollout, checks the guard. Then the menu opens as Doom's skills key opens it
             // (DoomerfallUi, UI_SKILLS) and tries to buy through another threshold; buying must wait.
             var rollout = typeof(DaggerfallCharacterSheetWindow).GetField("statsRollout", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(sheet) as StatsRollout;
             int poolBefore = rollout.BonusPool, workingBefore = StatSum(rollout.WorkingStats);

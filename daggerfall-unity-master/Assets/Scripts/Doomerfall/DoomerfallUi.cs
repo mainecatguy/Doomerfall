@@ -242,7 +242,23 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             onReadback = OnReadback;
             DaggerfallTravelPopUp.OnPostFastTravel += OnPostFastTravel;
             TransportManager.OnTransportModeChanged += OnTransportModeChanged;
+            Serialization.SaveLoadManager.OnStartLoad += CloseWindowsForLoad;
             StartCoroutine(CaptureLoop());
+        }
+
+        // Daggerfall closes every window when a save is loaded (DaggerfallUnitySaveGameWindow.LoadGame, PopToHUD). Doom's
+        // loads (quickload, its load menu, its death screen) restore through SaveLoadManager.LoadFromFolder and skip that
+        // window, so a window from the game being left (a level-up sheet Doom could not show, a quest's message) would
+        // otherwise stay open over the loaded one. Every load closes them here, the same way, before the save is restored.
+        void CloseWindowsForLoad(Serialization.SaveData_v1 saveData)
+        {
+            if (!DaggerfallUI.Instance)
+                return;
+            IUserInterfaceWindow top = DaggerfallUI.UIManager.TopWindow;
+            if (top != null && !(top is DaggerfallHUD))
+                bridge.LogLine("ui: a load closed Daggerfall's open windows, top was " + top.GetType().Name);
+            DaggerfallUI.Instance.PopToHUD();
+            nextAskAt = askStartedAt = 0;
         }
 
         // Daggerfall's screen fade only advances in FadeBehaviour.OnGUI, one step per call. When the window gets no GUI
@@ -726,7 +742,27 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (waitingForWindow)
                 Finish(Dfb.UI_REASON_DOOM);
             else
-                DaggerfallUI.Instance.PopToHUD();
+                CloseToHud();
+        }
+
+        // Doom's close key closes every window down to the HUD, except a character sheet whose own Exit refuses: a
+        // level-up's attribute points not yet spent. Daggerfall never lets that sheet close (Exit, Escape and its key all
+        // check), so it stays with Daggerfall's own message, and the menu stays open. A sheet that may close goes through
+        // the same check, so its Exit's work (clearing the skills raised since the last look) runs too.
+        void CloseToHud()
+        {
+            IUserInterfaceManager ui = DaggerfallUI.UIManager;
+            for (int i = 0; i < 32 && ui.TopWindow != null && !(ui.TopWindow is DaggerfallHUD); i++)
+            {
+                var sheet = ui.TopWindow as DaggerfallCharacterSheetWindow;
+                if (sheet != null && !sheet.DoomerfallTryClose())
+                {
+                    closeReason = 0;
+                    bridge.LogLine("ui: Doom's close key kept the character sheet, its level-up points are not spent");
+                    return;
+                }
+                ui.PopWindow();
+            }
         }
 
         void Finish(uint reason)
@@ -965,6 +1001,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             DaggerfallTravelPopUp.OnPostFastTravel -= OnPostFastTravel;
             TransportManager.OnTransportModeChanged -= OnTransportModeChanged;
+            Serialization.SaveLoadManager.OnStartLoad -= CloseWindowsForLoad;
             DoomerfallInput.End();
             if (scaled)
                 scaled.Release();
