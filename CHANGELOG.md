@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- City guards called at the same place and game time carry the same weapons in every game, and a new guard is never mistaken for one whose body is in the save. How many guards come is still random. ([notes](work/notes/20261212-161210.md))
 - Daggerfall searches a dungeon for loot only when new loot appears, not about eight times a second. In Castle Daggerfall that saves about 3 to 15 ms of work a second. ([notes](work/notes/20261212-152031.md))
 - Monsters placed in dungeons look toward the nearest door they have a clear line to, about 57% of them in four dungeons; the rest keep their random direction. Open archways do not count as doors. ([notes](work/notes/20261212-152145.md))
 - More of the world is the same at the same place and time: where quest items are hidden, who has work, houses for sale, bookshelves, region events and prices, and a coven's daedra of the day. Weather is not included yet. ([notes](work/notes/20261212-150803.md))
