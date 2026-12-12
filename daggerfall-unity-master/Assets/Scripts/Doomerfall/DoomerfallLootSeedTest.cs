@@ -39,15 +39,23 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             get
             {
                 return GameManager.HasInstance && GameManager.Instance.PlayerEntity != null && GameManager.Instance.PlayerGPS != null
-                    && GameManager.Instance.StateManager.CurrentState == StateManager.StateTypes.Game
+                    && GameManager.Instance.PlayerObject != null && !string.IsNullOrEmpty(GameManager.Instance.PlayerEntity.Name)
                     && !GameManager.Instance.SaveLoadManager.LoadInProgress && !GameManager.Instance.PlayerEnterExit.IsRespawning;
             }
         }
 
         IEnumerator Start()
         {
-            while (!Ready || Time.frameCount < 600)
+            Log("LSATTACHED");
+            float giveUp = Time.realtimeSinceStartup + 150f;
+            while ((!Ready || Time.frameCount < 600) && Time.realtimeSinceStartup < giveUp)
                 yield return null;
+            if (!Ready)
+            {
+                Log("LSFAIL never ready: state " + (GameManager.HasInstance ? GameManager.Instance.StateManager.CurrentState.ToString() : "no game manager"));
+                Log("LSDONE");
+                yield break;
+            }
             yield return new WaitForSecondsRealtime(3f);
             try { Phase1(); }
             catch (Exception e) { Log("LSFAIL exception " + e); Log("LSDONE"); yield break; }
