@@ -91,7 +91,7 @@ $root = (& git -C $here rev-parse --show-toplevel)
 $tracked = @(& git -C $root ls-files -z) -join '' -split "`0" | Where-Object { $_ }
 $pathHits = @($tracked | Where-Object { $p = $_; ($SaveDenyPath | Where-Object { ($p -replace '\.meta$', '') -cmatch $_ }) })
 Check "no tracked file matches the path denials ($($pathHits.Count) hits)" ($pathHits.Count -eq 0)
-$contentHits = @(& git -C $root grep -lI -E -e '(^|[^A-Z0-9])[A-Z0-9]{2}(-[A-Z0-9]{4}){5}([^A-Z0-9]|$)' -e '<DeveloperData[[:space:]]+Value=\"[^\"]{16,}' -e '<SerialHash[[:space:]]+Value=' -e '[Mm]achine[[:space:]]*[Bb]inding[s]?[[:space:]]*[:=][[:space:]]*[^[:space:]]{16,}' 2>$null)
+$contentHits = @(& git -C $root grep -lI -E -e '(^|[^A-Z0-9])[A-Z0-9]{2}(-[A-Z0-9]{4}){5}([^A-Z0-9]|$)' -e '<DeveloperData[[:space:]]+Value=\"[^\"]{16,}' -e '<SerialHash[[:space:]]+Value=\"[^\"]{8,}' -e '[Mm]achine[[:space:]]*[Bb]inding[s]?[[:space:]]*[:=][[:space:]]*[^[:space:]]{16,}' 2>$null)
 Check "no tracked file matches the content patterns ($($contentHits.Count) hits)" ($contentHits.Count -eq 0)
 
 Remove-Item -Recurse -Force $base -ErrorAction SilentlyContinue

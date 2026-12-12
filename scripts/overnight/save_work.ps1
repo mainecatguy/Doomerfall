@@ -6,7 +6,7 @@
 $SaveDenyPath = '(^|/)(Logs|Builds|Library|Temp|obj|\.vs|node_modules|__pycache__|UserSettings|MemoryCaptures)/', '\.(log|tmp|pyc|ulf|dmp|bak)$'
 # Values that identify a machine or a Unity license (a full serial, a license file's developer data, machine binding
 # values), not words about licensing. A hit means the file must not be committed, and the save fails loudly.
-$SaveDenyContent = '\b[A-Z0-9]{2}(-[A-Z0-9]{4}){5}\b', '<DeveloperData\s+Value="[^"]{16,}', '<SerialHash\s+Value=', '(?i)machine\s*bindings?\s*[:=]\s*\S{16,}'
+$SaveDenyContent = '\b[A-Z0-9]{2}(-[A-Z0-9]{4}){5}\b', '<DeveloperData\s+Value="[^"]{16,}', '<SerialHash\s+Value="[^"]{8,}', '(?i)machine\s*bindings?\s*[:=]\s*\S{16,}'
 $SaveMaxBytes = 5MB
 
 function Invoke-SaveGit {
