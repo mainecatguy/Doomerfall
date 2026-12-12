@@ -71,6 +71,7 @@ namespace DaggerfallWorkshop.Game.Entity
         protected uint timeOfLastSkillIncreaseCheck = 0;
         protected uint timeOfLastSkillTraining = 0;
         protected int skillXp = 0; // Doomerfall: Skill XP pool (DoomerfallSkillXp)
+        protected double magickaDebt = 0; // Doomerfall: magicka spent past the whole points taken (0 to 1), saved
 
         protected uint timeOfLastStealthCheck = 0;
 
@@ -181,6 +182,7 @@ namespace DaggerfallWorkshop.Game.Entity
         public uint TimeOfLastSkillIncreaseCheck { get { return timeOfLastSkillIncreaseCheck; } set { timeOfLastSkillIncreaseCheck = value; } }
         public uint TimeOfLastSkillTraining { get { return timeOfLastSkillTraining; } set { timeOfLastSkillTraining = value; } }
         public int SkillXp { get { return skillXp; } set { skillXp = value; } } // Doomerfall
+        public double MagickaDebt { get { return magickaDebt; } set { magickaDebt = value; } } // Doomerfall
         public uint TimeOfLastStealthCheck { get { return timeOfLastStealthCheck; } set { timeOfLastStealthCheck = value; } }
         public int StartingLevelUpSkillSum { get { return startingLevelUpSkillSum; } set { startingLevelUpSkillSum = value; } }
         public int CurrentLevelUpSkillSum { get { return currentLevelUpSkillSum; } internal set { currentLevelUpSkillSum = value; } }
@@ -843,6 +845,7 @@ namespace DaggerfallWorkshop.Game.Entity
             timeOfLastSkillIncreaseCheck = 0;
             timeOfLastSkillTraining = 0;
             skillXp = 0; // Doomerfall
+            magickaDebt = 0; // Doomerfall
             rentedRooms.Clear();
             crimeCommitted = Crimes.None;
             DaedraSummonDay = DaedraSummonIndex = 0;

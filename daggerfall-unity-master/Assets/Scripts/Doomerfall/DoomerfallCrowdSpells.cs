@@ -35,8 +35,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             new[] { 1, 1, 4, 8, 1, 2, 4, 1, 4 },    // Charm
         };
 
-        static double debt;     // magicka spent past the whole points taken from Daggerfall's pool, 0 to 1
-
         internal static bool Active { get { return DoomerfallBridge.SessionActive; } }
 
         /// <summary>Dfb.CROWD_* for an effect key, or -1 for any other effect.</summary>
@@ -230,7 +228,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         static void Init()
         {
             SaveLoadManager.OnLoad += OnLoad;
-            SaveLoadManager.OnStartLoad += data => debt = 0;
         }
 
         /// <summary>After a load: every crowd effect of a spellbook spell without the Marker (an old Daggerfall spell, or a
@@ -286,16 +283,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // ---- magicka with fractions ----
 
         /// <summary>The pool with its fraction: Daggerfall's whole points less what has been spent past them.</summary>
-        internal static double Pool(PlayerEntity player) { return player.CurrentMagicka - debt; }
+        internal static double Pool(PlayerEntity player) { return player.CurrentMagicka - player.MagickaDebt; }
 
         /// <summary>Spends a fractional cost: whole points come off Daggerfall's pool, the rest is carried.</summary>
         internal static void Spend(PlayerEntity player, double cost)
         {
-            double total = debt + Math.Max(0, cost);
+            double total = player.MagickaDebt + Math.Max(0, cost);
             int whole = (int)Math.Floor(total + 1e-9);
             if (whole > 0)
                 player.DecreaseMagicka(whole);
-            debt = Math.Max(0, total - whole);
+            player.MagickaDebt = Math.Max(0, total - whole);
         }
 
         internal static string Name(int index) { return Names[index]; }

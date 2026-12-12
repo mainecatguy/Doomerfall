@@ -165,6 +165,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallDevTravel.Attach(this); // dev only: -dfdevtravel reveals half the dungeons on the travel map
             DoomerfallHpFormulaTest.Attach(this, sync); // test only: -dfhpformulatest
             DoomerfallAttributesTest.Attach(this, sync); // test only: -dfattrtest
+            DoomerfallMagickaSaveTest.Attach(this, sync); // test only: -dfmagickasavetest
             sheet = new DoomerfallSheet(this, sync, Environment.GetCommandLineArgs());
             DoomerfallAgilityTest.Attach(this, sync); // test only: -dfagilitytest
             DoomerfallLoadProbeTest.Attach(this); // test only: -dfloadprobe

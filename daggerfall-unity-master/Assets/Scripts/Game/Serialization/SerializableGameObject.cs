@@ -195,6 +195,7 @@ namespace DaggerfallWorkshop.Game.Serialization
         public uint lastTimePlayerAteOrDrankAtTavern;
         public uint timeOfLastSkillTraining;
         public int skillXp; // Doomerfall: Skill XP pool; 0 in older saves
+        public double magickaDebt; // Doomerfall: fraction of magicka spent past whole points; 0 in older saves
         public PlayerEntity.RegionDataRecord[] regionData;
         public RoomRental_v1[] rentedRooms;
         public EffectBundleSettings[] spellbook;
