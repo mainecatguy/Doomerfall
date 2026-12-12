@@ -5,7 +5,7 @@
 // the ones in sight inside its townsfolk lists, and Doom draws them (UZDoom/src/dd_townsfolk.cpp).
 //
 // Corpses decay (owner, 2026-12-04): when the ledger is read for the corpses in sight, a corpse that died more than its
-// type's lifetime ago (3 game days; never for the types in NeverDecays) is dropped. Only the body goes: the death
+// type's lifetime ago (3 game days, for every type) is dropped. Only the body goes: the death
 // stays in the townspeople ledger's dead list and the guards' and creatures' own records.
 
 using System;
@@ -51,7 +51,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 DoomerfallCorpse c = corpses[i];
                 if (c.died == 0)
                     c.died = now;
-                else if (now > c.died + LifeSeconds && !NeverDecays.Contains(c.mobile))
+                else if (now > c.died + LifeSeconds)
                 {
                     corpses.RemoveAt(i);
                     dropped++;

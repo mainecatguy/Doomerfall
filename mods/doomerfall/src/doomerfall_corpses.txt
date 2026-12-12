@@ -10,17 +10,3 @@
 # Daggerfall's own corpses (creatures and guards) have their lifetimes in DoomerfallCorpses.cs.
 
 default 3
-
-# Machines: the Terminator is a robot, all metal.
-never RLTerminator
-# Mostly metal chassis around a small brain: what is left is the machine.
-never Arachnotron
-never RLArachnotronBase
-never *Arachnotron*
-never SpiderMastermind
-never RLSpiderMastermindBase
-never *Mastermind*
-# Bare bone in armour: a skeleton has nothing left to rot.
-never Revenant
-never RLRevenantBase
-never *Revenant*

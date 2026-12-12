@@ -32,7 +32,7 @@ BUILDS = Path(os.environ.get("DD_BUILD", r"D:\dev\DoomDaggerfall-build"))
 UZ_TREE = Path(os.environ["DD_UZ_BUILD"]) if "DD_UZ_BUILD" in os.environ else BUILDS / "uzdoom-questsbasic" / "Release"        # these three are configured from this worktree
 BRIDGE = Path(os.environ["DD_BRIDGE_DLL"]) if "DD_BRIDGE_DLL" in os.environ else BUILDS / "bridge-questsfull" / "Release" / "doomerfall_bridge.dll"
 LAUNCHER = Path(os.environ["DD_LAUNCHER"]) if "DD_LAUNCHER" in os.environ else BUILDS / "launcher-questsfull" / "Release" / "doomerfall-launcher.exe"
-NEVER = {"Revenant", "Arachnotron", "SpiderMastermind"}   # mods/doomerfall/src/doomerfall_corpses.txt, stock classes
+NEVER = set()   # no type is exempt (owner, 2026-12-10); the route still kills a Revenant and an Arachnotron to check they decay
 
 ledger2.REVIEW = REVIEW
 for module in (ledger2.ef, ledger2.md, ledger2.pickup, ledger2.base):
@@ -148,7 +148,7 @@ def report(name, first):
     decaying = sum(n for c, n in leave.items() if c not in NEVER)
     check(decaying > 0 and sum(n for c, n in day2.items() if c not in NEVER) == decaying, f"2 days: all {decaying} decaying corpses still lie there")
     check(sum(n for c, n in day4.items() if c not in NEVER) == 0, "4 days: no decaying corpse is left")
-    check(never_leave and {c: n for c, n in day4.items() if c in NEVER} == never_leave, f"4 days: the never-decaying corpses are all there {never_leave}")
+    check(sum(day4.values()) == 0 and {"Revenant", "Arachnotron"} <= set(leave), f"4 days: every corpse is gone, the formerly never-decaying Revenant and Arachnotron too (at leaving: {dict(leave)})")
     check(alive_day4 <= alive_leave and alive_back <= alive_leave, f"no killed monster came back (alive {alive_leave} at leaving, {alive_day4} loaded, {alive_back} returned)")
     check(day4 == back, "leaving and returning after the decay changes nothing")
     for line in ledger2.log(name).splitlines() + ledger2.log(first).splitlines():

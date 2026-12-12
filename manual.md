@@ -1080,8 +1080,7 @@ quest weapons stay Daggerfall weapons.
 - Packs never leave for good. A pack you kill stays dead forever, also after a save and load, so you can clear a
   region. Dead and hurt monsters stay dead and hurt when you leave and come back.
 - **Corpses decay after 3 game days.** When you come back to a place more than 3 days after a kill, the bodies are
-  gone, but the items they dropped still lie there and the monsters stay dead. Bodies that would not rot (machines and
-  skeletons such as the Arachnotron, Spider Mastermind, Revenant, Iron Atronach and Skeletal Warrior) stay forever.
+  gone, but the items they dropped still lie there and the monsters stay dead.
 - Towns have their own packs, out only at night. At dawn they fade away and the next night the same packs return,
   with the ones you killed still dead and the ones you hurt still hurt. By day no pack is inside a town.
 - A pack that wanders up to you wakes you if you are resting, but only if at least one of its monsters is still
