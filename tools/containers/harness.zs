@@ -25,6 +25,17 @@ class CTHarness : EventHandler
 	bool Boxes() { return "@TARGET@" == "box"; }
 	bool Crouch() { return @CROUCH@; }
 	bool Stay() { return @STAY@; } // Stay in the building after the target (guard test): no god mode, then kill the guard bots.
+	bool Kill() { return @KILL@; } // Kill every monster on arrival and wait for their drops, so the area holds more piles.
+
+	// Kills every living monster as the player; returns how many.
+	int KillAll(Actor p)
+	{
+		int n = 0;
+		ThinkerIterator it = ThinkerIterator.Create("Actor");
+		Actor a;
+		while (a = Actor(it.Next())) if (a.bISMONSTER && a.health > 0 && a != p) { a.DamageMobj(p, p, 1000000, 'None', DMG_FORCED); n++; }
+		return n;
+	}
 
 	override void WorldThingDamaged(WorldEvent e)
 	{
@@ -159,6 +170,8 @@ class CTHarness : EventHandler
 				st.landAngle = p.angle;
 			}
 			if (!inside || st.timer < 35) break;
+			if (Kill() && st.timer == 35) { st.killed = KillAll(p); Console.Printf("CTKILL %d monsters, %d piles before", st.killed, Targets("", present, count)); }
+			if (Kill() && st.timer < 35 * 9) break; // Let Daggerfall roll the drops and send the new piles.
 			st.before = Targets("", present, count);
 			if (st.before == 0) break;
 			let mo = Nearest(p);
@@ -218,7 +231,8 @@ class CTHarness : EventHandler
 				level.MakeAutoSave();
 			}
 			if (st.timer < 70) break;
-			Console.Printf("CTCHECK after save or load: target present=%d count %d", Targets(st.target, present, count) >= 0 && present, count);
+			int listed = Targets(st.target, present, count);
+			Console.Printf("CTCHECK after save or load: target present=%d count %d, targets %d", present, count, listed);
 			if (Dungeon())
 			{
 				p.SetOrigin((EXITDATA[0] + EXITDATA[3] * 40, EXITDATA[1] + EXITDATA[4] * 40, EXITDATA[2]), false);
@@ -241,8 +255,8 @@ class CTHarness : EventHandler
 		case 6: // Back inside: Daggerfall rebuilt the dungeon, and the pile must keep what was left.
 			if (!inside) { if (st.timer > LIMIT) { Console.Printf("CTFAIL no re-entry"); Finish("failed"); } break; }
 			if (st.timer < 35 * 4) break;
-			Targets(st.target, present, count);
-			Console.Printf("CTREENTRY target present=%d count %d, expected %d", present, count, st.count);
+			int back = Targets(st.target, present, count);
+			Console.Printf("CTREENTRY target present=%d count %d, expected %d, targets %d", present, count, st.count, back);
 			if (Boxes()) { Finish(present ? "reentered" : "failed"); break; } // A box's contents are checked in Daggerfall's log.
 			Finish(st.count > 0 ? (present && count == st.count ? "passed" : "failed") : (!present ? "passed" : "failed"));
 			break;
