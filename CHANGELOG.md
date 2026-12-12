@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- Soul Trap works on Doom monsters: one that dies while trapped fills an empty soul gem with its own soul, which the item maker accepts. A worn, empty Azura's Star fills from any kill you make. The bridge changed, so both games must be rebuilt together. ([notes](work/notes/20261212-141557.md), [star fix](work/notes/20261212-144801.md))
 - The leftover fraction of a magicka point is saved with your character, so saving and loading no longer changes what you can spend. ([notes](work/notes/20261212-142617.md))
 - Report only, no game change: the autosave made on entering a dungeon is written before its ammo gets tiers, so loading it leaves that ammo Regular. Fix options wait on the owner. ([report](work/notes/20261212-144646.md))
 - Quests that pick a random dungeon skip the 28 graveyards with no entrance. Stock quests could not pick them before either, so this only guards added quests. ([notes](work/notes/20261212-132718.md))
