@@ -28,6 +28,7 @@ using DaggerfallConnect.Utility;
 using DaggerfallWorkshop.Game.Entity;
 using DaggerfallWorkshop.Game.Questing;
 using DaggerfallWorkshop.Game.Serialization;
+using DaggerfallWorkshop.Game.Utility;
 using DaggerfallWorkshop.Utility;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -181,9 +182,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Scramble(salt + 2);
             q.Update();
             var sb = new StringBuilder();
-            foreach (QuestResource r in q.GetAllResources())
+            // Only the places: their save data holds the site, its markers and which resource stands on which marker.
+            // (An item's own save data carries the item's UID, a counter that goes up through the run.)
+            foreach (QuestResource r in q.GetAllResources(typeof(Place)))
             {
-                string json = SaveLoadManager.Serialize(typeof(object), r.GetResourceSaveData().resourceSpecific, false);
+                // The quest UID counts up with each quest built in this run, so it is taken out before hashing.
+                string json = SaveLoadManager.Serialize(typeof(object), r.GetResourceSaveData().resourceSpecific, false).Replace(q.UID.ToString(), "UID");
                 sb.Append(r.Symbol.Name).Append('=').Append(Hash(json)).Append(' ');
                 Place p = r as Place;
                 if (p != null)
@@ -304,8 +308,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     GameManager.Instance.PlayerEnterExit.StartDungeonInterior(hold, true, true);
                 }
                 catch (Exception e) { Fail("dungeon exception " + e); }
-                for (int i = 0; i < 10; i++)
+                // Wait until the layout has settled: the enemy count unchanged for 30 frames (at most 600 frames).
+                int last = -1, steady = 0;
+                for (int i = 0; i < 600 && steady < 30; i++)
+                {
                     yield return null;
+                    int n = GameManager.Instance.PlayerEnterExit.Dungeon ? GameManager.Instance.PlayerEnterExit.Dungeon.GetComponentsInChildren<DaggerfallEnemy>(true).Length : -1;
+                    steady = n == last ? steady + 1 : 0;
+                    last = n;
+                }
                 try
                 {
                     DaggerfallDungeon dungeon = GameManager.Instance.PlayerEnterExit.Dungeon;
@@ -353,7 +364,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         IEnumerator RunUpdate(int salt)
         {
             // The real path: PlayerEntity's minute loop sees one new minute, a 38-day (and day) boundary.
-            SetMinute(Update38);
+            // A Void start never starts the game, and PlayerEntity skips its minute loop until it has.
+            typeof(PlayerEntity).GetField("gameStarted", Any).SetValue(GameManager.Instance.PlayerEntity, true);
+            // The loop checks minutes last .. now-1, so Update38 is checked, and a day boundary is crossed.
+            SetMinute(Update38 + 1);
             GameManager.Instance.PlayerEntity.LastGameMinutes = Update38 - 1;
             Scramble(salt);
             for (int i = 0; i < 3; i++)
@@ -375,7 +389,33 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Line("REGION before " + before + " after " + Hash(a) + (Hash(a) == before ? " (nothing changed)" : ""));
             Line("INFO region detail " + a.Substring(0, Math.Min(400, a.Length)));
 
-            Scramble(91);
+            // In a Void start a load does not restore the faction table (two loads of one save differ), so the repeat is
+            // checked by putting a copy of the faction and region state back and running the same update again.
+            PlayerEntity player = GameManager.Instance.PlayerEntity;
+            var factions = new Dictionary<int, FactionFile.FactionData>(player.FactionData.FactionDict);
+            var regions = player.RegionData.Select(Copy).ToArray();
+            string s0 = RegionState();
+            yield return RunUpdate(93);
+            string b = RegionState();
+            foreach (var pair in factions)
+                player.FactionData.FactionDict[pair.Key] = pair.Value;
+            player.RegionData = regions.Select(Copy).ToArray();
+            Same(s0, RegionState(), "region state put back");
+            yield return RunUpdate(94);
+            Line("REGION repeat from " + Hash(s0) + " updated " + Hash(b) + (s0 == b ? " (nothing changed)" : ""));
+            Same(b, RegionState(), "region update from the same state and minute");
+        }
+
+        static PlayerEntity.RegionDataRecord Copy(PlayerEntity.RegionDataRecord r)
+        {
+            if (r.Values != null) r.Values = (byte[])r.Values.Clone();
+            if (r.Flags != null) r.Flags = (bool[])r.Flags.Clone();
+            if (r.Flags2 != null) r.Flags2 = (bool[])r.Flags2.Clone();
+            return r;
+        }
+
+        IEnumerator LoadRegion()
+        {
             SaveLoadManager.Instance.Load("WorldSeedAudit", "region");
             float until = Time.realtimeSinceStartup + 30;
             for (int i = 0; i < 10; i++)
@@ -385,10 +425,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             for (int i = 0; i < 20; i++)
                 yield return null;
             GameManager.Instance.QuestMachine.enabled = false;
-            if (Hash(RegionState()) != before)
-                Line("INFO region state after load differs from the saved one (load restores only part of it)");
-            yield return RunUpdate(92);
-            Same(a, RegionState(), "region update after a save and load");
         }
 
         static string Hash(string s)
