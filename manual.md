@@ -679,13 +679,15 @@ are rarer, but a pickup of any tier holds the same amount as a Regular one: a cl
 4 shells, a box of shells 20, 1 rocket, a box of rockets 5, a cell 20 and a cell pack 100. Ammo a monster drops holds
 half (at least 1).
 
-**Shops are where you buy ammo.** General stores, weapon smiths and armorers always have Regular bullets, shells,
-rockets and energy cells, and restock them whenever Daggerfall restocks the shop. A typical general store holds about
-300 bullets, 120 shells, 30 rockets and 300 cells, and an armorer about half that. Each shop has its own habits, which
-stay the same in every game. Some carry far more of one kind, an occasional one deals almost only in a single kind, a
-few are big depots and some are nearly empty. Better shops stock more. Regular ammo costs 3 gold a bullet, 9 a shell,
-30 a rocket and 30 a cell, before the shop's own prices. Energy cells are expensive on purpose. Weapon smiths also sometimes stock higher tiers, in packs of
-80 bullets, 20 shells, 8 rockets or 100 cells. Higher tiers cost more per round. A cell or a rocket costs 30 gold at
+**Shops are where you buy ammo.** Every shop sells some, and restocks it every day. General stores are cheap and
+basic: three or four kinds of Regular ammo, about 200 bullets, 80 shells, 20 rockets or 200 cells of each, and
+sometimes a big stock of one Regular kind. Weapon smiths always have at least two kinds of
+Regular ammo, but they deal mostly in higher tiers: lots of one material in several kinds (say Dwemer bullets, shells
+and cells, about 200 bullets' worth each), and most have a specialty they carry a lot of, from 300 up to 2,000 bullets'
+worth. Armorers are like weapon smiths, but most carry no Regular ammo at all. Other shops keep a small grab bag of a
+few odd stacks, 30 to 50 bullets' worth each, of any kind and tier. Each shop has its own habits, which stay the same in
+every game. Better shops stock more, bigger specialties and rarer tiers. Regular ammo costs 3 gold a bullet, 9 a shell,
+30 a rocket and 30 a cell, before the shop's own prices. Energy cells are expensive on purpose. Higher tiers cost more per round. A cell or a rocket costs 30 gold at
 Regular, 50 Steel, 70 Silver, 140 Moonstone, 150 Dwemer, 280 Adamantium, 320 Orichalcum, 400 Mithril, 450 Ebony and
 750 Daedric. A bullet costs a tenth of that and a shell three tenths.
 

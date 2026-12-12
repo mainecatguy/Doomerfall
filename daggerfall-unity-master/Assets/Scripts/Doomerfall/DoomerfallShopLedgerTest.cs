@@ -234,16 +234,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 ammoRounds > 0 && ammoOver == 0 ? "PASS" : "FAIL", WarmUp, ammoOver, ammoRounds, dayMax));
         }
 
-        /// <summary>The largest stack one day's delivery can bring (DoomerfallAmmoTiers.StockShop): Regular is the shop's
-        /// fixed amount x 1.15 at most, a higher tier 2 shop packs.</summary>
+        /// <summary>The largest stack one day's delivery can bring (DoomerfallShopLots.StockAmmo): the shop's planned
+        /// amount x 1.1 at most.</summary>
         static int AmmoDayMax(DoomerfallAmmoItem item, int quality)
         {
-            int type = item.AmmoType;
-            if (item.Tier != DoomerfallAmmoTiers.Regular)
-                return 2 * DoomerfallAmmoTiers.Stack(type);
-            int mapID = GameManager.HasInstance && GameManager.Instance.PlayerGPS != null ? GameManager.Instance.PlayerGPS.CurrentMapID : 0;
-            float[] expected = DoomerfallShopAmmo.Expected(DFLocation.BuildingTypes.WeaponSmith, quality, mapID, BuildingKey);
-            return DoomerfallShopAmmo.Round(type, expected[type] * 1.15f);
+            PlayerGPS gps = GameManager.HasInstance ? GameManager.Instance.PlayerGPS : null;
+            PlayerGPS.DiscoveredBuilding building = new PlayerGPS.DiscoveredBuilding { buildingType = DFLocation.BuildingTypes.WeaponSmith, quality = quality, buildingKey = BuildingKey };
+            foreach (DoomerfallShopAmmo.Stock stock in DoomerfallShopLots.AmmoPlan(building, gps != null ? gps.CurrentMapID : 0, gps != null ? gps.CurrentRegionName : ""))
+                if (stock.type == item.AmmoType && stock.tier == item.Tier)
+                    return DoomerfallShopAmmo.DayMax(stock);
+            return 0;
         }
 
         /// <summary>

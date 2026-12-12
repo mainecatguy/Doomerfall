@@ -42,14 +42,14 @@ argv, sys.argv = sys.argv, sys.argv[:1]
 import install  # noqa: E402  (only for its registry isolation)
 sys.argv = argv
 
-REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\ammoprices-stage")  # Was review\weaponmaterials-stage, earlier review\verify-ammoname-stage, earlier review\shop-ammo (left locked by two test games), earlier review\ammosizefix, earlier review\ammo, ammo-pickup, ammo-equip, ammo-tiers, ammo-change, weapon-material-damage, then ammosize, for earlier ammo runs.
+REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\storeammo02-stage")  # Was review\ammoprices-stage, earlier review\weaponmaterials-stage, earlier review\verify-ammoname-stage, earlier review\shop-ammo (left locked by two test games), earlier review\ammosizefix, earlier review\ammo, ammo-pickup, ammo-equip, ammo-tiers, ammo-change, weapon-material-damage, then ammosize, for earlier ammo runs.
 SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\runtime-dungeons")  # Data and sprite package (the runtime dungeon run).
 CACHE_SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\ammosizefix") / "data" / "cache"  # The town cache with the test door.
 BUILD = Path(r"D:\dev\DoomDaggerfall-build")
-UZ_BUILD = BUILD / "weaponmaterials" / "uzdoom" / "Release"  # The latest engine build (earlier runs: the verify-ammoname, *-ammosize and *-items trees).
+UZ_BUILD = BUILD / "uzdoom-int1212" / "Release"  # The latest engine build (earlier runs: weaponmaterials, verify-ammoname, *-ammosize and *-items trees).
 SOUND = BUILD / "uzdoom-launcher" / "Release"
-BRIDGE_DLL = BUILD / "weaponmaterials" / "bridge" / "Release" / "doomerfall_bridge.dll"
-LAUNCHER = BUILD / "weaponmaterials" / "launcher" / "Release" / "doomerfall-launcher.exe"
+BRIDGE_DLL = BUILD / "touch" / "bridge" / "Release" / "doomerfall_bridge.dll"
+LAUNCHER = BUILD / "touch" / "launcher" / "Release" / "doomerfall-launcher.exe"
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 GAME = Path(r"D:\dev\DoomDaggerfall\GameResources")
 MODS = GAME.parent / "GameMods"
@@ -361,23 +361,22 @@ DOOM_UNIT = {"Bullets": 10, "Shells": 4, "Rockets": 1, "Energy Cells": 20}  # Re
 
 
 def pack_checks(df_body):
-    """Every higher-tier stack on a restocked shelf (-dfshoptest) is 1-2 Regular-sized packs; Regular stock is a whole
-    number of Doom's small pickups, set by the shop's seed (DoomerfallShopAmmo)."""
+    """Every stack on a restocked shelf (-dfshoptest) is a whole number of Doom's small pickups, of every tier
+    (storeammo 02: shop ammo comes as lots in amounts set by the shop's seed, DoomerfallShopAmmo, not in packs)."""
     stacks = [split_name(n) + (x,) for n, x in
               re.findall(r"\[([A-Za-z ]+?) x(\d+) \d+ gold\]", " ".join(l for l in df_body.splitlines() if "shoptest:" in l))]
     ok_all, higher = bool(stacks), 0
     for tier, kind, count in stacks:
-        size = (DOOM_UNIT if tier == "Regular" else SHOP_PACK).get(kind, 0) or 1
+        size = DOOM_UNIT.get(kind, 0) or 1
         packs, rest = divmod(int(count), size)
-        ok = kind in SHOP_PACK and rest == 0 and (packs >= 1 if tier == "Regular" else packs in (1, 2))
+        ok = kind in DOOM_UNIT and rest == 0 and packs >= 1
         higher += tier != "Regular"
         ok_all &= ok
         print(f"  shelf {tier:10} {kind:15} x{count:>4} = {packs} x {size}{' + ' + str(rest) if rest else ''} {'PASS' if ok else 'FAIL'}")
     print("packs:", "PASS" if ok_all and higher else "FAIL", f"({len(stacks)} stacks, {higher} of higher tiers)")
 
 
-SHELF_NAME = {"bullets": "Bullets", "shotgun shells": "Shells", "rockets": "Rockets", "energy cells": "Energy Cells"}
-SHOP_AVERAGE = {"bullets": 300, "shotgun shells": 120, "rockets": 30, "energy cells": 300}  # The card's general store ballpark.
+BULLET_EQ = {"Bullets": 1, "Shells": 0.4, "Rockets": 0.1, "Energy Cells": 1}  # Rounds per bullet of shop stock (storeammo 02).
 
 
 def shop_checks(console, df_body):
@@ -385,19 +384,27 @@ def shop_checks(console, df_body):
     and stores vary; a real general store shelf lists all four types; buying them through Daggerfall's trade window puts
     them in the inventory, Doom's counters rise, and Doom fires bullets and cells."""
     ok = True
-    for kind, want in SHOP_AVERAGE.items():
-        m = re.search(rf"shopammo: stats {kind}: mean (\d+(?:\.\d+)?) min (\d+) max (\d+) sd (\d+(?:\.\d+)?)", df_body)
-        good = bool(m) and abs(float(m.group(1)) - want) <= 0.15 * want and int(m.group(2)) < want / 2 and int(m.group(3)) > want * 2
-        ok &= good
-        print(f"  stats {kind:15} {m.group(0).split(': ', 2)[-1] if m else 'missing'} (want mean ~{want}, varied) {'PASS' if good else 'FAIL'}")
+    # storeammo 02: a weapon smith's lots include a big specialty (300-2000 bullets-eq, at least 600 picked here), and
+    # the general store's basic (Regular) stacks are about 200 bullets-eq each.
+    smith = re.findall(r"shopammo: weapon smith lot (.*?): (.*)", df_body)
+    big = [(n, int(x)) for d, rest in smith if "specialty" in d for n, x in re.findall(r"\[([A-Za-z ]+?) x(\d+) \d+ gold\]", rest)
+           if f"specialty {n}" in d]
+    big_ok = any(x / BULLET_EQ[split_name(n)[1]] >= 300 for n, x in big)
+    ok &= big_ok
+    for d, rest in smith:
+        print(f"  weapon smith lot {d}:{rest}")
+    print("  weapon smith big specialty:", big, "PASS" if big_ok else "FAIL")
     shelf = re.search(r"shopammo: general store shelf: (.*)", df_body)
-    listed = shelf and all(f"{SHELF_NAME[k]} x" in shelf.group(1) for k in SHOP_AVERAGE)
+    basic = [(split_name(n)[1], int(x)) for n, x in re.findall(r"\[([A-Za-z ]+?) x(\d+) \d+ gold\]", shelf.group(1) if shelf else "")
+             if split_name(n)[0] == "Regular"]
+    eq = [x / BULLET_EQ[k] for k, x in basic]
+    listed = len(basic) >= 2 and all(140 <= e <= 650 for e in eq) and 150 <= sorted(eq)[len(eq) // 2] <= 260
     ok &= bool(listed)
-    print("  shelf lists all four types:", "PASS" if listed else "FAIL")
+    print("  general store basic stacks about 200 bullets-eq:", [f"{k} {x} ({e:.0f})" for (k, x), e in zip(basic, eq)], "PASS" if listed else "FAIL")
     bought = re.search(r"shopammo: bought .*", df_body)
     gains = re.findall(r"(bullets|shotgun shells|rockets|energy cells) \+(-?\d+)", bought.group(0)) if bought else []
     paid = re.search(r"bought for (\d+) gold", bought.group(0)) if bought else None
-    gained = len(gains) == 4 and all(int(n) > 0 for _, n in gains) and paid and int(paid.group(1)) > 0
+    gained = len(gains) == 4 and all(int(n) > 0 for k, n in gains if k in ("bullets", "energy cells")) and paid and int(paid.group(1)) > 0
     # Daggerfall's buy price at quality 10 is 2 x value x the region's price adjustment, then mercantile and personality
     # move it a little. (Stock pricing clamps each unit to at least 1 gold.)
     priced = re.search(r"bought for (\d+) gold of base value (\d+), region price (\d+)/1000", bought.group(0)) if bought else None
