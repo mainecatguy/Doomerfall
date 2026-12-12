@@ -472,6 +472,8 @@ school skills.
   yourself centers on you. A touch spell centers on the monster you touch (one within a punch's reach in front of
   you), or, with none in reach, on the spot a punch's reach in front of you. A target (range) spell flies ahead and
   centers where it lands.
+  - The spell reaches the monsters a rocket's blast from that spot would: walls and closed doors stop it, and a big
+    monster counts once its edge is inside the radius.
   - In the spellmaker, the three rows are **Seconds**, **Enemies** (how many monsters) and **Radius** (in metres).
     Each is "base + plus per N levels", like Daggerfall's numbers. The most you can set is 100 enemies, a 20 m radius,
     and 60 seconds for Paralyze or 120 seconds for the others.

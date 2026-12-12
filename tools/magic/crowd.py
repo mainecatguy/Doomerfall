@@ -162,7 +162,8 @@ def report():
     case(any(abs(p - round(p)) > 0.001 for p in pools), f"the magicka pool holds fractions after a cast ({pools})")
 
     st = steps(c)
-    # Step 1: Paralyze, 3 nearest in 10 m for 4 s; tid 3 is a boss (half), tid 4 immune; tid 14 out of range.
+    # Step 1: Paralyze, 3 nearest in 10 m for 4 s; tid 3 is a boss (half), tid 4 immune; tid 16 out of range.
+    # Distances are Doom's splash distance (goal magic 09): square, to the monster's edge, so the diagonal ones are nearer.
     s1 = st.get(1, [])
     p = starts(s1, "paralyze")
     e = ends(s1, "paralyze")
@@ -193,9 +194,10 @@ def report():
     # Step 4: Charm the 2 nearest eligible (tids 3, 5).
     s4 = st.get(4, [])
     p, e = starts(s4, "charm"), ends(s4, "charm")
-    case(set(p) == {3, 5} and p[3][0] == 175 and p[5][0] == 350, f"Charm: the 2 nearest, 10 s, the boss 5 s ({p})")
+    # By the splash distance tid 6 (6 m on a diagonal, 107 units) is nearer than tid 5 (5 m straight, 130 units).
+    case(set(p) == {3, 6} and p[3][0] == 175 and p[6][0] == 350, f"Charm: the 2 nearest, 10 s, the boss 5 s ({p})")
     case("DFCC charm" in "\n".join(s4) and not any("targets the player" in l for l in s4), "Charm: hunts its pack and never targets the player")
-    case("DFCCTEST pack hit charmed tid 5: charmed 1" in c and e.get(5, (0, ""))[1] == "player damage" and e.get(3, (0, ""))[1] in ("time", "death"),  # tid 3 may die to the pack it fights
+    case("DFCCTEST pack hit charmed tid 6: charmed 1" in c and e.get(6, (0, ""))[1] == "player damage" and e.get(3, (0, ""))[1] in ("time", "death"),  # tid 3 may die to the pack it fights
          f"Charm breaks on the player's damage, not its pack's ({e})")
     # Step 5: Paralyze at range, 2 nearest the landing within 4 m, 3 s.
     sk = st.get(5, [])

@@ -48,7 +48,7 @@ class DoomerfallCrowdTest : StaticEventHandler
 		DDLog.Debug(String.Format("DFCCTEST step %d", step));
 		if (step <= 4)
 		{
-			static const int dist[] = { 3, 4, 5, 6, 7, 8, 9, 14 };
+			static const int dist[] = { 3, 4, 5, 6, 7, 8, 9, 16 };	// 16 m on a diagonal is still past 10 m by Doom's square splash distance
 			for (int i = 0; i < 8; i++) Place(mo, dist[i], dist[i], mo.angle + 45 * i, i % 2 ? "DoomImp" : "ZombieMan");
 		}
 		else if (step >= 6)
@@ -199,8 +199,8 @@ class DoomerfallCrowdTest : StaticEventHandler
 			for (int i = 0; i < pack.Size(); i++)
 				if (pack[i] && Has(pack[i], 3) && pack[i].target && pack[i].target.player)
 					DDLog.Debug(String.Format("DFCCTEST charmed tid %d targets the player", pack[i].tid));
-			if (t == 50) { let a = Tid(5), b = Tid(7); if (a && b) { a.DamageMobj(b, b, 1, 'None'); DDLog.Debug(String.Format("DFCCTEST pack hit charmed tid 5: charmed %d", Has(a, 3))); } }
-			if (t == 70) { let a = Tid(5); if (a) { a.DamageMobj(mo, mo, 1, 'None'); DDLog.Debug(String.Format("DFCCTEST player hurt charmed tid 5: charmed %d", Has(a, 3))); } }
+			if (t == 50) { let a = Tid(6), b = Tid(7); if (a && b) { a.DamageMobj(b, b, 1, 'None'); DDLog.Debug(String.Format("DFCCTEST pack hit charmed tid 6: charmed %d", Has(a, 3))); } }
+			if (t == 70) { let a = Tid(6); if (a) { a.DamageMobj(mo, mo, 1, 'None'); DDLog.Debug(String.Format("DFCCTEST player hurt charmed tid 6: charmed %d", Has(a, 3))); } }
 			if (t % 35 == 0) for (int i = 0; i < pack.Size(); i++) if (pack[i] && Has(pack[i], 3))
 				DDLog.Debug(String.Format("DFCCTEST charmed tid %d target tid %d player %d", pack[i].tid, pack[i].target ? pack[i].target.tid : -1, pack[i].target && pack[i].target.player));
 		}
