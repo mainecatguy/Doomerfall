@@ -26,8 +26,6 @@ to `work/refinement/` with a "Sent back" note.
 
 ## Ready, highest priority first
 00b5. `oversightfix` 06 (`work/queue/oversightfix/held/06.sonnet.overnight-commits-only-work.md`), approved by the owner, 2026-12-10, **critical priority**: the script part is merged (2026-12-12). Left: rewrite local branch `agent/questrewards-20261204-233432` so it no longer holds commit 13c715ee's build log. The Manager does this; asked the owner for a go-ahead first.
-0b. `magic` 08 (`work/queue/magic/08.opus.touch-spells-centre.md`), approved by the owner, 2026-12-09, **high priority**: touch spells land on the touched monster or at Doom punch reach in front of the player, through one common point.
-0c. `magic` 09 (`work/queue/magic/09.opus.crowd-spells-line-of-sight.md`), approved by the owner, 2026-12-09, **high priority, after `magic` 08**: crowd spells affect the nearest X monsters Doom's splash would reach (sight and distance), so walls block them.
 0d. `testsaves` 01 (`work/queue/testsaves/01.opus.gun-test.md`), approved by the owner, 2026-12-09, **high priority**: generator plus gun test setup, every supported gun in every material with lots of ammo in every ammo material, split as the engine allows.
 0e. `testsaves` 02 (`work/queue/testsaves/02.opus.magic.md`), approved by the owner, 2026-12-09, **high priority, after `testsaves` 01**: magic test save, every spell gathered by script, full spellmaker access, lots of gold, maxed magic skills, awake monsters.
 0f. `heat` 02 (`work/queue/heat/02.opus.per-gun-heat-test-batch.md`, **high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`.
@@ -73,7 +71,7 @@ to `work/refinement/` with a "Sent back" note.
 23. `bugfix` 15 (`work/queue/bugfix/15.sonnet.teleport-failed-message.md`), approved by the owner, 2026-12-04, **low priority**: "Teleport failed" bug-report message.
 24. `magic` 05 (`work/queue/magic/05.opus.soul-trap.md`), approved by the owner, 2026-12-04, **low priority**: Soul Trap gives the killed Doom monster's soul.
 25. `magic` 04 (`work/queue/magic/04.opus.damage-spells-proposal.md`), approved by the owner, 2026-12-04, **lower priority**: proposal for damage spells on Schism spell weapons (proposal only).
-25a. `magic` 07 (`work/queue/magic/07.sonnet.fractional-magicka-saved.md`), approved by the owner, 2026-12-09, **low priority**: leftover fractional magicka is saved.
+25a. `magic` 07 (`work/queue/magic/held/07.sonnet.fractional-magicka-saved.md`), approved by the owner, 2026-12-09, **low priority**: leftover fractional magicka is saved.
 26. `seeds` 02 (`work/queue/seeds/held/02.opus.loot-outside-lootseed.md`), approved by the owner, 2026-12-04, **low priority**: loot rolled outside a LootSeed scope.
 27. `seeds` 04 (`work/queue/seeds/held/04.opus.remaining-random-audit.md`), approved by the owner, 2026-12-04, **low priority**: finish the seed audit.
 28. `seeds` 03 (`work/queue/seeds/held/03.sonnet.guard-and-creature-ids.md`), approved by the owner, 2026-12-04, **very low priority**: guard and creature ids from the clock.

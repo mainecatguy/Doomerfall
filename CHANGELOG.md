@@ -9,6 +9,8 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- Touch spells land on the monster in punch reach, or at punch reach in front of you. ([notes](work/notes/20261212-105207.md))
+- Crowd spells (Paralyze, Silence, Pacify, Charm) reach only what Doom's splash would, so walls and closed doors stop them. ([notes](work/notes/20261212-115319.md))
 - Every Daggerfall weapon or shield in loot, shops, rewards and starting gear is now a Doom gun of the same material, with its enchantments and name; arrows become bullets. Artifact powers do not work on the guns yet. ([notes](work/notes/20261212-105532.md))
 - Lane saves no longer commit logs or build output (they are moved to the run's `left-out` folder) and stop if a file holds a machine or license identifier. ([notes](work/notes/20261212-105312.md))
 - Loading a save drops a quest teleport or Recall under way, weapon heat and unreported XP from the game being left; Daggerfall stays paused for as long as Doom is loading. ([notes](work/notes/20261212-092935.md))
