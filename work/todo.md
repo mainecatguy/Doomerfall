@@ -53,14 +53,12 @@ to `work/refinement/` with a "Sent back" note.
 ## Very low
 
 30. `corpses` 01 (`work/queue/corpses/01.sonnet.all-corpses-decay.md`), approved by the owner, 2026-12-10, **very low priority**: every corpse decays; never-decay list removed.
-32. `facing` 01 (`work/queue/facing/01.opus.monster-facing-doorway.md`), approved by the owner, 2026-12-10, **very low priority**: placed monsters face the nearest doorway, random fallback.
 
 ## Held until a condition is met (may start without asking once it is)
 
 - (moved to lane `mapshape`, now running) `dungeonshape` 05 (`work/queue/mapshape/01.opus.exact-shape-all-map-types.md`), owner 2026-12-03: exact-shape
   collision for towns (roofs first), dungeon exteriors and wilderness slopes, consolidated into one converter core.
   Held until `dungeonshape` 04 (no invisible walls) is verified.
-- `mainquest` 02 card sits in `work/queue/mainquest/held/` so the lane does not take it after 01.
 
 25. `townoverhangs` 01 (`work/queue/townoverhangs/held/01.opus.town-overhang-3d-floors.md`): solid tops for town
    overhangs. Held until the owner reads the `mapgen` 01 proposal, which may solve it another way. May also be
