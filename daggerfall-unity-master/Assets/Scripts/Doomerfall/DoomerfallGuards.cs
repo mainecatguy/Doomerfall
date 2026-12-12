@@ -46,9 +46,21 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // Guard ids end up in saves (a kept corpse is keyed by its guard's id). An id comes from fixed inputs, never the
         // clock: the place, the game minute, and how many guards were called there that minute (LootSeed.IdForHere).
         // Doom's weapon roll for the guard follows from it, so the same guard at the same place and time is armed the same.
-        static ulong NewGuardId()
+        // The minute's count restarts on load, so an id a live guard or a kept corpse already has (a guard killed before
+        // a save, in the same place and minute) is skipped: the next count is taken until the id is free. Still fixed
+        // inputs only: the place, the minute, and the corpses the save holds.
+        internal DoomerfallTownspeople Townspeople;
+
+        ulong NewGuardId()
         {
-            return ((ulong)Dfb.GUARD_TAG << 61) | LootSeed.IdForHere(LootSeed.GuardId, 0);
+            while (true)
+            {
+                ulong id = ((ulong)Dfb.GUARD_TAG << 61) | LootSeed.IdForHere(LootSeed.GuardId, 0);
+                GameObject live;
+                if (!(copies.TryGetValue(id, out live) && live) && (Townspeople == null || !Townspeople.KeepsCorpse(id)))
+                    return id;
+                bridge.LogLine(string.Format("guards: id {0:x16} is taken by a live guard or a kept corpse; taking the next", id));
+            }
         }
         // How many guards each building has called in this game. Doom seeds a guard's Luck drop roll from its building
         // and this running number, so a second call in the same building rolls new guards instead of repeating the first.

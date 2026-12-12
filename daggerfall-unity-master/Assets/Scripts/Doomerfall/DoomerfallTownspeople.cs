@@ -549,6 +549,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             delta.SentUpdate(changedRows, goneIds, Time.unscaledTime);
         }
 
+        // Whether the save keeps a corpse under this id (DoomerfallGuards does not give a new guard such an id).
+        internal bool KeepsCorpse(ulong id)
+        {
+            return DoomerfallCorpses.Has(ledger.corpses, id.ToString("x16"));
+        }
+
         void SendCorpse(DoomerfallCorpse c, float x, float y)
         {
             DfbEvent row = default(DfbEvent);
