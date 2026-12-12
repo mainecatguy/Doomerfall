@@ -158,7 +158,7 @@ def report_fail():
     before = re.search(r"recall fail: before RESULT kind (\w+) pixel (\w+) df_off ([\d.]+)", v)
     case(before and before.group(2) == "True" and float(before.group(3)) > 200, f"the failing Recall starts in the anchor's pixel, away from it ({before and before.group(0)})")
     case("quest move test:" in read(d / "uz.log") and re.search(r"quest move: FAILED at stage 1", read(d / "uz.log")), "Doom's first move failed (travel refused)")
-    told = re.search(r'quest move: told the player "The teleport fails\. You remain where you were\."', dflog)
+    told = re.search(r'quest move: told the player "Teleport failed\. This shouldn\'t happen, please report a bug\."', dflog)
     case(told, "the player is told the teleport failed")
     case("spell move: Doom could not follow, the anchor is kept" in dflog, "Daggerfall logs that the anchor is kept")
     res = re.search(r"recall fail: target .*RESULT kind \w+ pixel \w+ df_off ([\d.]+) uz_area (\w+) uz_off ([\d.]+), anchor now (\S+)", v)
