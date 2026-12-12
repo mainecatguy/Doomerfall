@@ -904,7 +904,9 @@ namespace DaggerfallWorkshop
                 return new DFLocation();
 
             // Choose a random location and discover it
-            int locIdx = UnityEngine.Random.Range(0, undiscoveredLocIdxs.Count);
+            int locIdx;
+            using (new Game.Items.LootSeed.Scope(Game.Items.LootSeed.ForHere(Game.Items.LootSeed.DiscoverLocation, CurrentRegionIndex)))   // Doomerfall: place and game minute
+                locIdx = UnityEngine.Random.Range(0, undiscoveredLocIdxs.Count);
             DFLocation location = dfUnity.ContentReader.MapFileReader.GetLocation(CurrentRegionIndex, undiscoveredLocIdxs[locIdx]);
             DiscoverLocation(CurrentRegionName, location.Name);
             return location;

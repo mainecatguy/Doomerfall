@@ -234,7 +234,9 @@ namespace DaggerfallWorkshop.Game.Questing
                 {
                     // Classic returns "BLANK" if no temple is found, here we return a random deity name.
                     // We do the same for Fighters Guild halls, which are are considered temples in some areas.
-                    var god = GetRandomDivine();
+                    FactionFile.FactionIDs god;
+                    using (new Items.LootSeed.Scope(Items.LootSeed.Of(QuestSeed.Divine, null, parent.Seed)))   // Doomerfall: fixed seed (QuestSeed)
+                        god = GetRandomDivine();
 
                     return god.ToString();
                 }

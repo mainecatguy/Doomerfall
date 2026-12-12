@@ -463,7 +463,10 @@ namespace DaggerfallWorkshop.Game.Entity
 
             if (daysPast > 0)
             {
-                FormulaHelper.UpdateRegionalPrices(ref regionData, daysPast);
+                // Doomerfall: one seeded update per game day (LootSeed.RegionPrices), so prices never depend on how the days passed
+                for (uint day = lastDay + 1; day <= currentDay; day++)
+                    using (new DaggerfallWorkshop.Game.Items.LootSeed.Scope(DaggerfallWorkshop.Game.Items.LootSeed.Of(DaggerfallWorkshop.Game.Items.LootSeed.RegionPrices, null, day)))
+                        FormulaHelper.UpdateRegionalPrices(ref regionData, 1);
                 GameManager.Instance.WeatherManager.SetClimateWeathers();
                 GameManager.Instance.WeatherManager.UpdateWeatherFromClimateArray = true;
                 RemoveExpiredRentedRooms();
@@ -479,8 +482,10 @@ namespace DaggerfallWorkshop.Game.Entity
                     NormalizeReputations();
 
                 // Update faction powers
+                // Doomerfall: both updates roll from the game minute (LootSeed.RegionUpdate), not the shared generator
                 if (((i + lastGameMinutes) % 10080) == 0) // 7 days
-                    RegionPowerAndConditionsUpdate(false);
+                    using (new DaggerfallWorkshop.Game.Items.LootSeed.Scope(DaggerfallWorkshop.Game.Items.LootSeed.Of(DaggerfallWorkshop.Game.Items.LootSeed.RegionUpdate, null, i + lastGameMinutes, 0)))
+                        RegionPowerAndConditionsUpdate(false);
 
                 // Update regional conditions
                 // In classic this version of the function is called within the conditional for the above, when both
@@ -488,7 +493,8 @@ namespace DaggerfallWorkshop.Game.Entity
                 // I'm pretty sure it was supposed to be every 38 days.
                 if (((i + lastGameMinutes) % 54720) == 0) // 38 days
                 {
-                    RegionPowerAndConditionsUpdate(true);
+                    using (new DaggerfallWorkshop.Game.Items.LootSeed.Scope(DaggerfallWorkshop.Game.Items.LootSeed.Of(DaggerfallWorkshop.Game.Items.LootSeed.RegionUpdate, null, i + lastGameMinutes, 1)))
+                        RegionPowerAndConditionsUpdate(true);
                     StartRacialOverrideQuest(false);
                 }
 

@@ -173,7 +173,9 @@ namespace DaggerfallWorkshop.Game
             }
 
             // Add other random houses.
-            Random.InitState(buildingDict.GetHashCode() + DaggerfallUnity.Instance.WorldTime.Now.Month);
+            // Doomerfall: seeded from the town and the month (the dictionary's hash differed every run), and the shared
+            // generator is put back afterwards
+            using (new Items.LootSeed.Scope(Items.LootSeed.Of(Items.LootSeed.HousesForSale, null, mapId, DaggerfallUnity.Instance.WorldTime.Now.Month)))
             for (int c = (maxForSale - forSale.Count); c > 0 && candidates.Count > 0; c--)
             {
                 int idx = Random.Range(0, candidates.Count);

@@ -24,6 +24,11 @@ namespace DaggerfallWorkshop.Game.Items
         public const long SpawnedEnemy = 11, RestoredEnemy = 12, HouseContainer = 13, PlainShopShelf = 14;
         // A loot table roll that reached LootTables' fallback with no scope open (logged; no live path should).
         public const long UnscopedRoll = 15;
+        // Seeds 04 (work/notes/20261212-150803.md): a dungeon's random enemies, a treasure pile's look, a bookshelf's
+        // books, a town's houses for sale, the place a map reveals, the weekly faction and region update, a witches'
+        // coven's daedra of the day, and a knightly order's armor and house gifts.
+        public const long DungeonEnemyPick = 16, PileIcon = 17, Bookshelf = 18, HousesForSale = 19, DiscoverLocation = 20,
+            RegionUpdate = 21, CovenDaedra = 22, KnightArmor = 23, KnightHouse = 24, RegionPrices = 25;
 
         /// <summary>How many loot table rolls reached that fallback this session (diagnostics).</summary>
         public static int UnscopedRolls;

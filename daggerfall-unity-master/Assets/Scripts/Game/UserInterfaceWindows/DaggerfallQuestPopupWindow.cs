@@ -182,7 +182,9 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
                 int daedraIndex = playerEntity.DaedraSummonIndex;
                 if (playerEntity.DaedraSummonDay != dayOfYear || daedraIndex == 0)
                 {
-                    playerEntity.DaedraSummonIndex = daedraIndex = Random.Range(1, daedraData.Length);
+                    // Doomerfall: the coven and the day pick (LootSeed.CovenDaedra)
+                    using (new Items.LootSeed.Scope(Items.LootSeed.Of(Items.LootSeed.CovenDaedra, null, summonerFactionData.id, DaggerfallUnity.Instance.WorldTime.DaggerfallDateTime.Year, dayOfYear)))
+                        playerEntity.DaedraSummonIndex = daedraIndex = Random.Range(1, daedraData.Length);
                     playerEntity.DaedraSummonDay = dayOfYear;
                 }
                 daedraToSummon = daedraData[daedraIndex];

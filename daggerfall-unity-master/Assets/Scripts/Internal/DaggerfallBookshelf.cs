@@ -28,6 +28,10 @@ namespace DaggerfallWorkshop
             {
                 // Populate bookshelf with up to 10 random books.
                 books = new List<int>();
+                // Doomerfall: the shelf's place and its spot in the building pick the books (LootSeed.Bookshelf)
+                Vector3 p = transform.localPosition;
+                long spot = ((long)Mathf.RoundToInt(p.x * 100) << 42) ^ ((long)Mathf.RoundToInt(p.y * 100) << 21) ^ Mathf.RoundToInt(p.z * 100);
+                using (new Game.Items.LootSeed.Scope(Game.Items.LootSeed.ForFurniture(Game.Items.LootSeed.Bookshelf, (ulong)spot, 0)))
                 for (int i=0; i<10; i++)
                 {
                     int bookNum = DaggerfallUnity.Instance.ItemHelper.GetRandomBookID();

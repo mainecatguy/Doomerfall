@@ -1,0 +1,415 @@
+// Audit build only. world_seeds.py copies this into the Unity project, builds a separate audit game, and removes it, so
+// the shipped game has no audit code. Started with -dfworldseedaudit <output file> <arena2 folder>.
+//
+// Seeds 04 (work/notes/20261212-150803.md). Daggerfall Unity with no bridge (Void start), the player at Daggerfall (the
+// city). Unity's and DFRandom's shared state is scrambled from the clock before every roll. It writes:
+//  DUNGEON  every random enemy (type and spot) and every treasure pile's look in Privateer's Hold, classic and
+//           alternate enemy selection, each built twice in this run.
+//  QUEST    a test quest's remote dungeon, the marker its item takes there (save data hash), built and started twice at
+//           one minute; MSG the variant a three-variant message shows at 12 fixed minutes, each asked twice.
+//  HOUSES   Daggerfall's houses for sale this month, asked twice.
+//  DISCOVER the place a "discover a random location" reveals at two fixed minutes.
+//  BOOKS    a bookshelf's books at a fixed spot, made twice.
+//  REGION   faction power, rulers and every region's prices and flags after the real 38-day update runs in
+//           PlayerEntity (and the daily price drift with it), then again after a real save and load.
+//  CHECK    the same input in this run gives the same result.
+// Two runs of this build must write the same DUNGEON, QUEST, MSG, HOUSES, DISCOVER, BOOKS, REGION and CHECK lines.
+
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using DaggerfallConnect;
+using DaggerfallConnect.Arena2;
+using DaggerfallConnect.Utility;
+using DaggerfallWorkshop.Game.Entity;
+using DaggerfallWorkshop.Game.Questing;
+using DaggerfallWorkshop.Game.Serialization;
+using DaggerfallWorkshop.Utility;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace DaggerfallWorkshop.Game.Doomerfall
+{
+    internal sealed class WorldSeedAudit : MonoBehaviour
+    {
+        const uint M0 = 1440 * 400 + 600;          // an arbitrary fixed day, 10:00
+        const uint Update38 = 54720 * 12;          // a minute the 38-day region update runs (and a day boundary)
+        const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+        static readonly string[] Source =
+        {
+            "Quest: WSEEDT01",
+            "DisplayName: World seed test",
+            "QRC:",
+            "",
+            "Message:  1020",
+            "<ce>Variant one.",
+            "<--->",
+            "<ce>Variant two.",
+            "<--->",
+            "<ce>Variant three.",
+            "",
+            "QBN:",
+            "Item _gem_ gem",
+            "Place _dung_ remote dungeon",
+            "",
+            "--\tQuest start-up:",
+            "\tplace item _gem_ at _dung_",
+        };
+
+        string path, daggerfallPath;
+        readonly StringBuilder output = new StringBuilder();
+        int failures;
+        int cityX, cityY;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int at = Array.IndexOf(args, "-dfworldseedaudit");
+            if (at < 0 || at + 2 >= args.Length)
+                return;
+            if (!DaggerfallUnityApplication.IsPortableInstall)
+            {
+                Debug.LogError("WSEED refused: needs a portable install.");
+                Application.Quit(2);
+                return;
+            }
+            GameObject go = new GameObject("World seed audit");
+            DontDestroyOnLoad(go);
+            WorldSeedAudit audit = go.AddComponent<WorldSeedAudit>();
+            audit.path = args[at + 1];
+            audit.daggerfallPath = args[at + 2];
+        }
+
+        void Line(string text) { output.Append(text).Append('\n'); }
+        void Fail(string text) { failures++; Line("FAIL " + text); }
+
+        IEnumerator Start()
+        {
+            var settings = DaggerfallUnity.Settings;
+            settings.MyDaggerfallPath = daggerfallPath;
+            settings.Fullscreen = false;
+            settings.ExclusiveFullscreen = false;
+            settings.ResolutionWidth = 640;
+            settings.ResolutionHeight = 480;
+            settings.RunInBackground = true;
+            settings.SoundVolume = 0;
+            settings.MusicVolume = 0;
+            Application.runInBackground = true;
+
+            yield return SceneManager.LoadSceneAsync(1);
+            while (!DaggerfallUnity.Instance.IsReady || !GameManager.Instance.IsReady)
+                yield return null;
+            var start = FindObjectOfType<StartGameBehaviour>();
+            start.EnableVideos = false;
+            start.StartMethod = StartGameBehaviour.StartMethods.Void;
+            for (int i = 0; i < 5; i++)
+                yield return null;
+            DaggerfallUI.Instance.PopToHUD();
+            GameManager.Instance.QuestMachine.enabled = false;
+
+            Step(FindCity, "city");
+            Step(Quests, "quest");
+            Step(Houses, "houses");
+            Step(Discover, "discover");
+            yield return Books();
+            yield return Dungeon(false);
+            yield return Dungeon(true);
+            yield return Region();
+
+            Line(failures == 0 ? "AUDIT PASS" : "AUDIT FAIL " + failures);
+            File.WriteAllText(path, output.ToString());
+            Application.Quit(failures == 0 ? 0 : 1);
+        }
+
+        void Step(Action a, string what)
+        {
+            try { a(); }
+            catch (Exception e) { Fail(what + " exception " + e); }
+        }
+
+        static int Scramble(int salt)
+        {
+            int clock = Environment.TickCount + salt * 7919;
+            UnityEngine.Random.InitState(clock);
+            DFRandom.Seed = (uint)clock * 2654435761u;
+            return clock;
+        }
+
+        static void SetMinute(uint minute)
+        {
+            DaggerfallUnity.Instance.WorldTime.Now.FromClassicDaggerfallTime(minute);
+        }
+
+        void Same(string a, string b, string what)
+        {
+            if (a == b)
+                Line("CHECK " + what + " identical when repeated");
+            else
+            {
+                Fail(what + " changed when repeated");
+                Line("AFTER " + b);
+            }
+        }
+
+        void FindCity()
+        {
+            DFLocation city;
+            if (!DaggerfallUnity.Instance.ContentReader.GetLocation("Daggerfall", "Daggerfall", out city))
+                throw new Exception("Daggerfall (city) not found");
+            DFPosition pixel = MapsFile.LongitudeLatitudeToMapPixel(city.MapTableData.Longitude, city.MapTableData.Latitude);
+            cityX = pixel.X;
+            cityY = pixel.Y;
+            At(cityX, cityY);
+            Line(string.Format("INFO city at pixel {0},{1}", cityX, cityY));
+        }
+
+        string QuestOnce(int salt, out string msg)
+        {
+            At(cityX, cityY);
+            SetMinute(M0 + 3);
+            Scramble(salt);
+            Quest q = QuestMachine.Instance.ParseQuest("WSEEDT01", Source);
+            q.Start();
+            Scramble(salt + 1);
+            q.Update();
+            Scramble(salt + 2);
+            q.Update();
+            var sb = new StringBuilder();
+            foreach (QuestResource r in q.GetAllResources())
+            {
+                string json = SaveLoadManager.Serialize(typeof(object), r.GetResourceSaveData().resourceSpecific, false);
+                sb.Append(r.Symbol.Name).Append('=').Append(Hash(json)).Append(' ');
+                Place p = r as Place;
+                if (p != null)
+                    sb.Append("[site ").Append(p.SiteDetails.locationName).Append(" marker ").Append(p.SiteDetails.selectedQuestItemMarker).Append("] ");
+            }
+            var m = new StringBuilder();
+            Message message = q.GetMessage(1020);
+            for (int i = 0; i < 12; i++)
+            {
+                string first = null;
+                for (int again = 0; again < 2; again++)
+                {
+                    SetMinute(M0 + 100 + (uint)i * 37);
+                    Scramble(salt * 31 + i * 2 + again);
+                    string text = string.Join("", message.GetTextTokens().Select(t => t.text));
+                    if (again == 0)
+                        first = text;
+                    else if (text != first)
+                        Fail("message variant changed at one minute: " + first + " / " + text);
+                }
+                m.Append(first.Replace("Variant ", "").Replace(".", "")).Append(' ');
+            }
+            msg = m.ToString();
+            q.Dispose();
+            return sb.ToString();
+        }
+
+        void Quests()
+        {
+            string m1, m2;
+            string a = QuestOnce(11, out m1);
+            string b = QuestOnce(21, out m2);
+            Line("QUEST " + a);
+            Line("MSG " + m1);
+            Same(a, b, "quest site and item marker");
+            Same(m1, m2, "message variants");
+        }
+
+        string HousesOnce(int salt)
+        {
+            DFLocation city;
+            DaggerfallUnity.Instance.ContentReader.GetLocation("Daggerfall", "Daggerfall", out city);
+            GameObject go = new GameObject("audit directory");
+            BuildingDirectory dir = go.AddComponent<BuildingDirectory>();
+            DFBlock[] blocks;
+            dir.SetLocation(city, out blocks);
+            SetMinute(M0);
+            Scramble(salt);
+            string s = string.Join(" ", dir.GetHousesForSale().Select(h => h.buildingKey.ToString()).ToArray());
+            Destroy(go);
+            return s;
+        }
+
+        void Houses()
+        {
+            At(cityX, cityY);
+            string a = HousesOnce(1), b = HousesOnce(2);
+            Line("HOUSES " + a);
+            Same(a, b, "houses for sale");
+        }
+
+        void Discover()
+        {
+            At(cityX, cityY);
+            for (int i = 0; i < 2; i++)
+            {
+                SetMinute(M0 + 500 + (uint)i * 1440);
+                Scramble(40 + i);
+                DFLocation found = GameManager.Instance.PlayerGPS.DiscoverRandomLocation();
+                Line("DISCOVER " + found.Name);
+            }
+        }
+
+        IEnumerator Books()
+        {
+            At(cityX, cityY);
+            string first = null;
+            for (int again = 0; again < 2; again++)
+            {
+                GameObject go = new GameObject("audit bookshelf");
+                go.transform.localPosition = new Vector3(3.25f, 1f, -7.5f);
+                Scramble(60 + again);
+                DaggerfallBookshelf shelf = go.AddComponent<DaggerfallBookshelf>();
+                yield return null;
+                yield return null;
+                var books = (List<int>)typeof(DaggerfallBookshelf).GetField("books", Any).GetValue(shelf);
+                string s = books == null ? "none" : string.Join(" ", books.Select(b => b.ToString()).ToArray());
+                Destroy(go);
+                if (again == 0)
+                {
+                    first = s;
+                    Line("BOOKS " + s);
+                }
+                else
+                    Same(first, s, "bookshelf books");
+            }
+        }
+
+        IEnumerator Dungeon(bool alternate)
+        {
+            DFLocation hold;
+            if (!DaggerfallUnity.Instance.ContentReader.GetLocation("Daggerfall", "Privateer's Hold", out hold))
+            {
+                Fail("Privateer's Hold not found");
+                yield break;
+            }
+            DaggerfallUnity.Settings.AlternateRandomEnemySelection = alternate;
+            string first = null;
+            for (int again = 0; again < 2; again++)
+            {
+                DFPosition pixel = MapsFile.LongitudeLatitudeToMapPixel(hold.MapTableData.Longitude, hold.MapTableData.Latitude);
+                At(pixel.X, pixel.Y);
+                SetMinute(M0 + 900 + (uint)again * 777);
+                Scramble(80 + again);
+                string s = null;
+                try
+                {
+                    GameManager.Instance.PlayerEnterExit.StartDungeonInterior(hold, true, true);
+                }
+                catch (Exception e) { Fail("dungeon exception " + e); }
+                for (int i = 0; i < 10; i++)
+                    yield return null;
+                try
+                {
+                    DaggerfallDungeon dungeon = GameManager.Instance.PlayerEnterExit.Dungeon;
+                    var enemies = dungeon.GetComponentsInChildren<DaggerfallEnemy>(true)
+                        .Where(e => e.transform.parent != null && e.transform.parent.name == "Random Enemies")
+                        .Select(e => string.Format("{0}@{1:0},{2:0},{3:0}", e.MobileUnit.Enemy.ID, e.transform.position.x, e.transform.position.y, e.transform.position.z))
+                        .OrderBy(x => x, StringComparer.Ordinal).ToArray();
+                    var piles = dungeon.GetComponentsInChildren<DaggerfallLoot>(true)
+                        .Where(l => l.ContainerType == LootContainerTypes.RandomTreasure)
+                        .Select(l => string.Format("{0}@{1:0},{2:0},{3:0}", l.TextureRecord, l.transform.position.x, l.transform.position.y, l.transform.position.z))
+                        .OrderBy(x => x, StringComparer.Ordinal).ToArray();
+                    s = string.Format("{0} random enemies: {1} | {2} piles: {3}", enemies.Length, Hash(string.Join(" ", enemies)), piles.Length, Hash(string.Join(" ", piles)));
+                    if (again == 0)
+                        Line("INFO " + (alternate ? "alternate" : "classic") + " enemies " + string.Join(" ", enemies.Take(12).ToArray()));
+                }
+                catch (Exception e) { Fail("dungeon read exception " + e); }
+                if (again == 0)
+                {
+                    first = s;
+                    Line("DUNGEON " + (alternate ? "alternate " : "classic ") + s);
+                }
+                else
+                    Same(first, s, (alternate ? "alternate" : "classic") + " dungeon enemies and piles");
+            }
+            DaggerfallUnity.Settings.AlternateRandomEnemySelection = false;
+        }
+
+        string RegionState()
+        {
+            PlayerEntity player = GameManager.Instance.PlayerEntity;
+            var sb = new StringBuilder();
+            foreach (var pair in player.FactionData.FactionDict.OrderBy(p => p.Key))
+                sb.Append(pair.Key).Append(':').Append(pair.Value.power).Append('/').Append(pair.Value.rulerNameSeed).Append('/').Append(pair.Value.rulerPowerBonus).Append(' ');
+            foreach (var r in player.RegionData)
+            {
+                sb.Append(r.PriceAdjustment).Append(',');
+                if (r.Flags != null)
+                    foreach (bool f in r.Flags)
+                        sb.Append(f ? '1' : '0');
+                sb.Append(' ');
+            }
+            return sb.ToString();
+        }
+
+        IEnumerator RunUpdate(int salt)
+        {
+            // The real path: PlayerEntity's minute loop sees one new minute, a 38-day (and day) boundary.
+            SetMinute(Update38);
+            GameManager.Instance.PlayerEntity.LastGameMinutes = Update38 - 1;
+            Scramble(salt);
+            for (int i = 0; i < 3; i++)
+                yield return null;
+        }
+
+        IEnumerator Region()
+        {
+            At(cityX, cityY);
+            SetMinute(Update38 - 1);
+            GameManager.Instance.PlayerEntity.LastGameMinutes = Update38 - 1;
+            yield return null;
+            SaveLoadManager.Instance.Save("WorldSeedAudit", "region");
+            for (int i = 0; i < 30; i++)
+                yield return null;
+            string before = Hash(RegionState());
+            yield return RunUpdate(90);
+            string a = RegionState();
+            Line("REGION before " + before + " after " + Hash(a) + (Hash(a) == before ? " (nothing changed)" : ""));
+            Line("INFO region detail " + a.Substring(0, Math.Min(400, a.Length)));
+
+            Scramble(91);
+            SaveLoadManager.Instance.Load("WorldSeedAudit", "region");
+            float until = Time.realtimeSinceStartup + 30;
+            for (int i = 0; i < 10; i++)
+                yield return null;
+            while (SaveLoadManager.Instance.LoadInProgress && Time.realtimeSinceStartup < until)
+                yield return null;
+            for (int i = 0; i < 20; i++)
+                yield return null;
+            GameManager.Instance.QuestMachine.enabled = false;
+            if (Hash(RegionState()) != before)
+                Line("INFO region state after load differs from the saved one (load restores only part of it)");
+            yield return RunUpdate(92);
+            Same(a, RegionState(), "region update after a save and load");
+        }
+
+        static string Hash(string s)
+        {
+            ulong h = 14695981039346656037UL;
+            foreach (char c in s)
+            {
+                h ^= c;
+                h *= 1099511628211UL;
+            }
+            return h.ToString("x16");
+        }
+
+        static void At(int pixelX, int pixelY)
+        {
+            PlayerGPS gps = GameManager.Instance.PlayerGPS;
+            DFPosition world = MapsFile.MapPixelToWorldCoord(pixelX, pixelY);
+            gps.WorldX = world.X + 16384;
+            gps.WorldZ = world.Y + 16384;
+            gps.UpdateWorldInfo();
+            typeof(PlayerGPS).GetMethod("PlayerLocationRectCheck", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(gps, null);
+        }
+    }
+}

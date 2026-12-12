@@ -201,6 +201,8 @@ namespace DaggerfallWorkshop.Game.Guilds
             {   // Give a random armor piece, allowing player to choose one out of 3-6
                 ItemCollection rewardArmor = new ItemCollection();
                 ArmorMaterialTypes material = ArmorMaterialTypes.Iron + rank;
+                // Doomerfall: the order and the rank pick the offered pieces (LootSeed.KnightArmor)
+                using (new Items.LootSeed.Scope(Items.LootSeed.Of(Items.LootSeed.KnightArmor, null, GetFactionId(), rank)))
                 for (int i = UnityEngine.Random.Range(3, 7); i >= 0; i--)
                 {
                     Armor armor = (Armor)UnityEngine.Random.Range(102, 108 + 1);
@@ -239,7 +241,9 @@ namespace DaggerfallWorkshop.Game.Guilds
                         List<BuildingSummary> housesForSale = buildingDirectory.GetHousesForSale();
                         if (housesForSale.Count > 0)
                         {
-                            BuildingSummary house = housesForSale[UnityEngine.Random.Range(0, housesForSale.Count)];
+                            // Doomerfall: the town and the order pick from the (seeded) houses for sale (LootSeed.KnightHouse)
+                            int pick = (Items.LootSeed.Of(Items.LootSeed.KnightHouse, null, buildingDirectory.MapID, GetFactionId()) & 0x7fffffff) % housesForSale.Count;
+                            BuildingSummary house = housesForSale[pick];
                             DaggerfallBankManager.AllocateHouseToPlayer(house, GameManager.Instance.PlayerGPS.CurrentRegionIndex);
                             flags = flags | HouseFlagMask;
                             DaggerfallUI.MessageBox(HouseId);
