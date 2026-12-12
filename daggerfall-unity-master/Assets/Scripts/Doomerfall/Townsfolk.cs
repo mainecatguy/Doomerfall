@@ -24,6 +24,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public double x, z;     // relative to the town origin
         public double vx, vz;   // Daggerfall units per game second
         public float facing;    // Doom degrees: 0 east, counterclockwise
+        public bool faces;      // standing with others: drawn turned towards facing, not with the idle picture
     }
 
     internal sealed class TownPerson
@@ -92,6 +93,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             public float doorX, doorZ;              // where a person goes in and comes out: just outside the door
             public float doorNX, doorNZ;            // the door's outward normal
             public int dcx, dcy;                    // the walkable cell in front of that door (cx, cy without one)
+            public float area;                      // footprint, square metres
+        }
+
+        // Where a person stands when out of doors at a place, and which way they face there.
+        struct Place
+        {
+            public Vector2 at;
+            public float facing;
+            public bool group;                      // one of a couple or a small circle, facing its middle
         }
 
         // Test hook (null in play): told of each walk whose path search failed, with its end cells.
@@ -104,8 +114,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public readonly TownPerson[] People;
         readonly byte[] weight;
         readonly Dictionary<long, Vector2[]> paths = new Dictionary<long, Vector2[]>();
-        readonly Dictionary<long, Vector2> anchors = new Dictionary<long, Vector2>();
+        readonly Dictionary<long, Place> places = new Dictionary<long, Place>();
         readonly List<int> homes = new List<int>(), work = new List<int>(), taverns = new List<int>();
+        // Hangouts: every building with a street door that people visit, drawn with weights hangoutSum (cumulative).
+        readonly List<int> hangouts = new List<int>();
+        readonly List<double> hangoutSum = new List<double>();
+        List<int>[] members;                        // per site: the people who live, work or spend time there
+        bool[] laidOut;
 
         // Daggerfall's populated location types (StreamingWorld adds a PopulationManager to these).
         public static bool HasTownsfolk(DFLocation location)
@@ -183,6 +198,22 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     homes.Add(s);
             if (work.Count == 0)
                 work.AddRange(homes);
+            double sum = 0;
+            for (int s = 0; s < Sites.Count; s++)
+            {
+                double w = Sites[s].door ? Sites[s].area * Draw(Sites[s].type) : 0;
+                if (w <= 0)
+                    continue;
+                sum += w;
+                hangouts.Add(s);
+                hangoutSum.Add(sum);
+            }
+            if (hangouts.Count == 0)
+                foreach (int s in work)
+                {
+                    hangouts.Add(s);
+                    hangoutSum.Add(hangouts.Count);
+                }
 
             // Daggerfall keeps 24 wanderers per 16 blocks (at most 4 x 24) within 150 m of the player. Spread that density
             // over the whole town, and double it because about half the town is indoors at any daytime moment.
@@ -194,6 +225,44 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             ulong townSeed = Hash(0x746f776e73UL, (ulong)(uint)MapId);
             for (int i = 0; i < count; i++)
                 People[i] = MakePerson(townSeed, i, race);
+            members = new List<int>[Sites.Count];
+            laidOut = new bool[Sites.Count];
+            foreach (TownPerson p in People)
+            {
+                Join(p.home, p.index);
+                foreach (int h in p.haunts)
+                    Join(h, p.index);
+            }
+        }
+
+        void Join(int site, int person)
+        {
+            List<int> list = members[site] ?? (members[site] = new List<int>());
+            if (!list.Contains(person))
+                list.Add(person);
+        }
+
+        // How strongly a building draws people per square metre of footprint, against a house's 1. The owner
+        // (2026-12-10): houses must be among the places people spend time; shops and taverns draw more for their size,
+        // but a few times more, not twenty. Empty houses and the town's walls and ships draw nobody.
+        static double Draw(DFLocation.BuildingTypes t)
+        {
+            switch (t)
+            {
+                case DFLocation.BuildingTypes.Tavern: return 5;
+                case DFLocation.BuildingTypes.Temple: return 4;
+                case DFLocation.BuildingTypes.GuildHall:
+                case DFLocation.BuildingTypes.Library: return 3;
+                case DFLocation.BuildingTypes.Palace: return 2;
+                case DFLocation.BuildingTypes.HouseForSale:
+                case DFLocation.BuildingTypes.Town4:
+                case DFLocation.BuildingTypes.Town23:
+                case DFLocation.BuildingTypes.Ship: return 0;
+                default:
+                    if (t >= DFLocation.BuildingTypes.House1 && t <= DFLocation.BuildingTypes.House6)
+                        return 1;
+                    return t >= 0 && t < DFLocation.BuildingTypes.Palace ? 4 : 0;   // shops, the bank, the pawnbroker
+            }
         }
 
         // The building's street door nearest its old site cell: people go in and come out a step in front of it, and
@@ -201,7 +270,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // cells of the door, the site keeps the cell nearest the building's centre for both.
         Site PlaceDoor(Site s, DFBlock block, int bx, int by, int record, List<TownDoors.Door> doors)
         {
-            TownDoors.Find(block, record, doors);
+            TownDoors.Find(block, record, doors, out s.area);
             Vector2 site = CellCenter(s.cx, s.cy);
             double best = double.MaxValue;
             foreach (TownDoors.Door d in doors)
@@ -277,7 +346,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 // A watch patrol: a loop of four stops, by day or by night.
                 p.habit = TownPerson.Habit.Guard;
-                p.haunts = new[] { Near(r, p.home, work), Near(r, p.home, work), Near(r, p.home, Sites), Near(r, p.home, work) };
+                p.haunts = new[] { Near(ref r, p.home, work), Near(ref r, p.home, work), Hangout(ref r, p.home), Near(ref r, p.home, work) };
                 bool night = r.Next(3) == 0;
                 p.wake = night ? 18 + r.Range(-0.5, 0.5) : 6 + r.Range(-0.5, 0.5);
                 p.sleep = p.wake + 12;
@@ -287,19 +356,22 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             else if (roll < 0.36)
             {
                 p.habit = TownPerson.Habit.Worker;
-                p.haunts = new[] { Near(r, p.home, work), taverns.Count > 0 ? Near(r, p.home, taverns) : Near(r, p.home, work) };
+                // The workplace is drawn like a hangout (houses included: crafts worked from home), so the staff of
+                // one shop or tavern stays a handful; the evening's place is another hangout.
+                p.haunts = new[] { Hangout(ref r, p.home), Hangout(ref r, p.home) };
                 p.workEnd = r.Normal(17.5, 0.8, 15.5, 20);
             }
             else if (roll < 0.58)
             {
                 p.habit = TownPerson.Habit.Homebody;
-                p.haunts = new[] { Near(r, p.home, work) };
+                p.haunts = new[] { Hangout(ref r, p.home) };
                 p.outdoors = r.Range(0.5, 0.95);
             }
             else if (roll < 0.86)
             {
                 p.habit = TownPerson.Habit.Roamer;
-                p.haunts = new[] { Near(r, p.home, work), Near(r, p.home, Sites), Near(r, p.home, work) };
+                int a = Hangout(ref r, p.home), b = Hangout(ref r, p.home, a);
+                p.haunts = new[] { a, b, Hangout(ref r, p.home, a, b) };
             }
             else if (roll < 0.96)
             {
@@ -307,13 +379,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 p.habit = TownPerson.Habit.NightOwl;
                 p.wake = r.Normal(15, 1.2, 12, 18);
                 p.sleep = p.wake + r.Range(10, 13);
-                p.haunts = new[] { taverns.Count > 0 ? Near(r, p.home, taverns) : Near(r, p.home, work), Near(r, p.home, Sites) };
+                p.haunts = new[] { taverns.Count > 0 ? Near(ref r, p.home, taverns) : Near(ref r, p.home, work), Hangout(ref r, p.home) };
             }
             else
             {
                 // A restless walker who crosses town between two far places at all hours.
                 p.habit = TownPerson.Habit.Pacer;
-                p.haunts = new[] { Sites.Count > 0 ? r.Next(Sites.Count) : p.home, Near(r, p.home, work) };
+                p.haunts = new[] { hangouts[r.Next(hangouts.Count)], Near(ref r, p.home, work) };
                 p.wake = r.Range(0, 6);
                 p.sleep = p.wake + r.Range(17, 21);
                 p.outdoors = 0.95;
@@ -322,7 +394,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         // The nearest of three random candidates: people keep to their own part of town without being bound to it.
-        int Near(Rng r, int from, List<int> pool)
+        // (By ref: a copy of the generator made every call draw the same candidates.)
+        int Near(ref Rng r, int from, List<int> pool)
         {
             int best = pool[r.Next(pool.Count)];
             for (int k = 0; k < 2; k++)
@@ -334,16 +407,31 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return best;
         }
 
-        int Near(Rng r, int from, List<Site> all)
+        // The nearest of three hangouts drawn by weight, never the person's home or the places already named.
+        int Hangout(ref Rng r, int from, int skipA = -1, int skipB = -1)
         {
-            int best = r.Next(all.Count);
-            for (int k = 0; k < 2; k++)
+            int best = -1;
+            for (int k = 0; k < 3; k++)
             {
-                int c = r.Next(all.Count);
-                if (SiteDistance(from, c) < SiteDistance(from, best))
+                int c = DrawHangout(ref r);
+                if (c == from || c == skipA || c == skipB)
+                    continue;
+                if (best < 0 || SiteDistance(from, c) < SiteDistance(from, best))
                     best = c;
             }
-            return best;
+            return best >= 0 ? best : DrawHangout(ref r);
+        }
+
+        int DrawHangout(ref Rng r)
+        {
+            double want = r.Value() * hangoutSum[hangoutSum.Count - 1];
+            int lo = 0, hi = hangoutSum.Count - 1;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (hangoutSum[mid] > want) hi = mid; else lo = mid + 1;
+            }
+            return hangouts[lo];
         }
 
         double SiteDistance(int a, int b)
@@ -511,15 +599,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             // Outside: stand, or pace between two nearby spots with pauses, as a periodic function of time. Pacing
             // starts at the person's spot and only whole rounds are walked, so the stretch ends back on the spot.
+            // Someone in a couple or circle mostly stands with it, turned to its middle.
             Rng r = new Rng(Hash(p.seed, (ulong)(s.start * 3600)));
-            Vector2 a = Anchor(p, s.a);
+            Place place = PlaceOf(p, s.a);
+            Vector2 a = place.at;
             Vector2 b;
             float rest = (float)(r.Value() * 360);
-            if (r.Value() < 0.35 || !Wander(r, a, out b))
+            if (r.Value() < (place.group ? 0.85 : 0.4) || !Wander(r, a, out b))
             {
                 pose.visible = true;
                 pose.x = a.x; pose.z = a.y;
-                pose.facing = rest;
+                pose.facing = place.group ? place.facing : rest;
+                pose.faces = place.group;
                 return pose;
             }
             double length = (b - a).magnitude, walk = length / (p.speed * 0.7), pause = r.Range(20, 120);
@@ -590,24 +681,140 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return false;
         }
 
-        // Each person has their own spot near each place, so a crowd does not stand on one cell.
         Vector2 Anchor(TownPerson p, int site)
         {
+            return PlaceOf(p, site).at;
+        }
+
+        // Each person has their own spot near each place, so a crowd does not stand on one cell.
+        Place PlaceOf(TownPerson p, int site)
+        {
             long key = (long)p.index << 20 | (long)site;
-            Vector2 at;
-            if (anchors.TryGetValue(key, out at))
-                return at;
+            Place place;
+            if (!laidOut[site])
+            {
+                LayOut(site);
+                if (places.TryGetValue(key, out place))
+                    return place;
+            }
+            else if (places.TryGetValue(key, out place))
+                return place;
+            place = Alone(p, site, Reach(site));
+            places[key] = place;
+            return place;
+        }
+
+        // How far from the door, in cells, people spread around a place: further for a bigger building.
+        int Reach(int site)
+        {
+            return Mathf.Clamp(3 + (int)(Math.Sqrt(Sites[site].area) / 3.2), 3, 10);
+        }
+
+        // Lays out everyone who spends time at a place, once, from the place and its people alone. About two in
+        // three join a couple or a small circle around an open spot near the building (a gathering point: the
+        // most open street cells, kept apart); the rest stand or pace on their own spot nearby. Guards and pacers
+        // keep to themselves.
+        void LayOut(int site)
+        {
+            laidOut[site] = true;
+            List<int> list = members[site];
+            if (list == null)
+                return;
+            Site s = Sites[site];
+            Rng r = new Rng(Hash((ulong)(uint)MapId, (ulong)site + 0x6761746865UL));
+            int reach = Reach(site);
+            List<int> social = new List<int>();
+            foreach (int i in list)
+            {
+                TownPerson q = People[i];
+                if (!q.guard && q.habit != TownPerson.Habit.Pacer && Hash(q.seed, (ulong)site) % 3 != 0)
+                    social.Add(i);
+                else
+                    places[(long)i << 20 | (long)site] = Alone(q, site, reach);
+            }
+            for (int i = social.Count - 1; i > 0; i--)
+            {
+                int j = r.Next(i + 1);
+                int t = social[i]; social[i] = social[j]; social[j] = t;
+            }
+            List<Vector2> spots = Spots(s, reach, (social.Count + 2) / 3, ref r);
+            int next = 0;
+            foreach (Vector2 spot in spots)
+            {
+                int size = Math.Min(social.Count - next, 2 + r.Next(3));
+                if (social.Count - next - size == 1)
+                    size++;                         // nobody is left to stand alone at the last spot
+                if (size < 2)
+                    break;
+                // A couple stands about 1.5 m apart, a circle a little wider; all face the middle.
+                float radius = size == 2 ? 30 : 30 + 4 * size;
+                double turn = r.Value() * 360;
+                for (int k = 0; k < size; k++)
+                {
+                    double angle = (turn + k * 360.0 / size) * Mathf.Deg2Rad;
+                    Vector2 at = spot + new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * radius;
+                    places[(long)social[next + k] << 20 | (long)site] = new Place { at = at, facing = (float)(turn + k * 360.0 / size + 180) % 360, group = true };
+                }
+                next += size;
+            }
+            for (; next < social.Count; next++)
+                places[(long)social[next] << 20 | (long)site] = Alone(People[social[next]], site, reach);
+        }
+
+        // Gathering points: open street cells in sight of the door, the most open first, at least 4 cells (6 m)
+        // apart and not on the doorstep.
+        List<Vector2> Spots(Site s, int reach, int want, ref Rng r)
+        {
+            List<Vector2> found = new List<Vector2>();
+            if (want <= 0)
+                return found;
+            List<KeyValuePair<double, int>> cells = new List<KeyValuePair<double, int>>();
+            for (int dy = -reach; dy <= reach; dy++)
+                for (int dx = -reach; dx <= reach; dx++)
+                {
+                    int cx = s.dcx + dx, cy = s.dcy + dy;
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) < 2 || !Walkable(cx, cy))
+                        continue;
+                    int open = 0;
+                    for (int oy = -2; oy <= 2; oy++)
+                        for (int ox = -2; ox <= 2; ox++)
+                            if (Walkable(cx + ox, cy + oy))
+                                open++;
+                    if (open < 15 || !Clear(s.dcx, s.dcy, cx, cy))
+                        continue;
+                    cells.Add(new KeyValuePair<double, int>(open + r.Value() * 4 - 0.3 * Math.Sqrt(dx * dx + dy * dy), cy * GridW + cx));
+                }
+            cells.Sort((a, b) => b.Key.CompareTo(a.Key));
+            List<int> taken = new List<int>();
+            foreach (KeyValuePair<double, int> c in cells)
+            {
+                int cx = c.Value % GridW, cy = c.Value / GridW;
+                bool apart = true;
+                foreach (int t in taken)
+                    if (Math.Max(Math.Abs(t % GridW - cx), Math.Abs(t / GridW - cy)) < 4)
+                        apart = false;
+                if (!apart)
+                    continue;
+                taken.Add(c.Value);
+                found.Add(CellCenter(cx, cy) + new Vector2((float)r.Range(-12, 12), (float)r.Range(-12, 12)));
+                if (found.Count >= want)
+                    break;
+            }
+            return found;
+        }
+
+        // A spot of one's own near the place, in sight of its door.
+        Place Alone(TownPerson p, int site, int reach)
+        {
             Site s = Sites[site];
             Rng r = new Rng(Hash(p.seed, (ulong)site + 77));
-            int cx = s.dcx, cy = s.dcy;
+            int cx = s.dcx, cy = s.dcy, span = Math.Min(reach, 6);
             for (int tries = 0; tries < 6; tries++)
             {
-                int nx = s.dcx + r.Next(7) - 3, ny = s.dcy + r.Next(7) - 3;
+                int nx = s.dcx + r.Next(2 * span + 1) - span, ny = s.dcy + r.Next(2 * span + 1) - span;
                 if (Walkable(nx, ny) && Clear(s.dcx, s.dcy, nx, ny)) { cx = nx; cy = ny; break; }
             }
-            at = CellCenter(cx, cy) + new Vector2((float)r.Range(-20, 20), (float)r.Range(-20, 20));
-            anchors[key] = at;
-            return at;
+            return new Place { at = CellCenter(cx, cy) + new Vector2((float)r.Range(-20, 20), (float)r.Range(-20, 20)) };
         }
 
         bool Wander(Rng r, Vector2 from, out Vector2 to)

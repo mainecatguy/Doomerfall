@@ -450,7 +450,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             foreach (Candidate c in candidates)
                 sendRows.Add(new DoomerfallTownDelta.Row
                 {
-                    id = c.person.id, archive = (ushort)c.person.archive, flags = (ushort)(c.person.guard ? Dfb.TOWNSPERSON_GUARD : 0),
+                    id = c.person.id, archive = (ushort)c.person.archive, flags = Flags(c),
                     x = (float)c.pose.x, y = (float)c.pose.z, vx = (float)(c.pose.vx * scale), vy = (float)(c.pose.vz * scale), facing = c.pose.facing,
                 });
             DoomerfallTownDelta.Plan plan = Decide(false);
@@ -479,7 +479,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 row.townsperson.id = c.person.id;
                 row.townsperson.generation = generation;
                 row.townsperson.archive = (ushort)c.person.archive;
-                row.townsperson.flags = (ushort)(c.person.guard ? Dfb.TOWNSPERSON_GUARD : 0);
+                row.townsperson.flags = Flags(c);
                 row.townsperson.x = (float)c.pose.x;
                 row.townsperson.y = (float)c.pose.z;
                 row.townsperson.vx = (float)(c.pose.vx * scale);
@@ -493,6 +493,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             bridge.Send(ref e);
             listedEmpty = candidates.Count + shownCorpses.Count == 0;
             delta.SentFull(sendRows, sendCorpses, roster.MapId, false, Time.unscaledTime);
+        }
+
+        static ushort Flags(Candidate c)
+        {
+            return (ushort)((c.person.guard ? Dfb.TOWNSPERSON_GUARD : 0) | (c.pose.faces ? Dfb.TOWNSPERSON_FACING : 0));
         }
 
         // What Doom needs against the list it has (DoomerfallTownDelta). sendRows holds the new rows.

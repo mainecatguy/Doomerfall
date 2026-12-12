@@ -122,14 +122,17 @@ void ChooseSprite(AActor *mo, const Row &r, AActor *camera, bool walking)
 	bool flip = false;
 	FTextureID tex;
 	DVector2 scale;
-	if (walking || !Picture(r.archive, record, IdleFps, tex, scale))
+	// Standing with others (DFB_TOWNSPERSON_FACING): the still walk frame for its facing, so a couple or circle is
+	// seen to face each other.
+	const bool turned = !walking && (r.flags & DFB_TOWNSPERSON_FACING);
+	if (walking || turned || !Picture(r.archive, record, IdleFps, tex, scale))
 	{
 		double toCamera = camera ? atan2(camera->Y() - mo->Y(), camera->X() - mo->X()) * (180 / M_PI) : r.facing;
 		double rel = fmod(toCamera - r.facing + 720 + 22.5, 360);
 		const int k = int(rel / 45) & 7;
 		record = k <= 4 ? k : 8 - k;
 		flip = k > 4;
-		if (!Picture(r.archive, record, WalkFps, tex, scale)) return;
+		if (!Picture(r.archive, record, turned ? 0 : WalkFps, tex, scale)) return;
 	}
 	mo->picnum = tex;
 	mo->Scale = scale;
