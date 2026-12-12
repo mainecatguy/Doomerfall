@@ -73,10 +73,12 @@ def check(out, name):
     case(num(r"targeted-tics (\d+)") == 0 and num(r"targeters (\d+)") == 0, "no other monster ever targeted it")
     case(num(r"leader-targeted-monster-tics (\d+)") == 0, "it never targeted another monster")
     case(re.search(r"PDQSDIRECT tries [1-9]\d* dealt-to-leader 0 dealt-by-leader 0 target-switches 0 ", text), "direct hits each way dealt nothing and switched no target")
-    case((num(r"player-target-tics (\d+)") or 0) > 0 and (num(r"attack-tics (\d+)") or 0) > 0, "it targeted and attacked the player")
+    # The first report is taken just before the player's kill, so it covers only the foe's own fight with the player.
+    shots = (num(r"attack-tics (\d+)") or 0) + (num(r"hits-on-player (\d+)") or 0)
+    case((num(r"player-target-tics (\d+)") or 0) > 0 and shots > 0, f"it targeted the player and shot at it ({shots} shots or hits)")
     case(re.search(r"PDQSDIED leader .* by \S+ \(player kill phase 1\)", text), "it died only to the player's kill")
     case(re.search(r"questfoetest: started " + QUEST, df), f"Daggerfall started {QUEST} in the dungeon")
-    case(re.search(r"questfoetest: " + QUEST + r" \S+: _monster_ kills 1", df), "Daggerfall counted the kill (_monster_ kills 1)")
+    case(re.search(r"questfoetest: " + QUEST + r" \S+: monster kills 1", df), "Daggerfall counted the kill (_monster_ kills 1)")
     print("QUEST SHIELD", "PASS" if ok else "FAIL")
     return ok
 

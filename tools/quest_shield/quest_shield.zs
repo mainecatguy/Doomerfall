@@ -13,6 +13,17 @@ version "4.14"
 //   17-32 s whether it targets the player and attacks;
 //   32 s   the player kills it; Daggerfall should count the kill (tools/quest_shield/quest_shield.py reads its log).
 // Test only. Every line starts with PDQS; PDDONE ends the run.
+// On the player: counts the leader's hits on it. Passive modifiers run before god mode cancels the hit.
+class QSHitCounter : Inventory
+{
+	Actor from;
+	int hits;
+	override void ModifyDamage(int damage, Name damageType, out int newdamage, bool passive, Actor inflictor, Actor source, int flags, double angle)
+	{
+		if (passive && damage > 0 && from && source == from) hits++;
+	}
+}
+
 class QSHarness : EventHandler
 {
 	const PLACE_AT = 35;
@@ -38,6 +49,15 @@ class QSHarness : EventHandler
 
 	PlayerPawn Me() { return players[consoleplayer].mo; }
 
+	// By name, so the harness also loads with a build that has no shield (the control run).
+	static bool Shielded(Actor a)
+	{
+		for (let i = a.Inv; i; i = i.Inv) if (i.GetClassName() == 'DoomerfallQuestShield') return true;
+		return false;
+	}
+
+	static String Cls(Actor a) { String s = "none"; if (a) s = a.GetClassName(); return s; }
+
 	override void WorldThingDamaged(WorldEvent e)
 	{
 		if (done || !leader || !e.Thing) return;
@@ -61,7 +81,7 @@ class QSHarness : EventHandler
 		{
 			leaderDied = true;
 			Actor src = e.DamageSource;
-			Console.Printf("PDQSDIED leader at %d by %s (player kill phase %d)", found ? level.maptime - found : -1, src ? src.GetClassName() : "nothing", killed);
+			Console.Printf("PDQSDIED leader at %d by %s (player kill phase %d)", found ? level.maptime - found : -1, Cls(src), killed);
 		}
 		else if (e.Thing.tid == 31741 || e.Thing.tid == 31742) warDeaths++;
 	}
@@ -125,7 +145,10 @@ class QSHarness : EventHandler
 			players[consoleplayer].cheats |= CF_GODMODE | CF_NOTARGET;
 			let w = DoomerfallCivilWar.Find();
 			Console.Printf("PDQSLEADER %s health %d shield %d tid %d hate %d rank2 %d war %d riggedA %d riggedB %d", leaderName, leader.health,
-				leader.FindInventory("DoomerfallQuestShield") != null, leader.tid, leader.TIDtoHate, rank2, w != null, w ? w.riggedA : 0, w ? w.riggedB : 0);
+				Shielded(leader), leader.tid, leader.TIDtoHate, rank2, w != null, w ? w.riggedA : 0, w ? w.riggedB : 0);
+			String inv = "";
+			for (let i = leader.Inv; i; i = i.Inv) inv = inv .. " " .. i.GetClassName();
+			Console.Printf("PDQSINV%s", inv);
 			return;
 		}
 		int t = level.maptime - found;
@@ -165,22 +188,30 @@ class QSHarness : EventHandler
 				if (d < bd) { bd = d; best = m; }
 			}
 			bool moved = best && (MoveNear(best, 96) || MoveNear(best, 160));
-			Console.Printf("PDQSPLACE war monsters alive %d, beside %s tid %d: %d", warAlive, best ? best.GetClassName() : "none", best ? best.tid : 0, moved);
+			Console.Printf("PDQSPLACE war monsters alive %d, beside %s tid %d: %d", warAlive, Cls(best), best ? best.tid : 0, moved);
 		}
 		if (t == DIRECT_AT) Direct(DoomerfallCivilWar.Find());
 		if (t == PLAYER_AT)
 		{
 			players[consoleplayer].cheats &= ~CF_NOTARGET;
+			let c = QSHitCounter(me.GiveInventoryType("QSHitCounter"));
+			if (c) c.from = leader;
 			leader.target = null;
 			leader.lastenemy = null;
 			bool moved = MoveNear(me, 192) || MoveNear(me, 128);
 			leader.DamageMobj(me, me, 1, 'None');
-			Console.Printf("PDQSPLAYER put in front of the player %d, target after a hit %s", moved, leader.target ? leader.target.GetClassName() : "none");
+			Console.Printf("PDQSPLAYER put in front of the player %d, target after a hit %s", moved, Cls(leader.target));
 		}
 		if (t > PLAYER_AT && t < KILL_AT)
 		{
 			if (leader.target == me) playerTargetTics++;
-			if (leader.target == me && (leader.InStateSequence(leader.CurState, leader.MissileState) || leader.InStateSequence(leader.CurState, leader.MeleeState))) attackTics++;
+			// Attacking: a state declared under a Missile or Melee label (DRLA's MissileProper, for one). A spawn event
+			// cannot tell its shots: a puff is named by its shooter only after the event.
+			String label = Actor.DD_StateLabel(leader.CurState);
+			if (leader.target == me && (label.IndexOf("Missile") >= 0 || label.IndexOf("Melee") >= 0)) attackTics++;
+			if ((t - PLAYER_AT) % 70 == 1)
+				Console.Printf("PDQSSTATE %d state %s tics %d dist %.0f sight %d reaction %d movecount %d dormant %d frozen %d", t, Actor.DD_StateLabel(leader.CurState),
+					leader.tics, leader.Distance3D(me), leader.CheckSight(me), leader.reactiontime, leader.movecount, leader.bDormant, leader.isFrozen());
 		}
 		if (t == KILL_AT)
 		{
@@ -194,6 +225,7 @@ class QSHarness : EventHandler
 	{
 		Console.Printf("PDQSREPORT leader %s hits-by-monsters %d damage-by-monsters %d hits-on-monsters %d damage-on-monsters %d targeted-tics %d targeters %d leader-targeted-monster-tics %d",
 			leaderName, hitsByMonsters, damageByMonsters, hitsOnMonsters, damageOnMonsters, targetedTics, targeters, leaderTargetedMonsterTics);
-		Console.Printf("PDQSREPORT player-target-tics %d attack-tics %d damage-by-player %d war-deaths %d", playerTargetTics, attackTics, damageByPlayer, warDeaths);
+		let c = QSHitCounter(Me().FindInventory("QSHitCounter"));
+		Console.Printf("PDQSREPORT player-target-tics %d attack-tics %d hits-on-player %d damage-by-player %d war-deaths %d", playerTargetTics, attackTics, c ? c.hits : 0, damageByPlayer, warDeaths);
 	}
 }
