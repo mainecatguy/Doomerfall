@@ -71,7 +71,7 @@ Each gene has 13 settings, ordered in a ring so that neighboring settings are si
 | **Coherence** | How closely the army's other monsters must resemble the anchor | "Oops All One" ↔ wild mixed horde |
 | **Tier lean** | Where the army sits on the tier ladder | Mostly standard ↔ mostly elite |
 | **Size** | Many weak monsters versus few strong ones | Huge swarm ↔ lone titan, U-shaped |
-| **Factions** | Who fights whom | United, Civil War with several player stances |
+| **Factions** | Who fights whom | United, or Civil War (two armies that fight each other and you) |
 | **Placement** | Where squads stand | Scattered, garrisoned, chokepoints, central mass, deep end, near entrance |
 | **Awareness** | Whether monsters start asleep, alert, or flagged as ambushers | All asleep ↔ all alert, with mixes |
 | **Encounter swing** | How much each placement's points vary around the level's curve | Steady ↔ spiky, with rare heavy encounters |
@@ -156,7 +156,7 @@ Avoid "colour vomit," a rainbow of Colourful Hell rarities mixed together in one
 
 ### 5.5 Civil War
 
-About **35% of dungeons** have a Civil War (owner, 2026-11-23): the factions gene maps about 5 of its 13 settings to Civil War stances and the rest to a united army. When it does, a **second army** is built from the next seed, with its own anchor. The two must differ visibly, by kind or by at least two tiers, so the fight reads as a war rather than chaos. Each placement belongs to one side, alternating by the genome, so both sides are present and the per-encounter budget is unchanged. Each side's attitude to the player comes from the factions gene: hunt everyone, ignore you until shot, or ignore you entirely. When one side is wiped out, the survivors turn on the player.
+About **35% of dungeons** have a Civil War (owner, 2026-11-23): the factions gene maps about 5 of its 13 settings to Civil War and the rest to a united army. When it does, a **second army** is built from the next seed, with its own anchor. The two must differ visibly, by kind or by at least two tiers, so the fight reads as a war rather than chaos. Each placement belongs to one side, alternating by the genome, so both sides are present and the per-encounter budget is unchanged. Both sides are normal enemies to the player (owner, 2026-12-10, replacing the earlier per-side stances): a monster of either side that sees or hears the player attacks, as any monster does, but one busy fighting the other army may keep at that fight first. When one side is wiped out, the survivors fight only the player.
 
 **Problem monsters are left out of Civil War armies (owner, 2026-11-24).** In a Civil War dungeon, neither army may include Arch-viles or any other monster whose abilities would break factions: summoners such as Pain Elementals, monsters that revive others or change their own TID (`MonsterBoss.txt:21`, `ArmageddonRevenant.txt:631`), and monsters that use unfiltered `A_RadiusGive`. The pool marks these, and the planner skips them when building either army. United dungeons still use them.
 
@@ -399,7 +399,7 @@ The owner confirmed this split on 2026-11-24, and `architecture.md`'s encounters
 
 **Inside Doom, two parts:**
 
-- **`EncounterPlanner.Plan(request) → plan`.** A pure function with no spawning. The plan lists factions with their stance toward the player, the boss placements, and for each placement its faction, whether it starts awake, and its monsters, each with `className` and `mookId`. The placer picks the leader (section 9.3).
+- **`EncounterPlanner.Plan(request) → plan`.** A pure function with no spawning. The plan lists factions, the boss placements, and for each placement its faction, whether it starts awake, and its monsters, each with `className` and `mookId`. The placer picks the leader (section 9.3).
 - **`MookPlacer.Place(plan)`.** Spawns the plan on the map, following section 9.3. When something does not fit, it asks the planner to promote or move the points (section 6.6).
 
 **Promises:**
@@ -432,7 +432,7 @@ This is recorded in "Mook packs" in `work/todo.md` and in card 5 of `work/queue/
 Each is a combination of three settings, so the guarantee says it exists somewhere:
 
 - **Oops All Imp + lone titan size:** a whole dungeon built up for one imp.
-- **Civil War + ignore you until shot + all asleep:** a cold war you walk through unnoticed, until your first shot.
+- **Civil War + all asleep:** a cold war you can creep through, until your first shot wakes both sides.
 - **Stealthy anchor + swarm size:** hundreds of feet you can hear and cannot see.
 - **Strict coherence + Abyss tier lean + chokepoints:** every doorway held by one terrifying kind of monster.
 - **Melee anchor + all asleep + near entrance:** one gunshot wakes a ring of teeth.
@@ -449,7 +449,7 @@ Each is a combination of three settings, so the guarantee says it exists somewhe
 3. Army building with core, support, wildcard, and caps.
 4. Budget: the pooled average, each placement's protected cheapest monster, bosses, the uneven split, and the U-shaped size curve. Titans can come second.
 5. Pitman-Yor squads.
-6. Civil War as two armies, in one stance only at first.
+6. Civil War as two armies (both hunt the player and each other; owner, 2026-12-10).
 7. Tests: the same dungeon always yields the same mooks, Civil War with 100 against 100, a save and reload mid-war, and a performance check at slaughter scale.
 
 ---
@@ -488,13 +488,13 @@ gene[j] = (a + b*j + c*j*j + s*j*j*j) mod 13
 ```zscript
 a.ChangeTid(FACTION_TID);
 a.A_SetSpecies('FactionA');   // teammates stop hitting each other; enemies of the same kind can hit
-Level.ExecuteSpecial(177 /*Thing_Hate*/, a, null, false, 0, ENEMY_TID, stance);
+Level.ExecuteSpecial(177 /*Thing_Hate*/, a, null, false, 0, ENEMY_TID, 3);   // 3: hunt the enemy TID and the player
 ```
 
-- `Thing_Hate` sets the monster's hate target, and stance 1, 3, or 5 sets its attitude to the player: retaliate if shot, hunt everyone, or ignore the player (`UZDoom/src/playsim/p_lnspec.cpp`).
+- `Thing_Hate` sets the monster's hate target, and its type sets its attitude to the player (1 retaliate if shot, 3 hunt everyone, 5 ignore; `UZDoom/src/playsim/p_lnspec.cpp`). Civil War uses 3 only (owner, 2026-12-10: armies are normal enemies).
 - Rewriting species is needed because many DRLA projectiles pass through, and explosions spare, monsters of the shooter's species (`p_map.cpp:1564`, `p_map.cpp:6264`). Without it, a war between two imp armies partly fizzles.
 - Monsters that hate the same faction act as allies (`p_interaction.cpp:1728`, `p_map.cpp:1277`), so three-way and coalition wars also work.
-- When one faction is wiped out, survivors with stance 1 or 5 go idle until their hate is cleared with `Thing_Hate(0, 0, ...)`. That is the hook for "survivors turn on you."
+- When one faction is wiped out, its enemies' hate is cleared with `Thing_Hate(0, 0, 3)`, so the survivors fight only the player.
 - **Watch for:** summoned children need their parent's faction, DRLA's revived `*Reborn` monsters arrive with no faction, two DRLA actors change their own TID (`MonsterBoss.txt:21`, `ArmageddonRevenant.txt:631`), and a faction must never be told to hate its own TID.
 
 ## Appendix C: DRLA species × family grid

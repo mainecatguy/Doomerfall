@@ -25,7 +25,7 @@ server noarchive bool dd_encounter_pooldump = false;
 // Test hook: run the encounter planner on fake area facts (zscript/EncounterPlannerTest.zs).
 server noarchive bool dd_encounter_plantest = false;
 server noarchive bool dd_encounter_budgettest = false;
-// Test hook: 100 against 100 Civil War (zscript/CivilWarTest.zs); the value is army A's stance * 10 + army B's.
+// Test hook: 100 against 100 Civil War (zscript/CivilWarTest.zs); any value but 0 runs it.
 server noarchive int dd_civilwar_test = 0;
 // Test hook (zscript/LocalWarTest.zs, tools/encounter_placer/localwar_test.py): 1 a local war room behind a door;
 // 2 report the rig of the local war rooms the encounter test spawned.

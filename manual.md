@@ -1018,6 +1018,11 @@ quest weapons stay Daggerfall weapons.
   in instead, so the dungeon is no easier overall. Monsters that are already awake can still walk there to find you.
   A quest's foe is the exception: if a quest puts its target near the entrance, it is there with its whole pack. A
   very small dungeon with nowhere further in keeps the weaker monsters by the way in, so its army is smaller.
+- **Some dungeons are at war with themselves.** About a third of dungeons hold two rival armies that fight each other
+  on sight. Both are still your enemies: a monster from either side that sees or hears you comes for you, like any
+  other monster. A monster busy fighting the other army may not turn on you until its fight is over, so a war can be a
+  chance to slip past or let them thin each other out. Your gunfire wakes either army. When one army is wiped out, the
+  survivors fight only you.
 
 ## Quest foes and ambushes
 
