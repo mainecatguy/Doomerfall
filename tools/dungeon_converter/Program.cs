@@ -89,6 +89,7 @@ static partial class Program
         if (args.Contains("--list-door-actions")) return ListDoorActions(arena2);
         if (args.Contains("--list-trapdoors")) return ListTrapdoors(arena2);
         if (args.Contains("--list-markers")) return ListMarkers(arena2); // MarkerCensus.cs
+        if (Array.IndexOf(args, "--main-quest-census") is int mq && mq >= 0) return MainQuestCensus(arena2, args.Skip(mq + 1).ToArray()); // MainQuestCensus.cs
         if (args.Contains("--list-boards")) return BoardCensus(arena2); // BoardCensus.cs
         if (Array.IndexOf(args, "--block-doors") is int bd && bd >= 0) return BlockDoors(arena2, args.Skip(bd + 1).ToArray()); // BlockDoors.cs
         for (int a = 0; a < args.Length; a++)
