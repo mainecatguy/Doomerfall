@@ -2,7 +2,9 @@
 // it calls PlayerEntity.SpawnCityGuards(true), the same call a detected theft makes, then logs Daggerfall's HP and
 // its guard copies every two seconds, so a run shows whether Daggerfall's copies act on the player. With
 // -dfguardtwice it calls them once more 8 s after the first call, and starts both calls over after each load
-// (tools/luck/luck_guard.py).
+// (tools/luck/luck_guard.py). With -dfguardminute <m> it sets the clock to minute m of the current day just before
+// each call and starts the calls over after each load, so separate runs and reloads call guards at the same game time
+// (tools/guard_ids/guard_ids.py).
 
 using DaggerfallWorkshop.Game.Entity;
 using UnityEngine;
@@ -22,13 +24,27 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         const float AgainSeconds = 8f;
         bool twice, callAgain; // -dfguardtwice: 8 s after the first call, call the guards once more in the same building
         float againAt;
+        int minute = -1; // -dfguardminute <m>
+
+        void SetClock()
+        {
+            if (minute < 0)
+                return;
+            DaggerfallWorkshop.Utility.DaggerfallDateTime now = DaggerfallUnity.Instance.WorldTime.Now;
+            now.FromSeconds((now.ToSeconds() / 86400UL) * 86400UL + (ulong)minute * 60UL + 5UL);
+            bridge.LogLine("guardtest: clock set to " + now.LongDateTimeString());
+        }
 
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync)
         {
             bridge = owner;
             sync = positionSync;
             twice = callAgain = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-dfguardtwice") >= 0;
-            if (twice)
+            string[] args = System.Environment.GetCommandLineArgs();
+            int at = System.Array.IndexOf(args, "-dfguardminute");
+            if (at >= 0 && at + 1 < args.Length)
+                int.TryParse(args[at + 1], out minute);
+            if (twice || minute >= 0)
                 Serialization.SaveLoadManager.OnLoad += OnLoaded;
         }
 
@@ -42,7 +58,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             spawned = false;
             insideSince = -1;
-            callAgain = true;
+            callAgain = twice;
             bridge.LogLine("guardtest: a save loaded, the two guard calls start over");
         }
 
@@ -69,6 +85,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     return;
                 spawned = true;
                 startHealth = game.PlayerEntity.CurrentHealth;
+                SetClock();
                 game.PlayerEntity.SpawnCityGuards(true);
                 bridge.LogLine(string.Format("guardtest: called SpawnCityGuards(true) inside, open shop {0}, health {1}", enter.IsPlayerInsideOpenShop, startHealth));
                 nextReport = Time.unscaledTime + ReportSeconds;
@@ -78,6 +95,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (callAgain && Time.unscaledTime >= againAt)
             {
                 callAgain = false;
+                SetClock();
                 game.PlayerEntity.SpawnCityGuards(true);
                 bridge.LogLine("guardtest: called SpawnCityGuards(true) again in the same building");
             }

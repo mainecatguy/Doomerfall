@@ -313,6 +313,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             outdoorPacks.Init(this, sync, monsters);
             guards = gameObject.AddComponent<DoomerfallGuards>();
             guards.Init(this, sync);
+            guards.Townspeople = townspeople;
             save.Guards = guards;
             newGame.Guards = guards;
             plainLoad.Guards = guards;

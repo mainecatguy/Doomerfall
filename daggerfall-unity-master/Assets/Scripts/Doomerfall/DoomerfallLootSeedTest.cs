@@ -127,6 +127,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Vector3 at = GameManager.Instance.PlayerObject.transform.position + Vector3.up * 1000f;
             foreach (GameObject go in GameObjectHelper.CreateFoeGameObjects(at, MobileTypes.Knight_CityWatch, 3))
                 sig.Append("watch[").Append(Enemy(go)).Append("] ");
+            // Guard ids (DoomerfallGuards): fixed by place, minute and call order, so a pack of three differs inside itself.
+            ulong g0 = LootSeed.IdForHere(LootSeed.GuardId, 0), g1 = LootSeed.IdForHere(LootSeed.GuardId, 0), g2 = LootSeed.IdForHere(LootSeed.GuardId, 0);
+            sig.Append("guardIds[").Append(g0.ToString("x16")).Append(' ').Append(g1.ToString("x16")).Append(' ').Append(g2.ToString("x16")).Append("] ");
+            if (g0 == g1 || g1 == g2 || g0 == g2)
+                Debug.Log("LSFAIL guard ids repeat inside one pack");
             sig.Append("orc[").Append(Enemy(GameObjectHelper.CreateEnemy("Loot seed test orc", MobileTypes.Orc, at))).Append("] ");
 
             GameObject holder = new GameObject("Loot seed test container");

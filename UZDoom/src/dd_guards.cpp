@@ -209,7 +209,7 @@ void Spawn(FLevelLocals *Level, const Pending &g)
 	mo->ddRecordId = g.id;
 	// Its fixed seed (the Luck drop roll, DD_GuardSeed): the building's map and the guard's running number among the
 	// guards Daggerfall called in that building in this game (dfb_guard_spawn.number; Daggerfall saves the count, so a
-	// reload repeats it), the same in every game. Not the id, which counts from the clock so saves never reuse it. Saved with the pawn.
+	// reload repeats it), the same in every game. Saved with the pawn.
 	uint64_t where = 0xcbf29ce484222325ull;
 	for (const char *c = Level->MapName.GetChars(); *c; c++) where = (where ^ uint8_t(tolower(*c))) * 0x100000001b3ull;
 	// A passive guard has no such number; its id is its marker's, so it is the same in every game.
@@ -219,9 +219,12 @@ void Spawn(FLevelLocals *Level, const Pending &g)
 	Settle(mo, g.pos, g.index);
 	if (AActor *pmo = Level->Players[consoleplayer]->mo) mo->Angles.Yaw = mo->AngleTo(pmo);
 	Level->localEventManager->PlayerEntered(slot, false);
-	// An outdoor guard comes back after each map change, so its weapon follows from its id, not a new roll.
-	const unsigned roll = g.context == DFB_WORLD_EXTERIOR && !g.passive ? unsigned((g.id ^ (g.id >> 29)) * 0x9E3779B97F4A7C15ull >> 40) : pr_ddguard();
-	const struct Arm &arm = g.passive ? PassiveArms[pr_ddguard() % (sizeof(PassiveArms) / sizeof(PassiveArms[0]))] : Arms[roll % (sizeof(Arms) / sizeof(Arms[0]))];
+	// A guard's weapon follows from its id (place, in-game time and call number, all fixed; never Doom's time-seeded
+	// stream), so the same guard at the same place and time carries the same weapon, and an outdoor guard keeps it
+	// after each map change.
+	const unsigned roll = unsigned((g.id ^ (g.id >> 29)) * 0x9E3779B97F4A7C15ull >> 40);
+	const unsigned passiveRoll = unsigned(((g.id ^ 0x70617373ull) ^ ((g.id ^ 0x70617373ull) >> 29)) * 0x9E3779B97F4A7C15ull >> 40);
+	const struct Arm &arm = g.passive ? PassiveArms[passiveRoll % (sizeof(PassiveArms) / sizeof(PassiveArms[0]))] : Arms[roll % (sizeof(Arms) / sizeof(Arms[0]))];
 	Arm(mo, arm);
 	passiveKind[slot] = g.passive ? Holding : NotPassive;
 	slotArchive[slot] = g.passive ? ArchiveFor(g.mobile, g.flags, g.id) : GuardArchive;
