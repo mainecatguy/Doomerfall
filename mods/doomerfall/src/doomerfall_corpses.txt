@@ -1,8 +1,7 @@
-# Doomerfall corpse lifetimes, in game days (owner, 2026-12-04: corpses decay after 3 game days; types that would not
-# decay, such as those made completely of metal, last forever). Read by UZDoom/src/dd_corpsedecay.cpp.
+# Doomerfall corpse lifetimes, in game days (owner, 2026-12-04: corpses decay after 3 game days; 2026-12-10: every
+# corpse decays, with no exceptions). Read by UZDoom/src/dd_corpsedecay.cpp.
 #
 #   default <days>            every corpse no rule below names
-#   never <pattern>           this type's corpse never decays
 #   days <pattern> <days>     this type's corpse decays after this many game days
 #
 # A pattern is a class name with optional '*' wildcards (case ignored). It matches the class or any of its ancestors.

@@ -24,7 +24,6 @@ uint32_t DD_BridgeGameMinutes();
 
 namespace
 {
-	constexpr int NEVER = -1;
 	constexpr int MINUTES_PER_DAY = 24 * 60;
 	struct Rule { FString pattern; int minutes; };
 

@@ -1,13 +1,15 @@
 """Daggerfall guards and creatures leave corpses in Doom, drawn from Daggerfall's own files at run time; townspeople
 die with Daggerfall's blood splash and leave none, as in Daggerfall Unity.
 
-usage: town_corpses.py assemble <source review folder> | run NAME (kill | creature | guard | load | guardload | guardreload) [--pack] | check
+usage: town_corpses.py assemble <source review folder> [<UZDoom Release folder>] | run NAME (kill | creature | decay | guard | load | guardload | guardreload) [--pack] | check
 assemble builds review\\town-corpses from a paired review folder (data, dfitems.pk3, portable Daggerfall Unity) with
 this checkout's UZDoom (D:\\dev\\DoomDaggerfall-build\\uzdoom-corpses), launcher, bridge, Daggerfall Unity build and
 doomerfall.pk3, and writes the demo play.bat.
 run kill: town start with DRLA; kill the nearest townsperson (test only), screenshots before, during the blood splash
 and of the spot (no corpse expected), leave town and walk back, list the corpses again, autosave.
 run creature: as kill, but spawn a Daggerfall rat (test only), watch its images, kill it.
+run decay: as creature with a Skeletal Warrior, and Daggerfall's -dfcorpsedecaytest 4 1 passes 4 game days when the
+player leaves town: its body must be gone on return (every corpse decays, owner 2026-12-10). Prints PASS or FAIL.
 run guard: the same at noon with Daggerfall's -dfguardtest: enter the Gothway tavern, kill one of the guard bots
 Daggerfall sends in, screenshots, go out and back in, list the corpses again, autosave.
 run guardreload: load the guard autosave with -dfguardtest, kill one of the new guards, list the corpses (two).
@@ -105,12 +107,12 @@ def tavern_door():
 PACK = REVIEW / "dfu" / "DaggerfallUnity_Data" / "StreamingAssets" / "Textures" / "380_1-0.png"
 
 
-def assemble(source):
+def assemble(source, uzdoom=BUILD / "uzdoom-corpses" / "Release"):
     REVIEW.mkdir(parents=True, exist_ok=True)
     for name in ("uzdoom", "data", "dfu"):
         shutil.rmtree(REVIEW / name, ignore_errors=True)
     shutil.copytree(source / "data", REVIEW / "data")
-    shutil.copytree(BUILD / "uzdoom-corpses" / "Release", REVIEW / "uzdoom", ignore=shutil.ignore_patterns("*.pdb", "*.ilk", "*.lib", "*.exp"))
+    shutil.copytree(uzdoom, REVIEW / "uzdoom", ignore=shutil.ignore_patterns("*.pdb", "*.ilk", "*.lib", "*.exp"))
     shutil.copytree(REPO / "daggerfall-unity-master" / "Builds" / "Windows64", REVIEW / "dfu", ignore=shutil.ignore_patterns("Player*.log", "*.pdb"))
     shutil.copy2(source / "dfitems.pk3", REVIEW / "dfitems.pk3")
     for name in ("launcher", "bridge"):
@@ -185,7 +187,8 @@ def run(name, mode, pack):
     if pack:
         make_pack()
     timeout = 100 if mode.endswith("load") else 150
-    df = ["-dfmute"] + ([] if mode.endswith("load") else ["-dftownhour", "12"]) + (["-dfguardtest"] if mode in ("guard", "guardreload") else [])
+    df = ["-dfmute"] + ([] if mode.endswith("load") else ["-dftownhour", "12"]) + (["-dfguardtest"] if mode in ("guard", "guardreload") else []) + \
+        (["-dfcorpsedecaytest", "4", "1"] if mode == "decay" else [])
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--"] + launch_args(runs, uz, df, False)
     command = [str(saves) if a == str(runs / "saves") else a for a in command]
     proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -221,15 +224,30 @@ def run(name, mode, pack):
         if "DDCORPSE" in line or "DDDFTEX" in line:
             print("UZ", line[:220])
     for line in read(runs / "df.log").splitlines():
-        if "corpse" in line or "guardtest: called" in line or "guards:" in line or "town: death" in line or "town: murder" in line or "ledger" in line or "exception" in line.lower():
+        if "corpse" in line.lower() or "guardtest: called" in line or "guards:" in line or "town: death" in line or "town: murder" in line or "ledger" in line or "exception" in line.lower():
             print("DF", line[:220])
+    if mode == "decay":
+        decay_report(read(console), read(runs / "df.log"))
+
+
+def decay_report(console, df):
+    counts = dict(re.findall(r"^TCCOUNT (\S+) (\d+)", console, re.M))
+    killed = bool(re.search(r"^TCKILL .* rat at .* DFBB270_", console, re.M))
+    passed = "corpsedecaytest: left town" in df
+    checks = [(killed, "a Skeletal Warrior (TEXTURE.270) was killed"),
+              (int(counts.get("afterkill", 0)) > 0, f"its corpse lay there after the kill ({counts.get('afterkill')})"),
+              (passed, "Daggerfall passed 4 game days when the player left town"),
+              ("return" in counts and int(counts["return"]) == 0, f"no corpse is left on return ({counts.get('return')})")]
+    for ok, text in checks:
+        print("PASS" if ok else "FAIL", text)
+    print("RESULT", "PASS" if all(ok for ok, _ in checks) else "FAIL")
 
 
 if __name__ == "__main__":
     argv = sys.argv
     command = argv[1] if len(argv) > 1 else ""
     if command == "assemble" and len(argv) > 2:
-        assemble(Path(argv[2]))
+        assemble(Path(argv[2]), *[Path(a) for a in argv[3:4]])
     elif command == "run" and len(argv) > 3:
         run(argv[2], argv[3], "--pack" in argv)
     elif command == "check":

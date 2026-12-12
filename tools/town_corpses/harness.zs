@@ -9,6 +9,8 @@ version "4.14"
 //   guardload  as load, for the guard run's autosave inside the tavern.
 //   creature  as kill, but spawns a Daggerfall rat (TCCreature, test only) between the player and the nearest townsperson, lets it chase,
 //          bite and be hurt, logging which Daggerfall record group it shows, then kills it.
+//   decay  as creature, but the creature is a Skeletal Warrior (TEXTURE.270, MobileTypes 15, once on the never-decay
+//          list); run with Daggerfall's -dfcorpsedecaytest 4 1, so its body is 4 days old when the player walks back.
 //   guardreload  as guardload with Daggerfall's -dfguardtest: after listing the saved corpse, kill one of the new
 //          guards Daggerfall sends in and list again (a new session's guard must not reuse a saved guard's id).
 // Test only: a Daggerfall rat (TEXTURE.255, MobileTypes 0) that walks to the player and bites for nothing.
@@ -96,7 +98,7 @@ class TCHarness : StaticEventHandler
 		{
 		case 0:
 			if (level.maptime < 8 || CVar.FindCVar("dd_sync_df_phase").GetInt() != 3) break;
-			if ((mode.IndexOf("kill") >= 0 || mode == "creature") && timer < 300)
+			if ((mode.IndexOf("kill") >= 0 || mode == "creature" || mode == "decay") && timer < 300)
 			{
 				// Stand outside the Gothway tavern, where townspeople walk at noon (as the townspeople test does).
 				p.SetOrigin((DOORDATA[0] + DOORDATA[3] * 64, DOORDATA[1] + DOORDATA[4] * 64, DOORDATA[2]), false);
@@ -129,11 +131,11 @@ class TCHarness : StaticEventHandler
 				if (p.Distance2D(mo) < range) { range = p.Distance2D(mo); best = mo; }
 			if (!best) { if (timer > 1400) { Console.Printf("TCDONE nobody to kill"); phase = 9; } break; }
 			LookAt(p, best);
-			if (mode == "creature")
+			if (mode == "creature" || mode == "decay")
 			{
 				rat = Actor.Spawn("TCCreature", p.pos + (Actor.AngleToVector(p.angle, 160), 0));
-				rat.args[0] = 255;
-				rat.args[1] = 0;
+				rat.args[0] = mode == "decay" ? 270 : 255;
+				rat.args[1] = mode == "decay" ? 15 : 0;
 				rat.angle = p.angle + 180;
 				p.bNOTARGET = false;
 				Console.Printf("TCRAT spawned at %.1f %.1f", rat.pos.x, rat.pos.y);
