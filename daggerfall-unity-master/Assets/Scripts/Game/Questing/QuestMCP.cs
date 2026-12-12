@@ -35,20 +35,21 @@ namespace DaggerfallWorkshop.Game.Questing
 
             public override string Name()
             {   // %n %nam
-                DFRandom.Seed = (uint)parent.UID;
+                // Doomerfall: these names use the quest's fixed seed (QuestSeed) instead of its UID, which counts up with play
+                DFRandom.Seed = (uint)parent.Seed;
                 return MacroHelper.GetRandomFullName();
             }
 
             public override string FemaleName()
             {   // %fn
-                DFRandom.Seed = (uint)parent.UID;
+                DFRandom.Seed = (uint)parent.Seed;
                 NameHelper.BankTypes nameBank = (NameHelper.BankTypes)MapsFile.RegionRaces[GameManager.Instance.PlayerGPS.CurrentRegionIndex];
                 return DaggerfallUnity.Instance.NameHelper.FullName(nameBank, Genders.Female);
             }
 
             public override string MaleName()
             {   // %mn
-                DFRandom.Seed = (uint)parent.UID + 3457;
+                DFRandom.Seed = (uint)parent.Seed + 3457;
                 NameHelper.BankTypes nameBank = (NameHelper.BankTypes)MapsFile.RegionRaces[GameManager.Instance.PlayerGPS.CurrentRegionIndex];
                 return DaggerfallUnity.Instance.NameHelper.FullName(nameBank, Genders.Male);
             }

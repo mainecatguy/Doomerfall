@@ -665,13 +665,17 @@ namespace DaggerfallWorkshop.Game.Questing
         {
             LogFormat("\r\n\r\nParsing quest {0}", questName);
 
-            UnityEngine.Random.InitState(internalSeed.Next());
-
+            // Doomerfall: the quest is built from its own fixed seed (QuestSeed), not a clock-seeded generator.
+            int seed = QuestSeed.Here(QuestSeed.Parse, questName);
+            int outerSeed = QuestSeed.Parsing;
+            QuestSeed.Parsing = seed;
             try
             {
                 // Parse quest
                 Parser parser = new Parser();
-                Quest quest = parser.Parse(questSource, factionId, partialParse);
+                Quest quest;
+                using (new Items.LootSeed.Scope(seed))
+                    quest = parser.Parse(questSource, factionId, partialParse);
 
                 // Parse localized version of quest file (if present) and store display name in quest
                 if (ParseLocalizedQuestText(questName))
@@ -684,6 +688,10 @@ namespace DaggerfallWorkshop.Game.Questing
                 LogFormat("Parsing quest {0} FAILED!\r\n{1}", questName, ex.Message);
 
                 return null;
+            }
+            finally
+            {
+                QuestSeed.Parsing = outerSeed;
             }
         }
 
