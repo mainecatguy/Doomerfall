@@ -213,6 +213,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 gameObject.AddComponent<DoomerfallBuildingMoveTest>().Init(this); // Test only
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfquestparsetest") >= 0)
                 gameObject.AddComponent<DoomerfallQuestParseTest>().Init(this); // Test only
+            DoomerfallMainQuestTest.Apply(this); // Test only, does nothing without -dfmainquesttest
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfshoptest") >= 0)
                 gameObject.AddComponent<DoomerfallShopTest>().Init(this);
             ui =gameObject.AddComponent<DoomerfallUi>();
