@@ -152,7 +152,8 @@ def run(name, which, enter, timeout):
     if enter:  # a stage's dungeon guards can kill the player on arrival, and a dead player stops every later move
         uz.append("+god")
     df = ["-dfsynctest", str(GAME / "DAGGER"), "-dfbridgelog", str(df_log), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360",
-          "-dfmainquesttest", which] + (["-dfmainquestenter"] if enter else [])
+          "-dfmainquesttest", which] + (["-dfmainquestenter"] if enter else []) \
+        + (["-dfmainquestset", os.environ["MQ_SET"]] if os.environ.get("MQ_SET") else [])  # e.g. S0000022:_S.05_ (its video task)
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
                "--uzdoom-cwd", str(runs), "--log", str(launcher)]
@@ -276,7 +277,10 @@ ap.add_argument("arg", nargs="?")
 ap.add_argument("--enter", action="store_true", help="also move into each stage's dungeon and require Doom to arrive")
 ap.add_argument("--name", default="mq")
 ap.add_argument("--timeout", type=int, default=0, help="seconds; default 300, or 2400 with --enter")
+ap.add_argument("--set", help="tasks to set after a stage starts, e.g. S0000022:_S.05_ (its video task)")
 args = ap.parse_args()
+if args.set:
+    os.environ["MQ_SET"] = args.set
 if args.command == "table":
     table()
 elif args.command == "build":

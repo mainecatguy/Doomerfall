@@ -28,6 +28,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         DoomerfallBridge bridge;
         string[] stages = new string[0];
         bool enter;
+        readonly Dictionary<string, string[]> sets = new Dictionary<string, string[]>();
         float hudSince = -1;
         bool started;
 
@@ -40,6 +41,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             var test = owner.gameObject.AddComponent<DoomerfallMainQuestTest>();
             test.bridge = owner;
             test.enter = Array.IndexOf(args, "-dfmainquestenter") >= 0;
+            int set = Array.IndexOf(args, "-dfmainquestset");   // STAGE:_task_+_task_;STAGE:... tasks to set after the start
+            if (set >= 0 && set + 1 < args.Length)
+                foreach (string part in args[set + 1].Split(';'))
+                    if (part.Contains(":"))
+                        test.sets[part.Split(':')[0]] = part.Split(':')[1].Split('+');
             string list = at + 1 < args.Length ? args[at + 1] : "all";
             if (list.Equals("all", StringComparison.OrdinalIgnoreCase))
                 test.stages = Directory.GetFiles(QuestMachine.QuestSourceFolder, "*.txt")
@@ -149,6 +155,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 yield return null;
             }
 
+            if (!move && sets.ContainsKey(name))
+                yield return SetTasks(name, quest, sets[name]);
+
             if (move && !quest.QuestTombstoned)
             {
                 Place dungeon = quest.GetAllResources(typeof(Place)).Cast<Place>()
@@ -193,6 +202,32 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Log("{0} foe {1}: {2} x{3}", name, f.Symbol.Original, f.FoeType, f.SpawnCount);
             foreach (Item i in quest.GetAllResources(typeof(Item)).Cast<Item>())
                 Log("{0} item {1}: {2}", name, i.Symbol.Original, i.DaggerfallUnityItem != null ? i.DaggerfallUnityItem.LongName : "-");
+        }
+
+        // Sets the stage's tasks one by one, as its own conditions would, and logs every Daggerfall window that opens
+        // (a video shows as DaggerfallVidPlayerWindow), then closes them as a player would.
+        IEnumerator SetTasks(string name, Quest quest, string[] tasks)
+        {
+            foreach (string task in tasks)
+            {
+                quest.StartTask(new Symbol(task));
+                Log("{0} set task {1}", name, task);
+                var seen = new HashSet<string>();
+                float until = Time.realtimeSinceStartup + RunSeconds;
+                while (Time.realtimeSinceStartup < until)
+                {
+                    var top = DaggerfallUI.UIManager.TopWindow;
+                    if (top != null && !(top is UserInterfaceWindows.DaggerfallHUD) && seen.Add(top.GetType().Name))
+                        Log("{0} task {1} opened window {2}", name, task, top.GetType().Name);
+                    yield return null;
+                }
+                for (int i = 0; i < 8 && !(DaggerfallUI.UIManager.TopWindow is UserInterfaceWindows.DaggerfallHUD); i++)
+                {
+                    DaggerfallUI.UIManager.PopWindow();
+                    yield return null;
+                }
+                Log("{0} task {1} done, quest ended {2}", name, task, quest.QuestTombstoned);
+            }
         }
 
         IEnumerator Enter(string name, Quest quest, Place dungeon)
