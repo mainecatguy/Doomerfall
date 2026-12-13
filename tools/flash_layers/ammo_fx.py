@@ -55,9 +55,6 @@ FLASH_LIMITS = {
 USE_LIGHT_COLORS = {'RLHighPowerMarksmanRifle', 'RLMarksmanRifle', 'RLAssaultRifleBattleRifle', 'RLSniperRifle', 'RLStealthRifle',
                     'RLStormCombatPistol', 'RLStormMarksmanPistol', 'RLStormPistol'}
 DARK_AMMO = {'Orichalcum', 'Ebony', 'Daedric'}
-# No tint: ammo changes the flash's size and shape, never its colour. The plasmatic shotguns keep their own.
-NO_TINT = {'RLPlasmaticShrapnelAssaultShotgun', 'RLPlasmaticShrapnelCombatShotgun', 'RLPlasmaticShrapnelDoubleShotgun',
-           'RLPlasmaticShrapnelHuntingShotgun', 'RLPlasmaticShrapnelShotgun', 'RLPlasmaticShrapnelSuperShotgun'}
 _SIZES = [arg for recipe in AMMO.values() for step, arg in recipe if step == 'size']
 # Tried on 2026-12-09. Painted sparks and speckles were dropped: a shot lasts a frame or two, so they read as noise.
 TRIED = {
@@ -80,13 +77,12 @@ def gun_size(size, gun):
 def tags(gun):
     """The owner's tags on this gun, in words, for the review page."""
     return [f'Flash {end} {pct}%' for end, pct in FLASH_LIMITS.get(gun, {}).items()] \
-        + ['Light colours'] * (gun in USE_LIGHT_COLORS) + ['No tint'] * (gun in NO_TINT)
+        + ['Light colours'] * (gun in USE_LIGHT_COLORS)
 
 
 def recipe(ammo, gun=None):
     """An ammo's steps on this gun, after the gun's limits and tags."""
     steps = AMMO.get(ammo) or TRIED.get(ammo) or []
-    if gun in NO_TINT: steps = [(step, arg) for step, arg in steps if step in ('size', 'lance')]
     if gun in USE_LIGHT_COLORS and ammo in DARK_AMMO:
         steps = [(step, {**arg, 'lift': max(arg['lift'], 0)} if isinstance(arg, dict) and 'lift' in arg else arg) for step, arg in steps]
     return [(step, gun_size(arg, gun) if step == 'size' else arg) for step, arg in steps]

@@ -12,9 +12,10 @@ MIN_FLASH = 50      # px: firing frames with less flash than this (belts, recoil
 
 
 def takes_ammo_types(name):
-    """Guns fed by shells or bullets. Owner: no rockets, energy or nano weapons."""
+    """Guns fed by shells or bullets. Owner: no rockets, energy or nano weapons, and the plasmatic
+    shrapnel shotguns count as energy."""
     fed = {str(S.prop(name, rf'Weapon\.AmmoType{i}\s+"?(\w+)')).lower() for i in ('1?', '2')}
-    return bool(fed & {'clip', 'shell'}) and not name.startswith('RLNano')
+    return bool(fed & {'clip', 'shell'}) and not name.startswith(('RLNano', 'RLPlasmatic'))
 
 
 def title(name):
