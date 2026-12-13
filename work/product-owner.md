@@ -25,11 +25,12 @@ YYYY-MM-DD". Remove the backlog line and file when the item reaches todo.
 The product owner is one long-running chat, so there is no fresh session start (owner, 2026-11-28). After each
 compaction, and when first taking the role:
 
-1. Read `AGENTS.md`, this file, `gamedesign.md`, then the `gamedesign/decisions.md` index, in that order.
+1. Read `AGENTS.md`, this file, then `gamedesign.md`, in that order. Never read the `gamedesign/decisions.md` index whole
+   (owner, 2026-12-13): grep it for the topic at hand.
 2. Read `work/todo.md`, the `work/backlog.md` index, the files in `work/refinement/` (including cards the orchestrator
    sent back), `work/questions.md` (the index of open questions; open its files in `work/questions/` only as needed), and `work/questions-unchecked.md` (filter it first,
    see "Unchecked questions").
-3. Compare questions answered since last time (new lines in `gamedesign/decisions.md`) with todo lines and refinement cards still marked waiting; flag any that do
+3. Compare questions answered since last time (the last lines of `gamedesign/decisions.md`, with `tail`) with todo lines and refinement cards still marked waiting; flag any that do
    not match.
 4. Tell the owner briefly what is in refinement and what is waiting on them.
 
@@ -97,6 +98,8 @@ roll) tells the worker to read `gamedesign.md`'s randomness principles, includin
 
 **No ambiguity in cards (owner, 2026-11-27).** A card goes to todo only when every number and rule is concrete. Vague
 amounts ("relatively rare", "a bit more") get a concrete value from the owner, quoted in the card, before approval: ambiguous cards get rejected by the workers.
+Wherever a card would be vague, ask the owner for clarification before it ships; a card isn't ready until it is clear.
+Ask only when necessary (owner, 2026-12-10).
 
 **Push back (owner, 2026-12-01).** When the owner describes a system that seems wrong, does not make sense, or goes
 against best practice (game feel, usability, engineering), say so plainly before writing the card: what the problem is

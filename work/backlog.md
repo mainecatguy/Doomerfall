@@ -51,6 +51,8 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 
 ## Overworld and towns
 
+- [Weather from a fixed seed (low)](backlog/weather-fixed-seed.md): Same climate and day, same weather.
+- [Footsteps while riding and on dirt (low)](backlog/footsteps-riding-and-dirt.md): No walking steps mounted; soft steps on dirt floors.
 - [Hidden world radius](backlog/hidden-world-radius.md): Follow Doom's loaded area; compatible with distant LODs.
 - [Distant town view](backlog/distant-town-view.md): Show real towns from outside their playable area.
 - [Town gates follow day and night](backlog/town-gates-follow-day-and-night.md): Gates follow Daggerfall's time cycle.
@@ -105,9 +107,11 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 - [Weapon damage bonus coverage test](backlog/weapon-damage-bonus-coverage-test.md): Check every weapon's direct and indirect damage gets the bonus. Part of mod compatibility checks.
 - [Area level replaces player level](backlog/area-level-replaces-player-level.md): Scale by area and reroll Daedric results.
 - [Grid inventory (shelved by owner, 2026-11-22)](backlog/grid-inventory.md): Diablo-style inventory grid. Shelved.
+- [Prepare gun colours ahead of time (on hold)](backlog/tint-prefetch.md): On hold while the gun colour system is rebuilt.
 
 ## Collision and combat polish
 
+- [More guns like the Triad Cannon (medium priority)](backlog/triad-cannon-style-guns.md): impressive missile barrages and ROTT-style weirdness.
 - [Remaining collision mismatches](backlog/remaining-collision-mismatches.md): Reduce false walls and openings in parity tests.
 - [45-degree refit fix](backlog/collision-45-degree-refit.md): Make the angled refit succeed on 45-degree staircases. Needs the metric.
 - [Other collision improvement ideas](backlog/collision-improvement-ideas.md): Dual contouring, split at stacked conflicts, adaptive cells, posts, steep slopes, towns, and more.
@@ -124,11 +128,13 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 - [Fractional magicka](backlog/fractional-magicka.md): Costs under one point for big packs; fraction carry for now.
 - [Damage magic rework](backlog/damage-magic-rework.md): designed (Schism and Walpurgis spells, formula decided); not a high priority. Mapping proposal card: `work/refinement/magic-04-damage-spells-proposal.md` (owner, 2026-12-04).
 - [Enemy-class enchantments](backlog/magic-enemy-class-enchantments.md): Potent Vs, Low Damage Vs, Health Leech, Vampiric, Ring of Namira; waits on enemy tagging.
+- [Artifact guns](backlog/artifact-guns.md): Propose thematic daedric gun variants for Daggerfall's artifacts (owner, 2026-12-12).
 - [Strike artifacts](backlog/magic-strike-artifacts.md): Mace of Molag Bal, Mehrunes' Razor, Wabbajack; waits on Cast When Strikes.
 - [Lycanthropy and vampirism](backlog/lycanthropy-and-vampirism.md): Whole conditions and beast forms; needs owner design.
 - [Enchantment gap analysis](backlog/enchantment-gap-analysis.md): Review every enchantment against Doomerfall (owner, 2026-11-27).
 - [Enchantment drawbacks](backlog/magic-enchantment-drawbacks.md): Item Deteriorates, User Takes Damage, Extra Weight, Weakens Armor; later.
 - [Soul Bound](backlog/magic-soul-bound.md): Bind trapped souls into items; a broken item releases its creature in Doom.
+- [How fast damage spells can be cast (low priority)](backlog/spell-recast-speed.md): Only the cast animation limits casting today.
 
 ## Before initial release
 
@@ -176,7 +182,6 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 ## Late development polish
 
 - [Review native Doom monster drops](backlog/review-native-doom-monster-drops.md): Doom monsters keep native drops for now. Decide later whether to keep them.
-- [Sort out keybinds](backlog/sort-out-keybinds.md): Resolve Doom, DF, and Doomerfall key conflicts.
 - [Convert Daggerfall Save](backlog/convert-daggerfall-save.md): Menu entry that loads a plain Daggerfall save, with a pistol and ammo. Low priority.
 - [Graceful save and load screen](backlog/graceful-save-and-load-screen.md): Stop showing "paused" during saves and loads.
 - [Spell Breaker becomes a ring](backlog/spellbreaker-ring.md): the quest artifact shield turns into a ring while shields are out.

@@ -120,7 +120,7 @@ Before telling the owner something is ready:
 1. Check the branch, commits, clean worktree, and changed files.
 2. If game data that is not part of base Doom or Daggerfall would be committed, make sure the owner said it is clear. Base Doom and Daggerfall data and generated files follow the `AGENTS.md` rule.
 3. Inspect any engine change that touches shared code and confirm it is inactive for regular WADs.
-4. Check that the demo's launcher and files exist, and look at its screenshots.
+4. Check that the demo's launcher and files exist, and look at its screenshots. Whenever you set up a demo or launcher (or a lane builds one), make sure its engine folder has the sound DLLs (`soft_oal.dll`, `sndfile.dll`; a build folder lacks them, the play install step adds them), or the owner gets no sound (owner, 2026-12-11).
 5. Tell the owner how to run it, what passed, what to watch for, and what was not verified.
 
 ## Merging

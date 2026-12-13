@@ -25,6 +25,10 @@ to `work/refinement/` with a "Sent back" note.
 
 ## Ready, highest priority first
 0f. `heat` 02 (`work/queue/heat/02.opus.per-gun-heat-test-batch.md`, **high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`.
+0g. `keybinds` 01 (`work/queue/keybinds/01.opus.default-keys.md`), approved by the owner, 2026-12-13, **high priority**: the owner's default key layout.
+0h. `keybinds` 02 (`work/queue/keybinds/02.opus.kick-with-any-weapon.md`), approved by the owner, 2026-12-13, **high priority**: DRLA's kick pulled into our mod, usable with any weapon out while firing. After `keybinds` 01.
+0i. `pausesync` 01 (`work/queue/pausesync/01.opus.pause-sync.md`), approved by the owner, 2026-12-13, **high priority**: pauses stay in sync between Doom and Daggerfall. Builds what is clearly needed; anything debatable, such as how damage is passed, is reported for the owner to review.
+0j. `answerwindows` 01 (`work/queue/answerwindows/01.sonnet.forced-answer-windows.md`), approved by the owner, 2026-12-13, **high priority**: Doom's close key can't skip a Daggerfall question that must be answered.
 
 ##Medium 
 
