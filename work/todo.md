@@ -18,7 +18,7 @@ to `work/refinement/` with a "Sent back" note.
 
 ## Status
 
-- Play runs integration 1965b32d (copied 2026-12-12 with the owner's OK). Newer merges are listed in `CHANGELOG.md`.
+- Play runs integration f0e1ed9f (copied 2026-12-13 with the owner's OK). Newer merges are listed in `CHANGELOG.md`.
 - Keep 4 lanes going (owner, 2026-12-01).
 - No high or critical card can start (2026-12-06): questsfull 02 was blocked on an owner question, answered 2026-12-06 (leaders in houses: smaller monsters, see the card); crowd spells through walls (high, owner: "Doom rules") is with the PO in `work/refinement/magic-06b-crowd-spell-followups.md`.
 - Open owner questions from merged work: Doomguy borrows the Warrior's attributes, biography and broadsword; picking a self spell casts it at once.
