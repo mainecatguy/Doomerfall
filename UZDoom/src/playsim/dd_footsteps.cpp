@@ -30,7 +30,7 @@ int DDTreadmill_Place();				// dd_treadmill.cpp: 0 none, 1 exterior, 2 building 
 int DD_BridgePlayerFlags();				// dd_bridge.cpp: Daggerfall's DFB_PLF_* flags, 0 with no session
 bool DD_BridgeOutdoorSwimming();		// dd_bridge.cpp
 bool DD_BridgeOnOpenGround(AActor *pmo);	// dd_bridge.cpp: on Daggerfall's outdoor terrain, not static geometry
-FSoundID DD_DaggerfallClip(int clip);	// dd_weather.cpp: a DAGGER.SND clip
+FSoundID DD_DaggerfallClip(int clip, bool full = false);	// dd_weather.cpp: a DAGGER.SND clip
 EXTERN_CVAR(Float, snd_footstepvolume)
 
 CVAR(Bool, dd_footsteps, true, CVAR_ARCHIVE)		// Daggerfall's footsteps in Daggerfall's places.

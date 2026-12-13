@@ -29,6 +29,7 @@ class DoomerfallPickGame : Thinker
 	const MAX_TARGETS = 5;
 	const REACH_SLACK = 8.0;	// map units past the Use range before the door counts as out of reach
 	const FLASH_TICS = 8;		// the ring shows red this long after a miss
+	const POP_TICS = 12;		// a target that turns green swells and wiggles this long (owner, 2026-12-12)
 	const CLIP_HIT = 360;		// Daggerfall's ButtonClick: a target turns green and others remain
 	const CLIP_OPEN = 316;		// Daggerfall's ActivateLockUnlock: the last target turns green, the lock opens
 	const SOUND_BREAK = "doomerfall/lockpick/break";	// the owner's own sound: any miss, a retry used or a pick broken
@@ -37,10 +38,20 @@ class DoomerfallPickGame : Thinker
 	double arc, speed;			// degrees, degrees per second
 	double center[MAX_TARGETS];	// each target's middle, degrees clockwise from the top
 	bool lit[MAX_TARGETS];		// turned green
+	int litAt[MAX_TARGETS];		// the level time it turned green
 	double pointer, lastPointer;
 	vector3 doorSpot;			// where the player's Use line met the door when the attempt began
 	double reach;
 	int flash;
+	int closing;				// after the lock opens: tics the ring still shows, so the last target's pop is seen
+
+	// How far a green target is through its pop, 0 to 1, or -1 when it is not popping.
+	clearscope double Pop(int i, double fracTic)
+	{
+		if (!lit[i]) return -1;
+		double p = (level.maptime - litAt[i] + fracTic) / POP_TICS;
+		return p >= 0 && p < 1 ? p : -1;
+	}
 
 	static DoomerfallPickGame Begin(int pnum, int chance, int token, int targets, int retries, int picks, int serial)
 	{
@@ -111,6 +122,7 @@ class DoomerfallPickGame : Thinker
 
 	override void Tick()
 	{
+		if (closing > 0) { if (--closing == 0) Destroy(); return; }	// the attempt is over; only the drawing stays
 		if (pnum < 0 || !playeringame[pnum] || !players[pnum].mo || players[pnum].health <= 0) { Finish("cancel", "dead"); return; }
 		let p = players[pnum];
 		// Belt and braces under the menu: nothing held from before it opened moves, turns or fires the player.
@@ -130,6 +142,7 @@ class DoomerfallPickGame : Thinker
 		{
 			if (lit[i] || Off(pointer, i) > arc / 2) continue;
 			lit[i] = true;
+			litAt[i] = level.maptime;
 			DDLog.Debug(String.Format("DFLOCKPICK target %d of %d green token %d (pointer %.1f)", i + 1, targets, token, pointer));
 			for (int j = 0; j < targets; j++) if (!lit[j]) { PlaySound(CLIP_HIT, "", "hit"); return; }
 			PlaySound(CLIP_OPEN, "", "open");
@@ -159,7 +172,8 @@ class DoomerfallPickGame : Thinker
 		let mo = players[pnum].mo;
 		if (!mo) return;
 		bool on;
-		if (clip >= 0) { on = mo.DD_DaggerfallSound(clip, 1.0, ATTN_NONE); snd = String.Format("clip_%d", clip); }
+		// Raised to full scale: ButtonClick is recorded at a third of it and vanished under the music (2026-12-12).
+		if (clip >= 0) { on = mo.DD_DaggerfallSound(clip, 1.0, ATTN_NONE, true); snd = String.Format("clip_%d", clip); }
 		else { mo.A_StartSound(snd, CHAN_AUTO, CHANF_DEFAULT, 1.0, ATTN_NONE); on = mo.IsActorPlayingSound(CHAN_AUTO, snd); }
 		DDLog.Debug(String.Format("DFLOCKPICK sound %s %s %s", moment, snd, on ? "started" : "not playing"));
 	}
@@ -170,6 +184,8 @@ class DoomerfallPickGame : Thinker
 		EventHandler.SendNetworkEvent(String.Format("dflp_result:%d:%s", token, result));
 		let h = DoomerfallLockpick(EventHandler.Find("DoomerfallLockpick"));
 		if (h && h.game == self) h.game = null;
+		// The lock opened: the ring stays on screen (input already free) until the last target's pop has played.
+		if (h && result == "hit") { h.fading = self; closing = POP_TICS; lastPointer = pointer; return; }
 		Destroy();
 	}
 }
@@ -177,6 +193,7 @@ class DoomerfallPickGame : Thinker
 class DoomerfallLockpick : EventHandler
 {
 	DoomerfallPickGame game;
+	DoomerfallPickGame fading;	// an attempt that just opened its lock, drawn until its last pop ends
 	int serials;
 	ui int menuFor;		// the serial of the attempt the menu was opened for
 
@@ -200,6 +217,7 @@ class DoomerfallLockpick : EventHandler
 	void Start(int pnum, int chance, int token, int targets, int retries, int picks)
 	{
 		if (game) game.Finish("cancel", "restarted");
+		fading = null;
 		game = DoomerfallPickGame.Begin(pnum, chance, token, targets, retries, picks, ++serials);
 	}
 
@@ -240,7 +258,8 @@ class DoomerfallLockpick : EventHandler
 
 	override void RenderOverlay(RenderEvent e)
 	{
-		if (!game || automapactive || game.pnum != consoleplayer) return;
+		let g = game ? game : fading;
+		if (!g || automapactive || g.pnum != consoleplayer) return;
 		int vx, vy, vw, vh;
 		[vx, vy, vw, vh] = Screen.GetViewWindow();
 		double cx = vx + vw / 2.0, cy = vy + vh / 2.0;
@@ -248,29 +267,54 @@ class DoomerfallLockpick : EventHandler
 		double thin = max(1.0, r / 18.0), thick = max(3.0, r / 6.0);
 
 		// The ring: an outline, transparent inside; red for a moment after a miss.
-		Color ring = game.flash > 0 ? Color(255, 230, 60, 50) : Color(255, 200, 200, 200);
+		Color ring = g.flash > 0 ? Color(255, 230, 60, 50) : Color(255, 200, 200, 200);
 		int segs = 72;
 		for (int i = 0; i < segs; i++)
 		{
 			double a0 = i * 360.0 / segs, a1 = (i + 1) * 360.0 / segs;
 			Screen.DrawThickLine(int(cx + r * sin(a0)), int(cy - r * cos(a0)), int(cx + r * sin(a1)), int(cy - r * cos(a1)), thin, ring, 200);
 		}
-		// The targets: white, green once hit.
-		int steps = max(2, int(game.arc / 2));
-		for (int t = 0; t < game.targets; t++)
+		// The targets: white, green once hit. A target that just turned green pops: it swells (thicker, longer and a
+		// little outward), wiggles along the ring and flashes pale before settling green, over POP_TICS.
+		for (int t = 0; t < g.targets; t++)
 		{
-			Color c = game.lit[t] ? Color(255, 60, 220, 80) : Color(255, 255, 255, 255);
-			double from = game.center[t] - game.arc / 2;
+			Color c = g.lit[t] ? Color(255, 60, 220, 80) : Color(255, 255, 255, 255);
+			double arc = g.arc, mid = g.center[t], rr = r, w = thick;
+			double p = g.Pop(t, e.FracTic);
+			if (p >= 0)
+			{
+				double k = sin(180 * p);	// 0 -> 1 -> 0
+				w = thick * (1 + 1.2 * k);
+				rr = r + thick * k;
+				arc *= 1 + 0.4 * k;
+				mid += 7 * sin(1080 * p) * (1 - p);
+				int pale = int(170 * (1 - p) * (1 - p));
+				c = Color(255, 60 + pale, 220 + pale * 35 / 170, 80 + pale);
+			}
+			double from = mid - arc / 2;
+			if (p >= 0)
+			{
+				// Swollen, the short thick segments below would show gaps: fill the band with radial strokes.
+				int n = max(8, int(arc * rr * M_PI / 180 / 1.5));
+				double inner = rr - w / 2, outer = rr + w / 2;
+				for (int i = 0; i <= n; i++)
+				{
+					double a0 = from + arc * i / n;
+					Screen.DrawThickLine(int(cx + inner * sin(a0)), int(cy - inner * cos(a0)), int(cx + outer * sin(a0)), int(cy - outer * cos(a0)), 2.5, c, 255);
+				}
+				continue;
+			}
+			int steps = max(2, int(arc / 2));
 			for (int i = 0; i < steps; i++)
 			{
-				double a0 = from + game.arc * i / steps, a1 = from + game.arc * (i + 1) / steps;
-				Screen.DrawThickLine(int(cx + r * sin(a0)), int(cy - r * cos(a0)), int(cx + r * sin(a1)), int(cy - r * cos(a1)), thick, c, 255);
+				double a0 = from + arc * i / steps, a1 = from + arc * (i + 1) / steps;
+				Screen.DrawThickLine(int(cx + rr * sin(a0)), int(cy - rr * cos(a0)), int(cx + rr * sin(a1)), int(cy - rr * cos(a1)), w, c, 255);
 			}
 		}
 		// The chevron, just outside the ring and pointing in at it.
-		double d = game.pointer - game.lastPointer;
+		double d = g.pointer - g.lastPointer;
 		if (d < 0) d += 360;
-		double a = game.lastPointer + d * e.FracTic;
+		double a = g.lastPointer + d * e.FracTic;
 		double tipR = r + thick, backR = r + thick + r / 4, wing = 9.0;
 		int tx = int(cx + tipR * sin(a)), ty = int(cy - tipR * cos(a));
 		Screen.DrawThickLine(tx, ty, int(cx + backR * sin(a - wing)), int(cy - backR * cos(a - wing)), thick * 0.6, Color(255, 255, 210, 60), 255);
