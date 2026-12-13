@@ -279,9 +279,11 @@ void ApplyLight(FLevelLocals *Level)
 }
 
 // Daggerfall's clips, from DAGGER.SND (a number-record BSA of 8-bit mono 11025 Hz sounds), wrapped as WAV lumps.
-FSoundID ClipSound(int clip)
+// full: a separate copy raised so its loudest sample is at full scale (some clips, such as ButtonClick at 0.3, are
+// recorded far quieter than others and vanish under Doom's music).
+FSoundID ClipSound(int clip, bool full = false)
 {
-	static std::vector<FSoundID> ids;
+	static std::vector<FSoundID> ids, fullIds;
 	static std::vector<uint32_t> offsets, sizes;
 	static bool read;
 	if (!read)
@@ -306,19 +308,29 @@ FSoundID ClipSound(int clip)
 			}
 		}
 		ids.resize(offsets.size(), INVALID_SOUND);
+		fullIds.resize(offsets.size(), INVALID_SOUND);
 		DD_DebugPrintf("DDWEATHER DAGGER.SND: %d clips\n", int(offsets.size()));
 	}
 	if (clip < 0 || size_t(clip) >= offsets.size() || sizes[clip] == 0) return INVALID_SOUND;
-	if (ids[clip] != INVALID_SOUND) return ids[clip];
+	FSoundID &id = full ? fullIds[clip] : ids[clip];
+	if (id != INVALID_SOUND) return id;
 	const uint32_t size = sizes[clip];
 	char *wav = new char[44 + size];	// kept: the lump reads from it
 	const uint32_t header[11] = { 0x46464952, 36 + size, 0x45564157, 0x20746d66, 16, 0x00010001, 11025, 11025, 0x00080001, 0x61746164, size };
 	memcpy(wav, header, 44);
 	if (!ReadPart("DAGGER.SND", offsets[clip], wav + 44, size)) { delete[] wav; return INVALID_SOUND; }
-	const FString name = FStringf("ddsnd%03d", clip);
+	if (full)
+	{
+		uint8_t *s = (uint8_t *)wav + 44;
+		int peak = 1;
+		for (uint32_t i = 0; i < size; i++) peak = std::max(peak, abs(s[i] - 128));
+		for (uint32_t i = 0; i < size; i++) s[i] = uint8_t(clamp(128 + (s[i] - 128) * 127 / peak, 0, 255));
+		DD_DebugPrintf("DDWEATHER clip %d raised to full scale (peak was %d of 127)\n", clip, peak);
+	}
+	const FString name = FStringf(full ? "ddsf%03d" : "ddsnd%03d", clip);
 	const int lump = fileSystem.AddFromBuffer(name.GetChars(), wav, 44 + size, -1, 0);
-	ids[clip] = soundEngine->AddSoundLump(name.GetChars(), lump, 0);
-	return ids[clip];
+	id = soundEngine->AddSoundLump(name.GetChars(), lump, 0);
+	return id;
 }
 
 // AmbientEffectsPlayer's one-shots. Storm clips come from the horizon and others from somewhere near; Doom plays
@@ -441,7 +453,7 @@ bool DD_WeatherText(const char *text)
 }
 
 bool DD_WeatherSeasonKnown() { return seasonKnown; }	// [Doomerfall] from Daggerfall's sky line or a hand-fed dd_sky
-FSoundID DD_DaggerfallClip(int clip) { return ClipSound(clip); }	// a DAGGER.SND clip as a Doom sound (dd_footsteps.cpp)
+FSoundID DD_DaggerfallClip(int clip, bool full) { return ClipSound(clip, full); }	// a DAGGER.SND clip as a Doom sound (dd_footsteps.cpp); full: raised to full scale
 
 // Brightness for the DFMesh layer outdoors: Daggerfall's daylight, full at 1 (hw_dfmesh.cpp).
 bool DD_WeatherMeshLight(float &brightness)
