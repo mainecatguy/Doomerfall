@@ -94,6 +94,16 @@ The owner's lines are quotes. The session's are summaries of what it told the ow
   sawed off double shotgun. I don't THINK a sawed off shotgun would be super perfect even with a slug. So how do we handle this as a
   general case without doing it for every item."
 
+- Session: proposed one number per shell, as a share of the gun's own spread, so a wide gun stays wide.
+- Owner: "those accuracies are fine but Shotgun slug accuracy falling apart at 24m seems a bit bad, think about a change that benefits
+  the shotgun as a general rule."
+
+**Barrels**
+- Owner: "because the double shotgun fires 2 barrels it still needs to fire 2 slugs when you fire its main thing. Our pellet replacement
+  effect needs to not replace the barrels, for example the quad shotgun never when firing all four barrels should fire less than 4
+  projectiles even if its firing slugs. I'm saying don't accidentally combine projectiles from multiple barrels as a note."
+- Session: DRLA fires all barrels of the Double and Quad Shotguns in one call (14 and 40 pellets), so counting calls would combine them.
+
 **Daedric burn**
 - Session: asked whether "burning for 100% of HP" means the hit's damage or the enemy's own health.
 - Owner: "Damage of the hit lol"
