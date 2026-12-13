@@ -25,23 +25,15 @@ Cells and rockets keep today's bonuses until then.
 | Moonstone Fine Buck | 135% | 138% | Twice the pellets at 60% damage **(owner)**, with a +15% bonus. Smaller hit effect |
 | Dwemer Centurion Slugs | 150% | 150% | Two slugs, 75% each. Heavy recoil, very hot |
 | Adamantium Penetrators | 160% | 160% | Half the pellets **(owner)** at 3.2x damage. Each has a 50% chance to pass into one more enemy at full damage |
-| Orichalcum Razor Slugs | 170% | 220% **(owner)** | One slug at 165%, then bleeding for a third of the hit over 5 seconds |
-| Mithril Buckshot | 140% | 280% | Normal buckshot, simply strong. Quiet, a tenth of the weight |
+| Orichalcum Razor Buckshot | 170% | 220% **(owner)** | Buckshot that causes bleeding **(owner)**. The blast does 165%, then bleeding for a third of the hit over 5 seconds |
+| Mithril Buckshot | 140% | 280% **(owner)** | Normal buckshot, simply strong. Quiet, a tenth of the weight |
 | Ebony Sand | 200% | 700% up to 6 m, 350% at 18 m, 0% at 36 m, for grains that hit **(owner)** | Ten grains per pellet **(owner)**, 70% each, over up to 4 times the normal hit area, capped for wide guns **(owner)**. By far the shortest range of any shell **(owner)** |
-| Daedric Shells | 200% | 420% | The full blast lands as one hit at 210%, leaves a fire trail, then burns for the same damage again over 3 seconds |
+| Daedric Shells | 200% | 420% | The full blast lands as one hit at 210%, leaves a fire trail, then burns for the same damage again **(owner)** over 3 seconds |
 
 **Fewer pellets means a tighter spread (owner).** Moonstone Fine Buck is the exception: it has more pellets but keeps the gun's normal
 spread. Ebony Sand has its own spread, below.
 
-Suggested formula: spread = the gun's spread x the square root of (new pellet count / normal pellet count). Share of shots that hit a
-zombieman, aimed at the middle (simulated, not measured in the game):
-
-| Load | Shotgun (7 pellets), 12 m / 18 m / 24 m | Double Shotgun (14 pellets), 12 m / 18 m / 24 m |
-|---|---|---|
-| Buckshot | 73% / 54% / 40% | 38% / 20% / 12% |
-| Penetrators (half the pellets) | 87% / 67% / 54% | 59% / 35% / 22% |
-| Two slugs | 99% / 84% / 70% | 91% / 71% / 55% |
-| One slug | 100% / 98% / 87% | 99% / 88% / 74% |
+How much tighter is being worked out: the owner wants a limit, so a slug from a very wide gun is still not perfect.
 
 **Ebony Sand range (owner):** two things limit it.
 
@@ -75,7 +67,7 @@ needs a little added, or its sand would be a flat line. For scale, the E1M1 star
 | Dwemer Frag Rounds | 150% | 150% | 120% hit, a small blast for 25% of the hit (the target included), and 3 fragments behind for a third of the hit each |
 | Adamantium Bullets | 160% | 160% | Passes into one more enemy at full damage |
 | Orichalcum Small Gauge | 170% | 230% if all hit, about 170% in practice | Fires 5 small pellets in a wide spread |
-| Mithril Bullets | 140% | 220% | Normal, simply strong. Quiet, a tenth of the weight |
+| Mithril Bullets | 140% | 220% **(owner)** | Normal, simply strong. Quiet, a tenth of the weight |
 | Ebony Black Powder | 200% | 500% per shot, 250% over time | The gun fires at half speed. Passes into one more enemy |
 | Daedric Bullets | 200% | 280% | Passes into one more enemy, and 3 fragments for a third of the hit each |
 
@@ -139,7 +131,7 @@ is a precise round. Ebony is bigger and smokier to suit black powder. Daedric gr
 - **Moonstone Fine Buck:** "Twice the pellets, each lighter. Quiet. 38% more damage in total."
 - **Dwemer Centurion Slugs:** "Two slugs in one shell, loaded hot. Kicks hard. +50% damage."
 - **Adamantium Penetrators:** "Half the pellets, each far deadlier. Half of them punch through to the next enemy. +60% damage."
-- **Orichalcum Razor Slugs:** "A bladed slug that leaves its target bleeding for 5 seconds. +120% damage, bleeding included."
+- **Orichalcum Razor Buckshot:** "Bladed shot that leaves its target bleeding for 5 seconds. +120% damage, bleeding included."
 - **Mithril Buckshot:** "Nearly weightless and quiet, and it hits far harder than it should. +180% damage."
 - **Ebony Sand:** "A storm of black grit. Devastating up close, spent at long range. +600% damage at arm's length."
 - **Daedric Shells:** "The whole blast strikes as one and leaves a trail of fire. The target burns for as much again. +110% damage
@@ -156,14 +148,6 @@ is a precise round. Ebony is bigger and smokier to suit black powder. Daedric gr
 - **Mithril Bullets:** "A tenth of the weight, quiet, and far stronger than steel. +120% damage."
 - **Ebony Black Powder:** "Your gun fires half as fast. Each shot deals five times the damage and passes through one enemy."
 - **Daedric Bullets:** "Passes through one enemy and throws fragments from every hit. +180% damage."
-
-## Questions for the owner
-
-1. **Daedric Shells, "burning for 100% of HP":** is that 100% of the damage the hit did, or 100% of the enemy's own health? The
-   numbers above use the hit's damage. If it is the enemy's health, one shell eventually kills anything, bosses included.
-2. **Orcish Razor Slugs:** one slug, or pellets that cause bleeding? The numbers above use one slug.
-3. **Dwemer Centurion Slugs:** do the two slugs share the blast, or does each carry a full one? The numbers above share it. Two
-   full slugs would double the total to about 300%.
 
 ## Risks to test
 

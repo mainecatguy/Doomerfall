@@ -1,7 +1,7 @@
 # Each ammo material plays differently
 
-Draft, not approved. Waiting on the owner: the open questions below, then approval of the suggested numbers, sounds and item text in
-`work/notes/20261213-ammo-types-proposal.md`. **Model:** opus.
+Draft, not approved. Waiting on the owner's approval of the suggested numbers, sounds and item text, which are in
+`work/notes/20261213-ammo-types-proposal.md` and are not approved unless marked (owner) there. **Model:** opus.
 
 Each material of shell and bullet gets its own effect, flash, sound and description, instead of only a damage bonus.
 
@@ -54,7 +54,8 @@ The owner's lines are quotes. The session's are summaries of what it told the ow
 - Session: first draft had Mithril at 185% for shells and 175% for bullets, and Ebony Sand at 300% up close.
 - Owner: "Orcish 220 Ebony 350 Mithril is very underpowered as you've proposed it"
 - Session: raised Mithril to 280% and 220%, between Orcish and Ebony as its price is, and raised Daedric and Ebony bullets to stay
-  above it. The owner has not confirmed these.
+  above it.
+- Owner, on Mithril's totals: "yes fine I guess unless you see some particular problem here let me know..."
 
 **Ebony Sand damage and falloff**
 - Owner: "Ebony is overnerfed right now as keep in mind Shelsl actually have pretty good range normally whereas Ebony Sand is a big
@@ -88,22 +89,24 @@ The owner's lines are quotes. The session's are summaries of what it told the ow
   idea make the shotgun rather accurate."
 - Session: suggested the hit area shrinks in step with the pellet count. One slug then hits a zombieman at 18 m 98% of the time from a
   Shotgun and 88% from a double, against 54% and 20% of buckshot. Warned that a Steel Slug from a double would then out-damage Mithril
-  Buckshot at 18 m. The owner has not answered.
+  Buckshot at 18 m.
+- Owner: "Uhhmmm... yes.... but...  only so much... like think about how we could do it that makes sense... because take for example the
+  sawed off double shotgun. I don't THINK a sawed off shotgun would be super perfect even with a slug. So how do we handle this as a
+  general case without doing it for every item."
+
+**Daedric burn**
+- Session: asked whether "burning for 100% of HP" means the hit's damage or the enemy's own health.
+- Owner: "Damage of the hit lol"
+
+**Orcish shells**
+- Session: asked whether they are one slug, or pellets that cause bleeding.
+- Owner: "Orcish Razor Buckshot: Now buckshot, not slugs, causes bleeding"
 
 **Looks**
 - Owner, on Silver: "I want the same color as the plasma shotgun muzzle flash and the plasma shotgun hit projectile effects for Silver
   ammo, I also want that hit effect extracted into our Wad, so that we can use it in our game if DRLA is not loaded, I do have
   permission to do that"
 - Owner (2026-12-10): "Steel: Original 110%." and "Elvish: Slightly tint the red edge toward pinker, use a smaller effect (65%)"
-
-## Still open
-
-- Daedric Shells: is the burn 100% of the damage the hit did, or 100% of the enemy's own health? And is the "full shotgun blast" one
-  accurate slug, or normal buckshot added together?
-- Orcish Razor Slugs: one slug, or pellets that cause bleeding?
-- Dwemer Centurion Slugs: do the two slugs share the blast, or does each carry a full one?
-- Are Mithril's new totals right, 280% for shells and 220% for bullets?
-- How much tighter fewer pellets make the spread. Suggested: half the pellets means half the hit area.
 
 Done when:
 - Every shell and bullet material does its effect, damage, spread, flash and sound as approved, and a comparison table in the notes
