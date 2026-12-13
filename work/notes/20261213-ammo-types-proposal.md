@@ -122,7 +122,7 @@ unusual colour needs to earn its place, but several ammos do have their own colo
 
 ## Sound
 
-It is always the gun's own gunshot, on every shot, with nothing layered on top **(owner)**. The knobs are volume, pitch (lower is also
+Every ammo sounds like a gunshot, on every shot **(owner)**. Proposed: always the gun's own shot, nothing layered on top. The knobs are volume, pitch (lower is also
 slower) and a simple bass or treble change. The owner judges the result by ear.
 
 | Ammo | Volume | Pitch | Bass or treble |
