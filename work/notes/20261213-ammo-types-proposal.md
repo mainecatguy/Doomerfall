@@ -30,8 +30,8 @@ Cells and rockets keep today's bonuses until then.
 | Ebony Sand | 200% | 700% up to 6 m, 350% at 18 m, 0% at 36 m **(owner)** | Ten grains per pellet **(owner)**, 70% each. By far the shortest range of any shell **(owner)** |
 | Daedric Shells | 200% | 420% | The full blast lands as one hit at 210%, leaves a fire trail, then burns for the same damage again over 3 seconds |
 
-**Ebony Sand range (owner):** full damage to 6 m (192 units), half at 18 m (576 units), nothing at 36 m (1,152 units), in straight
-lines between. Other shells have no damage falloff. If every grain hits, it beats Daedric Shells inside about 16 m and Mithril
+**Ebony Sand range (owner):** full damage to 6 m (180 units), half at 18 m (540 units), nothing at 36 m (1,080 units), in straight
+lines between. A metre is 30 Doom units (`DoomerfallRules.UnitsPerMetre`). Other shells have no damage falloff. If every grain hits, it beats Daedric Shells inside about 16 m and Mithril
 Buckshot inside about 22 m. Grains that miss lower this, so how wide the sand spreads matters as much as the falloff.
 
 ## Bullets
