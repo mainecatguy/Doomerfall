@@ -163,6 +163,8 @@ The owner's lines are quotes. The session's are summaries of what it told the ow
 - Owner: "the lance is a cool idea if you maybe just do a normal flash identify the top center of the normal flash attach point a lance to
   the top whose area is scaled by the flash but has an upper limit", then "2/3rds to white original medium thickness but less tall",
   "50% height" and "If 50 falls off a round number of px then round".
+- Owner, on Dwemer: "Could we also try desaturating Dwemer to be like your "White, Steel gray" in terms of saturation level but not color",
+  then "As muted as steel gray, make that change".
 
 Done when:
 - Every shell and bullet material does its effect, damage, spread, flash and sound as approved, and a comparison table in the notes

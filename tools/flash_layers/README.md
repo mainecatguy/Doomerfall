@@ -69,6 +69,8 @@ Write sheets and check output **outside the repo**, because they contain game ar
   yellow-white middle turning to the ammo's hue at the edge. One hue all through (`colour`) read as slime in green and teal. Silver
   keeps `colour`, because it copies the plasma shotgun.
 - The light on the gun takes the edge colour, unless the recipe sets its own with a `light` step (Orichalcum: a fixed gold). Retinting only the vivid pixels over the gun left streaks on hands, so that was dropped.
+- `ammo_fx.FLASH_LIMITS`: the owner's smallest and biggest flash size for single guns. The gun's sizes are rescaled in a straight line.
+- Adamantium's `lance` step adds a thin jet to the flash. Its place and size depend only on the frame, so a game can work them out once.
 - Resizing measures from the visible gun. RLChaingun's flash covers part of its barrels, and measuring from the hidden outline lost its
   white core at every size but 100%.
 

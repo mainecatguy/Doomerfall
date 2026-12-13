@@ -30,7 +30,8 @@ AMMO = {
     'Steel':      [('size', 1.10)],
     'Silver':     [('size', .85), ('colour', 271)],                                      # the plasma shotgun's flash (PSHOB0: hue 271)
     'Moonstone':  [('size', .65), ('rim_tint', dict(turn=-14, lift=.05, chroma=.8))],
-    'Dwemer':     [('size', 1.30), ('fire', dict(rim=50))],
+    'Dwemer':     [('size', 1.30), ('core', dict(lift=.20, chroma=.3)), ('fire', dict(rim=50, lift=-.04, pale=.75)),
+                   ('light', dict(hue=50, strength=.3))],              # dusty orange
     'Adamantium': [('lance', {}), ('core', dict(lift=.20, chroma=.43)), ('fire', dict(rim=92, core=96, lift=.26, pale=.5)),
                    ('light', dict(hue=92, strength=.5))],              # pale gold with a lance: it punches through
     'Orichalcum': [('size', 1.20), ('core', dict(lift=-.04, chroma=3)), ('fire', dict(rim=28, core=142, lift=-.16, reach=1.6)),
@@ -39,6 +40,14 @@ AMMO = {
     'Ebony':      [('size', 1.40), ('fire', dict(rim=305, lift=-.06))],
     'Daedric':    [('size', 1.50), ('rim_tint', dict(turn=-6, lift=-.28, chroma=.85))],
 }
+# Owner's limits on single guns, in % (MinFlashPercent, MaxFlashPercent). They rescale the gun's flash sizes in a straight line:
+# the smallest ammo size becomes the min, the biggest the max, and 100% stays 100%.
+FLASH_LIMITS = {
+    'RLTrigun': dict(max=120), 'RLAntiMaterielRifle': dict(max=100), 'RLAutocannon': dict(max=125),
+    'RLBulletstormChaingun': dict(max=130), 'RLBulletstormRifle': dict(max=130), 'RLBurstCannonChaingun': dict(min=80),
+    'RLDeathsGaze': dict(max=125), 'RLDemolitionAmmoHandcannon': dict(max=130),
+}
+_SIZES = [arg for recipe in AMMO.values() for step, arg in recipe if step == 'size']
 # Tried on 2026-12-09. Painted sparks and speckles were dropped: a shot lasts a frame or two, so they read as noise.
 TRIED = {
     'green_flat':  [('size', 1.20), ('colour', 'green')],            # 2026-12-13: one hue all through reads as slime, not fire
@@ -48,6 +57,13 @@ TRIED = {
     'silver_speckle': [('speckles', dict(hue=255, share=.05, L=.82, chroma=.10))],
     'silver_sparks':  [('sparks', dict())],
 }
+
+
+def gun_size(size, gun):
+    """An ammo's flash size on this gun, after the gun's FLASH_LIMITS."""
+    end, name = (max(_SIZES), 'max') if size > 1 else (min(_SIZES), 'min')
+    limit = FLASH_LIMITS.get(gun, {}).get(name)
+    return size if limit is None or size == 1 else 1 + (size - 1) * (limit / 100 - 1) / (end - 1)
 
 
 def rim_weight(rgba, ref):
@@ -205,11 +221,11 @@ def sparks(flash, gun, count=8, length=(5, 10), hue=250, head=(.97, .05), tail=(
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
-def apply(d, ammo):
-    """-> the frame drawn with this ammo's flash."""
+def apply(d, ammo, gun=None):
+    """-> the frame drawn with this ammo's flash. `gun`: its name, for its FLASH_LIMITS."""
     flash, halo, change, kept = d.flash, d.halo, d.change, 1.0
     for step, arg in (AMMO.get(ammo) or TRIED.get(ammo) or []):
-        if step == 'size': flash, kept = R.resize_flash(d, arg)
+        if step == 'size': flash, kept = R.resize_flash(d, gun_size(arg, gun))
         elif step == 'lance': flash = lance(flash, (d.gun[..., 3] > 0) & ~(flash[..., 3] > 0), **arg)
         elif step == 'colour': flash, halo, change = C.recolour(d, flash, arg)
         elif step in ('rim_tint', 'fire'):

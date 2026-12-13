@@ -113,24 +113,34 @@ unusual colour needs to earn its place, but several ammos do have their own colo
 | Steel | 110% **(owner)** | Original red |
 | Silver | 85% **(owner)** | Plasma shotgun blue **(owner)** |
 | Moonstone | 65% **(owner)** | Red with a pinker edge **(owner)** |
-| Dwemer | 130% | Orange instead of red **(owner)** |
+| Dwemer | 130% | Dusty orange: orange, as muted as a steel-grey flash **(owner)** |
 | Adamantium | 100% | Pale gold, two thirds of the way to white, with a thin lance of flame from its top centre **(owner)**. The lance is at most 6 px wide and 17 px tall (half the first version's height **(owner)**) |
 | Orichalcum | 120% | Green heart, dark red edge, gold light on the gun **(owner)** |
 | Mithril | 70% | Teal |
 | Ebony | 140% | Violet. Black Powder adds heavy dark powder smoke |
 | Daedric | 150% | Dark red with a near-black edge |
 
-### Next pass: flash size tags for single guns (not coded yet)
+### Flash size tags for single guns
 
-Owner asked for at least these two, to be added in the next pass, with their notes from the flash viewer. Each is set on one gun
-and rescales that gun's flash sizes in a straight line. 100% stays 100%, and a gun without a tag keeps the sizes above.
+Owner asked for at least these two. Each is set on one gun and rescales that gun's flash sizes in a straight line. 100% stays 100%, and a gun without a tag keeps the sizes above.
 
 - **MinFlashPercent (owner):** the smallest size this gun's flash can go. The smallest ammo (65% now) becomes this, and the sizes
   between it and 100% move up to fit. At 90: 65% becomes 90%, and 80% becomes about 94% (owner's example: "95% etc.").
 - **MaxFlashPercent (owner):** the biggest size. The biggest ammo (150% now) becomes this, and the sizes between 100% and it come
   down to fit. At 120: 150% becomes 120%, and 125% becomes 110%.
 
-The owner's viewer note on RLTrigun, "[RescaleMaxSizeTo(120)]", asks for the same thing as MaxFlashPercent 120.
+Set so far **(owner)**, in `ammo_fx.FLASH_LIMITS`. The owner is still going through the guns in the flash viewer.
+
+| Gun | Min | Max |
+|---|---|---|
+| RLTrigun | | 120 |
+| RLAntiMaterielRifle | | 100 |
+| RLAutocannon | | 125 |
+| RLBulletstormChaingun | | 130 |
+| RLBulletstormRifle | | 130 |
+| RLBurstCannonChaingun | 80 | |
+| RLDeathsGaze | | 125 |
+| RLDemolitionAmmoHandcannon | | 130 |
 
 RLAntiFreakJackal's Daedric flash stays as it is **(owner)**.
 

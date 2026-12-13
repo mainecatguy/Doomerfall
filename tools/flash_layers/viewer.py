@@ -28,9 +28,9 @@ def render(job):
     try:
         frames, gun_colours = D.decompose_gun(name)
         shots = [(k, d, flags(D.checks(d, F, gun_colours))) for k, _, F, d in frames if (d.flash[..., 3] > 0).sum() >= MIN_FLASH]
-        entry = dict(name=name, title=title(name), frames=[])
+        entry = dict(name=name, title=title(name), limits=A.FLASH_LIMITS.get(name, {}), frames=[])
         if not shots: return entry
-        cells = S.crop_all([A.apply(d, a) for _, d, _ in shots for a in A.AMMO])
+        cells = S.crop_all([A.apply(d, a, name) for _, d, _ in shots for a in A.AMMO])
         entry['h'], entry['w'] = cells[0].shape[:2]; n = len(A.AMMO)
         for i, (k, d, fl) in enumerate(shots):
             file = f'{name}_{k}.png'.replace('\\', '_').replace('[', '_').replace(']', '_')
