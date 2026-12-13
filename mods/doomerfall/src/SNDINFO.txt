@@ -12,3 +12,6 @@ doomerfall/leveraction/lever	DFLALEVR
 doomerfall/leveraction/insert	DFBAUP
 doomerfall/hunting/fire			DFHRFIRE
 doomerfall/hunting/scope		DFHRSCOP
+
+// The lockpicking minigame (zscript/DoomerfallLockpick.zs): the owner's own pick-breaking sound (2026-12-12).
+doomerfall/lockpick/break		DFLPBRK

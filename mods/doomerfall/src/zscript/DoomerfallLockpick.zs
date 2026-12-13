@@ -29,6 +29,9 @@ class DoomerfallPickGame : Thinker
 	const MAX_TARGETS = 5;
 	const REACH_SLACK = 8.0;	// map units past the Use range before the door counts as out of reach
 	const FLASH_TICS = 8;		// the ring shows red this long after a miss
+	const CLIP_HIT = 360;		// Daggerfall's ButtonClick: a target turns green and others remain
+	const CLIP_OPEN = 316;		// Daggerfall's ActivateLockUnlock: the last target turns green, the lock opens
+	const SOUND_BREAK = "doomerfall/lockpick/break";	// the owner's own sound: any miss, a retry used or a pick broken
 
 	int pnum, token, chance, targets, retries, retriesLeft, picks, serial;
 	double arc, speed;			// degrees, degrees per second
@@ -128,7 +131,8 @@ class DoomerfallPickGame : Thinker
 			if (lit[i] || Off(pointer, i) > arc / 2) continue;
 			lit[i] = true;
 			DDLog.Debug(String.Format("DFLOCKPICK target %d of %d green token %d (pointer %.1f)", i + 1, targets, token, pointer));
-			for (int j = 0; j < targets; j++) if (!lit[j]) return;
+			for (int j = 0; j < targets; j++) if (!lit[j]) { PlaySound(CLIP_HIT, "", "hit"); return; }
+			PlaySound(CLIP_OPEN, "", "open");
 			Finish("hit", String.Format("all %d targets green", targets));
 			return;
 		}
@@ -136,14 +140,28 @@ class DoomerfallPickGame : Thinker
 		if (retriesLeft > 0)
 		{
 			retriesLeft--;
+			PlaySound(-1, SOUND_BREAK, "retry");	// the same sound as a break (owner, 2026-12-12: "for both")
 			DDLog.Debug(String.Format("DFLOCKPICK miss token %d (pointer %.1f), retries left %d", token, pointer, retriesLeft));
 			return;
 		}
 		picks--;
+		PlaySound(-1, SOUND_BREAK, "break");
 		if (picks <= 0) { Finish("miss", String.Format("pointer %.1f, the last pick broke", pointer)); return; }
 		DDLog.Debug(String.Format("DFLOCKPICK break token %d (pointer %.1f), picks left %d", token, pointer, picks));
 		EventHandler.SendNetworkEvent(String.Format("dflp_result:%d:break", token));
 		Reset();
+	}
+
+	// The owner's sounds (2026-12-12), heard at full volume by the player: a Daggerfall clip (clip >= 0, from the
+	// player's DAGGER.SND; silent without Daggerfall's data) or a Doom sound by name.
+	void PlaySound(int clip, String snd, String moment)
+	{
+		let mo = players[pnum].mo;
+		if (!mo) return;
+		bool on;
+		if (clip >= 0) { on = mo.DD_DaggerfallSound(clip, 1.0, ATTN_NONE); snd = String.Format("clip_%d", clip); }
+		else { mo.A_StartSound(snd, CHAN_AUTO, CHANF_DEFAULT, 1.0, ATTN_NONE); on = mo.IsActorPlayingSound(CHAN_AUTO, snd); }
+		DDLog.Debug(String.Format("DFLOCKPICK sound %s %s %s", moment, snd, on ? "started" : "not playing"));
 	}
 
 	void Finish(String result, String why)
