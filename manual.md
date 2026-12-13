@@ -2,6 +2,51 @@
 
 What players need to know to play Doomerfall. Started 2026-11-25 with one fact; more will be added.
 
+## Keys
+
+These keys are set the first time you play with Daggerfall. A key you already bound to something else keeps it, and
+an action you already gave a key keeps that key. Rebind any of them in Options, Customize Controls (the Daggerfall
+actions are under **Doomerfall Controls**). Plain Doom games keep Doom's own keys.
+
+| Keys | Does |
+|---|---|
+| W / A / S / D | Forward / left / back / right |
+| Left Shift | Run |
+| Caps Lock | Toggle always run |
+| Space | Jump |
+| Left Ctrl | Crouch, and hotkey modifier |
+| X | Toggle crouch |
+| 1 to 0 | Hotkeys 1 to 0 |
+| Left Alt, Right Alt, Right Ctrl | Hotkey modifier (either Ctrl or either Alt picks the hotkey's Ctrl or Alt square) |
+| Left / right / middle mouse | Fire / alt fire / zoom |
+| Mouse wheel | Previous / next weapon |
+| R | Reload |
+| G | Cast spell |
+| V | Change ammo |
+| Q | Info |
+| E | Interact (Use) |
+| T | Fast travel |
+| H | Transport |
+| Z | Rest |
+| N | Find NPC |
+| Tab | Four-way menu (automap on plain Doom maps) |
+| Y | Status |
+| I | Inventory |
+| J | Journal |
+| K | Skills |
+| L | DRLA PDA |
+| C | Character sheet |
+| B | Spellbook |
+| M | Map |
+| Esc / ` / Pause | Menu and close / console / pause |
+| F1 / F2 / F3 / F4 | Help / save menu / load menu / options |
+| F5 / F6 / F7 / F8 | Display options / quick save / end game / toggle messages |
+| F9 / F10 / F11 / F12 | Quick load / quit / brightness / co-op view |
+| - / = | Screen smaller / bigger |
+| [ / ], wheel tilt | Previous / next Doom item |
+| Enter | Use Doom item |
+| \ | Scoreboard |
+
 ## The screen (HUD)
 
 - **Top left:** the faces of people you are escorting or have rescued for a quest.
@@ -137,7 +182,7 @@ count while they last.
   gun wears just as fast, whatever your Intelligence and Personality. Values above 100 count as 100. Both also work as
   in Daggerfall (Intelligence sets your spell points; Personality helps when talking, trading and dealing with people).
 
-On the character sheet (P), left-click an attribute to read Daggerfall's description followed by what it does in
+On the character sheet (C), left-click an attribute to read Daggerfall's description followed by what it does in
 Doomerfall: the rule, its formula, and what your current value gives you.
 
 ## Weapon skills
@@ -243,8 +288,8 @@ everything you hit. Monsters, guards and townspeople all count. Damage beyond wh
 a rocket into a small monster is worth only that monster's health. Each target is worth its full health at most once,
 even if it heals or is brought back to life. Your own allies are worth nothing.
 
-Spend Skill XP in the **Skills menu**. Open it with **U** in Doom, or click **SKILLS** at the bottom of the
-character sheet (P). Rebind the key in Options, Customize Controls, Doomerfall Controls, "Open Skills".
+Spend Skill XP in the **Skills menu**. Open it with **K** in Doom, or click **SKILLS** at the bottom of the
+character sheet (C). Rebind the key in Options, Customize Controls, Doomerfall Controls, "Open Skills".
 
 - The left side lists every skill you can raise, with its current value. Click one (or use the arrow keys).
 - The right side shows that skill's **price for its next point**, the **BUY POINT** button, and all four of its
@@ -459,11 +504,11 @@ a pack at the same rate as Running, and an empty pack not at all. Carrying more 
 
 ## Magic
 
-Spells are Daggerfall's: its spellbook (Backspace), its spellmaker at the Mages Guild, its spell point costs and its
+Spells are Daggerfall's: its spellbook (B), its spellmaker at the Mages Guild, its spell point costs and its
 school skills.
 
 - **Casting:** pick a spell in the spellbook. A spell cast on yourself is cast at once, as in Daggerfall. Press
-  **X** (Cast Spell, in Options, Customize Controls, Doomerfall Controls) to cast your last spell again. Each cast
+  **G** (Cast Spell, in Options, Customize Controls, Doomerfall Controls) to cast your last spell again. Each cast
   spends magicka and counts as a use of the spell's school, as in Daggerfall, and plays a flash and a sound.
 - **Only spells cast on yourself, and the spells on enemies below, work for now.** Other touch, target and area spells
   are refused with a message and cost nothing.
@@ -709,7 +754,7 @@ for months.
 Regular ammo has no material, so it goes by its plain name: Bullets, Shells, Rockets, Energy Cells. Every other tier
 puts its material first, such as Silver Bullets.
 
-**Changing ammo.** The **Change Ammo** control (Options, Customize Controls, Doomerfall Controls) loads the next tier
+**Changing ammo.** The **Change Ammo** control (**V**; Options, Customize Controls, Doomerfall Controls) loads the next tier
 you carry for the gun in your hands. The gun reloads with it, and a notice such as "Loading Silver Bullets." shows at
 the top of the screen. The HUD shows the loaded ammo's name and its icon, in its tier's colour, so you can always see
 which ammo is in the gun.
@@ -829,16 +874,16 @@ You cannot rest:
 
 **Tab** freezes the game under a four-way menu: Character (up), Magic (left), Inventory (right), Map (down); point and click, or press a direction twice (arrows or WASD), and Tab or Escape closes it or the window it opened.
 
-Press **P** for Daggerfall's character sheet and **Backspace** for your spellbook (rebind them in Options, Customize
-Controls, Doomerfall Controls as **Open Character Sheet** and **Open Spellbook**). Like the other keys, they are set for
-you only on a fresh install. Doom stays frozen while either is open.
+Press **C** for Daggerfall's character sheet and **B** for your spellbook (rebind them in Options, Customize
+Controls, Doomerfall Controls as **Open Character Sheet** and **Open Spellbook**). Doom stays frozen while either is
+open.
 
 - The character sheet works as in Daggerfall. Its **Spellbook**, **Inventory** and **Logbook** buttons open those windows
   on top of it, and closing them takes you back to the sheet.
 - Clicking a quest's place in the logbook (from the sheet, from **J**, or from the sheet that opens when you level up)
   and answering Yes closes the menu and opens fast travel on that place, as if you had pressed the fast travel key.
   As with that key, you cannot travel from indoors. On a level-up sheet, spend your bonus points first.
-- The spellbook works as in Daggerfall: browse your spells and their effects, sort, rename and delete them. Backspace,
+- The spellbook works as in Daggerfall: browse your spells and their effects, sort, rename and delete them. B,
   Escape or **Exit** closes it.
 - You need a spellbook in your inventory. Without one, you are told "You have no spellbook!"
 - Choosing a spell cast on yourself casts it, as in Daggerfall. Spells cast on others (touch, target or area) and
@@ -849,8 +894,8 @@ you only on a fresh install. Doom stays frozen while either is open.
 Spells are Daggerfall's: make them at the spellmaker, keep them in your spellbook, and pay their magicka and skill
 rules as in Daggerfall. Casting a spell trains its school (Restoration, Alteration and so on).
 
-- **X** casts your last spell again (rebind it in Options, Customize Controls, Doomerfall Controls as **Cast Spell**).
-  If a spell is waiting to be cast, such as one from a magic item, X casts that one. You need your spellbook to recast.
+- **G** casts your last spell again (rebind it in Options, Customize Controls, Doomerfall Controls as **Cast Spell**).
+  If a spell is waiting to be cast, such as one from a magic item, G casts that one. You need your spellbook to recast.
 - For now only spells you cast on yourself work: healing, fortify and heal attributes, cures, resistances, spell
   absorption, regeneration, Shield, Dispel Magic, Identify, Create Item, Levitate, Slowfall, Jumping, Invisibility,
   Chameleon, Shadow, Light, Mage Light, Free Action, Water Breathing and Water Walking.
@@ -863,7 +908,7 @@ rules as in Daggerfall. Casting a spell trains its school (Restoration, Alterati
 - **Jumping** makes you jump higher. **Slowfall** makes you fall slowly, and you take no falling damage.
 - **Free Action** stops anything from freezing you. **Water Breathing** keeps you from drowning.
 - Magic items work as in Daggerfall: equipped items that cast when held keep their spell on you, and using an item that
-  casts when used casts its spell (one on yourself at once, others wait for X).
+  casts when used casts its spell (one on yourself at once, others wait for G).
 - Monster fireballs and other monster attacks are not magic for now: Spell Resistance and Spell Absorption do not stop
   them, though resistance to their element (fire, frost, shock, poison) still does.
 
@@ -873,14 +918,12 @@ Press **Y** for Daggerfall's status message, indoors or outdoors: where you are 
 next press, your health ("You are healthy.", or the diseases and poisons you suffer). Press Y or Enter, or click, to go
 from the first message to the second and to close it; Escape closes it. Doom stays frozen while it is open.
 
-Y is set for you only on a fresh install. On an existing install, bind it yourself in Options, Customize Controls,
-Doomerfall Controls, **Status (location, time, health)**.
+Rebind it in Options, Customize Controls, Doomerfall Controls, **Status (location, time, health)**.
 
 ## Transport: foot, horse, cart, ship
 
-Press **T** for Daggerfall's transport menu (rebind it in Options, Customize Controls, Doomerfall Controls as **Open
-Transport**). It is set for you only on a fresh install. Doom stays frozen while the menu is open. T, Escape or **Exit**
-closes it.
+Press **H** for Daggerfall's transport menu (rebind it in Options, Customize Controls, Doomerfall Controls as **Open
+Transport**). Doom stays frozen while the menu is open. H, Escape or **Exit** closes it.
 
 - It lists what you own as in Daggerfall: Horse, Cart and Ship are greyed out until you buy one.
 - Choosing **Foot**, **Horse** or **Cart** works as in Daggerfall, and Daggerfall keeps the choice, in saves too.
@@ -1123,9 +1166,7 @@ words painted into the menu pictures (such as the character sheet's headings and
 
 ## Find NPC
 
-Press **N** (rebind it in Options, Customize Controls, Doomerfall Controls as **Find NPC**) to find someone. N is set
-for you when it is free; if you already use N for something else, Find NPC starts with no key and you can give it one
-there. The window opens listing the NPCs your active quests name: choose one with Up/Down and Enter, or click it. Or
+Press **N** (rebind it in Options, Customize Controls, Doomerfall Controls as **Find NPC**) to find someone. The window opens listing the NPCs your active quests name: choose one with Up/Down and Enter, or click it. Or
 type any part of a name (any word of it; small typos are fine) to narrow the list, closest matches first and your
 quests' NPCs before anyone else; Backspace deletes, Esc closes.
 
