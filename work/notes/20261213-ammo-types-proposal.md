@@ -27,20 +27,30 @@ Cells and rockets keep today's bonuses until then.
 | Adamantium Penetrators | 160% | 160% | Half the pellets **(owner)** at 3.2x damage. Each has a 50% chance to pass into one more enemy at full damage |
 | Orichalcum Razor Slugs | 170% | 220% **(owner)** | One slug at 165%, then bleeding for a third of the hit over 5 seconds |
 | Mithril Buckshot | 140% | 280% | Normal buckshot, simply strong. Quiet, a tenth of the weight |
-| Ebony Sand | 200% | 600% up to 6 m, 400% at 12 m, 200% at 18 m **(owner)**, 0% at 24 m | Ten grains per pellet **(owner)**, 60% each. By far the shortest range of any shell **(owner)** |
+| Ebony Sand | 200% | 700% up to 6 m, 350% at 18 m, 0% at 36 m, for grains that hit **(owner)** | Ten grains per pellet **(owner)**, 70% each, over 4 times the normal hit area **(owner)**. By far the shortest range of any shell **(owner)** |
 | Daedric Shells | 200% | 420% | The full blast lands as one hit at 210%, leaves a fire trail, then burns for the same damage again over 3 seconds |
 
-**Ebony Sand range:** full damage to 6 m, then one straight line down to nothing at 24 m. A metre is 30 Doom units (`DoomerfallRules.UnitsPerMetre`).
+**Ebony Sand range (owner):** two things limit it.
 
-| Distance | Damage | |
-|---|---|---|
-| Up to 6 m (180 units) | 600% | owner |
-| 12 m (360 units) | 400% | owner |
-| 18 m (540 units) | 200% | owner: break-even with today's Ebony shells (+100%); past this, sand is the worse choice |
-| 24 m (720 units) | 0% | suggested |
+- **Spread:** 4 times the normal hit area, so each gun's own spread is doubled in width and height.
+- **Damage falloff:** 700% to 6 m, half at 18 m, nothing at 36 m, in straight lines. A metre is 30 Doom units
+  (`DoomerfallRules.UnitsPerMetre`).
 
-Other shells have no damage falloff. If every grain hits, sand beats Daedric Shells inside about 11 m, Mithril Buckshot inside about
-15.5 m and Regular inside about 21 m. For scale, the E1M1 start room is 24.5 m from the player start to the far wall.
+What lands on average, as a share of a full Regular blast, aimed at the middle of the target (simulated, not measured in the game):
+
+| Distance | Sand on a zombieman | Today's Ebony shells on a zombieman | Sand on a baron | Sand on a cyberdemon |
+|---|---|---|---|---|
+| 3 m | 700% | 200% | 700% | 700% |
+| 6 m | 638% | 200% | 683% | 700% |
+| 12 m | 304% | 182% | 350% | 479% |
+| 18 m | 145% | 144% | 170% | 252% |
+| 24 m | 75% | 116% | 88% | 135% |
+| 30 m | 30% | 97% | 36% | 56% |
+
+This is for the DRLA Combat Shotgun's spread (4.5 x 1 degrees). It breaks even with today's Ebony shells at 18 m, as the owner asked.
+With a spread as wide as Doom 2's Super Shotgun (11.2 x 7.1 degrees), sand lands 290% on a zombieman at 6 m and breaks even at about
+11 m. A gun with no vertical spread needs a little added, or its sand would be a flat line. For scale, the E1M1 start room is 24.5 m
+from the player start to the far wall.
 
 ## Bullets
 
@@ -66,7 +76,7 @@ half as much ammo. Only firing slows down, not reloading.
 
 - **Unchanged:** Regular, Steel, Silver, Dwemer, Adamantium.
 - **Nearly unchanged:** Moonstone, and Orichalcum bullets.
-- **Orichalcum shells** go to 220% and **Ebony shells** to 600% up close (owner, 2026-12-13).
+- **Orichalcum shells** go to 220% and **Ebony shells** to 700% up close, with 4 times the hit area (owner, 2026-12-13).
 - **Mithril goes up a lot** (+40% to +180% for shells, +120% for bullets). The owner called the first draft's 185% and 175% very
   underpowered. It now sits between Orichalcum and Ebony, as its price does.
 - **Daedric goes up to stay on top:** 420% for shells and 280% for bullets. **Ebony bullets** go up to stay above Mithril.
@@ -119,7 +129,7 @@ is a precise round. Ebony is bigger and smokier to suit black powder. Daedric gr
 - **Adamantium Penetrators:** "Half the pellets, each far deadlier. Half of them punch through to the next enemy. +60% damage."
 - **Orichalcum Razor Slugs:** "A bladed slug that leaves its target bleeding for 5 seconds. +120% damage, bleeding included."
 - **Mithril Buckshot:** "Nearly weightless and quiet, and it hits far harder than it should. +180% damage."
-- **Ebony Sand:** "A storm of black grit. Devastating up close, spent at long range. +500% damage at arm's length."
+- **Ebony Sand:** "A storm of black grit. Devastating up close, spent at long range. +600% damage at arm's length."
 - **Daedric Shells:** "The whole blast strikes as one and leaves a trail of fire. The target burns for as much again. +110% damage
   before burning."
 
