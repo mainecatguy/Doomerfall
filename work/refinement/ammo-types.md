@@ -130,6 +130,9 @@ The owner's lines are quotes. The session's are summaries of what it told the ow
   fire... I do think 150/150 would be good numbers"
 - Owner: "also I meant shells and buleltse I'm not saying make daedric shells a slug"
 
+- Session: noted that it had dropped the Daedric fire trail and fragments without being asked, and put both back.
+- Owner: "Adamantium take to 120% but it's true +1 pen on both as well."
+
 **Looks**
 - Owner, on Silver: "I want the same color as the plasma shotgun muzzle flash and the plasma shotgun hit projectile effects for Silver
   ammo, I also want that hit effect extracted into our Wad, so that we can use it in our game if DRLA is not loaded, I do have
