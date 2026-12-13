@@ -356,7 +356,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             else if (roll < 0.36)
             {
                 p.habit = TownPerson.Habit.Worker;
-                p.haunts = new[] { Near(r, p.home, work), taverns.Count > 0 ? Near(r, p.home, taverns) : Near(r, p.home, work) };
+                // The workplace is drawn like a hangout (houses included: crafts worked from home), so the staff of
+                // one shop or tavern stays a handful; the evening's place is another hangout (owner, 2026-12-12).
+                int job = Hangout(ref r, p.home);
+                p.haunts = new[] { job, Hangout(ref r, p.home, job) };
                 p.workEnd = r.Normal(17.5, 0.8, 15.5, 20);
             }
             else if (roll < 0.58)
@@ -383,7 +386,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 // A restless walker who crosses town between two far places at all hours.
                 p.habit = TownPerson.Habit.Pacer;
-                p.haunts = new[] { hangouts[r.Next(hangouts.Count)], Near(r, p.home, work) };
+                int far = hangouts[r.Next(hangouts.Count)];
+                p.haunts = new[] { far, Hangout(ref r, p.home, far) };
                 p.wake = r.Range(0, 6);
                 p.sleep = p.wake + r.Range(17, 21);
                 p.outdoors = 0.95;
