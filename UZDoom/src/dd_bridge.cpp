@@ -2992,6 +2992,18 @@ void DD_BridgeWaitSeason()
 		(dfb_now_ns() - start) / 1e6, unsigned(seasonHeld.size()));
 }
 
+extern bool AppActive;
+EXTERN_CVAR(Bool, i_pauseinbackground)
+
+// Doom's play stands still because the player paused it: the pause key, a menu or the console (as P_CheckTickerPaused),
+// or Doom's window in the background (S_SetSoundPaused).
+static bool PlayerPaused()
+{
+	if (gamestate != GS_LEVEL || netgame) return false;
+	return paused || (menuactive != MENU_Off && menuactive != MENU_OnNoPause) || ConsoleState == c_down
+		|| ConsoleState == c_falling || (!AppActive && i_pauseinbackground);
+}
+
 void DD_QaFrame(); // [Doomerfall] QA bot (dd_qa.cpp), inactive without -ddqa
 void DD_BridgeFrame()
 {
@@ -3027,8 +3039,10 @@ void DD_BridgeFrame()
 	ownState.uz_heartbeat++;
 	ownState.uz_tic = gametic;
 	ownState.demo_value = gametic;
-	// A loading hold (dd_loading.cpp) also pauses Daggerfall (DoomerfallLoadingPause.cs), so its clock stays put.
-	ownState.uz_phase = DD_LoadingActive() ? DFB_UZ_PHASE_LOADING : (paused || pauseext) ? DFB_UZ_PHASE_PAUSED
+	// A loading hold (dd_loading.cpp) or a pause the player made pauses Daggerfall too (DoomerfallLoadingPause.cs), so its
+	// clock stays put. The bridge's own holds (a Daggerfall window, a save, a load) are not reported: Daggerfall must keep
+	// running through them, and each already pauses Daggerfall itself where it needs to.
+	ownState.uz_phase = DD_LoadingActive() ? DFB_UZ_PHASE_LOADING : PlayerPaused() ? DFB_UZ_PHASE_PAUSED
 		: gamestate == GS_LEVEL ? DFB_UZ_PHASE_PLAY : DFB_UZ_PHASE_BOOT;
 	dfb_publish_state(session, &ownState, sizeof(ownState));
 

@@ -1,6 +1,6 @@
 // [Doomerfall] Test only: bridge test drivers, each behind its own command-line flag. They drive the real menu, save,
 // load, death, and HP paths of dd_bridge.cpp and log what happened; the tools under tools/ and bridge/test read the log.
-//   -dfbridgetestpause ext|game|menu   bridge/test/real_games_test.py
+//   -dfbridgetestpause ext|game|menu|console|background   bridge/test/real_games_test.py
 //   -dfhptest basic|monsters           tools/hp_sync
 //   -dfhptest poison|poisonhit         tools/poison_rules
 //   -dfsavetest file|autoN             tools/synchronized_save, bridge/test (the fault injection -dfsavetestfail stays in dd_bridge.cpp)
@@ -39,12 +39,15 @@
 FARG_ADVANCED(dfnewgametest, "Doomerfall", "once|twice|escape", "Bridge test only: chooses New Game and a difficulty through the real menu path (escape: New Game at every return to the title, no difficulty).");
 FARG_ADVANCED(dfnewgameskill, "Doomerfall", "index", "Bridge test only: the difficulty -dfnewgametest chooses in the skill menu (default 2).");
 FARG_ADVANCED(dfplainloadtest, "Doomerfall", "once", "Bridge test only: runs dd_load_daggerfall at the title and chooses a difficulty.");
-FARG_ADVANCED(dfbridgetestpause, "Doomerfall", "ext|game|menu", "Bridge test only: enters a pause state for six seconds.");
+FARG_ADVANCED(dfbridgetestpause, "Doomerfall", "ext|game|menu|console|background","Bridge test only: enters a pause state for six seconds.");
 FARG_ADVANCED(dfsavetest, "Doomerfall", "file|autoN", "Save test only: makes one synchronized save to this file, or N real autosaves, then quits.");
 FARG_ADVANCED(dfloadtest, "Doomerfall", "mode:file", "Load test only: cycle, cycleat (loads on a multiple of BACKUPTICS), death, menu, bad, newgame, again, restart, or resume, using this save file.");
 FARG_ADVANCED(dfhptest, "Doomerfall", "basic|monsters|poison|poisonhit", "HP sync test only: scripts hits, heals, and a lethal hit (poison modes: lethal poison at low HP).");
 
 EXTERN_CVAR(Int, dd_ui_test_hold)
+EXTERN_CVAR(Bool, i_pauseinbackground)
+extern bool AppActive;
+void S_SetSoundPaused(int state);
 void DD_BridgeLog(const char *text);
 void G_SaveGame(const char *filename, const char *description, bool quick);
 void P_UnPredictClient();
@@ -77,11 +80,18 @@ void SetTestPause(bool on)
 	if (!strcmp(testPause, "ext")) pauseext = on;
 	else if (!strcmp(testPause, "game")) C_DoCommand("pause");
 	else if (!strcmp(testPause, "menu")) C_DoCommand(on ? "menu_main" : "closemenu");
+	else if (!strcmp(testPause, "console")) C_DoCommand("toggleconsole");
+	else if (!strcmp(testPause, "background")) // as WM_ACTIVATEAPP (i_input.cpp), with pausing in the background on
+	{
+		i_pauseinbackground = true;
+		AppActive = !on;
+		S_SetSoundPaused(!on);
+	}
 }
 
 void RunTestPause(int64_t now)
 {
-	if (!testPause || testPhase == 2 || !v.peerSeen || gamestate != GS_LEVEL) return;
+	if (!testPause || testPhase == 2 || !v.peerSeen || gamestate != GS_LEVEL || (testPhase == 0 && v.dfPhase != DFB_DF_PHASE_PLAY)) return;
 	if (!testAtNs) testAtNs = now + 5000000000LL;
 	if (now < testAtNs) return;
 	const bool begin = testPhase == 0;

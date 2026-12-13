@@ -22,6 +22,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         uint activeTxn;
         float doneDeadline;
 
+        /// <summary>A save or load is running; it pauses Daggerfall itself and resumes it when it ends.</summary>
+        internal bool Holding { get { return busy || loading; } }
+
         internal DoomerfallItems Items { get; set; }
         internal DoomerfallMonsters Monsters { get; set; }
         internal DoomerfallLocations Locations { get; set; }
