@@ -31,7 +31,7 @@ class DoomerfallPickGame : Thinker
 	const FLASH_TICS = 8;		// the ring shows red this long after a miss
 	const CLIP_HIT = 360;		// Daggerfall's ButtonClick: a target turns green and others remain
 	const CLIP_OPEN = 316;		// Daggerfall's ActivateLockUnlock: the last target turns green, the lock opens
-	const SOUND_BREAK = "doomerfall/lockpick/break";	// the owner's own sound: a pick breaks, the last one too
+	const SOUND_BREAK = "doomerfall/lockpick/break";	// the owner's own sound: any miss, a retry used or a pick broken
 
 	int pnum, token, chance, targets, retries, retriesLeft, picks, serial;
 	double arc, speed;			// degrees, degrees per second
@@ -139,7 +139,8 @@ class DoomerfallPickGame : Thinker
 		flash = FLASH_TICS;
 		if (retriesLeft > 0)
 		{
-			retriesLeft--;	// no sound of its own (owner, 2026-12-12: none chosen)
+			retriesLeft--;
+			PlaySound(-1, SOUND_BREAK, "retry");	// the same sound as a break (owner, 2026-12-12: "for both")
 			DDLog.Debug(String.Format("DFLOCKPICK miss token %d (pointer %.1f), retries left %d", token, pointer, retriesLeft));
 			return;
 		}

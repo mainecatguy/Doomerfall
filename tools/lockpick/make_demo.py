@@ -16,8 +16,8 @@ rem Two seconds in, a lockpick attempt starts: 3 white targets, 3 lockpicks, 2 r
 rem Fire or Use when the gold chevron is over a white target.
 rem   - a target turns green: Daggerfall's ButtonClick (clip 360)
 rem   - the last target turns green, the lock opens: Daggerfall's ActivateLockUnlock (clip 316)
-rem   - a miss with a retry left: no sound (the ring flashes red), as before
-rem   - a pick breaks (no retries left), the last pick too: your own pick-breaking sound
+rem   - a miss with a retry left: your own pick-breaking sound (and the ring flashes red)
+rem   - a pick breaks (no retries left), the last pick too: the same sound
 rem Escape quits an attempt. Two seconds after any attempt ends, a new one starts with 3 picks again.
 rem The Daggerfall clips are read from your DAGGER.SND (-ddarena2). Log: run\uzdoom.log in this folder.
 set "HERE=%~dp0"

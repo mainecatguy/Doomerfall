@@ -6,8 +6,8 @@ prints the harness's LPTEST lines. Exit 0 only when every case passed.
     python tools/lockpick/run_minigame.py --out <dir> [--drla] [--exe uzdoom.exe] [--sounds]
 
 --sounds runs with the sound system on (at master volume 0, so nothing is heard) and Daggerfall's data (-ddarena2),
-and also checks the minigame's sounds in the log, in order: case 0 two target hits and the lock opening, case 1 a pick
-breaking with a pick left and then the lock opening, case 2 the last pick breaking. Each must be logged as started.
+and also checks the minigame's sounds in the log, in order: case 0 two target hits and the lock opening, case 1 two misses
+that each use a retry (the break sound too, owner 2026-12-12), a pick breaking with a pick left and then the lock opening, case 2 the last pick breaking. Each must be logged as started.
 """
 import argparse, os, re, subprocess, sys
 
@@ -16,8 +16,9 @@ QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 IWAD = r"D:\dev\DoomDaggerfall\GameResources\wads\DOOM.WAD"
 MODS = r"D:\dev\DoomDaggerfall\GameMods"
 ARENA2 = r"D:\dev\DoomDaggerfall\GameResources\DAGGER\ARENA2"
-SOUNDS = {"hit": "clip_360", "open": "clip_316","break": "doomerfall/lockpick/break"}
-WANT = ["hit", "hit", "open", "break", "open", "break"]  # cases 0, 1 and 2
+SOUNDS = {"hit": "clip_360", "open": "clip_316", "retry": "doomerfall/lockpick/break",
+          "break": "doomerfall/lockpick/break"}
+WANT = ["hit", "hit", "open", "retry", "retry", "break", "open", "break"]  # cases 0, 1 and 2
 DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3"]
 
 
@@ -54,8 +55,11 @@ def main():
         bad = [s for s in sounds[:len(WANT)] if s[1] != SOUNDS.get(s[0]) or s[2] != "started"]
         # The last of them must come right before case 2's end, the last pick breaking (token 102, result miss).
         last = re.search(r"DFLOCKPICK sound break \S+ started\s*\n\s*DFLOCKPICK miss token 102", text)
-        sok = got == WANT and not bad and bool(last)
-        print("SOUNDS", got, "bad", bad, "last pick", bool(last), "PASS" if sok else "FAIL")
+        # A miss with a retry left (case 1, twice) plays the break sound too, logged right before its miss line.
+        retry = len(re.findall(r"DFLOCKPICK sound retry doomerfall/lockpick/break started\s*\n\s*"
+                               r"DFLOCKPICK miss token 101 \(pointer [\d.]+\), retries left [10]", text))
+        sok = got == WANT and not bad and bool(last) and retry == 2
+        print("SOUNDS", got, "bad", bad, "last pick", bool(last), "retry misses", retry, "PASS" if sok else "FAIL")
         ok = ok and sok
     if not ok:
         print(chr(10).join(text.splitlines()[-15:]))
