@@ -159,6 +159,8 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             get { return selectedButton; }
         }
 
+        public bool DoomerfallNeedsAnswer { get { return buttons.Count > 0 && !AllowCancel; } } // Doomerfall: Doom's close key leaves such a box open
+
         public bool ClickAnywhereToClose
         {
             get { return clickAnywhereToClose; }

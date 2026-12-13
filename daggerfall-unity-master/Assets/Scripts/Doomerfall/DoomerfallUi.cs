@@ -761,8 +761,25 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     bridge.LogLine("ui: Doom's close key kept the character sheet, its level-up points are not spent");
                     return;
                 }
+                if (NeedsAnswer(ui.TopWindow))
+                {
+                    closeReason = 0;
+                    bridge.LogLine("ui: Doom's close key kept a window that needs an answer");
+                    return;
+                }
                 ui.PopWindow();
             }
+        }
+
+        // Quest Yes/No and multiple-choice boxes, the court's boxes and the Create Item list: Daggerfall's Escape does
+        // nothing on them (AllowCancel false), so Doom's close key must not skip them either.
+        static bool NeedsAnswer(IUserInterfaceWindow w)
+        {
+            var box = w as DaggerfallMessageBox;
+            if (box != null) return box.DoomerfallNeedsAnswer;
+            var picker = w as DaggerfallListPickerWindow;
+            if (picker != null) return !picker.AllowCancel;
+            return w is DaggerfallCourtWindow;
         }
 
         void Finish(uint reason)
