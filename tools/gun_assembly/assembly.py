@@ -30,6 +30,7 @@ base.STAGE = STAGE = Path(r"D:\dev\DoomDaggerfall-loop\review\batch41-stage")
 BUILD = Path(r"D:\dev\DoomDaggerfall-build")
 UZ_BUILT = BUILD / "uzdoom-bugfixb" / "Release"
 BRIDGE_BUILT = BUILD / "bridge-bugfixb" / "Release" / "doomerfall_bridge.dll"
+LAUNCHER_BUILT = BUILD / "launcher-bugfixb" / "Release" / "doomerfall-launcher.exe"
 
 
 def assemble():
@@ -38,6 +39,7 @@ def assemble():
         shutil.copy2(UZ_BUILT / name, REVIEW / "uzdoom" / name)
     shutil.copy2(BRIDGE_BUILT, REVIEW / "dfu" / base.BRIDGE)
     shutil.copy2(BRIDGE_BUILT, REVIEW / "uzdoom" / "doomerfall_bridge.dll")
+    shutil.copy2(LAUNCHER_BUILT, REVIEW / "doomerfall-launcher.exe")  # the bridge schema changed: one build for all
     bat = (REVIEW / "play.bat").read_text().splitlines()
     rem = ["rem bugfix b9: a DRLA assembly keeps the gun's Daggerfall material.",
            "rem You start in a city as a test character. After a few seconds you get a Dwarven Pistol on hotkey 7 and a shotgun on 6.",
@@ -138,12 +140,19 @@ def check():
     uid = gave.group(1) if gave else None
     need("Daggerfall: told of the assembly", re.search(r"assembled: \"RLPistolPickup\" is now \"RLSilencedPistolPickup\".*material Dwarven", df) is not None)
     need("Daggerfall: no gun was dropped as unexpected", "unexpected gun" not in df and "unexpected gun" not in ldf)
+    # The character also owns its own starter pistol (another uid); only the given pistol may change.
+    before_lines = re.findall(r"assemblytest: guns (.*)", df[:df.find("hotkeys: assembled:")]) if "hotkeys: assembled:" in df else []
+    before = entries(before_lines[-1]) if before_lines else []
+    need(f"Daggerfall before the assembly: the given pistol (uid {uid}) is a held Dwarven RLPistolPickup",
+         any(x[2] == uid and x[0] == "RLPistolPickup" and x[1] == "Dwarven" and x[3] for x in before))
     for label, body in (("after the run", df), ("after load", ldf)):
         e = entries(guns(body))
-        pistols = [x for x in e if x[0] == "RLPistolPickup"]
-        silenced = [x for x in e if x[0] == "RLSilencedPistolPickup"]
-        need(f"Daggerfall {label}: exactly one Silenced Pistol, Dwarven, the same item (uid {uid}), held; no pistol left",
-             len(silenced) == 1 and not pistols and silenced[0][1] == "Dwarven" and silenced[0][2] == uid and silenced[0][3] == " held")
+        mine = [x for x in e if x[2] == uid]
+        others_before = sorted((x[0], x[1], x[2]) for x in before if x[2] != uid)
+        others_now = sorted((x[0], x[1], x[2]) for x in e if x[2] != uid)
+        need(f"Daggerfall {label}: uid {uid} is now one held Dwarven Silenced Pistol; every other gun item as before (no duplicate, none lost)",
+             len(mine) == 1 and mine[0][0] == "RLSilencedPistolPickup" and mine[0][1] == "Dwarven" and mine[0][3] == " held"
+             and len(e) == len(before) and others_now == others_before)
     need("Daggerfall: the shotgun was put away and the Silenced Pistol drawn back", re.search(r"put away \"Shotgun\"", df) is not None)
     print("ALL PASS" if all(results) else "SOME FAILED")
 
