@@ -293,9 +293,9 @@ def bake_one(bake, data_args, work, files, key, part, skill, title, types, tiers
             return False, None, lines
         lines.append(f"  training dummy {DUMMY} placed {dist} units ahead, ref {dummy.get('ref')}")
         file = f"{PREFIX}{key}"
-        before = read(s.console).count("Game saved")
+        before = read(s.console).lower().count("game saved")
         s.ask(f'con save {file} "{title}"')
-        if not s.wait(lambda: read(s.console).count("Game saved") > before, 60):
+        if not s.wait(lambda: read(s.console).lower().count("game saved") > before, 60):
             return False, None, lines + [f"  FAIL: Doom did not save ({s.fatal() or 'timeout'})"]
         bundle = run / "saves" / f"{file}.zds"
         lines.append(f"  saved {bundle.name}, {bundle.stat().st_size // 1024} KB")

@@ -143,9 +143,9 @@ def bake(game, base, work):
         lines.append(f"placed {len(roles)} monsters: " + "; ".join(f"{r} {c} (boss flag {b}, spell-immune {k})" for r, c, b, k in roles))
         if [r for r, *_ in roles] != ROLES:
             return False, None, lines + [f"FAIL: want the roles {ROLES}"]
-        before = g.read(s.console).count("Game saved")
+        before = g.read(s.console).lower().count("game saved")
         s.ask(f'con save {FILE} "{TITLE}"')
-        if not s.wait(lambda: g.read(s.console).count("Game saved") > before, 60):
+        if not s.wait(lambda: g.read(s.console).lower().count("game saved") > before, 60):
             return False, None, lines + [f"FAIL: Doom did not save ({s.fatal() or 'timeout'})"]
         bundle = run / "saves" / f"{FILE}.zds"
         lines.append(f"saved {bundle.name}, {bundle.stat().st_size // 1024} KB")
