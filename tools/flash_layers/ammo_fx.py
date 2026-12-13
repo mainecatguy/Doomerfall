@@ -28,7 +28,7 @@ AMMO = {
     'Steel':      [('size', 1.10)],
     'Silver':     [('size', .85), ('colour', 271)],                                      # the plasma shotgun's flash (PSHOB0: hue 271)
     'Moonstone':  [('size', .65), ('rim_tint', dict(turn=-14, lift=.05, chroma=.8))],
-    'Dwemer':     [('size', 1.30), ('core', dict(lift=.10, chroma=.75))],
+    'Dwemer':     [('size', 1.30), ('fire', dict(rim=50))],
     'Adamantium': [('size', 1.10), ('fire', dict(rim=50))],
     'Orichalcum': [('size', 1.20), ('core', dict(lift=-.04, chroma=3)), ('fire', dict(rim=28, core=142, lift=-.16, reach=1.6)),
                    ('light', dict(hue=93, strength=.8))],              # green heart, dark red edge, gold light on the gun

@@ -113,8 +113,8 @@ unusual colour needs to earn its place, but several ammos do have their own colo
 | Steel | 110% **(owner)** | Original red |
 | Silver | 85% **(owner)** | Plasma shotgun blue **(owner)** |
 | Moonstone | 65% **(owner)** | Red with a pinker edge **(owner)** |
-| Dwemer | 130% | Leaning to the original red **(owner)**, with a bigger, hotter core |
-| Adamantium | 110% | Orange instead of red **(owner)** |
+| Dwemer | 130% | Orange instead of red **(owner)** |
+| Adamantium | 110% | Getting a new look of its own **(owner)**; its old orange went to Dwemer |
 | Orichalcum | 120% | Green heart, dark red edge, gold light on the gun **(owner)** |
 | Mithril | 70% | Teal |
 | Ebony | 140% | Violet. Black Powder adds heavy dark powder smoke |
@@ -132,7 +132,7 @@ and rescales that gun's flash sizes in a straight line. 100% stays 100%, and a g
 
 The owner's viewer note on RLTrigun, "[RescaleMaxSizeTo(120)]", asks for the same thing as MaxFlashPercent 120.
 
-Also for that pass: RLAntiFreakJackal (and its paired Casull frames) gets black specks round the flash edge with Daedric.
+RLAntiFreakJackal's Daedric flash stays as it is **(owner)**.
 
 ## Sound
 

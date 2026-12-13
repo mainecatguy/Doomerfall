@@ -157,6 +157,8 @@ The owner's lines are quotes. The session's are summaries of what it told the ow
 - Session: showed seven backlights; the flash's light adds up to a pale gold.
 - Owner: "C Sum Hue Stronger, plus a tiny shade more close to full" and "let's save it as just the color for the backflash that goes with
   this weapon"
+- Owner, on the flashes: "I think we should have Dwemeer look like Adamantium currently, and then come up with an entirely new graphic
+  for Adamantium. Try whatever you want to propose for it."
 
 Done when:
 - Every shell and bullet material does its effect, damage, spread, flash and sound as approved, and a comparison table in the notes
