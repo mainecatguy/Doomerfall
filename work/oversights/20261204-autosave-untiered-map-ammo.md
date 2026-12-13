@@ -9,3 +9,5 @@ Source: 20261204-032859-r1-bugfix (card 08.sonnet.ammo-tier-on-map-load.md)
 **Could break:** After reloading that autosave, a dungeon's ammo would skip tiers and Daggerfall's inventory path.
 
 **Confidence:** Medium (log order observed, the rest from reading code; the load was not tried).
+
+**Confirmed 2026-12-12** (`work/notes/20261212-144646.md`): every map-change autosave into a dungeon is written before the tier roll, and loading it leaves the map's ammo Regular for good. Related, from code only: a Luck ammo drop waiting at the moment of any save (about 1/35 s) is lost. Fix options are in the notes; leaning: roll waiting pickups again after a load.

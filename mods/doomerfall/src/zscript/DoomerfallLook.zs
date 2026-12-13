@@ -13,7 +13,7 @@ class DoomerfallLook : StaticEventHandler
 
 	override void RenderOverlay(RenderEvent e)
 	{
-		if (label.Length() == 0 || automapactive || consoleplayer < 0) return;
+		if (label.Length() == 0 || automapactive || consoleplayer < 0 || DoomerfallLockpick.Running()) return; // none while picking a lock
 		let p = players[consoleplayer];
 		if (p.mo == null || p.health <= 0 || p.camera != p.mo) return;
 

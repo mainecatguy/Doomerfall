@@ -1271,6 +1271,7 @@ public:
 	double MoveRadius() const { return this == DD_SqueezeActor ? SqueezeRadius() : radius; }
 	uint8_t			ddNoDrops = 0;	// [Doomerfall] Spawned by a dying summoned monster: its loose items are removed (dd_lootrng.cpp). Zero on all stock actors.
 	uint8_t			ddDied = 0;		// [Doomerfall] Its seeded loot was rolled once; a revived monster drops nothing again (dd_lootrng.cpp). Zero on all stock actors.
+	FLevelLocals	*ddLookLevel = nullptr;	// [Doomerfall] The level whose look registry holds this actor (mo->Level can change when travelling).
 	int				ddLookSlot = -1;	// [Doomerfall] Place in the look registry (dd_lookreg.cpp), or -1.
 	uint32_t		ddDiedAt = 0;	// [Doomerfall] Its last death, in Daggerfall game minutes, for corpse decay (dd_corpsedecay.cpp). Zero on all stock actors.
 	uint64_t		ddHandoffId = 0;	// [Doomerfall] A placed monster's id a DRLA spawner passes on to the monster it makes (dd_monsters.cpp). Zero on all stock actors.

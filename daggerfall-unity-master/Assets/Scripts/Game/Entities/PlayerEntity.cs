@@ -71,6 +71,7 @@ namespace DaggerfallWorkshop.Game.Entity
         protected uint timeOfLastSkillIncreaseCheck = 0;
         protected uint timeOfLastSkillTraining = 0;
         protected int skillXp = 0; // Doomerfall: Skill XP pool (DoomerfallSkillXp)
+        protected double magickaDebt = 0; // Doomerfall: magicka spent past the whole points taken (0 to 1), saved
 
         protected uint timeOfLastStealthCheck = 0;
 
@@ -181,6 +182,7 @@ namespace DaggerfallWorkshop.Game.Entity
         public uint TimeOfLastSkillIncreaseCheck { get { return timeOfLastSkillIncreaseCheck; } set { timeOfLastSkillIncreaseCheck = value; } }
         public uint TimeOfLastSkillTraining { get { return timeOfLastSkillTraining; } set { timeOfLastSkillTraining = value; } }
         public int SkillXp { get { return skillXp; } set { skillXp = value; } } // Doomerfall
+        public double MagickaDebt { get { return magickaDebt; } set { magickaDebt = value; } } // Doomerfall
         public uint TimeOfLastStealthCheck { get { return timeOfLastStealthCheck; } set { timeOfLastStealthCheck = value; } }
         public int StartingLevelUpSkillSum { get { return startingLevelUpSkillSum; } set { startingLevelUpSkillSum = value; } }
         public int CurrentLevelUpSkillSum { get { return currentLevelUpSkillSum; } internal set { currentLevelUpSkillSum = value; } }
@@ -461,7 +463,10 @@ namespace DaggerfallWorkshop.Game.Entity
 
             if (daysPast > 0)
             {
-                FormulaHelper.UpdateRegionalPrices(ref regionData, daysPast);
+                // Doomerfall: one seeded update per game day (LootSeed.RegionPrices), so prices never depend on how the days passed
+                for (uint day = lastDay + 1; day <= currentDay; day++)
+                    using (new DaggerfallWorkshop.Game.Items.LootSeed.Scope(DaggerfallWorkshop.Game.Items.LootSeed.Of(DaggerfallWorkshop.Game.Items.LootSeed.RegionPrices, null, day)))
+                        FormulaHelper.UpdateRegionalPrices(ref regionData, 1);
                 GameManager.Instance.WeatherManager.SetClimateWeathers();
                 GameManager.Instance.WeatherManager.UpdateWeatherFromClimateArray = true;
                 RemoveExpiredRentedRooms();
@@ -477,8 +482,10 @@ namespace DaggerfallWorkshop.Game.Entity
                     NormalizeReputations();
 
                 // Update faction powers
+                // Doomerfall: both updates roll from the game minute (LootSeed.RegionUpdate), not the shared generator
                 if (((i + lastGameMinutes) % 10080) == 0) // 7 days
-                    RegionPowerAndConditionsUpdate(false);
+                    using (new DaggerfallWorkshop.Game.Items.LootSeed.Scope(DaggerfallWorkshop.Game.Items.LootSeed.Of(DaggerfallWorkshop.Game.Items.LootSeed.RegionUpdate, null, i + lastGameMinutes, 0)))
+                        RegionPowerAndConditionsUpdate(false);
 
                 // Update regional conditions
                 // In classic this version of the function is called within the conditional for the above, when both
@@ -486,7 +493,8 @@ namespace DaggerfallWorkshop.Game.Entity
                 // I'm pretty sure it was supposed to be every 38 days.
                 if (((i + lastGameMinutes) % 54720) == 0) // 38 days
                 {
-                    RegionPowerAndConditionsUpdate(true);
+                    using (new DaggerfallWorkshop.Game.Items.LootSeed.Scope(DaggerfallWorkshop.Game.Items.LootSeed.Of(DaggerfallWorkshop.Game.Items.LootSeed.RegionUpdate, null, i + lastGameMinutes, 1)))
+                        RegionPowerAndConditionsUpdate(true);
                     StartRacialOverrideQuest(false);
                 }
 
@@ -843,6 +851,7 @@ namespace DaggerfallWorkshop.Game.Entity
             timeOfLastSkillIncreaseCheck = 0;
             timeOfLastSkillTraining = 0;
             skillXp = 0; // Doomerfall
+            magickaDebt = 0; // Doomerfall
             rentedRooms.Clear();
             crimeCommitted = Crimes.None;
             DaedraSummonDay = DaedraSummonIndex = 0;

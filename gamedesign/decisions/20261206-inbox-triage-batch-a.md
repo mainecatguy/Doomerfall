@@ -87,6 +87,7 @@ Mastermind, which are a brain in a metal chassis.
 **Rests on:** owner 2026-12-04: "Enemies that do not look like they would decay (for example, completely made of
 metal) last forever."
 **Unsure:** whether "completely" metal rules out the two brain-in-chassis bosses.
+**Replaced 2026-12-10:** the list is removed; every corpse decays (owner, 2026-12-10: "changed my mind, everything decays" ([details](20261210-ui-encounter-batch-owner.md))).
 
 ## A10. 28 graveyards with no entrance [20261205-120643-r1-bugfix]
 

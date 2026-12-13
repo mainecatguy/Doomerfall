@@ -44,7 +44,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // Decision (bugfix 2026-12-03, owner asleep): the player is told when a quest teleport could not be followed, and
         // where it left them. Doom's stage 1 means it never travelled (the player stays where they were); from stage 2
         // Doom has travelled to the destination's location and failed at its door, and both games stay there.
-        internal const string TeleportFailedText = "The teleport fails. You remain where you were.";
+        internal const string TeleportFailedText = "Teleport failed. This shouldn't happen, please report a bug.";
+        // Unity's Player.log holds the reason (written below with Debug.LogError); it sits in Application.persistentDataPath.
+        internal static string TeleportLogText { get { return "Please upload the log file: " + System.IO.Path.Combine(Application.persistentDataPath, "Player.log").Replace('/', '\\'); } }
         internal const string TeleportShortText = "The teleport falls short. You are outside your destination.";
 
         // Decision (2026-12-04, owner asleep; engineering call): a failed move to a place travel cannot reach (its map pixel
@@ -337,6 +339,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 DaggerfallUI.AddHUDText(stage <= 1 ? TeleportFailedText : TeleportShortText);
                 bridge.LogLine("quest move: told the player \"" + (stage <= 1 ? TeleportFailedText : TeleportShortText) + "\"");
+                if (stage <= 1)
+                {
+                    Debug.LogError("[doomerfall] quest teleport failed at stage " + stage + ": " + why);
+                    DaggerfallUI.AddHUDText(TeleportLogText);
+                    bridge.LogLine("quest move: told the player \"" + TeleportLogText + "\"");
+                }
             }
             if (spellMove && spellAnchor != null && GameManager.Instance.PlayerEntity.AnchorPosition == null)
             {

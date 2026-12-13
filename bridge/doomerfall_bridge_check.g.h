@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0x6ec424a44161e19dULL
+#define DFB_SCHEMA_HASH 0xc8aaa54b3f520556ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -134,6 +134,8 @@ static_assert((DFB_KIND_FIST_STAMINA) == (182), DFB_STALE);
 static_assert((DFB_KIND_MAGIC) == (183), DFB_STALE);
 static_assert((DFB_MAGIC_CAST) == (1u), DFB_STALE);
 static_assert((DFB_MAGIC_HIT) == (2u), DFB_STALE);
+static_assert((DFB_MAGIC_SOUL) == (3u), DFB_STALE);
+static_assert((DFB_MAGIC_SOUL_STAR) == (4u), DFB_STALE);
 static_assert((DFB_KIND_DOOR_USE) == (190), DFB_STALE);
 static_assert((DFB_KIND_DOOR_STATE) == (191), DFB_STALE);
 static_assert((DFB_KIND_LOCKPICK) == (192), DFB_STALE);
@@ -146,6 +148,7 @@ static_assert((DFB_DOOR_BUILDING) == (2u), DFB_STALE);
 static_assert((DFB_PICK_MISS) == (0u), DFB_STALE);
 static_assert((DFB_PICK_HIT) == (1u), DFB_STALE);
 static_assert((DFB_PICK_CANCEL) == (2u), DFB_STALE);
+static_assert((DFB_PICK_BREAK) == (3u), DFB_STALE);
 static_assert((DFB_DOOR_OPEN) == (1u), DFB_STALE);
 static_assert((DFB_DOOR_PICK) == (2u), DFB_STALE);
 static_assert((DFB_KIND_PLAIN_LOAD) == (220), DFB_STALE);
@@ -271,7 +274,7 @@ static_assert((DFB_HOTKEY_FIST) == (1u), DFB_STALE);
 static_assert((DFB_HOTKEY_HAND) == (2u), DFB_STALE);
 static_assert((DFB_SHEET_SLOT) == (0u), DFB_STALE);
 static_assert((DFB_SHEET_FORMAT_VERSION) == (14), DFB_STALE);
-static_assert((DFB_SHEET_INTS) == (224), DFB_STALE);
+static_assert((DFB_SHEET_INTS) == (227), DFB_STALE);
 static_assert((DFB_SHEET_FORMAT) == (0), DFB_STALE);
 static_assert((DFB_SHEET_EPOCH) == (1), DFB_STALE);
 static_assert((DFB_SHEET_VALID) == (2), DFB_STALE);
@@ -376,7 +379,8 @@ static_assert((DFB_CROWD_PARALYZE) == (0), DFB_STALE);
 static_assert((DFB_CROWD_SILENCE) == (1), DFB_STALE);
 static_assert((DFB_CROWD_PACIFY) == (2), DFB_STALE);
 static_assert((DFB_CROWD_CHARM) == (3), DFB_STALE);
-static_assert((DFB_CROWD_COUNT) == (4), DFB_STALE);
+static_assert((DFB_CROWD_SOUL_TRAP) == (4), DFB_STALE);
+static_assert((DFB_CROWD_COUNT) == (5), DFB_STALE);
 static_assert((DFB_MAGIC_F_LEVITATE) == (0x1), DFB_STALE);
 static_assert((DFB_MAGIC_F_SLOWFALL) == (0x2), DFB_STALE);
 static_assert((DFB_MAGIC_F_CONCEAL_NORMAL) == (0x4), DFB_STALE);
@@ -390,6 +394,7 @@ static_assert((DFB_MAGIC_F_INVISIBLE) == (0x200), DFB_STALE);
 static_assert((DFB_MAGIC_F_DETECT_ENEMY) == (0x400), DFB_STALE);
 static_assert((DFB_MAGIC_F_DETECT_TREASURE) == (0x800), DFB_STALE);
 static_assert((DFB_MAGIC_F_DETECT_MAGIC) == (0x1000), DFB_STALE);
+static_assert((DFB_MAGIC_F_AZURAS_STAR) == (0x2000), DFB_STALE);
 static_assert((DFB_UI_NONE) == (0u), DFB_STALE);
 static_assert((DFB_UI_TRAVEL_MAP) == (1u), DFB_STALE);
 static_assert((DFB_UI_INVENTORY) == (2u), DFB_STALE);
@@ -808,8 +813,10 @@ static_assert(offsetof(dfb_door, picks) == 20, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_door::picks), int32_t>::value, DFB_STALE);
 static_assert(offsetof(dfb_door, flags) == 24, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_door::flags), uint32_t>::value, DFB_STALE);
-static_assert(offsetof(dfb_door, pad) == 28, DFB_STALE);
-static_assert(std::is_same<decltype(dfb_door::pad), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_door, targets) == 28, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_door::targets), uint16_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_door, retries) == 30, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_door::retries), uint16_t>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_item_art) == 464, DFB_STALE);
 static_assert(offsetof(dfb_item_art, request) == 0, DFB_STALE);

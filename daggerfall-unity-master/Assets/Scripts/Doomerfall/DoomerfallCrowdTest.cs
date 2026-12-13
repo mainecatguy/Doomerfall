@@ -1,6 +1,6 @@
 // Doomerfall test only (-dfcrowdtest <file>, tools/magic/crowd.py): spells on enemies (goal magic 6). Once the game
 // runs it logs the owner's price table from the cost formula, shows the spellmaker's effect editor for Paralyze and logs
-// its labels and cost, then gives the player a spellbook with six test spells on enemies and casts the first through the
+// its labels and cost, then gives the player a spellbook with six test spells (the touch one last, so the key recasts it) on enemies and casts the first through the
 // spellbook's choice path. After each cast it arms the next as the last spell, so Doom's cast key (sent by
 // DoomerfallCrowdTest.zs) casts it; the last step is left unarmed, so the key recasts. Health is kept full.
 // Starts itself from the flag; no game class calls it.
@@ -29,10 +29,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         static readonly object[][] Spells =
         {
             new object[] { "Test Paralyze", "Paralyze", TargetTypes.CasterOnly, 3, 4, 10 },
-            new object[] { "Test Silence", "Silence", TargetTypes.ByTouch, 8, 5, 10 },
+            new object[] { "Test Silence", "Silence", TargetTypes.CasterOnly, 8, 5, 10 },
             new object[] { "Test Pacify", "Pacify-Humanoid", TargetTypes.CasterOnly, 8, 8, 10 },
             new object[] { "Test Charm", "Charm", TargetTypes.CasterOnly, 2, 10, 10 },
             new object[] { "Test Range Paralyze", "Paralyze", TargetTypes.SingleTargetAtRange, 2, 3, 4 },
+            new object[] { "Test Touch Paralyze", "Paralyze", TargetTypes.ByTouch, 1, 3, 2 },
         };
         static readonly int[][] Table =
         {

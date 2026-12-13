@@ -56,6 +56,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             public Vector3 local;
             public Bounds box; // Furniture only: space-local bounds, Daggerfall units.
             public ulong id;
+            public string key; // Place and id, built once.
         }
 
         DoomerfallBridge bridge;
@@ -65,7 +66,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         readonly HashSet<int> restored = new HashSet<int>();
         readonly Dictionary<int, Known> roster = new Dictionary<int, Known>();
         readonly List<int> gone = new List<int>();
-        readonly List<DaggerfallLoot> found = new List<DaggerfallLoot>();
         readonly List<DfbWorldItem> rows = new List<DfbWorldItem>();
         readonly List<DfbWorldContainer> boxes = new List<DfbWorldContainer>();
         // What Doom was last told (rows as collected, generation 0), so later publishes send only the changes.
@@ -154,6 +154,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 ForgetSpace();
             }
             ulong hash = Collect(space);
+            string report = DoomerfallLootIndex.TakeReport();
+            if (report != null)
+                bridge.LogLine(report);
             if (hash == lastHash && !resend)
                 return;
             lastHash = hash;
@@ -211,16 +214,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             boxes.Clear();
             // A pile's object can briefly leave the space's hierarchy while staying intact, so each pile is
             // remembered for the whole visit. Only emptying or destroying it takes it off the list.
-            space.GetComponentsInChildren(true, found);
-            DoomerfallCulledLoot.AddCulled(space, found);   // far piles Daggerfall's culling moved out of the space
+            List<DaggerfallLoot> found = DoomerfallLootIndex.Get(space);   // searched again only when loot was created
             foreach (DaggerfallLoot candidate in found)
             {
-                if (candidate.ContainerType == LootContainerTypes.Nothing)
+                if (!candidate || candidate.ContainerType == LootContainerTypes.Nothing)
                     continue;
                 if (!roster.ContainsKey(candidate.GetInstanceID()))
                 {
                     Vector3 at = space.InverseTransformPoint(candidate.transform.position);
-                    Known known = new Known { loot = candidate, local = at, id = PileId(candidate.LoadID, at) };
+                    ulong pileId = PileId(candidate.LoadID, at);
+                    Known known = new Known { loot = candidate, local = at, id = pileId, key = place + "|" + pileId.ToString("x16") };
                     if (IsFurniture(candidate))
                         known.box = LocalBounds(space, candidate);
                     roster[candidate.GetInstanceID()] = known;
@@ -239,7 +242,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 }
                 Vector3 local = known.Value.local;
                 ulong id = known.Value.id;
-                string key = place + "|" + id.ToString("x16");
+                string key = known.Value.key;
                 bool furniture = IsFurniture(loot);
                 if (!loot.customDrop && restored.Add(known.Key))
                     ApplyLedger(loot, key, furniture);

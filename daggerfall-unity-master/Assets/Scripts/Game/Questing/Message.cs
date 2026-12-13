@@ -163,7 +163,8 @@ namespace DaggerfallWorkshop.Game.Questing
             // Randomise variant
             int index;
             if (variant == -1)
-                index = Random.Range(0, VariantCount);
+                using (new Items.LootSeed.Scope(Items.LootSeed.Of(QuestSeed.MessageVariant, null, parentQuest != null ? parentQuest.Seed : 0, id, QuestSeed.Minute)))   // Doomerfall: fixed seed (QuestSeed)
+                    index = Random.Range(0, VariantCount);
             else
                 index = 0;
 

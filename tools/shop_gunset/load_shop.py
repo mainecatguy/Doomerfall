@@ -40,6 +40,8 @@ MODS = GAME.parent / "GameMods"
 DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3"]
 DATA = ("ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_mesh.pk3", "privateershold_doors.pk3")
 GROUP = 9183  # a city with a weaponsmith
+# A Doom actor class in a shown name: DRLA's RL prefix, or a class name ending in Pickup or Item.
+INTERNAL = re.compile(r"\bRL[A-Z0-9]\w*|\b\w+(?:Pickup|Item)\b")
 FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map", "_harness.pk3:zscript.txt, line")
 
 
@@ -185,12 +187,23 @@ def run(name, old, shelf=None, start="weaponsmith.zds"):
     for line in read(uz_log).splitlines():
         if re.search(r"load \d+:|plain load|new game:|doomitems: starter", line):
             print("uz", line[:200])
-    guns = 0
+    guns, internal = 0, []
     for line in read(df_log).splitlines():
         if re.search(r"shop ledger: shelf|shoptest: (shelf Doom gun|shop type|Buy)|starter gun|error|FAILED", line):
             print("df", line[:400])
         guns += "shelf Doom gun" in line
+        # bugfix 30: a shown name must be the gun's real name, never its Doom class ("Mithril RLChaingunPickup").
+        named = re.findall(r'shelf Doom gun "([^"]*)"', line)
+        shown = re.search(r"Buy window: nothing to trade among \d+ shown: (.*)", line)
+        if shown:
+            named += re.split(r" \(value \d+(?:, equipped)?\)(?:, )?", shown.group(1))
+        internal += [n for n in named if INTERNAL.search(n)]
     print(f"RESULT {name}: {guns} Doom guns on the first weaponsmith shelf opened" + ("" if shelf is None else f" (container {shelf})"))
+    if internal:
+        print(f"FAIL {name}: {len(internal)} names show an internal class name: " + ", ".join(sorted(set(internal))))
+        sys.exit(1)
+    if guns:
+        print(f"PASS {name}: every Doom gun name on the shelf is a real name")
 
 
 def write_demo():
@@ -238,5 +251,8 @@ ap.add_argument("name", nargs="?", default="b")
 ap.add_argument("--old", action="store_true", help="run/save: uzdoom-old and its doomerfall.pk3 (the control)")
 ap.add_argument("--shelf", type=int, help="run: open only the container at this index, nearest first")
 ap.add_argument("--save", default="weaponsmith.zds", help="run: the save in REVIEW to load")
+ap.add_argument("--review", type=Path, help="run/check: an assembled kit folder to use instead of REVIEW")
 args = ap.parse_args()
+if args.review:
+    REVIEW = args.review
 {"assemble": assemble, "save": lambda: save(args.old), "check": check}.get(args.command, lambda: run(args.name, args.old, args.shelf, args.save))()

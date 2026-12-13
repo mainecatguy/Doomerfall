@@ -317,7 +317,7 @@ namespace DaggerfallWorkshop
                         Summary.DungeonType,
                         monsterPower,
                         RandomMonsterVariance,
-                        (int)DateTime.Now.Ticks/*Summary.ID*/,      // TODO: Add more options for seed
+                        summary.LocationData.Dungeon.RecordElement.Header.LocationId,   // Doomerfall: was DateTime.Now.Ticks; the location seeds classic's lists as DoomerfallDrops.EnemyPicker does
                         dfUnity.Option_DungeonBlockPrefab,
                         importEnemies);
                     }

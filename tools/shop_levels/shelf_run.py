@@ -243,8 +243,14 @@ ap.add_argument("--opengl", action="store_true", help="run: start UZDoom on Open
 ap.add_argument("--fresh-data", action="store_true", help="assemble: remake the data even if present")
 ap.add_argument("--build-tag", default="shoplvl", help="assemble: use the builds in BUILD/{uzdoom,bridge,launcher}-TAG")
 ap.add_argument("--group", type=int, default=GROUP, help="location group to start in (DungeonConverter --find-group); default the test town")
+ap.add_argument("--uz-build", help="assemble: UZDoom Release folder, overriding --build-tag")
+ap.add_argument("--bridge-build", help="assemble: bridge Release folder, overriding --build-tag")
+ap.add_argument("--launcher-build", help="assemble: launcher Release folder, overriding --build-tag")
 args = ap.parse_args()
 UZ_BUILD, BRIDGE_BUILD, LAUNCHER_BUILD = build_dirs(args.build_tag)
+UZ_BUILD = Path(args.uz_build) if args.uz_build else UZ_BUILD
+BRIDGE_BUILD = Path(args.bridge_build) if args.bridge_build else BRIDGE_BUILD
+LAUNCHER_BUILD = Path(args.launcher_build) if args.launcher_build else LAUNCHER_BUILD
 if args.review:
     REVIEW = Path(args.review)
 if args.group != GROUP:

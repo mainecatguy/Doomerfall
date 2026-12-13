@@ -7,3 +7,5 @@ Evidence: 120 s hold test log shows 'loading: Daggerfall released, resumed True'
 Could break: time, effects and saves desync between engines on slow loads.
 
 Confidence: medium.
+
+Seen again 2026-12-12 (mainquest 02): The Sahulessa Hermitage, a random dungeon for S0000503, took 120,875 ms to convert (`review/mainquest-run/run/enter-uz.log`). Four other conversions in that run took 12 to 24 s.

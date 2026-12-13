@@ -486,7 +486,10 @@ namespace DaggerfallWorkshop.Game.Questing
                 QuestMachine.Instance.CullResourceTarget(resource, Symbol);
 
             // Get marker for new resource and assign resource to marker
-            if (GetSiteMarker(resource, markerIndex, markerIndexPreference))
+            bool found;
+            using (new Items.LootSeed.Scope(Items.LootSeed.Of(QuestSeed.SiteMarker, Symbol.Name + "|" + targetSymbol.Name, ParentQuest.Seed)))   // Doomerfall: fixed seed (QuestSeed)
+                found = GetSiteMarker(resource, markerIndex, markerIndexPreference);
+            if (found)
                 AssignResourceToMarker(targetSymbol.Clone(), ref siteDetails.selectedMarker);
 
             // Output debug information
@@ -1419,6 +1422,10 @@ namespace DaggerfallWorkshop.Game.Questing
             {
                 // Discard all non-dungeon location types
                 if (!IsDungeonType(regionData.MapTable[i].LocationType))
+                    continue;
+
+                // Doomerfall: skip the dungeons Daggerfall's data gives no entrance
+                if (Doomerfall.DoomerfallNoEntranceDungeons.Skip(regionData.MapTable[i].MapId))
                     continue;
 
                 // Dungeon must not be involved in any other quests

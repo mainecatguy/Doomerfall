@@ -82,7 +82,9 @@ namespace DaggerfallWorkshop.Game.Questing
             now.RaiseTime(DaggerfallDateTime.SecondsPerHour * 3);
             playerEntity.DecreaseFatigue(PlayerEntity.DefaultFatigueLoss * 180);
             int skillAdvancementMultiplier = DaggerfallSkills.GetAdvancementMultiplier(skill);
-            short tallyAmount = (short)(UnityEngine.Random.Range(10, 20 + 1) * skillAdvancementMultiplier);
+            short tallyAmount;
+            using (new Items.LootSeed.Scope(Items.LootSeed.Of(QuestSeed.TrainTally, null, ParentQuest.Seed, (long)skill)))   // Doomerfall: fixed seed (QuestSeed)
+                tallyAmount = (short)(UnityEngine.Random.Range(10, 20 + 1) * skillAdvancementMultiplier);
             playerEntity.TallySkill(skill, tallyAmount);
         }
 

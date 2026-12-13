@@ -148,7 +148,6 @@ class DoomerfallArmy
 	int tierLean;           // tier 1 to 7
 	int anchorKind;
 	bool anchorThemed;
-	String stance;          // toward the player in a Civil War: hunt, untilshot, ignore; "hunt" when united
 	String themeHow;        // where the theme shows: anchor, core, support, wildcard, theme (added), unmet, none
 	String regionHow;       // the same for the regional favourite kind; standin when an affordable stand-in replaced it
 	DoomerfallMonster regionRef;   // with a stand-in: the favourite class it stands in for
@@ -295,18 +294,6 @@ class DoomerfallEncounterPlanner play
 			data.GetList("tierlean_settings", leans);
 			int lean = leans.Size() == SETTINGS ? leans[r.Next(SETTINGS)].ToInt() : 1 + r.Next(7);
 			result.b = BuildArmy(true, coherence, lean, r.Next(SETTINGS), false, -1, true, result.a);
-		}
-		Array<String> stances;
-		data.GetList("civilwar_stances", stances);
-		result.a.stance = "hunt";
-		if (result.civilWar && stances.Size())
-		{
-			int cw = int(data.Value("civil_war_settings", 5));
-			int at = clamp(result.genes[G_FACTIONS] - (SETTINGS - cw), 0, stances.Size() - 1);
-			Array<String> pair;
-			stances[at].Split(pair, "/");
-			result.a.stance = pair.Size() > 0 ? pair[0] : "hunt";
-			if (result.b) result.b.stance = pair.Size() > 1 ? pair[1] : "hunt";
 		}
 		Budget();
 		return result;

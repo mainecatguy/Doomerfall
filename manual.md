@@ -469,7 +469,11 @@ school skills.
   are refused with a message and cost nothing.
 - **Spells on enemies: Paralyze, Ranged Attack Suppression (Silence), Pacify and Charm.** Each one hits the **nearest
   monsters within a radius for some seconds**. There is no chance to fail and no saving throw. A spell cast on
-  yourself or by touch centers on you. A target (range) spell flies ahead and centers where it lands.
+  yourself centers on you. A touch spell centers on the monster you touch (one within a punch's reach in front of
+  you), or, with none in reach, on the spot a punch's reach in front of you. A target (range) spell flies ahead and
+  centers where it lands.
+  - The spell reaches the monsters a rocket's blast from that spot would: walls and closed doors stop it, and a big
+    monster counts once its edge is inside the radius.
   - In the spellmaker, the three rows are **Seconds**, **Enemies** (how many monsters) and **Radius** (in metres).
     Each is "base + plus per N levels", like Daggerfall's numbers. The most you can set is 100 enemies, a 20 m radius,
     and 60 seconds for Paralyze or 120 seconds for the others.
@@ -482,8 +486,13 @@ school skills.
   - **Silence:** the monster cannot use ranged attacks.
   - **Pacify:** the monster stands idle. It wakes only when you hit it, and the others stay calm.
   - **Charm:** the monster fights its own pack and never you. It ends when you hurt it.
+  - **Soul Trap** works the same way (enemies, seconds, radius). A trapped monster that dies while the trap lasts, by
+    any hand, fills an empty Azura's Star or soul gem with its soul. Every monster has a soul, the pack's small fry
+    included, and the gem shows the monster's name, for example "Soul Trap (Former Human)". Stronger monsters have
+    stronger souls, which give more points in the item maker (Soul Bound). With no empty gem the soul is lost.
   - Spells you already had (from an older save) and the guild's spells get standard settings for their effect,
     because Daggerfall's old Chance and Duration numbers do not translate.
+- **Azura's Star:** while you wear it empty, every monster you kill fills it, with no spell. Use it to release the soul.
 - **Detect Enemy, Treasure and Magic** put marks on your automap for things within 40 m of you while the spell lasts.
 - **Mark and Recall (Teleport)** work as in Daggerfall. Casting a Teleport spell asks **Set Anchor** or **Teleport**.
   Set Anchor marks where you stand: in a town, the wilderness, a building or a dungeon. You have one anchor, and a new
@@ -675,15 +684,17 @@ are rarer, but a pickup of any tier holds the same amount as a Regular one: a cl
 4 shells, a box of shells 20, 1 rocket, a box of rockets 5, a cell 20 and a cell pack 100. Ammo a monster drops holds
 half (at least 1).
 
-**Shops are where you buy ammo.** General stores, weapon smiths and armorers always have Regular bullets, shells,
-rockets and energy cells, and restock them whenever Daggerfall restocks the shop. A typical general store holds about
-300 bullets, 120 shells, 30 rockets and 300 cells, and an armorer about half that. Each shop has its own habits, which
-stay the same in every game. Some carry far more of one kind, an occasional one deals almost only in a single kind, a
-few are big depots and some are nearly empty. Better shops stock more. Regular ammo costs 3 gold a bullet, 9 a shell,
-30 a rocket and 30 a cell, before the shop's own prices. Energy cells are expensive on purpose. Weapon smiths also sometimes stock higher tiers, in packs of
-80 bullets, 20 shells, 8 rockets or 100 cells. Higher tiers cost more per round. A cell or a rocket costs 30 gold at
-Regular, 50 Steel, 70 Silver, 140 Moonstone, 150 Dwemer, 280 Adamantium, 320 Orichalcum, 400 Mithril, 450 Ebony and
-750 Daedric. A bullet costs a tenth of that and a shell three tenths.
+**Shops are where you buy ammo.** Every shop sells some, and restocks it every day. General stores are cheap and
+basic: three or four kinds of Regular ammo, about 200 bullets, 80 shells, 20 rockets or 200 cells of each, and
+sometimes a big stock of one Regular kind. Weapon smiths always have at least two kinds of
+Regular ammo, but they deal mostly in higher tiers: lots of one material in several kinds (say Dwemer bullets, shells
+and cells, about 200 bullets' worth each), and most have a specialty they carry a lot of, from 300 up to 2,000 bullets'
+worth. Armorers are like weapon smiths, but most carry no Regular ammo at all. Other shops keep a small grab bag of a
+few odd stacks, 30 to 50 bullets' worth each, of any kind and tier. Each shop has its own habits, which stay the same in
+every game. Better shops stock more, bigger specialties and rarer tiers. Regular ammo costs 9 gold a bullet, 27 a shell,
+90 a rocket and 90 a cell, before the shop's own prices. Energy cells are expensive on purpose. Higher tiers cost more per round. A cell or a rocket costs 90 gold at
+Regular, 150 Steel, 210 Silver, 420 Moonstone, 450 Dwemer, 840 Adamantium, 960 Orichalcum, 1,200 Mithril, 1,350 Ebony and
+2,250 Daedric. A bullet costs a tenth of that and a shell three tenths.
 
 **Every shop has its own rhythm, the same in every game.** Some get a small delivery every few days; others get one
 big delivery on a fixed day each week, fortnight or month, and their shelves thin out in between, so it pays to learn
@@ -710,9 +721,9 @@ cell caches. About 1 pickup in 50 is a powerup: Berserk, Partial Invisibility or
 rarely a Soulsphere, and very rarely a Megasphere or Invulnerability. A dungeon's leaning is the same in every game.
 
 Dungeons also hold Doom gear, in rooms and along long hallways, at about two thirds of the DRLA X rate (the rest of a
-dungeon's loot is Daggerfall's): about one gun every eight rooms, mostly common with an exotic now and then and the
+dungeon's loot is Daggerfall's): about one gun every twelve rooms, mostly common with an exotic now and then and the
 rare tiers rarer still, plus weapon mod packs, extra powerups, backpacks, now and then a skull or a DRLA X item, and,
-very rarely, a gizmo kit. Sometimes a small cache of a gun or two and an extra lies on one spot. Take them with Use.
+very rarely, a gizmo kit. Each lies on its own spot. Take them with Use.
 Each dungeon leans toward one family of guns (pistols, shotguns, bullet guns, launchers, energy weapons or melee), and
 a few are armories, where some health and ammo is a gun or mod pack instead. Shops are still the likeliest place to
 find the rarest guns.
@@ -886,11 +897,18 @@ A door you have picked open reads **Door**.
 - Press **Use (E)** on a locked door while you carry **lockpicks** (shown in your inventory, 25 gold each at general
   stores and pawn shops on most days, now and then at weapon smiths and armorers, and sometimes in treasure or on
   enemies that carry gold, such as bandits, orcs and undead; every new character starts with a few) to start
-  lockpicking. Press **Fire** when the gold chevron is over the white arc. Your Lockpicking skill and your level make
-  the arc wider and the chevron slower, as Daggerfall's lockpicking chance would.
-- A **hit** opens the door and keeps your pick. A **miss** breaks one pick. Each attempt trains Lockpicking, and you may
-  try again as often as you have picks.
-- Getting hit, walking away or pressing Use again cancels the attempt for free.
+  lockpicking. A ring shows 1 to 5 white marks: the harder the lock, the more marks (your skill does not change how
+  many). Press **Use** or **Fire** when the gold chevron is over a white mark: it turns green. Turn every mark green to
+  open the lock. Your Lockpicking skill and your level make the marks wider and the chevron slower, as Daggerfall's
+  lockpicking chance would.
+- While you pick, you cannot move, look around, shoot or do anything else, and the look label is hidden. Monsters keep
+  coming and can hurt or kill you.
+- A **miss** (pressing when the chevron is not over a white mark) costs a retry, and the ring flashes red. Lockpicking
+  gives you retries before a pick breaks: none below 25, then one more at 25, 50, 75 and 100. With no retries left,
+  the pick **breaks**: you lose it and start over with the next pick, every mark white again and in new places.
+- A lock that opens keeps your pick. Each attempt (an opened lock or a broken pick) trains Lockpicking, and you may try
+  again as often as you have picks.
+- **Escape** stops picking for free. So does being pushed out of reach of the door.
 - Without lockpicks, Use only tells you the door is locked. A **magically held** door cannot be picked.
 - A door you picked open **stays unlocked**: after saving and loading, and after you leave the dungeon and come back.
 - Levers and other switches in a dungeon can still lock, unlock, open and close doors, as in Daggerfall.
@@ -1014,6 +1032,11 @@ quest weapons stay Daggerfall weapons.
   in instead, so the dungeon is no easier overall. Monsters that are already awake can still walk there to find you.
   A quest's foe is the exception: if a quest puts its target near the entrance, it is there with its whole pack. A
   very small dungeon with nowhere further in keeps the weaker monsters by the way in, so its army is smaller.
+- **Some dungeons are at war with themselves.** About a third of dungeons hold two rival armies that fight each other
+  on sight. Both are still your enemies: a monster from either side that sees or hears you comes for you, like any
+  other monster. A monster busy fighting the other army may not turn on you until its fight is over, so a war can be a
+  chance to slip past or let them thin each other out. Your gunfire wakes either army. When one army is wiped out, the
+  survivors fight only you.
 
 ## Quest foes and ambushes
 
@@ -1048,8 +1071,8 @@ quest weapons stay Daggerfall weapons.
 - When a quest teleports you (for example, into a dungeon), the game loads that place and puts you where the quest
   sent you. Saving waits until you have arrived ("Cannot save during a teleport."). If the place cannot be reached,
   you can play and save again within a few seconds, and a message says where you are: "The teleport falls short. You
-  are outside your destination." when you got to the place's location but not inside it, or "The teleport fails. You
-  remain where you were." when you never left. The autosave for the teleport is made once it ends either way.
+  are outside your destination." when you got to the place's location but not inside it, or "Teleport failed. This
+  shouldn't happen, please report a bug." (followed by where to find the log file to upload) when you never left. The autosave for the teleport is made once it ends either way.
   If the quest needs a place you cannot travel to (Mantellan Crux), the teleport is tried again about 20 seconds later,
   until it works, so the quest can still be finished. A save made in between keeps that retry.
 - An autosave that cannot be made says "Autosave skipped: the game was not ready to save."
@@ -1062,8 +1085,7 @@ quest weapons stay Daggerfall weapons.
 - Packs never leave for good. A pack you kill stays dead forever, also after a save and load, so you can clear a
   region. Dead and hurt monsters stay dead and hurt when you leave and come back.
 - **Corpses decay after 3 game days.** When you come back to a place more than 3 days after a kill, the bodies are
-  gone, but the items they dropped still lie there and the monsters stay dead. Bodies that would not rot (machines and
-  skeletons such as the Arachnotron, Spider Mastermind, Revenant, Iron Atronach and Skeletal Warrior) stay forever.
+  gone, but the items they dropped still lie there and the monsters stay dead.
 - Towns have their own packs, out only at night. At dawn they fade away and the next night the same packs return,
   with the ones you killed still dead and the ones you hurt still hurt. By day no pack is inside a town.
 - A pack that wanders up to you wakes you if you are resting, but only if at least one of its monsters is still

@@ -105,6 +105,8 @@ kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
 kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
 kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 kernel32.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+kernel32.OpenProcess.restype = wintypes.HANDLE
 kernel32.ResumeThread.argtypes = [wintypes.HANDLE]
 kernel32.ResumeThread.restype = wintypes.DWORD
 kernel32.CreateJobObjectW.argtypes = [wintypes.LPVOID, wintypes.LPCWSTR]
@@ -226,6 +228,19 @@ class JobProcess:
         deadline = time.monotonic() + 10
         while self.active_processes() and time.monotonic() < deadline:
             time.sleep(POLL_SECONDS)
+        if self.active_processes():  # Seen once: games alive long after the timeout. Say which, and end each by pid.
+            left = sorted(self.job_pids())
+            print(f"quiet_run: still running 10 s after the job was terminated: pids {left}", file=sys.stderr, flush=True)
+            for pid in left:  # these pids are members of this job right now, so a reused pid cannot be hit
+                handle = kernel32.OpenProcess(0x0001, False, pid)  # PROCESS_TERMINATE
+                if handle:
+                    kernel32.TerminateProcess(handle, 1)
+                    kernel32.CloseHandle(handle)
+            deadline = time.monotonic() + 10
+            while self.active_processes() and time.monotonic() < deadline:
+                time.sleep(POLL_SECONDS)
+            if self.active_processes():
+                print(f"quiet_run: could not end pids {sorted(self.job_pids())}; Windows has them stuck", file=sys.stderr, flush=True)
         if self.main_code is None:
             kernel32.CloseHandle(self.handle)
             self.main_code = 1

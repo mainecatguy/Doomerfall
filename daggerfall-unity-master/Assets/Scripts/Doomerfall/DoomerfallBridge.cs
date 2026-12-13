@@ -165,6 +165,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallDevTravel.Attach(this); // dev only: -dfdevtravel reveals half the dungeons on the travel map
             DoomerfallHpFormulaTest.Attach(this, sync); // test only: -dfhpformulatest
             DoomerfallAttributesTest.Attach(this, sync); // test only: -dfattrtest
+            DoomerfallMagickaSaveTest.Attach(this, sync); // test only: -dfmagickasavetest
             sheet = new DoomerfallSheet(this, sync, Environment.GetCommandLineArgs());
             DoomerfallAgilityTest.Attach(this, sync); // test only: -dfagilitytest
             DoomerfallLoadProbeTest.Attach(this); // test only: -dfloadprobe
@@ -212,6 +213,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 gameObject.AddComponent<DoomerfallBuildingMoveTest>().Init(this); // Test only
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfquestparsetest") >= 0)
                 gameObject.AddComponent<DoomerfallQuestParseTest>().Init(this); // Test only
+            DoomerfallMainQuestTest.Apply(this); // Test only, does nothing without -dfmainquesttest
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dfshoptest") >= 0)
                 gameObject.AddComponent<DoomerfallShopTest>().Init(this);
             ui =gameObject.AddComponent<DoomerfallUi>();
@@ -268,6 +270,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             gameObject.AddComponent<DoomerfallPiles>().Init(this, sync, locations);
             DoomerfallPilesTest.Attach(this, sync, locations); // test only: -dfpilestest
             DoomerfallGunDropTest.Attach(this, sync); // test only: -dfgundroptest
+            DoomerfallGunFloodTest.Attach(this); // test only: -dfgunflood N
             save.Locations = locations;
             newGame.Locations = locations;
             npcs = gameObject.AddComponent<DoomerfallNpcs>();
@@ -311,6 +314,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             outdoorPacks.Init(this, sync, monsters);
             guards = gameObject.AddComponent<DoomerfallGuards>();
             guards.Init(this, sync);
+            guards.Townspeople = townspeople;
             save.Guards = guards;
             newGame.Guards = guards;
             plainLoad.Guards = guards;
@@ -630,7 +634,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         ammo.OnTake(DoomerfallDoomItems.ClassOf(ev.doomItem), (int)ev.doomItem.request, ev.doomItem.status);
                         break;
                     case Dfb.KIND_MAGIC:
-                        DoomerfallMagic.OnEvent(this, ev.doomItem.request);
+                        if (!DoomerfallSouls.OnEvent(this, ev.doomItem))
+                            DoomerfallMagic.OnEvent(this, ev.doomItem.request);
                         break;
                     case Dfb.KIND_AMMO_CHANGE:
                         ammo.OnChangeKey();

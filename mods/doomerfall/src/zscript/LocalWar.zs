@@ -4,8 +4,8 @@
 // TIDs and the two army species, like a Civil War dungeon's armies (CivilWar.zs). The hate is held back until the
 // room wakes, using Doom's own sleeping behaviour: the halves spawn deaf (the ambush flag, so gunfire elsewhere does
 // not wake them) with no Thing_Hate, and idle like any sleeping Doom monster. When one of them notices the player
-// (seeing them when the door opens, or being hurt), every member gets Thing_Hate toward the other half with the
-// room's stance, and the halves fight. When one half is gone, the survivors' hate is cleared (Thing_Hate(0, 0, 3))
+// (seeing them when the door opens, or being hurt), every member gets Thing_Hate toward the other half (hunt: the
+// player stays a normal enemy too), and the halves fight. When one half is gone, the survivors' hate is cleared (Thing_Hate(0, 0, 3))
 // and they turn on the player, as in a Civil War. TIDs, species, flags and this thinker are saved with the level.
 //
 // dd_monsters.cpp calls DoomerfallCivilWar.Rig for each local war mook, which passes it here.
@@ -15,11 +15,11 @@ class DoomerfallLocalWar : Thinker
 	const FIRST_TID = 31743;   // above the Civil War pair (CivilWar.zs)
 	const CHECK_TICS = 8;
 
-	int key, stance, tidA, tidB, wait;
+	int key, tidA, tidB, wait;
 	bool awake, ended;
 	int riggedA, riggedB;
 
-	static DoomerfallLocalWar Get(int key, int stance)
+	static DoomerfallLocalWar Get(int key)
 	{
 		let it = ThinkerIterator.Create("DoomerfallLocalWar", STAT_USER);
 		DoomerfallLocalWar w;
@@ -32,7 +32,6 @@ class DoomerfallLocalWar : Thinker
 		w = new("DoomerfallLocalWar");
 		w.ChangeStatNum(STAT_USER);
 		w.key = key;
-		w.stance = stance;
 		w.tidA = level.FindUniqueTid(next);
 		w.tidB = level.FindUniqueTid(w.tidA + 1);
 		w.wait = CHECK_TICS;
@@ -40,10 +39,9 @@ class DoomerfallLocalWar : Thinker
 	}
 
 	// Joins `a` to half `half` (0 the dungeon's army, 1 the other army) of the room with war key `key`.
-	static void Rig(Actor a, int half, int stance, int key)
+	static void Rig(Actor a, int half, int key)
 	{
-		if (stance != 1 && stance != 3 && stance != 5) stance = 3;
-		let w = Get(key, stance);
+		let w = Get(key);
 		a.ChangeTid(half ? w.tidB : w.tidA);
 		a.A_SetSpecies(half ? 'DoomerfallArmyB' : 'DoomerfallArmyA');
 		if (half) w.riggedB++; else w.riggedA++;
@@ -63,7 +61,7 @@ class DoomerfallLocalWar : Thinker
 	void Hate(Actor a, int half)
 	{
 		if (ended) level.ExecuteSpecial(177, a, null, false, 0, 0, 3);
-		else level.ExecuteSpecial(177, a, null, false, 0, half ? tidA : tidB, stance);
+		else level.ExecuteSpecial(177, a, null, false, 0, half ? tidA : tidB, DoomerfallCivilWar.HUNT);
 	}
 
 	// Some living member has left its Spawn state: it saw the player, or something hurt it. (Not "has a target": A_Look

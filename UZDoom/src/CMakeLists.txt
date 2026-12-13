@@ -1291,7 +1291,7 @@ list( REMOVE_ITEM GAME_NONPCH_SOURCES ${PCH_SOURCES} )
 add_executable( zdoom MACOSX_BUNDLE ${GAME_SOURCES} )
 
 # Doomerfall bridge. Inactive unless UZDoom is started with -dfbridge.
-set( DOOMERFALL_BRIDGE_SOURCES dd_bridge.cpp dd_bridge_test.cpp dd_arrival_test.cpp dd_items.cpp dd_info.cpp dd_look.cpp dd_lookreg.cpp dd_look_test.cpp dd_findnpc.cpp dd_monsters.cpp dd_calm.cpp dd_spellrank.cpp dd_locations.cpp dd_encounter_placer.cpp dd_encounter_test.cpp dd_npcs.cpp dd_townsfolk.cpp dd_resync.cpp dd_climb.cpp dd_backstab.cpp dd_skillxp.cpp dd_fistfatigue.cpp dd_doors.cpp dd_setup.cpp dd_loading.cpp dd_loading_test.cpp dd_guards.cpp dd_creatures.cpp dd_faces.cpp dd_facetest.cpp dd_qa.cpp dd_lootrng.cpp dd_shotsource.cpp ../../bridge/doomerfall_bridge.cpp dd_running.cpp dd_questmove.cpp dd_questmove_test.cpp dd_corpsedecay.cpp dd_tint.cpp dd_tint_core.cpp dd_tint_png.cpp dd_tint_test.cpp )
+set( DOOMERFALL_BRIDGE_SOURCES dd_bridge.cpp dd_bridge_test.cpp dd_arrival_test.cpp dd_items.cpp dd_info.cpp dd_look.cpp dd_lookreg.cpp dd_look_test.cpp dd_findnpc.cpp dd_monsters.cpp dd_facing.cpp dd_calm.cpp dd_spellrank.cpp dd_locations.cpp dd_encounter_placer.cpp dd_encounter_test.cpp dd_npcs.cpp dd_townsfolk.cpp dd_resync.cpp dd_climb.cpp dd_backstab.cpp dd_skillxp.cpp dd_fistfatigue.cpp dd_doors.cpp dd_setup.cpp dd_loading.cpp dd_loading_test.cpp dd_guards.cpp dd_creatures.cpp dd_faces.cpp dd_facetest.cpp dd_qa.cpp dd_lootrng.cpp dd_shotsource.cpp ../../bridge/doomerfall_bridge.cpp dd_running.cpp dd_questmove.cpp dd_questmove_test.cpp dd_corpsedecay.cpp dd_tint.cpp dd_tint_core.cpp dd_tint_png.cpp dd_tint_test.cpp dd_localevents.cpp )
 target_sources( zdoom PRIVATE ${DOOMERFALL_BRIDGE_SOURCES} )
 set_source_files_properties( ${DOOMERFALL_BRIDGE_SOURCES} PROPERTIES SKIP_PRECOMPILE_HEADERS TRUE )
 include( ../../bridge/BridgeBindings.cmake )
@@ -1567,6 +1567,13 @@ install(TARGETS zdoom
 		COMPONENT "Game executable")
 
 add_dependencies( zdoom revision_check )
+
+# [Doomerfall] Fails the build if Doomerfall code (engine, bridge, mod) writes to Doom's network stream.
+add_custom_target( doomerfall_netevent_check
+	COMMAND Python3::Interpreter -B -E -s "${CMAKE_SOURCE_DIR}/../tools/netevents/check_no_netevents.py" "${CMAKE_SOURCE_DIR}/.."
+	VERBATIM
+)
+add_dependencies( zdoom doomerfall_netevent_check )
 
 source_group("Audio Files" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/sound/.+")
 source_group("Game Data" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/gamedata/.+")

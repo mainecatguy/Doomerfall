@@ -266,6 +266,69 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return lot;
         }
 
+        // ---------------------------------------------------------------- ammo lots
+
+        /// <summary>Sees every ammo lot put on a shelf (null in play). Separate from Observer, whose survey measures the shelf lots.</summary>
+        internal static Action<Lot> AmmoObserver;
+
+        /// <summary>The shop type's "ammo" record (storeammo 02), or null for a type that carries no Doom ammo.</summary>
+        internal static Rec AmmoRule(DFLocation.BuildingTypes type)
+        {
+            foreach (Rec r in Records("ammo"))
+                if (r.name == type.ToString())
+                    return r;
+            return null;
+        }
+
+        /// <summary>Base tier weights for ammo lots (ammo_tier_weights, DoomerfallAmmoTiers order); Orichalcum is common in the Orsinium Area.</summary>
+        internal static float[] AmmoTierWeights(string region)
+        {
+            string[] f = Setting("ammo_tier_weights", "").Split(',');
+            float[] w = new float[DoomerfallAmmoTiers.Tiers.Length];
+            for (int k = 0; k < w.Length && k < f.Length; k++)
+                float.TryParse(f[k], NumberStyles.Float, CultureInfo.InvariantCulture, out w[k]);
+            const int Orichalcum = 6;
+            if (region == "Orsinium Area")
+                w[Orichalcum] = Mathf.Max(w[Orichalcum], Setting("ammo_orsinium_orichalcum", 50));
+            return w;
+        }
+
+        /// <summary>The shop's fixed ammo plan (DoomerfallShopAmmo.Plan) from its ammo record.</summary>
+        internal static List<DoomerfallShopAmmo.Stock> AmmoPlan(PlayerGPS.DiscoveredBuilding building, int mapID, string region)
+        {
+            Load();
+            return DoomerfallShopAmmo.Plan(AmmoRule(building.buildingType), AmmoTierWeights(region), building.quality, mapID, building.buildingKey);
+        }
+
+        /// <summary>
+        /// One day's Doom ammo for a shop, as ammo lots (storeammo 02): the shop's fixed plan, each stack give or take 10%.
+        /// Ammo sits outside the stock target (owner, 2026-11-27), so these lots never take a shelf's room.
+        /// </summary>
+        internal static void StockAmmo(PlayerGPS.DiscoveredBuilding building, int mapID, string region, ItemCollection into)
+        {
+            Dictionary<string, Lot> lots = new Dictionary<string, Lot>();
+            List<Lot> order = new List<Lot>();
+            foreach (DoomerfallShopAmmo.Stock stock in AmmoPlan(building, mapID, region))
+            {
+                Lot lot;
+                if (!lots.TryGetValue(stock.lot, out lot))
+                {
+                    lots[stock.lot] = lot = new Lot { template = "ammo", detail = stock.lot, shop = building.buildingType };
+                    order.Add(lot);
+                }
+                lot.items.Add(new DoomerfallAmmoItem(stock.type, stock.tier, DoomerfallShopAmmo.Restock(stock)));
+                if (stock.special)
+                    lot.detail += ", specialty " + DoomerfallAmmoTiers.Name(stock.type, stock.tier);
+            }
+            foreach (Lot lot in order)
+            {
+                foreach (DaggerfallUnityItem item in lot.items)
+                    into.AddItem(item);
+                lot.core = lot.added = lot.items.Count;
+                if (AmmoObserver != null) AmmoObserver(lot);
+            }
+        }
+
         // ---------------------------------------------------------------- templates
 
         static void Estate(Lot lot, int level)

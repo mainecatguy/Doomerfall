@@ -621,11 +621,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
         }
 
+        // The Doom name of a class. Until Doom has sent it, the class itself, and it is asked for here, so a list that names
+        // a gun before drawing its picture (or draws only a tinted one) still gets the name (bugfix 30).
         internal static string NameFor(string cls)
         {
             Art known;
             if (instance != null && instance.art.TryGetValue(cls, out known) && !string.IsNullOrEmpty(known.tag))
                 return known.tag;
+            if (instance != null && !string.IsNullOrEmpty(cls))
+                instance.RequestArt(cls);
             return cls;
         }
 
@@ -749,6 +753,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             known.tag = Text(slot, 80, 64);
             known.types = Text(slot, 144, 64); // dfb_item_art.types
             known.brief = Text(slot, 208, 256); // dfb_item_art.brief
+            // A tinted picture's answer carries the class's name and text too; names and Info text look them up under
+            // the plain class (NameFor, TryGetWeaponText), so a gun seen only tinted is named without a second request.
+            int bar = key.IndexOf('|');
+            if (bar > 0)
+            {
+                Art plain;
+                if (!art.TryGetValue(key.Substring(0, bar), out plain))
+                    art[key.Substring(0, bar)] = plain = new Art();
+                plain.tag = known.tag;
+                plain.types = known.types;
+                plain.brief = known.brief;
+            }
             float scale = Mathf.Min(1f, (float)MaxIconSize / Mathf.Max(width, height));
             known.width = Mathf.Max(1, Mathf.RoundToInt(width * scale));
             known.height = Mathf.Max(1, Mathf.RoundToInt(height * scale));

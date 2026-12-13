@@ -4,6 +4,7 @@ Fixed, stale, not-major and duplicate items removed from `work/suspectedoversigh
 
 ## Fixed already
 
+- 28 graveyard dungeons have no entrance but quests can pick them. [fixed: quests skip them (graveyards 01, 2026-12-12); stock quests could never pick a graveyard anyway, `work/notes/20261212-132718.md`]
 - L11 A detected theft spawns hidden Daggerfall guards. [fixed: outdoor crime guards (CHANGELOG outdoorguards 01)]
 - L41 Attribute help text is a second hard-coded copy of the Doom-side attribute formulas (`DoomerfallAttributeHelp.cs:102-163 [fixed: attribute help drift check (f8980c70)]
 - L48 Outdoor crimes (murdering a townsperson, failed pickpocket, illegal rest in town) register in Daggerfall and spawn inert [fixed: outdoorguards 01]
@@ -239,3 +240,5 @@ Fixed, stale, not-major and duplicate items removed from `work/suspectedoversigh
 - **medium** Converted dungeon action tags can sit on sectors with no lines (Privateer's Hold tag 83), so the action silently does nothing. Verdict: unverified. [details](oversights/20261206-dungeon-action-tag-empty-sector.md) [stale: a 3D-floor signature tag on an orphan sector, not an action tag (recheck 2026-12-10)]
 - **medium** Doom guard bots occupy player slots and set off action records. Verdict: levers and traps may fire; high confidence from code. [details](oversights/20261203-guard-bots-trigger-action-records.md) [owner struck 2026-12-10: fine for now]
 - **high** Joined town maps: PlayerGPS.CurrentLocation is only the nearest location. Verdict: wrong townsfolk, building lookups and quest site checks in the vertical-slice places. [details](oversights/20261127-221034-joined-town-maps.md) [stale, owner 2026-12-10: towns and dungeons are seamed into separate maps, loaded independently]
+- Some quest rolls used the unseeded shared generator. Fixed by seeds 04 (2026-12-12), except the `give pc` delay, which only staggers when offers show. Notes: `work/notes/20261212-150803.md`.
+- Other `Random.InitState(Time.frameCount)` calls. Not a problem: seeds 04 checked them (2026-12-12) and none decides world content. Notes: `work/notes/20261212-150803.md`.

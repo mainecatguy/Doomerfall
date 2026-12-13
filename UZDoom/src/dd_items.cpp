@@ -51,10 +51,10 @@ bool DD_PickupNeedsUse(AActor *special);
 bool DD_PickupVisible(AActor *special);
 bool DD_BridgeMapPixel(int &x, int &y);
 bool DD_BridgeTownCell(uint32_t &cell);
+void DD_LocalEventPost(const FString &name);	// dd_localevents.cpp
 
 namespace
 {
-constexpr int MaxEventsPerFrame = 16; // Keeps a long list from overflowing one tic's network buffer.
 constexpr double UseReach = 96.0;     // Daggerfall's 128-unit treasure reach at the 75% world scale.
 constexpr double MinAim = 0.90;       // About 25 degrees around the crosshair.
 constexpr double FloorDrop = 64.0;    // How far below the eye an item in front of the player still counts.
@@ -91,7 +91,7 @@ struct PendingTake
 };
 constexpr int PendingTics = 5 * TICRATE; // An unanswered request stops blocking presses after this.
 std::deque<PendingTake> pendingTakes;
-std::deque<FString> doomOutgoing; // Answers that must act inside the playsim, sent as network events.
+std::deque<FString> doomOutgoing; // Answers that must act inside the playsim, delivered by dd_localevents.cpp in the next tic.
 uint32_t nextDoomRequest = 1;
 TMap<FName, FTextureID> seenArt; // The sprite each class showed when the player took it.
 // The token a gun dropped from Daggerfall's inventory carries (DoomerfallGuns.zs): its Daggerfall material plus 1.
@@ -1142,16 +1142,11 @@ void DD_ItemsFrame(dfb_session *session, uint32_t context, bool inSpace, int32_t
 		SendRequest(session);
 	}
 	if (gamestate != GS_LEVEL || !primaryLevel) return;
-	for (int i = 0; i < MaxEventsPerFrame && !outgoing.empty(); i++)
-	{
-		if (!primaryLevel->localEventManager->SendNetworkEvent(outgoing.front(), 0, 0, 0, false)) break;
-		outgoing.pop_front();
-	}
-	for (int i = 0; i < MaxEventsPerFrame && !doomOutgoing.empty(); i++)
-	{
-		if (!primaryLevel->localEventManager->SendNetworkEvent(doomOutgoing.front(), 0, 0, 0, false)) break;
-		doomOutgoing.pop_front();
-	}
+	// To the mod's handlers in the next game tic, never over Doom's network stream (dd_localevents.cpp).
+	for (const FString &event : outgoing) DD_LocalEventPost(event);
+	for (const FString &event : doomOutgoing) DD_LocalEventPost(event);
+	outgoing.clear();
+	doomOutgoing.clear();
 	ReportAmmo();
 }
 
@@ -1384,6 +1379,19 @@ bool DD_ItemsNetEvent(dfb_session *session, const char *name)
 	{
 		if (useRules && session) SendDoomItem(DFB_KIND_MAGIC, !strcmp(name, "df_cast") ? DFB_MAGIC_CAST : DFB_MAGIC_HIT, 0, "");
 		DD_DebugPrintf("magic: %s (rules %d, session %d)\n", name, int(useRules), int(session != nullptr));
+		return true;
+	}
+	// Soul Trap (goal magic 5): DoomerfallSouls.zs reports a soul, dfm_soul:<DFB_MAGIC_SOUL or _STAR>:<value>:<name>.
+	if (!strncmp(name, "dfm_soul:", 9))
+	{
+		char *end;
+		const uint32_t request = uint32_t(strtoul(name + 9, &end, 10));
+		if (*end == ':' && (request == DFB_MAGIC_SOUL || request == DFB_MAGIC_SOUL_STAR))
+		{
+			const uint32_t value = uint32_t(strtoul(end + 1, &end, 10));
+			if (*end == ':' && useRules && session) SendDoomItem(DFB_KIND_MAGIC, request, value, end + 1);
+			DD_DebugPrintf("magic: soul %u value %u (rules %d, session %d)\n", request, value, int(useRules), int(session != nullptr));
+		}
 		return true;
 	}
 	// DoomerfallAmmo.zs: the player touched a tiered pickup, dfa_take:<tier>:<rounds>:<reserve class>.

@@ -74,7 +74,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             pickDoor = id;
             pickBuilding = false;
-            Send(id, Dfb.DOOR_PICK, 0, DoomerfallLocks.Chance(lockAt), picks);
+            Send(id, Dfb.DOOR_PICK, 0, DoomerfallLocks.Chance(lockAt), picks, Dfb.DOOR_DUNGEON, DoomerfallLocks.Targets(lockAt, false));
         }
 
         // Daggerfall Unity lets a player who teleported into Castle Daggerfall open its magically held foyer doors, so
@@ -97,6 +97,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 bridge.LogLine(string.Format("doors: ignored lockpick result {0} for {1} (expected {2})", result, id, pickDoor));
                 if (building)
                     Send(id, 0, 0, 0, 0, Dfb.DOOR_BUILDING); // Doom stays out
+                return;
+            }
+            if (result == Dfb.PICK_BREAK)
+            {
+                // A pick broke and the minigame goes on with the next one: its next result is for the same door.
+                if (InGame)
+                    DoomerfallLocks.ApplyAttempt(false);
+                bridge.LogLine(string.Format("doors: lockpick on {0} broke a pick, picks {1}", id, DoomerfallLockpick.Count(GameManager.Instance.PlayerEntity.Items)));
+                Text(TextManager.Instance.GetLocalizedText("lockpickingFailure"));
                 return;
             }
             pickDoor = 0;
@@ -149,12 +158,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             pickDoor = id;
             pickBuilding = true;
-            Send(id, Dfb.DOOR_PICK, (uint)lockValue, DoomerfallBuildingLocks.Chance(lockValue), picks, Dfb.DOOR_BUILDING);
+            Send(id, Dfb.DOOR_PICK, (uint)lockValue, DoomerfallBuildingLocks.Chance(lockValue), picks, Dfb.DOOR_BUILDING, DoomerfallLocks.Targets(lockValue, true));
         }
 
-        void Send(ulong id, uint flags, uint lockValue, int chance, int picks, uint kind = Dfb.DOOR_DUNGEON)
+        // targets: the minigame's targets on a DOOR_PICK answer (its retries come from the player's skill).
+        void Send(ulong id, uint flags, uint lockValue, int chance, int picks, uint kind = Dfb.DOOR_DUNGEON, int targets = 0)
         {
             DfbEvent e = default(DfbEvent);
+            if ((flags & Dfb.DOOR_PICK) != 0)
+            {
+                e.door.targets = (ushort)targets;
+                e.door.retries = (ushort)DoomerfallLocks.Retries();
+            }
             e.kind = Dfb.KIND_DOOR_STATE;
             e.tic = (uint)Time.frameCount;
             e.door.id = id;

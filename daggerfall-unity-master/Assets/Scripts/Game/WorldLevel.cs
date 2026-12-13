@@ -54,6 +54,9 @@ namespace DaggerfallWorkshop.Game
 
         static int questGiver;
 
+        /// <summary>True while a quest giver is building the quest it offers (inside ForQuestGiver).</summary>
+        public static bool InQuestGiver { get { return questGiver > 0; } }
+
         /// <summary>
         /// The level quest rewards (magic items, gold) are rolled for. In a Doomerfall session: for a quest a giver
         /// offers (inside ForQuestGiver), the area level of the giver's place (owner, 2026-11-27); for any other

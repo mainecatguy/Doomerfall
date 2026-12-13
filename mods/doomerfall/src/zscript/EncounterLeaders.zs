@@ -87,10 +87,11 @@ class DoomerfallEncounterLeaders play
 		return s;
 	}
 
-	// Card 6: -1 in a united dungeon, else the placement's army (0 or 1) | Thing_Hate stance toward the player << 4.
-	// A local war surprise room (side 2, only in united dungeons) is a small Civil War of its own (LocalWar.zs): its
-	// mook `member` is half 0 when its kind is in the dungeon's army, else half 1, with the hunt stance and the room's
-	// war key (from the placement hash, never 0) above the stance: half | (stance | key << 4) << 4.
+	// Card 6: -1 in a united dungeon, else the placement's army (0 or 1) | HUNT << 4 (Thing_Hate's hunt type; every
+	// army is a normal enemy to the player, owner 2026-12-10). A local war surprise room (side 2, only in united
+	// dungeons) is a small Civil War of its own (LocalWar.zs): its mook `member` is half 0 when its kind is in the
+	// dungeon's army, else half 1, with the room's war key (from the placement hash, never 0) above HUNT:
+	// half | (HUNT | key << 4) << 4.
 	// Magic 6 (UZDoom/src/dd_spellrank.cpp): 2 for a titan's placement (every member immune to spells on enemies),
 	// 3 for a quest's foe or a Dragon's Den titan (its leader immune), else 0.
 	static int SpellRank(DoomerfallEncounterPlan plan, int index, int member)
@@ -115,12 +116,12 @@ class DoomerfallEncounterLeaders play
 			let at = plan.request.placements[index];
 			int key = (at.idLo ^ at.idHi) & 0x7FFFF;
 			if (!key) key = 1;
-			return half | ((DoomerfallCivilWar.StanceOf("hunt") | key << 4) << 4);
+			return half | ((DoomerfallCivilWar.HUNT | key << 4) << 4);
 		}
 		if (!plan.civilWar || !plan.b) return -1;
 		int side = p.side;
 		if (side != 0 && side != 1) return -1;
-		return side | (DoomerfallCivilWar.StanceOf(side ? plan.b.stance : plan.a.stance) << 4);
+		return side | (DoomerfallCivilWar.HUNT << 4);
 	}
 
 	static void MakeLeader(DoomerfallEncounterPlan plan, int index, int which) { DoomerfallEncounterPlanner.MakeLeader(plan, index, which); }

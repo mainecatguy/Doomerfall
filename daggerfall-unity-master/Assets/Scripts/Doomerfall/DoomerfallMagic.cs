@@ -42,9 +42,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             reason = null;
             int n = DoomerfallCrowdSpells.CrowdCount(settings.Effects);
             if (n > 0 && n < settings.Effects.Length)
-                reason = "Spells that mix Paralyze, Silence, Pacify or Charm with other effects do not work yet.";
+                reason = "Spells that mix Paralyze, Silence, Pacify, Charm or Soul Trap with other effects do not work yet.";
             else if (n == 0 && settings.TargetType != TargetTypes.CasterOnly)
-                reason = "Only spells cast on yourself, and Paralyze, Silence, Pacify and Charm, work for now.";
+                reason = "Only spells cast on yourself, and Paralyze, Silence, Pacify, Charm and Soul Trap, work for now.";
             return reason == null;
         }
 
@@ -142,7 +142,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         /// <summary>Casts a spell of crowd effects: magicka (fractional, no minimum), school uses, the flash, and the cast on
-        /// the sheet for Doom. Range spells center where they hit; caster and touch spells on the caster.</summary>
+        /// the sheet for Doom. Range spells center where they hit; caster spells on the caster; touch spells on what the
+        /// caster touches (Doom's DoomerfallTouch).</summary>
         internal static bool CastCrowd(EffectBundleSettings spell, bool free)
         {
             PlayerEntity player = GameManager.Instance.PlayerEntity;
@@ -170,14 +171,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     player.TallySkill((DFCareer.Skills)template.Properties.MagicSkill, 1);
                 text.AppendFormat(" {0} {1} enemies {2} s {3} m", DoomerfallCrowdSpells.Name(index), size.Enemies, size.Seconds, size.Radius);
             }
-            crowdAtRange = spell.TargetType == TargetTypes.SingleTargetAtRange || spell.TargetType == TargetTypes.AreaAtRange ? 1 : 0;
+            crowdAtRange = spell.TargetType == TargetTypes.SingleTargetAtRange || spell.TargetType == TargetTypes.AreaAtRange ? 1
+                : spell.TargetType == TargetTypes.ByTouch ? 2 : 0;
             crowdCasts++;
             casts++;
             lastElement = (int)spell.ElementType;
             lastCrowd = spell;
             lastWasCrowd = true;
             Log(string.Format("magic: crowd cast {0} '{1}'{2}, {3}, cost {4:0.000}, magicka {5:0.000}", crowdCasts, spell.Name, text,
-                crowdAtRange == 1 ? "at range" : "around the caster", cost, DoomerfallCrowdSpells.Pool(player)));
+                crowdAtRange == 1 ? "at range" : crowdAtRange == 2 ? "by touch" : "around the caster", cost, DoomerfallCrowdSpells.Pool(player)));
             return true;
         }
 
@@ -234,6 +236,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (manager.FindIncumbentEffect<DetectEnemy>() != null) flags |= Dfb.MAGIC_F_DETECT_ENEMY;
             if (manager.FindIncumbentEffect<DetectTreasure>() != null) flags |= Dfb.MAGIC_F_DETECT_TREASURE;
             if (manager.FindIncumbentEffect<DetectMagic>() != null) flags |= Dfb.MAGIC_F_DETECT_MAGIC;
+            if (DoomerfallSouls.StarWaiting(player)) flags |= Dfb.MAGIC_F_AZURAS_STAR;
             values[Dfb.SHEET_MAGIC_FLAGS] = flags;
 
             // Daggerfall flies at LevitateMoveSpeed whatever the player's speed; Doom keeps that share of its own speed.

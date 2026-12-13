@@ -3,7 +3,7 @@
 // dd_treadmill.cpp), and Doom runs Daggerfall's door order. Daggerfall answers only about the player's attempt.
 // This file only relays:
 //   mod "dfdoor_ask:<id>:<lock>"             -> DFB_KIND_DOOR_USE
-//   mod "dflp_result:<id>:<hit|miss|cancel>" -> DFB_KIND_LOCKPICK, and still to the mod (it opens the door itself on a hit)
+//   mod "dflp_result:<id>:<hit|miss|break|cancel>" -> DFB_KIND_LOCKPICK, and still to the mod (it opens the door itself on a hit)
 //   DFB_KIND_DOOR_STATE                      -> the lockpick minigame starts (DoomerfallLockpick.StartFromEngine), or the
 //                                               door unlocks and opens (DFDoor.lockValue = 0, DFDoor.ActionSet)
 //   mod "dfdoortext:<id>:<index>:<axis>:<count>" -> DFB_KIND_DOOR_WARNING (a DoorText record ran)
@@ -43,7 +43,7 @@ struct DoorAnswer
 {
 	enum { Pick, Open, Riddle, BuildingPick } what;
 	uint64_t id;
-	int chance;
+	int chance, targets, retries, picks;
 };
 std::deque<DoorAnswer> answers;
 std::string pendingText;
@@ -59,6 +59,15 @@ int buildingAskedTic;
 }
 
 bool DD_BridgeSendEvent(const dfb_event &e);
+
+// The minigame's result word as DFB_PICK_*.
+static uint32_t PickState(const char *word)
+{
+	if (!strcmp(word, "hit")) return DFB_PICK_HIT;
+	if (!strcmp(word, "miss")) return DFB_PICK_MISS;
+	if (!strcmp(word, "break")) return DFB_PICK_BREAK;
+	return DFB_PICK_CANCEL;
+}
 
 // From DD_BridgeItemNetEvent. True for the door and minigame events.
 bool DD_DoorsNetEvent(dfb_session *session, const char *name)
@@ -100,8 +109,8 @@ bool DD_DoorsNetEvent(dfb_session *session, const char *name)
 		dfb_door d{};
 		d.kind = DFB_DOOR_BUILDING;
 		d.id = buildingAsked;
-		d.state = result && !strcmp(result + 1, "hit") ? DFB_PICK_HIT : result && !strcmp(result + 1, "miss") ? DFB_PICK_MISS : DFB_PICK_CANCEL;
-		buildingToken = 0;
+		d.state = PickState(result ? result + 1 : "");
+		if (d.state != DFB_PICK_BREAK) buildingToken = 0; // a broken pick: the minigame goes on
 		dfb_event e{};
 		e.kind = DFB_KIND_LOCKPICK;
 		e.tic = gametic;
@@ -116,7 +125,7 @@ bool DD_DoorsNetEvent(dfb_session *session, const char *name)
 	d.id = strtoull(name + (ask ? 11 : 12), &end, 10);
 	if (d.id == 0 || !end || *end != ':') return true; // the minigame's own test token
 	if (ask) d.state = uint32_t(strtoul(end + 1, nullptr, 10));
-	else d.state = !strcmp(end + 1, "hit") ? DFB_PICK_HIT : !strcmp(end + 1, "miss") ? DFB_PICK_MISS : DFB_PICK_CANCEL;
+	else d.state = PickState(end + 1);
 	dfb_event e{};
 	e.kind = ask ? DFB_KIND_DOOR_USE : DFB_KIND_LOCKPICK;
 	e.tic = gametic;
@@ -154,13 +163,13 @@ bool DD_DoorsEvent(const dfb_event &e)
 	if (d.kind == DFB_DOOR_BUILDING)
 	{
 		if (id != buildingAsked || buildingAsked == 0) return true;	// an answer for a door given up on
-		if (d.flags & DFB_DOOR_PICK) answers.push_back({ DoorAnswer::BuildingPick, id, d.chance });
+		if (d.flags & DFB_DOOR_PICK) answers.push_back({ DoorAnswer::BuildingPick, id, d.chance, d.targets, d.retries, d.picks });
 		else buildingAnswer = (d.flags & DFB_DOOR_OPEN) ? 1 : 0;
 		DD_BridgeLog(FStringf("doors: building %llu answer flags %u chance %d", id, d.flags, d.chance).GetChars());
 		return true;
 	}
 	if (id == 0) return true;
-	else if (d.flags & DFB_DOOR_PICK) answers.push_back({ DoorAnswer::Pick, id, d.chance });
+	else if (d.flags & DFB_DOOR_PICK) answers.push_back({ DoorAnswer::Pick, id, d.chance, d.targets, d.retries, d.picks });
 	else if (d.flags & DFB_DOOR_OPEN) answers.push_back({ DoorAnswer::Open, id, 0 });
 	return true;
 }
@@ -213,16 +222,16 @@ void DD_DoorsTick(FLevelLocals *Level)
 		{
 			if (a.id != buildingAsked) continue;
 			buildingToken = 0x40000000 | int(uint32_t(a.id) & 0xFFFFFF);
-			VMValue params[] = { consoleplayer, a.chance, buildingToken };
-			const int started = CallInt("DoomerfallLockpick", "StartFromEngine", params, 3);
+			VMValue params[] = { consoleplayer, a.chance, buildingToken, a.targets, a.retries, a.picks };
+			const int started = CallInt("DoomerfallLockpick", "StartFromEngine", params, 6);
 			if (started != 1) { buildingToken = 0; buildingAnswer = 0; }
 			DD_BridgeLog(FStringf("doors: building lockpick %llu at %d%%: %s", (unsigned long long)a.id, a.chance, started == 1 ? "started" : "not started").GetChars());
 		}
 		else if (a.what == DoorAnswer::Pick)
 		{
 			// The lockpicking minigame (DoomerfallLockpick.zs) for the local player.
-			VMValue params[] = { consoleplayer, a.chance, int(uint32_t(a.id)) };
-			const int started = CallInt("DoomerfallLockpick", "StartFromEngine", params, 3);
+			VMValue params[] = { consoleplayer, a.chance, int(uint32_t(a.id)), a.targets, a.retries, a.picks };
+			const int started = CallInt("DoomerfallLockpick", "StartFromEngine", params, 6);
 			DD_BridgeLog(FStringf("doors: lockpick %llu at %d%%: %s", (unsigned long long)a.id, a.chance, started == 1 ? "started" : "not started").GetChars());
 		}
 		else if (a.what == DoorAnswer::Open)

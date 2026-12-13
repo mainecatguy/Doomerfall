@@ -37,6 +37,8 @@
 #include "m_bbox.h"
 #include "p_maputl.h"
 
+void DD_FaceNearestDoorway(FLevelLocals *Level, AActor *mo, uint64_t id); // [Doomerfall] dd_facing.cpp
+
 bool DDTreadmill_PlayerSpace(double &x, double &y, double &z, double &yawDegrees, int &target);
 void DD_SetupWait(const char *system);	// dd_setup.cpp: the arrival wait and autosave wait for the dungeon's spawn
 void DD_SetupDone(const char *system);
@@ -333,6 +335,7 @@ AActor *SpawnMook(FLevelLocals *Level, PClassActor *cls, uint64_t id, const DVec
 	// and a monster sees only ahead of it, so a whole dungeon was blind to anyone coming from the west. A spawner's monster
 	// takes the spawner's facing.
 	mo->Angles.Yaw = DAngle::fromDeg(double(DD_LootSeedOf(id, 0x66616365ull) % 8) * 45.);
+	DD_FaceNearestDoorway(Level, mo, id);	// In a converted dungeon, toward the nearest doorway instead (dd_facing.cpp).
 	if (DD_IsDrlaSpawner(mo)) mo->ddHandoffId = id;	// Passed on to the monster it makes (DD_SpawnerHandoff).
 	else if ((mo->flags3 & MF3_ISMONSTER) && !mo->ddRecordId) { mo->ddRecordId = id; mo->SpawnPoint = mo->Pos(); RigFaction(mo, side, stance); }
 	else claims.push_back({ id, at, Level->maptime + ClaimTics, side, stance });

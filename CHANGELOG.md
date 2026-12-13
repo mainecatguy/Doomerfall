@@ -9,6 +9,39 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- Shops show the real names of guns of Silver or better again, such as Mithril Chaingun, and their Info text has its weapon types back. ([notes](work/notes/20261212-191828.md))
+- Everything merged since the last play build, up to the corpse change, was built and tested together. ([notes](work/notes/20261212-batch41-merge.md))
+- Weekly main quest test: all 35 stages start, Doom enters their 20 dungeons, and a test trigger for each stage's steps found no blockers. Walking the route, Use and pickups are not part of it, and five stages with several endings are covered to their first ending. ([notes](work/notes/20261212-171357.md))
+- Every corpse now decays after 3 game days, machines and skeletons included. The items they dropped stay and the monsters stay dead. ([notes](work/notes/20261212-163238.md))
+- City guards called at the same place and game time carry the same weapons in every game, and a new guard is never mistaken for one whose body is in the save. How many guards come is still random. ([notes](work/notes/20261212-161210.md))
+- Daggerfall searches a dungeon for loot only when new loot appears, not about eight times a second. In Castle Daggerfall that saves about 3 to 15 ms of work a second. ([notes](work/notes/20261212-152031.md))
+- Monsters placed in dungeons look toward the nearest door they have a clear line to, about 57% of them in four dungeons; the rest keep their random direction. Open archways do not count as doors. ([notes](work/notes/20261212-152145.md))
+- More of the world is the same at the same place and time: where quest items are hidden, who has work, houses for sale, bookshelves, region events and prices, and a coven's daedra of the day. Weather is not included yet. ([notes](work/notes/20261212-150803.md))
+- The BFG 9000 is uncommon in shops, quest rewards and dungeon loot. A Dai-Katana quest reward can become any gun of its tier instead of always a BFG. Dungeon maps converted before this must be made again (a play install does that). ([notes](work/notes/20261212-150241.md))
+- The same enemy or house container at the same place and time now holds the same loot, including random encounters, guards and summoned enemies. ([notes](work/notes/20261212-142322.md))
+- Soul Trap works on Doom monsters: one that dies while trapped fills an empty soul gem with its own soul, which the item maker accepts. A worn, empty Azura's Star fills from any kill you make. The bridge changed, so both games must be rebuilt together. ([notes](work/notes/20261212-141557.md), [star fix](work/notes/20261212-144801.md))
+- The leftover fraction of a magicka point is saved with your character, so saving and loading no longer changes what you can spend. ([notes](work/notes/20261212-142617.md))
+- Report only, no game change: the autosave made on entering a dungeon is written before its ammo gets tiers, so loading it leaves that ammo Regular. Fix options wait on the owner. ([report](work/notes/20261212-144646.md))
+- Quests that pick a random dungeon skip the 28 graveyards with no entrance. Stock quests could not pick them before either, so this only guards added quests. ([notes](work/notes/20261212-132718.md))
+- If a quest teleport fails before you leave, the game now says "Teleport failed. This shouldn't happen, please report a bug." and where to find the log file to upload. ([notes](work/notes/20261212-135505.md))
+- Proposal only, no game change: which Schism or Walpurgis effect each Daggerfall damage spell uses, with damage numbers next to the guns. Waits on the owner. ([proposal](work/notes/20261212-damage-spells-mapping-proposal.md))
+- The New Game summary sheet no longer shows Daggerfall's reflex list; plain stone fills the space. ([notes](work/notes/20261212-133336.md))
+- The list behind the look label can no longer point at something that was removed after changing maps, which could have crashed Doom; the list is dropped on every map change. ([notes](work/notes/20261212-134302.md))
+- Test tools: games left running after a test's time limit could not be reproduced and the cause is unknown; `quiet_run.py` now names and ends any of its own programs that survive. ([notes](work/notes/20261212-134848.md))
+- Use works on witches at covens: outdoor people and objects hidden for being far away come back after you walk into the next map area, where they used to stay hidden for good. ([notes](work/notes/20261212-124212-oversightfix.md))
+- Lockpicking minigame: 1 to 5 marks by how hard the lock is, placed with Use or Fire; Lockpicking gives up to 4 retries before a pick breaks; nothing else works until it ends, Escape quits, and being hurt no longer stops it. Sounds wait on the owner's choice. ([notes](work/notes/20261212-130305.md), [sound candidates](work/notes/20261212-133750.md))
+- Fast travel to a town Doom takes over 30 seconds to build no longer pulls you back to where you left: Daggerfall waits for as long as Doom is still working. ([notes](work/notes/20261212-130927.md))
+- Research only, no game change: proposed enemy themes for the main quest dungeons ([notes](work/notes/20261212-131340.md)) and which main quest places get new enemies on a story return ([notes](work/notes/20261212-132012.md)). Both wait on the owner.
+- Test saves for people: `tools/test_saves/` makes 55 Gun Test saves (every gun in every material, five skill levels) and one Magic Test save (144 spells, spellmaker access, 8 awake monsters). Not yet in the play folder, which needs a newer build first. ([gun notes](work/notes/20261212-105217.md), [magic notes](work/notes/20261212-124604.md))
+- Daggerfall's data no longer goes through Doom's network stream, so moving many guns or looting many piles in one visit can't crash with "Attempted to write past end of stream"; the build fails if new code sends it there again. ([notes](work/notes/20261212-124212.md))
+- Quests repeat: the same giver at the same place and game minute offers the same quest, with the same people, foes, names and foe spawn rolls, also after a save and load. ([notes](work/notes/20261212-121915.md))
+- The player install no longer forces Doom into a window: it starts fullscreen or windowed as last set in Options. Not yet tried in a real install. ([notes](work/notes/20261212-124034.md))
+- Supply crate piles are gone from dungeons; all other dungeon loot stays where it was. A save made inside a dungeon no longer loads if that dungeon's map is rebuilt. ([notes](work/notes/20261212-122335.md))
+- All ammo prices tripled in every tier (Regular: 9 gold a bullet, 27 a shell, 90 a rocket or cell); ammo in old saves and shop stock is repriced on load. ([notes](work/notes/20261212-122823.md))
+- Shop ammo comes as shop lots: weapon smiths and armourers carry lots of one rare material and often a big specialty (300 to 2000), general stores about 200 of each basic kind, other shops a few odd stacks. Total shop ammo is 12% lower than before; how to raise it is open. ([notes](work/notes/20261212-111857.md))
+- Civil War armies are normal enemies: either side attacks you on sight or sound, and they still fight each other. The stances that ignored you are gone. ([notes](work/notes/20261212-120803.md))
+- Touch spells land on the monster in punch reach, or at punch reach in front of you. ([notes](work/notes/20261212-105207.md))
+- Crowd spells (Paralyze, Silence, Pacify, Charm) reach only what Doom's splash would, so walls and closed doors stop them. ([notes](work/notes/20261212-115319.md))
 - Every Daggerfall weapon or shield in loot, shops, rewards and starting gear is now a Doom gun of the same material, with its enchantments and name; arrows become bullets. Artifact powers do not work on the guns yet. ([notes](work/notes/20261212-105532.md))
 - Lane saves no longer commit logs or build output (they are moved to the run's `left-out` folder) and stop if a file holds a machine or license identifier. ([notes](work/notes/20261212-105312.md))
 - Loading a save drops a quest teleport or Recall under way, weapon heat and unreported XP from the game being left; Daggerfall stays paused for as long as Doom is loading. ([notes](work/notes/20261212-092935.md))
@@ -19,6 +52,23 @@ What is done on the project, newest first. Agents do not need to read this unles
 - Monster-drop piles and player-dropped piles far from the entrance survive leaving and loading, and all of a dungeon's own treasure piles are listed on arrival. ([notes](work/notes/20261212-084900.md))
 - Shops stock Doom guns after loading a save in a fresh session. ([notes](work/notes/20261212-084905.md))
 - Loading closes any open Daggerfall window and drops a pending level-up from the game being left. Doom's close key keeps the level-up sheet open until its points are spent. ([notes](work/notes/20261212-084855.md))
+
+## 2026-12-06 to 2026-12-09
+
+Merged after the play build (38505dad); written up late, on 2026-12-12.
+
+- Guns of Silver to Daedric are drawn in their material's colour on the floor, in hand and in the inventory. ([notes](work/notes/20261206-200610.md))
+- Weapon heat prototype: guns heat up and shimmer as they fire. Still being tuned. ([notes](work/notes/20261209-223238.md))
+- Invisible and nearly invisible enemies no longer spawn; the Spectre's shimmer stays. ([notes](work/notes/20261209-223300.md))
+- A quest foe leads its own pack, and leaders inside houses are smaller than an Arachnotron. ([notes](work/notes/20261209-174109.md))
+- You can fall twice as far before it hurts. ([notes](work/notes/20261208-224006.md))
+- Footsteps follow the ground: soft on grass, loud on stone and wood. ([notes](work/notes/20261206-191338.md))
+- Attributes have new descriptions, and each point of Strength carries 2 kg. ([notes](work/notes/20261206-204036.md))
+- The Skills menu looks like a Daggerfall screen. ([notes](work/notes/20261206-212133.md))
+- Fewer stray engine messages reach the player's screen. ([notes](work/notes/20261206-202306.md))
+- Energy Weapons counts for the starting gun. ([notes](work/notes/20261209-174119.md))
+- Entering a place no longer resends every recorded death. ([notes](work/notes/20261208-221208-bugfixb.md))
+- Left-clicking a lockpick no longer says it is broken. ([notes](work/notes/20261208-225418.md))
 
 ## 2026-12-04
 

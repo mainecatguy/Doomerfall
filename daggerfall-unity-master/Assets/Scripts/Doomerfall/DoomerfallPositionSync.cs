@@ -27,16 +27,20 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         const int DefaultSyncHz = 10;
         const float IndoorFootClearance = 0.05f;
         const int TeleportPixels = 2; // Farther than this, streaming would have nothing loaded at the target.
+        // After a fast travel, how long Doom may run (live, not loading) without arriving before Daggerfall follows it.
+        // Doom's main thread blocks while it converts a town it has never visited (39 s and 57 s seen, up to its 120 s
+        // limit) and publishes nothing then, so that time does not count: the wait restarts once Doom is live again.
         const long TravelHoldNs = 30000000000;
+        const long DoomSilentNs = 1000000000; // Doom publishes every frame; a state this old means its main thread is blocked.
 
         long applyIntervalNs = 1000000000L / DefaultSyncHz;
         long nextIndoorApplyNs;
         bool indoorLandingPending, savedFootsteps, testWaterBlocks, sawSwimming, sawSubmerged;
         int testSink; // Test only. 1 aims into flooded water with the guard on, 2 with it off.
         readonly SyncStats outdoorStats = new SyncStats(), indoorStats = new SyncStats();
-        bool travelHold;
+        bool travelHold, travelDoomBusy;
         int travelX, travelY;
-        long travelHoldUntilNs;
+        long travelHoldUntilNs, travelHoldStartNs;
         DoomerfallBridge bridge;
         DoomerfallTransition transition;
         bool logAfterExit;
@@ -172,14 +176,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (peer.mapPixelX == travelX && peer.mapPixelY == travelY)
                 {
                     travelHold = false;
-                    bridge.LogLine(string.Format("travel: Doom reached pixel {0},{1}", travelX, travelY));
+                    bridge.LogLine(string.Format("travel: Doom reached pixel {0},{1}, {2:F1} s after the hold began", travelX, travelY, (nowNs - travelHoldStartNs) / 1e9));
                 }
+                else if (DoomBusy(nowNs))
+                    return;
                 else if (nowNs < travelHoldUntilNs)
                     return;
                 else
                 {
                     travelHold = false;
-                    bridge.LogLine("error: Doom did not arrive after fast travel, following Doom's position");
+                    bridge.LogLine(string.Format("error: Doom did not arrive after fast travel ({0:F1} s), following Doom's position", (nowNs - travelHoldStartNs) / 1e9));
                 }
             }
 
@@ -305,7 +311,27 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             travelHold = true;
             travelX = pixelX;
             travelY = pixelY;
-            travelHoldUntilNs = DfbNative.dfb_now_ns() + TravelHoldNs;
+            travelHoldStartNs = DfbNative.dfb_now_ns();
+            travelHoldUntilNs = travelHoldStartNs + TravelHoldNs;
+            travelDoomBusy = false;
+        }
+
+        // During a travel hold: true while Doom is still working on the trip (its main thread blocked in a conversion,
+        // or a loading hold). The wait for its arrival then starts over from when it is live again.
+        bool DoomBusy(long nowNs)
+        {
+            long age = DfbNative.dfb_peer_state_age_ns(bridge.Session);
+            bool busy = age < 0 || age >= DoomSilentNs || bridge.DoomLoading;
+            if (busy)
+                travelHoldUntilNs = Math.Max(travelHoldUntilNs, nowNs + TravelHoldNs);
+            if (busy != travelDoomBusy)
+            {
+                travelDoomBusy = busy;
+                bridge.LogLine(string.Format(busy ? "travel: Doom is busy ({0:F1} s without a state, loading {1}), Daggerfall keeps the new position"
+                    : "travel: Doom is live again after {2:F1} s, still waiting for it to reach pixel {3},{4}",
+                    age / 1e9, bridge.DoomLoading, (nowNs - travelHoldStartNs) / 1e9, travelX, travelY));
+            }
+            return busy;
         }
 
         /// <summary>True from a fast travel (or ship teleport) until Doom reports it has arrived on the new map pixel.</summary>

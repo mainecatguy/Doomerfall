@@ -103,7 +103,7 @@ weapon DoomerfallInfantryRifle DRLA rifle rifle common 4.5 1 DoomerfallInfantryR
 weapon DoomerfallLeverActionRifle DRLA rifle rifle common 4 1 DoomerfallLeverActionRifle
 weapon DoomerfallHuntingRifle DRLA rifle rifle uncommon 4.5 1 DoomerfallHuntingRifle
 weapon RLBFG10K DRLA superweapon superweapon veryrare 12 1 RLBFG10KPickup,RLBFG10KPickupModded
-weapon RLBFG9000 DRLA superweapon superweapon common 19.5 1 RLBFG9000Pickup,RLBFG9000PickupModded
+weapon RLBFG9000 DRLA superweapon superweapon uncommon 19.5 1 RLBFG9000Pickup,RLBFG9000PickupModded
 weapon RLBFGInfinity DRLA superweapon superweapon legendary 16.25 1 RLBFGInfinityPickup,RLBFGInfinityPickupModded
 weapon RLBiggestFuckingGun DRLA superweapon superweapon veryrare 15 1 RLBiggestFuckingGunPickup,RLBiggestFuckingGunPickupModded
 weapon RLBirdClipboard DRLA chainsaw chainsaw legendary 5.75 1 RLBirdClipboardPickup,RLBirdClipboardPickupModded

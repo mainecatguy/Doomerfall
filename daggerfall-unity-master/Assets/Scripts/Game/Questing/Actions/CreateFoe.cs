@@ -111,8 +111,10 @@ namespace DaggerfallWorkshop.Game.Questing
             ulong gameSeconds = DaggerfallUnity.Instance.WorldTime.DaggerfallDateTime.ToSeconds();
 
             // Init spawn timer on first update
+            // Doomerfall: from the quest's seed, the foe and this action's numbers (QuestSeed)
             if (lastSpawnTime == 0)
-                lastSpawnTime = gameSeconds - (uint)UnityEngine.Random.Range(0, spawnInterval);
+                using (new Items.LootSeed.Scope(Items.LootSeed.Of(QuestSeed.FoeStart, foeSymbol.Name, ParentQuest.Seed, spawnInterval, spawnChance, spawnMaxTimes)))
+                    lastSpawnTime = gameSeconds - (uint)UnityEngine.Random.Range(0, spawnInterval);
 
             // Do nothing if max foes already spawned
             // This can be cleared on next set/rearm
@@ -134,7 +136,11 @@ namespace DaggerfallWorkshop.Game.Questing
                 lastSpawnTime = gameSeconds;
 
                 // Roll for spawn chance
-                if (Dice100.FailedRoll(spawnChance))
+                // Doomerfall: from the quest's seed, the foe and the game minute (QuestSeed)
+                bool failed;
+                using (new Items.LootSeed.Scope(Items.LootSeed.Of(QuestSeed.FoeChance, foeSymbol.Name, ParentQuest.Seed, (long)(gameSeconds / 60))))
+                    failed = Dice100.FailedRoll(spawnChance);
+                if (failed)
                     return;
 
                 // Get the Foe resource

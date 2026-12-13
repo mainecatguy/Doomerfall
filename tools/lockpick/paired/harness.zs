@@ -3,7 +3,8 @@ version "4.14"
 // Test only: locked dungeon doors with both real games (tools/lockpick/paired/run_paired.py). Enters Privateer's Hold
 // by the town door, waits for Daggerfall's door facts to arm the locks, walks to the locked door @LOADID@, and presses
 // the real Use on it:
-//   no picks (Daggerfall's -dflocktest held them back) -> refused; with picks: damage cancel, miss; action records
+//   no picks (Daggerfall's -dflocktest held them back) -> refused; with picks: the target count Daggerfall sent, damage
+//   not stopping it, pushed out of reach ending it, misses using retries until a pick breaks, Escape; action records
 //   17, 16, 18, 20 through DFAction.Perform (Doom's own lock); then a hit opens it; autosave.
 // The New Game run (@NEWGAME@ = 1) starts inside from the real New Game flow and uses the starting picks (no refusal case).
 // The load run (@LOADRUN@ = 1) closes the door again after the load and checks it is still unlocked, then makes it
@@ -111,6 +112,24 @@ class DLHarness : EventHandler
 			}
 		}
 		return false;
+	}
+
+	int age, ageSerial;	// tics since the attempt with this serial started
+	int healthBefore, picksAtStart, retriesAtStart, misses, lastPlace;
+	bool survived, broke, escaped;
+
+	// The pointer over an unlit target, or clear of every target by a margin (the minigame menu's Use or Fire is sent
+	// as its network event, "dflp_place").
+	static bool Under(DoomerfallPickGame g)
+	{
+		for (int i = 0; i < g.targets; i++) if (!g.lit[i] && g.Off(g.pointer, i) <= g.arc / 2 - 0.01) return true;
+		return false;
+	}
+
+	static bool Clear(DoomerfallPickGame g)
+	{
+		for (int i = 0; i < g.targets; i++) if (g.Off(g.pointer, i) <= g.arc / 2 + 10) return false;
+		return true;
 	}
 
 	void Back(PlayerPawn p)
@@ -270,25 +289,49 @@ class DLHarness : EventHandler
 				timer = 0;
 			}
 			break;
-		case 3: // Daggerfall's test gives 3 picks 20 s after entry. Then: damage cancel.
-			Back(p);
+		case 3: // Daggerfall's test gives 3 picks 20 s after entry. Damage does not stop picking; being pushed out of reach does.
+			if (!g || g.serial != ageSerial || age < 20) Back(p);
 			if (timer == 35 * 22) PressUse(p);
-			if (timer > 35 * 22 && g && g.age == 8) p.DamageMobj(null, null, 1, 'None', DMG_NO_ARMOR);
-			if (timer > 35 * 22 && g) started = true;
-			if (timer == 35 * 22 + 105)
+			if (timer > 35 * 22 && g)
 			{
-				Report(started && !g && Shut(), "damage cancels the attempt and the door stays shut");
+				if (g.serial != ageSerial) { ageSerial = g.serial; age = 0; } else age++;
+				if (!started)
+				{
+					started = true;
+					Console.Printf("DLINFO minigame from Daggerfall: lock %d targets %d retries %d picks %d chance %d", door.lockValue, g.targets, g.retries, g.picks, g.chance);
+					Report(g.targets == 1, String.Format("lock %d (lowest range) shows 1 target (%d)", door.lockValue, g.targets));
+					healthBefore = p.health;
+				}
+				if (age == 8) p.DamageMobj(null, null, 1, 'None', DMG_NO_ARMOR);
+				if (age == 16) survived = p.health < healthBefore;
+				if (age == 20) p.SetOrigin(spot - (cos(face), sin(face), 0) * 200, false); // pushed back, away from the door
+			}
+			if (timer == 35 * 22 + 140)
+			{
+				Report(started && survived, "damage hurts the player and does not stop the minigame");
+				Report(started && !g && Shut(), "pushed out of reach of the door ends it and the door stays shut");
 				phase = 4; timer = 0; started = false;
 			}
 			break;
-		case 4: // A miss.
+		case 4: // Misses: retries first, then a pick breaks and the targets reset; then Escape quits.
 			Back(p);
 			if (timer == 35) PressUse(p);
-			if (g) { started = true; if (g.Off(g.pointer) >= 120) presser.press = BT_ATTACK; }
-			if (timer == 35 * 5)
+			if (g)
 			{
-				Report(started && !g && Shut(), "a miss leaves the door shut");
-				phase = 6; timer = 0; started = false;
+				if (!started) { started = true; picksAtStart = g.picks; retriesAtStart = g.retries; }
+				if (g.picks < picksAtStart && !escaped)
+				{
+					broke = g.retriesLeft == g.retries;
+					EventHandler.SendNetworkEvent("dflp_cancel", 1); // the menu's Escape
+					escaped = true;
+				}
+				else if (!escaped && timer - lastPlace > 3 && Clear(g)) { EventHandler.SendNetworkEvent("dflp_place"); lastPlace = timer; misses++; }
+			}
+			if (timer == 35 * 12)
+			{
+				Report(started && misses == retriesAtStart + 1 && broke, String.Format("%d misses with %d retries break one pick and reset the retries", misses, retriesAtStart));
+				Report(started && escaped && !g && Shut(), "Escape quits and the door stays shut");
+				phase = 6; timer = 0; started = false; lastPlace = -100;
 			}
 			break;
 		// The action records, then the hit last, so the autosave follows the hit directly.
@@ -325,7 +368,7 @@ class DLHarness : EventHandler
 			}
 			if (ENDCASE == 1) break;
 			if (timer == 35) PressUse(p);
-			if (g) { started = true; if (g.Off(g.pointer) <= g.arc / 2 - 0.01) presser.press = BT_ATTACK; }
+			if (g) { started = true; if (timer - lastPlace > 3 && Under(g)) { EventHandler.SendNetworkEvent("dflp_place"); lastPlace = timer; } }
 			if (timer == 35 * 6)
 			{
 				Report(started && !g && door.swung > 0 && door.lockValue == 0, "a hit unlocks and opens the door");

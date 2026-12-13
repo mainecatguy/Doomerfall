@@ -163,8 +163,8 @@ class DoomerfallEncounterPlanTest : StaticEventHandler
 			list = list .. (i ? "|" : "") .. String.Format("%s:%s:%s:%s:%d:%d:%s", e.role, e.m.cls.GetClassName(), d.kindName[e.m.kind],
 				e.m.group, e.m.tier, e.share, e.parent >= 0 ? "v" .. e.parent : "-");
 		}
-		Console.Printf("ENCPLAN army idx=%d side=%s anchorkind=%s anchorthemed=%d coherence=%d tierlean=%d stance=%s theme=%s region=%s regionref=%s entries=%s",
-			index, side, a.entries.Size() ? d.kindName[a.anchorKind] : "-", a.anchorThemed, a.coherence, a.tierLean, a.stance,
+		Console.Printf("ENCPLAN army idx=%d side=%s anchorkind=%s anchorthemed=%d coherence=%d tierlean=%d theme=%s region=%s regionref=%s entries=%s",
+			index, side, a.entries.Size() ? d.kindName[a.anchorKind] : "-", a.anchorThemed, a.coherence, a.tierLean,
 			a.themeHow, a.regionHow, a.regionRef ? String.Format("%s", a.regionRef.cls.GetClassName()) : "-", list);
 	}
 }

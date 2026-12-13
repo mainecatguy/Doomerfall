@@ -7,7 +7,6 @@
 // creature's type, and Daggerfall decides and keeps its corpse (DoomerfallTownspeople.OnCorpsePlace), as for a
 // townsperson. Nothing here runs unless a DFCreature exists in a bridge session.
 
-#include <chrono>
 #include <cinttypes>
 #include <cmath>
 
@@ -25,7 +24,32 @@ void DD_CorpseFellAs(dfb_session *session, AActor *mo, uint64_t id, bool interio
 namespace
 {
 constexpr int MoveRecords = 0, AttackRecords = 5, HurtRecords = 10, IdleRecords = 15;
-uint64_t serial;
+uint64_t Fnv(uint64_t h, uint64_t v)
+{
+	for (int k = 0; k < 8; k++) h = (h ^ uint8_t(v >> (8 * k))) * 0x100000001b3ull;
+	return h;
+}
+
+// An id from the map's name, the creature's spawn point, archive and type; never the clock.
+uint64_t FixedId(FLevelLocals *Level, AActor *mo, PClassActor *cls)
+{
+	uint64_t h = 0xcbf29ce484222325ull;
+	for (const char *c = Level->MapName.GetChars(); *c; c++) h = (h ^ uint8_t(tolower(*c))) * 0x100000001b3ull;
+	const DVector3 at = mo->SpawnPoint;
+	h = Fnv(h, uint64_t(int64_t(floor(at.X * 16))));
+	h = Fnv(h, uint64_t(int64_t(floor(at.Y * 16))));
+	h = Fnv(h, uint64_t(int64_t(floor(at.Z * 16))));
+	h = Fnv(h, uint64_t(uint32_t(mo->args[0])) << 32 | uint32_t(mo->args[1]));
+	for (;;)
+	{
+		const uint64_t id = (h ^ (h >> 60)) & ((1ull << 60) - 1);
+		bool taken = id == 0;
+		auto it = Level->GetThinkerIterator<AActor>(cls->TypeName);
+		while (AActor *other = it.Next()) if (other != mo && other->ddRecordId == id) { taken = true; break; }
+		if (!taken) return id;
+		h = Fnv(h, 1);
+	}
+}
 
 PClassActor *CreatureClass() { return PClass::FindActor("DFCreature"); }
 
@@ -72,13 +96,9 @@ void DD_CreaturesTick(FLevelLocals *Level)
 	while (AActor *mo = it.Next())
 	{
 		if (mo->health <= 0) continue;
-		// A Daggerfall corpse is kept under the body's id. One not given an id by its spawner gets one that no earlier
-		// session used (tag 0, a clock-based serial), so a saved corpse never matches a new creature.
-		if (!mo->ddRecordId)
-		{
-			if (!serial) serial = uint64_t(std::chrono::system_clock::now().time_since_epoch().count());
-			mo->ddRecordId = ++serial & ((1ull << 60) - 1);
-		}
+		// A Daggerfall corpse is kept under the body's id. One not given an id by its spawner gets one from fixed facts
+		// (tag 0): its map, spawn point, archive and type. Two at one spot take the next free number.
+		if (!mo->ddRecordId) mo->ddRecordId = FixedId(Level, mo, cls);
 		const double yaw = mo->Angles.Yaw.Degrees();
 		if (!DD_MobileSprite(mo, mo->args[0], RecordsFor(mo), yaw, camera))
 			DD_MobileSprite(mo, mo->args[0], MoveRecords, yaw, camera);

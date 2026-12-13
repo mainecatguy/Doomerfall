@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x6ec424a44161e19dUL;
+        public const ulong SchemaHash = 0xc8aaa54b3f520556UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -134,6 +134,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_MAGIC = 183;  // UZ to DF; payload: dfb_doom_item, request DFB_MAGIC_*
         public const uint MAGIC_CAST = 1;  // the cast key: cast the ready spell, or ready the last spell again (Daggerfall's Recast)
         public const uint MAGIC_HIT = 2;  // the player damaged a monster; ends Normal invisibility, chameleon and shadow
+        public const uint MAGIC_SOUL = 3;  // a monster under the player's Soul Trap died
+        public const uint MAGIC_SOUL_STAR = 4;  // the player killed an untrapped monster while DFB_MAGIC_F_AZURAS_STAR was on
         public const ushort KIND_DOOR_USE = 190;  // UZ to DF; Use on a shut door Doom holds locked; state is its live lock value; payload: dfb_door
         public const ushort KIND_DOOR_STATE = 191;  // DF to UZ; an answer to DOOR_USE (flags DFB_DOOR_PICK or _OPEN); payload: dfb_door
         public const ushort KIND_LOCKPICK = 192;  // UZ to DF; the minigame result for a DFB_DOOR_PICK answer; state is DFB_PICK_*; Doom opens the door itself on a hit; payload: dfb_door
@@ -143,11 +145,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_DOOR_TEXT = 194;  // DF to UZ; a HUD message about a door (Daggerfall's words); payload: dfb_info_text; DFB_INFO_MORE as on INFO_TEXT
         public const uint DOOR_DUNGEON = 1;
         public const uint DOOR_BUILDING = 2;
-        public const uint PICK_MISS = 0;  // dfb_door.state on DFB_KIND_LOCKPICK
+        public const uint PICK_MISS = 0;  // dfb_door.state on DFB_KIND_LOCKPICK: a pick broke and the attempt ended (the player's last pick)
         public const uint PICK_HIT = 1;
         public const uint PICK_CANCEL = 2;
+        public const uint PICK_BREAK = 3;  // a pick broke and the minigame goes on with the next one; another result follows
         public const uint DOOR_OPEN = 1;  // dfb_door.flags: unlock this door and open it, not as the player's toggle (Castle Daggerfall's foyer doors)
-        public const uint DOOR_PICK = 2;  // start the minigame with chance; picks is the count held
+        public const uint DOOR_PICK = 2;  // start the minigame with chance, targets and retries; picks is the count held
         public const ushort KIND_PLAIN_LOAD = 220;  // DF to UZ; payload: dfb_plain_load
         public const ushort KIND_QUEST_MOVE = 222;  // DF to UZ; a quest moved the player ('teleport pc', 'transfer pc'); Doom goes to that place as a plain load does, and Daggerfall holds its position sync until Doom reports it; payload: dfb_plain_load
         public const ushort KIND_QUEST_MOVE_END = 223;  // UZ to DF; Doom finished following a QUEST_MOVE: it arrived, or it gave up (stuck), and Daggerfall ends its hold at once; payload: dfb_quest_move_end
@@ -271,7 +274,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint HOTKEY_HAND = 2;  // the item in hand: the gun Doom holds (or the fist) came from this square
         public const uint SHEET_SLOT = 0;
         public const int SHEET_FORMAT_VERSION = 14;  // 14: magic fields 203-209; 3: skill slots 4-6 are the gun skills, 7-12 unused; 4: slot 7 is Pistols; 5: slot 8 is Rifles; 6: slots 9-10 are Energy Weapons and Melee; 7: Automatics perk rules; 8: Explosives perk rules; 9: Shotguns perk rules; 10: Energy Weapons perk rules; 11: Energy Weapons burn rules; 12: Pistols perk rules; 13: Automatics bands, free shot, suppression
-        public const int SHEET_INTS = 224;
+        public const int SHEET_INTS = 227;
         public const int SHEET_FORMAT = 0;  // DFB_SHEET_FORMAT_VERSION
         public const int SHEET_EPOCH = 1;
         public const int SHEET_VALID = 2;  // 1 when this describes the current, fully loaded character
@@ -370,13 +373,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const int SHEET_SHIELD_LEFT = 208;  // Shield's absorb pool left, in HP; 0 for no shield
         public const int SHEET_SHIELD_MAX = 209;  // the pool it started with
         public const int SHEET_CROWD_CASTS = 210;  // crowd-control casts released since Daggerfall started; Doom applies the one below when it rises
-        public const int SHEET_CROWD_AT_RANGE = 211;  // 1: the cast flies from the player and centers where it hits; 0: it centers on the caster
+        public const int SHEET_CROWD_AT_RANGE = 211;  // 1: the cast flies from the player and centers where it hits; 2: touch, centers on what the player touches; 0: it centers on the caster
         public const int SHEET_CROWD_EFFECTS = 212;  // DFB_CROWD_COUNT groups of 3 in DFB_CROWD_* order: enemies, seconds, radius in metres; enemies 0 when that effect is not in the cast
         public const int CROWD_PARALYZE = 0;
         public const int CROWD_SILENCE = 1;  // Ranged Attack Suppression
         public const int CROWD_PACIFY = 2;
         public const int CROWD_CHARM = 3;  // Turncoat
-        public const int CROWD_COUNT = 4;
+        public const int CROWD_SOUL_TRAP = 4;  // goal magic 5: a trapped monster's death sends DFB_MAGIC_SOUL
+        public const int CROWD_COUNT = 5;
         public const int MAGIC_F_LEVITATE = 0x1;
         public const int MAGIC_F_SLOWFALL = 0x2;
         public const int MAGIC_F_CONCEAL_NORMAL = 0x4;  // invisibility, chameleon or shadow, Normal: monsters aim badly
@@ -390,6 +394,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const int MAGIC_F_DETECT_ENEMY = 0x400;  // Detect Enemy: the automap marks monsters within 40 m
         public const int MAGIC_F_DETECT_TREASURE = 0x800;  // Detect Treasure: the automap marks items within 40 m
         public const int MAGIC_F_DETECT_MAGIC = 0x1000;  // Detect Magic: the automap marks magic items within 40 m
+        public const int MAGIC_F_AZURAS_STAR = 0x2000;  // Azura's Star is equipped and empty: Doom reports the player's kills (DFB_MAGIC_SOUL_STAR)
         public const uint UI_NONE = 0;
         public const uint UI_TRAVEL_MAP = 1;
         public const uint UI_INVENTORY = 2;
@@ -992,7 +997,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         [FieldOffset(16)] public int chance;  // Daggerfall's lockpicking chance, 5 to 95
         [FieldOffset(20)] public int picks;  // Lockpicks the player holds
         [FieldOffset(24)] public uint flags;  // DFB_DOOR_OPEN, _PICK, _ARM, _FACT
-        [FieldOffset(28)] public uint pad;
+        [FieldOffset(28)] public ushort targets;  // on a _PICK answer: the minigame's targets, 1 to 5, from the lock value
+        [FieldOffset(30)] public ushort retries;  // on a _PICK answer: misses allowed per pick before it breaks, 0 to 4, from Lockpicking
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 464)]

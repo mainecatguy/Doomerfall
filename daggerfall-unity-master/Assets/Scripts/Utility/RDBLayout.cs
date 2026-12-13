@@ -507,8 +507,10 @@ namespace DaggerfallWorkshop.Utility
             randomEnemiesNode.transform.parent = go.transform;
 
             // Seed random generator
-            UnityEngine.Random.InitState(seed);
-
+            // Doomerfall: from the seed (DaggerfallDungeon passes the location id) and the block, inside a scope that puts
+            // Unity's and DFRandom's shared state back afterwards (LootSeed.DungeonEnemyPick)
+            using (new LootSeed.Scope(LootSeed.Of(LootSeed.DungeonEnemyPick, blockData.Name, seed)))
+            {
             bool alternateRandomEnemySelection = DaggerfallUnity.Settings.AlternateRandomEnemySelection;
 
             if (!alternateRandomEnemySelection) // Classic enemy selection
@@ -541,6 +543,7 @@ namespace DaggerfallWorkshop.Utility
                         AddRandomRDBEnemy(editorObjects[i], dungeonType, monsterPower, monsterVariance, randomEnemiesNode.transform, ref blockData, startMarkers, serialize);
                 }
             }
+            }   // Doomerfall: end of the seeded scope
         }
 
         /// <summary>
@@ -1595,7 +1598,8 @@ namespace DaggerfallWorkshop.Utility
                 loadID = (ulong)(blockData.Position + obj.Position);
 
             // Randomise container texture
-            int iconIndex = UnityEngine.Random.Range(0, DaggerfallLootDataTables.randomTreasureIconIndices.Length);
+            // Doomerfall: the pile's own fixed seed picks (LootSeed.PileIcon), not the shared generator
+            int iconIndex = (LootSeed.ForDungeonObject(LootSeed.PileIcon, blockData.Name, obj.XPos, obj.YPos, obj.ZPos) & 0x7fffffff) % DaggerfallLootDataTables.randomTreasureIconIndices.Length;
             int iconRecord = DaggerfallLootDataTables.randomTreasureIconIndices[iconIndex];
 
             // Find bottom of marker in world space

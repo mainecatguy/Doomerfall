@@ -22,9 +22,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     internal static class DoomerfallCrowdSpells
     {
         internal const int EnemiesCap = 100, RadiusCap = 20;
-        static readonly int[] SecondsCap = { 60, 120, 120, 120 };       // Dfb.CROWD_* order
-        static readonly double[] CostShare = { 1.0, 0.5, 1.0 / 3, 0.75 };
-        static readonly string[] Names = { "Paralyze", "Silence", "Pacify", "Charm" };
+        // Soul Trap (goal magic 5) is the fifth: it uses the same numbers, and a trapped monster's death fills a soul gem
+        // (DoomerfallSouls). Its share is Pacify's: it does nothing to the fight.
+        static readonly int[] SecondsCap = { 60, 120, 120, 120, 120 };       // Dfb.CROWD_* order
+        static readonly double[] CostShare = { 1.0, 0.5, 1.0 / 3, 0.75, 1.0 / 3 };
+        static readonly string[] Names = { "Paralyze", "Silence", "Pacify", "Charm", "Soul Trap" };
 
         // Standard settings (shops and converted spells): base, plus, per N levels for enemies, seconds, radius.
         static readonly int[][] Standard =
@@ -33,9 +35,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             new[] { 4, 1, 2, 6, 1, 2, 6, 1, 4 },    // Ranged Attack Suppression
             new[] { 3, 1, 2, 20, 2, 1, 6, 1, 4 },   // Pacify
             new[] { 1, 1, 4, 8, 1, 2, 4, 1, 4 },    // Charm
+            new[] { 1, 1, 4, 10, 2, 1, 4, 1, 4 },   // Soul Trap
         };
-
-        static double debt;     // magicka spent past the whole points taken from Daggerfall's pool, 0 to 1
 
         internal static bool Active { get { return DoomerfallBridge.SessionActive; } }
 
@@ -47,6 +48,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (key == "Silence") return Dfb.CROWD_SILENCE;
             if (key.StartsWith("Pacify-")) return Dfb.CROWD_PACIFY;
             if (key == "Charm") return Dfb.CROWD_CHARM;
+            if (key == "SoulTrap") return Dfb.CROWD_SOUL_TRAP;
             return -1;
         }
 
@@ -230,7 +232,6 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         static void Init()
         {
             SaveLoadManager.OnLoad += OnLoad;
-            SaveLoadManager.OnStartLoad += data => debt = 0;
         }
 
         /// <summary>After a load: every crowd effect of a spellbook spell without the Marker (an old Daggerfall spell, or a
@@ -286,16 +287,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // ---- magicka with fractions ----
 
         /// <summary>The pool with its fraction: Daggerfall's whole points less what has been spent past them.</summary>
-        internal static double Pool(PlayerEntity player) { return player.CurrentMagicka - debt; }
+        internal static double Pool(PlayerEntity player) { return player.CurrentMagicka - player.MagickaDebt; }
 
         /// <summary>Spends a fractional cost: whole points come off Daggerfall's pool, the rest is carried.</summary>
         internal static void Spend(PlayerEntity player, double cost)
         {
-            double total = debt + Math.Max(0, cost);
+            double total = player.MagickaDebt + Math.Max(0, cost);
             int whole = (int)Math.Floor(total + 1e-9);
             if (whole > 0)
                 player.DecreaseMagicka(whole);
-            debt = Math.Max(0, total - whole);
+            player.MagickaDebt = Math.Max(0, total - whole);
         }
 
         internal static string Name(int index) { return Names[index]; }

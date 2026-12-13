@@ -31,25 +31,34 @@ set "DF=@DAGGER@"
 if not exist "%HERE%run\saves" mkdir "%HERE%run\saves"
 set BINDS=
 if not exist "%HERE%run\uzdoom.ini" set BINDS=--uzdoom-arg +bind --uzdoom-arg q --uzdoom-arg "netevent df_info" --uzdoom-arg +bind --uzdoom-arg i --uzdoom-arg "netevent df_inventory" --uzdoom-arg +bind --uzdoom-arg k --uzdoom-arg "netevent df_fast_travel" --uzdoom-arg +bind --uzdoom-arg j --uzdoom-arg "netevent df_journal" --uzdoom-arg +bind --uzdoom-arg z --uzdoom-arg "netevent df_rest" --uzdoom-arg +bind --uzdoom-arg p --uzdoom-arg "netevent df_character" --uzdoom-arg +bind --uzdoom-arg backspace --uzdoom-arg "netevent df_spellbook" --uzdoom-arg +bind --uzdoom-arg y --uzdoom-arg "netevent df_status" --uzdoom-arg +bind --uzdoom-arg t --uzdoom-arg "netevent df_transport" --uzdoom-arg +bind --uzdoom-arg u --uzdoom-arg "netevent df_skills" --uzdoom-arg +bind --uzdoom-arg x --uzdoom-arg "netevent df_cast"
-start "" "%HERE%doomerfall-launcher.exe" --nodraw --uzdoom "%HERE%uzdoom\uzdoom.exe" --dfu "%HERE%dfu\DaggerfallUnity.exe" --iwad "@IWAD@" @MODS_FIRST@--mod "@MODS@\DoomRL_Arsenal_1.1.5.pk3" --mod "@MODS@\DoomRL_Monsters_Beta_7.3.pk3" --mod "@MODS@\drlax_1.2b.pk3" --mod "%DATA%\ddruntime.pk3" --mod "%DATA%\overworld.pk3" --mod "%DATA%\privateershold.wad" --mod "%DATA%\privateershold_mesh.pk3" --mod "%DATA%\privateershold_doors.pk3" --mod "%HERE%dfitems.pk3" --mod "%HERE%doomerfall.pk3" --mod "%HERE%doomerfall-drla.pk3"@MODS_LAST@ --uzdoom-cwd "%HERE%run" --log "%HERE%run\launcher.log" --uzdoom-arg -dfflow --uzdoom-arg -config --uzdoom-arg "%HERE%run\uzdoom.ini" --uzdoom-arg -savedir --uzdoom-arg "%HERE%run\saves" --uzdoom-arg -dfbridgelog --uzdoom-arg "%HERE%run\uz.log" --uzdoom-arg -ddtowncache --uzdoom-arg "%DATA%\cache" --uzdoom-arg -ddconverter --uzdoom-arg "%DATA%\converter\DungeonConverter.exe" --uzdoom-arg -ddarena2 --uzdoom-arg "%DF%\ARENA2" --uzdoom-arg +vid_fullscreen --uzdoom-arg 0 --uzdoom-arg +wipetype --uzdoom-arg 0 --uzdoom-arg +i_pauseinbackground --uzdoom-arg 0 --uzdoom-arg +i_soundinbackground --uzdoom-arg 1 --uzdoom-arg +dd_dev --uzdoom-arg 1 --dfu-arg -dfflow --dfu-arg "%DF%" --dfu-arg -dfbridgelog --dfu-arg "%HERE%run\df.log" --dfu-arg -screen-fullscreen --dfu-arg 0 --dfu-arg -screen-width --dfu-arg 1280 --dfu-arg -screen-height --dfu-arg 800 %BINDS%
+start "" "%HERE%doomerfall-launcher.exe" --nodraw --uzdoom "%HERE%uzdoom\uzdoom.exe" --dfu "%HERE%dfu\DaggerfallUnity.exe" --iwad "@IWAD@" @MODS_FIRST@--mod "@MODS@\DoomRL_Arsenal_1.1.5.pk3" --mod "@MODS@\DoomRL_Monsters_Beta_7.3.pk3" --mod "@MODS@\drlax_1.2b.pk3" --mod "%DATA%\ddruntime.pk3" --mod "%DATA%\overworld.pk3" --mod "%DATA%\privateershold.wad" --mod "%DATA%\privateershold_mesh.pk3" --mod "%DATA%\privateershold_doors.pk3" --mod "%HERE%dfitems.pk3" --mod "%HERE%doomerfall.pk3" --mod "%HERE%doomerfall-drla.pk3"@MODS_LAST@ --uzdoom-cwd "%HERE%run" --log "%HERE%run\launcher.log" --uzdoom-arg -dfflow --uzdoom-arg -config --uzdoom-arg "%HERE%run\uzdoom.ini" --uzdoom-arg -savedir --uzdoom-arg "%HERE%run\saves" --uzdoom-arg -dfbridgelog --uzdoom-arg "%HERE%run\uz.log" --uzdoom-arg -ddtowncache --uzdoom-arg "%DATA%\cache" --uzdoom-arg -ddconverter --uzdoom-arg "%DATA%\converter\DungeonConverter.exe" --uzdoom-arg -ddarena2 --uzdoom-arg "%DF%\ARENA2" --uzdoom-arg +wipetype --uzdoom-arg 0 --uzdoom-arg +i_pauseinbackground --uzdoom-arg 0 --uzdoom-arg +i_soundinbackground --uzdoom-arg 1 --uzdoom-arg +dd_dev --uzdoom-arg 1 --dfu-arg -dfflow --dfu-arg "%DF%" --dfu-arg -dfbridgelog --dfu-arg "%HERE%run\df.log" --dfu-arg -screen-fullscreen --dfu-arg 0 --dfu-arg -screen-width --dfu-arg 1280 --dfu-arg -screen-height --dfu-arg 800 %BINDS%
 '''
 
 # What to try, for the owner. One line each, written into play.bat as rem lines.
 TRY = [
-    "What to try in this build (integration at 399b9c24). If a key does nothing, bind it in Options, Customize Controls, Doomerfall Controls.",
-    " 1. Dungeons: walk to the dungeon door of any town; the Loading... screen shows for up to ~10 s on the first visit, then you are inside. Try a crypt, and Privateer's Hold. Tilted-door dungeons and loading a save inside a freshly converted dungeon are unverified.",
-    " 2. New Game has no DRLA class menu and no class kit; the fist is on hotkey 1.",
-    " 3. The new rifles (Bolt-Action, Infantry, Lever-Action, Hunting) fire one shot per pull and reload from bullets.",
-    " 4. Drop a pile of one ammo type: it shows Doom's clip, shells, rocket or cell sprite, and stays that way after leaving and coming back.",
-    " 5. A gun's Info text lists its weapon types (Automatics for the chaingun, minigun, autocannon, assault rifle chaingun).",
-    " 6. The travel map shows a danger word only for dungeons.",
-    " 7. Privateer's Hold: the hall at the top of the cave stairs holds battle rifle Former Humans; monsters are held still while you arrive.",
-    " 8. Pick up a Doom item, leave and come back or reload: it stays gone.",
-    " 9. Climb the steep stairs in Privateer's Hold: one continuous climb.",
-    "10. Outdoors, trees, rocks and plants stand where Daggerfall puts them, the same every visit (the forest past a town map's edge is still missing from a look back).",
-    "11. Z rests, J is the journal, K is fast travel, I is the inventory, Q inspects.",
-    "12. Walls everywhere now follow Daggerfall's models (exact shape): dungeons, towns, wilderness and building interiors. play-grid.bat is the old grid shape, as a fallback. A save made in play-grid.bat does not load in play.bat.",
+    "What to try in this build ({commit}). If a key does nothing, bind it in Options, Customize Controls, Doomerfall Controls.",
+    " 1. Every Daggerfall weapon or shield in loot, shops, quest rewards and starting gear is now a Doom gun of the same material, with its name and enchantments, and Silver or better is drawn in its material's colour; arrows become bullets. Visit a weaponsmith's shelves.",
+    " 2. Shop ammo comes in lots: weapon smiths and armourers carry one rare material, general stores about 200 of each basic kind. Ammo costs three times as much (9 gold a bullet, 27 a shell, 90 a rocket or cell).",
+    " 3. Closed shops and locked houses stay shut by Daggerfall's hours. Pick the lock (place 1 to 5 marks with Use or Fire; Escape quits) or cast Open.",
+    " 4. Soul Trap a Doom monster and kill it: its soul fills an empty soul gem the item maker accepts. A worn, empty Azura's Star fills from any kill.",
+    " 5. Touch spells hit what is in punch reach. Paralyze, Silence, Pacify and Charm are stopped by walls and closed doors.",
+    " 6. Civil War armies attack you on sight or sound and still fight each other. Quest targets stay out of other monsters' fights.",
+    " 7. Corpses decay after 3 game days; what they dropped stays. Monster drops and piles you drop survive leaving and loading.",
+    " 8. Monsters placed in dungeons mostly face the nearest door they can see. Supply crate piles are gone from dungeons.",
+    " 9. The world repeats: the same quest giver at the same place and minute offers the same quest, and the same container or enemy holds the same loot, also after a load.",
+    "10. The BFG 9000 is uncommon in shops, quest rewards and dungeon loot.",
+    "11. Fast travel to a big town you never visited waits for Doom to build it. Use works on witches at covens.",
+    "12. Loading a save closes open Daggerfall windows and keeps your magicka exact. Doom starts fullscreen or windowed as last set in Options. Saves made inside a dungeon in an older build may not load.",
+    "13. Guns heat up and shimmer as you fire (still being tuned). You can fall twice as far before it hurts, and footsteps follow the ground.",
 ]
+
+
+def try_lines():
+    """The TRY lines with the checkout's branch and commit, read from git."""
+    git = ["git", "-C", str(REPO)]
+    branch = subprocess.check_output(git + ["rev-parse", "--abbrev-ref", "HEAD"], text=True).strip()
+    commit = subprocess.check_output(git + ["rev-parse", "--short", "HEAD"], text=True).strip()
+    return [TRY[0].format(commit=f"{branch} at {commit}")] + TRY[1:]
 
 
 def run(args, **kw):
@@ -217,7 +226,7 @@ def main():
     first, last = install_mod_compat(target)
 
     play = PLAY.replace("@DAGGER@", str(GAME / "DAGGER")).replace("@IWAD@", str(GAME / "wads" / "DOOM2.WAD")).replace("@MODS@", str(GAME.parent / "GameMods"))
-    play = play.replace("@TRY@", "\nrem ".join(TRY)).replace("@MODS_FIRST@", first).replace("@MODS_LAST@", last)
+    play = play.replace("@TRY@", "\nrem ".join(try_lines())).replace("@MODS_FIRST@", first).replace("@MODS_LAST@", last)
     (target / "play.bat").write_text(play, newline="\r\n")
     # Dev mode: half of all dungeons start discovered on the travel map (DoomerfallDevTravel.cs).
     dev = play.replace("--dfu-arg -dfflow", "--dfu-arg -dfdevtravel --dfu-arg -dfflow", 1)

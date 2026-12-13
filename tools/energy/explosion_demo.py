@@ -19,7 +19,7 @@ from save_handshake_test import Event, DfState  # noqa: E402
 IWAD = Path(r"D:\dev\DoomDaggerfall\GameResources\wads\DOOM.WAD")
 MODS = Path(r"D:\dev\DoomDaggerfall\GameMods")
 DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3"]
-SHEET_INTS, SHEET_FORMAT_VERSION = 210, 14
+SHEET_INTS, SHEET_FORMAT_VERSION = 227, 14
 SKILLS_BASE, SKILLS_LIVE, SKILL_ENERGY = 32, 67, 9
 
 HANDLER = '''version "4.10"
