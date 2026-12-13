@@ -15,6 +15,8 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <chrono>
+#include <thread>
 
 #include "../../bridge/doomerfall_bridge.h"
 #include "dd_bridge_test.h"
@@ -39,7 +41,7 @@
 FARG_ADVANCED(dfnewgametest, "Doomerfall", "once|twice|escape", "Bridge test only: chooses New Game and a difficulty through the real menu path (escape: New Game at every return to the title, no difficulty).");
 FARG_ADVANCED(dfnewgameskill, "Doomerfall", "index", "Bridge test only: the difficulty -dfnewgametest chooses in the skill menu (default 2).");
 FARG_ADVANCED(dfplainloadtest, "Doomerfall", "once", "Bridge test only: runs dd_load_daggerfall at the title and chooses a difficulty.");
-FARG_ADVANCED(dfbridgetestpause, "Doomerfall", "ext|game|menu|console|background","Bridge test only: enters a pause state for six seconds.");
+FARG_ADVANCED(dfbridgetestpause, "Doomerfall", "ext|game|menu|menuhang|console|background", "Bridge test only: enters a pause state for six seconds.");
 FARG_ADVANCED(dfsavetest, "Doomerfall", "file|autoN", "Save test only: makes one synchronized save to this file, or N real autosaves, then quits.");
 FARG_ADVANCED(dfloadtest, "Doomerfall", "mode:file", "Load test only: cycle, cycleat (loads on a multiple of BACKUPTICS), death, menu, bad, newgame, again, restart, or resume, using this save file.");
 FARG_ADVANCED(dfhptest, "Doomerfall", "basic|monsters|poison|poisonhit", "HP sync test only: scripts hits, heals, and a lethal hit (poison modes: lethal poison at low HP).");
@@ -80,6 +82,11 @@ void SetTestPause(bool on)
 	if (!strcmp(testPause, "ext")) pauseext = on;
 	else if (!strcmp(testPause, "game")) C_DoCommand("pause");
 	else if (!strcmp(testPause, "menu")) C_DoCommand(on ? "menu_main" : "closemenu");
+	else if (!strcmp(testPause, "menuhang")) // a Doom that stops publishing while paused: Daggerfall must not stay held
+	{
+		if (!on) std::this_thread::sleep_for(std::chrono::seconds(4));
+		C_DoCommand(on ? "menu_main" : "closemenu");
+	}
 	else if (!strcmp(testPause, "console")) C_DoCommand("toggleconsole");
 	else if (!strcmp(testPause, "background")) // as WM_ACTIVATEAPP (i_input.cpp), with pausing in the background on
 	{

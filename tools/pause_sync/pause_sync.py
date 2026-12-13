@@ -1,7 +1,7 @@
 r"""Pause sync: Doom's pauses hold Daggerfall's clock, poison and HP, and both games carry on together afterwards.
 
 usage: pause_sync.py assemble
-       pause_sync.py pause MODE [--timeout S]   MODE: menu | console | game | background
+       pause_sync.py pause MODE [window|crash] [--timeout S]   MODE: menu | console | game | background
        pause_sync.py dfwindow [--timeout S]     Daggerfall opens windows by itself (-dfownwindowtest): Doom stands still
        pause_sync.py travel                     fast travel to unconverted Aldingford, its conversion slowed by 40 s
 
@@ -109,9 +109,35 @@ def field(line, key):
     return int(m.group(1)) if m else None
 
 
-def pause(mode, timeout):
-    uz, df, con = launch("pause-" + mode, ["-dfbridgetestpause", mode], ["-dfloadingpausetest"], timeout,
-                         lambda u, d: "poison after the release" in d)
+def kill_doom_when_held(name):
+    """A done-check that ends this run's own UZDoom (by the pid its launcher logged) once Daggerfall is held."""
+    state = {"killed": False}
+
+    def check(uz, df):
+        if not state["killed"] and "Daggerfall held" in df:
+            m = re.search(r"started UZDoom pid (\d+)", read(REVIEW / "run" / f"{name}-launcher.log"))
+            if m:
+                subprocess.call(["taskkill", "/F", "/T", "/PID", m.group(1)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                state["killed"] = True
+                print("killed UZDoom pid", m.group(1), "while Daggerfall was held")
+        return "poison after the release" in df
+    return check
+
+
+def pause(mode, timeout, variant=None):
+    """variant: None; "window" (Daggerfall also opens its own windows during the pause, -dfownwindowtest); "crash"
+    (Doom is killed while Daggerfall is held for its pause: Daggerfall must resume on its own)."""
+    name = "pause-" + mode + ("-" + variant if variant else "")
+    df_extra = ["-dfloadingpausetest"] + (["-dfownwindowtest"] if variant == "window" else [])
+    done = kill_doom_when_held(name) if variant == "crash" else (lambda u, d: "poison after the release" in d)
+    uz, df, con = launch(name, ["-dfbridgetestpause", mode], df_extra, timeout, done)
+    if variant == "crash":
+        for line in df.splitlines():
+            if "pause: " in line or "loadingpausetest" in line or "stale" in line:
+                print("df", line.strip()[:240])
+        ok = "Daggerfall resumed" in df and "poison after the release" in df
+        print("result:", "PASS" if ok else "FAIL")
+        return 0 if ok else 1
     for line in con.splitlines():
         if any(k in line for k in FATAL):
             print("console", line[:200])
@@ -173,7 +199,7 @@ def main():
         assemble()
         return 0
     if args[0] == "pause":
-        return pause(args[1], timeout)
+        return pause(args[1], timeout, args[2] if len(args) > 2 else None)
     if args[0] == "dfwindow":
         return dfwindow(timeout)
     if args[0] == "travel":
