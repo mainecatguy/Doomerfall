@@ -127,11 +127,11 @@ bool IsWorldContainer(AActor *mo)
 }
 
 // How far the view ray travels before entering a container's box, or a negative value when it misses within reach.
-double BoxHit(const DVector3 &from, const DVector3 &dir, AActor *box)
+double BoxHit(const DVector3 &from, const DVector3 &dir, AActor *box, double reach)
 {
 	static const FName names[6] = { "dfMinX", "dfMinY", "dfMinZ", "dfMaxX", "dfMaxY", "dfMaxZ" };
 	const double origin[3] = { from.X, from.Y, from.Z }, step[3] = { dir.X, dir.Y, dir.Z };
-	double enter = 0, leave = UseReach;
+	double enter = 0, leave = reach;
 	for (int a = 0; a < 3; a++)
 	{
 		const double lo = box->FloatVar(names[a]), hi = box->FloatVar(names[a + 3]);
@@ -149,8 +149,8 @@ double BoxHit(const DVector3 &from, const DVector3 &dir, AActor *box)
 	return enter;
 }
 
-// The nearest furniture container on the view ray pitched down by `lower`, and its distance. A wall in front of it hides it.
-AActor *ContainerOnRay(AActor *pmo, player_t *player, DAngle lower, double &distance)
+// The nearest furniture container within `reach` on the view ray pitched down by `lower`, and its distance. A wall in front of it hides it.
+AActor *ContainerOnRay(AActor *pmo, player_t *player, DAngle lower, double &distance, double reach)
 {
 	const DAngle pitch = std::min(pmo->Angles.Pitch + lower, DAngle::fromDeg(89.));
 	const DVector3 dir(pitch.Cos() * pmo->Angles.Yaw.Cos(), pitch.Cos() * pmo->Angles.Yaw.Sin(), -pitch.Sin());
@@ -160,7 +160,7 @@ AActor *ContainerOnRay(AActor *pmo, player_t *player, DAngle lower, double &dist
 	for (AActor *mo : DD_LookCandidates(pmo->Level))
 	{
 		if (!mo || !IsWorldContainer(mo)) continue;
-		const double t = BoxHit(eye, dir, mo);
+		const double t = BoxHit(eye, dir, mo, reach);
 		if (t >= 0 && t < distance)
 		{
 			distance = t;
@@ -174,14 +174,14 @@ AActor *ContainerOnRay(AActor *pmo, player_t *player, DAngle lower, double &dist
 	return best;
 }
 
-// How well the player is aiming at an item, or a negative infinity when it is out of reach.
-double AimScore(AActor *pmo, player_t *player, AActor *item)
+// How well the player is aiming at an item, or a negative infinity when it is farther than `reach`.
+double AimScore(AActor *pmo, player_t *player, AActor *item, double reach)
 {
 	const double targetZ = IsWorldPile(item) ? 0 : item->Height / 2;
 	DVector3 to = pmo->Vec3To(item);
 	to.Z += targetZ - player->viewheight;
 	const double distance = to.Length();
-	if (distance > UseReach) return -HUGE_VAL;
+	if (distance > reach) return -HUGE_VAL;
 	const double pitchCos = pmo->Angles.Pitch.Cos(), yawCos = pmo->Angles.Yaw.Cos(), yawSin = pmo->Angles.Yaw.Sin();
 	const DVector3 aim(pitchCos * yawCos, pitchCos * yawSin, -pmo->Angles.Pitch.Sin());
 	const double facing = distance > 1 ? (to | aim) / distance : 1;
@@ -216,10 +216,12 @@ bool OtherStorey(player_t *player, AActor *item)
 }
 
 // The pile, container, or (with `doomItems`) Doom pickup that Use would take, or null. With `look` (the label only),
-// items on another storey are left out; Use and Info still choose as before.
-AActor *ItemInView(player_t *player, bool doomItems, bool touchToo = false, bool look = false)
+// items on another storey are left out and the reach is the label's own (dd_look.cpp LookReach); Use and Info still
+// choose as before.
+AActor *ItemInView(player_t *player, bool doomItems, bool touchToo = false, bool look = false, double lookReach = UseReach)
 {
 	AActor *pmo = player->mo, *best = nullptr;
+	const double reach = look ? lookReach : UseReach;
 	double bestScore = -HUGE_VAL;
 	for (AActor *mo : DD_LookCandidates(pmo->Level, !look)) // Only the label may use a list up to a second old.
 	{
@@ -227,7 +229,7 @@ AActor *ItemInView(player_t *player, bool doomItems, bool touchToo = false, bool
 		const bool pile = IsWorldPile(mo);
 		if (!pile && (!doomItems || !(mo->flags & MF_SPECIAL))) continue;
 		// The aim test is cheap and most items are out of reach, so it comes before the class checks.
-		const double score = AimScore(pmo, player, mo);
+		const double score = AimScore(pmo, player, mo, reach);
 		if (score <= bestScore) continue;
 		if (!pile && !(touchToo ? DD_PickupVisible(mo) : DD_PickupNeedsUse(mo))) continue;
 		if (P_CheckSight(pmo, mo, SF_IGNOREVISIBILITY) && !(look && OtherStorey(player, mo)))
@@ -240,9 +242,9 @@ AActor *ItemInView(player_t *player, bool doomItems, bool touchToo = false, bool
 	// rarely look down, so a low chest also counts a little below the crosshair when nothing else is there.
 	double boxDistance;
 	if (bestScore <= 0)
-		if (AActor *box = ContainerOnRay(pmo, player, nullAngle, boxDistance)) best = box;
+		if (AActor *box = ContainerOnRay(pmo, player, nullAngle, boxDistance, reach)) best = box;
 	if (!best)
-		best = ContainerOnRay(pmo, player, DAngle::fromDeg(20.), boxDistance);
+		best = ContainerOnRay(pmo, player, DAngle::fromDeg(20.), boxDistance, reach);
 	return best;
 }
 
@@ -1219,12 +1221,12 @@ bool DD_PickupNeedsUse(AActor *special)
 }
 
 // The label under the crosshair (dd_look.cpp): what Use would take, or a visible pickup taken by touch, by Use's own aim
-// and reach. world is true for a Daggerfall pile or container, whose id is then set; otherwise name is Daggerfall's
+// within the label's reach. world is true for a Daggerfall pile or container, whose id is then set; otherwise name is Daggerfall's
 // inventory name for a Doom item (DoomerfallDoomItems.NameFor gets the same ItemName through the art slot).
-AActor *DD_LookItem(player_t *player, bool &world, uint64_t &id, FString &name)
+AActor *DD_LookItem(player_t *player, double reach, bool &world, uint64_t &id, FString &name)
 {
 	if (!useRules || !DD_BridgeHasSession() || !player || !player->mo) return nullptr;
-	AActor *best = ItemInView(player, true, true, true);
+	AActor *best = ItemInView(player, true, true, true, reach);
 	if (!best) return nullptr;
 	world = IsWorldPile(best) || IsWorldContainer(best);
 	if (world) id = strtoull(best->StringVar(FName("dfId")).GetChars(), nullptr, 16);

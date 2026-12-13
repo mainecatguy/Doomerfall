@@ -2151,12 +2151,13 @@ namespace
 		DD_DebugPrintf("DDDOORS %d doors\n", int(townDoors.size()));
 	}
 
-	// True when the player can reach a door: close, on its front side, and looking toward it.
-	bool CanUse(AActor *pmo, double x, double y, double z, double nx, double ny, double &distance)
+	// True when the player can reach a door: close, on its front side, and looking toward it. The look label passes its own
+	// longer reach (dd_look.cpp LookReach); Use keeps USE_REACH.
+	bool CanUse(AActor *pmo, double x, double y, double z, double nx, double ny, double &distance, double reach = USE_REACH)
 	{
 		const double dx = x - pmo->X(), dy = y - pmo->Y();
 		distance = sqrt(dx * dx + dy * dy);
-		if (distance > USE_REACH || fabs(z - pmo->Z()) > USE_REACH) return false;
+		if (distance > reach || fabs(z - pmo->Z()) > reach) return false;
 		if (dx * nx + dy * ny > 0) return false;	// Behind the door.
 		if (distance < 1) return true;
 		const DVector2 view = pmo->Angles.Yaw.ToVector();
@@ -3532,7 +3533,7 @@ void DDTreadmill_PressDoor()
 }
 
 // [Doomerfall] The label under the crosshair (dd_look.cpp): the location door or exit a Use press would take now, by
-// TickTownDoors' own rule. kind 0 is a building door, with a point just inside it in Daggerfall world units; 1 a dungeon
+// TickTownDoors' own rule but within the label's `reach`. kind 0 is a building door, with a point just inside it in Daggerfall world units; 1 a dungeon
 // entrance; 2 the exit of the building or dungeon the player is in. index tells doors apart within this map.
 // [Doomerfall] The entry zone (dd_encounter_placer.cpp) starts at every exit of the dungeon being played.
 void DDTreadmill_AreaExits(std::vector<DDAreaExit> &out)
@@ -3542,23 +3543,23 @@ void DDTreadmill_AreaExits(std::vector<DDAreaExit> &out)
 	for (const SpaceExit &e : towns[currentTown].exits) out.push_back({ e.x, e.y, e.z, e.nx, e.ny });
 }
 
-bool DDTreadmill_DoorInReach(AActor *pmo, int &kind, int &index, double &worldX, double &worldY)
+bool DDTreadmill_DoorInReach(AActor *pmo, double reach, int &kind, int &index, double &worldX, double &worldY)
 {
 	if (!pmo || !townActive || handoff.pending || pendingDoor >= 0) return false;
 	const Town &t = towns[currentTown];
-	double distance, bestDistance = USE_REACH + 1;
+	double distance, bestDistance = reach + 1;
 	index = -1;
 	if (t.space)
 	{
 		if (!returnPoint.valid) return false;
 		for (size_t i = 0; i < t.exits.size(); i++)
-			if (CanUse(pmo, t.exits[i].x, t.exits[i].y, t.exits[i].z, t.exits[i].nx, t.exits[i].ny, distance)) { kind = 2; index = int(i); return true; }
+			if (CanUse(pmo, t.exits[i].x, t.exits[i].y, t.exits[i].z, t.exits[i].nx, t.exits[i].ny, distance, reach)) { kind = 2; index = int(i); return true; }
 		return false;
 	}
 	for (size_t i = 0; i < townDoors.size(); i++)
 	{
 		const DoorSpot &d = townDoors[i];
-		if (CanUse(pmo, d.x, d.y, d.z, d.nx, d.ny, distance) && distance < bestDistance) { index = int(i); bestDistance = distance; }
+		if (CanUse(pmo, d.x, d.y, d.z, d.nx, d.ny, distance, reach) && distance < bestDistance) { index = int(i); bestDistance = distance; }
 	}
 	if (index < 0) return false;
 	const DoorSpot &d = townDoors[index];

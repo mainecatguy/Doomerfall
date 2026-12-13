@@ -61,6 +61,9 @@ class LLHarness : StaticEventHandler
 		return false;
 	}
 
+	// The flat distance that puts the eye `eye` units from a point `midZ` above the floor the player stands on.
+	double Flat(PlayerPawn p, double eye, double midZ) { double dz = p.player.viewheight - midZ; return sqrt(eye * eye - dz * dz); }
+
 	void End(String name, String expect) { Console.Printf("LLEND %s | %s", name, expect); }
 
 	Actor Nearest(PlayerPawn p, Name cls)
@@ -90,7 +93,7 @@ class LLHarness : StaticEventHandler
 			Console.Printf("LLREADY");
 			Next();
 			break;
-		case 1: // The pile Daggerfall drops in the store (-dflooktest): 48 units away, then out of reach.
+		case 1: // The pile Daggerfall drops in the store (-dflooktest): 120 units from the eye, inside the label's 125, then 130.
 			if (!target)
 			{
 				target = Nearest(p, 'DoomerfallWorldItem');
@@ -98,10 +101,11 @@ class LLHarness : StaticEventHandler
 				timer = target ? 0 : timer;
 				break;
 			}
-			if (timer == 1) FaceActor(p, target, 48, 0);
+			if (timer == 1 && !FaceActor(p, target, Flat(p, 120, 0), 0)) Console.Printf("LLNOTE no clear side for the pile at 120");
 			if (timer == HOLD) { End("pile", "Iron Longsword"); Console.Printf("LLSHOT pile"); }
-			if (timer == HOLD + 110 && !FaceActor(p, target, 130, 0)) Console.Printf("LLNOTE no clear side for the far pile");
-			if (timer == 2 * HOLD + 110) { End("pile-far", ""); Next(); }
+			if (timer == HOLD + 110 && !FaceActor(p, target, Flat(p, 130, 0), 0)) Console.Printf("LLNOTE no clear side for the far pile");
+			// The store's exit may be within the label's reach from here, so only the pile's own label must be gone.
+			if (timer == 2 * HOLD + 110) { End("pile-far", "!Iron Longsword"); Next(); }
 			break;
 		case 6: // Use on the store's door enters it (Doom's real Use button, through the QA channel).
 			if (timer == 1) Face(p, Street(48), Street(0) + (0, 0, 40));
@@ -165,10 +169,10 @@ class LLHarness : StaticEventHandler
 			if (timer == 75 + HOLD) { End("dead-monster", ""); target.health = 20; }
 			if (timer == 75 + HOLD + 75) { End("revived-monster", target.GetTag("Monster")); target.Destroy(); Next(); }
 			break;
-		case 5: // The store's door, then the same door from outside Use reach, then a bare stretch of the store's wall.
-			if (timer == 1) Face(p, Street(48), Street(0) + (0, 0, 40));
+		case 5: // The store's door 120 units away (inside the label's 125), then 130, then a bare stretch of the store's wall.
+			if (timer == 1) Face(p, Street(120), Street(0) + (0, 0, 40));
 			if (timer == HOLD) { End("door", "*"); Console.Printf("LLSHOT door"); }
-			if (timer == HOLD + 110) Face(p, Street(150), Street(0) + (0, 0, 40));
+			if (timer == HOLD + 110) Face(p, Street(130), Street(0) + (0, 0, 40));
 			if (timer == 2 * HOLD + 110) End("door-far", "");
 			if (timer == 2 * HOLD + 120)
 			{
