@@ -55,6 +55,7 @@ FLASH_LIMITS = {
 USE_LIGHT_COLORS = {'RLHighPowerMarksmanRifle', 'RLMarksmanRifle', 'RLAssaultRifleBattleRifle', 'RLSniperRifle', 'RLStealthRifle',
                     'RLStormCombatPistol', 'RLStormMarksmanPistol', 'RLStormPistol'}
 DARK_AMMO = {'Orichalcum', 'Ebony', 'Daedric'}
+NO_LANCE = {'RLRCP90'}             # its flash leaves both sides, so there is no one place for a lance
 _SIZES = [arg for recipe in AMMO.values() for step, arg in recipe if step == 'size']
 # Tried on 2026-12-09. Painted sparks and speckles were dropped: a shot lasts a frame or two, so they read as noise.
 TRIED = {
@@ -77,12 +78,13 @@ def gun_size(size, gun):
 def tags(gun):
     """The owner's tags on this gun, in words, for the review page."""
     return [f'Flash {end} {pct}%' for end, pct in FLASH_LIMITS.get(gun, {}).items()] \
-        + ['Light colours'] * (gun in USE_LIGHT_COLORS)
+        + ['Light colours'] * (gun in USE_LIGHT_COLORS) + ['No lance'] * (gun in NO_LANCE)
 
 
 def recipe(ammo, gun=None):
     """An ammo's steps on this gun, after the gun's limits and tags."""
     steps = AMMO.get(ammo) or TRIED.get(ammo) or []
+    if gun in NO_LANCE: steps = [(step, arg) for step, arg in steps if step != 'lance']
     if gun in USE_LIGHT_COLORS and ammo in DARK_AMMO:
         steps = [(step, {**arg, 'lift': max(arg['lift'], 0)} if isinstance(arg, dict) and 'lift' in arg else arg) for step, arg in steps]
     return [(step, gun_size(arg, gun) if step == 'size' else arg) for step, arg in steps]

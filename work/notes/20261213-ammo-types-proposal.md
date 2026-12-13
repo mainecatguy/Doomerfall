@@ -153,6 +153,7 @@ Set so far **(owner)**, in `ammo_fx.FLASH_LIMITS`:
 - **UseLightColors (owner):** Orichalcum, Ebony and Daedric keep their colours but are as light as the gun's regular flash, not darker.
   On RLHighPowerMarksmanRifle, RLMarksmanRifle, RLAssaultRifleBattleRifle, RLSniperRifle, RLStealthRifle, RLStormCombatPistol,
   RLStormMarksmanPistol and RLStormPistol.
+- **No lance (owner):** Adamantium draws no lance on RLRCP90, only its pale gold colour.
 - **Left out (owner):** the six plasmatic shrapnel shotguns are energy weapons, so their flash never changes: no colour, no size, no
   lance.
 - **NotFlash (owner's idea):** an outline on one firing frame that is gun and hand, never flash. On one frame each of
