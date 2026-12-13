@@ -37,7 +37,7 @@ start "" "%HERE%doomerfall-launcher.exe" --nodraw --uzdoom "%HERE%uzdoom\uzdoom.
 # What to try, for the owner. One line each, written into play.bat as rem lines.
 TRY = [
     "What to try in this build ({commit}). If a key does nothing, bind it in Options, Customize Controls, Doomerfall Controls.",
-    " 1. Every Daggerfall weapon or shield in loot, shops, quest rewards and starting gear is now a Doom gun of the same material, with its name and enchantments; arrows become bullets. Visit a weaponsmith's shelves.",
+    " 1. Every Daggerfall weapon or shield in loot, shops, quest rewards and starting gear is now a Doom gun of the same material, with its name and enchantments, and Silver or better is drawn in its material's colour; arrows become bullets. Visit a weaponsmith's shelves.",
     " 2. Shop ammo comes in lots: weapon smiths and armourers carry one rare material, general stores about 200 of each basic kind. Ammo costs three times as much (9 gold a bullet, 27 a shell, 90 a rocket or cell).",
     " 3. Closed shops and locked houses stay shut by Daggerfall's hours. Pick the lock (place 1 to 5 marks with Use or Fire; Escape quits) or cast Open.",
     " 4. Soul Trap a Doom monster and kill it: its soul fills an empty soul gem the item maker accepts. A worn, empty Azura's Star fills from any kill.",
@@ -49,6 +49,7 @@ TRY = [
     "10. The BFG 9000 is uncommon in shops, quest rewards and dungeon loot.",
     "11. Fast travel to a big town you never visited waits for Doom to build it. Use works on witches at covens.",
     "12. Loading a save closes open Daggerfall windows and keeps your magicka exact. Doom starts fullscreen or windowed as last set in Options. Saves made inside a dungeon in an older build may not load.",
+    "13. Guns heat up and shimmer as you fire (still being tuned). You can fall twice as far before it hurts, and footsteps follow the ground.",
 ]
 
 

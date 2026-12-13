@@ -9,6 +9,8 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- Shops show the real names of guns of Silver or better again, such as Mithril Chaingun, and their Info text has its weapon types back. ([notes](work/notes/20261212-191828.md))
+- Everything merged since the last play build, up to the corpse change, was built and tested together. ([notes](work/notes/20261212-batch41-merge.md))
 - Weekly main quest test: all 35 stages start, Doom enters their 20 dungeons, and a test trigger for each stage's steps found no blockers. Walking the route, Use and pickups are not part of it, and five stages with several endings are covered to their first ending. ([notes](work/notes/20261212-171357.md))
 - Every corpse now decays after 3 game days, machines and skeletons included. The items they dropped stay and the monsters stay dead. ([notes](work/notes/20261212-163238.md))
 - City guards called at the same place and game time carry the same weapons in every game, and a new guard is never mistaken for one whose body is in the save. How many guards come is still random. ([notes](work/notes/20261212-161210.md))
@@ -50,6 +52,23 @@ What is done on the project, newest first. Agents do not need to read this unles
 - Monster-drop piles and player-dropped piles far from the entrance survive leaving and loading, and all of a dungeon's own treasure piles are listed on arrival. ([notes](work/notes/20261212-084900.md))
 - Shops stock Doom guns after loading a save in a fresh session. ([notes](work/notes/20261212-084905.md))
 - Loading closes any open Daggerfall window and drops a pending level-up from the game being left. Doom's close key keeps the level-up sheet open until its points are spent. ([notes](work/notes/20261212-084855.md))
+
+## 2026-12-06 to 2026-12-09
+
+Merged after the play build (38505dad); written up late, on 2026-12-12.
+
+- Guns of Silver to Daedric are drawn in their material's colour on the floor, in hand and in the inventory. ([notes](work/notes/20261206-200610.md))
+- Weapon heat prototype: guns heat up and shimmer as they fire. Still being tuned. ([notes](work/notes/20261209-223238.md))
+- Invisible and nearly invisible enemies no longer spawn; the Spectre's shimmer stays. ([notes](work/notes/20261209-223300.md))
+- A quest foe leads its own pack, and leaders inside houses are smaller than an Arachnotron. ([notes](work/notes/20261209-174109.md))
+- You can fall twice as far before it hurts. ([notes](work/notes/20261208-224006.md))
+- Footsteps follow the ground: soft on grass, loud on stone and wood. ([notes](work/notes/20261206-191338.md))
+- Attributes have new descriptions, and each point of Strength carries 2 kg. ([notes](work/notes/20261206-204036.md))
+- The Skills menu looks like a Daggerfall screen. ([notes](work/notes/20261206-212133.md))
+- Fewer stray engine messages reach the player's screen. ([notes](work/notes/20261206-202306.md))
+- Energy Weapons counts for the starting gun. ([notes](work/notes/20261209-174119.md))
+- Entering a place no longer resends every recorded death. ([notes](work/notes/20261208-221208-bugfixb.md))
+- Left-clicking a lockpick no longer says it is broken. ([notes](work/notes/20261208-225418.md))
 
 ## 2026-12-04
 
