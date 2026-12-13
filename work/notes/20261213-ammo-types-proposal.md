@@ -27,12 +27,12 @@ Cells and rockets keep today's bonuses until then.
 | Adamantium Penetrators | 160% | 160% | Half the pellets **(owner)** at 3.2x damage. Each has a 50% chance to pass into one more enemy at full damage |
 | Orichalcum Razor Slugs | 170% | 220% **(owner)** | One slug at 165%, then bleeding for a third of the hit over 5 seconds |
 | Mithril Buckshot | 140% | 280% | Normal buckshot, simply strong. Quiet, a tenth of the weight |
-| Ebony Sand | 200% | 700% close **(owner)**, 350% at 8 m, nothing past 12 m | Ten grains per pellet **(owner)**, 70% each. By far the shortest range of any shell **(owner)** |
+| Ebony Sand | 200% | 700% up to 6 m, 350% at 18 m, 0% at 36 m **(owner)** | Ten grains per pellet **(owner)**, 70% each. By far the shortest range of any shell **(owner)** |
 | Daedric Shells | 200% | 420% | The full blast lands as one hit at 210%, leaves a fire trail, then burns for the same damage again over 3 seconds |
 
-**Ebony Sand range:** full damage to 128 units (about 4 m), then falling steadily to nothing at 384 units (about 12 m).
-Other shells have no damage falloff, so the close damage is high to pay for the range. It beats Daedric Shells inside about 7 m and
-Mithril Buckshot inside about 9 m.
+**Ebony Sand range (owner):** full damage to 6 m (192 units), half at 18 m (576 units), nothing at 36 m (1,152 units), in straight
+lines between. Other shells have no damage falloff. If every grain hits, it beats Daedric Shells inside about 16 m and Mithril
+Buckshot inside about 22 m. Grains that miss lower this, so how wide the sand spreads matters as much as the falloff.
 
 ## Bullets
 
@@ -111,7 +111,7 @@ is a precise round. Ebony is bigger and smokier to suit black powder. Daedric gr
 - **Adamantium Penetrators:** "Half the pellets, each far deadlier. Half of them punch through to the next enemy. +60% damage."
 - **Orichalcum Razor Slugs:** "A bladed slug that leaves its target bleeding for 5 seconds. +120% damage, bleeding included."
 - **Mithril Buckshot:** "Nearly weightless and quiet, and it hits far harder than it should. +180% damage."
-- **Ebony Sand:** "A storm of black grit. Devastating up close, harmless across a room. +600% damage at arm's length."
+- **Ebony Sand:** "A storm of black grit. Devastating up close, spent at long range. +600% damage at arm's length."
 - **Daedric Shells:** "The whole blast strikes as one and leaves a trail of fire. The target burns for as much again. +110% damage
   before burning."
 
