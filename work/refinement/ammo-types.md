@@ -46,26 +46,55 @@ Owner (2026-12-13):
 "Elven" ammo is now named Moonstone. In the same message: "Silver is 85%" (flash size) and "Dwemer is a very hot one with noticeable
 recoil."
 
-Further clarification (all 2026-12-13 unless dated):
+## How the numbers were settled
 
-- Shell damage: "Orcish 220 Ebony 350 Mithril is very underpowered as you've proposed it". Ebony was changed again, below.
-- Ebony Sand damage: "keep in mind Shelsl actually have pretty good range normally whereas Ebony Sand is a big range nerf so the
-  damage increase should be corresponding like 2x so like... maybe 700% up close or something. But it has way less range than any
-  other shell type." Then: "Maybe 700% / damage falloff starts at 6m / 50% at 18m / 0% at 36m".
-- Ebony Sand range: "18m should be the indifference point between ebony sand (new ammo type) and the old ebony shells and beyond that
-  it should be worse to use sand".
-- Ebony Sand spread: "Make it a lot less accurate. "A lot" being like... I dunno 4x the normal hit area for the sand. (Area, not
-  radius) So my original numbers are good in the context of this becoming a less accurate cone."
-- Double shotguns: "naturally ebony sand would tend to be a bit better on more neutral guns and to an extent that's okay but I don't
-  want to make it needlessly awful on doubles". Proposed to the owner: keep the 4x hit area, but never add more than 4.5 degrees of
-  spread in either direction. Answer: "yeah use the cap".
-- Accuracy: "I want fewer pellets to generally equal more accuracy (except elven double buck, it keeps its accuracy), so Slugs as an
+The owner's lines are quotes. The session's are summaries of what it told the owner. All 2026-12-13 unless dated.
+
+**Orcish, Ebony and Mithril totals**
+- Session: first draft had Mithril at 185% for shells and 175% for bullets, and Ebony Sand at 300% up close.
+- Owner: "Orcish 220 Ebony 350 Mithril is very underpowered as you've proposed it"
+- Session: raised Mithril to 280% and 220%, between Orcish and Ebony as its price is, and raised Daedric and Ebony bullets to stay
+  above it. The owner has not confirmed these.
+
+**Ebony Sand damage and falloff**
+- Owner: "Ebony is overnerfed right now as keep in mind Shelsl actually have pretty good range normally whereas Ebony Sand is a big
+  range nerf so the damage increase should be corresponding like 2x so like... maybe 700% up close or something. But it has way less
+  range than any other shell type."
+- Session: set 700% with the damage gone at 12 m.
+- Owner: "That sounds like too much damage falloff. Maybe 700% / damage falloff starts at 6m / 50% at 18m / 0% at 36m"
+- Session: showed the distances in E1M1, where the far wall is 24.5 m from the start. If every grain hit, sand would still do about
+  224% at that wall, against 200% for the old Ebony shells, so the range limit would hardly matter in a room that size.
+- Owner: "6/12m values are good but 18m should be the indifference point between ebony sand (new ammo type) and the old ebony shells
+  and beyond that it should be worse to use sand"
+- Session: tried steeper falloffs, the last being 600% to 6 m, 400% at 12 m, 200% at 18 m. These were dropped for the next point.
+
+**Ebony Sand spread**
+- Owner: "But maybe instead of a hard damage falloff system we do make it actually less accurate. So whether it can do a lot of damage
+  comes more down to whether you can make its cone of fire work for you."
+- Owner: "Make it a lot less accurate. "A lot" being like... I dunno 4x the normal hit area for the sand. (Area, not radius) So my
+  original numbers are good in the context of this becoming a less accurate cone. As is we double dipped nerfing it."
+- Session: went back to 700% with the 6 / 18 / 36 m falloff, plus 4x the hit area. Break-even is 18 m on a Combat Shotgun, but the gun
+  matters a lot: wide double shotguns break even at about 11 m.
+- Owner: "I think naturally ebony sand would tend to be a bit better on more neutral guns and to an extent that's okay but I don't want
+  to make it needlessly awful on doubles if we can change our formula a little to make it make more sense."
+- Session: doubling adds about 4 degrees to a Combat Shotgun but 12 to a double. Suggested a flat 3.5 degrees on every gun instead.
+- Owner: "The flat spread increase the problem is that reduces the ammo efficiency on smaller guns too much so that's an overnerf"
+- Session: suggested keeping the 4x hit area but never adding more than 4.5 degrees in either direction. Tight guns get exactly 4x,
+  doubles 2.2x. Every standard shotgun breaks even between 16.5 and 18.5 m, and a double lands 404% at 6 m instead of 266%.
+- Owner: "yeah use the cap"
+
+**Accuracy of slugs and penetrators**
+- Owner: "Also I want fewer pellets to generally equal more accuracy (except elven double buck, it keeps its accuracy), so Slugs as an
   idea make the shotgun rather accurate."
-- Silver's look: "I want the same color as the plasma shotgun muzzle flash and the plasma shotgun hit projectile effects for Silver
+- Session: suggested the hit area shrinks in step with the pellet count. One slug then hits a zombieman at 18 m 98% of the time from a
+  Shotgun and 88% from a double, against 54% and 20% of buckshot. Warned that a Steel Slug from a double would then out-damage Mithril
+  Buckshot at 18 m. The owner has not answered.
+
+**Looks**
+- Owner, on Silver: "I want the same color as the plasma shotgun muzzle flash and the plasma shotgun hit projectile effects for Silver
   ammo, I also want that hit effect extracted into our Wad, so that we can use it in our game if DRLA is not loaded, I do have
-  permission to do that".
-- Flash sizes and colours (2026-12-10): "Steel: Original 110%." "Elvish: Slightly tint the red edge toward pinker, use a smaller effect
-  (65%)".
+  permission to do that"
+- Owner (2026-12-10): "Steel: Original 110%." and "Elvish: Slightly tint the red edge toward pinker, use a smaller effect (65%)"
 
 ## Still open
 
