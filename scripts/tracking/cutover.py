@@ -219,10 +219,9 @@ class Conversion:
             if item.get("Feature"):
                 continue
             text, below = item.text, []
-            text = text.replace("**Situation.**", "**Now.**")
-            text = re.sub(r"\*\*(Lean|Leaning)\.\*\*", "**My leaning.**", text)
-            # Where the agent looked, and pointers to its notes, go below the line.
-            for part in re.findall(r"(?m)^(?:\*\*Looked in\.\*\*|Game designer notes:)(?:.+\n?)+", text):
+            text = text.replace("**Situation.**", "**Why I'm asking.**")
+            # The agent's leaning, where it looked, and pointers to its notes go below the line.
+            for part in re.findall(r"(?m)^(?:\*\*(?:Why it matters|Lean|Leaning|Looked in)\.\*\*|Game designer notes:)(?:.+\n?)+", text):
                 text = text.replace(part, "")
                 below.append(part.strip())
             names = "; ".join(self.feature.get(item.rel, [])) or "unknown"
@@ -272,8 +271,8 @@ class Conversion:
             item = w.by_rel.get(self.moves.get(rel, rel))
             have = set(item.text.split("\n")) if item else set()
             lines = [line for line in text.split("\n") if line.strip() and line not in have]
-            if item and item.kind == "question":  # two part names change, and nothing else
-                words = lambda s: re.sub(r"\*\*(Situation|Now|Lean|Leaning|My leaning)\.\*\*", "", s)
+            if item and item.kind == "question":  # one part name changes, and nothing else
+                words = lambda s: re.sub(r"\*\*(Situation|Why I'm asking)\.\*\*", "", s)
                 lines = [line for line in lines if words(line) not in map(words, have)]
             if lines or not item:
                 lost.append(f"{rel}: {lines[:2] if item else 'file missing'}")

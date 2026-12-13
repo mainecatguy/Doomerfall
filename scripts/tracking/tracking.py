@@ -1,4 +1,4 @@
-"""Keeps the work-tracking files in order. Every item is one markdown file in work/, and its folder says where it stands.
+"""Keeps the work-tracking files in order. Every item is one markdown file in work/, and its status is determined by its folder.
 
   lists                        remake todo.md, backlog.md, questions.md, suspectedoversights.md and the
                                "Open work" lines in features.md
@@ -30,7 +30,7 @@ REFS = ["Closes", "Holds up", "From"]  # header lines that name other items
 CARDS = ["refinement", "todo", "held", "ran"]
 OPEN = CARDS + ["backlog", "question", "concern"]
 FOLDERS = {"backlog": "backlog", "refinement": "refinement", "questions": "question", "oversights": "concern"}
-PARTS = ["Now", "Why it matters", "My leaning"]
+PARTS = ["Why I'm asking"]
 MARK = "<!-- Written by scripts/tracking/tracking.py from here down. Do not edit: change the item's own file. -->"
 BACKLOG_SECTIONS = ["Engine bridge", "MVP", "NPCs", "Overworld and towns", "Dungeons", "Inventory",
                     "Collision and combat polish", "Magic", "Before initial release", "After initial release",

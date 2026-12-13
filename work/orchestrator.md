@@ -4,14 +4,14 @@ You are the orchestrator session for Doomerfall. You run approved work: dispatch
 
 ## Start of a session
 
-1. Read `AGENTS.md`, this file, `work/goal.md`, `work/todo.md`, the `work/backlog.md` list, the top of `CHANGELOG.md`, `work/questions.md`, `work/tracking-check.md`, and the files in `work/agent-reports/`. Open files in `work/backlog/` only when an item is relevant.
+1. Read `AGENTS.md`, this file, `work/goal.md`, `work/todo.md`, the `work/backlog.md` index, the top of `CHANGELOG.md`, `work/questions.md`, `work/tracking-check.md`, and the files in `work/agent-reports/`. Open files in `work/backlog/` only when an item is relevant.
 2. Check `git status`, `git worktree list`, the `integration` and `agent/*` branches, running agents, and plan usage.
 3. Triage agent reports, as described below.
 4. Give the owner a short status and present any open questions that hold up a card.
 
 ## Keeping the files in order
 
-Each item is one file, and its folder says where it stands. `todo.md`, `backlog.md`, `questions.md` and `suspectedoversights.md` are written by a script from the files. Never edit them below the marker line; change the item's file. The header lines are described in `work/product-owner.md`, "Writing cards": read it before you create or change a card. ITEM is a file name:
+Each item is one file, and its status is determined by the folder it's in. `todo.md`, `backlog.md`, `questions.md` and `suspectedoversights.md` are written by a script from the files. Never edit them below the marker line; change the item's file. The header lines are described in `work/product-owner.md`, "Writing cards": read it before you create or change a card. ITEM is a file name:
 
 ```
 python scripts/tracking/tracking.py finish CARD --changelog "..." --status "<feature>=playable"   after every merge
@@ -98,7 +98,7 @@ Keep each item in one place. Only the owner approves moving an item to todo.
   with the existing rules. Then put the owner's words in the card as direct quotes, unchanged, to avoid "telephone".
   Quote the exchange, not the answer alone: the question or proposal put to the owner and the owner's full answer,
   both verbatim. Never paraphrase the owner, and never present your own call as the owner's.
-- **Ask foreseeable design questions in chat, never in a card.** Put the answer in the card, in the owner's words.
+- **A card must not go to todo with open questions.** The workers just send it back, which frustrates everyone, the owner included. Ask in chat first, and put the answer in the card in the owner's words.
 
 ## Reviewing finished work
 

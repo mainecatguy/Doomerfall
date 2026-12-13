@@ -68,17 +68,16 @@ Do not make wholesale game system design choices without the owner's preferences
 `gamedesign/decisions.md` and the topic files in `gamedesign/` (grep for the topic; do not read them whole). Ask only
 if you find no clear answer.
 
-**Ask only real design questions.** Test: would a player notice which way it went? If not, it is an engineering call:
-make it and note it. Write each question so the owner can answer without asking back, in four short parts:
+**Ask only real design questions.** Test: does it change how the game plays, even subtly? If not, it is an engineering call:
+make it and note it. Write each question so the owner can answer without asking back, in two short parts:
 
 - **The question,** in one or two plain sentences, with no card IDs or internal terms left unexplained.
-- **Now:** how it works today.
-- **Why it matters:** what the player would see or feel.
-- **My leaning:** your preference and why, if you have one.
+- **Why I'm asking:** what came up that raised it, with any context you already have. Do not investigate just to fill this in.
 
 Below those, list file names, run numbers, and where you already looked for the answer.
 
-Ask an open question, not a menu: never "should it be A, B or C?" (owner, 2026-12-10).
+Ask an open question, not a menu: never "should it be A, B or C?" (owner, 2026-12-10). Do not give a preference. If you
+know of a real problem, state it as a fact.
 
 Worker agents never edit this file. In an overnight run, report questions through the `questions` status field. Otherwise, put them in a "Questions for the owner" section of your final report.
 

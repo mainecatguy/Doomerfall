@@ -26,8 +26,7 @@ The status is a judgement about how the feature plays, not a count of finished c
   - `playable`: works from start to finish in normal play; what is missing is small.
   - `done (agent)`: an agent believes nothing is left to do.
   - `done (owner)`: the owner confirmed it is done. Agents set this only when the owner says so.
-- **Works** and **Missing**: one line each, in words a player would use. `Missing: nothing known` is fine. Things built a certain
-  way that the owner should try go at the end of Missing, after `Play test:`.
+- **Works** and **Missing**: one line each, in words a player would use. `Missing: nothing known` is fine.
 - **Open work**: files in `work/` (todo cards, drafts, backlog, questions, concerns), separated by commas, or `none`. Written by
   `scripts/tracking/tracking.py` from each file's `Feature:` line; only entries that are not such items are kept by hand.
 - **Lanes**: folders in `work/queue/` that built it, or `none`.

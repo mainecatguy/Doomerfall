@@ -133,8 +133,8 @@ def flow(root):
     ran = work / "queue/testlane/ran/01.opus.test-lantern-card.md"
     ran.parent.mkdir()
     (work / "queue" / name).rename(ran)  # what queue.ps1 does after a verified run
-    put(work, "questions/20260102-test-lantern-color.md", "# Test lantern color\n\nWhat color should lanterns be?\n\n**Now.** Yellow.\n\n"
-        f"**Why it matters.** Mood.\n\n**My leaning.** Yellow.\n\n---\n\nFeature: {feature}\nHolds up: nothing\nFrom: {name}\n\nLooked in hp.md.\n")
+    put(work, "questions/20260102-test-lantern-color.md", "# Test lantern color\n\nWhat color should lanterns be?\n\n**Why I'm asking.** They are yellow.\n\n"
+        f"---\n\nFeature: {feature}\nHolds up: nothing\nFrom: {name}\n\nLooked in hp.md.\n")
     tool("lists")
     check("a finished run waits for its merge", "waiting to be merged" in text("todo.md"))
     code, out = tool("finish", ran.name)
@@ -190,7 +190,7 @@ def planted(root):
     work, good = root / "work", "Priority: low\nFeature: none\n"
     count = lambda: run(root, "tracking.py", "check")[1]
     clean = count()
-    question = "# Planted\n\nAsk?\n\n**Now.** A.\n\n**Why it matters.** B.\n\n**My leaning.** C.\n\n---\n\nFeature: none\n"
+    question = "# Planted\n\nAsk?\n\n**Why I'm asking.** A.\n\n---\n\nFeature: none\n"
     cases = [
         ("dead link", "backlog/planted-link.md", f"# P\n\n{good}\nSee [x](../nowhere/gone.md).\n", "planted-link.md`: dead link: ../nowhere/gone.md"),
         ("dead Closes line", "refinement/planted-closes.md", f"# P\n\n{good}Closes: backlog/gone.md\n", "planted-closes.md`: dead link: Closes"),
@@ -199,7 +199,7 @@ def planted(root):
         ("unknown feature name", "backlog/planted-name.md", "# P\n\nPriority: low\nFeature: Nonsense\n", "\"Nonsense\" is not in work/features.md"),
         ("item in two places", "refinement/planted-link.md", f"# P\n\n{good}", "is in two places"),
         ("unapproved card in a lane", "queue/testlane/09.opus.planted-lane.md", f"# P\n\n{good}", "without the owner's approval"),
-        ("question without its parts", "questions/20260103-planted-q.md", f"# P\n\nAsk?\n\n---\n\n{good}Holds up: nothing\n", "planted-q.md`: has no part called: Now"),
+        ("question without its parts", "questions/20260103-planted-q.md", f"# P\n\nAsk?\n\n---\n\n{good}Holds up: nothing\n", "planted-q.md`: has no part called: Why I'm asking"),
         ("question with file names on top", "questions/20260103-planted-r.md", question.replace("A.", "See hp.md.") + "Holds up: nothing\n", "above the line"),
         ("question that does not say what it holds up", "questions/20260103-planted-s.md", question, "does not say whether a card"),
     ]
@@ -293,8 +293,8 @@ def main():
                   and "The owner's status note." in read("todo.md") and (work / "queue/shop/unsorted/03.opus.stray.md").is_file(), read("todo.md"))
             check("conversion: backlog text and prose", "More shelves, many." in read("backlog.md") and "Prose kept (owner, 2026-01-01)." in read("backlog.md")
                   and "(on hold) Lamps." in read("backlog.md"), read("backlog.md"))
-            check("conversion: a question gets its parts", all(f"**{p}.**" in read("questions/20260101-doors.md") for p in ("Now", "Why it matters", "My leaning"))
-                  and read("questions/20260101-doors.md").index("---") < read("questions/20260101-doors.md").index("Looked in"))
+            check("conversion: a question gets its parts", "**Why I'm asking.** They open." in read("questions/20260101-doors.md")
+                  and read("questions/20260101-doors.md").index("---") < read("questions/20260101-doors.md").index("**Why it matters.**"))
             check("conversion: archived concern closed, open one kept", (work / "oversights/done/20260101-gone.md").is_file() and "Till breaks" in read("suspectedoversights.md"))
             check("conversion: hand-kept Open work entries stay", "backlog/shelves.md, future-ideas.md" in read("features.md"))
         flow(root)
