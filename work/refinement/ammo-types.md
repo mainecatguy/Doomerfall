@@ -151,6 +151,12 @@ The owner's lines are quotes. The session's are summaries of what it told the ow
 - Session: only Dwemer (close to the original red) and Adamantium (orange) changed; green, teal, violet and dark red came back.
 - Owner: "The rule is more... we do need them to look like things that could credibly be explosions. Anyway go ahead and record this all
   and then make renders for your proposed colors."
+- Owner, on Orichalcum: "Could we try green interior dark orange edge or red edge." Session: showed nine variants; C was a green heart
+  with a dark red edge.
+- Owner: "C did come out fairly well, we just need to adjust the color of the backlight it produces away from red"
+- Session: showed seven backlights; the flash's light adds up to a pale gold.
+- Owner: "C Sum Hue Stronger, plus a tiny shade more close to full" and "let's save it as just the color for the backflash that goes with
+  this weapon"
 
 Done when:
 - Every shell and bullet material does its effect, damage, spread, flash and sound as approved, and a comparison table in the notes

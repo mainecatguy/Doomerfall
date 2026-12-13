@@ -3,8 +3,10 @@ Steps only read the layers decompose.py made; they never relabel pixels.
 
   size      resize.resize_flash (the glow fades with the kept share, as everywhere else)
   colour    recolour.recolour: the whole flash, its halo and its light on the gun turn to a preset or an OKLab hue
-  core      lift and whiten the inner flash, fading to nothing at the rim: a bigger, hotter core
-  fire      hue by heat: a warm yellow-white middle turning to the ammo's hue at the edge, so it still looks like fire
+  core      lift the inner flash and scale its chroma, fading to nothing at the rim: a bigger, hotter core, or a more colourful one
+  fire      hue by heat: a warm yellow-white middle turning to the ammo's hue at the edge, so it still looks like fire.
+            The light on the gun takes the edge hue
+  light     set the hue of the light on the gun, where the edge hue is wrong for it; goes after fire
   rim_tint  turn the hue of the flash's outer (darker) band, fading to nothing toward the white core. Optionally lift its
             lightness and drain some chroma (pinker = lighter and softer than red).
   sparks    short streaks flying out of the flash's outer edge: a bright head on the outside, a tail that dims back into
@@ -28,7 +30,8 @@ AMMO = {
     'Moonstone':  [('size', .65), ('rim_tint', dict(turn=-14, lift=.05, chroma=.8))],
     'Dwemer':     [('size', 1.30), ('core', dict(lift=.10, chroma=.75))],
     'Adamantium': [('size', 1.10), ('fire', dict(rim=50))],
-    'Orichalcum': [('size', 1.20), ('fire', dict(rim=142))],
+    'Orichalcum': [('size', 1.20), ('core', dict(lift=-.04, chroma=3)), ('fire', dict(rim=28, core=142, lift=-.16, reach=1.6)),
+                   ('light', dict(hue=93, strength=.8))],              # green heart, dark red edge, gold light on the gun
     'Mithril':    [('size', .70), ('fire', dict(rim=185))],
     'Ebony':      [('size', 1.40), ('fire', dict(rim=305, lift=-.06))],
     'Daedric':    [('size', 1.50), ('rim_tint', dict(turn=-6, lift=-.28, chroma=.85))],
@@ -67,12 +70,13 @@ def rim_tint(flash, ref, turn, lift=0.0, chroma=1.0):
     return out
 
 
-def fire(flash, ref, rim, core=95, lift=0.0):
+def fire(flash, ref, rim, core=95, lift=0.0, reach=.5):
     """Hue by heat: the hot middle keeps a warm fire hue (`core`), turning to `rim` at the dark edge the short way round, so a
-    coloured flash still reads as burning. Lightness is kept, apart from `lift` at the rim."""
+    coloured flash still reads as burning. `reach`: how far the fire hue spreads toward the edge (higher = further).
+    Lightness is kept, apart from `lift` at the rim."""
     m = flash[..., 3] > 0
     if not m.any(): return flash
-    w = rim_weight(flash, ref)[m] ** .5
+    w = rim_weight(flash, ref)[m] ** reach
     Lab = C.lab(I.to_linear(flash[m][:, :3])); Cc = np.hypot(Lab[:, 1], Lab[:, 2])
     h = np.radians(core + ((rim - core + 180) % 360 - 180) * w)
     out = flash.copy()
@@ -97,6 +101,15 @@ def hot_core(flash, ref, lift, chroma):
     Lab[:, 1:] *= (1 + (chroma - 1) * w)[:, None]
     out = flash.copy(); out[m, :3] = I.to_srgb8(C.fit_gamut(Lab))
     return out
+
+
+def gun_light(d, hue, strength=1.0):
+    """-> the change layer (the shot's light on the gun) turned to `hue`, its chroma scaled by `strength`, its lightness kept."""
+    change = C.recolour(d, d.flash, hue)[2]; m = d.labels['light']
+    if strength == 1 or not m.any(): return change
+    gun = I.to_linear(d.gun[m][:, :3]); G = C.lab(gun); dl = C.lab(np.clip(gun + change[m], 0, 1)) - G
+    dl[:, 1:] *= strength; change[m] = C.fit_gamut(G + dl) - gun
+    return change
 
 
 def speckles(flash, hue, share, L, chroma, seed=1):
@@ -167,7 +180,8 @@ def apply(d, ammo):
         elif step in ('rim_tint', 'fire'):
             fn = lambda x, f=globals()[step], a=arg: f(x, d.flash, **a)
             flash, halo = fn(flash), red_only(halo, fn)
-            if step == 'fire': change = C.recolour(d, flash, arg['rim'])[2]     # the light on the gun takes the edge colour
+            if step == 'fire': change = gun_light(d, arg['rim'])
+        elif step == 'light': change = gun_light(d, **arg)
         elif step == 'core': flash = hot_core(flash, d.flash, **arg)
         elif step == 'speckles': flash = speckles(flash, **arg)
         elif step == 'sparks': flash = sparks(flash, d.gun[..., 3] > 0, **arg)

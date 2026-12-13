@@ -67,7 +67,7 @@ Write sheets and check output **outside the repo**, because they contain game ar
 - Owner rule: each flash must look like something that could credibly be an explosion. So coloured flashes use the `fire` step: a warm
   yellow-white middle turning to the ammo's hue at the edge. One hue all through (`colour`) read as slime in green and teal. Silver
   keeps `colour`, because it copies the plasma shotgun.
-- The light on the gun takes the edge colour. Retinting only the vivid pixels over the gun left streaks on hands, so that was dropped.
+- The light on the gun takes the edge colour, unless the recipe sets its own with a `light` step (Orichalcum: a fixed gold). Retinting only the vivid pixels over the gun left streaks on hands, so that was dropped.
 - Resizing measures from the visible gun. RLChaingun's flash covers part of its barrels, and measuring from the hidden outline lost its
   white core at every size but 100%.
 

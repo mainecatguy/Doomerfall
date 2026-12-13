@@ -115,7 +115,7 @@ unusual colour needs to earn its place, but several ammos do have their own colo
 | Moonstone | 65% **(owner)** | Red with a pinker edge **(owner)** |
 | Dwemer | 130% | Leaning to the original red **(owner)**, with a bigger, hotter core |
 | Adamantium | 110% | Orange instead of red **(owner)** |
-| Orichalcum | 120% | Green |
+| Orichalcum | 120% | Green heart, dark red edge, gold light on the gun **(owner)** |
 | Mithril | 70% | Teal |
 | Ebony | 140% | Violet. Black Powder adds heavy dark powder smoke |
 | Daedric | 150% | Dark red with a near-black edge |
