@@ -1,5 +1,9 @@
 # Much more shop ammo, through shop lots
 
+> **Closed, 2026-12-12.** The owner accepted the merged version as it is: "the way it was done is fine for now". They added that this is
+> "accepting the current commit without that being a game design commitment as to whether it was the right or wrong
+> decision". It is not a design rule.
+
 > **Sent back** by the manager, 2026-12-12, for one open point. The rest is merged into integration (branch `agent/storeammo-20261212-111857`, notes `work/notes/20261212-111857.md`).
 >
 > Merged: ammo comes through shop lots, with material themes, specialties of 300 to 2000, about 200 of each basic kind at general stores, grab bags of 30 to 50 at other shops, and quality shaping amount and rarity.
