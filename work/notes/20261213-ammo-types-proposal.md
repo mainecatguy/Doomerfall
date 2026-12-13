@@ -30,6 +30,19 @@ Cells and rockets keep today's bonuses until then.
 | Ebony Sand | 200% | 700% up to 6 m, 350% at 18 m, 0% at 36 m, for grains that hit **(owner)** | Ten grains per pellet **(owner)**, 70% each, over 4 times the normal hit area **(owner)**. By far the shortest range of any shell **(owner)** |
 | Daedric Shells | 200% | 420% | The full blast lands as one hit at 210%, leaves a fire trail, then burns for the same damage again over 3 seconds |
 
+**Fewer pellets means a tighter spread (owner).** Moonstone Fine Buck is the exception: it has more pellets but keeps the gun's normal
+spread. Ebony Sand has its own spread, below.
+
+Suggested formula: spread = the gun's spread x the square root of (new pellet count / normal pellet count). Share of shots that hit a
+zombieman, aimed at the middle (simulated, not measured in the game):
+
+| Load | Shotgun (7 pellets), 12 m / 18 m / 24 m | Double Shotgun (14 pellets), 12 m / 18 m / 24 m |
+|---|---|---|
+| Buckshot | 73% / 54% / 40% | 38% / 20% / 12% |
+| Penetrators (half the pellets) | 87% / 67% / 54% | 59% / 35% / 22% |
+| Two slugs | 99% / 84% / 70% | 91% / 71% / 55% |
+| One slug | 100% / 98% / 87% | 99% / 88% / 74% |
+
 **Ebony Sand range (owner):** two things limit it.
 
 - **Spread:** 4 times the normal hit area, so each gun's own spread is doubled in width and height.
