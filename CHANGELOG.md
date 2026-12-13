@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- Guns lying in dungeons already get a Daggerfall material; a new test (`tools/placed_gun_material`) confirms it stays the same in every new game and through saving, loading and picking up. ([notes](work/notes/20261212-233537.md))
 - **Lockpicking sounds** (`lockpick` 08, 09): a click when the pick hits a white target, Daggerfall's unlock sound when the lock opens, and the owner's zip tie sound on every miss or broken pick. Daggerfall's clips are read from the player's own data. Notes: `work/notes/20261212-231809.md`, `work/notes/20261212-233255.md`.
 - Shops show the real names of guns of Silver or better again, such as Mithril Chaingun, and their Info text has its weapon types back. ([notes](work/notes/20261212-191828.md))
 - Everything merged since the last play build, up to the corpse change, was built and tested together. ([notes](work/notes/20261212-batch41-merge.md))

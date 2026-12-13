@@ -31,7 +31,6 @@ to `work/refinement/` with a "Sent back" note.
 
 ##Medium 
 15j. `bugfix` b9 (`work/queue/bugfixb/b9.opus.drla-assembly-keeps-material.md`), approved by the owner, 2026-12-06, **medium priority**, running (owner, 2026-12-12: can be done now): DRLA assemblies keep the source weapon's material.
-15k. `materials` 01 (`work/queue/materials/01.opus.weapon-material-tints.md`), approved by the owner, 2026-12-06, **medium priority**, running (owner, 2026-12-12: can be done now): guns lying in dungeons get a material.
 15l. `bugfix` b7 (`work/queue/bugfixb/c1.opus.look-reach-30-percent.md`), approved by the owner, 2026-12-06, **medium priority** (owner, 2026-12-12), runs after b9: look labels reach 30% farther.
 
 
