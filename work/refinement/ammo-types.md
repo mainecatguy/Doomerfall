@@ -118,6 +118,18 @@ The owner's lines are quotes. The session's are summaries of what it told the ow
   220% or so Try to nerf things for how much they're passed 100% they are for Moonstone Gemini and higher accordingly and generate a
   new table. Both Shotguns and Bullets need to be nerfed."
 
+- Owner: "Well I do want to be clear nerfing high end ammo some is the designed intention but it should also be still the best ammo."
+- Owner: "Also ammo tiers don't have to completely dominate everything. It's not a problem if a lower tier specialized ammo beats a
+  higher tier unspecialized ammo in the right situation."
+- Session: proposed a full balanced table, with Mithril at 180% (shells) and 165% (bullets), Black Powder at 360% per shot, Daedric
+  Shells at 160% hit plus 160% burn, and Daedric Bullets at 200% with penetration and fragments.
+- Owner: "Adamantium extra pen make 65% damage
+  Mithril take back to 140%
+  Black powder take to 340
+  Daedric on both slugs and bullets should do more similar things... Let's rethink that... both should peentrate and set targets on
+  fire... I do think 150/150 would be good numbers"
+- Owner: "also I meant shells and buleltse I'm not saying make daedric shells a slug"
+
 **Looks**
 - Owner, on Silver: "I want the same color as the plasma shotgun muzzle flash and the plasma shotgun hit projectile effects for Silver
   ammo, I also want that hit effect extracted into our Wad, so that we can use it in our game if DRLA is not loaded, I do have
