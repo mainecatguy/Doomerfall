@@ -27,6 +27,7 @@ to `work/refinement/` with a "Sent back" note.
 ## Ready, highest priority first
 00b5. `oversightfix` 06 (`work/queue/oversightfix/held/06.sonnet.overnight-commits-only-work.md`), approved by the owner, 2026-12-10, **critical priority**: the script part is merged (2026-12-12). Left: rewrite local branch `agent/questrewards-20261204-233432` so it no longer holds commit 13c715ee's build log. The Manager does this; asked the owner for a go-ahead first.
 0d. `testsaves` 01 (`work/queue/testsaves/held/01.opus.gun-test.md`), approved by the owner, 2026-12-09, **high priority**: both generators are merged (2026-12-12). Left, once the play folder has a current build: run `python tools/test_saves/gun_test.py` (about 45 minutes) and `python tools/test_saves/magic_test.py` so the saves land in the play save folder.
+0j. `townspeople` 04 (`work/queue/townspeople/04.opus.hangouts-by-size.md`), approved by the owner, 2026-12-10, **high priority**, running: the owner answered the open question (2026-12-12), so workers may be based at houses.
 0f. `heat` 02 (`work/queue/heat/02.opus.per-gun-heat-test-batch.md`, **high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`.
 
 ##Medium 
@@ -35,6 +36,7 @@ to `work/refinement/` with a "Sent back" note.
 
 
 ## Medium-low
+20a. `lockpick` 08 (`work/queue/lockpick/08.opus.wire-minigame-sounds.md`), approved by the owner, 2026-12-09, **medium-low priority**, running: the three lockpicking sounds the owner chose on 2026-12-12.
 
 
 ## Low
