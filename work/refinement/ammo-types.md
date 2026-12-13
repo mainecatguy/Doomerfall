@@ -112,6 +112,12 @@ The owner's lines are quotes. The session's are summaries of what it told the ow
 - Session: asked whether they are one slug, or pellets that cause bleeding.
 - Owner: "Orcish Razor Buckshot: Now buckshot, not slugs, causes bleeding"
 
+**Lower damage at the top**
+- Session: showed the full table, with Ebony Black Powder at 500% per shot, Daedric bullets at 280% and Daedric shells at 560%.
+- Owner: "Okay, so now we need to probably uniformly nerf damage at the top of the scale. Ebony Black powder up to 400% Daedric up to
+  220% or so Try to nerf things for how much they're passed 100% they are for Moonstone Gemini and higher accordingly and generate a
+  new table. Both Shotguns and Bullets need to be nerfed."
+
 **Looks**
 - Owner, on Silver: "I want the same color as the plasma shotgun muzzle flash and the plasma shotgun hit projectile effects for Silver
   ammo, I also want that hit effect extracted into our Wad, so that we can use it in our game if DRLA is not loaded, I do have
