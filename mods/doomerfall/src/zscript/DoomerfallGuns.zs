@@ -51,6 +51,7 @@ class DoomerfallGuns : EventHandler
 		}
 		else if (f[0] == "dfg_equip" && f.Size() >= 4) Equip(mo, f[1].ToInt(), f[2].ToInt(), f[3]);
 		else if (f[0] == "dfg_drop" && f.Size() >= 4) Drop(mo, f[1].ToInt(), f[2].ToInt(), f[3]);
+		if (f[0] != "dfg_state") DoomerfallGunAssembly.Sync(mo); // the gun Daggerfall's swap left (DoomerfallGunAssembly.zs)
 	}
 
 	// A DRLA gun with any mod on it drops as its ...PickupModded class, which shows the mods and hands them over.

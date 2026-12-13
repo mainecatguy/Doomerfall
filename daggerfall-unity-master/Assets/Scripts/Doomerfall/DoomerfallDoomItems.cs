@@ -102,6 +102,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             NamePattern = typed == GunName(Material, DoomClass) ? "" : typed;
         }
 
+        // A DRLA assembly made this gun another Doom gun (DoomerfallHotkeys.OnAssembled). It stays the same Daggerfall item:
+        // only the Doom class changes, and the weight and value follow it. Material and every other line stay.
+        internal void Reclass(string doomClass)
+        {
+            shortName = doomClass + shortName.Substring(DoomClass.Length);
+            DoomerfallWeaponValues.Apply(this);
+        }
+
         // Enchantments put back on a gun taken from Doom's floor (DoomerfallGunCarry), identified as the item maker leaves them.
         internal void SetCarriedMagic(DaggerfallEnchantment[] magic)
         {

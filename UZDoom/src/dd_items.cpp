@@ -1418,12 +1418,13 @@ bool DD_ItemsNetEvent(dfb_session *session, const char *name)
 		if (useRules && key >= 0 && key <= 9) SendHotkey(key, *end == ':' ? uint32_t(strtoul(end + 1, nullptr, 10)) : DFB_HOTKEY_PLAIN);
 		return true;
 	}
-	// DoomerfallGuns.zs reports a gun swap: dfg_out:<state|stashed|kept|done>:<request>:<status>:<class>.
+	// DoomerfallGuns.zs reports a gun swap: dfg_out:<state|stashed|kept|done|dropped|assembled>:<request>:<status>:<class>.
 	if (!strncmp(name, "dfg_out:", 8))
 	{
 		static const struct { const char *word; uint16_t kind; } kinds[] = {
 			{ "state:", DFB_KIND_GUN_STATE }, { "stashed:", DFB_KIND_GUN_STASHED }, { "kept:", DFB_KIND_GUN_KEPT }, { "done:", DFB_KIND_GUN_EQUIPPED },
-			{ "dropped:", DFB_KIND_DOOM_ITEM_USED } };	// [Doomerfall] a dropped Doom item's pickup was spawned, or not
+			{ "dropped:", DFB_KIND_DOOM_ITEM_USED },	// [Doomerfall] a dropped Doom item's pickup was spawned, or not
+			{ "assembled:", DFB_KIND_GUN_ASSEMBLED } };	// the held gun became another (a DRLA assembly)
 		for (auto &k : kinds)
 		{
 			const size_t n = strlen(k.word);

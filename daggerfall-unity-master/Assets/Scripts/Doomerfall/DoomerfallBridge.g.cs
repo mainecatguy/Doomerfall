@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x326d583282058a17UL;
+        public const ulong SchemaHash = 0x65993b6675071930UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -106,6 +106,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const ushort KIND_GUN_STASHED = 153;  // UZ to DF; Doom took this gun (pickup class) away; its GUN_STATE lines came just before
         public const ushort KIND_GUN_KEPT = 154;  // UZ to DF; DFB_GUN_ADOPT kept Doom's ready gun (pickup class) as the active one
         public const ushort KIND_GUN_EQUIPPED = 155;  // UZ to DF; the request is done; status DFB_ITEM_TAKEN, or DFB_ITEM_REFUSED when Doom could not give the gun
+        public const ushort KIND_GUN_ASSEMBLED = 156;  // UZ to DF; Doom's held gun became another gun by itself (a DRLA assembly); cls is the new gun's pickup class; request 0
         public const uint HOTKEY_PLAIN = 0;
         public const uint HOTKEY_CTRL = 1;
         public const uint HOTKEY_ALT = 2;

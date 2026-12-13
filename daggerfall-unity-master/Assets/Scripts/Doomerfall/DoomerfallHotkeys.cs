@@ -510,7 +510,29 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 case Dfb.KIND_GUN_STASHED: OnStashed(req, cls); break;
                 case Dfb.KIND_GUN_KEPT: OnKept(req, cls); break;
                 case Dfb.KIND_GUN_EQUIPPED: OnEquipped(req, status, cls); break;
+                case Dfb.KIND_GUN_ASSEMBLED: OnAssembled(cls); break;
             }
+        }
+
+        // A DRLA assembly turned the gun Doom holds into another gun (DoomerfallGunAssembly.zs). It is still the gun
+        // Daggerfall handed over, so its item takes the new class and keeps its material (owner, 2026-12-06), as Doom keeps
+        // the gun's Daggerfall lines on the player. Its hotkey squares stay on it. One item before, the same one after.
+        void OnAssembled(string cls)
+        {
+            DoomerfallDoomItem gun = activeItem as DoomerfallDoomItem;
+            if (gun == null || string.IsNullOrEmpty(cls) || !GameManager.Instance.PlayerEntity.Items.Contains(gun.UID))
+            {
+                Log(string.Format("Doom assembled \"{0}\", but no Daggerfall gun is active; its next swap reports it", cls));
+                return;
+            }
+            string was = gun.DoomClass;
+            if (was == cls || was == cls + "Modded")
+                return;
+            gun.Reclass(cls);
+            foreach (Square sq in table)
+                if (sq != null && sq.kind == 'g' && sq.uid == gun.UID) sq.identity = IdentityOf(gun);
+            Log(string.Format("assembled: \"{0}\" is now \"{1}\" ({2}), material {3}", was, gun.DoomClass, gun.ItemName, gun.Material));
+            RefreshInventory();
         }
 
         bool Playing()

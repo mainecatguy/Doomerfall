@@ -160,6 +160,7 @@ extern "C" {
 #define DFB_KIND_GUN_STASHED   153  /* UZ to DF; Doom took this gun (pickup class) away; its GUN_STATE lines came just before */
 #define DFB_KIND_GUN_KEPT      154  /* UZ to DF; DFB_GUN_ADOPT kept Doom's ready gun (pickup class) as the active one */
 #define DFB_KIND_GUN_EQUIPPED  155  /* UZ to DF; the request is done; status DFB_ITEM_TAKEN, or DFB_ITEM_REFUSED when Doom could not give the gun */
+#define DFB_KIND_GUN_ASSEMBLED 156  /* UZ to DF; Doom's held gun became another gun by itself (a DRLA assembly); cls is the new gun's pickup class; request 0 */
 #define DFB_HOTKEY_PLAIN 0u
 #define DFB_HOTKEY_CTRL  1u
 #define DFB_HOTKEY_ALT   2u
