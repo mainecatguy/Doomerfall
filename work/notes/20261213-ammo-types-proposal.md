@@ -9,7 +9,8 @@ Cells and rockets keep today's bonuses until then.
 ## How the numbers work
 
 - **Damage** is the total against one enemy when everything hits, compared with Regular ammo (100%).
-- Each tier beats the one below it on that total. Silver is the exception, because its strength is its enemy bonus.
+- Each tier beats the one below it on that total. Silver is the exception, because its strength is its enemy bonus. Ebony Sand is
+  the other: it beats even Daedric up close and loses to everything at range.
 - Extra value against groups (penetration, fragments) comes on top and is not counted in the total.
 - The total replaces today's ammo bonus. Gun material, skills and attributes still multiply it as they do now.
 - "Pellets" means what the player would really fire, including extra pellets from the Shotguns skill.
@@ -26,10 +27,12 @@ Cells and rockets keep today's bonuses until then.
 | Adamantium Penetrators | 160% | 160% | Half the pellets **(owner)** at 3.2x damage. Each has a 50% chance to pass into one more enemy at full damage |
 | Orichalcum Razor Slugs | 170% | 220% **(owner)** | One slug at 165%, then bleeding for a third of the hit over 5 seconds |
 | Mithril Buckshot | 140% | 280% | Normal buckshot, simply strong. Quiet, a tenth of the weight |
-| Ebony Sand | 200% | 350% close **(owner)**, about 230% mid-range, 0% far | Ten grains per pellet **(owner)**, 35% each |
+| Ebony Sand | 200% | 700% close **(owner)**, 350% at 8 m, nothing past 12 m | Ten grains per pellet **(owner)**, 70% each. By far the shortest range of any shell **(owner)** |
 | Daedric Shells | 200% | 420% | The full blast lands as one hit at 210%, leaves a fire trail, then burns for the same damage again over 3 seconds |
 
-**Ebony Sand range:** full damage to 128 units (about 4 m), then falling steadily to nothing at 512 units (about 16 m).
+**Ebony Sand range:** full damage to 128 units (about 4 m), then falling steadily to nothing at 384 units (about 12 m).
+Other shells have no damage falloff, so the close damage is high to pay for the range. It beats Daedric Shells inside about 7 m and
+Mithril Buckshot inside about 9 m.
 
 ## Bullets
 
@@ -55,7 +58,7 @@ half as much ammo. Only firing slows down, not reloading.
 
 - **Unchanged:** Regular, Steel, Silver, Dwemer, Adamantium.
 - **Nearly unchanged:** Moonstone, and Orichalcum bullets.
-- **Orichalcum shells** go to 220% and **Ebony shells** to 350% (owner, 2026-12-13).
+- **Orichalcum shells** go to 220% and **Ebony shells** to about 700% up close (owner, 2026-12-13).
 - **Mithril goes up a lot** (+40% to +180% for shells, +120% for bullets). The owner called the first draft's 185% and 175% very
   underpowered. It now sits between Orichalcum and Ebony, as its price does.
 - **Daedric goes up to stay on top:** 420% for shells and 280% for bullets. **Ebony bullets** go up to stay above Mithril.
@@ -108,7 +111,7 @@ is a precise round. Ebony is bigger and smokier to suit black powder. Daedric gr
 - **Adamantium Penetrators:** "Half the pellets, each far deadlier. Half of them punch through to the next enemy. +60% damage."
 - **Orichalcum Razor Slugs:** "A bladed slug that leaves its target bleeding for 5 seconds. +120% damage, bleeding included."
 - **Mithril Buckshot:** "Nearly weightless and quiet, and it hits far harder than it should. +180% damage."
-- **Ebony Sand:** "A storm of black grit. Devastating up close, harmless across a room. +250% damage at arm's length."
+- **Ebony Sand:** "A storm of black grit. Devastating up close, harmless across a room. +600% damage at arm's length."
 - **Daedric Shells:** "The whole blast strikes as one and leaves a trail of fire. The target burns for as much again. +110% damage
   before burning."
 
