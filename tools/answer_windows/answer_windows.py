@@ -1,10 +1,11 @@
 """Answer windows: Doom's close key must not skip a window that needs an answer (paired run).
 
-usage: answer_windows.py assemble | run answer | run cancel | check
+usage: answer_windows.py assemble | run answer | run cancel | run plain | check
 assemble: scripts/play/install.py into the review folder (this worktree's builds, fresh data), plus play-answer.bat.
 run answer: outside Privateer's Hold with DRLA. Doom's -dfuitest opens the character sheet; Daggerfall's -dfanswertest
   puts a Yes/No box (AllowCancel false, as a quest's question) on it. The driver presses P (Doom's close key): the box
   and sheet must stay. Then Y answers the box (as in Daggerfall), and P closes the menu.
+run plain: the same box with buttons but not marked as a quest or court box: P must close everything.
 run cancel: the same box with AllowCancel true (a question Daggerfall lets you cancel). P must close everything.
 check: DOOM.WAD E1M1 with no bridge, stock and with the DRLA set, and -norun.
 """
@@ -200,7 +201,7 @@ class Run:
             self.case(self.wait(self.df_log, r"menu \d+ closed, reason", 6), "then Doom's close key closed the menu")
         else:
             self.case(self.wait(self.df_log, r"menu \d+ closed, reason", 6) and self.tops()[-1] == "DaggerfallHUD",
-                      f"a box Daggerfall lets you cancel did not stop Doom's close key (top {self.tops()[-1]})")
+                      f"a box that is not a mandatory answer (cancelable, or plain buttons) did not stop Doom's close key (top {self.tops()[-1]})")
 
     def summary(self):
         for line in read(self.console).splitlines():
@@ -230,7 +231,7 @@ def check():
 
 ap = argparse.ArgumentParser()
 ap.add_argument("command", choices=("assemble", "run", "check"))
-ap.add_argument("mode", nargs="?", choices=("answer", "cancel"))
+ap.add_argument("mode", nargs="?", choices=("answer", "cancel", "plain"))
 args = ap.parse_args()
 if args.command == "assemble":
     assemble()

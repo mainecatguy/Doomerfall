@@ -86,6 +86,7 @@ namespace DaggerfallWorkshop.Game.Questing.Actions
             messageBox.SetTextTokens(tokens);
             messageBox.ClickAnywhereToClose = false;
             messageBox.AllowCancel = false;
+            messageBox.DoomerfallMandatory = true;
             messageBox.ParentPanel.BackgroundColor = UnityEngine.Color.clear;
 
             messageBox.AddButton((DaggerfallMessageBox.MessageBoxButtons)opt1button, true);

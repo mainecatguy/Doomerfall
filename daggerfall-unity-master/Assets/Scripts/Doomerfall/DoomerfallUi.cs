@@ -773,13 +773,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         // Quest Yes/No and multiple-choice boxes, the court's boxes and the Create Item list: Daggerfall's Escape does
         // nothing on them (AllowCancel false), so Doom's close key must not skip them either.
+        // Other boxes with buttons (OK boxes, confirmations) are not on that list and still close.
         static bool NeedsAnswer(IUserInterfaceWindow w)
         {
             var box = w as DaggerfallMessageBox;
             if (box != null) return box.DoomerfallNeedsAnswer;
             var picker = w as DaggerfallListPickerWindow;
             if (picker != null) return !picker.AllowCancel;
-            return w is DaggerfallCourtWindow;
+            return false;
         }
 
         void Finish(uint reason)

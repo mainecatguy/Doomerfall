@@ -1,6 +1,7 @@
-// Doomerfall test only (-dfanswertest <file> answer|cancel), read by tools/answer_windows. Starts itself from the flag; no
+// Doomerfall test only (-dfanswertest <file> answer|cancel|plain), read by tools/answer_windows. Starts itself from the flag; no
 // game class calls it. Once Doom's menu has opened the character sheet (Doom's -dfuitest), puts a Yes/No box on top of it:
 //   answer: as a quest's question (Daggerfall's Escape does nothing on it). Doom's close key must leave it open.
+//   plain:  an ordinary box with buttons, not marked. Doom's close key must close everything.
 //   cancel: as a question Daggerfall lets you cancel (AllowCancel true). Doom's close key must close everything.
 // Logs the top window each time it changes and the answer the box gives.
 
@@ -49,6 +50,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 box.AddButton(DaggerfallMessageBox.MessageBoxButtons.No);
                 if (mode == "cancel")
                     box.AllowCancel = true;
+                if (mode == "answer")
+                    box.DoomerfallMandatory = true; // as QuestMachine.CreateMessagePrompt marks a quest's question
                 box.OnButtonClick += (sender, button) => { Write("answered " + button); sender.CloseWindow(); };
                 box.Show();
                 Write("pushed box, allow cancel " + box.AllowCancel);
