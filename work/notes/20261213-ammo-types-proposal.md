@@ -158,6 +158,7 @@ Set so far **(owner)**, in `ammo_fx.FLASH_LIMITS`:
   lance.
 - **NotFlash (owner's idea):** an outline on one firing frame that is gun and hand, never flash. On one frame each of
   RLMysteriousMagnum and RLRCP90, and two each of RLGrammatonClericBeretta and RLStealthRifle (owner asked for that one).
+  RLHighPowerCombatPistol's one firing frame too (owner: "handling this last mile as special cases rather than perfecting the algorithm").
 - **Swapped frame (owner, on trial):** RLJudgeOfTheDead's third firing frame, scattered embers, is drawn as its second frame with every
   ammo but Regular.
 - The review page shows every firing frame on the normal gun and on an Ebony gun, which stands for the dark metals **(owner)**.
