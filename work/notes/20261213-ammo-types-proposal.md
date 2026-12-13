@@ -27,12 +27,20 @@ Cells and rockets keep today's bonuses until then.
 | Adamantium Penetrators | 160% | 160% | Half the pellets **(owner)** at 3.2x damage. Each has a 50% chance to pass into one more enemy at full damage |
 | Orichalcum Razor Slugs | 170% | 220% **(owner)** | One slug at 165%, then bleeding for a third of the hit over 5 seconds |
 | Mithril Buckshot | 140% | 280% | Normal buckshot, simply strong. Quiet, a tenth of the weight |
-| Ebony Sand | 200% | 700% up to 6 m, 350% at 18 m, 0% at 36 m **(owner)** | Ten grains per pellet **(owner)**, 70% each. By far the shortest range of any shell **(owner)** |
+| Ebony Sand | 200% | 700% up to 6 m, 525% at 12 m, 200% at 18 m **(owner)**, 0% at 24 m | Ten grains per pellet **(owner)**, 70% each. By far the shortest range of any shell **(owner)** |
 | Daedric Shells | 200% | 420% | The full blast lands as one hit at 210%, leaves a fire trail, then burns for the same damage again over 3 seconds |
 
-**Ebony Sand range (owner):** full damage to 6 m (180 units), half at 18 m (540 units), nothing at 36 m (1,080 units), in straight
-lines between. A metre is 30 Doom units (`DoomerfallRules.UnitsPerMetre`). Other shells have no damage falloff. If every grain hits, it beats Daedric Shells inside about 16 m and Mithril
-Buckshot inside about 22 m. Grains that miss lower this, so how wide the sand spreads matters as much as the falloff.
+**Ebony Sand range:** straight lines between these points. A metre is 30 Doom units (`DoomerfallRules.UnitsPerMetre`).
+
+| Distance | Damage | |
+|---|---|---|
+| Up to 6 m (180 units) | 700% | owner |
+| 12 m (360 units) | 525% | owner |
+| 18 m (540 units) | 200% | owner: break-even with today's Ebony shells (+100%); past this, sand is the worse choice |
+| 24 m (720 units) | 0% | suggested |
+
+Other shells have no damage falloff. If every grain hits, sand beats Daedric Shells inside about 14 m, Mithril Buckshot inside about
+16.5 m and Regular inside about 21 m. For scale, the E1M1 start room is 24.5 m from the player start to the far wall.
 
 ## Bullets
 
