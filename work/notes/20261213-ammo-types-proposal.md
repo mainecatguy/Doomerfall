@@ -27,7 +27,7 @@ Cells and rockets keep today's bonuses until then.
 | Adamantium Penetrators | 160% | 160% | Half the pellets **(owner)** at 3.2x damage. Each has a 50% chance to pass into one more enemy at full damage |
 | Orichalcum Razor Slugs | 170% | 220% **(owner)** | One slug at 165%, then bleeding for a third of the hit over 5 seconds |
 | Mithril Buckshot | 140% | 280% | Normal buckshot, simply strong. Quiet, a tenth of the weight |
-| Ebony Sand | 200% | 700% up to 6 m, 350% at 18 m, 0% at 36 m, for grains that hit **(owner)** | Ten grains per pellet **(owner)**, 70% each, over 4 times the normal hit area **(owner)**. By far the shortest range of any shell **(owner)** |
+| Ebony Sand | 200% | 700% up to 6 m, 350% at 18 m, 0% at 36 m, for grains that hit **(owner)** | Ten grains per pellet **(owner)**, 70% each, over up to 4 times the normal hit area, capped for wide guns **(owner)**. By far the shortest range of any shell **(owner)** |
 | Daedric Shells | 200% | 420% | The full blast lands as one hit at 210%, leaves a fire trail, then burns for the same damage again over 3 seconds |
 
 **Fewer pellets means a tighter spread (owner).** Moonstone Fine Buck is the exception: it has more pellets but keeps the gun's normal
@@ -45,25 +45,24 @@ zombieman, aimed at the middle (simulated, not measured in the game):
 
 **Ebony Sand range (owner):** two things limit it.
 
-- **Spread:** 4 times the normal hit area, so each gun's own spread is doubled in width and height.
+- **Spread:** 4 times the normal hit area, so each gun's own spread is doubled in width and height. The added spread is never more
+  than 4.5 degrees in either direction, so double shotguns are not ruined.
 - **Damage falloff:** 700% to 6 m, half at 18 m, nothing at 36 m, in straight lines. A metre is 30 Doom units
   (`DoomerfallRules.UnitsPerMetre`).
 
-What lands on average, as a share of a full Regular blast, aimed at the middle of the target (simulated, not measured in the game):
+Average sand damage that lands on a zombieman, as a share of a full Regular blast, aimed at the middle (simulated with DRLA's own
+spreads, not measured in the game):
 
-| Distance | Sand on a zombieman | Today's Ebony shells on a zombieman | Sand on a baron | Sand on a cyberdemon |
-|---|---|---|---|---|
-| 3 m | 700% | 200% | 700% | 700% |
-| 6 m | 638% | 200% | 683% | 700% |
-| 12 m | 304% | 182% | 350% | 479% |
-| 18 m | 145% | 144% | 170% | 252% |
-| 24 m | 75% | 116% | 88% | 135% |
-| 30 m | 30% | 97% | 36% | 56% |
+| Gun | Normal spread | With sand | 3 m | 6 m | 12 m | 18 m | 24 m | Break-even with today's Ebony shells |
+|---|---|---|---|---|---|---|---|---|
+| Hunting | 4 x 2 | 8 x 4 | 700% | 669% | 334% | 150% | 67% | 18 m |
+| Combat, Assault | 4.5 x 1 | 9 x 2 | 700% | 639% | 305% | 145% | 75% | 18.5 m |
+| Shotgun, Auto | 6.5 x 3 | 11 x 6 | 700% | 574% | 242% | 90% | 37% | 16.5 m |
+| Double, Super | 12 x 7.5 | 16.5 x 12 | 659% | 404% | 110% | 36% | 14% | 17 m |
 
-This is for the DRLA Combat Shotgun's spread (4.5 x 1 degrees). It breaks even with today's Ebony shells at 18 m, as the owner asked.
-With a spread as wide as Doom 2's Super Shotgun (11.2 x 7.1 degrees), sand lands 290% on a zombieman at 6 m and breaks even at about
-11 m. A gun with no vertical spread needs a little added, or its sand would be a flat line. For scale, the E1M1 start room is 24.5 m
-from the player start to the far wall.
+The owner's target is break-even at 18 m. Bigger enemies catch more sand. Ruled out: plain doubling (a double lands 266% at 6 m and
+breaks even at 10.5 m) and a flat 3.5 degrees on every gun (the owner: an overnerf on smaller guns). A gun with no vertical spread
+needs a little added, or its sand would be a flat line. For scale, the E1M1 start room is 24.5 m from the player start to the far wall.
 
 ## Bullets
 
@@ -89,7 +88,7 @@ half as much ammo. Only firing slows down, not reloading.
 
 - **Unchanged:** Regular, Steel, Silver, Dwemer, Adamantium.
 - **Nearly unchanged:** Moonstone, and Orichalcum bullets.
-- **Orichalcum shells** go to 220% and **Ebony shells** to 700% up close, with 4 times the hit area (owner, 2026-12-13).
+- **Orichalcum shells** go to 220% and **Ebony shells** to 700% up close, with up to 4 times the hit area (owner, 2026-12-13).
 - **Mithril goes up a lot** (+40% to +180% for shells, +120% for bullets). The owner called the first draft's 185% and 175% very
   underpowered. It now sits between Orichalcum and Ebony, as its price does.
 - **Daedric goes up to stay on top:** 420% for shells and 280% for bullets. **Ebony bullets** go up to stay above Mithril.
