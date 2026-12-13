@@ -44,7 +44,7 @@ int DDTreadmill_RestoreMonsterRowAt(uint64_t id, double x, double y, double z);	
 void DDTreadmill_ParkMonster(AActor *mo);	// Removes it from the map as leaving the window would (a row if it changed).
 bool DDTreadmill_PlayerSpace(double &x, double &y, double &z, double &yawDegrees, int &target);	// Inside a building or dungeon: position in its own Daggerfall units. False between maps.
 bool DDTreadmill_RequestTravel(double x, double y, double yawDegrees);	// Daggerfall world units. Moves the player on the next tic.
-bool DDTreadmill_DoorInReach(AActor *pmo, int &kind, int &index, double &worldX, double &worldY);	// The look label: the location door or exit Use would take now.
+bool DDTreadmill_DoorInReach(AActor *pmo, double reach, int &kind, int &index, double &worldX, double &worldY);	// The look label: the location door or exit Use would take now.
 struct DDAreaExit { double x, y, z, nx, ny; };	// Doom units: the exit's bottom centre, and its normal (pointing into the room).
 void DDTreadmill_AreaExits(std::vector<DDAreaExit> &out);	// The exits of the building or dungeon being played. Empty elsewhere.
 void DDTreadmill_PressDoor();	// Daggerfall's Info on a door also enters: one press of Use on a location door, on the next tic.

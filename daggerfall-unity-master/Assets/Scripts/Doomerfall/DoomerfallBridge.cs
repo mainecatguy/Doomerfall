@@ -254,6 +254,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallAmmoPileTest.Attach(this, ammo); // test only: -dfammopiletest
             DoomerfallStartingGunTest.Attach(this); // test only: -dfstartguntest <skills>
             DoomerfallModPackUseTest.Attach(this); // test only: -dfmodpacktest
+            DoomerfallAssemblyTest.Attach(this); // test only: -dfassemblytest
             DoomerfallDungeonActionsTest.Attach(this); // test only: -dfactiontest
             newGame = gameObject.AddComponent<DoomerfallNewGame>();
             newGame.Init(this, sync, Environment.GetCommandLineArgs());
@@ -616,6 +617,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     case Dfb.KIND_GUN_STASHED:
                     case Dfb.KIND_GUN_KEPT:
                     case Dfb.KIND_GUN_EQUIPPED:
+                    case Dfb.KIND_GUN_ASSEMBLED:
                         hotkeys.OnEvent(ev.kind, ev.doomItem.request, ev.doomItem.status, DoomerfallDoomItems.ClassOf(ev.doomItem));
                         break;
                     case Dfb.KIND_DOOM_ITEM_USED:

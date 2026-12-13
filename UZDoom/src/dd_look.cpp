@@ -1,5 +1,5 @@
 // [Doomerfall] The label under the crosshair: a short name for what the player looks at, shown only for things close
-// enough to interact with (owner, 2026-11-24). The target is chosen by Use's own rules (dd_items.cpp ItemInView,
+// enough to interact with (owner, 2026-11-24), or a little farther (LookReach). The target is chosen by Use's own rules (dd_items.cpp ItemInView,
 // dd_info.cpp Pick, dd_treadmill.cpp TickTownDoors, Doom's use trace for converted action doors). Doom names monsters
 // and Doom items itself; Daggerfall names NPCs, townspeople, piles and building doors through DFB_KIND_LOOK, once per
 // target, and the answer is kept until the map changes. Daggerfall also names a Doom gun on the floor, by the same rule
@@ -27,14 +27,16 @@
 #include "printf.h"
 #include "playsim/dd_log.h"
 
-AActor *DD_LookItem(player_t *player, bool &world, uint64_t &id, FString &name);
+AActor *DD_LookItem(player_t *player, double reach, bool &world, uint64_t &id, FString &name);
 AActor *DD_InfoLookPick(player_t *player, double &distance, int &kind, uint64_t &id);
 bool DD_LookGun(AActor *item, uint64_t &id, int &carried, std::string &named);
 
 namespace
 {
 constexpr double NpcReach = 192.0;     // Daggerfall's 256-unit static and mobile NPC activation distance at the 75% world scale.
-constexpr double MonsterReach = 96.0;  // Daggerfall's default 128-unit activation distance, as for items and doors.
+// The label's reach for items, piles, containers, doors and monsters: Daggerfall's default 128-unit activation distance
+// at the 75% world scale (96, which Use keeps) made 30% longer (owner, 2026-12-06). Only the label reaches this far.
+constexpr double LookReach = 125.0;
 constexpr int PileRefreshTics = 35;    // A pile's contents change when the player takes from it, so its label is asked again.
 constexpr int UnknownGunTics = 4;      // A gun Daggerfall could not name yet (its art was on the way) is asked again soon.
 
@@ -116,7 +118,7 @@ std::string NamedGun(const std::string &named, const std::string &plain)
 	return text;
 }
 
-// A converted Daggerfall action door (door_objects.zs DFDoorBlocker) on Doom's use line, within the player's Use range.
+// A converted Daggerfall action door (door_objects.zs DFDoorBlocker) on Doom's use line, within the label's reach.
 // lockValue is its door's live lock value (door_objects.zs DFDoor.lockValue): 0 when not locked.
 bool ActionDoorInReach(player_t *player, int &lockValue)
 {
@@ -124,7 +126,7 @@ bool ActionDoorInReach(player_t *player, int &lockValue)
 	AActor *pmo = player->mo;
 	FLineTraceData trace;
 	lockValue = 0;
-	if (!P_LineTrace(pmo, pmo->Angles.Yaw, pmo->FloatVar(NAME_UseRange), pmo->Angles.Pitch, 0, player->viewz - pmo->Z(), 0, 0, &trace)) return false;
+	if (!P_LineTrace(pmo, pmo->Angles.Yaw, LookReach, pmo->Angles.Pitch, 0, player->viewz - pmo->Z(), 0, 0, &trace)) return false;
 	if (trace.HitType != TRACE_HitActor || !trace.HitActor || trace.HitActor->GetClass()->TypeName != blocker) return false;
 	if (AActor *door = trace.HitActor->PointerVar<AActor>("door")) lockValue = door->IntVar("lockValue");
 	return true;
@@ -147,7 +149,7 @@ std::string Label(dfb_session *session)
 	bool world = false;
 	uint64_t id = 0;
 	FString name;
-	if (AActor *item = DD_LookItem(player, world, id, name))
+	if (AActor *item = DD_LookItem(player, LookReach, world, id, name))
 	{
 		if (world) return Ask(session, DFB_INFO_PILE, id);
 		int carried;
@@ -161,7 +163,7 @@ std::string Label(dfb_session *session)
 	int kind;
 	if (AActor *mo = DD_InfoLookPick(player, distance, kind, id))
 	{
-		if (kind == 3 && distance <= MonsterReach)
+		if (kind == 3 && distance <= LookReach)
 		{
 			const char *tag = mo->GetTag(nullptr);
 			return tag && *tag ? tag : "Monster";
@@ -171,7 +173,7 @@ std::string Label(dfb_session *session)
 
 	int doorKind, index;
 	double doorX, doorY;
-	if (DDTreadmill_DoorInReach(player->mo, doorKind, index, doorX, doorY))
+	if (DDTreadmill_DoorInReach(player->mo, LookReach, doorKind, index, doorX, doorY))
 		return doorKind == 0 ? Ask(session, DFB_INFO_BUILDING, uint64_t(index), doorX, doorY) : "Door";
 	int lockValue;
 	if (!ActionDoorInReach(player, lockValue)) return "";

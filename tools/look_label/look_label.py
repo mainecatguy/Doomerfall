@@ -191,6 +191,8 @@ def run(name, stock_mods):
         elif expect.startswith("~"):  # Daggerfall's name for the gun (target 6): it may add a material ("Steel Shotgun"), but must end with Doom's tag.
             want = f"Daggerfall's name ending in {expect[1:]!r}"
             ok = got.endswith(expect[1:]) and any(t == "6" and a == got for t, a in answers)
+        elif expect.startswith("!"):  # Out of this target's reach: anything but its label (a door nearer the player may show).
+            want, ok = f"no {expect[1:]!r}", got != expect[1:]
         elif expect == "+":  # Any label at all.
             want, ok = "some label", got != ""
         else:
