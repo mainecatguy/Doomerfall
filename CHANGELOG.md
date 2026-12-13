@@ -4,8 +4,14 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## Current state
 
-- **Current game:** run `D:\dev\DoomDaggerfall-loop\play\play.bat`, then choose New Game. It is built from `integration` at `8bcf5355` (batch 24). Rebuild it with `python scripts/play/install.py` (copying a newer build there needs the owner's OK).
-- **Integration:** `f4027660` (batch 34, 2026-12-04). Each batch below says what it added.
+- **Current game:** run `D:\dev\DoomDaggerfall-loop\play\play.bat`, then choose New Game. It is built from `integration` at `1965b32d` (2026-12-12). Rebuild it with `python scripts/play/install.py` (copying a newer build there needs the owner's OK).
+- **Integration:** `7f686021` (2026-12-13). The sections below say what each merge added.
+
+## 2026-12-13
+
+- Townspeople spend the day all over town, houses included, instead of crowding shops and taverns. They stand in pairs and small circles facing each other, or alone. In a simulated City of Daggerfall, shops draw 2.7 times a house's crowd for their size (was 11) and taverns 4.5 times (was 9). The bridge changed, so both games must be rebuilt. ([notes](work/notes/20261212-231805.md))
+- Assembling a gun with mod packs keeps its Daggerfall material, and Daggerfall now knows about the new gun. Its other properties carry over too, which the owner has not decided. The bridge changed. ([notes](work/notes/20261212-233537-bugfixb.md))
+- Names under the crosshair show from 125 units instead of 96 for items, containers, doors and monsters (dungeon doors: was 64). Use still reaches as far as before. ([notes](work/notes/20261213-000240.md))
 
 ## 2026-12-12
 
