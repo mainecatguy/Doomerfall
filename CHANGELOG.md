@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- Weekly main quest test: all 35 stages start, Doom enters their 20 dungeons, and a test trigger for each stage's steps found no blockers. Walking the route, Use and pickups are not part of it, and five stages with several endings are covered to their first ending. ([notes](work/notes/20261212-171357.md))
 - Every corpse now decays after 3 game days, machines and skeletons included. The items they dropped stay and the monsters stay dead. ([notes](work/notes/20261212-163238.md))
 - City guards called at the same place and game time carry the same weapons in every game, and a new guard is never mistaken for one whose body is in the save. How many guards come is still random. ([notes](work/notes/20261212-161210.md))
 - Daggerfall searches a dungeon for loot only when new loot appears, not about eight times a second. In Castle Daggerfall that saves about 3 to 15 ms of work a second. ([notes](work/notes/20261212-152031.md))

@@ -31,9 +31,6 @@ to `work/refinement/` with a "Sent back" note.
 
 ##Medium 
 15j. `bugfix` b9 (`work/queue/bugfix/b9.opus.drla-assembly-keeps-material.md`), approved by the owner, 2026-12-06, **medium priority**: DRLA assemblies keep the source weapon's material.
-18. `mainquest` 02 (`work/queue/mainquest/02.opus.main-quest-pass.md`), owner 2026-12-02, medium-low priority: play every
-   main quest stage and list blockers, with fast scripted runs that become a weekly health test (owner, 2026-12-04). **Runs only after the known quest issues are fixed (`questsfull`) and magic works (`magic` cards for Mark and Recall and
-   3x HP restoration; damage spells not needed)** (owner, 2026-12-04: otherwise too many reports to triage).
 
 
 
