@@ -895,6 +895,22 @@ DEFINE_ACTION_FUNCTION(AActor, DD_SheetValue)
 	ACTION_RETURN_INT(DD_BridgeSheetValue(index));
 }
 
+FSoundID DD_DaggerfallClip(int clip); // [Doomerfall] dd_weather.cpp
+
+// [Doomerfall] Plays a DAGGER.SND clip from this actor, like A_StartSound on CHAN_AUTO. Returns whether it is now
+// playing: false without Daggerfall's data (-ddarena2) or with sound off.
+DEFINE_ACTION_FUNCTION(AActor, DD_DaggerfallSound)
+{
+	PARAM_SELF_PROLOGUE(AActor);
+	PARAM_INT(clip);
+	PARAM_FLOAT(volume);
+	PARAM_FLOAT(attenuation);
+	const FSoundID id = DD_DaggerfallClip(clip);
+	if (id == INVALID_SOUND) ACTION_RETURN_BOOL(false);
+	S_Sound(self, CHAN_AUTO, CHANF_NONE, id, float(volume), float(attenuation));
+	ACTION_RETURN_BOOL(S_IsActorPlayingSomething(self, CHAN_AUTO, id));
+}
+
 int DD_SpellRank(AActor *mo); // [Doomerfall] dd_spellrank.cpp
 
 DEFINE_ACTION_FUNCTION(AActor, DD_SpellRank)

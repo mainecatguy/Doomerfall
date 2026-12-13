@@ -873,6 +873,7 @@ class Actor : Thinker native
 	native clearscope static int DD_SheetStat(int stat); // [Doomerfall] Daggerfall's live value of an attribute (DFCareer.Stats: 0 Strength, 6 Speed), or -1 without a Daggerfall character
 	native clearscope static int DD_SheetSkillBase(int slot); // [Doomerfall] the same for the permanent (base) value, which perks follow
 	native clearscope int DD_SpellRank(); // [Doomerfall] spells on enemies: 2 immune (a titan, a quest's foe), 1 half the seconds (a pack leader), 0 otherwise; 0 off a Daggerfall dungeon or pack
+	native bool DD_DaggerfallSound(int clip, double volume = 1, double attenuation = ATTN_NORM); // [Doomerfall] plays a DAGGER.SND clip from this actor (CHAN_AUTO); whether it is playing, false without Daggerfall's data (-ddarena2)
 	native clearscope static int DD_SheetValue(int index); // [Doomerfall] one DFB_SHEET_* value of Daggerfall's character sheet, or -1 without a Daggerfall character
 	native clearscope static int DD_PlayerFlags(); // [Doomerfall] Daggerfall's falling damage exemptions (1 Slowfall, 2 outdoor water, 4 Water Walking), 0 without a bridge session
 	native clearscope static bool DD_OutdoorSwimming(); // [Doomerfall] the console player swims on Daggerfall's outdoor water (dd_bridge.cpp), false without a bridge session
