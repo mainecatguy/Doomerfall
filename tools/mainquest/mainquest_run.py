@@ -82,7 +82,11 @@ def world_steps(name):
 
 
 HEADER = re.compile(r"^(?:(_[\w.]+_)\s+task:|variable\s+(_[\w.]+_)|[A-Za-z]\w*\s+(_[\w.]+_))\s*$")
-WORLD = re.compile(r"^(clicked |toting |killed |dropped |when pc (enters|exits) |level \S+ completed)", re.I)
+WORLD = re.compile(r"^(clicked |toting |killed |dropped |when pc (enters|exits) |level \S+ completed|when \S+ is available)", re.I)
+# Steps no world event sets, added by hand (^ = before the world tasks): S0000016 goes on when Doom's type 31 record in
+# Mantellan Crux sets FinishedMantellanCrux; S0000022's Medora refuses until its 30 day clock has run out.
+STEPS_EXTRA = {"S0000016": "_S.01_", "S0000022": "^_S.00_"}
+PROMPT = re.compile(r"^prompt \S+ yes (\S+) no ", re.I)
 PC_AT = re.compile(r"\bpc at (?:any )?\w+ set ([\w.]+)", re.I)
 
 
@@ -92,7 +96,7 @@ def world_tasks(name):
     hit) and timer, variable and 'when' tasks are left to the quest machine."""
     text = (Path(quest_sweep.QUESTS) / f"{name}.txt").read_text(encoding="latin-1")
     text = text[text.find("\nQBN:") + 5:]
-    current, found = None, []
+    current, found, accept, ending = None, [], [], set()
     for raw in text.splitlines():
         line = raw.strip()
         if not line or line.startswith("--"):
@@ -101,11 +105,17 @@ def world_tasks(name):
         if m and not raw[:1].isspace():
             current = next(g for g in m.groups() if g)
             continue
+        if re.match(r"end quest\b", line, re.I) and current:
+            ending.add(current)
+        offer = PROMPT.search(line)  # the stage's Yes/No offer: the test closes the box, so it answers Yes by setting it
+        if offer and offer.group(1) not in accept:
+            accept.append(offer.group(1))
         target = PC_AT.search(line)
         task = target.group(1) if target else (current if WORLD.match(line) else None)
         if task and task not in found:
             found.append(task)
-    return found
+    # Steps that end the stage (a failure or other branch) go last, so the main path is played first.
+    return accept + [t for t in found if t not in ending and t not in accept] + [t for t in found if t in ending and t not in accept]
 
 
 def table():
@@ -218,6 +228,28 @@ def run(name, which, enter, timeout):
     return df_log
 
 
+def resume(name, which, df_log, timeout):
+    """A step that moves the player (a stage's own teleport) leaves later stages starting from another region, where
+    their remote places pick other sites or none. After such a stage, the rest run in a fresh session from the town.
+    The run's log is then the first session up to that stage's end, followed by the next session's."""
+    chosen = stages() if which == "all" else which.split(",")
+    text, part = read(df_log), 1
+    while True:
+        moved = next((s for s in chosen if re.search(rf"mainquesttest: {re.escape(s)} step \S+ quest move: hold released", text)), None)
+        rest = chosen[chosen.index(moved) + 1:] if moved else []
+        if not rest:
+            break
+        end = re.search(rf"^.*mainquesttest: {re.escape(moved)} end \(.*$", text, re.M)
+        kept = text[:end.end()] + "\n" if end else text
+        print(f"{moved} moved the player: {len(rest)} later stage(s) in a fresh session")
+        part += 1
+        text = kept + read(run(f"{name}-{part}", ",".join(rest), False, timeout))
+        chosen = rest
+        df_log.write_text(text)
+    (REVIEW / "run" / "last.txt").write_text(str(df_log))
+    return df_log
+
+
 def report(df_log):
     """Blockers per stage: a stage blocks when it does not start, a place resolves nowhere, a dungeon place has no quest
     markers, its own dungeon cannot be entered by Doom, or its script uses a command marked stuck."""
@@ -304,7 +336,7 @@ def report(df_log):
 # Lady Brisienna, the backbone's level 5 gate (which starts S0000001 the way the game does), then S0000001's main path:
 # accept, the Underking's agent in the tavern, into the crypt (a quest move Doom follows), the death certificate, and
 # delivering it to Prince Lhotun. Setting a task stands in for how the player reaches it (walk, talk, level up).
-NEWGAME_PLAY = "_BRISIEN:_invitepc_+_meetladyb_;S0000999:_S.15_;S0000001:yes+_S.14_+@_ukcrypt_+_S.10_+_S.00_"
+NEWGAME_PLAY = "_BRISIEN:_invitepc_+_meetladyb_;S0000999:_S.00_+_S.15_;S0000001:yes+_S.14_+@_ukcrypt_+_S.10_+_S.00_"
 
 
 def newgame():
@@ -343,9 +375,11 @@ ap.add_argument("--steps", action="store_true", help="after each stage starts, s
 args = ap.parse_args()
 if args.steps:
     chosen = stages() if (args.arg or "all") == "all" else args.arg.split(",")
-    extra = dict(p.split(":", 1) for p in (args.set or "").split(";") if ":" in p)
-    args.set = ";".join(f"{s}:{'+'.join(world_tasks(s) + [t for t in extra.get(s, '').split('+') if t])}" for s in chosen
-                        if world_tasks(s) or extra.get(s))
+    extra = dict(STEPS_EXTRA, **dict(p.split(":", 1) for p in (args.set or "").split(";") if ":" in p))
+    def plan(s):
+        more = [t for t in extra.get(s, "").split("+") if t]
+        return [t[1:] for t in more if t.startswith("^")] + world_tasks(s) + [t for t in more if not t.startswith("^")]
+    args.set = ";".join(f"{s}:{'+'.join(plan(s))}" for s in chosen if plan(s))
 if args.set:
     os.environ["MQ_SET"] = args.set
 if args.command == "steps":
@@ -359,7 +393,10 @@ elif args.command == "build":
 elif args.command == "assemble":
     assemble()
 elif args.command == "run":
-    log = run(args.name, args.arg or "all", args.enter, args.timeout or (2400 if args.enter or args.steps else 300))
+    timeout = args.timeout or (2400 if args.enter or args.steps else 300)
+    log = run(args.name, args.arg or "all", args.enter, timeout)
+    if args.steps:
+        log = resume(args.name, args.arg or "all", log, timeout)
     sys.exit(1 if report(log) else 0)
 elif args.command == "report":
     sys.exit(1 if report(Path(args.arg) if args.arg else Path(read(REVIEW / "run" / "last.txt").strip())) else 0)

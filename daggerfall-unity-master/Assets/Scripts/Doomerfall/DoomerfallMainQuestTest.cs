@@ -63,6 +63,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return;
             // With moves, Doom must have finished loading its side first (a move sent during the load waits forever).
             bool doomReady = !enter || (bridge.PositionSync.Engaged && !bridge.PositionSync.LoadRunning);
+            // A New Game opens with _BRISIEN's "You wake..." box; once the game is running, the player reads and closes it.
+            if (stages.Length == 1 && stages[0] == "running" && DaggerfallUI.UIManager.TopWindow is UserInterfaceWindows.DaggerfallMessageBox
+                && GameManager.Instance.PlayerEnterExit.IsPlayerInsideDungeon && QuestMachine.Instance.GetAllActiveQuests().Length > 0)
+            {
+                Log("closes window DaggerfallMessageBox");
+                DaggerfallUI.UIManager.PopWindow();
+                return;
+            }
             if (!(DaggerfallUI.UIManager.TopWindow is UserInterfaceWindows.DaggerfallHUD) || !GameManager.Instance.PlayerGPS.CurrentLocation.Loaded || !doomReady)
             {
                 hudSince = -1;
@@ -263,11 +271,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         continue;
                     }
                     var was = Snapshot(quest);
+                    var quests = new HashSet<ulong>(QuestMachine.Instance.GetAllQuests());
                     errors.Clear();
                     quest.StartTask(new Symbol(task));
                     Log("{0} step {1} set", name, task);
                     yield return Watch(name, task, quest, StepSeconds);
-                    Log("{0} step {1} result: {2}", name, task, Diff(quest, was));
+                    Log("{0} step {1} result: {2}{3}", name, task, Diff(quest, was), t.IsTriggered ? "" : ", the stage cleared this task again");
+                    foreach (ulong uid in QuestMachine.Instance.GetAllQuests().Where(u => !quests.Contains(u)))
+                        Log("{0} step {1} started quest {2}", name, task, QuestMachine.Instance.GetQuest(uid).QuestName);
                     foreach (string e in errors.Take(3))
                         Log("{0} step {1} ERROR {2}", name, task, e.Length > 240 ? e.Substring(0, 240) : e);
                 }
