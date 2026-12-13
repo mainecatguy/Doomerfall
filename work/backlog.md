@@ -178,6 +178,7 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 - [Should open doors block monster sight?](backlog/should-open-doors-block-monster-sight.md): Decide whether to match DF's door sight rule.
 - [Texture pack sharing](backlog/texture-pack-sharing.md): Daggerfall unpacks .dfmod textures to PNGs Doom reads (owner, 2026-11-27).
 - [Support texture packs and lighting mods](backlog/support-texture-packs-and-lighting-mods.md): Carry DF visual mods into the converter.
+- [Consider moving to Markplane](backlog/markplane-port.md): A free tool for tracking work in markdown files; needs our files converted.
 
 ## Late development polish
 
