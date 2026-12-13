@@ -118,7 +118,7 @@ unusual colour needs to earn its place, but several ammos do have their own colo
 | Orichalcum | 120% | Green heart, dark red edge, gold light on the gun **(owner)** |
 | Mithril | 70% | Teal |
 | Ebony | 140% | Violet. Black Powder adds heavy dark powder smoke |
-| Daedric | 150% | Dark red with a near-black edge |
+| Daedric | 150% | Dark red with a darker edge. The edge is a bit brighter than in the first version **(owner)**; how much is on trial |
 
 ### Flash tags for single guns
 
@@ -149,18 +149,28 @@ Set so far **(owner)**, in `ammo_fx.FLASH_LIMITS`:
 | RLMarksmanRifle | | 100 |
 | RLRCP90 | 100 | 100 |
 | RLSpeedloaderPistol | | 120 |
+| RLChaingun | 100 | 100 |
+| RLDemolitionAmmoChaingun | 100 | 100 |
+| RLQuadShotgun | 100 | |
 
 - **UseLightColors (owner):** Orichalcum, Ebony and Daedric keep their colours but are as light as the gun's regular flash, not darker.
   On RLHighPowerMarksmanRifle, RLMarksmanRifle, RLAssaultRifleBattleRifle, RLSniperRifle, RLStealthRifle, RLStormCombatPistol,
-  RLStormMarksmanPistol and RLStormPistol.
+  RLStormMarksmanPistol, RLStormPistol and RLHighPowerVanguardRifle.
+- **Orichalcum in Mithril colours (owner):** on RLMarksmanRifle, RLAssaultRifleBattleRifle and RLSniperRifle, Orichalcum's flash takes
+  Mithril's colours and keeps its own size. Only the flash changes, not the gun's material.
+- **Drawn as Steel (owner):** on RLWidowmakerSMG, Dwemer, Adamantium, Orichalcum and Mithril have no colours of their own (owner: "use the
+  steel or normal effect"). Steel was picked, so they are also Steel's size and Adamantium has no lance there.
 - **No lance (owner):** Adamantium draws no lance on RLRCP90, only its pale gold colour.
 - **Left out (owner):** the six plasmatic shrapnel shotguns are energy weapons, so their flash never changes: no colour, no size, no
   lance.
 - **NotFlash (owner's idea):** an outline on one firing frame that is gun and hand, never flash. On one frame each of
   RLMysteriousMagnum and RLRCP90, and two each of RLGrammatonClericBeretta and RLStealthRifle (owner asked for that one).
-  RLHighPowerCombatPistol's one firing frame too (owner: "handling this last mile as special cases rather than perfecting the algorithm").
+  RLHighPowerCombatPistol's one firing frame too (owner: "handling this last mile as special cases rather than perfecting the algorithm"), and
+  RLHuntingShotgun's second firing frame, which draws the gun larger than its other frames.
+- **LitGun (owner's idea):** on RLGrammatonClericBeretta's last two firing frames the flash's red is painted into the gun and hand. The
+  hint takes it off as light, so it changes colour with the ammo.
 - **Swapped frame (owner, on trial):** RLJudgeOfTheDead's third firing frame, scattered embers, is drawn as its second frame with every
-  ammo but Regular.
+  ammo but Regular, 14 px further down. That is how far back DRLA's own third frame kicks, so it reads as recoil, not a lost frame.
 - The review page shows every firing frame on the normal gun and on an Ebony gun, which stands for the dark metals **(owner)**.
 - RLStealthRifle's white puffs (its second firing frame) are fine staying grey **(owner)**.
 

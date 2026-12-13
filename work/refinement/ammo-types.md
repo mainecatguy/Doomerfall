@@ -168,6 +168,10 @@ The owner's lines are quotes. The session's are summaries of what it told the ow
 - Owner, on guns where the dark flashes look bad: "make this [UseLightColors] when Orichalum Ebvony or Daedric hit that they shouldn't
   paint their dark colors but instead need to match the lightness of the standard pallette".
 - Owner: "plasmatic shotguns are, as energy weapons, not part of this recolor at all in any capacity, no resize no nothing right now."
+- Owner, after reviewing every gun (2026-12-13): "Let's go ahead and across the board (all weapons) make the darkest color of the daedric
+  weapon flashes a bit brighter." On Orichalcum for three scoped rifles: "I mean in terms of color palette, the actual WIDTH or orichalum
+  flashes is fine but its the color palette that's the issue."
+- Session: did both, plus the owner's tags for single guns. They are listed in the notes under "Flash tags for single guns".
 
 Done when:
 - Every shell and bullet material does its effect, damage, spread, flash and sound as approved, and a comparison table in the notes

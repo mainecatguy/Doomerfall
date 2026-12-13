@@ -25,6 +25,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 import imgops as I
 import sprites as S
+import recolour as C
 
 
 # [NotFlash] hints (owner): firing frame -> outline (x, y on the sprite canvas) of its gun and hand, never flash.
@@ -32,6 +33,8 @@ import sprites as S
 # The outline alone decides: inside it the frame is its own gun, light and all, and everything else it draws is flash.
 _BELOW = lambda y: [(640, y), (640, 480), (0, 480), (0, y)]          # the whole canvas from row y down
 NOT_FLASH = {
+    'HUNTC0': [(360, 231), (361, 234), (364, 237), (367, 240), (371, 244), (374, 247), (377, 249), (379, 252), (381, 255), (382, 257), *_BELOW(258),
+               (337, 257), (339, 254), (341, 251), (343, 248), (346, 244), (350, 241), (353, 238), (356, 235), (358, 231)],
     'MMAXB0': [(358, 200), (362, 204), (365, 209), (366, 215), (367, 223), (371, 226), (373, 232), (374, 238), (374, 246), *_BELOW(247),
                (342, 246), (342, 236), (344, 232), (346, 226), (350, 223), (351, 215), (352, 209), (354, 204)],
     'RCP9C0': [(352, 209), (368, 209), (370, 214), (371, 228), (377, 234), (381, 240), *_BELOW(241),
@@ -43,6 +46,10 @@ NOT_FLASH = {
     'STELB0': [(359, 203), (361, 206), (363, 209), (364, 213), *_BELOW(214), (353, 213), (354, 210), (356, 206)],
     'STELC0': [(358, 208), (360, 208), (363, 211), (365, 215), (365, 219), *_BELOW(220), (353, 219), (353, 217), (355, 213), (357, 210)],
 }
+
+# [LitGun] hints (owner): NOT_FLASH frame whose gun and hand are painted over with the flash's light -> (down, right) px that put
+# the pre-shot frame on them. Each pixel keeps its own lightness; its colour becomes the pre-shot's, and the difference is light.
+LIT_GUN = {'GCBPD0': (1, -2), 'GCBPE0': (1, -1)}
 
 
 @dataclass
@@ -139,23 +146,41 @@ def not_flash_area(frame, shape):
 def _layer(F, m): return np.where(m[..., None], F, 0).astype(np.uint8)
 
 
-def redrawn_frame(F, Pa, match, own):
-    """The frame is its own gun (the `own` pixels); everything else it draws is flash."""
+def unlit(F, own, P):
+    """-> F's `own` pixels with the colour (OKLab a, b) of P, the same gun without the shot's light; where P draws nothing, its nearest."""
+    ab, have = C.lab(I.to_linear(P[..., :3]))[..., 1:], P[..., 3] > 0
+    while (own & ~have).any():
+        for step in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            near = I.shift(have[..., None].astype(np.uint8), *step)[..., 0] > 0; new = near & ~have
+            ab[new] = np.roll(ab, step, (0, 1))[new]; have |= new
+    out = _layer(F, own); L = I.lightness(F[own][:, :3])
+    out[own, :3] = I.to_srgb8(C.fit_gamut(np.column_stack([L, ab[own]])))
+    return out
+
+
+def redrawn_frame(F, Pa, match, own, lit_gun=None):
+    """The frame is its own gun (the `own` pixels); everything else it draws is flash. lit_gun: the pre-shot frame placed on
+    it by a LIT_GUN hint, to take the shot's light off the gun."""
     z = np.zeros_like(own); fm = (F[..., 3] > 0) & ~own
-    return Decomp('redrawn', match, _layer(F, own), np.zeros(own.shape + (3,)), _layer(F, fm), _layer(F, z), Pa,
-                  dict(gun=own, gun_edge=z, redrawn=own, light=z, flash=fm, halo=z))
+    gun = _layer(F, own) if lit_gun is None else unlit(F, own, lit_gun)
+    light = z if lit_gun is None else own & I.differs(F, gun, 1)
+    change = np.where(light[..., None], _lin(F) - _lin(gun), 0.0)
+    return Decomp('redrawn', match, gun, change, _layer(F, fm), _layer(F, z), Pa,
+                  dict(gun=own, gun_edge=z, redrawn=own, light=light, flash=fm, halo=z))
 
 
-def decompose(F, P, gun_colours, s=Settings(), halo=False, not_flash=None):
+def decompose(F, P, gun_colours, s=Settings(), halo=False, not_flash=None, lit_gun=None):
     """F: firing frame, P: pre-shot frame (both RGBA on the same canvas), gun_colours: sprites.gun_colour_table(normal frames),
-    halo: look for a gold halo (decompose_gun passes True for guns in s.halo_guns), not_flash: the frame's not_flash_area."""
+    halo: look for a gold halo (decompose_gun passes True for guns in s.halo_guns), not_flash: the frame's not_flash_area,
+    lit_gun: its LIT_GUN shift."""
     drawn = F[..., 3] > 0
     z = np.zeros_like(drawn); no_change = np.zeros(F.shape[:2] + (3,))
     is_gun_colour = gun_colours[S.colour_key(F[..., :3])]
     LF = I.lightness(F[..., :3])
     sy, sx = align_whole(F, P, s.align_reach); Pa = I.shift(P, sy, sx)
     kind, match = frame_kind(F, Pa, s)
-    if not_flash is not None: return redrawn_frame(F, Pa, match, drawn & not_flash)
+    if not_flash is not None:
+        return redrawn_frame(F, Pa, match, drawn & not_flash, None if lit_gun is None else I.shift(P, *lit_gun))
 
     if kind == 'overlay':
         parts = drawn & is_gun_colour & (LF < s.edge_max_L) & (I.saturation(F[..., :3]) < s.overlay_gun_sat)
@@ -234,6 +259,6 @@ def decompose_gun(name, s=Settings(), limit=None):
         same_set = {m: v for m, v in cands.items() if m[:4] == k[:4]} or cands
         pre = pick_pre(F, same_set, s.align_reach) or pre
         P = cands[pre] if pre in cands else S.frame(pre)
-        out.append((k, pre, F, decompose(F, P, gc, s, name in s.halo_guns, not_flash_area(k, F.shape[:2]))))
+        out.append((k, pre, F, decompose(F, P, gc, s, name in s.halo_guns, not_flash_area(k, F.shape[:2]), LIT_GUN.get(k))))
         if limit and len(out) >= limit: break
     return out, gc

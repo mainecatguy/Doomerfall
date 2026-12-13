@@ -40,7 +40,7 @@ AMMO = {
                    ('light', dict(hue=93, strength=.8))],              # green heart, dark red edge, gold light on the gun
     'Mithril':    [('size', .70), ('fire', dict(rim=185))],
     'Ebony':      [('size', 1.40), ('fire', dict(rim=305, lift=-.06))],
-    'Daedric':    [('size', 1.50), ('rim_tint', dict(turn=-6, lift=-.28, chroma=.85))],
+    'Daedric':    [('size', 1.50), ('rim_tint', dict(turn=-6, lift=-.20, chroma=.85))],
 }
 # Owner's limits on single guns, in % (MinFlashPercent, MaxFlashPercent). They rescale the gun's flash sizes in a straight line:
 # the smallest ammo size becomes the min, the biggest the max, and 100% stays 100%.
@@ -50,15 +50,20 @@ FLASH_LIMITS = {
     'RLDeathsGaze': dict(max=125), 'RLDemolitionAmmoHandcannon': dict(max=130), 'RLConquerorShotgun': dict(max=130),
     'RLGatlingGun': dict(max=120), 'RLHeavyHuntingShotgun': dict(max=125), 'RLHighPowerHandcannon': dict(max=125),
     'RLHighPowerVanguardRifle': dict(max=130), 'RLMarksmanRifle': dict(max=100), 'RLRCP90': dict(min=100, max=100),
-    'RLSpeedloaderPistol': dict(max=120),
+    'RLSpeedloaderPistol': dict(max=120), 'RLChaingun': dict(min=100, max=100), 'RLDemolitionAmmoChaingun': dict(min=100, max=100),
+    'RLQuadShotgun': dict(min=100),
 }
 # Owner's tags on single guns.
 # UseLightColors: the dark ammos keep their colours but not their darkening, so the flash is as light as the gun's regular one.
-USE_LIGHT_COLORS = {'RLHighPowerMarksmanRifle', 'RLMarksmanRifle', 'RLAssaultRifleBattleRifle', 'RLSniperRifle', 'RLStealthRifle',
+USE_LIGHT_COLORS = {'RLHighPowerVanguardRifle', 'RLHighPowerMarksmanRifle', 'RLMarksmanRifle', 'RLAssaultRifleBattleRifle', 'RLSniperRifle', 'RLStealthRifle',
                     'RLStormCombatPistol', 'RLStormMarksmanPistol', 'RLStormPistol'}
-# Firing frame -> the frame of the same gun drawn in its place, for every ammo but Regular (owner). RLJudgeOfTheDead's third frame is
-# scattered embers, which don't take colour or size well.
-SWAP_FRAME = {'JOTDD0': 'JOTDC0'}
+# ColoursOf: this ammo takes another ammo's flash colours on this gun, and keeps its own size.
+COLOURS_OF = {gun: {'Orichalcum': 'Mithril'} for gun in ('RLMarksmanRifle', 'RLAssaultRifleBattleRifle', 'RLSniperRifle')}
+# DrawnAs: this ammo has another ammo's whole flash on this gun. RLWidowmakerSMG's colours break up into specks.
+DRAWN_AS = {'RLWidowmakerSMG': dict.fromkeys(('Dwemer', 'Adamantium', 'Orichalcum', 'Mithril'), 'Steel')}
+# Firing frame -> the frame of the same gun drawn in its place and how many px further down, for every ammo but Regular (owner).
+# RLJudgeOfTheDead's third frame is scattered embers, which don't take colour or size well; it sits 14 px below the second, the gun's kick.
+SWAP_FRAME = {'JOTDD0': ('JOTDC0', 14)}
 DARK_AMMO = {'Orichalcum', 'Ebony', 'Daedric'}
 NO_LANCE = {'RLRCP90'}             # its flash leaves both sides, so there is no one place for a lance
 _SIZES = [arg for recipe in AMMO.values() for step, arg in recipe if step == 'size']
@@ -83,12 +88,16 @@ def gun_size(size, gun):
 def tags(gun):
     """The owner's tags on this gun, in words, for the review page."""
     return [f'Flash {end} {pct}%' for end, pct in FLASH_LIMITS.get(gun, {}).items()] \
-        + ['Light colours'] * (gun in USE_LIGHT_COLORS) + ['No lance'] * (gun in NO_LANCE)
+        + ['Light colours'] * (gun in USE_LIGHT_COLORS) + ['No lance'] * (gun in NO_LANCE) \
+        + [f'{a} in {b} colours' for a, b in COLOURS_OF.get(gun, {}).items()] + [f'{a} drawn as {b}' for a, b in DRAWN_AS.get(gun, {}).items()]
 
 
 def recipe(ammo, gun=None):
     """An ammo's steps on this gun, after the gun's limits and tags."""
+    ammo = DRAWN_AS.get(gun, {}).get(ammo, ammo)
     steps = AMMO.get(ammo) or TRIED.get(ammo) or []
+    colours = COLOURS_OF.get(gun, {}).get(ammo)
+    if colours: steps = [s for s in steps if s[0] == 'size'] + [s for s in AMMO[colours] if s[0] != 'size']
     if gun in NO_LANCE: steps = [(step, arg) for step, arg in steps if step != 'lance']
     if gun in USE_LIGHT_COLORS and ammo in DARK_AMMO:
         steps = [(step, {**arg, 'lift': max(arg['lift'], 0)} if isinstance(arg, dict) and 'lift' in arg else arg) for step, arg in steps]
@@ -252,7 +261,10 @@ def sparks(flash, gun, count=8, length=(5, 10), hue=250, head=(.97, .05), tail=(
 
 def draw(decomps, frame, ammo, gun, metal=None):
     """-> one firing frame of a gun with this ammo, after SWAP_FRAME. `decomps`: the gun's frame name -> Decomp."""
-    return apply(decomps[frame if ammo == 'Regular' else SWAP_FRAME.get(frame, frame)], ammo, gun, metal)
+    if ammo == 'Regular' or frame not in SWAP_FRAME: return apply(decomps[frame], ammo, gun, metal)
+    other, down = SWAP_FRAME[frame]; out = I.shift(apply(decomps[other], ammo, gun, metal), down, 0)
+    out[np.nonzero(decomps[other].gun[..., 3])[0].max() + 1:] = 0    # what moves below the sprite's bottom is off the screen
+    return out
 
 
 def apply(d, ammo, gun=None, metal=None):
