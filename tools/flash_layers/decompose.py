@@ -70,12 +70,13 @@ def align_whole(F, P, reach):
     by up to 15 px, because near the muzzle the blocks are mostly flame."""
     ys, xs = np.nonzero((F[..., 3] > 0) | (P[..., 3] > 0))
     y0, x0 = max(ys.min() - reach, 0), max(xs.min() - reach, 0)
-    Fc, Pc = F[y0:ys.max() + reach + 1, x0:xs.max() + reach + 1], P[y0:ys.max() + reach + 1, x0:xs.max() + reach + 1]
-    of = Fc[..., 3] > 0; best = (-1, 0, 0)
+    box = np.s_[y0:ys.max() + reach + 1, x0:xs.max() + reach + 1]
+    f, p = I.packed(F[box], 1 << 24), I.packed(P[box], 1 << 25)        # different fillers: empty never equals empty
+    best = (-1, 0, 0)
     for sy in range(-reach, reach + 1):
         for sx in range(-reach, reach + 1):
-            Q = I.shift(Pc, sy, sx)
-            n = (of & (Q[..., 3] > 0) & ~I.differs(Fc, Q, 1)).sum()
+            src, dst = I.shift_slices(f.shape, sy, sx)
+            n = np.count_nonzero(f[dst] == p[src])
             if n > best[0]: best = (n, sy, sx)
     return best[1], best[2]
 

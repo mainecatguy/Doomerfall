@@ -44,13 +44,25 @@ def grow(m, n):
     return m
 
 
-def shift(img, sy, sx):
-    """img moved by (sy, sx) px; empty where nothing lands."""
-    out = np.zeros_like(img); H, W = img.shape[:2]
+def shift_slices(shape, sy, sx):
+    """(source, destination) slices that move an image of this shape by (sy, sx) px."""
+    H, W = shape[:2]
     ys, yd = (slice(0, H - sy), slice(sy, H)) if sy >= 0 else (slice(-sy, H), slice(0, H + sy))
     xs, xd = (slice(0, W - sx), slice(sx, W)) if sx >= 0 else (slice(-sx, W), slice(0, W + sx))
-    out[yd, xd] = img[ys, xs]
+    return (ys, xs), (yd, xd)
+
+
+def shift(img, sy, sx):
+    """img moved by (sy, sx) px; empty where nothing lands."""
+    out = np.zeros_like(img); src, dst = shift_slices(img.shape, sy, sx)
+    out[dst] = img[src]
     return out
+
+
+def packed(rgba, empty):
+    """Each pixel's colour as one integer, or `empty` where nothing is drawn: "same colour" becomes one comparison."""
+    c = rgba.astype(np.int32)
+    return np.where(c[..., 3] > 0, (c[..., 0] << 16) | (c[..., 1] << 8) | c[..., 2], np.int32(empty))
 
 
 def differs(a, b, n):

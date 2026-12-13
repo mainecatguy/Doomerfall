@@ -1,0 +1,104 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Ammo flash review</title>
+<style>
+  :root { --bg: #2a2a2a; --cell: #3c3c3c; --line: #505050; --text: #e6e6e6; --dim: #a5a5a5; --mark: #ffb347; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+  button, input, select, textarea { font: inherit; color: inherit; background: var(--cell); border: 1px solid var(--line); border-radius: 4px; padding: 4px 8px; }
+  button { cursor: pointer; }
+  button[aria-pressed=true] { border-color: var(--mark); color: var(--mark); }
+  :focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); padding: 8px 14px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  #ammo { display: flex; flex-wrap: wrap; gap: 4px; }
+  main { padding: 4px 14px 80px; }
+  section { border-bottom: 1px solid var(--line); padding: 10px 0 14px; content-visibility: auto; contain-intrinsic-size: auto 260px; }
+  h2 { font-size: 16px; margin: 0; }
+  .head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 8px; }
+  .dim { color: var(--dim); font-size: 12px; }
+  .warn { color: var(--mark); font-size: 12px; }
+  .cells { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .cell { padding: 0; background: var(--cell); border: 2px solid transparent; border-radius: 4px; text-align: left; overflow: hidden; }
+  .cell.on { border-color: var(--mark); }
+  .cell span { display: block; padding: 2px 6px; font-size: 12px; white-space: nowrap; }
+  .pic { display: block; image-rendering: pixelated; background-repeat: no-repeat; }
+  textarea { width: min(640px, 100%); height: 34px; resize: vertical; display: block; }
+  details { margin: 16px 0; }
+</style>
+<header>
+  <input id="find" type="search" placeholder="Find a gun" aria-label="Find a gun">
+  <label>Size <select id="zoom"><option>1<option selected>2<option>3<option>4<option>6</select></label>
+  <button id="frames" aria-pressed="false">All frames</button>
+  <button id="marked" aria-pressed="false">Marked only</button>
+  <span id="ammo" role="group" aria-label="Ammos shown"></span>
+  <button id="copy">Copy my notes</button>
+  <span id="count" class="dim" role="status"></span>
+</header>
+<main id="list"></main>
+<script>
+const DATA = /*DATA*/null;
+const KEY = 'ammo-flash-review', $ = id => document.getElementById(id);
+let saved = {};                       // gun name -> { marks: [ammo], note: text }
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { } };
+const hidden = new Set(), entry = g => saved[g.name] ||= { marks: [], note: '' };
+const touched = g => saved[g.name] && (saved[g.name].marks.length || saved[g.name].note.trim());
+const make = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const pressed = b => b.getAttribute('aria-pressed') === 'true';
+
+function cell(g, frame, i, z) {
+  const ammo = DATA.ammo[i], pic = make('i', { className: 'pic' });
+  Object.assign(pic.style, { width: g.w * z + 'px', height: g.h * z + 'px', backgroundImage: `url("img/${frame.file}")`,
+    backgroundSize: `${g.w * z * DATA.ammo.length}px ${g.h * z}px`, backgroundPosition: `${-g.w * z * i}px 0` });
+  const b = make('button', { className: 'cell', title: `Mark ${ammo} for adjusting` }, pic, make('span', { textContent: ammo }));
+  b.dataset.ammo = ammo; b.setAttribute('aria-pressed', entry(g).marks.includes(ammo)); b.classList.toggle('on', entry(g).marks.includes(ammo));
+  return b;
+}
+
+function gunSection(g) {
+  const z = +$('zoom').value, s = make('section');
+  const bad = [...new Set(g.frames.flatMap(f => f.flags))];
+  s.append(make('div', { className: 'head' }, make('h2', { textContent: g.title }),
+    make('span', { className: 'dim', textContent: `${g.name}, ${g.frames.length} firing frame${g.frames.length === 1 ? '' : 's'}` }),
+    ...(bad.length ? [make('span', { className: 'warn', textContent: 'Self-check: ' + bad.join(', ') })] : [])));
+  if (!g.frames.length) { s.append(make('p', { className: 'dim', textContent: g.error || 'No flash found, so every ammo looks the same.' })); return s; }
+  const frames = pressed($('frames')) ? g.frames : [g.frames.reduce((a, b) => b.flash > a.flash ? b : a)];
+  for (const f of frames) s.append(make('div', { className: 'cells' }, ...DATA.ammo.map((a, i) => hidden.has(a) ? '' : cell(g, f, i, z)).filter(Boolean)));
+  s.addEventListener('click', e => {
+    const b = e.target.closest('.cell'); if (!b) return;
+    const m = entry(g).marks, a = b.dataset.ammo, on = !m.includes(a);
+    on ? m.push(a) : m.splice(m.indexOf(a), 1); save(); count();
+    for (const c of s.querySelectorAll('.cell')) if (c.dataset.ammo === a) { c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); }
+  });
+  const note = make('textarea', { placeholder: 'What needs adjusting?', value: entry(g).note });
+  note.setAttribute('aria-label', `Note for ${g.title}`);
+  note.addEventListener('input', () => { entry(g).note = note.value; save(); count(); });
+  s.append(note);
+  return s;
+}
+
+function count() { $('count').textContent = `${$('list').querySelectorAll('section').length} guns shown, ${DATA.guns.filter(touched).length} with notes`; }
+
+function draw() {
+  const q = $('find').value.trim().toLowerCase();
+  const shown = DATA.guns.filter(g => (g.title + ' ' + g.name).toLowerCase().includes(q) && (!pressed($('marked')) || touched(g)));
+  $('list').replaceChildren(...shown.map(gunSection), make('details', {}, make('summary', { textContent: `${DATA.excluded.length} weapons left out (rockets, energy, nano, melee)` }),
+    make('p', { className: 'dim', textContent: DATA.excluded.join(', ') })));
+  count();
+}
+
+function toggle(b, fn) { b.setAttribute('aria-pressed', !pressed(b)); fn?.(); draw(); }
+for (const a of DATA.ammo) {
+  const b = make('button', { textContent: a }); b.setAttribute('aria-pressed', 'true');
+  b.onclick = () => toggle(b, () => hidden.has(a) ? hidden.delete(a) : hidden.add(a)); $('ammo').append(b);
+}
+$('frames').onclick = () => toggle($('frames')); $('marked').onclick = () => toggle($('marked'));
+$('zoom').onchange = draw; $('find').oninput = draw;
+$('copy').onclick = async () => {
+  const text = DATA.guns.filter(touched).map(g => `${g.title} (${g.name}): ${[saved[g.name].marks.join(', '), saved[g.name].note.trim()].filter(Boolean).join(' - ')}`).join('\n');
+  try { await navigator.clipboard.writeText(text); $('copy').textContent = text ? 'Copied' : 'No notes yet'; }
+  catch { prompt('Copy these notes:', text); }
+  setTimeout(() => $('copy').textContent = 'Copy my notes', 1500);
+};
+draw();
+</script>

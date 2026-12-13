@@ -1,6 +1,7 @@
 """DRLA sprite access for the flash-layer tools: sprite index, DECORATE frame sequences, firing/pre-shot pairs, PNG loading,
 and review-sheet drawing. Reads the local extracted mods (GameMods/ExtractedData, not committed)."""
 import io, os, re, struct
+from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -26,6 +27,20 @@ def is_a(n, base):
         if n.lower() == base.lower(): return True
         n = actors.get(n, (None,))[0]
     return False
+
+
+def prop(n, pattern):
+    """First match of a one-group pattern in the actor's DECORATE, else in its parents'."""
+    while n in actors:
+        m = re.search(pattern, actors[n][1], re.I | re.M)
+        if m: return m[1]
+        n = actors[n][0]
+
+
+def parallel(fn, jobs):
+    """fn over jobs on most of the cores, results in order. Each worker uses one maths thread, or they slow each other down."""
+    os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
+    with ProcessPoolExecutor(max((os.cpu_count() or 1) - 4, 1)) as pool: yield from pool.map(fn, jobs)
 
 
 def guns():

@@ -13,7 +13,8 @@ which pixel is gun and which is flash.
 | `colour_sheet.py` | Review sheets, colour x size: `python colour_sheet.py OUTDIR RLCombatShotgun,RLMinigun [--sizes .6,.8,1,1.2,1.5]` |
 | `resize.py` | `resize_flash(d, s)` scales the flash about the gun (s < 1 shrinks, s > 1 grows). `band_balance()` is the self-check for evenness. |
 | `sheet.py` | Review sheets: pre / fire / gun only / each size. Example: `python sheet.py OUTDIR RLShotgun,RLBattleRifle --sizes .65,.8,1.2` |
-| `check_all.py` | Self-checks on every gun (about an hour). Example: `python check_all.py OUTDIR [--only A,B]` |
+| `viewer.py` | **Every ammo on every shell and bullet gun, in one page** to mark and note what needs adjusting (`viewer.html` is its template): `python viewer.py OUTDIR [--only A,B]` (two minutes) |
+| `check_all.py` | Self-checks on every gun (a few minutes). Example: `python check_all.py OUTDIR [--only A,B]` |
 | `sprites.py` | DRLA data: sprite index, DECORATE frame sequences, firing/pre-shot pairs, PNG loading, sheet drawing. |
 | `imgops.py` | Colour (sRGB/linear/OKLab L, saturation, hue) and mask helpers. |
 
@@ -96,6 +97,9 @@ All guns, before the coverage and vivid-flame changes: 1218 frames, 19 flagged (
   vivid-flame share.
 
 ## Cost (for the C++ port)
+
+- **The scripts (2026-12-13):** nearly all the time was the 625-shift search in `align_whole`. It now compares packed colours and gives the
+  same shift; guns run in parallel (`sprites.parallel`). Not optimized further, since the C++ port will be.
 
 - **Per firing frame, once.** Pre-shot choice and whole shift: 25×25 shifts × the frame's pixels, a few ms in C++. Plus the layer
   split, which is one pass. Do it when the gun is first equipped; the owner said no disk cache.
