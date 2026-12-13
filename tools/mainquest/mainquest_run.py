@@ -11,6 +11,10 @@ run       a fresh paired session on the City of Daggerfall's town map (MQ_TOWN),
           -dfmainquesttest starts each stage in turn (STAGES: comma list, default all), logs where its places, people,
           foes and items went, and puts the quest state back. --enter also moves the player into each stage's dungeon
           the way the stage's own 'teleport pc' does, and Doom must arrive. Writes run/<name>-df.log, then the report.
+          --steps also sets each stage's world tasks one by one (see `steps`; STEPS_EXTRA adds a few by hand; a token
+          @_place_ moves into that dungeon, !Named_Person clicks that person) and logs what each did; after a stage
+          moves the player, the rest run in a fresh session.
+steps     no game: the tasks --steps sets for each stage.
 report    the blockers list per stage from a run's Daggerfall log (default the last run), with evidence lines, merged
           with the table's static statuses. Markdown on stdout.
 newgame   a real New Game through Daggerfall's character wizard into Privateer's Hold; reports the main quest stages
@@ -82,10 +86,12 @@ def world_steps(name):
 
 
 HEADER = re.compile(r"^(?:(_[\w.]+_)\s+task:|variable\s+(_[\w.]+_)|[A-Za-z]\w*\s+(_[\w.]+_))\s*$")
-WORLD = re.compile(r"^(clicked |toting |killed |dropped |when pc (enters|exits) |level \S+ completed|when \S+ is available)", re.I)
+WORLD = re.compile(r"^(clicked |toting |killed |dropped |when pc (enters|exits) |level \S+ completed)", re.I)
 # Steps no world event sets, added by hand (^ = before the world tasks): S0000016 goes on when Doom's type 31 record in
-# Mantellan Crux sets FinishedMantellanCrux; S0000022's Medora refuses until its 30 day clock has run out.
-STEPS_EXTRA = {"S0000016": "_S.01_", "S0000022": "^_S.00_"}
+# Mantellan Crux sets FinishedMantellanCrux; S0000022's Medora refuses until its 30 day clock has run out. The
+# backbone's "when Prince_Lhotun is available" is true only in the tick the player clicks him (WhenNpcIsAvailable), so
+# setting it does not hold; the test clicks him instead (!Prince_Lhotun), which opens the gate to S0000001.
+STEPS_EXTRA = {"S0000016": "_S.01_", "S0000022": "^_S.00_", "S0000999": "!Prince_Lhotun"}
 PROMPT = re.compile(r"^prompt \S+ yes (\S+) no ", re.I)
 PC_AT = re.compile(r"\bpc at (?:any )?\w+ set ([\w.]+)", re.I)
 
@@ -336,7 +342,7 @@ def report(df_log):
 # Lady Brisienna, the backbone's level 5 gate (which starts S0000001 the way the game does), then S0000001's main path:
 # accept, the Underking's agent in the tavern, into the crypt (a quest move Doom follows), the death certificate, and
 # delivering it to Prince Lhotun. Setting a task stands in for how the player reaches it (walk, talk, level up).
-NEWGAME_PLAY = "_BRISIEN:_invitepc_+_meetladyb_;S0000999:_S.00_+_S.15_;S0000001:yes+_S.14_+@_ukcrypt_+_S.10_+_S.00_"
+NEWGAME_PLAY = "_BRISIEN:_invitepc_+_meetladyb_;S0000999:_S.15_+!Prince_Lhotun;S0000001:yes+_S.14_+@_ukcrypt_+_S.10_+_S.00_"
 
 
 def newgame():

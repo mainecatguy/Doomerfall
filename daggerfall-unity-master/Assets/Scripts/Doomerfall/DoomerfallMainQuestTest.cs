@@ -259,13 +259,15 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                             yield return Enter(name, quest, to);
                         continue;
                     }
-                    Task t = quest.GetTask(new Symbol(task));
-                    if (t == null)
+                    // !Named_Person: the player clicks that named person (as Doom's Use does), for "when X is available".
+                    bool click = task.StartsWith("!");
+                    Task t = click ? null : quest.GetTask(new Symbol(task));
+                    if (!click && t == null)
                     {
                         Log("{0} step {1} SET FAIL: no such task", name, task);
                         continue;
                     }
-                    if (t.IsTriggered)
+                    if (!click && t.IsTriggered)
                     {
                         Log("{0} step {1} already set by an earlier step", name, task);
                         continue;
@@ -273,10 +275,21 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     var was = Snapshot(quest);
                     var quests = new HashSet<ulong>(QuestMachine.Instance.GetAllQuests());
                     errors.Clear();
-                    quest.StartTask(new Symbol(task));
+                    GameObject clicker = null;
+                    if (click)
+                    {
+                        clicker = new GameObject("mainquesttest click");
+                        var npc = clicker.AddComponent<StaticNPC>();
+                        npc.SetLayoutData(0, Entity.Genders.Male, Person.GetIndividualFactionID(task.Substring(1)));
+                        QuestMachine.Instance.LastNPCClicked = npc;
+                    }
+                    else
+                        quest.StartTask(new Symbol(task));
                     Log("{0} step {1} set", name, task);
                     yield return Watch(name, task, quest, StepSeconds);
-                    Log("{0} step {1} result: {2}{3}", name, task, Diff(quest, was), t.IsTriggered ? "" : ", the stage cleared this task again");
+                    if (clicker != null)
+                        Destroy(clicker);
+                    Log("{0} step {1} result: {2}{3}", name, task, Diff(quest, was), t == null || t.IsTriggered ? "" : ", the stage cleared this task again");
                     foreach (ulong uid in QuestMachine.Instance.GetAllQuests().Where(u => !quests.Contains(u)))
                         Log("{0} step {1} started quest {2}", name, task, QuestMachine.Instance.GetQuest(uid).QuestName);
                     foreach (string e in errors.Take(3))
