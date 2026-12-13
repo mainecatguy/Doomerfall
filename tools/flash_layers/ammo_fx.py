@@ -2,6 +2,8 @@
 Steps only read the layers decompose.py made; they never relabel pixels.
 
   size      resize.resize_flash (the glow fades with the kept share, as everywhere else)
+  lance     add a thin pointed jet at the flash's far end, sized by the flash up to a cap. Goes before the colour steps,
+            which then colour it as part of the flash
   colour    recolour.recolour: the whole flash, its halo and its light on the gun turn to a preset or an OKLab hue
   core      lift the inner flash and scale its chroma, fading to nothing at the rim: a bigger, hotter core, or a more colourful one
   fire      hue by heat: a warm yellow-white middle turning to the ammo's hue at the edge, so it still looks like fire.
@@ -29,7 +31,8 @@ AMMO = {
     'Silver':     [('size', .85), ('colour', 271)],                                      # the plasma shotgun's flash (PSHOB0: hue 271)
     'Moonstone':  [('size', .65), ('rim_tint', dict(turn=-14, lift=.05, chroma=.8))],
     'Dwemer':     [('size', 1.30), ('fire', dict(rim=50))],
-    'Adamantium': [('size', 1.10), ('fire', dict(rim=50))],
+    'Adamantium': [('lance', {}), ('core', dict(lift=.20, chroma=.43)), ('fire', dict(rim=92, core=96, lift=.26, pale=.5)),
+                   ('light', dict(hue=92, strength=.5))],              # pale gold with a lance: it punches through
     'Orichalcum': [('size', 1.20), ('core', dict(lift=-.04, chroma=3)), ('fire', dict(rim=28, core=142, lift=-.16, reach=1.6)),
                    ('light', dict(hue=93, strength=.8))],              # green heart, dark red edge, gold light on the gun
     'Mithril':    [('size', .70), ('fire', dict(rim=185))],
@@ -70,15 +73,46 @@ def rim_tint(flash, ref, turn, lift=0.0, chroma=1.0):
     return out
 
 
-def fire(flash, ref, rim, core=95, lift=0.0, reach=.5):
+def lance(flash, gun, share=.035, aspect=3, width=(3, 6), tallest=17):
+    """Add a jet that tapers to a point at the flash's far end, on its middle line: straight up, or away from the gun on guns
+    drawn at an angle. Its area is about `share` of the flash's and it is `aspect` times as tall as wide, within the limits (px;
+    the height counts from the flash's end and is a whole number). It takes the flash's own colours, hottest in the middle."""
+    m = I.biggest_piece(flash[..., 3] > 0)                           # not stray bits of hand or gun outline
+    if not m.any(): return flash
+    ys, xs = np.nonzero(m); L = I.lightness(flash[m][:, :3])
+    cy, cx = ys[L >= np.percentile(L, 85)].mean(), xs.mean()         # it starts inside the bright core
+    dy, dx = -1.0, 0.0
+    gy, gx = np.nonzero(gun & I.grow(m, 2))
+    if len(gy):
+        vy, vx = ys.mean() - gy.mean(), xs.mean() - gx.mean(); n = np.hypot(vy, vx)
+        if n > 1 and abs(np.degrees(np.arctan2(vx, -vy))) > 25: dy, dx = vy / n, vx / n
+    along = lambda y, x: (y - cy) * dy + (x - cx) * dx
+    across = lambda y, x: np.abs((y - cy) * dx - (x - cx) * dy)
+    mid = across(ys, xs) <= 2
+    end = np.percentile(along(ys, xs)[mid], 90) if mid.any() else along(ys, xs).max()
+    wide = np.clip(np.sqrt(2 * share * len(ys) / aspect), *width); tall = round(min(wide * aspect, tallest))
+
+    Y, X = np.mgrid[:m.shape[0], :m.shape[1]]
+    t = (along(Y, X) - end) / tall; up = np.clip(t, 0, 1)            # 0 at the flash's end, 1 at the tip
+    half = np.maximum(wide / 2 * np.where(t < 0, 1 + .9 * np.clip(-1.5 * t, 0, 1), (1 - up) ** .8), .5)      # widens into the core
+    side = across(Y, X) / half
+    heat = np.clip(.98 - .64 * np.clip(side, 0, 1) ** 2 - .47 * up ** 1.5, 0, 1)
+    colour = flash[m][:, :3][np.argsort(L)][(heat * (len(L) - 1)).astype(int)]
+    draw = (along(Y, X) >= 0) & (t <= 1) & (side <= 1) & ~gun
+    draw &= (flash[..., 3] == 0) | (I.lightness(colour) > I.lightness(flash[..., :3]))
+    out = flash.copy(); out[draw, :3] = colour[draw]; out[draw, 3] = 255
+    return out
+
+
+def fire(flash, ref, rim, core=95, lift=0.0, reach=.5, pale=0.0):
     """Hue by heat: the hot middle keeps a warm fire hue (`core`), turning to `rim` at the dark edge the short way round, so a
     coloured flash still reads as burning. `reach`: how far the fire hue spreads toward the edge (higher = further).
-    Lightness is kept, apart from `lift` at the rim."""
+    Lightness is kept, apart from `lift` at the rim. `pale`: share of the colour drained at the rim."""
     m = flash[..., 3] > 0
     if not m.any(): return flash
     w = rim_weight(flash, ref)[m] ** reach
     Lab = C.lab(I.to_linear(flash[m][:, :3])); Cc = np.hypot(Lab[:, 1], Lab[:, 2])
-    h = np.radians(core + ((rim - core + 180) % 360 - 180) * w)
+    h = np.radians(core + ((rim - core + 180) % 360 - 180) * w); Cc = Cc * (1 - pale * w)
     out = flash.copy()
     out[m, :3] = I.to_srgb8(C.fit_gamut(np.stack([Lab[:, 0] + lift * w, Cc * np.cos(h), Cc * np.sin(h)], 1)))
     return out
@@ -176,6 +210,7 @@ def apply(d, ammo):
     flash, halo, change, kept = d.flash, d.halo, d.change, 1.0
     for step, arg in (AMMO.get(ammo) or TRIED.get(ammo) or []):
         if step == 'size': flash, kept = R.resize_flash(d, arg)
+        elif step == 'lance': flash = lance(flash, (d.gun[..., 3] > 0) & ~(flash[..., 3] > 0), **arg)
         elif step == 'colour': flash, halo, change = C.recolour(d, flash, arg)
         elif step in ('rim_tint', 'fire'):
             fn = lambda x, f=globals()[step], a=arg: f(x, d.flash, **a)

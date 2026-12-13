@@ -44,6 +44,24 @@ def grow(m, n):
     return m
 
 
+def flood(seed, within):
+    """The pixels of `within` connected to `seed` (a mask inside it)."""
+    while True:
+        more = grow(seed, 1) & within
+        if (more == seed).all(): return seed
+        seed = more
+
+
+def biggest_piece(m):
+    """The largest connected piece of mask m."""
+    best, left = np.zeros_like(m), m.copy()
+    while left.sum() > best.sum():
+        seed = np.zeros_like(m); seed[tuple(np.argwhere(left)[0])] = True
+        piece = flood(seed, left); left &= ~piece
+        if piece.sum() > best.sum(): best = piece
+    return best
+
+
 def shift_slices(shape, sy, sx):
     """(source, destination) slices that move an image of this shape by (sy, sx) px."""
     H, W = shape[:2]

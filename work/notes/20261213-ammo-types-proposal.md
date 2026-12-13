@@ -114,7 +114,7 @@ unusual colour needs to earn its place, but several ammos do have their own colo
 | Silver | 85% **(owner)** | Plasma shotgun blue **(owner)** |
 | Moonstone | 65% **(owner)** | Red with a pinker edge **(owner)** |
 | Dwemer | 130% | Orange instead of red **(owner)** |
-| Adamantium | 110% | Getting a new look of its own **(owner)**; its old orange went to Dwemer |
+| Adamantium | 100% | Pale gold, two thirds of the way to white, with a thin lance of flame from its top centre **(owner)**. The lance is at most 6 px wide and 17 px tall (half the first version's height **(owner)**) |
 | Orichalcum | 120% | Green heart, dark red edge, gold light on the gun **(owner)** |
 | Mithril | 70% | Teal |
 | Ebony | 140% | Violet. Black Powder adds heavy dark powder smoke |

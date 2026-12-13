@@ -159,6 +159,10 @@ The owner's lines are quotes. The session's are summaries of what it told the ow
   this weapon"
 - Owner, on the flashes: "I think we should have Dwemeer look like Adamantium currently, and then come up with an entirely new graphic
   for Adamantium. Try whatever you want to propose for it."
+- Session: showed normal, lance and star shapes in gold, grey and white.
+- Owner: "the lance is a cool idea if you maybe just do a normal flash identify the top center of the normal flash attach point a lance to
+  the top whose area is scaled by the flash but has an upper limit", then "2/3rds to white original medium thickness but less tall",
+  "50% height" and "If 50 falls off a round number of px then round".
 
 Done when:
 - Every shell and bullet material does its effect, damage, spread, flash and sound as approved, and a comparison table in the notes

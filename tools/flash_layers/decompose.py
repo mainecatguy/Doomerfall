@@ -106,11 +106,7 @@ def find_halo(F, flash_m, gun_m, s):
     Only for guns in Settings.halo_guns. Empty if the gold region is too big to be a halo."""
     h = I.hue(F[..., :3])
     gold = flash_m & (h >= s.halo_hue[0]) & (h <= s.halo_hue[1]) & (I.saturation(F[..., :3]) > s.halo_min_sat)
-    halo = gold & I.grow(gun_m, 1)
-    while True:
-        more = I.grow(halo, 1) & gold
-        if (more == halo).all(): break
-        halo = more
+    halo = I.flood(gold & I.grow(gun_m, 1), gold)
     return halo if halo.sum() <= s.halo_max_share * max(flash_m.sum(), 1) else np.zeros_like(halo)
 
 
