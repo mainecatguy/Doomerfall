@@ -120,6 +120,20 @@ unusual colour needs to earn its place, but several ammos do have their own colo
 | Ebony | 140% | Violet. Black Powder adds heavy dark powder smoke |
 | Daedric | 150% | Dark red with a near-black edge |
 
+### Next pass: flash size tags for single guns (not coded yet)
+
+Owner asked for at least these two, to be added in the next pass, with their notes from the flash viewer. Each is set on one gun
+and rescales that gun's flash sizes in a straight line. 100% stays 100%, and a gun without a tag keeps the sizes above.
+
+- **MinFlashPercent (owner):** the smallest size this gun's flash can go. The smallest ammo (65% now) becomes this, and the sizes
+  between it and 100% move up to fit. At 90: 65% becomes 90%, and 80% becomes about 94% (owner's example: "95% etc.").
+- **MaxFlashPercent (owner):** the biggest size. The biggest ammo (150% now) becomes this, and the sizes between 100% and it come
+  down to fit. At 120: 150% becomes 120%, and 125% becomes 110%.
+
+The owner's viewer note on RLTrigun, "[RescaleMaxSizeTo(120)]", asks for the same thing as MaxFlashPercent 120.
+
+Also for that pass: RLAntiFreakJackal (and its paired Casull frames) gets black specks round the flash edge with Daedric.
+
 ## Sound
 
 Every ammo sounds like a gunshot, on every shot **(owner)**. Proposed: always the gun's own shot, nothing layered on top. The knobs are volume, pitch (lower is also
