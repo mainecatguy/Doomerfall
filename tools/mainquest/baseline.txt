@@ -1,0 +1,2 @@
+# Main quest stages known to block, as of mainquest 02 (2026-12-12). One stage per line: the stage name, then why.
+# mainquest_run.py report fails only on a stage with a blocker that is not listed here.

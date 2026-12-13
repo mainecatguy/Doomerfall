@@ -26,6 +26,44 @@ Saves from older versions do not need to load (owner, 2026-12-02: pre-release).
 - Also run a full sweep about once a week if any batch merged that week, to catch regressions the file check missed.
   Skip it in weeks with no merges. (Owner, 2026-12-02: "not every night"; how often is still open.)
 
+## Weekly: main quest health (owner, 2026-12-04)
+
+Once a week, on the integration build, run the main quest stage run (`tools/mainquest/mainquest_run.py`, mainquest 02).
+It drives every main quest script (`_BRISIEN`, `S0000001` to the endings, `S0000999` backbone) in one minimized
+paired session started on the City of Daggerfall's town map, and prints a blockers list per stage with the log it came from. From the repo
+root, after building Daggerfall Unity (AGENTS.md, Building):
+
+```
+python tools/mainquest/mainquest_run.py build          # this checkout's UZDoom, bridge, launcher (*-mainquest)
+python tools/mainquest/mainquest_run.py assemble       # review/mainquest-run
+python tools/mainquest/mainquest_run.py run all        # every stage starts and places its world (about 3 minutes)
+python tools/mainquest/mainquest_run.py run all --enter --name enter   # also Doom enters each stage's dungeon (about 10 minutes; one
+                                                                       # pass of starts, then a pass of moves, under +god)
+python tools/mainquest/mainquest_run.py run all --steps --name steps   # also steps every stage's tasks (about 20 minutes,
+                                                                       # three sessions; the weekly run)
+python tools/mainquest/mainquest_run.py newgame        # a real New Game, then _BRISIEN and S0000001 played on (about 4 minutes)
+python tools/mainquest/mainquest_run.py check          # DOOM.WAD E1M1, stock and with DRLA
+```
+
+Weekly: `run all --enter --name enter`, `run all --steps --name steps`, `newgame` and `check`, about 40 minutes in all.
+`run` exits 1 when a stage has a blocker that `tools/mainquest/baseline.txt` does not list (empty on 2026-12-12), or the
+run did not finish or stalled. A Doom move slower than 60 s is printed as a warning. Compare the tables with last week's
+(the first ones are in `work/notes/20261212-154909.md` and `work/notes/20261212-171357.md`); a new blocker is a
+regression and gets a bug card. `table` prints each stage's world steps without the game, `steps` the tasks `--steps`
+sets.
+
+What it covers: each stage starts, its places resolve to real sites with quest markers, and Doom can enter each
+stage's dungeon (`--enter`). `--steps` then sets, one by one, each task a world event sets (accepting the offer,
+clicking a person or item, delivering an item, killing a foe, arriving somewhere, a level gate), and logs what each
+did: tasks it set in turn, quest items given or taken, people hidden, the next stage it started, each main quest video
+(Daggerfall's video window must close on its own) and each quest move (Doom must follow). A Daggerfall error during a
+step, a video that never closes or a move Doom never finishes is a blocker. After a stage moves the player, the
+later stages run in a fresh session, since remote places pick from the player's region. `newgame` makes a character
+through Daggerfall's wizard, then plays on in the quests the game itself started: `_BRISIEN`'s letter and Lady
+Brisienna, the backbone's gate that starts `S0000001`, and `S0000001` into its crypt (a real quest move).
+It does **not** test how the player reaches a step: walking to a person, finding an item or killing a foe in Doom
+(the quest cards' runs cover those), nor the walk out of Privateer's Hold and travel between towns.
+
 ## On a failure
 
 The merge agent reports it. The Manager decides whether it came from the batch (fix before landing) or was already

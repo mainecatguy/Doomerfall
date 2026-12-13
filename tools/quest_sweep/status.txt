@@ -13,7 +13,7 @@ variable | supported | Daggerfall quest state
 task header | supported | Daggerfall quest state
 until ... performed (repeating task) | supported | Daggerfall quest state
 global variable link | supported | Daggerfall globals, set by other quests (main quest backbone)
-global set by a main quest dungeon action | stuck | Doom only logs dungeon action 31 (Mantellan Crux, Lysandus' Tomb); backlog dungeon-action-set-quest-global
+global set by a main quest dungeon action | supported | run: Doom's type 31 record calls Daggerfall's SetGlobalVar in Mantellan Crux and Lysandus' Tomb, kept across save and load (mainquest 01, work/notes/20261203-135152.md)
 when task / and / or / not | supported | Daggerfall quest state
 when pc enters/exits | supported | code: Daggerfall's PlayerEnterExit, driven by Doom's transitions
 when skill level | supported | Daggerfall character sheet
