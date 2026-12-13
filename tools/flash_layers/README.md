@@ -14,7 +14,7 @@ which pixel is gun and which is flash.
 | `resize.py` | `resize_flash(d, s)` scales the flash about the gun (s < 1 shrinks, s > 1 grows). `band_balance()` is the self-check for evenness. |
 | `sheet.py` | Review sheets: pre / fire / gun only / each size. Example: `python sheet.py OUTDIR RLShotgun,RLBattleRifle --sizes .65,.8,1.2` |
 | `gun_metal.py` | Draws the gun itself in a Daggerfall metal under any ammo's flash (`ammo_fx.draw(..., metal='Ebony')`), following the approved weapon tint |
-| `viewer.py` | **Every ammo on every shell and bullet gun, normal and Ebony, in one page** to mark and note what needs adjusting (`viewer.html` is its template): `python viewer.py OUTDIR [--only A,B]` (two minutes) |
+| `viewer.py` | **Every ammo on every shell and bullet gun, normal and Ebony, in one page** to mark and note what needs adjusting (`viewer.html` is its template): `python viewer.py OUTDIR [--only A,B]` (about 7 minutes) |
 | `check_all.py` | Self-checks on every gun (a few minutes). Example: `python check_all.py OUTDIR [--only A,B]` |
 | `sprites.py` | DRLA data: sprite index, DECORATE frame sequences, firing/pre-shot pairs, PNG loading, sheet drawing. |
 | `imgops.py` | Colour (sRGB/linear/OKLab L, saturation, hue) and mask helpers. |
