@@ -28,7 +28,6 @@
 <header>
   <input id="find" type="search" placeholder="Find a gun" aria-label="Find a gun">
   <label>Size <select id="zoom"><option>1<option selected>2<option>3<option>4<option>6</select></label>
-  <button id="frames" aria-pressed="false">All frames</button>
   <button id="marked" aria-pressed="false">Marked only</button>
   <span id="ammo" role="group" aria-label="Ammos shown"></span>
   <button id="copy">Copy my notes</button>
@@ -59,12 +58,11 @@ function gunSection(g) {
   const z = +$('zoom').value, s = make('section');
   const bad = [...new Set(g.frames.flatMap(f => f.flags))];
   s.append(make('div', { className: 'head' }, make('h2', { textContent: g.title }),
-    make('span', { className: 'dim', textContent: `${g.name}, ${g.frames.length} firing frame${g.frames.length === 1 ? '' : 's'}` }),
+    make('span', { className: 'dim', textContent: `${g.name}, ${g.frames.length} firing frame${g.frames.length === 1 ? '' : 's'}${g.plain ? `, plus ${g.plain} without a flash (not drawn)` : ''}` }),
     ...(g.tags || []).map(t => make('span', { className: 'dim', textContent: t })),
     ...(bad.length ? [make('span', { className: 'warn', textContent: 'Self-check: ' + bad.join(', ') })] : [])));
   if (!g.frames.length) { s.append(make('p', { className: 'dim', textContent: g.error || 'No flash found, so every ammo looks the same.' })); return s; }
-  const frames = pressed($('frames')) ? g.frames : [g.frames.reduce((a, b) => b.flash > a.flash ? b : a)];
-  for (const f of frames) s.append(make('div', { className: 'cells' }, ...DATA.ammo.map((a, i) => hidden.has(a) ? '' : cell(g, f, i, z)).filter(Boolean)));
+  for (const f of g.frames) s.append(make('div', { className: 'cells' }, ...DATA.ammo.map((a, i) => hidden.has(a) ? '' : cell(g, f, i, z)).filter(Boolean)));
   s.addEventListener('click', e => {
     const b = e.target.closest('.cell'); if (!b) return;
     const m = entry(g).marks, a = b.dataset.ammo, on = !m.includes(a);
@@ -93,7 +91,7 @@ for (const a of DATA.ammo) {
   const b = make('button', { textContent: a }); b.setAttribute('aria-pressed', 'true');
   b.onclick = () => toggle(b, () => hidden.has(a) ? hidden.delete(a) : hidden.add(a)); $('ammo').append(b);
 }
-$('frames').onclick = () => toggle($('frames')); $('marked').onclick = () => toggle($('marked'));
+$('marked').onclick = () => toggle($('marked'));
 $('zoom').onchange = draw; $('find').oninput = draw;
 $('copy').onclick = async () => {
   const text = DATA.guns.filter(touched).map(g => `${g.title} (${g.name}): ${[saved[g.name].marks.join(', '), saved[g.name].note.trim()].filter(Boolean).join(' - ')}`).join('\n');

@@ -29,7 +29,7 @@ def render(job):
     try:
         frames, gun_colours = D.decompose_gun(name)
         shots = [(k, d, flags(D.checks(d, F, gun_colours))) for k, _, F, d in frames if (d.flash[..., 3] > 0).sum() >= MIN_FLASH]
-        entry = dict(name=name, title=title(name), tags=A.tags(name), frames=[])
+        entry = dict(name=name, title=title(name), tags=A.tags(name), frames=[], plain=len(frames) - len(shots))
         if not shots: return entry
         cells = S.crop_all([A.apply(d, a, name) for _, d, _ in shots for a in A.AMMO])
         entry['h'], entry['w'] = cells[0].shape[:2]; n = len(A.AMMO)

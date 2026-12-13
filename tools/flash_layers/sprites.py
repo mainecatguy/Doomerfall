@@ -14,7 +14,8 @@ png, actors = {}, {}      # sprite lump -> path; actor name -> (parent, DECORATE
 for _root in ROOTS:
     for dp, _, fs in os.walk(_root):
         for f in fs:
-            if f.lower().endswith('.png') and 'sprites' in dp.lower(): png.setdefault(f[:-4].upper(), os.path.join(dp, f))
+            stem, ext = os.path.splitext(f)                          # some sprites have no file ending (RLJudgeOfTheDead)
+            if ext.lower() in ('.png', '') and 'sprites' in dp.lower(): png.setdefault(stem.upper(), os.path.join(dp, f))
     for dp, _, fs in os.walk(os.path.join(_root, 'actors')):
         for f in fs:
             t = open(os.path.join(dp, f), errors='ignore').read()
@@ -77,8 +78,9 @@ def frame(name):
 
 
 STATE = re.compile(r'^\s*"?([A-Z0-9_#\-]{4})"?\s+"?([A-Z\[\]\\^#]+)"?\s+-?\d+(.*)$', re.I)
+UNMARKED_SHOTS = {'STELC0'}      # firing frames DRLA doesn't mark Bright: the Stealth Rifle's second flash frame
 def frame_sequence(body):
-    """First-person frames in file order: (lump, is_bright)."""
+    """First-person frames in file order: (lump, is_bright). UNMARKED_SHOTS count as bright."""
     st = re.search(r'States\s*\{(.*)', body, re.S | re.I); out = []
     for line in (st.group(1).splitlines() if st else []):
         m = STATE.match(line)
@@ -86,7 +88,7 @@ def frame_sequence(body):
         bright = bool(re.search(r'\bbright\b', m[3], re.I))
         for c in m[2].upper():
             k = next((m[1].upper() + c + s for s in '018' if m[1].upper() + c + s in png), None)
-            if k: out.append((k, bright))
+            if k: out.append((k, bright or k in UNMARKED_SHOTS))
     return out
 
 
