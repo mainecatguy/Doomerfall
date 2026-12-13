@@ -67,6 +67,13 @@ bool Chosen(int key, const FString &command)
 	return true;
 }
 
+// Gamepad buttons and sticks keep their own bindings (UZDoom binds Pad_B to crouch, Pad_Back to the automap): a
+// command on one doesn't stop the layout, and the layout never unbinds one.
+bool Pad(int key)
+{
+	return key >= KEY_FIRSTJOYBUTTON && !(KeyNames[key] && !strnicmp(KeyNames[key], "mwheel", 6));
+}
+
 // Sets one layout key. False when the player's own binding keeps it.
 bool Apply(const Bind &b, bool findNpcSet)
 {
@@ -76,7 +83,7 @@ bool Apply(const Bind &b, bool findNpcSet)
 	if (now.CompareNoCase(b.command) == 0) return true;
 	bool onAnother = false;
 	for (int k = 1; k < NUM_KEYS; k++)
-		if (k != key && Bindings.GetBinding(k).CompareNoCase(b.command) == 0)
+		if (k != key && !Pad(k) && Bindings.GetBinding(k).CompareNoCase(b.command) == 0)
 		{
 			if (Chosen(k, Bindings.GetBinding(k))) { Log("keys: %s kept on %s (player's choice)", b.command, KeyNames[k]); return false; }
 			onAnother = true;
@@ -84,7 +91,7 @@ bool Apply(const Bind &b, bool findNpcSet)
 	if (!onAnother && findNpcSet && !strcmp(b.command, "dd_findnpc")) { Log("keys: dd_findnpc left unbound (player's choice)"); return false; }
 	if (now.IsNotEmpty() && Chosen(key, now)) { Log("keys: %s is taken (%s): %s not bound there", b.key, now.GetChars(), b.command); return false; }
 	for (int k = 1; k < NUM_KEYS; k++)
-		if (Bindings.GetBinding(k).CompareNoCase(b.command) == 0) Bindings.SetBind(k, "");
+		if (!Pad(k) && Bindings.GetBinding(k).CompareNoCase(b.command) == 0) Bindings.SetBind(k, "");
 	Bindings.SetBind(key, b.command);
 	Log("keys: bound %s to %s", b.key, b.command);
 	return true;
@@ -92,8 +99,11 @@ bool Apply(const Bind &b, bool findNpcSet)
 }
 
 // From DD_FindNpcFrame (bridge frames only). Does nothing after the first call or once the config has the layout.
+void DD_DefaultKeysTestFrame(); // dd_defaultkeys_test.cpp, -ddkeytest only
+
 void DD_DefaultKeys()
 {
+	DD_DefaultKeysTestFrame();
 	static bool checked;
 	if (checked) return;
 	checked = true;

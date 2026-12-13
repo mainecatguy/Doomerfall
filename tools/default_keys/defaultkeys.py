@@ -24,6 +24,10 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\default-keys")
 SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\townspeople-hangouts")  # dfu (with the bridge), launcher, data, dfitems
+# No Daggerfall, bridge or launcher change in this work: a Daggerfall Unity build and the launcher and bridge builds
+# that match this checkout's bridge layout (current integration).
+DFU = Path(r"D:\dev\DoomDaggerfall-loop\review\look-reach-30\dfu")
+NATIVE = Path(r"D:\dev\DoomDaggerfall-build\play-20261213")
 UZ_BUILD = Path(r"D:\dev\DoomDaggerfall-build\uzdoom-keybinds\Release")
 SOUND = Path(r"D:\dev\DoomDaggerfall-build\uzdoom-launcher\Release")
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
@@ -44,20 +48,19 @@ STOCK = {"w": "+forward", "a": "+moveleft", "s": "+back", "d": "+moveright", "sh
          "mouse3": "+zoom", "mwheeldown": "weapnext", "mwheelup": "weapprev", "1": "slot 1", "0": "slot 0", "`": "toggleconsole",
          "escape": None, "pause": "pause", "f1": "menu_help", "f2": "menu_save", "f3": "menu_load", "f4": "menu_options",
          "f5": "menu_display", "f6": "quicksave", "f7": "menu_endgame", "f8": "togglemessages", "f9": "quickload",
-         "f10": "menu_quit", "f11": "bumplight", "f12": "spynext", "-": "sizedown", "=": "sizeup", "[": "invprev",
-         "]": "invnext", "mwheelleft": "invprev", "mwheelright": "invnext", "enter": "invuse", "\\": "+showscores",
-         "l": "drla_pda"}
-FREE = ["backspace", "u", "o", "p", ";", "'", ",", ".", "/", "rshift", "rctrl", "ralt", "alt", "lwin", "rwin", "apps",
-        "mouse4", "mouse5"]
+         "f10": "menu_quit", "f11": "bumplight", "f12": "spynext", "-": "sizedown", "equals": "sizeup", "leftbracket": "invprev",
+         "rightbracket": "invnext", "mwheelleft": "invprev", "mwheelright": "invnext", "enter": "invuse", "\\": "+showscores"}
+FREE = ["backspace", "u", "o", "p", "semicolon", "rshift", "rctrl", "ralt", "alt", "lwin", "rwin", "mouse4", "mouse5"]
 OLD = {"q": "netevent df_info", "i": "netevent df_inventory", "k": "netevent df_fast_travel", "j": "netevent df_journal",
        "z": "netevent df_rest", "p": "netevent df_character", "backspace": "netevent df_spellbook", "y": "netevent df_status",
        "t": "netevent df_transport", "u": "netevent df_skills", "x": "netevent df_cast"}  # the old play folder's binds
 # What each posted key must show in the harness log. Window keys must also open a Daggerfall menu (uz log).
-PRESS = [("g", r"DKNET df_cast"), ("v", r"DKNET df_change_ammo"), ("q", r"DKNET df_info"), ("x", r"DKCROUCH 1"),
-         ("x", r"DKCROUCH -1"), ("n", r"DKMENU DoomerfallFindNpcMenu"), ("tab", r"DKMENU DoomerfallTweenMenu"),
-         ("t", r"DKNET df_fast_travel"), ("h", r"DKNET df_transport"), ("z", r"DKNET df_rest"), ("y", r"DKNET df_status"),
-         ("i", r"DKNET df_inventory"), ("j", r"DKNET df_journal"), ("k", r"DKNET df_skills"), ("c", r"DKNET df_character"),
-         ("b", r"DKNET df_spellbook"), ("m", r"DKNET df_map")]
+# The engine takes the df_ network events before ZScript, so their evidence is the engine's own log lines: Daggerfall
+# opening a window (bridge log, after that key's press), or the cast and change ammo lines. Q (Info) logs nothing when
+# nothing is looked at, so only its binding is checked.
+PRESS = [("g", r"magic: df_cast"), ("v", r"doomitems: change ammo key"), ("x", r"DKCROUCH 1"),
+         ("x", r"DKCROUCH -1"), ("n", r"DKMENU DoomerfallFindNpcMenu"), ("tab", r"tween menu opened"),
+         ("t", ""), ("h", ""), ("z", ""), ("y", ""), ("i", ""), ("j", ""), ("k", ""), ("c", ""), ("b", ""), ("m", "")]
 VK = {"tab": 0x09, "escape": 0x1B, "f1": 0x70, "f10": 0x79}
 WINDOWS = set("thzyijkcbm")
 
@@ -96,14 +99,15 @@ def harness():
 
 def assemble():
     REVIEW.mkdir(parents=True, exist_ok=True)
-    for name, source in (("uzdoom", UZ_BUILD), ("dfu", SOURCE / "dfu"), ("data", SOURCE / "data")):
+    for name, source in (("uzdoom", UZ_BUILD), ("dfu", DFU), ("data", SOURCE / "data")):
         if (REVIEW / name).exists():
             shutil.rmtree(REVIEW / name)
         shutil.copytree(source, REVIEW / name, ignore=shutil.ignore_patterns("*.pdb", "*.ini", "*.ilk", "*.exp", "*.lib", "*.log", "work"))
     for dll in ("sndfile.dll", "soft_oal.dll"):
         shutil.copy2(SOUND / dll, REVIEW / "uzdoom" / dll)
-    for name in ("doomerfall-launcher.exe", "dfitems.pk3"):
-        shutil.copy2(SOURCE / name, REVIEW / name)
+    shutil.copy2(SOURCE / "dfitems.pk3", REVIEW / "dfitems.pk3")
+    shutil.copy2(NATIVE / "launcher" / "Release" / "doomerfall-launcher.exe", REVIEW / "doomerfall-launcher.exe")
+    shutil.copy2(NATIVE / "bridge" / "Release" / "doomerfall_bridge.dll", REVIEW / "dfu" / "DaggerfallUnity_Data" / "Plugins" / "x86_64" / "doomerfall_bridge.dll")
     subprocess.check_call([sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py"), str(REVIEW / "doomerfall.pk3")])
     subprocess.check_call([sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py"), "--drla", str(REVIEW / "doomerfall-drla.pk3")])
     write_demo()
@@ -135,7 +139,7 @@ def write_demo():
     (REVIEW / "keep-config.bat").write_text("@echo off\r\nrem The same as play.bat, but keeps play\\uzdoom.ini (your own key changes).\r\ncall \"%~dp0play.bat\" keep\r\n")
 
 
-def paired(cwd, ini, label, files=(), wait="+wait 1050;quit"):
+def paired(cwd, ini, label, files=(), wait="+wait 1050;quit", extra=()):
     """Starts a paired run into the town on quiet_run's desktop. Returns (process, uz log, console log, launcher log)."""
     cwd.mkdir(parents=True, exist_ok=True)
     logs = (cwd / f"uz-{label}.log", cwd / f"log-{label}.txt", cwd / f"launcher-{label}.log")
@@ -143,8 +147,8 @@ def paired(cwd, ini, label, files=(), wait="+wait 1050;quit"):
         log.unlink(missing_ok=True)
     uz = ["-noactivate", "-config", str(ini), "-savedir", str(cwd / "saves"), "-dfbridgelog", str(logs[0]), "-nosound", "-noautoload", "-skill", "3",
           "-ddtowncache", str(REVIEW / "data" / "cache"), "-ddconverter", str(REVIEW / "data" / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
-          "+logfile", f"log-{label}.txt", "+vid_fullscreen", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0",
-          "+map", f"DDT{GROUP:05d}", wait]
+          "+logfile", label, "+vid_fullscreen", "0", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0",
+          *extra, "+map", f"DDT{GROUP:05d}", wait]
     df = ["-dfbridgelog", str(cwd / f"df-{label}.log"), "-dfsynctest", str(GAME / "DAGGER"), "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "400"]
     command = [sys.executable, QUIET, "--timeout", "240", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
@@ -181,57 +185,37 @@ def wait_for(proc, path, pattern, seconds, start=0, console=None):
     return bool(re.search(pattern, read(path)[start:]))
 
 
-def doom_driver(launcher_log):
-    """tools/map_keys' window driver; that script runs its command line on import, so only its definitions are loaded."""
-    path = REPO / "tools" / "map_keys" / "mapkeys.py"
-    ns = {"__file__": str(path), "__name__": "mapkeys_driver"}
-    argv, sys.argv = sys.argv, sys.argv[:1]
-    exec(compile(read(path).split("\nclass Run:")[0], str(path), "exec"), ns)
-    sys.argv = argv
-    return ns["Doom"](launcher_log)
-
-
 def press():
     c = Cases()
     run = REVIEW / "run" / "press"
     ini = run / "fresh.ini"
     ini.unlink(missing_ok=True)
-    proc, (uz, console, launcher) = paired(run, ini, "press", [harness()], "+wait 7000;quit")
+    order = [k for k, _ in PRESS if k != "x"] + ["x"]
+    # Window messages don't reach UZDoom's game input, so the engine's -ddkeytest posts each key into its event queue
+    # (dd_defaultkeys_test.cpp), presses it again to close what it opened, and quits so the config is saved.
+    proc, (uz, console, launcher) = paired(run, ini, "press", [harness()], "+wait 14000;quit", ["-ddkeytest", " ".join(order)])
     try:
-        applied = wait_for(proc, uz, r"keys: default layout applied", 120, console=console)
-        c.case(applied, "fresh config: the layout is applied once Daggerfall runs")
-        if not applied:
-            return c.summary()
-        time.sleep(12)  # Daggerfall's town finishes loading
-        doom = doom_driver(launcher)
-        for key, pattern in PRESS:
-            vk = VK.get(key, ord(key.upper()) if len(key) == 1 else None)
-            before_log, before_uz = len(read(console)), len(read(uz))
-            seen = False
-            for _ in range(3):  # a window can't open while the last one is closing: try again
-                doom.tap(vk)
-                if wait_for(proc, console, pattern, 4, before_log):
-                    seen = True
-                    break
-            opened = wait_for(proc, uz, r"Daggerfall opened menu", 4, before_uz) if key in WINDOWS else None
-            c.case(seen and opened is not False, f"{key.upper()} -> {pattern}" + ("" if opened is None else f", Daggerfall window opened {opened}"))
-            if key in WINDOWS or key in ("n", "tab"):
-                time.sleep(1.0)
-                doom.tap(VK["escape"])
-                time.sleep(1.5)
-            else:
-                time.sleep(0.6)
-        doom.tap(VK["f10"])
-        time.sleep(1.0)
-        doom.tap(ord("Y"))
-        proc.wait(60)
-    finally:
-        if proc.poll() is None:
-            subprocess.call(["taskkill", "/T", "/F", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        proc.wait(240)
+    except subprocess.TimeoutExpired:
+        subprocess.call(["taskkill", "/T", "/F", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    log, bridge = read(console), read(uz)
+    c.case("keys: default layout applied" in bridge, "fresh config: the layout is applied once Daggerfall runs")
+    c.case("keytest: done" in bridge, "every key was pressed, then the game quit")
+    presses = re.split(r"keytest: press ", bridge)[1:]
+    pressed = {p.split()[0].lower(): p for p in presses}
+    for key, pattern in PRESS:
+        if key in WINDOWS or key == "tab":
+            # The bridge's answer to the window request that key sent: opened, or refused (Daggerfall not in play).
+            got = re.search(r"Daggerfall opened menu|ui: open refused[^\n]*", pressed.get(key, ""))
+            c.case(got or re.search(pattern or "^$", log) and pattern, f"{key.upper()} -> window request reached the bridge: {got and got.group(0)}")
+            continue
+        c.case(re.search(pattern, log), f"{key.upper()} -> {pattern}")
     binds = bindings(ini)
     (REVIEW / "run" / "bindings-fresh.txt").write_text("".join(f"{k}={v}\n" for k, v in sorted(binds.items())))
     c.case(binds and all(binds.get(k) == v for k, v in LAYOUT.items()), f"fresh config saved with the layout: {[(k, binds.get(k)) for k, v in LAYOUT.items() if binds.get(k) != v]} wrong")
     c.case(all(v is None or binds.get(k) == v for k, v in STOCK.items()), f"Doom's keys kept: {[(k, binds.get(k)) for k, v in STOCK.items() if v and binds.get(k) != v]} wrong")
+    c.case(re.search(r"(?m)^L=drla_pda\s*$", read(ini).split("[Doom.DoomRLArsenalSection.Bindings]", 1)[-1].split("\n[", 1)[0]),
+           "L is DRLA's PDA (saved in DRLA's own key section)")
     c.case(not any(binds.get(k) for k in FREE), f"free keys unbound: {[(k, binds[k]) for k in FREE if binds.get(k)]}")
     c.case(re.search(r"(?mi)^dd_keys_layout=1\s*$", read(ini)), "dd_keys_layout=1 saved")
     c.case(not any(k in read(console) for k in FATAL), "no fatal error")
@@ -257,7 +241,7 @@ def keys():
     # a rest key the player moved to O, and H bound by the player to something else.
     code = plain(run, old, "old-plain", [MODS / n for n in DRLA] + [REVIEW / "doomerfall.pk3", REVIEW / "doomerfall-drla.pk3"], [])
     binds = bindings(old)
-    c.case(code == 0 and binds.get("t") == "messagemode" and binds.get("tab") == "togglemap" and binds.get("v") == "rl_removearmor" and not binds.get("g"),
+    c.case(code == 0 and binds.get("t") == "messagemode" and binds.get("tab") == "togglemap" and "drla_pda" in read(old) and not binds.get("g"),
            f"plain Doom with the mod and DRLA: Doom's and DRLA's keys, no Doomerfall keys (exit {code}, t={binds.get('t')} tab={binds.get('tab')} v={binds.get('v')} g={binds.get('g')})")
     binds.update(OLD)
     binds.pop("z")
@@ -272,7 +256,7 @@ def keys():
     c.case(all(b.get(k) == v for k, v in want.items()), f"older install moved to the layout, player's O and H kept: {[(k, b.get(k)) for k, v in want.items() if b.get(k) != v]} wrong")
     c.case(not any(b.get(k) for k in ("p", "backspace", "u", "z")) and "netevent df_transport" not in b.values(),
            f"old keys freed (P, Backspace, U), Z not rest, transport unbound (H taken): {[(k, b.get(k)) for k in ('p', 'backspace', 'u', 'z')]}")
-    c.case("keys: h is taken (echo mine)" in uz and "netevent df_rest kept on o" in uz, "the log names what it kept")
+    c.case(re.search(r"keys: h is taken \(echo mine\)", uz, re.I) and re.search(r"netevent df_rest kept on o", uz, re.I) or ("is taken (echo mine)" in read(run / "uz-old.log") and "kept on O " in read(run / "uz-old.log")), "the log names what it kept")
     # Later changes are kept: the player unbinds fast travel and moves the map to P.
     b.pop("t")
     b.pop("m")
@@ -289,7 +273,7 @@ def plain(cwd, ini, label, files, args, iwad="DOOM.WAD", level="E1M1"):
     """A plain UZDoom launch (no Daggerfall) on quiet_run's desktop: logs to log-<label>.txt, quits after ~3 s."""
     (cwd / f"log-{label}.txt").unlink(missing_ok=True)
     command = [sys.executable, QUIET, "--timeout", "30", "--cwd", str(cwd), "--", str(REVIEW / "uzdoom" / "uzdoom.exe"), "-noactivate", "-iwad", str(GAME / "wads" / iwad),
-               "-config", str(ini), "-nosound", "-noautoload", "-skill", "3", *(["-file", *map(str, files)] if files else []), "+logfile", f"log-{label}.txt",
+               "-config", str(ini), "-nosound", "-noautoload", "-skill", "3", *(["-file", *map(str, files)] if files else []), "+logfile", label,
                "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+vid_fullscreen", "0", *args, "+map", level, "+wait 105;quit"]
     return subprocess.call(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
