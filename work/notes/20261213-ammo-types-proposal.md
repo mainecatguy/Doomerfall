@@ -157,7 +157,11 @@ Set so far **(owner)**, in `ammo_fx.FLASH_LIMITS`:
 - **Left out (owner):** the six plasmatic shrapnel shotguns are energy weapons, so their flash never changes: no colour, no size, no
   lance.
 - **NotFlash (owner's idea):** an outline on one firing frame that is gun and hand, never flash. On one frame each of
-  RLMysteriousMagnum and RLRCP90, and two of RLGrammatonClericBeretta.
+  RLMysteriousMagnum and RLRCP90, and two each of RLGrammatonClericBeretta and RLStealthRifle (owner asked for that one).
+- **Swapped frame (owner, on trial):** RLJudgeOfTheDead's third firing frame, scattered embers, is drawn as its second frame with every
+  ammo but Regular.
+- The review page shows every firing frame on the normal gun and on an Ebony gun, which stands for the dark metals **(owner)**.
+- RLStealthRifle's white puffs (its second firing frame) are fine staying grey **(owner)**.
 
 RLAntiFreakJackal's Daedric flash stays as it is **(owner)**.
 

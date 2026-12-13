@@ -18,10 +18,12 @@ Steps only read the layers decompose.py made; they never relabel pixels.
 
 The rim is measured on each pixel's OKLab lightness relative to the frame's own flash: the darkest flash pixels get the full
 effect, pixels at the core's lightness get none."""
+from dataclasses import replace
 import numpy as np
 import imgops as I
 import resize as R
 import recolour as C
+import gun_metal as M
 
 # The ten ammo tiers, lowest first. Sizes and colours: work/notes/20261213-ammo-types-proposal.md, "Flash" (it marks which are the
 # owner's). Rule (owner): each must still look like something that could credibly be an explosion.
@@ -54,6 +56,9 @@ FLASH_LIMITS = {
 # UseLightColors: the dark ammos keep their colours but not their darkening, so the flash is as light as the gun's regular one.
 USE_LIGHT_COLORS = {'RLHighPowerMarksmanRifle', 'RLMarksmanRifle', 'RLAssaultRifleBattleRifle', 'RLSniperRifle', 'RLStealthRifle',
                     'RLStormCombatPistol', 'RLStormMarksmanPistol', 'RLStormPistol'}
+# Firing frame -> the frame of the same gun drawn in its place, for every ammo but Regular (owner). RLJudgeOfTheDead's third frame is
+# scattered embers, which don't take colour or size well.
+SWAP_FRAME = {'JOTDD0': 'JOTDC0'}
 DARK_AMMO = {'Orichalcum', 'Ebony', 'Daedric'}
 NO_LANCE = {'RLRCP90'}             # its flash leaves both sides, so there is no one place for a lance
 _SIZES = [arg for recipe in AMMO.values() for step, arg in recipe if step == 'size']
@@ -245,8 +250,14 @@ def sparks(flash, gun, count=8, length=(5, 10), hue=250, head=(.97, .05), tail=(
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
-def apply(d, ammo, gun=None):
-    """-> the frame drawn with this ammo's flash. `gun`: its name, for its limits and tags."""
+def draw(decomps, frame, ammo, gun, metal=None):
+    """-> one firing frame of a gun with this ammo, after SWAP_FRAME. `decomps`: the gun's frame name -> Decomp."""
+    return apply(decomps[frame if ammo == 'Regular' else SWAP_FRAME.get(frame, frame)], ammo, gun, metal)
+
+
+def apply(d, ammo, gun=None, metal=None):
+    """-> the frame drawn with this ammo's flash. `gun`: its name, for its limits and tags. `metal`: draw the gun itself in
+    this Daggerfall metal (gun_metal.py) instead of its own."""
     flash, halo, change, kept = d.flash, d.halo, d.change, 1.0
     for step, arg in recipe(ammo, gun):
         if step == 'size': flash, kept = R.resize_flash(d, arg)
@@ -260,4 +271,7 @@ def apply(d, ammo, gun=None):
         elif step == 'core': flash = hot_core(flash, d.flash, **arg)
         elif step == 'speckles': flash = speckles(flash, **arg)
         elif step == 'sparks': flash = sparks(flash, d.gun[..., 3] > 0, **arg)
+    if metal:
+        lit = min(kept, 1.0) * change
+        d, change = replace(d, gun=M.lit_gun(d, lit, metal)), np.zeros_like(change)
     return C.rebuild(d, min(kept, 1.0), flash, halo, change)

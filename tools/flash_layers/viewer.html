@@ -55,14 +55,14 @@ function cell(g, frame, i, z) {
 }
 
 function gunSection(g) {
-  const z = +$('zoom').value, s = make('section');
+  const z = +$('zoom').value, s = make('section'), shots = new Set(g.frames.map(f => f.id)).size;
   const bad = [...new Set(g.frames.flatMap(f => f.flags))];
   s.append(make('div', { className: 'head' }, make('h2', { textContent: g.title }),
-    make('span', { className: 'dim', textContent: `${g.name}, ${g.frames.length} firing frame${g.frames.length === 1 ? '' : 's'}${g.plain ? `, plus ${g.plain} without a flash (not drawn)` : ''}` }),
+    make('span', { className: 'dim', textContent: `${g.name}, ${shots} firing frame${shots === 1 ? '' : 's'}${g.plain ? `, plus ${g.plain} without a flash (not drawn)` : ''}` }),
     ...(g.tags || []).map(t => make('span', { className: 'dim', textContent: t })),
     ...(bad.length ? [make('span', { className: 'warn', textContent: 'Self-check: ' + bad.join(', ') })] : [])));
   if (!g.frames.length) { s.append(make('p', { className: 'dim', textContent: g.error || 'No flash found, so every ammo looks the same.' })); return s; }
-  for (const f of g.frames) s.append(make('div', { className: 'cells' }, ...DATA.ammo.map((a, i) => hidden.has(a) ? '' : cell(g, f, i, z)).filter(Boolean)));
+  for (const f of g.frames) s.append(make('div', { className: 'dim', textContent: `${f.id}, ${f.metal} gun` }), make('div', { className: 'cells' }, ...DATA.ammo.map((a, i) => hidden.has(a) ? '' : cell(g, f, i, z)).filter(Boolean)));
   s.addEventListener('click', e => {
     const b = e.target.closest('.cell'); if (!b) return;
     const m = entry(g).marks, a = b.dataset.ammo, on = !m.includes(a);

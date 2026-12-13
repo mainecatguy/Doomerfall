@@ -1,4 +1,4 @@
-"""Every ammo flash on every shell and bullet gun, in one page for reviewing (viewer.html is the page's template).
+"""Every ammo flash on every shell and bullet gun, on the normal gun and on an Ebony one, in one page for reviewing (viewer.html is the page's template).
 usage: python viewer.py OUTDIR [--only NAME,...]      then open OUTDIR/index.html
 Output shows game art: keep OUTDIR outside the repo."""
 import json, os, re, sys, time
@@ -9,6 +9,8 @@ import sprites as S, decompose as D, ammo_fx as A
 from check_all import flags
 
 MIN_FLASH = 50      # px: firing frames with less flash than this (belts, recoil poses) look the same with every ammo
+
+METALS = {'Normal': None, 'Ebony': 'Ebony'}      # the gun's own metal; Ebony stands for the dark ones (owner)
 
 
 def takes_ammo_types(name):
@@ -24,19 +26,21 @@ def title(name):
 
 
 def render(job):
-    """One gun -> a strip image per firing frame (one cell per ammo), and its entry for the page."""
+    """One gun -> a strip image per firing frame and gun metal (one cell per ammo), and its entry for the page."""
     name, out = job
     try:
         frames, gun_colours = D.decompose_gun(name)
         shots = [(k, d, flags(D.checks(d, F, gun_colours))) for k, _, F, d in frames if (d.flash[..., 3] > 0).sum() >= MIN_FLASH]
         entry = dict(name=name, title=title(name), tags=A.tags(name), frames=[], plain=len(frames) - len(shots))
         if not shots: return entry
-        cells = S.crop_all([A.apply(d, a, name) for _, d, _ in shots for a in A.AMMO])
+        decomps = {k: d for k, _, _, d in frames}
+        rows = [(k, m, d, fl) for k, d, fl in shots for m in METALS]
+        cells = S.crop_all([A.draw(decomps, k, a, name, METALS[m]) for k, m, _, _ in rows for a in A.AMMO])
         entry['h'], entry['w'] = cells[0].shape[:2]; n = len(A.AMMO)
-        for i, (k, d, fl) in enumerate(shots):
-            file = f'{name}_{k}.png'.replace('\\', '_').replace('[', '_').replace(']', '_')
+        for i, (k, m, d, fl) in enumerate(rows):
+            file = f'{name}_{k}_{m}.png'.replace('\\', '_').replace('[', '_').replace(']', '_')
             Image.fromarray(np.concatenate(cells[i * n:(i + 1) * n], 1)).save(os.path.join(out, 'img', file))
-            entry['frames'].append(dict(file=file, id=k, flags=fl, flash=int((d.flash[..., 3] > 0).sum())))
+            entry['frames'].append(dict(file=file, id=k, metal=m, flags=fl, flash=int((d.flash[..., 3] > 0).sum())))
         return entry
     except Exception as e:
         return dict(name=name, title=title(name), frames=[], error=repr(e))
@@ -54,7 +58,7 @@ def main():
         f.write(page.replace('/*DATA*/null', json.dumps(data).replace('</', '<\\/')))
     for g in guns:
         if not g['frames']: print(g['name'], g.get('error', 'no flash to change'))
-    print(f"{len(guns)} guns, {sum(len(g['frames']) for g in guns)} frames x {len(A.AMMO)} ammos, {time.time() - t0:.0f}s")
+    print(f"{len(guns)} guns, {sum(len(g['frames']) for g in guns)} rows x {len(A.AMMO)} ammos, {time.time() - t0:.0f}s")
 
 
 if __name__ == '__main__':

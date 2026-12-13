@@ -28,7 +28,7 @@ import sprites as S
 
 
 # [NotFlash] hints (owner): firing frame -> outline (x, y on the sprite canvas) of its gun and hand, never flash.
-# For single frames that redraw the gun in a pose no other frame has, where the general rules mistake its edges for flash.
+# For single frames that draw the gun where no other frame has it, where the general rules mistake its edges for flash.
 # The outline alone decides: inside it the frame is its own gun, light and all, and everything else it draws is flash.
 _BELOW = lambda y: [(640, y), (640, 480), (0, 480), (0, y)]          # the whole canvas from row y down
 NOT_FLASH = {
@@ -38,6 +38,8 @@ NOT_FLASH = {
                (340, 239), (342, 235), (346, 231), (349, 229), (349, 216), (352, 215)],
     'GCBPD0': [(350, 214), (369, 214), (373, 229), *_BELOW(230), (347, 229)],
     'GCBPE0': [(350, 215), (370, 215), (372, 233), *_BELOW(236), (348, 233)],
+    'STELB0': [(359, 203), (361, 206), (363, 209), (364, 213), *_BELOW(214), (353, 213), (354, 210), (356, 206)],
+    'STELC0': [(358, 208), (360, 208), (363, 211), (365, 215), (365, 219), *_BELOW(220), (353, 219), (353, 217), (355, 213), (357, 210)],
 }
 
 

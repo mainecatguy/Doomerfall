@@ -13,7 +13,8 @@ which pixel is gun and which is flash.
 | `colour_sheet.py` | Review sheets, colour x size: `python colour_sheet.py OUTDIR RLCombatShotgun,RLMinigun [--sizes .6,.8,1,1.2,1.5]` |
 | `resize.py` | `resize_flash(d, s)` scales the flash about the gun (s < 1 shrinks, s > 1 grows). `band_balance()` is the self-check for evenness. |
 | `sheet.py` | Review sheets: pre / fire / gun only / each size. Example: `python sheet.py OUTDIR RLShotgun,RLBattleRifle --sizes .65,.8,1.2` |
-| `viewer.py` | **Every ammo on every shell and bullet gun, in one page** to mark and note what needs adjusting (`viewer.html` is its template): `python viewer.py OUTDIR [--only A,B]` (two minutes) |
+| `gun_metal.py` | Draws the gun itself in a Daggerfall metal under any ammo's flash (`ammo_fx.draw(..., metal='Ebony')`), following the approved weapon tint |
+| `viewer.py` | **Every ammo on every shell and bullet gun, normal and Ebony, in one page** to mark and note what needs adjusting (`viewer.html` is its template): `python viewer.py OUTDIR [--only A,B]` (two minutes) |
 | `check_all.py` | Self-checks on every gun (a few minutes). Example: `python check_all.py OUTDIR [--only A,B]` |
 | `sprites.py` | DRLA data: sprite index, DECORATE frame sequences, firing/pre-shot pairs, PNG loading, sheet drawing. |
 | `imgops.py` | Colour (sRGB/linear/OKLab L, saturation, hue) and mask helpers. |
@@ -71,6 +72,7 @@ Write sheets and check output **outside the repo**, because they contain game ar
 - The light on the gun takes the edge colour, unless the recipe sets its own with a `light` step (Orichalcum: a fixed gold). Retinting only the vivid pixels over the gun left streaks on hands, so that was dropped.
 - `ammo_fx.FLASH_LIMITS`: the owner's smallest and biggest flash size for single guns. The gun's sizes are rescaled in a straight line.
   `USE_LIGHT_COLORS` is the owner's colour tag on single guns. `ammo_fx.recipe` applies them all.
+- `ammo_fx.SWAP_FRAME`: a firing frame drawn as another frame of the same gun, for every ammo but Regular.
 - `decompose.NOT_FLASH`: a hand-drawn outline for a single frame the general rules split wrongly. Use it instead of bending the rules.
 - Adamantium's `lance` step adds a thin jet to the flash. Its place and size depend only on the frame, so a game can work them out once.
 - Resizing measures from the visible gun. RLChaingun's flash covers part of its barrels, and measuring from the hidden outline lost its

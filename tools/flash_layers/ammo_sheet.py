@@ -14,12 +14,12 @@ def main():
     wrap = int(sys.argv[sys.argv.index('--wrap') + 1]) if '--wrap' in sys.argv else 0
     os.makedirs(out, exist_ok=True)
     for n in names:
-        frames, _ = D.decompose_gun(n, limit=8)
+        frames, _ = D.decompose_gun(n, limit=8); decomps = {f[0]: f[3] for f in frames}
         if wrap:
             k, _, _, d = max(frames, key=lambda f: (f[3].flash[..., 3] > 0).sum())
-            im = S.crop_all([A.apply(d, a, n) for a in ammo])
+            im = S.crop_all([A.draw(decomps, k, a, n) for a in ammo])
             rows = [S.row(im[i:i + wrap], ammo[i:i + wrap], z=z) for i in range(0, len(ammo), wrap)]
-        else: rows = [S.row(S.crop_all([A.apply(d, a, n) for a in ammo]), [f'{k} {a}' for a in ammo], z=z)
+        else: rows = [S.row(S.crop_all([A.draw(decomps, k, a, n) for a in ammo]), [f'{k} {a}' for a in ammo], z=z)
                 for k, pre, F, d in frames if (d.flash[..., 3] > 0).sum() > 50]
         S.sheet(rows, f'{n} - ammo flash effects (tools/flash_layers/ammo_fx.py)').save(os.path.join(out, n + '.png'))
         print(n, len(rows), flush=True)
