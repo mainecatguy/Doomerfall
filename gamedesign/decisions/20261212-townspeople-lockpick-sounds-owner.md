@@ -7,4 +7,5 @@ npcs card." Card: `townspeople` 04.
 
 **Lockpicking sounds.** Asked: "Which lockpicking sounds do you like?" Owner: "1. Pick hits a white target, 1a daggerfall
 clip 360 , buttonclick 2. Lock opens, 2a, ActivateLockUnlock 3. use attached wav for lockpick breaking sound." The wav is
-`789951__mediasaur__break_zip_tie.wav`. Card: `lockpick` 08.
+`789951__mediasaur__break_zip_tie.wav`. Card: `lockpick` 08. Asked what should play on a miss
+that the pick survives, owner: "The zip tie sound is for both". Card: `lockpick` 09.

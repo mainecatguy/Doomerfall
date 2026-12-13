@@ -37,6 +37,7 @@ to `work/refinement/` with a "Sent back" note.
 
 ## Medium-low
 20a. `lockpick` 08 (`work/queue/lockpick/08.opus.wire-minigame-sounds.md`), approved by the owner, 2026-12-09, **medium-low priority**, running: the three lockpicking sounds the owner chose on 2026-12-12.
+20b. `lockpick` 09 (`work/queue/lockpick/09.opus.miss-plays-break-sound.md`), owner, 2026-12-12, **medium-low priority**, runs right after 08: a miss plays the zip tie sound too.
 
 
 ## Low
