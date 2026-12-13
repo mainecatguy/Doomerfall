@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0x65993b6675071930ULL
+#define DFB_SCHEMA_HASH 0x31f162b0e9178539ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -202,6 +202,7 @@ static_assert((DFB_NPC_TAG_SHIFT) == (61u), DFB_STALE);
 static_assert((DFB_TOWNSPERSON_TAG) == (7u), DFB_STALE);
 static_assert((DFB_TOWNSPERSON_GUARD) == (1u), DFB_STALE);
 static_assert((DFB_TOWNSPERSON_GONE) == (2u), DFB_STALE);
+static_assert((DFB_TOWNSPERSON_FACING) == (4u), DFB_STALE);
 static_assert((DFB_MONSTER_TAG) == (5u), DFB_STALE);
 static_assert((DFB_MONSTER_TAG_SHIFT) == (61u), DFB_STALE);
 static_assert((DFB_MONSTER_MEMBER_BITS) == (12u), DFB_STALE);

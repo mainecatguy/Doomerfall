@@ -332,6 +332,7 @@ extern "C" {
 #define DFB_TOWNSPERSON_TAG     7u
 #define DFB_TOWNSPERSON_GUARD   1u  /* dfb_townsperson.flags: idles with the guard record */
 #define DFB_TOWNSPERSON_GONE    2u  /* dfb_townsperson.flags, in a DFB_TOWNSFOLK_UPDATE list: this person is no longer listed */
+#define DFB_TOWNSPERSON_FACING  4u  /* dfb_townsperson.flags: standing with others, drawn turned to its facing (a still walk frame), not idling */
 
 #define DFB_MONSTER_TAG         5u
 #define DFB_MONSTER_TAG_SHIFT   61u

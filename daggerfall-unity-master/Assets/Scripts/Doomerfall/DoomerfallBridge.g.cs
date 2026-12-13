@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x65993b6675071930UL;
+        public const ulong SchemaHash = 0x31f162b0e9178539UL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -202,6 +202,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint TOWNSPERSON_TAG = 7;
         public const uint TOWNSPERSON_GUARD = 1;  // dfb_townsperson.flags: idles with the guard record
         public const uint TOWNSPERSON_GONE = 2;  // dfb_townsperson.flags, in a DFB_TOWNSFOLK_UPDATE list: this person is no longer listed
+        public const uint TOWNSPERSON_FACING = 4;  // dfb_townsperson.flags: standing with others, drawn turned to its facing (a still walk frame), not idling
         public const uint MONSTER_TAG = 5;
         public const uint MONSTER_TAG_SHIFT = 61;
         public const uint MONSTER_MEMBER_BITS = 12;
