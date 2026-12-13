@@ -379,4 +379,6 @@ def check():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 3 and sys.argv[2] == "--review":  # run/check on another assembled kit (bugfix 30)
+        REVIEW = Path(sys.argv[3])
     {"stage": stage, "run": run, "check": check}[sys.argv[1]]()

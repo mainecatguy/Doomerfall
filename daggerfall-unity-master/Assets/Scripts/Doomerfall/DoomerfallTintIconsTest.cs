@@ -5,7 +5,8 @@
 // inventory, as the trade window does), and a quest reward gun (DoomerfallQuestRewards.GunFor on a Mithril longsword).
 // Every frame it asks ItemHelper.GetInventoryImage for each, the call the inventory and trade windows draw with. Checks:
 // the image is never the plain (untinted) class picture, and within 20 s it is the tinted picture Doom sent for the
-// gun's material, with pixels that differ from the plain picture. Writes TI lines, PASS/FAIL checks and TIDONE to
+// gun's material, with pixels that differ from the plain picture, and then that its name and Info text hold no Doom
+// class name (bugfix 30). Writes TI lines, PASS/FAIL checks and TIDONE to
 // <folder>/result.txt and each icon to <folder>/<label>.png. Attached from DoomerfallGunEnchantsTest.Attach.
 
 using System;
@@ -108,6 +109,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     File.WriteAllBytes(Path.Combine(folder, e.label + ".png"), tinted.texture.EncodeToPNG());
                     Check(!e.sawPlain && differ > 0, string.Format("{0}: {1} {2} icon is the tinted picture ({3} pixels differ from plain), never the plain one, after {4:F1} s",
                         e.label, e.item.DoomClass, e.item.Material, differ, Time.unscaledTime - startedAt));
+                    // bugfix 30: once the tinted picture is in, the gun's name and Info text are its real name, not its class.
+                    string info = string.Join(" / ", Array.ConvertAll(e.item.GetInfoTokens(), t => t.text));
+                    Check(!e.item.ItemName.Contains(e.item.DoomClass) && !info.Contains(e.item.DoomClass), string.Format("{0}: named \"{1}\", Info \"{2}\"", e.label, e.item.ItemName, info));
                 }
                 else if (Time.unscaledTime - startedAt > 20)
                 {
