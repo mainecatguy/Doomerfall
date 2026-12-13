@@ -138,11 +138,23 @@ The owner's lines are quotes. The session's are summaries of what it told the ow
   ammo, I also want that hit effect extracted into our Wad, so that we can use it in our game if DRLA is not loaded, I do have
   permission to do that"
 - Owner (2026-12-10): "Steel: Original 110%." and "Elvish: Slightly tint the red edge toward pinker, use a smaller effect (65%)"
+- Session: proposed a colour for every material, with sounds such as a "rush of fire" for Daedric and an extra low boom for Black Powder.
+- Owner: "Sounds you don't necessarily have the ability to do much more than maybe a few knobs - volume and pitch and maybe a little else.
+  so don't prescribe anything you can't do also silver wouldn't sound "clean" Daedric would be loud and not a "rush of fire" sound. In
+  general they all need to be gunshot sounds.You absolutely cannot play the sound every few shots. Another kind of conceptual problem with
+  this is... some weapons we do want the very distinctive powder look. But the material a bullet is made of is not the powder its made of.
+  So while silver does get plasma shotgun look we in frequent cases may lean in the direction of the original red, specifically Dwemer and
+  Adamantium I guess, maybe Adamantium could somehow have orange rather than red in there to keep it varied. But we do need these to look
+  like explosions."
+- Session: turned most flashes back to the original red.
+- Owner: "No I didn't say that many do have new colors you generalized that rule incorrectly"
+- Session: only Dwemer (close to the original red) and Adamantium (orange) changed; green, teal, violet and dark red came back.
+- Owner: "The rule is more... we do need them to look like things that could credibly be explosions. Anyway go ahead and record this all
+  and then make renders for your proposed colors."
 
 Done when:
 - Every shell and bullet material does its effect, damage, spread, flash and sound as approved, and a comparison table in the notes
   shows the measured damage against one enemy at 6, 12, 18 and 24 m.
-- Ebony Sand breaks even with the old Ebony shells (+100%) at about 18 m on the standard shotguns, doubles included.
 - Each item has its description, and the manual covers the ammo types.
 
 Context: `work/notes/20261213-ammo-types-proposal.md` has the full tables, the rules for skills that stack per hit, and what was tried

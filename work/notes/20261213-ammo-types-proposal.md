@@ -1,7 +1,7 @@
 # Ammo types proposal: shells and bullets
 
 Draft for the owner, 2026-12-13. Not approved. The effects are the owner's. The numbers, sounds, sizes, colours and
-descriptions are suggestions unless marked **(owner)**.
+descriptions are suggestions unless marked **(owner)**. Rows with no mark still need the owner's yes.
 
 Not covered: Silver's enemy bonus, and penalties for energy and rocket ammo. Both went to the Product Owner.
 Cells and rockets keep today's bonuses until then.
@@ -9,37 +9,50 @@ Cells and rockets keep today's bonuses until then.
 ## How the numbers work
 
 - **Damage** is the total against one enemy when everything hits, compared with Regular ammo (100%).
-- Each tier beats the one below it on that total. Silver is the exception, because its strength is its enemy bonus. Ebony Sand is
-  the other: it beats even Daedric up close and loses to everything at range.
+- **The best ammo is the most expensive, but not in every situation (owner).** High-end ammo is meant to come down some, and a cheaper
+  specialist may beat a dearer all-rounder at its one job.
 - Extra value against groups (penetration, fragments) comes on top and is not counted in the total.
 - The total replaces today's ammo bonus. Gun material, skills and attributes still multiply it as they do now.
 - "Pellets" means what the player would really fire, including extra pellets from the Shotguns skill.
 
 ## Shells
 
-| Ammo | Today | New total | What it does |
+| Ammo | Today | Proposed | What it does |
 |---|---|---|---|
 | Regular Shells | 100% | 100% | Normal buckshot |
-| Steel Slugs | 120% | 120% | All pellets become one accurate slug |
-| Silver Shells | 110% | 110% | Normal buckshot, plus the enemy bonus still to be designed |
-| Moonstone Fine Buck | 135% | 138% | Twice the pellets at 60% damage **(owner)**, with a +15% bonus. Smaller hit effect |
-| Dwemer Centurion Slugs | 150% | 150% | Two slugs, 75% each. Heavy recoil, very hot |
-| Adamantium Penetrators | 160% | 160% | Half the pellets **(owner)** at 3.2x damage. Each has a 50% chance to pass into one more enemy at full damage |
-| Orichalcum Razor Buckshot | 170% | 220% **(owner)** | Buckshot that causes bleeding **(owner)**. The blast does 165%, then bleeding for a third of the hit over 5 seconds |
-| Mithril Buckshot | 140% | 280% **(owner)** | Normal buckshot, simply strong. Quiet, a tenth of the weight |
-| Ebony Sand | 200% | 700% up to 6 m, 350% at 18 m, 0% at 36 m, for grains that hit **(owner)** | Ten grains per pellet **(owner)**, 70% each, over up to 4 times the normal hit area, capped for wide guns **(owner)**. By far the shortest range of any shell **(owner)** |
-| Daedric Shells | 200% | 420% | The full blast lands as one hit at 210%, leaves a fire trail, then burns for the same damage again **(owner)** over 3 seconds |
+| Steel Slugs | 120% | 120% | One slug per barrel **(owner)** carries that barrel's whole blast |
+| Silver Shells | 110% | 110% | Normal buckshot **(owner)**, plus the enemy bonus still to be designed |
+| Moonstone Fine Buck | 135% | 130% | Twice the pellets at 60% damage **(owner)**, with an 8% bonus. Smaller hit effect **(owner)** |
+| Dwemer Centurion Slugs | 150% | 135% | Two slugs **(owner)** per barrel, 67.5% each. Noticeable recoil, very hot **(owner)** |
+| Adamantium Penetrators | 160% | 120% **(owner)** | Half the pellets **(owner)** at 2.4x damage. Always passes into 1 more enemy **(owner)**, at full damage |
+| Orichalcum Razor Buckshot | 170% | 155% | Buckshot that causes bleeding **(owner)**: 116% hit, then 39% over 5 seconds |
+| Mithril Buckshot | 140% | 140% **(owner)** | Normal buckshot. Quiet, a tenth of the weight |
+| Ebony Sand | 200% | 400% to 6 m, half at 18 m, 0% at 36 m | Ten grains per pellet **(owner)**, 40% each, over up to 4 times the normal hit area, capped **(owner)**. By far the shortest range of any shell **(owner)** |
+| Daedric Shells | 200% | 300%: 150% hit, 150% burn **(owner)** | Buckshot that passes into 1 more enemy and sets enemies on fire **(owner)**. Burns over 3 seconds. Leaves a fire trail **(owner)** |
+
+**Barrels (owner):** never combine projectiles from several barrels. A Double Shotgun firing both barrels fires 2 Steel Slugs or 4
+Centurion Slugs, and a Quad Shotgun never fires fewer than 4 projectiles. DRLA fires all barrels in one call (14 and 40 pellets), so
+the number of calls does not show the number of barrels.
 
 **Fewer pellets means a tighter spread (owner).** Moonstone Fine Buck is the exception: it has more pellets but keeps the gun's normal
 spread. Ebony Sand has its own spread, below.
 
-How much tighter is being worked out: the owner wants a limit, so a slug from a very wide gun is still not perfect.
+Proposed: a flat number of degrees off the gun's spread in each direction, but never below a share of it. This helps normal shotguns a
+lot and wide ones a little, so a slug from a very wide gun is still not perfect, as the owner wants.
 
-**Ebony Sand range (owner):** two things limit it.
+| Shell | Taken off | Never below |
+|---|---|---|
+| Steel (one slug) | 5 degrees | 25% of the gun's spread |
+| Dwemer (two slugs) | 4 degrees | 35% |
+| Adamantium (half the pellets) | 2 degrees | 60% |
 
-- **Spread:** 4 times the normal hit area, so each gun's own spread is doubled in width and height. The added spread is never more
+A Steel Slug then hits a zombieman at 24 m 99% of the time from a Shotgun and 39% from a double (simulated).
+
+**Ebony Sand range:** two things limit it.
+
+- **Spread (owner):** 4 times the normal hit area, so each gun's own spread is doubled in width and height. The added spread is never more
   than 4.5 degrees in either direction, so double shotguns are not ruined.
-- **Damage falloff:** 700% to 6 m, half at 18 m, nothing at 36 m, in straight lines. A metre is 30 Doom units
+- **Damage falloff:** full to 6 m, half at 18 m, nothing at 36 m **(owner)**, in straight lines. A metre is 30 Doom units
   (`DoomerfallRules.UnitsPerMetre`).
 
 Average sand damage that lands on a zombieman, as a share of a full Regular blast, aimed at the middle (simulated with DRLA's own
@@ -47,44 +60,36 @@ spreads, not measured in the game):
 
 | Gun | Normal spread | With sand | 3 m | 6 m | 12 m | 18 m | 24 m | Break-even with today's Ebony shells |
 |---|---|---|---|---|---|---|---|---|
-| Hunting | 4 x 2 | 8 x 4 | 700% | 669% | 334% | 150% | 67% | 18 m |
-| Combat, Assault | 4.5 x 1 | 9 x 2 | 700% | 639% | 305% | 145% | 75% | 18.5 m |
-| Shotgun, Auto | 6.5 x 3 | 11 x 6 | 700% | 574% | 242% | 90% | 37% | 16.5 m |
-| Double, Super | 12 x 7.5 | 16.5 x 12 | 659% | 404% | 110% | 36% | 14% | 17 m |
+| Hunting | 4 x 2 | 8 x 4 | 400% | 382% | 191% | 85% | 38% | 12 m |
+| Combat, Assault | 4.5 x 1 | 9 x 2 | 400% | 365% | 174% | 83% | 42% | 11.5 m |
+| Shotgun, Auto | 6.5 x 3 | 11 x 6 | 400% | 328% | 138% | 51% | 21% | 11.5 m |
+| Double, Super | 12 x 7.5 | 16.5 x 12 | 376% | 231% | 62% | 20% | 8% | 10 m |
 
-The owner's target is break-even at 18 m. Bigger enemies catch more sand. Ruled out: plain doubling (a double lands 266% at 6 m and
-breaks even at 10.5 m) and a flat 3.5 degrees on every gun (the owner: an overnerf on smaller guns). A gun with no vertical spread
-needs a little added, or its sand would be a flat line. For scale, the E1M1 start room is 24.5 m from the player start to the far wall.
+The owner asked for break-even at 18 m when sand did 700%. The later cuts moved it to 10-12 m. Ruled out: plain doubling (much worse on
+doubles) and a flat 3.5 degrees on every gun (the owner: an overnerf on smaller guns). A gun with no vertical spread needs a little
+added, or its sand would be a flat line. For scale, the E1M1 start room is 24.5 m from the player start to the far wall.
 
 ## Bullets
 
-| Ammo | Today | New total | What it does |
+| Ammo | Today | Proposed | What it does |
 |---|---|---|---|
 | Regular Bullets | 100% | 100% | Normal |
-| Steel Bullets | 120% | 120% | More damage, bigger flash |
+| Steel Bullets | 120% | 120% | More damage, bigger flash **(owner)** |
 | Silver Bullets | 110% | 110% | Normal, plus the enemy bonus still to be designed |
-| Moonstone Gemini Rounds | 135% | 136% | Each bullet hits twice at 68%. One flash, one sound |
-| Dwemer Frag Rounds | 150% | 150% | 120% hit, a small blast for 25% of the hit (the target included), and 3 fragments behind for a third of the hit each |
-| Adamantium Bullets | 160% | 160% | Passes into one more enemy at full damage |
-| Orichalcum Small Gauge | 170% | 230% if all hit, about 170% in practice | Fires 5 small pellets in a wide spread |
-| Mithril Bullets | 140% | 220% **(owner)** | Normal, simply strong. Quiet, a tenth of the weight |
-| Ebony Black Powder | 200% | 500% per shot, 250% over time | The gun fires at half speed. Passes into one more enemy |
-| Daedric Bullets | 200% | 280% | Passes into one more enemy, and 3 fragments for a third of the hit each |
+| Moonstone Gemini Rounds | 135% | 130% | Each bullet hits twice **(owner)** at 65%. One flash, one sound |
+| Dwemer Frag Rounds | 150% | 135% | 110% hit, a small blast **(owner)** for 25%, and 3 fragments **(owner)** behind for a third of the hit each |
+| Adamantium Bullets | 160% | 120% **(owner)** | Passes into 1 more enemy **(owner)**, at full damage |
+| Orichalcum Small Gauge | 170% | 185% | 5 small pellets of 37%, with the Shotgun's spread. About 136% lands at 12 m |
+| Mithril Bullets | 140% | 140% **(owner)** | Normal. Quiet, a tenth of the weight |
+| Ebony Black Powder | 200% | 340% per shot **(owner)**, 170% over time | Half the fire rate, passes into 1 more enemy **(owner)** |
+| Daedric Bullets | 200% | 300%: 150% hit, 150% burn **(owner)** | Passes into 1 more enemy and sets enemies on fire **(owner)**. 3 fragments **(owner)** for a third of the hit each |
+
+Adamantium's second enemy taking full damage is a reading of the owner's "true +1 pen"; just before that the owner had said 65%.
 
 **Dwemer with Pistols 100:** the two effects add, so a hit makes 6 fragments instead of 3.
 
-**Black Powder:** half speed needs double damage just to break even, so 250% over time means 500% per shot. It also uses
+**Black Powder:** half speed needs double damage just to break even, so 170% over time means 340% per shot. It also uses
 half as much ammo. Only firing slows down, not reloading.
-
-## What changed from today's bonuses
-
-- **Unchanged:** Regular, Steel, Silver, Dwemer, Adamantium.
-- **Nearly unchanged:** Moonstone, and Orichalcum bullets.
-- **Orichalcum shells** go to 220% and **Ebony shells** to 700% up close, with up to 4 times the hit area (owner, 2026-12-13).
-- **Mithril goes up a lot** (+40% to +180% for shells, +120% for bullets). The owner called the first draft's 185% and 175% very
-  underpowered. It now sits between Orichalcum and Ebony, as its price does.
-- **Daedric goes up to stay on top:** 420% for shells and 280% for bullets. **Ebony bullets** go up to stay above Mithril.
-- **Prices and weights:** no change proposed.
 
 ## Rules these need
 
@@ -97,30 +102,44 @@ half as much ammo. Only firing slows down, not reloading.
 5. **Bleeding does not affect bloodless enemies,** such as skeletons and machines.
 6. **Small Gauge keeps the gun's own skill.** A pistol firing it still counts as a pistol.
 
-## Flash, colour and sound
+## Flash
 
-Pitch 1.00 is the gun's normal sound. Lower is deeper and slower.
+Every flash must look like something that could credibly be an explosion **(owner)**. The bullet's material is not its powder, so an
+unusual colour needs to earn its place, but several ammos do have their own colour **(owner)**.
 
-| Ammo | Flash size | Flash colour | Pitch | Other sound |
-|---|---|---|---|---|
-| Regular | 100% | Original red | 1.00 | |
-| Steel | 110% **(owner)** | Original red | 0.97 | |
-| Silver | 85% **(owner)** | Plasma shotgun blue **(owner)** | 1.05 | |
-| Moonstone | 65% **(owner)** | Red with a pinker edge **(owner)** | 1.10 | Quieter |
-| Dwemer | 130% | Amber, hotter core | 0.90 | Punchier |
-| Adamantium | 110% | White-hot | 1.06 | Sharper |
-| Orichalcum | 120% | Green | 0.94 | |
-| Mithril | 70% | Teal | 1.08 | Quieter |
-| Ebony | 140% | Violet, dark smoky edge, extra gun smoke | 0.75 | A low boom underneath |
-| Daedric | 150% | Dark red, near-black edge, white core | 0.88 | A short rush of fire |
+| Ammo | Size | Colour |
+|---|---|---|
+| Regular | 100% | Original red |
+| Steel | 110% **(owner)** | Original red |
+| Silver | 85% **(owner)** | Plasma shotgun blue **(owner)** |
+| Moonstone | 65% **(owner)** | Red with a pinker edge **(owner)** |
+| Dwemer | 130% | Leaning to the original red **(owner)**, with a bigger, hotter core |
+| Adamantium | 110% | Orange instead of red **(owner)** |
+| Orichalcum | 120% | Green |
+| Mithril | 70% | Teal |
+| Ebony | 140% | Violet. Black Powder adds heavy dark powder smoke |
+| Daedric | 150% | Dark red with a near-black edge |
 
-Changed from the first colour proposal: Dwemer is bigger because it is the hot one. Adamantium is smaller and tighter because it
-is a precise round. Ebony is bigger and smokier to suit black powder. Daedric grew to stay the largest.
+## Sound
 
-- **Black powder's bass:** the engine can lower the pitch while playing, which also slows the sound. Extra bass would come from
-  one shared low boom played underneath, so each gun does not need its own new sound.
-- **Dwemer heat:** once the weapon heat feature exists, Dwemer ammo could heat the gun faster.
-- **Dwemer recoil:** the view kicks up about twice as far, with a small push backward.
+It is always the gun's own gunshot, on every shot, with nothing layered on top **(owner)**. The knobs are volume, pitch (lower is also
+slower) and a simple bass or treble change. The owner judges the result by ear.
+
+| Ammo | Volume | Pitch | Bass or treble |
+|---|---|---|---|
+| Regular | Normal | 1.00 | Normal |
+| Steel | Normal | 0.97 | Normal |
+| Silver | Normal | 1.04 | Normal |
+| Moonstone | Quiet **(owner)** | 1.08 | Less bass |
+| Dwemer | Louder | 0.92 | A bit more bass |
+| Adamantium | Normal | 1.05 | A bit more treble |
+| Orichalcum | A bit louder | 0.95 | Normal |
+| Mithril | Quiet **(owner)** | 1.05 | Less bass |
+| Ebony Sand | Louder | 0.88 | More bass |
+| Ebony Black Powder | Louder | 0.78, deeper and slower **(owner)** | Most bass **(owner)** |
+| Daedric | Loud **(owner)** | 0.90 | More bass |
+
+**Dwemer recoil:** the view kicks up about 2 degrees more than normal.
 
 ## Item descriptions
 
@@ -128,26 +147,27 @@ is a precise round. Ebony is bigger and smokier to suit black powder. Daedric gr
 
 - **Steel Slugs:** "A single heavy slug carries the whole blast. Accurate at range. +20% damage."
 - **Silver Shells:** "Silvered buckshot. +10% damage." Enemy bonus text to follow.
-- **Moonstone Fine Buck:** "Twice the pellets, each lighter. Quiet. 38% more damage in total."
-- **Dwemer Centurion Slugs:** "Two slugs in one shell, loaded hot. Kicks hard. +50% damage."
-- **Adamantium Penetrators:** "Half the pellets, each far deadlier. Half of them punch through to the next enemy. +60% damage."
-- **Orichalcum Razor Buckshot:** "Bladed shot that leaves its target bleeding for 5 seconds. +120% damage, bleeding included."
-- **Mithril Buckshot:** "Nearly weightless and quiet, and it hits far harder than it should. +180% damage."
-- **Ebony Sand:** "A storm of black grit. Devastating up close, spent at long range. +600% damage at arm's length."
-- **Daedric Shells:** "The whole blast strikes as one and leaves a trail of fire. The target burns for as much again. +110% damage
-  before burning."
+- **Moonstone Fine Buck:** "Twice the pellets, each lighter. Quiet. 30% more damage in total."
+- **Dwemer Centurion Slugs:** "Two slugs in one shell, loaded hot. Kicks hard. +35% damage."
+- **Adamantium Penetrators:** "Half the pellets, each far deadlier. They punch through to the next enemy. +20% damage."
+- **Orichalcum Razor Buckshot:** "Bladed shot that leaves its target bleeding for 5 seconds. +55% damage, bleeding included."
+- **Mithril Buckshot:** "Nearly weightless and quiet, and it hits harder than it should. +40% damage."
+- **Ebony Sand:** "A storm of black grit. Devastating up close, spent at long range. +300% damage at arm's length."
+- **Daedric Shells:** "Tears through one enemy, leaves a trail of fire and sets its targets alight. They burn for as much again. +50%
+  damage before burning."
 
 **Bullets**
 
 - **Steel Bullets:** "Harder rounds with a bigger charge. +20% damage."
 - **Silver Bullets:** "Silvered rounds. +10% damage." Enemy bonus text to follow.
-- **Moonstone Gemini Rounds:** "Each bullet splits in flight and strikes twice. Quiet. 36% more damage in total."
-- **Dwemer Frag Rounds:** "Bursts on impact and throws fragments into whatever stands behind. +50% damage, blast included."
-- **Adamantium Bullets:** "Passes through one enemy and into the next. +60% damage."
-- **Orichalcum Small Gauge:** "Turns any bullet gun into a small shotgun. Wildly inaccurate. Up to +130% damage."
-- **Mithril Bullets:** "A tenth of the weight, quiet, and far stronger than steel. +120% damage."
-- **Ebony Black Powder:** "Your gun fires half as fast. Each shot deals five times the damage and passes through one enemy."
-- **Daedric Bullets:** "Passes through one enemy and throws fragments from every hit. +180% damage."
+- **Moonstone Gemini Rounds:** "Each bullet splits in flight and strikes twice. Quiet. 30% more damage in total."
+- **Dwemer Frag Rounds:** "Bursts on impact and throws fragments into whatever stands behind. +35% damage, blast included."
+- **Adamantium Bullets:** "Passes through one enemy and into the next. +20% damage."
+- **Orichalcum Small Gauge:** "Turns any bullet gun into a small shotgun. Wildly inaccurate. Up to +85% damage."
+- **Mithril Bullets:** "A tenth of the weight, quiet, and stronger than steel. +40% damage."
+- **Ebony Black Powder:** "Your gun fires half as fast. Each shot deals more than triple damage and passes through one enemy."
+- **Daedric Bullets:** "Passes through one enemy, throws fragments and sets targets alight. They burn for as much again. +50% damage
+  before burning."
 
 ## Risks to test
 
