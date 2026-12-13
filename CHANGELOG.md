@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-12
 
+- **Lockpicking sounds** (`lockpick` 08, 09): a click when the pick hits a white target, Daggerfall's unlock sound when the lock opens, and the owner's zip tie sound on every miss or broken pick. Daggerfall's clips are read from the player's own data. Notes: `work/notes/20261212-231809.md`, `work/notes/20261212-233255.md`.
 - Shops show the real names of guns of Silver or better again, such as Mithril Chaingun, and their Info text has its weapon types back. ([notes](work/notes/20261212-191828.md))
 - Everything merged since the last play build, up to the corpse change, was built and tested together. ([notes](work/notes/20261212-batch41-merge.md))
 - Weekly main quest test: all 35 stages start, Doom enters their 20 dungeons, and a test trigger for each stage's steps found no blockers. Walking the route, Use and pickups are not part of it, and five stages with several endings are covered to their first ending. ([notes](work/notes/20261212-171357.md))
