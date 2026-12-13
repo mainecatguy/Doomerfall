@@ -165,6 +165,9 @@ The owner's lines are quotes. The session's are summaries of what it told the ow
   "50% height" and "If 50 falls off a round number of px then round".
 - Owner, on Dwemer: "Could we also try desaturating Dwemer to be like your "White, Steel gray" in terms of saturation level but not color",
   then "As muted as steel gray, make that change".
+- Owner, on guns where the dark flashes look bad: "make this [UseLightColors] when Orichalum Ebvony or Daedric hit that they shouldn't
+  paint their dark colors but instead need to match the lightness of the standard pallette".
+- Owner: "plasmatics let's skip the whole tinting the flash".
 
 Done when:
 - Every shell and bullet material does its effect, damage, spread, flash and sound as approved, and a comparison table in the notes

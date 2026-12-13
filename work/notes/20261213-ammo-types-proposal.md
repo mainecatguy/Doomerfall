@@ -120,16 +120,16 @@ unusual colour needs to earn its place, but several ammos do have their own colo
 | Ebony | 140% | Violet. Black Powder adds heavy dark powder smoke |
 | Daedric | 150% | Dark red with a near-black edge |
 
-### Flash size tags for single guns
+### Flash tags for single guns
 
-Owner asked for at least these two. Each is set on one gun and rescales that gun's flash sizes in a straight line. 100% stays 100%, and a gun without a tag keeps the sizes above.
+The two size tags are each set on one gun and rescales that gun's flash sizes in a straight line. 100% stays 100%, and a gun without a tag keeps the sizes above.
 
 - **MinFlashPercent (owner):** the smallest size this gun's flash can go. The smallest ammo (65% now) becomes this, and the sizes
   between it and 100% move up to fit. At 90: 65% becomes 90%, and 80% becomes about 94% (owner's example: "95% etc.").
 - **MaxFlashPercent (owner):** the biggest size. The biggest ammo (150% now) becomes this, and the sizes between 100% and it come
   down to fit. At 120: 150% becomes 120%, and 125% becomes 110%.
 
-Set so far **(owner)**, in `ammo_fx.FLASH_LIMITS`. The owner is still going through the guns in the flash viewer.
+Set so far **(owner)**, in `ammo_fx.FLASH_LIMITS`:
 
 | Gun | Min | Max |
 |---|---|---|
@@ -141,6 +141,22 @@ Set so far **(owner)**, in `ammo_fx.FLASH_LIMITS`. The owner is still going thro
 | RLBurstCannonChaingun | 80 | |
 | RLDeathsGaze | | 125 |
 | RLDemolitionAmmoHandcannon | | 130 |
+| RLConquerorShotgun | | 130 |
+| RLGatlingGun | | 120 |
+| RLHeavyHuntingShotgun | | 125 |
+| RLHighPowerHandcannon | | 125 |
+| RLHighPowerVanguardRifle | | 130 |
+| RLMarksmanRifle | | 100 |
+| RLRCP90 | 100 | 100 |
+| RLSpeedloaderPistol | | 120 |
+
+- **UseLightColors (owner):** Orichalcum, Ebony and Daedric keep their colours but are as light as the gun's regular flash, not darker.
+  On RLHighPowerMarksmanRifle, RLMarksmanRifle, RLAssaultRifleBattleRifle, RLSniperRifle, RLStealthRifle, RLStormCombatPistol,
+  RLStormMarksmanPistol and RLStormPistol.
+- **No tint (owner):** the six plasmatic shrapnel shotguns keep their own flash colour with every ammo. Size and Adamantium's lance
+  still apply.
+- **NotFlash (owner's idea):** an outline on one firing frame that is gun and hand, never flash. On one frame each of
+  RLMysteriousMagnum and RLRCP90, and two of RLGrammatonClericBeretta.
 
 RLAntiFreakJackal's Daedric flash stays as it is **(owner)**.
 

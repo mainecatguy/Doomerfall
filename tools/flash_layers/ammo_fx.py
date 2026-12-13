@@ -45,8 +45,19 @@ AMMO = {
 FLASH_LIMITS = {
     'RLTrigun': dict(max=120), 'RLAntiMaterielRifle': dict(max=100), 'RLAutocannon': dict(max=125),
     'RLBulletstormChaingun': dict(max=130), 'RLBulletstormRifle': dict(max=130), 'RLBurstCannonChaingun': dict(min=80),
-    'RLDeathsGaze': dict(max=125), 'RLDemolitionAmmoHandcannon': dict(max=130),
+    'RLDeathsGaze': dict(max=125), 'RLDemolitionAmmoHandcannon': dict(max=130), 'RLConquerorShotgun': dict(max=130),
+    'RLGatlingGun': dict(max=120), 'RLHeavyHuntingShotgun': dict(max=125), 'RLHighPowerHandcannon': dict(max=125),
+    'RLHighPowerVanguardRifle': dict(max=130), 'RLMarksmanRifle': dict(max=100), 'RLRCP90': dict(min=100, max=100),
+    'RLSpeedloaderPistol': dict(max=120),
 }
+# Owner's tags on single guns.
+# UseLightColors: the dark ammos keep their colours but not their darkening, so the flash is as light as the gun's regular one.
+USE_LIGHT_COLORS = {'RLHighPowerMarksmanRifle', 'RLMarksmanRifle', 'RLAssaultRifleBattleRifle', 'RLSniperRifle', 'RLStealthRifle',
+                    'RLStormCombatPistol', 'RLStormMarksmanPistol', 'RLStormPistol'}
+DARK_AMMO = {'Orichalcum', 'Ebony', 'Daedric'}
+# No tint: ammo changes the flash's size and shape, never its colour. The plasmatic shotguns keep their own.
+NO_TINT = {'RLPlasmaticShrapnelAssaultShotgun', 'RLPlasmaticShrapnelCombatShotgun', 'RLPlasmaticShrapnelDoubleShotgun',
+           'RLPlasmaticShrapnelHuntingShotgun', 'RLPlasmaticShrapnelShotgun', 'RLPlasmaticShrapnelSuperShotgun'}
 _SIZES = [arg for recipe in AMMO.values() for step, arg in recipe if step == 'size']
 # Tried on 2026-12-09. Painted sparks and speckles were dropped: a shot lasts a frame or two, so they read as noise.
 TRIED = {
@@ -64,6 +75,21 @@ def gun_size(size, gun):
     end, name = (max(_SIZES), 'max') if size > 1 else (min(_SIZES), 'min')
     limit = FLASH_LIMITS.get(gun, {}).get(name)
     return size if limit is None or size == 1 else 1 + (size - 1) * (limit / 100 - 1) / (end - 1)
+
+
+def tags(gun):
+    """The owner's tags on this gun, in words, for the review page."""
+    return [f'Flash {end} {pct}%' for end, pct in FLASH_LIMITS.get(gun, {}).items()] \
+        + ['Light colours'] * (gun in USE_LIGHT_COLORS) + ['No tint'] * (gun in NO_TINT)
+
+
+def recipe(ammo, gun=None):
+    """An ammo's steps on this gun, after the gun's limits and tags."""
+    steps = AMMO.get(ammo) or TRIED.get(ammo) or []
+    if gun in NO_TINT: steps = [(step, arg) for step, arg in steps if step in ('size', 'lance')]
+    if gun in USE_LIGHT_COLORS and ammo in DARK_AMMO:
+        steps = [(step, {**arg, 'lift': max(arg['lift'], 0)} if isinstance(arg, dict) and 'lift' in arg else arg) for step, arg in steps]
+    return [(step, gun_size(arg, gun) if step == 'size' else arg) for step, arg in steps]
 
 
 def rim_weight(rgba, ref):
@@ -222,10 +248,10 @@ def sparks(flash, gun, count=8, length=(5, 10), hue=250, head=(.97, .05), tail=(
 
 
 def apply(d, ammo, gun=None):
-    """-> the frame drawn with this ammo's flash. `gun`: its name, for its FLASH_LIMITS."""
+    """-> the frame drawn with this ammo's flash. `gun`: its name, for its limits and tags."""
     flash, halo, change, kept = d.flash, d.halo, d.change, 1.0
-    for step, arg in (AMMO.get(ammo) or TRIED.get(ammo) or []):
-        if step == 'size': flash, kept = R.resize_flash(d, gun_size(arg, gun))
+    for step, arg in recipe(ammo, gun):
+        if step == 'size': flash, kept = R.resize_flash(d, arg)
         elif step == 'lance': flash = lance(flash, (d.gun[..., 3] > 0) & ~(flash[..., 3] > 0), **arg)
         elif step == 'colour': flash, halo, change = C.recolour(d, flash, arg)
         elif step in ('rim_tint', 'fire'):

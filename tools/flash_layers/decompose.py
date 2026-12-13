@@ -22,8 +22,23 @@ HOW THE PRE-SHOT IS FOUND. sprites.firing_pairs gives the sequence's nearest non
 frame of the same sprite set that has the most identical pixels after its best whole shift, unless nothing matches (overlays)."""
 from dataclasses import dataclass, field
 import numpy as np
+from PIL import Image, ImageDraw
 import imgops as I
 import sprites as S
+
+
+# [NotFlash] hints (owner): firing frame -> outline (x, y on the sprite canvas) of its gun and hand, never flash.
+# For single frames that redraw the gun in a pose no other frame has, where the general rules mistake its edges for flash.
+# The outline alone decides: inside it the frame is its own gun, light and all, and everything else it draws is flash.
+_BELOW = lambda y: [(640, y), (640, 480), (0, 480), (0, y)]          # the whole canvas from row y down
+NOT_FLASH = {
+    'MMAXB0': [(358, 200), (362, 204), (365, 209), (366, 215), (367, 223), (371, 226), (373, 232), (374, 238), (374, 246), *_BELOW(247),
+               (342, 246), (342, 236), (344, 232), (346, 226), (350, 223), (351, 215), (352, 209), (354, 204)],
+    'RCP9C0': [(352, 209), (368, 209), (370, 214), (371, 228), (377, 234), (381, 240), *_BELOW(241),
+               (340, 239), (342, 235), (346, 231), (349, 229), (349, 216), (352, 215)],
+    'GCBPD0': [(350, 214), (369, 214), (373, 229), *_BELOW(230), (347, 229)],
+    'GCBPE0': [(350, 215), (370, 215), (372, 233), *_BELOW(236), (348, 233)],
+}
 
 
 @dataclass
@@ -110,18 +125,33 @@ def find_halo(F, flash_m, gun_m, s):
     return halo if halo.sum() <= s.halo_max_share * max(flash_m.sum(), 1) else np.zeros_like(halo)
 
 
+def not_flash_area(frame, shape):
+    """Mask of the frame's NOT_FLASH outline, or None without a hint."""
+    if frame not in NOT_FLASH: return None
+    im = Image.new('1', shape[::-1]); ImageDraw.Draw(im).polygon(NOT_FLASH[frame], fill=1, outline=1)
+    return np.array(im)
+
+
 def _layer(F, m): return np.where(m[..., None], F, 0).astype(np.uint8)
 
 
-def decompose(F, P, gun_colours, s=Settings(), halo=False):
+def redrawn_frame(F, Pa, match, own):
+    """The frame is its own gun (the `own` pixels); everything else it draws is flash."""
+    z = np.zeros_like(own); fm = (F[..., 3] > 0) & ~own
+    return Decomp('redrawn', match, _layer(F, own), np.zeros(own.shape + (3,)), _layer(F, fm), _layer(F, z), Pa,
+                  dict(gun=own, gun_edge=z, redrawn=own, light=z, flash=fm, halo=z))
+
+
+def decompose(F, P, gun_colours, s=Settings(), halo=False, not_flash=None):
     """F: firing frame, P: pre-shot frame (both RGBA on the same canvas), gun_colours: sprites.gun_colour_table(normal frames),
-    halo: look for a gold halo (decompose_gun passes True for guns in s.halo_guns)."""
+    halo: look for a gold halo (decompose_gun passes True for guns in s.halo_guns), not_flash: the frame's not_flash_area."""
     drawn = F[..., 3] > 0
     z = np.zeros_like(drawn); no_change = np.zeros(F.shape[:2] + (3,))
     is_gun_colour = gun_colours[S.colour_key(F[..., :3])]
     LF = I.lightness(F[..., :3])
     sy, sx = align_whole(F, P, s.align_reach); Pa = I.shift(P, sy, sx)
     kind, match = frame_kind(F, Pa, s)
+    if not_flash is not None: return redrawn_frame(F, Pa, match, drawn & not_flash)
 
     if kind == 'overlay':
         parts = drawn & is_gun_colour & (LF < s.edge_max_L) & (I.saturation(F[..., :3]) < s.overlay_gun_sat)
@@ -148,9 +178,7 @@ def decompose(F, P, gun_colours, s=Settings(), halo=False):
               & (I.saturation(F[..., :3]) <= I.saturation(Pa[..., :3]) + s.redrawn_sat)
     stray = drawn & ~inside & ~gun_edge & is_gun_colour & (LF < .3)            # gun outline that fell outside Pa
     if (redrawn.sum() + stray.sum()) > s.max_unexplained * max(drawn.sum(), 1):
-        own = drawn & is_gun_colour
-        return Decomp('redrawn', match, _layer(F, own), no_change, _layer(F, drawn & ~own), _layer(F, z), Pa,
-                      dict(gun=own, gun_edge=z, redrawn=own, light=z, flash=drawn & ~own, halo=z))
+        return redrawn_frame(F, Pa, match, drawn & is_gun_colour)
 
     flash_m = drawn & ~inside & ~gun_edge
     light = drawn & inside & I.differs(F, Pa, s.light_min8) & ~redrawn
@@ -202,6 +230,6 @@ def decompose_gun(name, s=Settings(), limit=None):
         same_set = {m: v for m, v in cands.items() if m[:4] == k[:4]} or cands
         pre = pick_pre(F, same_set, s.align_reach) or pre
         P = cands[pre] if pre in cands else S.frame(pre)
-        out.append((k, pre, F, decompose(F, P, gc, s, halo=name in s.halo_guns)))
+        out.append((k, pre, F, decompose(F, P, gc, s, name in s.halo_guns, not_flash_area(k, F.shape[:2]))))
         if limit and len(out) >= limit: break
     return out, gc

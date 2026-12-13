@@ -60,7 +60,7 @@ function gunSection(g) {
   const bad = [...new Set(g.frames.flatMap(f => f.flags))];
   s.append(make('div', { className: 'head' }, make('h2', { textContent: g.title }),
     make('span', { className: 'dim', textContent: `${g.name}, ${g.frames.length} firing frame${g.frames.length === 1 ? '' : 's'}` }),
-    ...Object.entries(g.limits || {}).map(([end, pct]) => make('span', { className: 'dim', textContent: `Flash ${end} ${pct}%` })),
+    ...(g.tags || []).map(t => make('span', { className: 'dim', textContent: t })),
     ...(bad.length ? [make('span', { className: 'warn', textContent: 'Self-check: ' + bad.join(', ') })] : [])));
   if (!g.frames.length) { s.append(make('p', { className: 'dim', textContent: g.error || 'No flash found, so every ammo looks the same.' })); return s; }
   const frames = pressed($('frames')) ? g.frames : [g.frames.reduce((a, b) => b.flash > a.flash ? b : a)];
