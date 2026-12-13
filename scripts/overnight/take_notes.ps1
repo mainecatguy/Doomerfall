@@ -1,6 +1,7 @@
 <#
-Take-notes step, run by queue.ps1 after each card whatever its result. A Sonnet note taker files every report in
-work\agent-reports\ (questions, oversights, manager notes) and moves each to triaged\. See take-notes.md.
+Take-notes step, run by queue.ps1 after each card whatever its result, and by tracking.py finish once after each group of
+merges. A Sonnet note taker files every report in work\agent-reports\ (questions, oversights, manager notes) and moves each
+to triaged\. A merged-*.md file there is a group of merges: it also updates the changelog, features and documents. See take-notes.md.
 One note taker at a time across lanes, under work\.take-notes.lock ("<pid> <ISO time>"). A lock held by a live process
 younger than 20 minutes is waited for (polled every 15 s); otherwise it is taken over. Never throws: a failure is
 logged and returned, so the lane carries on. Never builds or launches game programs.
@@ -99,11 +100,15 @@ try {
 
     $prompt = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'take-notes.md')).
         Replace('{{REPORTS}}', $Reports).Replace('{{WORK}}', $WorkDir).
-        Replace('{{DECISIONS}}', (Join-Path $Repo 'gamedesign\decisions.md'))
+        Replace('{{DECISIONS}}', (Join-Path $Repo 'gamedesign\decisions.md')).Replace('{{REPO}}', $Repo).
+        Replace('{{TODAY}}', (Get-Date -Format 'yyyy-MM-dd'))
     $in = "$Log.in"; [IO.File]::WriteAllText($in, $prompt, (New-Object Text.UTF8Encoding($false)))
-    # Edits are confined to the work folder; the shell may only list, read, append, create folders and move files.
+    # Edits are confined to the work folder and the documents a merge can make stale; the shell may only list, read, append,
+    # create folders and move files.
     $w = ($WorkDir -replace '\\', '/') -replace '^([A-Za-z]):', '//$1'
-    $allowed = "Read,Grep,Glob,Edit($w/**),PowerShell(Add-Content *),PowerShell(Move-Item *),PowerShell(Get-ChildItem *),PowerShell(Test-Path *),PowerShell(Get-Content *),PowerShell(Select-String *),PowerShell(New-Item *)"
+    $r = ($Repo -replace '\\', '/') -replace '^([A-Za-z]):', '//$1'
+    $docs = ('CHANGELOG.md', 'manual.md', 'architecture.md', 'test-procedures.md' | ForEach-Object { "Edit($r/$_)" }) -join ','
+    $allowed = "Read,Grep,Glob,Edit($w/**),$docs,PowerShell(Add-Content *),PowerShell(Move-Item *),PowerShell(Get-ChildItem *),PowerShell(Test-Path *),PowerShell(Get-Content *),PowerShell(Select-String *),PowerShell(New-Item *)"
     $budget = $MaxUsd.ToString('0.####', $Culture)
     $line = ("$ClaudePrefix -p --setting-sources project --strict-mcp-config --model sonnet --tools Read,Grep,Glob,Edit,PowerShell --permission-mode dontAsk --allowedTools `"$allowed`" --add-dir `"$WorkDir`" --max-turns 80 --max-budget-usd $budget --output-format json").Trim()
 

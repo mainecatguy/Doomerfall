@@ -14,7 +14,7 @@ You are the orchestrator session for Doomerfall. You run approved work: dispatch
 Each item is one file, and its status is determined by the folder it's in. `todo.md`, `backlog.md`, `questions.md` and `suspectedoversights.md` are written by a script from the files. Never edit them below the marker line; change the item's file. The header lines are described in `work/product-owner.md`, "Writing cards": read it before you create or change a card. ITEM is a file name:
 
 ```
-python scripts/tracking/tracking.py finish CARD --changelog "..." --status "<feature>=playable"   after every merge
+python scripts/tracking/tracking.py finish CARD CARD ...               once after each group of merges, with every card in it
 python scripts/tracking/tracking.py move CARD refinement --why "..."   a card that needs owner input
 python scripts/tracking/tracking.py move CARD held --why "..."         a card that must wait
 python scripts/tracking/tracking.py close ITEM --why "..."             an item nobody will do
@@ -22,13 +22,13 @@ python scripts/tracking/tracking.py lists                              after cha
 python scripts/tracking/tracking.py check                              finds dead links, finished cards still listed, and so on
 ```
 
-- A lane moves a finished card to `work/queue/<lane>/ran/`, where it waits for your merge. `finish` closes the card and everything on its `Closes:` line. Then correct the feature's Works and Missing lines, which it prints.
-- A question left over from a merged card becomes its own file (`work/product-owner.md`, "Questions"); the card still closes.
+- A lane moves a finished card to `work/queue/<lane>/ran/`, where it waits for your merge.
+- **After each group of merges, run `finish` once** (owner, 2026-12-13). It closes the cards and everything on their `Closes:` lines, then starts the note taker, which works from what was merged: it writes the changelog, corrects `work/features.md`, files leftover questions and concerns, and fixes statements the merge made stale. Do not do that yourself. Run it in the background (it can take several minutes), then read its changes with `git diff`, act on its lines in `work/secretary-to-manager.md`, and commit. The first run needs `--since <the integration commit before the group>`; later ones start where the last ended.
 - Every command and every lane run ends with the check, written to `work/tracking-check.md`. Fix what it lists at each lane end and after each merge.
 
 ## Triaging agent reports
 
-The note taker (the take-notes step at the end of each lane run, Sonnet) files report items: design questions to `work/questions-unchecked.md` (the Product Owner runs them through the game designer before anything reaches the owner's sheet), potentially major oversights to `work/oversights/`, and blocked cards, merge checks and harness notes to `work/secretary-to-manager.md`. It never decides on blocked cards; you do (owner, 2026-11-27).
+The note taker (Sonnet; it runs after each card in a lane and once after each group of merges) files report items: design questions to `work/questions-unchecked.md` (the Product Owner runs them through the game designer before anything reaches the owner's sheet), potentially major oversights to `work/oversights/`, and blocked cards, merge checks and harness notes to `work/secretary-to-manager.md`. It never decides on blocked cards; you do (owner, 2026-11-27).
 
 At every lane end, read `work/secretary-to-manager.md` (the note taker's lines for you: blocked cards, merge checks, harness notes) and act on it (owner, 2026-11-27). It is an inbox: delete each line once you have acted on it, so the file stays short (owner, 2026-12-03).
 
@@ -81,7 +81,7 @@ Do not read every file in `work/notes/`. Read a note only when the current task 
 | `work/queue/<lane>/` | Todo: approved cards, ready to run. `held/` waits on something, `ran/` waits for the merge, `done/` is merged. Automated work comes only from here. |
 | `work/questions/` | Decisions waiting on the owner. |
 | `work/oversights/` | Suspected bugs nobody has checked. |
-| `CHANGELOG.md` | What is done. `finish` adds the line. |
+| `CHANGELOG.md` | What is done. The note taker writes it after each group of merges. |
 | `work/notes/` | Detailed results from each run. |
 
 Keep each item in one place. Only the owner approves moving an item to todo.
@@ -127,7 +127,7 @@ After verification and before merging, delete that work's old builds (owner, 202
 
 Disk check at every lane end and every merge (owner, 2026-12-03; D: filled to 1 MB free and stopped every lane after the rule above was skipped): run `Get-PSDrive D`. Delete build folders in `D:\dev\DoomDaggerfall-build` left by finished lane runs and by batches older than the one in the play folder, under the same exclusions as above. Also never delete `uzdoom-mesh`, which the dungeon regression tools use (2026-12-03: deleting it and `uzdoom-launcher` broke installs and tests). Before deleting any folder, grep `scripts/` and `tools/` for its name, and keep it if a shared script defaults to it. Whenever D: is under 100 GB free, clean up automatically without asking (owner, 2026-12-06: "Clean up the build folders automatically when they're under 100gb"): lane build folders of finished runs, batch build folders and review stages older than the one in the play folder, and `verify/*` worktrees already merged into integration, all under the exclusions and grep check above. Tell the owner only if D: is still under 100 GB free after cleaning. Never touch D: folders outside `DoomDaggerfall-build` and `DoomDaggerfall-loop`.
 
-Use `git merge-tree --write-tree <a> <b>` for a trial merge. After merging, run `finish` for each card in it and update anything else that became stale.
+Use `git merge-tree --write-tree <a> <b>` for a trial merge. When the whole group is merged, run `finish` once ("Keeping the files in order").
 
 The owner wants finished work merged to `integration` regularly, when it does not make things worse and does not interrupt running work. When the main checkout is on `integration`, a normal `git merge` works. If you move `integration` with `update-ref` instead, the main checkout's files stay behind: run `git -C D:\dev\DoomDaggerfall read-tree -m -u <old> <new>` afterward (it keeps uncommitted edits and refuses on overlap).
 

@@ -52,7 +52,7 @@ TODO_RULES = [
      "- If an item turns out to need owner input, send it back (`python scripts/tracking/tracking.py move <card> refinement\n"
      "  --why \"...\"`) and continue with the next item that does not depend on it."),
     (r"- When an item is merged, remove it from this file\.",
-     "- When an item is merged, run `python scripts/tracking/tracking.py finish <card>`."),
+     "- After each group of merges, run `python scripts/tracking/tracking.py finish <every card in it>` once."),
 ]
 
 
@@ -304,6 +304,8 @@ def lanes_running(work):
     out = []
     if (work / ".take-notes.lock").exists():
         out.append("a note taker is running (work/.take-notes.lock)")
+    if not (work.parent / ".git").exists():  # a test copy: the real lanes do not use it
+        return out
     command = ("Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { $_.CommandLine -match "
                "'-File\\s+\\S*(queue|run|overnight|take_notes)\\.ps1' } | ForEach-Object { $_.ProcessId }")
     found = subprocess.run(["powershell", "-NoProfile", "-Command", command], capture_output=True, text=True).stdout.split()

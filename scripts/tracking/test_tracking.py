@@ -111,7 +111,41 @@ def convert(root, temp, view):
     run(root, "cutover.py", "--apply", "--backup", temp / "backup2")
 
 
-def flow(root):
+def checkout(root):
+    """Scripts, git and a stand-in claude, as the main checkout has them."""
+    scripts = root / "scripts"
+    shutil.copytree(HERE, scripts / "tracking", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(HERE.parent / "overnight", scripts / "overnight", ignore=shutil.ignore_patterns("evals", "__pycache__"))
+    put(scripts, "overnight/run.ps1", "param([string]$GoalFile, [Parameter(ValueFromRemainingArguments)]$rest)\nexit 0\n")
+    put(root, "fake_claude.py", """import json, re, sys
+from pathlib import Path
+text = sys.stdin.buffer.read().decode("utf-8")
+out = {"total_cost_usd": 0, "result": "take-notes: fake"}
+inbox = re.search(r"- Inbox: `([^`]+)`", text)
+if inbox:  # the note taker
+    reports = Path(inbox.group(1))
+    for batch in reports.glob("merged-*.md"):
+        with open(reports.parents[1] / "CHANGELOG.md", "a", encoding="utf-8") as log:
+            log.write("- Fake line for " + ", ".join(re.findall(r"done/([^`]+)`", batch.read_text(encoding="utf-8"))) + "\\n")
+        features = reports.parent / "features.md"
+        features.write_text(re.sub(r"(?m)^- Status: started$", "- Status: playable", features.read_text(encoding="utf-8")), encoding="utf-8", newline="\\n")
+        batch.rename(reports / "triaged" / batch.name)
+else:  # the concern checker
+    out["structured_output"] = {"verdicts": [{"file": f, "verdict": "not real", "evidence": 'Fake "check".'}
+                                             for f in re.findall(r"(?m)^- (oversights/\\S+)", text)]}
+print(json.dumps(out))
+""")
+    git = lambda *args: subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True)
+    git("init", "-q", "-b", "integration")
+    git("config", "user.email", "t@t")
+    git("config", "user.name", "t")
+    git("add", "CHANGELOG.md")
+    git("commit", "-q", "-m", "base")
+    git("branch", "main")
+    return git
+
+
+def flow(root, git):
     """The card's own test: a draft goes to merged, and everything tied to it closes."""
     tool = lambda *args: run(root, "tracking.py", *args)
     work = root / "work"
@@ -137,22 +171,31 @@ def flow(root):
         f"---\n\nFeature: {feature}\nHolds up: nothing\nFrom: {name}\n\nLooked in hp.md.\n")
     tool("lists")
     check("a finished run waits for its merge", "waiting to be merged" in text("todo.md"))
-    code, out = tool("finish", ran.name)
-    check("finish is refused without a changelog line", code == 2 and "changelog" in out, out)
-    code, out = tool("finish", ran.name, "--changelog", "Lanterns glow.")
-    check("finish is refused without the feature's status", code == 2 and "status" in out, out)
-    code, out = tool("finish", ran.name, "--changelog", "Lanterns glow.", "--status", "done (owner)")
-    check("an agent cannot set done (owner)", code == 2 and "only the owner" in out, out)
-    code, out = tool("finish", ran.name, "--changelog", "Lanterns glow.", "--status", "playable")
-    check("finish works", code == 0, out)
+    put(work, "queue/testlane/ran/02.opus.test-second-card.md", f"# Second\n\n{head}\nDone when: x.\n")
+    base = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    put(root, "work/notes/29990101-lanterns.md", "# Lantern notes\n")
+    git("add", "-f", "work/notes/29990101-lanterns.md")
+    git("commit", "-q", "-m", "Merge testlane 01 and 02")
+    fake = ("--run-dir", root.with_name("rundir"), "--claude-exe", sys.executable, "--claude-prefix", (root / "fake_claude.py").as_posix())
+    code, out = tool("finish", ran.name, *fake)
+    check("the first finish asks where the group starts", code == 2 and "--since" in out and ran.is_file(), out)
+    code, out = tool("finish", ran.name, "no-such-card.md", "--since", base, *fake)
+    check("one bad card and nothing is closed", code == 2 and ran.is_file(), out)
+    code, out = tool("finish", ran.name, "02.opus.test-second-card.md", "--since", base, *fake)
+    check("finish closes a group of cards", code == 0 and (work / "queue/testlane/done/02.opus.test-second-card.md").is_file(), out)
+    batches = list((work / "agent-reports/triaged").glob("merged-*.md"))
+    batch = batches[-1].read_text(encoding="utf-8") if batches else ""
+    check("the note taker ran once, on what was merged", len(batches) == 1 and all(x in batch for x in (
+        "done/01.opus.test-lantern-card.md", "done/02.opus.test-second-card.md", "Merge testlane 01 and 02", "work/notes/29990101-lanterns.md")), out + batch)
+    check("finish reports a changed status", "started -> playable" in out or "Status: started" not in text("features.md"), out)
+    code, out = tool("finish", *fake)
+    check("the next group starts where the last one ended", code == 2 and "nothing was merged" in out, out)
     for rel in ("queue/testlane/done/01.opus.test-lantern-card.md", "backlog/done/test-lanterns.md", "oversights/done/20260102-test-lantern-crash.md"):
         check(f"closed: {rel}", (work / rel).is_file() and f"Closed: {TODAY}" in text(rel))
     check("no list names them any more", not any("test-lantern-card" in text(n) or "test-lanterns" in text(n) or "lantern-crash" in text(n)
                                                  for n in ("todo.md", "backlog.md", "suspectedoversights.md", "features.md")))
-    check("the changelog has the line", f"## {TODAY}\n\n- Lanterns glow." in (root / "CHANGELOG.md").read_text(encoding="utf-8"))
-    entry = text("features.md").split(f"### {feature}\n", 1)[1].split("\n#", 1)[0]
-    check("the feature has its new status", "- Status: playable" in entry and f"- Checked: {TODAY}" in entry, entry)
-    check("the leftover question is listed and named", "Test lantern color (no card waiting)" in text("questions.md") and "left over" in out, out)
+    check("the note taker could write the changelog", "Fake line for 01.opus.test-lantern-card.md, 02.opus" in (root / "CHANGELOG.md").read_text(encoding="utf-8"))
+    check("the leftover question stays listed", "Test lantern color (no card waiting)" in text("questions.md"))
     code, out = tool("close", "20260102-test-lantern-color.md", "--why", "yellow")
     check("an answer must be recorded as a decision first", code == 2 and "decisions" in out, out)
     decision = next((root / "gamedesign/decisions").glob("*.md")).name
@@ -239,19 +282,6 @@ def together(root):
 def lane(root):
     """queue.ps1 with a stand-in for run.ps1 and for claude: a verified card moves to ran/ and a concern is checked."""
     scripts, work = root / "scripts", root / "work"
-    shutil.copytree(HERE, scripts / "tracking", ignore=shutil.ignore_patterns("__pycache__"))
-    shutil.copytree(HERE.parent / "overnight", scripts / "overnight", ignore=shutil.ignore_patterns("evals", "__pycache__"))
-    put(scripts, "overnight/run.ps1", "param([string]$GoalFile, [Parameter(ValueFromRemainingArguments)]$rest)\nexit 0\n")
-    put(root, "fake_claude.py", "import json, re, sys\ntext = sys.stdin.buffer.read().decode('utf-8')\n"
-        "files = re.findall(r'(?m)^- (oversights/\\S+)', text)\n"
-        "print(json.dumps({'total_cost_usd': 0, 'structured_output': {'verdicts': [{'file': f, 'verdict': 'not real', 'evidence': 'Fake \"check\".'} for f in files]}}))\n")
-    git = lambda *args: subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True)
-    git("init", "-q", "-b", "integration")
-    git("config", "user.email", "t@t")
-    git("config", "user.name", "t")
-    git("add", "CHANGELOG.md")
-    git("commit", "-q", "-m", "base")
-    git("branch", "main")
     head = f"Priority: high\nFeature: none\nApproved: {TODAY}\n"
     put(work, "queue/testq/01.opus.test-lane.md", f"# Test lane\n\n{head}\nDone when: x.\n")
     put(work, "oversights/29990102-test-claim.md", "# Claim\n\nPriority: high\nFeature: unknown\n\nClaim.\n")
@@ -297,7 +327,8 @@ def main():
                   and read("questions/20260101-doors.md").index("---") < read("questions/20260101-doors.md").index("**Why it matters.**"))
             check("conversion: archived concern closed, open one kept", (work / "oversights/done/20260101-gone.md").is_file() and "Till breaks" in read("suspectedoversights.md"))
             check("conversion: hand-kept Open work entries stay", "backlog/shelves.md, future-ideas.md" in read("features.md"))
-        flow(root)
+        git = checkout(root)
+        flow(root, git)
         concerns(root)
         planted(root)
         together(root)

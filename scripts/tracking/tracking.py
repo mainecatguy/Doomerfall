@@ -4,7 +4,8 @@
                                "Open work" lines in features.md
   check                        report problems (also written to work/tracking-check.md). Exit 1 if there are any
   move ITEM PLACE              PLACE: backlog, refinement, todo, held
-  finish CARD                  after a merge: close the card and everything it closes
+  finish CARD... --since COMMIT   once after each group of merges: close the cards and everything they close, then start the
+                               note taker on what was merged. --since is only needed the first time
   close ITEM... --why TEXT     close an item without a merge
   concerns --next N | --apply FILE   used by scripts/overnight/check_concerns.ps1
 
@@ -449,6 +450,9 @@ class Work:
                     self.bad(path.name, f"still lists {ref}, which is finished")
             if len(self.problems) == before:
                 self.bad(path.name, "does not match the item files; run `tracking.py lists`")
+        for path in sorted((self.work / "agent-reports").glob("merged-*.md")):
+            self.bad(f"agent-reports/{path.name}", "the note taker has not finished this group of merges. Run "
+                     "`scripts/overnight/take_notes.ps1 -Lane merge -RunDir D:\\dev\\DoomDaggerfall-loop`")
         for name, values in self.features.items():
             if values.get("Status") not in STATUSES:
                 self.bad("features.md", f"{name} has no valid status")
@@ -514,71 +518,59 @@ def links(text):
 # ---- commands: each returns the lines to print ----
 
 def finish(w, args):
-    card = w.need(args.card)
-    if not card.lane or card.place == "done":
-        raise Refused(f"{card.rel} is " + ("already finished" if card.lane else "not a card in work/queue/, so it was not merged"))
-    if not (args.changelog or "").strip():
-        raise Refused("give the changelog line: --changelog \"What the player notices. ([notes](work/notes/x.md))\"")
-    if args.feature:
-        card.set({"Priority": card.get("Priority") or "unknown", "Feature": args.feature})
-    names = card.many("Feature")
-    if not names and card.get("Feature") != "none":
-        raise Refused("the card has no feature. Give --feature \"<a ### name in work/features.md>\", or --feature none for tooling")
-    status = {}
-    for value in args.status or []:
-        name, _, word = value.rpartition("=")
-        status.update({n: word for n in ([name] if name else names)})
-    for name in names:
-        if name not in w.features:
-            raise Refused(f"\"{name}\" is not a feature in work/features.md")
-        now = w.features[name].get("Status", "")
-        if status.get(name) not in STATUSES:
-            raise Refused(f"give the new status of {name}, now \"{now}\": --status \"{name}=playable\". One of: "
-                          f"{', '.join(STATUSES[:4])}. Give the same one again if it did not change")
-        if status[name] == "done (owner)" != now:
-            raise Refused("only the owner says a feature is done (owner)")
-    closes = [(ref, w.find(ref)) for ref in card.many("Closes")]
-    for ref, target in closes:
-        if not target or target.place in CARDS:
-            raise Refused(f"its Closes line names {ref}, which " + ("is a card: finish or close that one itself" if target else "does not exist"))
-
-    # The card itself goes last, so a command that was cut short can be run again.
-    add_changelog(w.root / "CHANGELOG.md", args.changelog.strip())
+    """Closes a group of merged cards and writes down what was merged, for the note taker (main starts it)."""
+    cards = list({card.rel: card for card in map(w.need, args.cards)}.values())
+    for card in cards:
+        if not card.lane or card.place == "done":
+            raise Refused(f"{card.rel} is " + ("already finished" if card.lane else "not a card in work/queue/, so it was not merged"))
+        for ref in card.many("Closes"):
+            target = w.find(ref)
+            if not target or target.place in CARDS:
+                raise Refused(f"{card.rel}: its Closes line names {ref}, which "
+                              + ("is a card: finish or close that one itself" if target else "does not exist"))
+    git = lambda *a: subprocess.run(["git", "-C", str(w.root), *a], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    reports = w.work / "agent-reports"
+    batches = sorted([*reports.glob("merged-*.md"), *reports.glob("triaged/merged-*.md")], key=lambda path: path.name)
+    since = args.since or (re.search(r"(?m)^To: (\w+)", read(batches[-1]))[1] if batches else None)
+    if not since:
+        raise Refused("give the integration commit from before this group of merges: --since <commit>. Later groups start where this one ends")
+    commits = [git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").stdout.strip() for ref in (since, "integration")]
+    if not all(commits):
+        raise Refused(f"git does not know {since if not commits[0] else 'the integration branch'}")
+    span = "..".join(commits)
+    log = git("log", "--first-parent", "--format=- %h %s", span).stdout
+    if not cards and not log:
+        raise Refused("nothing was merged since the last group")
+    named = [f"- `work/queue/{card.lane}/done/{card.path.name}`. Feature: {card.get('Feature') or 'unknown'}" for card in cards]
+    notes = git("diff", "--name-only", "--diff-filter=AM", span, "--", "work/notes").stdout.split()
+    files = git("diff", "--stat=160", "--stat-count=150", span, "--", ":!work/notes").stdout
+    # Written first: if this is cut short, the note taker still gets it, and the command can be run again.
+    write(reports / f"merged-{time.strftime('%Y%m%d-%H%M%S')}.md",
+          f"# Merged work\n\nFrom: {commits[0]}\nTo: {commits[1]}\n\n## Cards\n\n" + ("\n".join(named) or "None.")
+          + f"\n\n## Merges and commits\n\n{log or 'None.'}\n## Notes added or changed\n\n"
+          + ("\n".join(f"- `{name}`" for name in notes) or "None.") + f"\n\n## Files changed\n\n```\n{files}```\n")
     out = []
-    for name in names:
-        set_feature(w.work / "features.md", name, {"Status": status[name], "Checked": TODAY})
-        out.append(f"{name}: {status[name]}. If the merge made these lines in work/features.md wrong, correct them:"
-                   f"\n  Works: {w.features[name].get('Works')}\n  Missing: {w.features[name].get('Missing')}")
-    out += [w.close_item(w.find(ref), f"by {card.path.name} in lane {card.lane}") for ref, _ in closes]
-    out.append(w.close_item(w.find(card.rel), "merged"))
-    closed = w.find(f"queue/{card.lane}/done/{card.path.name}")
-    return out + [f"question left over from it: {q.rel}" for q in w.at("question") if closed in map(w.find, q.many("From"))]
+    for card in cards:
+        out += [w.close_item(w.find(ref), f"by {card.path.name} in lane {card.lane}") for ref in card.many("Closes")]
+        out.append(w.close_item(w.find(card.rel), "merged"))
+    return out
 
 
-def add_changelog(path, line):
-    text = read(path)
-    line = line if line.startswith("- ") else f"- {line}"
-    if line in text.split("\n"):
-        return
-    heading = f"## {TODAY}\n\n"
-    if heading in text:
-        text = text.replace(heading, f"{heading}{line}\n", 1)
-    else:
-        first = re.search(r"(?m)^## \d{4}-\d\d-\d\d", text)
-        at = first.start() if first else len(text)
-        text = f"{text[:at]}{heading}{line}\n\n{text[at:]}"
-    write(path, text)
-
-
-def set_feature(path, name, values):
-    lines = read(path).split("\n")
-    n = lines.index(f"### {name}") + 1
-    while n < len(lines) and not lines[n].startswith("#"):
-        key = lines[n][2:].split(":")[0]
-        if key in values:
-            lines[n] = f"- {key}: {values[key]}"
-        n += 1
-    write(path, "\n".join(lines))
+def take_notes(root, args):
+    """Starts the note taker once for the whole group. Not under the lock: it takes minutes."""
+    statuses = lambda: {name: values.get("Status") for name, values in Work(root).features.items()}
+    before = statuses()
+    command = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(root / "scripts/overnight/take_notes.ps1"),
+               "-Lane", "merge", "-RunDir", str(args.run_dir or root.with_name(root.name + "-loop")), "-TimeoutMinutes", "18"]
+    for flag, value in (("-ClaudeExe", args.claude_exe), ("-ClaudePrefix", args.claude_prefix)):
+        command += [flag, value] if value else []
+    print("starting the note taker", flush=True)
+    done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    print((done.stdout + done.stderr).strip())
+    for name, status in statuses().items():
+        if status != before.get(name):
+            print(f"{name}: {before.get(name)} -> {status}" + (". Only the owner says that: change it back" if status == "done (owner)" else ""))
+    print("Read what it changed (`git diff`), then commit it.")
 
 
 def move(w, args):
@@ -676,10 +668,11 @@ def main(argv=None):
     p.add_argument("--approved", help="the date the owner approved the card")
     p.add_argument("--why", help="why it is held or sent back")
     p = commands.add_parser("finish")
-    p.add_argument("card")
-    p.add_argument("--changelog")
-    p.add_argument("--status", action="append", help="the feature's status now, or \"<feature>=<status>\"")
-    p.add_argument("--feature")
+    p.add_argument("cards", nargs="*", help="none if nothing in the group had a card")
+    p.add_argument("--since", help="the integration commit before the group. Normally where the last group ended")
+    p.add_argument("--run-dir", help="where the note taker's log goes")
+    p.add_argument("--claude-exe", help="for tests")
+    p.add_argument("--claude-prefix", help="for tests")
     p = commands.add_parser("close")
     p.add_argument("items", nargs="+")
     p.add_argument("--why", required=True)
@@ -695,9 +688,16 @@ def main(argv=None):
             raise Refused(f"{root} has no work/queue folder, so it is not the main checkout. Run the script there")
         if MARK not in read(root / "work" / "todo.md"):
             raise Refused("the files have not been converted yet (scripts/tracking/cutover.py)")
+        if args.command == "finish":
+            with Lock(root / "work"):
+                w = Work(root)
+                print("\n".join(finish(w, args)))
+                w.load()
+                w.write_lists()
+            take_notes(root, args)
         with Lock(root / "work"):
             w = Work(root)
-            action = {"move": move, "finish": finish, "close": close, "concerns": concerns}.get(args.command)
+            action = {"move": move, "close": close, "concerns": concerns}.get(args.command)
             if action:
                 print("\n".join(action(w, args)))
                 if args.command == "concerns" and not args.apply:
