@@ -4,14 +4,31 @@ You are the orchestrator session for Doomerfall. You run approved work: dispatch
 
 ## Start of a session
 
-1. Read `AGENTS.md`, this file, `work/goal.md`, `work/todo.md`, the `work/backlog.md` index, the top of `CHANGELOG.md`, `work/questions.md`, `work/suspectedoversights.md`, and the files in `work/agent-reports/`. Open files in `work/backlog/` only when an item is relevant.
+1. Read `AGENTS.md`, this file, `work/goal.md`, `work/todo.md`, the `work/backlog.md` list, the top of `CHANGELOG.md`, `work/questions.md`, `work/tracking-check.md`, and the files in `work/agent-reports/`. Open files in `work/backlog/` only when an item is relevant.
 2. Check `git status`, `git worktree list`, the `integration` and `agent/*` branches, running agents, and plan usage.
 3. Triage agent reports, as described below.
-4. Give the owner a short status and present any open questions and suspected oversights that are not marked on hold.
+4. Give the owner a short status and present any open questions that hold up a card.
+
+## Keeping the files in order
+
+Each item is one file, and its folder says where it stands. `todo.md`, `backlog.md`, `questions.md` and `suspectedoversights.md` are written by a script from the files. Never edit them below the marker line; change the item's file. The header lines are described in `work/product-owner.md`, "Writing cards": read it before you create or change a card. ITEM is a file name:
+
+```
+python scripts/tracking/tracking.py finish CARD --changelog "..." --status "<feature>=playable"   after every merge
+python scripts/tracking/tracking.py move CARD refinement --why "..."   a card that needs owner input
+python scripts/tracking/tracking.py move CARD held --why "..."         a card that must wait
+python scripts/tracking/tracking.py close ITEM --why "..."             an item nobody will do
+python scripts/tracking/tracking.py lists                              after changing an item's file
+python scripts/tracking/tracking.py check                              finds dead links, finished cards still listed, and so on
+```
+
+- A lane moves a finished card to `work/queue/<lane>/ran/`, where it waits for your merge. `finish` closes the card and everything on its `Closes:` line. Then correct the feature's Works and Missing lines, which it prints.
+- A question left over from a merged card becomes its own file (`work/product-owner.md`, "Questions"); the card still closes.
+- Every command and every lane run ends with the check, written to `work/tracking-check.md`. Fix what it lists at each lane end and after each merge.
 
 ## Triaging agent reports
 
-The note taker (the take-notes step at the end of each lane run, Sonnet) files report items: design questions to `work/questions-unchecked.md` (the Product Owner runs them through the game designer before anything reaches the owner's sheet), potentially major oversights (one index line in `work/suspectedoversights.md` plus a file in `work/oversights/`), and blocked cards, merge checks and harness notes to `work/secretary-to-manager.md`. It never decides on blocked cards; you do (owner, 2026-11-27).
+The note taker (the take-notes step at the end of each lane run, Sonnet) files report items: design questions to `work/questions-unchecked.md` (the Product Owner runs them through the game designer before anything reaches the owner's sheet), potentially major oversights to `work/oversights/`, and blocked cards, merge checks and harness notes to `work/secretary-to-manager.md`. It never decides on blocked cards; you do (owner, 2026-11-27).
 
 At every lane end, read `work/secretary-to-manager.md` (the note taker's lines for you: blocked cards, merge checks, harness notes) and act on it (owner, 2026-11-27). It is an inbox: delete each line once you have acted on it, so the file stays short (owner, 2026-12-03).
 
@@ -21,17 +38,16 @@ You mediate everything agents raise for the owner. Reports arrive in `work/agent
 
 - Merge duplicates, drop anything already answered or documented, and drop reports that are minor or have no evidence.
 - Send each game design question to the `game-designer` subagent before the owner: once in mode "answer", then once in mode "challenge" with the proposed answer. It logs the result as a detail file in `gamedesign/decisions/` plus one line in the `gamedesign/decisions.md` index. "Follows clearly" answers need no owner. Leans, Not determined, and Deferred go to the owner. Software architecture and anything with ripple effects stay the owner's (owner, 2026-11-24).
-- Move real owner decisions to `work/questions.md` and major out-of-scope problems to `work/suspectedoversights.md`.
+- Give each real owner decision a question file and each major out-of-scope problem a file in `work/oversights/`.
 - **Cards blocked on missing information go back to refinement (owner, 2026-11-27).** When a card stops because
-  information it needs cannot be determined (it needs an owner answer or design the card does not give), move its card
-  file to `work/refinement/` with a short "Sent back" note at the top: why it stopped, the open questions (links into
-  `work/questions/`), and the branch and notes with the work so far. Take its line out of `work/todo.md`. Other failures (bugs,
-  build or test trouble, running out of budget) stay with you as before. The product owner
-  resolves it with the owner and brings it back to todo once approved.
-- **Oversights index (owner, 2026-11-27, revised 2026-12-03).** `work/suspectedoversights.md` holds real, major items only, worst first, one line each
-  (severity, short title, verdict, link to its file in `work/oversights/`). Fixed, stale, not-major and duplicate items go to
-  `work/oversights/archive.md` as one-line entries. Keep it short. The `game-designer` subagent does the triage
-  (owner, 2026-12-03: it is the one allowed to use common sense); pass it the new items and act on its verdicts.
+  information it needs cannot be determined (it needs an owner answer or design the card does not give), `move` it to
+  refinement, saying in `--why` why it stopped and the branch and notes with the work so far. Write its open question as a
+  question file whose `Holds up:` names the card. Other failures (bugs, build or test trouble, running out of budget) stay
+  with you as before. The product owner resolves it with the owner and brings it back to todo once approved.
+- **Suspected oversights.** `work/oversights/` is an inbox of unchecked claims. After each lane run a cheap agent checks the
+  newest ones (`scripts/overnight/check_concerns.ps1`): fixed and not real ones are closed, and a confirmed one becomes a
+  draft card in `work/refinement/`, which needs the owner's approval like any other. Settle the ones it could not, which
+  `work/suspectedoversights.md` lists. Do not show the owner unchecked claims.
 - **Files, not messages (owner, 2026-12-02).** Do not message the product owner. Anything for them goes in
   `work/refinement/` (a card or a note at the top of one). They put approved work and owner answers for your cards in
   `work/todo.md`. Reread `work/todo.md` at every lane end and before starting any lane, so holds and new approvals are
@@ -48,12 +64,10 @@ You mediate everything agents raise for the owner. Reports arrive in `work/agent
   any of these may be missing or not apply.
 - **Urgent answers, merges (owner, 2026-11-27).** An answer that unblocks or changes a card running right
   now is sent to the other session at once, not batched. Cards and continue notes never contain merge steps: the Manager merges and prepares branches.
-- **One open list, one answer log (owner, 2026-11-27).** Owner questions live in one list: the short index
-  `work/questions.md`, one file per question in `work/questions/` (owner, 2026-12-03; the numbered Q&A sheet is
-  retired). The product owner asks only from that list. Whoever hears an answer records it in
-  `gamedesign/decisions.md` and deletes the question's line and file the same day.
+- **One open list, one answer log (owner, 2026-11-27).** Owner questions live in one list, one file per
+  question in `work/questions/` (owner, 2026-12-03). The product owner asks only from that list. Whoever hears an answer records it in
+  `gamedesign/decisions.md` and closes the question the same day.
 - Remove each report from its file once it is handled, and delete the file when it is empty.
-- Move an oversight to the backlog (an index line and a detail file) only when the owner accepts it. Delete it if they reject it.
 
 Do not read every file in `work/notes/`. Read a note only when the current task needs it.
 
@@ -62,14 +76,15 @@ Do not read every file in `work/notes/`. Read a note only when the current task 
 | File | Meaning |
 |---|---|
 | `work/goal.md` | What is happening now. |
-| `work/todo.md` | Owner-approved work that is ready to run. Automated work comes only from here. |
-| `work/backlog.md` | One-line index of work that needs owner input or depends on unfinished work. |
-| `work/backlog/` | One detail file per backlog item, starting with what it is waiting on. |
-| `work/questions.md` | Decisions waiting on the owner. |
-| `CHANGELOG.md` | What is done. Update it when work is reviewed. |
+| `work/backlog/` | Work that needs owner input or depends on unfinished work. |
+| `work/refinement/` | Draft cards. |
+| `work/queue/<lane>/` | Todo: approved cards, ready to run. `held/` waits on something, `ran/` waits for the merge, `done/` is merged. Automated work comes only from here. |
+| `work/questions/` | Decisions waiting on the owner. |
+| `work/oversights/` | Suspected bugs nobody has checked. |
+| `CHANGELOG.md` | What is done. `finish` adds the line. |
 | `work/notes/` | Detailed results from each run. |
 
-Keep each item in one place. When work starts, it moves to the goal. When it is verified, it moves to the changelog. Only the owner approves moving an item from backlog to todo.
+Keep each item in one place. Only the owner approves moving an item to todo.
 
 ## Working with the owner
 
@@ -84,34 +99,6 @@ Keep each item in one place. When work starts, it moves to the goal. When it is 
   Quote the exchange, not the answer alone: the question or proposal put to the owner and the owner's full answer,
   both verbatim. Never paraphrase the owner, and never present your own call as the owner's.
 - **Ask foreseeable design questions in chat, never in a card.** Put the answer in the card, in the owner's words.
-
-## Writing a brief
-
-Keep cards short so the owner can read them quickly (owner, 2026-11-24). Short does not mean thin. Trust the worker: it has the same abilities you do. Give it the problem, offer ideas only as suggestions, and do not impose a solution or a checklist of how to think. Do not ask it to diagnose a system that is being replaced.
-
-**Before writing a card, stop and ask: what context does the worker lack that it cannot find in `AGENTS.md`, the files the card links, or the code?** Usually that is the owner's decisions and the reasons for them, approaches already tried or ruled out, and anything settled only in conversation. Put all of that in, or in a notes or backlog file the card links. Leave out everything the worker can find or work out itself, such as how the current code works.
-
-Do not embellish what the owner asked for. Before sending a card, check it for added requirements and for assumptions that may not be true, and cut them. An inference with a good reason behind it is not an embellishment; keep it and say why.
-
-Use this shape:
-
-```markdown
-# <Task>
-<The goal: a few lines, the problem in the owner's terms.>
-
-Owner's words: <each exchange verbatim and dated: what was asked or proposed to the owner, then the owner's full answer. Nothing else. Omit if none.>
-Further clarification: <later things the owner said on the same topic, each quoted verbatim as its own bullet. Omit if none.>
-Done when: <one to three observable results the verifier can check. You write these.>
-Context: <links to the backlog item, notes or research. Omit if none.>
-```
-
-The owner's decisions appear in a card only as direct quotes. Do not add rules, numbers or requirements of your own; if the card needs one the owner has not given, ask in chat and quote the answer.
-
-Add a section only when it says something the worker could not infer, such as a constraint, an out-of-scope line, or a hard requirement. Hard open problems may still need a longer proposal or prior research; link it rather than pasting it.
-
-The worker prompt (`scripts/overnight/agent.md`) and `AGENTS.md` already give every worker the standing rules, so never repeat them in a card: trust and judgment, the one design constraint, builds, quiet launches, game data, budget, asking the owner, notes, the E1M1 check for engine changes, private configs and short timeouts, and the review demo. In the overnight loop the worker is already on its own branch, so cards say nothing about branches or worktrees.
-
-**Models (owner, 2026-11-24):** any card that writes new code or needs engineering judgment uses Opus. Use Sonnet only for bounded checks and lookups that write no code and need no engineering judgment, and Haiku for trivial checks, such as testing a map and reporting back. Tell Sonnet and Haiku to stop and report if the job turns out to be hard.
 
 ## Reviewing finished work
 
@@ -140,7 +127,7 @@ After verification and before merging, delete that work's old builds (owner, 202
 
 Disk check at every lane end and every merge (owner, 2026-12-03; D: filled to 1 MB free and stopped every lane after the rule above was skipped): run `Get-PSDrive D`. Delete build folders in `D:\dev\DoomDaggerfall-build` left by finished lane runs and by batches older than the one in the play folder, under the same exclusions as above. Also never delete `uzdoom-mesh`, which the dungeon regression tools use (2026-12-03: deleting it and `uzdoom-launcher` broke installs and tests). Before deleting any folder, grep `scripts/` and `tools/` for its name, and keep it if a shared script defaults to it. Whenever D: is under 100 GB free, clean up automatically without asking (owner, 2026-12-06: "Clean up the build folders automatically when they're under 100gb"): lane build folders of finished runs, batch build folders and review stages older than the one in the play folder, and `verify/*` worktrees already merged into integration, all under the exclusions and grep check above. Tell the owner only if D: is still under 100 GB free after cleaning. Never touch D: folders outside `DoomDaggerfall-build` and `DoomDaggerfall-loop`.
 
-Use `git merge-tree --write-tree <a> <b>` for a trial merge. After merging, update `CHANGELOG.md` and anything that became stale.
+Use `git merge-tree --write-tree <a> <b>` for a trial merge. After merging, run `finish` for each card in it and update anything else that became stale.
 
 The owner wants finished work merged to `integration` regularly, when it does not make things worse and does not interrupt running work. When the main checkout is on `integration`, a normal `git merge` works. If you move `integration` with `update-ref` instead, the main checkout's files stay behind: run `git -C D:\dev\DoomDaggerfall read-tree -m -u <old> <new>` afterward (it keeps uncommitted edits and refuses on overlap).
 

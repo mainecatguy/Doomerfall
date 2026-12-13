@@ -1,0 +1,314 @@
+"""Tests the tracking scripts on a throwaway checkout. Never touches this one and never starts a real agent.
+
+  python scripts/tracking/test_tracking.py                                   small made-up files
+  python scripts/tracking/test_tracking.py --copy-of D:/dev/DoomDaggerfall   a full copy of real work files
+  ... --viewer D:/dev/project-viewer                                         also reads the result with the project viewer
+
+With --copy-of, files that were already converted are fine: the conversion part is then skipped.
+"""
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import date
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TODAY = date.today().isoformat()
+fails = []
+
+
+def check(name, ok, detail=""):
+    print(f"{'ok  ' if ok else 'FAIL'} {name}" + (f"\n     {detail}" if not ok and detail else ""))
+    if not ok:
+        fails.append(name)
+
+
+def put(root, rel, text):
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return path
+
+
+def old_files(root):
+    """A little of everything in the layout from before the conversion."""
+    put(root, "CHANGELOG.md", "# Changelog\n\n## 2026-01-01\n\n- Older work.\n")
+    put(root, "gamedesign/decisions/20260101-a.md", "# A decision\n")
+    put(root, "gamedesign/decisions.md", "- 2026-01-01 **Owner** [a]: yes ([details](decisions/20260101-a.md))\n")
+    put(root, "work/features.md", "# Features\n\n## Format\n\n```\n### Example\n- Open work: none\n```\n\n## Town\n- Icon: x\n\n" + "".join(
+        f"### {name}\n- Icon: x\n- Status: started\n- Works: Some.\n- Missing: Some.\n- Open work: {work}\n- Lanes: {lane}\n- Checked: 2026-01-01\n\n"
+        for name, work, lane in [("Shops, big", "backlog/shelves.md, future-ideas.md", "shop"), ("Doors", "questions/20260101-doors.md", "door")]))
+    put(root, "work/future-ideas.md", "# Future\n\n- **X:** y\n")
+    put(root, "work/todo.md", "# Todo\n\nIntro.\n\n## Rules\n\n- If an item turns out to need owner input, send it back by hand.\n"
+        "- When an item is merged, remove it from this file.\n\n## Status\n\n- The owner's status note.\n\n## Ready\n\n"
+        "1. Shelves (`queue/shop/01.opus.shelves.md`): approved by the owner, 2026-01-02, **high priority**: better\n   shelves.\n\n"
+        "## Held\n\n- Signs (`queue/shop/held/02.opus.signs.md`): low priority. Waits.\n")
+    put(root, "work/queue/shop/01.opus.shelves.md", "# Better shelves\n\nText.\n\nDone when: shelves.\n")
+    put(root, "work/queue/shop/held/02.opus.signs.md", "# Signs\n\nDone when: signs.\n")
+    put(root, "work/queue/shop/03.opus.stray.md", "# Stray card\n\nDone when: x.\n")
+    put(root, "work/queue/door/done/01.opus.old.md", "# Old card\n")
+    put(root, "work/refinement/draft.md", "# A draft\n\nText.\n")
+    put(root, "work/backlog.md", "# Backlog\n\nIntro.\n\n## MVP\n\nProse kept (owner, 2026-01-01).\n\n"
+        "- [Shelves](backlog/shelves.md): More shelves,\n  many. **low**\n- [Lamps (on hold)](backlog/lamps.md): Lamps.\n")
+    put(root, "work/backlog/shelves.md", "# Shelves\n\nWaiting.\n")
+    put(root, "work/backlog/lamps.md", "# Lamps\n\nWaiting.\n")
+    put(root, "work/backlog/unlisted.md", "# Unlisted\n\nText.\n")
+    put(root, "work/questions.md", "# Questions\n\n- Doors [x]: [file](questions/20260101-doors.md)\n")
+    put(root, "work/questions/20260101-doors.md", "# Doors\n\n**Situation.** They open.\n\n**Why it matters.** Walking.\n\n"
+        "**Lean.** Keep.\n\n**Looked in.** decisions.md.\n")
+    put(root, "work/suspectedoversights.md", "# Suspected oversights\n\n- **high** Till breaks. Verdict: needs a fix card. [details](oversights/20260101-till.md)\n")
+    put(root, "work/oversights/20260101-till.md", "# Till breaks\n\nText.\n")
+    put(root, "work/oversights/20260101-gone.md", "# The door that was fixed long ago and forgotten\n\nText.\n")
+    put(root, "work/oversights/archive.md", "# Archive\n\n- The door that was fixed long ago and forgotten: fixed.\n")
+
+
+def run(root, script, *args, env_root=True):
+    args = [sys.executable, str(HERE / script), *(["--root", str(root)] if env_root else []), *map(str, args)]
+    done = subprocess.run(args, capture_output=True, text=True, encoding="utf-8")
+    return done.returncode, done.stdout + done.stderr
+
+
+def everything(root):
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in (root / "work").rglob("*") if p.is_file() and not p.name.startswith(".")}
+
+
+def viewer(folder, root):
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(folder))
+    import reader
+    settings = json.loads((Path(folder) / "settings.json").read_text(encoding="utf-8"))
+    settings["root"] = str(root)
+    project = reader.Project(settings)
+    sections = {s["key"]: s for s in project.open_work()}
+    project.features()
+    return {key: len(s["items"]) for key, s in sections.items()}, project.problems
+
+
+def convert(root, temp, view):
+    before = everything(root)
+    code, out = run(root, "cutover.py")
+    check("dry run works and changes nothing", code == 0 and everything(root) == before, out[-600:])
+    check("nothing is lost in the dry run", "Text lost from any file: none" in out, out[-900:])
+    if view:
+        old, problems = viewer(view, root)
+        print(f"     viewer before: {old}, {len(problems)} problems")
+    code, out = run(root, "cutover.py", "--apply", "--backup", temp / "backup")
+    check("apply works", code == 0 and "Text lost from any file: none" in out, out[-900:])
+    after = everything(root)
+    names = lambda files: sorted(name.split("/")[-1] for name in files if name.endswith(".md"))
+    check("every file is still there", set(names(before)) <= set(names(after)))
+    code, out = run(root, "cutover.py", "--apply", "--backup", temp / "backup")
+    check("a second run changes nothing", "Already converted" in out and everything(root) == after, out[-600:])
+    check("the lists are up to date after it", "no changes" in run(root, "tracking.py", "lists")[1])
+    backup = next((temp / "backup").iterdir())
+    code, out = run(root, "cutover.py", "--undo", backup)
+    left = {k: v for k, v in everything(root).items() if k != "work/tracking-check.md"}
+    check("undo brings back every file exactly", code == 0 and left == before, out[-600:])
+    run(root, "cutover.py", "--apply", "--backup", temp / "backup2")
+
+
+def flow(root):
+    """The card's own test: a draft goes to merged, and everything tied to it closes."""
+    tool = lambda *args: run(root, "tracking.py", *args)
+    work = root / "work"
+    text = lambda rel: (work / rel).read_text(encoding="utf-8")
+    feature = re.search(r"(?m)^### (.+)$", text("features.md").split("\n```\n", 2)[-1]).group(1)
+    head = f"Priority: medium\nFeature: {feature}\n"
+    put(work, "backlog/test-lanterns.md", f"# Test lanterns\n\n{head}Section: MVP\n\nWaits on oil.\n")
+    put(work, "oversights/20260102-test-lantern-crash.md", f"# Test lantern crash\n\n{head}\nIt crashes.\n")
+    put(work, "refinement/test-lantern-card.md", f"# Test lantern card\n\n{head}"
+        "Closes: backlog/test-lanterns.md, oversights/20260102-test-lantern-crash.md\n\nLanterns.\n\nDone when: they glow.\n")
+    tool("lists")
+    check("a covered concern shows under its card", "A card will fix these" in text("suspectedoversights.md")
+          and "Waiting for a card to be merged" in text("backlog.md"))
+    name = "testlane/01.opus.test-lantern-card.md"
+    code, out = tool("move", "test-lantern-card.md", "todo", "--as", name)
+    check("a card without the owner's approval is refused", code == 2 and "only the owner" in out, out)
+    code, out = tool("move", "test-lantern-card.md", "todo", "--as", name, "--approved", TODAY)
+    check("an approved card lands on the todo list", code == 0 and f"queue/{name}" in text("todo.md"), out)
+    ran = work / "queue/testlane/ran/01.opus.test-lantern-card.md"
+    ran.parent.mkdir()
+    (work / "queue" / name).rename(ran)  # what queue.ps1 does after a verified run
+    put(work, "questions/20260102-test-lantern-color.md", "# Test lantern color\n\nWhat color should lanterns be?\n\n**Now.** Yellow.\n\n"
+        f"**Why it matters.** Mood.\n\n**My leaning.** Yellow.\n\n---\n\nFeature: {feature}\nHolds up: nothing\nFrom: {name}\n\nLooked in hp.md.\n")
+    tool("lists")
+    check("a finished run waits for its merge", "waiting to be merged" in text("todo.md"))
+    code, out = tool("finish", ran.name)
+    check("finish is refused without a changelog line", code == 2 and "changelog" in out, out)
+    code, out = tool("finish", ran.name, "--changelog", "Lanterns glow.")
+    check("finish is refused without the feature's status", code == 2 and "status" in out, out)
+    code, out = tool("finish", ran.name, "--changelog", "Lanterns glow.", "--status", "done (owner)")
+    check("an agent cannot set done (owner)", code == 2 and "only the owner" in out, out)
+    code, out = tool("finish", ran.name, "--changelog", "Lanterns glow.", "--status", "playable")
+    check("finish works", code == 0, out)
+    for rel in ("queue/testlane/done/01.opus.test-lantern-card.md", "backlog/done/test-lanterns.md", "oversights/done/20260102-test-lantern-crash.md"):
+        check(f"closed: {rel}", (work / rel).is_file() and f"Closed: {TODAY}" in text(rel))
+    check("no list names them any more", not any("test-lantern-card" in text(n) or "test-lanterns" in text(n) or "lantern-crash" in text(n)
+                                                 for n in ("todo.md", "backlog.md", "suspectedoversights.md", "features.md")))
+    check("the changelog has the line", f"## {TODAY}\n\n- Lanterns glow." in (root / "CHANGELOG.md").read_text(encoding="utf-8"))
+    entry = text("features.md").split(f"### {feature}\n", 1)[1].split("\n#", 1)[0]
+    check("the feature has its new status", "- Status: playable" in entry and f"- Checked: {TODAY}" in entry, entry)
+    check("the leftover question is listed and named", "Test lantern color (no card waiting)" in text("questions.md") and "left over" in out, out)
+    code, out = tool("close", "20260102-test-lantern-color.md", "--why", "yellow")
+    check("an answer must be recorded as a decision first", code == 2 and "decisions" in out, out)
+    decision = next((root / "gamedesign/decisions").glob("*.md")).name
+    code, out = tool("close", "20260102-test-lantern-color.md", "--why", f"fine as it is, gamedesign/decisions/{decision}")
+    check("an answered question closes", code == 0 and "lantern color" not in text("questions.md"), out)
+
+    put(work, "queue/testlane/02.opus.test-stuck.md", f"# Test stuck\n\n{head}Approved: {TODAY}\n\nDone when: x.\n")
+    code, out = tool("move", "02.opus.test-stuck.md", "refinement", "--why", "needs a number, branch overnight/testlane")
+    back = work / "refinement/testlane-02-test-stuck.md"
+    check("a card that stopped goes back to refinement", code == 0 and "Sent back:" in back.read_text() and "Approved:" not in back.read_text(), out)
+    tool("close", back.name, "--why", "test over")
+
+
+def concerns(root):
+    work = root / "work"
+    names = [f"oversights/29990101-test-{word}.md" for word in ("fixed", "real", "unsure")]
+    for name in names:
+        put(work, name, f"# {name}\n\nPriority: high\nFeature: unknown\n\nClaim.\n")
+    listed = run(root, "tracking.py", "concerns", "--next", 3)[1].split()
+    check("the checker gets the newest concerns", sorted(listed) == sorted(names), str(listed))
+    verdicts = put(root, "verdicts.json", json.dumps({"verdicts": [
+        {"file": names[0], "verdict": "fixed", "evidence": "Fixed in A.cs."},
+        {"file": names[1], "verdict": "confirmed", "evidence": "Seen in B.cs.", "title": "Test real bug", "problem": "It breaks.", "done_when": "It works."},
+        {"file": names[2], "verdict": "unsure", "evidence": "Needs the game."}]}))
+    code, out = run(root, "tracking.py", "concerns", "--apply", verdicts)
+    draft = work / "refinement/test-real.md"
+    check("fixed closes, confirmed becomes a draft card, unsure stays",
+          code == 0 and (work / "oversights/done/29990101-test-fixed.md").is_file() and f"Closes: {names[1]}" in draft.read_text()
+          and "could not settle" in (work / "suspectedoversights.md").read_text(encoding="utf-8"), out)
+    run(root, "tracking.py", "close", "29990101-test-real.md", "29990101-test-unsure.md", "test-real.md", "--why", "test over")
+
+
+def planted(root):
+    """One example of each problem. The check has to report each, and nothing new once they are gone."""
+    work, good = root / "work", "Priority: low\nFeature: none\n"
+    count = lambda: run(root, "tracking.py", "check")[1]
+    clean = count()
+    question = "# Planted\n\nAsk?\n\n**Now.** A.\n\n**Why it matters.** B.\n\n**My leaning.** C.\n\n---\n\nFeature: none\n"
+    cases = [
+        ("dead link", "backlog/planted-link.md", f"# P\n\n{good}\nSee [x](../nowhere/gone.md).\n", "planted-link.md`: dead link: ../nowhere/gone.md"),
+        ("dead Closes line", "refinement/planted-closes.md", f"# P\n\n{good}Closes: backlog/gone.md\n", "planted-closes.md`: dead link: Closes"),
+        ("no priority", "backlog/planted-priority.md", "# P\n\nFeature: none\n\nText.\n", "planted-priority.md`: has no priority"),
+        ("no feature", "backlog/planted-feature.md", "# P\n\nText.\n", "planted-feature.md`: has no feature"),
+        ("unknown feature name", "backlog/planted-name.md", "# P\n\nPriority: low\nFeature: Nonsense\n", "\"Nonsense\" is not in work/features.md"),
+        ("item in two places", "refinement/planted-link.md", f"# P\n\n{good}", "is in two places"),
+        ("unapproved card in a lane", "queue/testlane/09.opus.planted-lane.md", f"# P\n\n{good}", "without the owner's approval"),
+        ("question without its parts", "questions/20260103-planted-q.md", f"# P\n\nAsk?\n\n---\n\n{good}Holds up: nothing\n", "planted-q.md`: has no part called: Now"),
+        ("question with file names on top", "questions/20260103-planted-r.md", question.replace("A.", "See hp.md.") + "Holds up: nothing\n", "above the line"),
+        ("question that does not say what it holds up", "questions/20260103-planted-s.md", question, "does not say whether a card"),
+    ]
+    for _, rel, body, _ in cases:
+        put(work, rel, body)
+    run(root, "tracking.py", "lists")
+    out = count()
+    for name, _, _, expected in cases:
+        check(f"check finds: {name}", expected in out, out[-1500:])
+    for _, rel, _, _ in cases:
+        (work / rel).unlink()
+    run(root, "tracking.py", "lists")
+
+    todo = work / "todo.md"
+    kept = todo.read_text(encoding="utf-8")
+    closed = next(work.glob("queue/*/done/*.md")).relative_to(work).as_posix()
+    todo.write_text(kept + f"\n- [Finished]({closed}): x\n", encoding="utf-8", newline="\n")
+    check("check finds: finished card still listed", f"todo.md`: still lists {closed}" in count())
+    todo.write_text(kept + "\nA note by hand.\n", encoding="utf-8", newline="\n")
+    check("check finds: list edited by hand", "todo.md`: does not match" in count())
+    run(root, "tracking.py", "lists")
+    check("lists repairs it, and nothing new is left", count() == clean)
+
+
+def together(root):
+    """Commands from several sessions at once: each must land."""
+    work = root / "work"
+    for n in range(8):
+        put(work, f"backlog/test-many-{n}.md", f"# Many {n}\n\nPriority: low\nFeature: none\n\nText.\n")
+    running = [subprocess.Popen([sys.executable, str(HERE / "tracking.py"), "--root", str(root), "close", f"test-many-{n}.md", "--why", "test"],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for n in range(8)]
+    codes = [p.wait() for p in running if p.communicate() is not None]
+    check("eight commands at once all land", codes == [0] * 8 and len(list((work / "backlog/done").glob("test-many-*.md"))) == 8
+          and "test-many" not in (work / "backlog.md").read_text(encoding="utf-8"), str(codes))
+
+
+def lane(root):
+    """queue.ps1 with a stand-in for run.ps1 and for claude: a verified card moves to ran/ and a concern is checked."""
+    scripts, work = root / "scripts", root / "work"
+    shutil.copytree(HERE, scripts / "tracking", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(HERE.parent / "overnight", scripts / "overnight", ignore=shutil.ignore_patterns("evals", "__pycache__"))
+    put(scripts, "overnight/run.ps1", "param([string]$GoalFile, [Parameter(ValueFromRemainingArguments)]$rest)\nexit 0\n")
+    put(root, "fake_claude.py", "import json, re, sys\ntext = sys.stdin.buffer.read().decode('utf-8')\n"
+        "files = re.findall(r'(?m)^- (oversights/\\S+)', text)\n"
+        "print(json.dumps({'total_cost_usd': 0, 'structured_output': {'verdicts': [{'file': f, 'verdict': 'not real', 'evidence': 'Fake \"check\".'} for f in files]}}))\n")
+    git = lambda *args: subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True)
+    git("init", "-q", "-b", "integration")
+    git("config", "user.email", "t@t")
+    git("config", "user.name", "t")
+    git("add", "CHANGELOG.md")
+    git("commit", "-q", "-m", "base")
+    git("branch", "main")
+    head = f"Priority: high\nFeature: none\nApproved: {TODAY}\n"
+    put(work, "queue/testq/01.opus.test-lane.md", f"# Test lane\n\n{head}\nDone when: x.\n")
+    put(work, "oversights/29990102-test-claim.md", "# Claim\n\nPriority: high\nFeature: unknown\n\nClaim.\n")
+    done = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(scripts / "overnight/queue.ps1"), "-Lane", "testq",
+                           "-GoalDir", str(work / "queue/testq"), "-RunDir", str(root / "rundir"), "-ClaudeExe", sys.executable,
+                           "-ClaudePrefix", str(root / "fake_claude.py").replace("\\", "/")], capture_output=True, text=True, timeout=300)
+    out = done.stdout + done.stderr
+    check("a lane moves its verified card to ran/ and lists it there", (work / "queue/testq/ran/01.opus.test-lane.md").is_file()
+          and "queue/testq/ran/01.opus.test-lane.md" in (work / "todo.md").read_text(encoding="utf-8"), out[-1500:])
+    check("the lane's concern check closes a claim", (work / "oversights/done/29990102-test-claim.md").is_file(), out[-1500:])
+    check("the lane ends with the check", "tracking: lists remade" in out and "check: " in out and "Lane finished" in out, out[-1500:])
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--copy-of", type=Path)
+    parser.add_argument("--viewer", type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
+        temp = Path(temp).resolve()
+        root = temp / "checkout"
+        if args.copy_of:
+            for name in ("work", "gamedesign"):
+                shutil.copytree(args.copy_of / name, root / name)
+            for path in args.copy_of.glob("*.md"):
+                shutil.copy2(path, root)
+            (root / "work/.take-notes.lock").unlink(missing_ok=True)  # the copy has no note taker
+        else:
+            old_files(root)
+            (root / "work/queue").mkdir(exist_ok=True)
+            check("the tool refuses files that were not converted", run(root, "tracking.py", "lists")[0] == 2)
+        if "Written by scripts/tracking" not in (root / "work/todo.md").read_text(encoding="utf-8"):
+            convert(root, temp, args.viewer)
+        if not args.copy_of:
+            work = root / "work"
+            read = lambda rel: (work / rel).read_text(encoding="utf-8")
+            check("conversion: todo line, status note and stray card", "**high**, lane `shop`, approved 2026-01-02" in read("todo.md")
+                  and "The owner's status note." in read("todo.md") and (work / "queue/shop/unsorted/03.opus.stray.md").is_file(), read("todo.md"))
+            check("conversion: backlog text and prose", "More shelves, many." in read("backlog.md") and "Prose kept (owner, 2026-01-01)." in read("backlog.md")
+                  and "(on hold) Lamps." in read("backlog.md"), read("backlog.md"))
+            check("conversion: a question gets its parts", all(f"**{p}.**" in read("questions/20260101-doors.md") for p in ("Now", "Why it matters", "My leaning"))
+                  and read("questions/20260101-doors.md").index("---") < read("questions/20260101-doors.md").index("Looked in"))
+            check("conversion: archived concern closed, open one kept", (work / "oversights/done/20260101-gone.md").is_file() and "Till breaks" in read("suspectedoversights.md"))
+            check("conversion: hand-kept Open work entries stay", "backlog/shelves.md, future-ideas.md" in read("features.md"))
+        flow(root)
+        concerns(root)
+        planted(root)
+        together(root)
+        if args.viewer:
+            counts, problems = viewer(args.viewer, root)
+            print(f"     viewer after: {counts}, {len(problems)} problems: " + "; ".join(f"{p['file']}: {p['text']}" for p in problems[:5]))
+        if sys.platform == "win32":
+            lane(root)
+    print(f"\n{len(fails)} failed" if fails else "\nall passed")
+    return bool(fails)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

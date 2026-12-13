@@ -81,7 +81,8 @@ Examples:
 - **"Automatics now get 2x damage from skill levels", when an older number exists.** Replace the old number: both cannot
   hold for the same value, and "now" marks the change.
 
-When a question does go to the owner, give it what he needs to decide:
+When a question does go to the owner, write it in the four parts `AGENTS.md` gives (the question, Now, Why it matters, My
+leaning) with what he needs to decide:
 - **Which skill is the Duke 2 Rifle?** Say what the gun does (ammo, fire mode, damage type) and what the rules suggest.
 - **Supply crates?** Say how DRLA's work, how ours work today, and why the two differ.
 

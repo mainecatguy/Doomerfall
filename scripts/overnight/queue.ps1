@@ -25,7 +25,7 @@ if (-not $PSBoundParameters.ContainsKey('Until')) {
 $Repo = (& git -C $PSScriptRoot rev-parse --show-toplevel)
 $Target = "overnight/$Lane"
 $GoalDir = (Resolve-Path $GoalDir).Path
-New-Item -ItemType Directory -Force $RunDir, (Join-Path $GoalDir 'done') | Out-Null
+New-Item -ItemType Directory -Force $RunDir, (Join-Path $GoalDir 'ran') | Out-Null
 $Log = Join-Path $RunDir "queue-$Lane.log"
 $Metrics = Join-Path $RunDir 'metrics.csv'
 . (Join-Path $PSScriptRoot 'lane_job.ps1')
@@ -97,11 +97,17 @@ while ($true) {
 
     if ($result -eq 'verified') {
         $misses = 0
-        Move-Item -LiteralPath $file.FullName -Destination (Join-Path $GoalDir 'done') -Force
+        Move-Item -LiteralPath $file.FullName -Destination (Join-Path $GoalDir 'ran') -Force   # waits there for the merge
     }
-    else {
-        $misses++
-        if ($misses -ge 2) { Write-Queue 'Stopping: two runs in a row without verified work.'; break }
+    else { $misses++ }
+    # Check the newest concerns, then remake the lists and look for problems (work/tracking-check.md). Neither fails the lane.
+    try {
+        & (Join-Path $PSScriptRoot 'check_concerns.ps1') -Lane $Lane -RunDir $RunDir -ClaudeExe $ClaudeExe -ClaudePrefix $ClaudePrefix |
+            ForEach-Object { Write-Queue "check-concerns: $_" }
+        $tracking = Join-Path $Repo 'scripts\tracking\tracking.py'
+        Write-Queue "tracking: $(@(& python $tracking lists)[-1]); $(@(& python $tracking check)[-1])"
     }
+    catch { Write-Queue "tracking: failed: $($_.Exception.Message)" }
+    if ($misses -ge 2) { Write-Queue 'Stopping: two runs in a row without verified work.'; break }
 }
 Write-Queue 'Lane finished.'

@@ -1,0 +1,722 @@
+"""Keeps the work-tracking files in order. Every item is one markdown file in work/, and its folder says where it stands.
+
+  lists                        remake todo.md, backlog.md, questions.md, suspectedoversights.md and the
+                               "Open work" lines in features.md
+  check                        report problems (also written to work/tracking-check.md). Exit 1 if there are any
+  move ITEM PLACE              PLACE: backlog, refinement, todo, held
+  finish CARD                  after a merge: close the card and everything it closes
+  close ITEM... --why TEXT     close an item without a merge
+  concerns --next N | --apply FILE   used by scripts/overnight/check_concerns.ps1
+
+ITEM is a path in work/, or just the file name. The header lines are described in work/product-owner.md, "Writing cards".
+Standard library only. Works on the checkout it is in, one command at a time (work/.tracking.lock).
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import date
+from pathlib import Path
+
+LEVELS = ["urgent", "critical", "very high", "high", "medium-high", "medium", "unknown", "medium-low", "low",
+          "very low", "extremely low"]  # the project viewer reads the same words
+STATUSES = ["planned", "started", "playable", "done (agent)", "done (owner)"]
+KEYS = ["Priority", "Feature", "Section", "Order", "Approved", "Held", "Sent back", "Closes", "Holds up", "From",
+        "Checked", "Closed", "Summary"]
+REFS = ["Closes", "Holds up", "From"]  # header lines that name other items
+CARDS = ["refinement", "todo", "held", "ran"]
+OPEN = CARDS + ["backlog", "question", "concern"]
+FOLDERS = {"backlog": "backlog", "refinement": "refinement", "questions": "question", "oversights": "concern"}
+PARTS = ["Now", "Why it matters", "My leaning"]
+MARK = "<!-- Written by scripts/tracking/tracking.py from here down. Do not edit: change the item's own file. -->"
+BACKLOG_SECTIONS = ["Engine bridge", "MVP", "NPCs", "Overworld and towns", "Dungeons", "Inventory",
+                    "Collision and combat polish", "Magic", "Before initial release", "After initial release",
+                    "Late development polish"]
+TODAY = date.today().isoformat()
+
+
+class Refused(Exception):
+    """The command was not carried out, and why."""
+
+
+# ---- files ----
+
+def read(path):
+    return path.read_bytes().decode("utf-8-sig", errors="replace").replace("\r\n", "\n")
+
+
+def retry(action):
+    """Windows refuses to replace a file while another program has it open, so try for a few seconds."""
+    for _ in range(50):
+        try:
+            return action()
+        except PermissionError:
+            time.sleep(0.1)
+    return action()
+
+
+def write(path, text, keep_time=False):
+    """Replaces the file in one step, keeps its line endings, and does nothing when nothing changed."""
+    old = path.read_bytes() if path.exists() else b""
+    if old and read(path) == text:
+        return False
+    times = (path.stat().st_atime, path.stat().st_mtime) if old else None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(path.name + ".tmp")
+    temp.write_bytes((text.replace("\n", "\r\n") if b"\r\n" in old else text).encode("utf-8"))
+    retry(lambda: os.replace(temp, path))
+    if keep_time and times:
+        os.utime(path, times)
+    return True
+
+
+class Lock:
+    """One tracking command at a time. The system releases it if the process dies."""
+
+    def __init__(self, work):
+        self.path = work / ".tracking.lock"
+
+    def __enter__(self):
+        self.file = open(self.path, "a+b")
+        for _ in range(600):
+            try:
+                self.file.seek(0)
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(self.file.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return self
+            except OSError:
+                time.sleep(0.1)
+        raise Refused("another tracking command has held work/.tracking.lock for a minute")
+
+    def __exit__(self, *_):
+        self.file.close()
+
+
+# ---- items ----
+
+def header_span(lines, question):
+    """Where the header lines are, or where they would go: (first, last + 1)."""
+    if question:  # below the last "---", so the owner can ignore them
+        rules = [n for n, line in enumerate(lines) if line.strip() == "---"]
+        start = rules[-1] + 1 if rules else len(lines)
+    else:
+        start = next((n for n, line in enumerate(lines) if line.strip()), 0)
+        start += lines[start].startswith("# ")
+    while start < len(lines) and not lines[start].strip():
+        start += 1
+    end = start
+    while end < len(lines) and re.match(rf"({'|'.join(KEYS)}):(\s|$)", lines[end]):
+        end += 1
+    # A "Priority:" sentence in an older file is not a header. A real one always has a Feature line.
+    return (start, end) if any(line.startswith("Feature:") for line in lines[start:end]) else (start, start)
+
+
+def place_of(rel):
+    """Where an item stands, from its path in work/."""
+    parts = rel.split("/")
+    if parts[0] == "queue":  # queue/<lane>/[<folder>/]<file>
+        if len(parts) == 3:
+            return "todo"
+        return parts[2] if parts[2] in ("held", "ran", "done") else "unsorted"
+    if len(parts) == 2:
+        return FOLDERS[parts[0]]
+    return "done" if parts[1] in ("done", "archive") else "unsorted"
+
+
+class Item:
+    def __init__(self, work, path):
+        self.path, self.rel = path, path.relative_to(work).as_posix()
+        self.place = place_of(self.rel)
+        self.kind = FOLDERS.get(self.rel.split("/")[0], "card").replace("refinement", "card").replace("backlog", "card")
+        self.lane = self.rel.split("/")[1] if self.rel.startswith("queue/") else ""
+        self.slug = re.sub(r"^(\w+\.\w+\.|\d{8}-)", "", path.stem)
+        self._text = None
+
+    @property
+    def text(self):
+        if self._text is None:
+            self._text = read(self.path)
+        return self._text
+
+    def parts(self):
+        """(lines before the header, header lines, lines after it)"""
+        lines = self.text.rstrip("\n").split("\n")
+        start, end = header_span(lines, self.kind == "question")
+        return lines[:start], lines[start:end], lines[end:]
+
+    @property
+    def fields(self):
+        return {key: value.strip() for key, value in (line.split(":", 1) for line in self.parts()[1])}
+
+    def get(self, key):
+        return self.fields.get(key, "")
+
+    def many(self, key):
+        """The values of a line that can name several things. Features use ";" because their names hold commas."""
+        return [v.strip() for v in self.get(key).split(";" if key == "Feature" else ",")
+                if v.strip() and v.strip() not in ("none", "nothing", "unknown")]
+
+    @property
+    def title(self):
+        match = re.search(r"(?m)^# (.+)$", self.text)
+        return match.group(1).strip() if match else re.sub(r"^[\d-]+", "", self.path.stem).replace("-", " ").capitalize()
+
+    @property
+    def summary(self):
+        if self.get("Summary"):
+            return self.get("Summary")
+        before, _, after = self.parts()
+        text = re.sub(r"(?m)^#.*$", "\n", "\n".join(before + after))
+        first = next((" ".join(p.split()) for p in re.split(r"\n\s*\n", text) if p.strip()), "")
+        return first if len(first) < 220 else first[:220].rsplit(" ", 1)[0] + " ..."
+
+    @property
+    def rank(self):
+        level, order = self.get("Priority").lower(), self.get("Order")
+        return (LEVELS.index(level if level in LEVELS else "unknown"), int(order) if order.isdigit() else 999,
+                self.get("Approved"), self.rel)
+
+    def set(self, values, keep_time=False):
+        """Adds, changes or (with None) removes header lines."""
+        before, _, after = self.parts()
+        fields = {**self.fields, **values}
+        new = [f"{key}: {' '.join(str(fields[key]).split())}" for key in KEYS if fields.get(key) is not None]
+        while before and not before[-1].strip():
+            before.pop()
+        while after and not after[0].strip():
+            after.pop(0)
+        if self.kind == "question" and "---" not in [line.strip() for line in before]:
+            before += ["", "---"]
+        self._text = "\n".join(before + [""] * bool(before) + new + [""] * bool(after) + after) + "\n"
+        write(self.path, self._text, keep_time)
+
+
+class Work:
+    def __init__(self, root):
+        self.root, self.work = Path(root), Path(root) / "work"
+        self.links_also_in = self.root  # a dry run on a copy points this at the real checkout
+        self.load()
+
+    def load(self):
+        self.items = []
+        for folder, depth in [*((name, 3) for name in FOLDERS), ("queue", 4)]:
+            for path in sorted((self.work / folder).rglob("*.md")):
+                rel = path.relative_to(self.work).as_posix()
+                if (3 if folder == "queue" else 2) <= len(rel.split("/")) <= depth and rel != "oversights/archive.md":
+                    self.items.append(Item(self.work, path))
+        self.by_rel = {item.rel: item for item in self.items}
+        self.by_name = {}
+        for item in self.items:
+            self.by_name.setdefault(item.path.name, []).append(item)
+        self.features, name = {}, None
+        for line in outside_code(read(self.work / "features.md")):
+            if line.startswith("#"):
+                name = line[4:].strip() if line.startswith("### ") else None
+                if name:
+                    self.features[name] = {}
+            elif name and re.match(r"- [A-Za-z ]+:", line):
+                key, value = line[2:].split(":", 1)
+                self.features[name].setdefault(key, value.strip())
+
+    def at(self, *places):
+        return [item for item in self.items if item.place in places]
+
+    def find(self, text):
+        """The item a path or file name means, even if it has moved to another folder since. None if there is none."""
+        text = re.sub(r"^(\./|\.\./)*(work/)?", "", text.strip().strip("`").replace("\\", "/"))
+        if text in self.by_rel:
+            return self.by_rel[text]
+        parts = text.split("/")
+        found = self.by_name.get(parts[-1], [])
+        if parts[0] == "queue" and len(parts) > 2:
+            found = [item for item in found if item.lane == parts[1]] or found
+        return min(found, key=lambda item: item.place not in OPEN, default=None)
+
+    def need(self, text):
+        same = [item.rel for item in self.by_name.get(text, []) if item.place in OPEN]
+        if len(same) > 1:
+            raise Refused(f"{text} could be any of: {', '.join(same)}. Give the path")
+        item = self.find(text)
+        if not item:
+            raise Refused(f"there is no item called {text} in work/")
+        return item
+
+    def covered(self):
+        """Backlog items and concerns that an open card will close: {path: card}."""
+        return {target.rel: card for card in self.at(*CARDS) for target in map(self.find, card.many("Closes")) if target}
+
+    # ---- lists ----
+
+    def render(self):
+        """{path: text} for every file the tool writes."""
+        covered = self.covered()
+
+        def line(item, *facts):
+            title = item.title.replace("[", "(").replace("]", ")")
+            level = item.get("Priority").lower()
+            facts = [f"**{level}**" if level in LEVELS and level != "unknown" else "",
+                     f"card: `{covered[item.rel].rel}`" if item.rel in covered else "", *facts]
+            facts = ", ".join(fact for fact in facts if fact)
+            return f"- [{title}]({item.rel}): {item.summary}" + (f" ({facts})" if facts else "")
+
+        def card_line(item):
+            return line(item, f"lane `{item.lane}`", f"approved {item.get('Approved')}" if item.get("Approved") else "",
+                        f"held: {item.get('Held')}" if item.get("Held") else "")
+
+        def group(heading, items, make=line):
+            return [f"## {heading}", "", *map(make, items), ""] if items else []
+
+        def ranked(*places):
+            return sorted(self.at(*places), key=lambda item: item.rank)
+
+        lists = {}
+        ready = [item for item in ranked("todo") if item.get("Approved")]
+        lists["todo.md"] = sum((group(level.capitalize(), [i for i in ready if i.get("Priority").lower() == level], card_line)
+                                for level in LEVELS), []) \
+            + group("Held until a condition is met", ranked("held"), card_line) \
+            + group("Finished running, waiting to be merged", ranked("ran"), card_line)
+
+        sections = {}
+        for item in ranked("backlog"):
+            name = "Waiting for a card to be merged" if item.rel in covered else item.get("Section") or "Other"
+            sections.setdefault(name, []).append(item)
+        order = BACKLOG_SECTIONS + sorted(set(sections) - set(BACKLOG_SECTIONS))
+        lists["backlog.md"] = sum((group(name, sections.get(name, [])) for name in order), [])
+
+        # The viewer shows a question's own text only when its line says little more than the title, so the card is not named.
+        names, by_feature = [*self.features, "Feature not known"], {}
+        for item in self.at("question"):
+            name = (item.many("Feature") or [""])[0]
+            waiting = self.waiting(item)
+            by_feature.setdefault((waiting != "holds up a card", names.index(name) if name in names else -1), []).append(
+                f"- {item.title} ({waiting}): [file]({item.rel})")
+        lists["questions.md"] = sum((group(names[n] + ("" if later else ", holding up a card"), by_feature[later, n], str)
+                                     for later, n in sorted(by_feature)), [])
+
+        concerns = ranked("concern")
+        lists["suspectedoversights.md"] = \
+            group("Not checked yet", [i for i in concerns if i.rel not in covered and not i.get("Checked")]) \
+            + group("The checker could not settle these", [i for i in concerns if i.rel not in covered and i.get("Checked")],
+                    lambda item: line(item, item.get("Checked"))) \
+            + group("A card will fix these", [i for i in concerns if i.rel in covered])
+
+        texts = {self.work / "features.md": self.render_features()}
+        for name, lines in lists.items():
+            path = self.work / name
+            head = read(path).split(MARK)[0].rstrip() if path.is_file() else ""
+            texts[path] = f"{head}\n\n{MARK}\n\n" + "\n".join(lines or ["Nothing here.", ""])
+        return texts
+
+    def waiting(self, question):
+        if question.get("Holds up") == "unknown":
+            return "card waiting: ?"
+        cards = [card for card in map(self.find, question.many("Holds up")) if card and card.place in OPEN]
+        return "holds up a card" if cards else "no card waiting"
+
+    def render_features(self):
+        """features.md with each "Open work" line remade from the items that name the feature."""
+        work = {}
+        for item in self.at(*OPEN):
+            for name in item.many("Feature"):
+                work.setdefault(name, []).append(item.rel)
+        name, fenced, lines = None, False, read(self.work / "features.md").split("\n")
+        for n, line in enumerate(lines):
+            fenced ^= line.lstrip().startswith("```")
+            if not fenced and line.startswith("#"):
+                name = line[4:].strip() if line.startswith("### ") else None
+            elif not fenced and name and line.startswith("- Open work:"):
+                # Keep the order, and entries that are not items, such as future-ideas.md.
+                old = [ref for ref in map(str.strip, line.split(":", 1)[1].split(",")) if ref.endswith(".md")]
+                old = [self.find(ref).rel if is_item_path(ref) and self.find(ref) else ref for ref in old]
+                new = work.get(name, [])
+                keep = [ref for ref in dict.fromkeys(old) if ref in new or not is_item_path(ref)]
+                lines[n] = "- Open work: " + (", ".join(keep + [ref for ref in new if ref not in keep]) or "none")
+        return "\n".join(lines)
+
+    def write_lists(self):
+        changed = [path.name for path, text in self.render().items() if write(path, text)]
+        return f"lists remade: {', '.join(changed) or 'no changes'}"
+
+    # ---- check ----
+
+    def check(self):
+        self.problems, notes = [], []
+        covered = self.covered()
+        for item in self.at(*OPEN):
+            self.check_item(item, covered)
+        self.check_two_places(covered)
+        self.check_lists()
+
+        for key in ("Priority", "Feature", "Holds up"):
+            items = [item for item in self.at(*OPEN) if item.get(key).lower() == "unknown"]
+            if items:
+                counts = [(place, sum(item.place == place for item in items)) for place in OPEN]
+                notes.append(f"{key} unknown: {len(items)} ({', '.join(f'{n} {place}' for place, n in counts if n)})")
+        for count, text in [(len(self.at("unsorted")), "In `unsorted` or `proposed` folders, so not on any list"),
+                            (sum(i.rel not in covered and not i.get("Checked") for i in self.at("concern")), "Concerns not checked yet"),
+                            (sum(i.rel not in covered and "unsure" in i.get("Checked") for i in self.at("concern")),
+                             "Concerns the checker could not settle, for the orchestrator")]:
+            if count:
+                notes.append(f"{text}: {count}")
+        write(self.work / "tracking-check.md",
+              f"# Tracking check, {time.strftime('%Y-%m-%d %H:%M')}\n\nWritten by `scripts/tracking/tracking.py check`. "
+              f"The orchestrator fixes these.\n\n## Problems: {len(self.problems)}\n\n"
+              + "".join(f"- {p}\n" for p in self.problems) + "\n## For information\n\n" + "".join(f"- {n}\n" for n in notes))
+        return self.problems, notes
+
+    def bad(self, where, text):
+        self.problems.append(f"`{where}`: {text}")
+
+    def check_item(self, item, covered):
+        bad = lambda text: self.bad(item.rel, text)
+        fields = item.fields
+        for key, allowed in [("Priority", LEVELS), ("Feature", ["none", "unknown", *self.features])]:
+            if key == "Priority" and item.place == "question":
+                continue
+            value = fields.get(key, "")
+            values = [v.strip() for v in value.split(";")] if key == "Feature" else [value.lower()]
+            if not value:
+                bad(f"has no {key.lower()}")
+            elif not set(values) <= set(allowed):
+                bad(f"its {key.lower()} \"{value}\" is not " + ("in work/features.md" if key == "Feature" else "a priority"))
+            elif item.place == "todo" and "unknown" in values:
+                bad(f"is in a lane folder but its {key.lower()} is unknown")
+        for key in REFS:
+            for ref in item.many(key):
+                target = self.find(ref)
+                if not target and not self.exists(ref, item.path):
+                    bad(f"dead link: {key} names {ref}, which does not exist")
+                elif key == "Holds up" and target and target.place == "done":
+                    bad(f"says it holds up {target.rel}, which is finished")
+        for ref in links(item.text):
+            if not self.exists(ref, item.path):
+                bad(f"dead link: {ref}")
+        if item.place == "question":
+            top = item.text.split("\n---\n")[0]
+            missing = [part for part in PARTS if not re.search(rf"\*\*{part}[.:]?\*\*", top)]
+            if missing:
+                bad(f"has no part called: {', '.join(missing)}")
+            if re.search(r"\.(md|cs|zs|cpp|py)\b|\b20\d{6}\b", top):
+                bad("has file names or run numbers above the line; move them below it")
+            if not fields.get("Holds up"):
+                bad("does not say whether a card is waiting on it (Holds up: <card>, or nothing)")
+        elif item.place == "todo":
+            if not fields.get("Approved"):
+                bad("is in a lane folder without the owner's approval date, so it is not on the todo list")
+            if not re.match(r"\w+\.\w+\..+\.md$", item.path.name):
+                bad("lanes skip it: the name is not NN.model.name.md")
+        elif item.place == "concern" and "confirmed" in fields.get("Checked", "") and item.rel not in covered:
+            bad("is a confirmed bug that no card will fix; write a card or close it")
+        elif item.place == "ran" and self.is_merged(item.lane):
+            bad("its branch is merged, but the card was not finished (tracking.py finish)")
+
+    def check_two_places(self, covered):
+        groups = {}
+        for item in self.items:
+            if item.place != "unsorted":
+                groups.setdefault((item.kind, item.slug), []).append(item)
+        for items in groups.values():
+            for n, item in enumerate(items):
+                # Compare each open item with the closed ones, and each open pair once.
+                for other in [o for m, o in enumerate(items) if o.place == "done" or (m > n and o.place in OPEN)]:
+                    if item.place not in OPEN or item.rel in covered or other.rel in covered:
+                        continue
+                    if other.place == "done" and item.lane and other.lane and (item.lane, item.path.name) != (other.lane, other.path.name):
+                        continue  # a different card that happens to have the same short name
+                    self.bad(item.rel, f"is in two places: also {other.rel}" + " (finished)" * (other.place == "done"))
+
+    def check_lists(self):
+        for path, text in self.render().items():
+            disk = read(path) if path.is_file() else ""
+            if disk == text:
+                continue
+            listed = re.findall(r"\]\(([^)]+\.md)\)", disk.split(MARK)[-1])
+            if path.name == "features.md":
+                listed = [ref.strip() for feature in self.features.values() for ref in feature.get("Open work", "").split(",")]
+            before = len(self.problems)
+            for ref in filter(is_item_path, dict.fromkeys(listed)):
+                target = self.find(ref)
+                if not target:
+                    self.bad(path.name, f"dead link: {ref}")
+                elif target.place == "done":
+                    self.bad(path.name, f"still lists {ref}, which is finished")
+            if len(self.problems) == before:
+                self.bad(path.name, "does not match the item files; run `tracking.py lists`")
+        for name, values in self.features.items():
+            if values.get("Status") not in STATUSES:
+                self.bad("features.md", f"{name} has no valid status")
+
+    def exists(self, ref, near):
+        ref = ref.split("#")[0].replace("%20", " ")
+        return not ref or any((base / ref).exists() for base in (near.parent, self.work, self.root, self.links_also_in)) or bool(self.find(ref))
+
+    def is_merged(self, lane):
+        branch = f"refs/heads/overnight/{lane}"
+        git = lambda *args: subprocess.run(["git", "-C", str(self.links_also_in), *args], capture_output=True).returncode
+        return git("show-ref", "--verify", "--quiet", branch) == 0 and \
+            git("merge-base", "--is-ancestor", branch, "refs/heads/integration") == 0
+
+    # ---- moving and closing ----
+
+    def relocate(self, item, rel):
+        """Moves the file and fixes the header lines of open items that name it."""
+        new, old = self.work / rel, item.rel
+        if new.exists():
+            raise Refused(f"{rel} already exists")
+        users = [(other, {key: [self.find(ref) is item for ref in other.many(key)] for key in REFS})
+                 for other in self.at(*OPEN) if other is not item]
+        new.parent.mkdir(parents=True, exist_ok=True)
+        retry(lambda: os.rename(item.path, new))
+        for other, hits in users:
+            changes = {key: ", ".join(rel if hit else ref for hit, ref in zip(found, other.many(key)))
+                       for key, found in hits.items() if any(found)}
+            if changes:
+                other.set(changes)
+        self.load()
+        return f"{old} -> {rel}"
+
+    def close_item(self, item, how):
+        if item.place == "done":
+            return f"{item.rel} was already closed"
+        item.set({"Feature": item.get("Feature") or "unknown", "Closed": f"{TODAY}, {how}"})
+        folder = f"queue/{item.lane}/done" if item.lane else item.rel.split("/")[0] + ("/archive" if item.place == "refinement" else "/done")
+        return self.relocate(item, f"{folder}/{item.path.name}")
+
+
+def outside_code(text):
+    fenced = False
+    for line in text.split("\n"):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif not fenced:
+            yield line
+
+
+def is_item_path(ref):
+    return "/" in ref and ref.strip().strip("`").split("/")[0] in (*FOLDERS, "queue")
+
+
+def links(text):
+    """Links to local files: [text](path), and `work/....md` in backticks."""
+    text = "\n".join(outside_code(text))
+    found = re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(
+        r"`(work/(?:backlog|refinement|questions|oversights|queue)/[^`\s*<{]+\.md)`", text)
+    return [ref for ref in dict.fromkeys(found) if not re.match(r"[a-zA-Z][\w+.-]+:|#", ref)]
+
+
+# ---- commands: each returns the lines to print ----
+
+def finish(w, args):
+    card = w.need(args.card)
+    if not card.lane or card.place == "done":
+        raise Refused(f"{card.rel} is " + ("already finished" if card.lane else "not a card in work/queue/, so it was not merged"))
+    if not (args.changelog or "").strip():
+        raise Refused("give the changelog line: --changelog \"What the player notices. ([notes](work/notes/x.md))\"")
+    if args.feature:
+        card.set({"Priority": card.get("Priority") or "unknown", "Feature": args.feature})
+    names = card.many("Feature")
+    if not names and card.get("Feature") != "none":
+        raise Refused("the card has no feature. Give --feature \"<a ### name in work/features.md>\", or --feature none for tooling")
+    status = {}
+    for value in args.status or []:
+        name, _, word = value.rpartition("=")
+        status.update({n: word for n in ([name] if name else names)})
+    for name in names:
+        if name not in w.features:
+            raise Refused(f"\"{name}\" is not a feature in work/features.md")
+        now = w.features[name].get("Status", "")
+        if status.get(name) not in STATUSES:
+            raise Refused(f"give the new status of {name}, now \"{now}\": --status \"{name}=playable\". One of: "
+                          f"{', '.join(STATUSES[:4])}. Give the same one again if it did not change")
+        if status[name] == "done (owner)" != now:
+            raise Refused("only the owner says a feature is done (owner)")
+    closes = [(ref, w.find(ref)) for ref in card.many("Closes")]
+    for ref, target in closes:
+        if not target or target.place in CARDS:
+            raise Refused(f"its Closes line names {ref}, which " + ("is a card: finish or close that one itself" if target else "does not exist"))
+
+    # The card itself goes last, so a command that was cut short can be run again.
+    add_changelog(w.root / "CHANGELOG.md", args.changelog.strip())
+    out = []
+    for name in names:
+        set_feature(w.work / "features.md", name, {"Status": status[name], "Checked": TODAY})
+        out.append(f"{name}: {status[name]}. If the merge made these lines in work/features.md wrong, correct them:"
+                   f"\n  Works: {w.features[name].get('Works')}\n  Missing: {w.features[name].get('Missing')}")
+    out += [w.close_item(w.find(ref), f"by {card.path.name} in lane {card.lane}") for ref, _ in closes]
+    out.append(w.close_item(w.find(card.rel), "merged"))
+    closed = w.find(f"queue/{card.lane}/done/{card.path.name}")
+    return out + [f"question left over from it: {q.rel}" for q in w.at("question") if closed in map(w.find, q.many("From"))]
+
+
+def add_changelog(path, line):
+    text = read(path)
+    line = line if line.startswith("- ") else f"- {line}"
+    if line in text.split("\n"):
+        return
+    heading = f"## {TODAY}\n\n"
+    if heading in text:
+        text = text.replace(heading, f"{heading}{line}\n", 1)
+    else:
+        first = re.search(r"(?m)^## \d{4}-\d\d-\d\d", text)
+        at = first.start() if first else len(text)
+        text = f"{text[:at]}{heading}{line}\n\n{text[at:]}"
+    write(path, text)
+
+
+def set_feature(path, name, values):
+    lines = read(path).split("\n")
+    n = lines.index(f"### {name}") + 1
+    while n < len(lines) and not lines[n].startswith("#"):
+        key = lines[n][2:].split(":")[0]
+        if key in values:
+            lines[n] = f"- {key}: {values[key]}"
+        n += 1
+    write(path, "\n".join(lines))
+
+
+def move(w, args):
+    item, changes = w.need(args.item), {}
+    if args.place in ("todo", "held"):
+        target = args.name or (f"{item.lane}/{item.path.name}" if item.lane else "")
+        if not re.fullmatch(r"[\w-]+/\w+\.\w+\.[^/]+\.md", target):
+            raise Refused("give the lane and file name: --as <lane>/<NN>.<model>.<name>.md")
+        rel = f"queue/{target}" if args.place == "todo" else f"queue/{target.replace('/', '/held/')}"
+        changes = {"Held": None, "Sent back": None, **({"Approved": args.approved} if args.approved else {})}
+        if args.place == "held":
+            if not args.why:
+                raise Refused("say what it is held for: --why \"...\"")
+            changes["Held"] = args.why
+        else:
+            if not re.fullmatch(r"\d{4}-\d\d-\d\d", args.approved or item.get("Approved")):
+                raise Refused("only the owner moves a card to todo. Give the date they approved it: --approved YYYY-MM-DD")
+            if item.get("Priority").lower() not in LEVELS or item.get("Priority").lower() == "unknown":
+                raise Refused("the card has no known priority")
+            if item.get("Feature") != "none" and not (item.many("Feature") and set(item.many("Feature")) <= set(w.features)):
+                raise Refused("the card's Feature line must be a ### name in work/features.md, or none")
+            if not re.search(r"(?i)done when", item.text):
+                raise Refused("the card has no \"Done when\"")
+    else:
+        rel = f"{args.place}/{item.path.name}"
+        if item.lane:  # a card that stopped halfway
+            if not args.why:
+                raise Refused("say why it goes back: --why \"...\"")
+            changes = {"Sent back": f"{TODAY}, {args.why}", "Approved": None, "Held": None}
+            rel = f"{args.place}/{item.lane}-{item.path.name.split('.')[0]}-{item.slug}.md"
+    if rel != item.rel and (w.work / rel).exists():
+        raise Refused(f"{rel} already exists")
+    if changes:
+        item.set({"Priority": item.get("Priority") or "unknown", "Feature": item.get("Feature") or "unknown", **changes})
+    return [w.relocate(item, rel) if rel != item.rel else f"{rel}: header updated"]
+
+
+def close(w, args):
+    items, out = [w.need(text) for text in args.items], []
+    for item in items:
+        if item.place == "question" and not args.why.startswith("dropped"):
+            cited = re.search(r"gamedesign/decisions/[\w.-]+\.md", args.why)
+            if not cited or not (w.root / cited.group()).is_file():
+                raise Refused("record the answer first and name its gamedesign/decisions/ file in --why, or start --why with "
+                              "\"dropped\" if the question needs no answer")
+    for item in items:
+        refs = item.many("Closes")
+        out.append(w.close_item(w.find(item.rel), args.why))
+        out += [f"still open: {ref}. Close it too if it should not get another card" for ref in refs
+                if w.find(ref) and w.find(ref).place in OPEN]
+    return out
+
+
+def concerns(w, args):
+    covered = w.covered()
+    waiting = [item.rel for item in w.at("concern") if item.rel not in covered and not item.get("Checked")]
+    if not args.apply:
+        return sorted(waiting, reverse=True)[:args.next]  # newest first
+    out = []
+    for verdict in json.loads(Path(args.apply).read_text(encoding="utf-8-sig"))["verdicts"]:
+        item = w.find(verdict["file"])
+        if not item or item.rel not in waiting:
+            out.append(f"{verdict['file']}: skipped, it was not waiting")
+            continue
+        waiting.remove(item.rel)
+        word = verdict["verdict"]
+        if word in ("fixed", "not real"):
+            out.append(f"{word}: " + w.close_item(item, f"{word}: {verdict['evidence']}"))
+            continue
+        feature = verdict["feature"] if verdict.get("feature") in w.features else item.get("Feature") or "unknown"
+        priority = item.get("Priority") or "unknown"
+        item.set({"Priority": priority, "Feature": feature, "Checked": f"{TODAY}, {word}: {verdict['evidence']}"})
+        out.append(f"{word}: {item.rel}")
+        if word == "confirmed":
+            path, number = w.work / "refinement" / f"{item.slug}.md", 2
+            while path.exists():
+                path, number = path.with_name(f"{item.slug}-{number}.md"), number + 1
+            write(path, f"# {verdict.get('title') or item.title}\n\nPriority: {priority}\nFeature: {feature}\nCloses: {item.rel}\n\n"
+                        f"{verdict.get('problem') or verdict['evidence']}\n\nNot the owner's idea: an agent reported this and a second one confirmed it in the "
+                        f"code.\n\nDone when: {verdict.get('done_when') or 'the problem no longer happens.'}\n")
+            out[-1] += f", draft card refinement/{path.name}"
+    return out
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--root", default=Path(__file__).resolve().parents[2], help="checkout to work on (for tests)")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("lists")
+    commands.add_parser("check")
+    p = commands.add_parser("move")
+    p.add_argument("item")
+    p.add_argument("place", choices=["backlog", "refinement", "todo", "held"])
+    p.add_argument("--as", dest="name", help="<lane>/<NN>.<model>.<name>.md")
+    p.add_argument("--approved", help="the date the owner approved the card")
+    p.add_argument("--why", help="why it is held or sent back")
+    p = commands.add_parser("finish")
+    p.add_argument("card")
+    p.add_argument("--changelog")
+    p.add_argument("--status", action="append", help="the feature's status now, or \"<feature>=<status>\"")
+    p.add_argument("--feature")
+    p = commands.add_parser("close")
+    p.add_argument("items", nargs="+")
+    p.add_argument("--why", required=True)
+    p = commands.add_parser("concerns")
+    p.add_argument("--next", type=int, default=5)
+    p.add_argument("--apply")
+    args = parser.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    root = Path(args.root).resolve()
+    try:
+        if not (root / "work" / "queue").is_dir():
+            raise Refused(f"{root} has no work/queue folder, so it is not the main checkout. Run the script there")
+        if MARK not in read(root / "work" / "todo.md"):
+            raise Refused("the files have not been converted yet (scripts/tracking/cutover.py)")
+        with Lock(root / "work"):
+            w = Work(root)
+            action = {"move": move, "finish": finish, "close": close, "concerns": concerns}.get(args.command)
+            if action:
+                print("\n".join(action(w, args)))
+                if args.command == "concerns" and not args.apply:
+                    return 0
+                w.load()
+            if args.command != "check":
+                print(w.write_lists())
+                w.load()
+            if args.command != "lists":
+                problems, notes = w.check()
+                if args.command == "check":
+                    print("\n".join(problems + notes))
+                print(f"check: {len(problems)} problems (work/tracking-check.md)")
+                return 1 if problems and args.command == "check" else 0
+        return 0
+    except Refused as refusal:
+        print(f"Refused: {refusal}.", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
