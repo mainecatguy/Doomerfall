@@ -24,10 +24,10 @@ Cells and rockets keep today's bonuses until then.
 | Moonstone Fine Buck | 135% | 138% | Twice the pellets at 60% damage **(owner)**, with a +15% bonus. Smaller hit effect |
 | Dwemer Centurion Slugs | 150% | 150% | Two slugs, 75% each. Heavy recoil, very hot |
 | Adamantium Penetrators | 160% | 160% | Half the pellets **(owner)** at 3.2x damage. Each has a 50% chance to pass into one more enemy at full damage |
-| Orichalcum Razor Slugs | 170% | 176% | One slug at 130%, then bleeding for 35% of the hit over 5 seconds |
-| Mithril Buckshot | 140% | 185% | Normal buckshot, simply strong. Quiet, a tenth of the weight |
-| Ebony Sand | 200% | 300% close, 200% mid-range, 0% far | Ten grains per pellet **(owner)**, 30% each |
-| Daedric Shells | 200% | 350% | The full blast lands as one hit at 175%, leaves a fire trail, then burns for the same damage again over 3 seconds |
+| Orichalcum Razor Slugs | 170% | 220% **(owner)** | One slug at 165%, then bleeding for a third of the hit over 5 seconds |
+| Mithril Buckshot | 140% | 280% | Normal buckshot, simply strong. Quiet, a tenth of the weight |
+| Ebony Sand | 200% | 350% close **(owner)**, about 230% mid-range, 0% far | Ten grains per pellet **(owner)**, 35% each |
+| Daedric Shells | 200% | 420% | The full blast lands as one hit at 210%, leaves a fire trail, then burns for the same damage again over 3 seconds |
 
 **Ebony Sand range:** full damage to 128 units (about 4 m), then falling steadily to nothing at 512 units (about 16 m).
 
@@ -42,22 +42,23 @@ Cells and rockets keep today's bonuses until then.
 | Dwemer Frag Rounds | 150% | 150% | 120% hit, a small blast for 25% of the hit (the target included), and 3 fragments behind for a third of the hit each |
 | Adamantium Bullets | 160% | 160% | Passes into one more enemy at full damage |
 | Orichalcum Small Gauge | 170% | 230% if all hit, about 170% in practice | Fires 5 small pellets in a wide spread |
-| Mithril Bullets | 140% | 175% | Normal, simply strong. Quiet, a tenth of the weight |
-| Ebony Black Powder | 200% | 400% per shot, 200% over time | The gun fires at half speed. Passes into one more enemy |
-| Daedric Bullets | 200% | 225% | Passes into one more enemy, and 3 fragments for a third of the hit each |
+| Mithril Bullets | 140% | 220% | Normal, simply strong. Quiet, a tenth of the weight |
+| Ebony Black Powder | 200% | 500% per shot, 250% over time | The gun fires at half speed. Passes into one more enemy |
+| Daedric Bullets | 200% | 280% | Passes into one more enemy, and 3 fragments for a third of the hit each |
 
 **Dwemer with Pistols 100:** the two effects add, so a hit makes 6 fragments instead of 3.
 
-**Black Powder:** half speed needs double damage just to break even, so +100% becomes 400% per shot. It also uses half as
-much ammo for the same damage. Only firing slows down, not reloading.
+**Black Powder:** half speed needs double damage just to break even, so 250% over time means 500% per shot. It also uses
+half as much ammo. Only firing slows down, not reloading.
 
 ## What changed from today's bonuses
 
 - **Unchanged:** Regular, Steel, Silver, Dwemer, Adamantium.
-- **Nearly unchanged:** Moonstone, and Orichalcum.
-- **Mithril goes up a lot** (+40% to +75% or +85%). It costs more than Orichalcum, so today it is worse for more money. If its
-  low weight and quiet shots are meant to pay for that, it should stay near +40%.
-- **Ebony and Daedric go up.** They are tied at +100% today, though Daedric costs 1.7 times as much.
+- **Nearly unchanged:** Moonstone, and Orichalcum bullets.
+- **Orichalcum shells** go to 220% and **Ebony shells** to 350% (owner, 2026-12-13).
+- **Mithril goes up a lot** (+40% to +180% for shells, +120% for bullets). The owner called the first draft's 185% and 175% very
+  underpowered. It now sits between Orichalcum and Ebony, as its price does.
+- **Daedric goes up to stay on top:** 420% for shells and 280% for bullets. **Ebony bullets** go up to stay above Mithril.
 - **Prices and weights:** no change proposed.
 
 ## Rules these need
@@ -105,10 +106,10 @@ is a precise round. Ebony is bigger and smokier to suit black powder. Daedric gr
 - **Moonstone Fine Buck:** "Twice the pellets, each lighter. Quiet. 38% more damage in total."
 - **Dwemer Centurion Slugs:** "Two slugs in one shell, loaded hot. Kicks hard. +50% damage."
 - **Adamantium Penetrators:** "Half the pellets, each far deadlier. Half of them punch through to the next enemy. +60% damage."
-- **Orichalcum Razor Slugs:** "A bladed slug that leaves its target bleeding for 5 seconds. +76% damage, bleeding included."
-- **Mithril Buckshot:** "Nearly weightless and quiet, and it hits far harder than it should. +85% damage."
-- **Ebony Sand:** "A storm of black grit. Devastating up close, harmless across a room. Triple damage at arm's length."
-- **Daedric Shells:** "The whole blast strikes as one and leaves a trail of fire. The target burns for as much again. +75% damage
+- **Orichalcum Razor Slugs:** "A bladed slug that leaves its target bleeding for 5 seconds. +120% damage, bleeding included."
+- **Mithril Buckshot:** "Nearly weightless and quiet, and it hits far harder than it should. +180% damage."
+- **Ebony Sand:** "A storm of black grit. Devastating up close, harmless across a room. +250% damage at arm's length."
+- **Daedric Shells:** "The whole blast strikes as one and leaves a trail of fire. The target burns for as much again. +110% damage
   before burning."
 
 **Bullets**
@@ -119,9 +120,9 @@ is a precise round. Ebony is bigger and smokier to suit black powder. Daedric gr
 - **Dwemer Frag Rounds:** "Bursts on impact and throws fragments into whatever stands behind. +50% damage, blast included."
 - **Adamantium Bullets:** "Passes through one enemy and into the next. +60% damage."
 - **Orichalcum Small Gauge:** "Turns any bullet gun into a small shotgun. Wildly inaccurate. Up to +130% damage."
-- **Mithril Bullets:** "A tenth of the weight, quiet, and far stronger than steel. +75% damage."
-- **Ebony Black Powder:** "Your gun fires half as fast. Each shot deals four times the damage and passes through one enemy."
-- **Daedric Bullets:** "Passes through one enemy and throws fragments from every hit. +125% damage."
+- **Mithril Bullets:** "A tenth of the weight, quiet, and far stronger than steel. +120% damage."
+- **Ebony Black Powder:** "Your gun fires half as fast. Each shot deals five times the damage and passes through one enemy."
+- **Daedric Bullets:** "Passes through one enemy and throws fragments from every hit. +180% damage."
 
 ## Questions for the owner
 
@@ -130,7 +131,6 @@ is a precise round. Ebony is bigger and smokier to suit black powder. Daedric gr
 2. **Orcish Razor Slugs:** one slug, or pellets that cause bleeding? The numbers above use one slug.
 3. **Dwemer Centurion Slugs:** do the two slugs share the blast, or does each carry a full one? The numbers above share it. Two
    full slugs would double the total to about 300%.
-4. **Mithril:** raise it to match its price, or keep it near +40% and let low weight and quiet shots be the reward?
 
 ## Risks to test
 
