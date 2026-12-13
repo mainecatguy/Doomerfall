@@ -9,6 +9,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 
 ## 2026-12-13
 
+- The play folder has Gun Test saves (every gun in every material, at five skill levels) and a Magic Test save. The tools that make them now cope with Schism's lower-case "game saved". ([how to remake them](tools/test_saves/README.md))
 - Townspeople spend the day all over town, houses included, instead of crowding shops and taverns. They stand in pairs and small circles facing each other, or alone. In a simulated City of Daggerfall, shops draw 2.7 times a house's crowd for their size (was 11) and taverns 4.5 times (was 9). The bridge changed, so both games must be rebuilt. ([notes](work/notes/20261212-231805.md))
 - Assembling a gun with mod packs keeps its Daggerfall material, and Daggerfall now knows about the new gun. Its other properties carry over too, which the owner has not decided. The bridge changed. ([notes](work/notes/20261212-233537-bugfixb.md))
 - Names under the crosshair show from 125 units instead of 96 for items, containers, doors and monsters (dungeon doors: was 64). Use still reaches as far as before. ([notes](work/notes/20261213-000240.md))

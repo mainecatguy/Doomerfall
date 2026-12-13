@@ -24,7 +24,6 @@ to `work/refinement/` with a "Sent back" note.
 - Open owner questions from merged work: Doomguy borrows the Warrior's attributes, biography and broadsword; picking a self spell casts it at once.
 
 ## Ready, highest priority first
-0d. `testsaves` 01 (`work/queue/testsaves/held/01.opus.gun-test.md`), approved by the owner, 2026-12-09, **high priority**: both generators are merged (2026-12-12). Left, once the play folder has a current build: run `python tools/test_saves/gun_test.py` (about 45 minutes) and `python tools/test_saves/magic_test.py` so the saves land in the play save folder.
 0f. `heat` 02 (`work/queue/heat/02.opus.per-gun-heat-test-batch.md`, **high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`.
 
 ##Medium 
