@@ -11,6 +11,9 @@ The halo is never touched (rebuild draws it unchanged).
 Tried and dropped: peeling a fixed number of px off the outer edge. Thin bands vanished (the combat shotgun lost its white core at
 4 px), and a single shared muzzle point put wrap-around flashes behind the gun.
 
+Distances start at the visible gun, not the whole gun: RLChaingun's flash is drawn over its barrels, and measuring from the hidden
+outline lost its white core at every size but 100%.
+
 band_balance is the self-check: 1.0 = all bands kept the same share; 0 = a band vanished."""
 import numpy as np
 import imgops as I
@@ -32,7 +35,7 @@ def nearest_gun_point(query, gun, chunk=2048):
 def resize_map(d, s):
     """The resize as a lookup: (dst_y, dst_x, src_y, src_x) for every destination pixel that samples inside the frame.
     It depends only on the gun outline, the flash's box and s, so a game can compute it once per frame and size and reuse it."""
-    fm, gun = d.flash[..., 3] > 0, d.gun[..., 3] > 0
+    fm = d.flash[..., 3] > 0; gun = (d.gun[..., 3] > 0) & ~fm     # only the gun you can see: RLChaingun's flash covers part of it
     H, W = fm.shape
     fy, fx = np.nonzero(fm); g = int(np.ceil(max(np.ptp(fy), np.ptp(fx)) * max(s - 1, 0))) + 1
     box = np.zeros_like(fm); box[max(fy.min() - g, 0):fy.max() + g + 1, max(fx.min() - g, 0):fx.max() + g + 1] = True

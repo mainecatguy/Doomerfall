@@ -2,6 +2,9 @@
 Steps only read the layers decompose.py made; they never relabel pixels.
 
   size      resize.resize_flash (the glow fades with the kept share, as everywhere else)
+  colour    recolour.recolour: the whole flash, its halo and its light on the gun turn to a preset or an OKLab hue
+  core      lift and whiten the inner flash, fading to nothing at the rim: a bigger, hotter core
+  fire      hue by heat: a warm yellow-white middle turning to the ammo's hue at the edge, so it still looks like fire
   rim_tint  turn the hue of the flash's outer (darker) band, fading to nothing toward the white core. Optionally lift its
             lightness and drain some chroma (pinker = lighter and softer than red).
   sparks    short streaks flying out of the flash's outer edge: a bright head on the outside, a tail that dims back into
@@ -16,15 +19,28 @@ import imgops as I
 import resize as R
 import recolour as C
 
+# The ten ammo tiers, lowest first. Sizes and colours: work/notes/20261213-ammo-types-proposal.md, "Flash" (it marks which are the
+# owner's). Rule (owner): each must still look like something that could credibly be an explosion.
 AMMO = {
-    'iron':   [],
-    'steel':  [('size', 1.10)],
+    'Regular':    [],
+    'Steel':      [('size', 1.10)],
+    'Silver':     [('size', .85), ('colour', 271)],                                      # the plasma shotgun's flash (PSHOB0: hue 271)
+    'Moonstone':  [('size', .65), ('rim_tint', dict(turn=-14, lift=.05, chroma=.8))],
+    'Dwemer':     [('size', 1.30), ('core', dict(lift=.10, chroma=.75))],
+    'Adamantium': [('size', 1.10), ('fire', dict(rim=50))],
+    'Orichalcum': [('size', 1.20), ('fire', dict(rim=142))],
+    'Mithril':    [('size', .70), ('fire', dict(rim=185))],
+    'Ebony':      [('size', 1.40), ('fire', dict(rim=305, lift=-.06))],
+    'Daedric':    [('size', 1.50), ('rim_tint', dict(turn=-6, lift=-.28, chroma=.85))],
+}
+# Tried on 2026-12-09. Painted sparks and speckles were dropped: a shot lasts a frame or two, so they read as noise.
+TRIED = {
+    'green_flat':  [('size', 1.20), ('colour', 'green')],            # 2026-12-13: one hue all through reads as slime, not fire
+    'teal_flat':   [('size', .70), ('colour', 185)],
+    'violet_flat': [('size', 1.40), ('colour', 'violet')],
     'silver_tint':    [('rim_tint', dict(turn=-16, lift=-.02, chroma=.85))],
     'silver_speckle': [('speckles', dict(hue=255, share=.05, L=.82, chroma=.10))],
-    'silver':         [('rim_tint', dict(turn=-16, lift=-.02, chroma=.85)), ('speckles', dict(hue=255, share=.05, L=.82, chroma=.10))],
     'silver_sparks':  [('sparks', dict())],
-    'silver_tint_sparks': [('rim_tint', dict(turn=-16, lift=-.02, chroma=.85)), ('sparks', dict())],
-    'elvish': [('size', .65), ('rim_tint', dict(turn=-14, lift=.05, chroma=.8))],
 }
 
 
@@ -48,6 +64,38 @@ def rim_tint(flash, ref, turn, lift=0.0, chroma=1.0):
     Cc = Cc * (1 + (chroma - 1) * w)
     out = flash.copy()
     out[m, :3] = I.to_srgb8(C.fit_gamut(np.stack([Lab[:, 0] + lift * w, Cc * np.cos(h), Cc * np.sin(h)], 1)))
+    return out
+
+
+def fire(flash, ref, rim, core=95, lift=0.0):
+    """Hue by heat: the hot middle keeps a warm fire hue (`core`), turning to `rim` at the dark edge the short way round, so a
+    coloured flash still reads as burning. Lightness is kept, apart from `lift` at the rim."""
+    m = flash[..., 3] > 0
+    if not m.any(): return flash
+    w = rim_weight(flash, ref)[m] ** .5
+    Lab = C.lab(I.to_linear(flash[m][:, :3])); Cc = np.hypot(Lab[:, 1], Lab[:, 2])
+    h = np.radians(core + ((rim - core + 180) % 360 - 180) * w)
+    out = flash.copy()
+    out[m, :3] = I.to_srgb8(C.fit_gamut(np.stack([Lab[:, 0] + lift * w, Cc * np.cos(h), Cc * np.sin(h)], 1)))
+    return out
+
+
+def red_only(halo, fn):
+    """Apply a flash step to the red flame in the halo layer; its gold light on the barrel stays gold."""
+    out = halo.copy(); red = halo.copy(); m = halo[..., 3] > 0
+    if not m.any(): return out
+    Lab = C.lab(I.to_linear(halo[m][:, :3])); keep = np.degrees(np.arctan2(Lab[:, 2], Lab[:, 1])) < 45
+    m[m] = keep; red[~m, 3] = 0; out[m] = fn(red)[m]
+    return out
+
+
+def hot_core(flash, ref, lift, chroma):
+    m = flash[..., 3] > 0
+    if not m.any(): return flash
+    w = 1 - rim_weight(flash, ref)[m]
+    Lab = C.lab(I.to_linear(flash[m][:, :3])); Lab[:, 0] = np.minimum(Lab[:, 0] + lift * w, 1)
+    Lab[:, 1:] *= (1 + (chroma - 1) * w)[:, None]
+    out = flash.copy(); out[m, :3] = I.to_srgb8(C.fit_gamut(Lab))
     return out
 
 
@@ -112,11 +160,15 @@ def sparks(flash, gun, count=8, length=(5, 10), hue=250, head=(.97, .05), tail=(
 
 def apply(d, ammo):
     """-> the frame drawn with this ammo's flash."""
-    import decompose as D
-    flash, kept = d.flash, 1.0
-    for step, arg in AMMO[ammo]:
+    flash, halo, change, kept = d.flash, d.halo, d.change, 1.0
+    for step, arg in (AMMO.get(ammo) or TRIED.get(ammo) or []):
         if step == 'size': flash, kept = R.resize_flash(d, arg)
-        elif step == 'rim_tint': flash = rim_tint(flash, d.flash, **arg)
+        elif step == 'colour': flash, halo, change = C.recolour(d, flash, arg)
+        elif step in ('rim_tint', 'fire'):
+            fn = lambda x, f=globals()[step], a=arg: f(x, d.flash, **a)
+            flash, halo = fn(flash), red_only(halo, fn)
+            if step == 'fire': change = C.recolour(d, flash, arg['rim'])[2]     # the light on the gun takes the edge colour
+        elif step == 'core': flash = hot_core(flash, d.flash, **arg)
         elif step == 'speckles': flash = speckles(flash, **arg)
         elif step == 'sparks': flash = sparks(flash, d.gun[..., 3] > 0, **arg)
-    return D.rebuild(d, min(kept, 1.0), flash)
+    return C.rebuild(d, min(kept, 1.0), flash, halo, change)

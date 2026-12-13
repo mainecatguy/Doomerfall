@@ -60,6 +60,17 @@ Write sheets and check output **outside the repo**, because they contain game ar
 - Presets: original, amber (70), green (142), cyan (200), blue (262), violet (305), white (hue kept, chroma x .15).
 - Sizes above 100% already worked (120% was an owner request); 150% also looks clean on the sample guns.
 
+## The ten ammos (2026-12-13)
+
+- Recipes: `ammo_fx.AMMO`. Sizes and colours come from `work/notes/20261213-ammo-types-proposal.md`.
+  Review sheets: `python ammo_sheet.py OUTDIR RLShotgun,RLPistol --wrap 5`.
+- Owner rule: each flash must look like something that could credibly be an explosion. So coloured flashes use the `fire` step: a warm
+  yellow-white middle turning to the ammo's hue at the edge. One hue all through (`colour`) read as slime in green and teal. Silver
+  keeps `colour`, because it copies the plasma shotgun.
+- The light on the gun takes the edge colour. Retinting only the vivid pixels over the gun left streaks on hands, so that was dropped.
+- Resizing measures from the visible gun. RLChaingun's flash covers part of its barrels, and measuring from the hidden outline lost its
+  white core at every size but 100%.
+
 ## Self-checks (`check_all.FLAGS`, `resize.band_balance`)
 
 | Check | Limit | Meaning |
