@@ -5,7 +5,9 @@ Feature: Ammo and ammo tiers
 Order: 4
 Summary: penetration, bleeding, burning, and fragments, for shells and bullets.
 
-Draft, not approved. Model: opus. Lane: `ammotypes` 04, after `ammotypes` 02 and 03. **Waiting on:** the owner's answer on
+Draft, not approved. Model: opus. Lane: `ammotypes` 04.
+
+**Runs after:** `ammotypes` 03. **Waiting on:** the owner's answer on
 `20261213-adamantium-second-enemy`.
 
 Build one shared version of each effect, used by both shells and bullets. Daedric uses the game's existing burn, so plasma at Energy

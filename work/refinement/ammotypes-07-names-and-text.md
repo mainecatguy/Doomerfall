@@ -5,7 +5,9 @@ Feature: Ammo and ammo tiers
 Order: 7
 Summary: names such as Steel Slugs and Ebony Black Powder, item text, and the manual.
 
-Draft, not approved. Model: opus. Lane: `ammotypes` 07, after `ammotypes` 02 to 04.
+Draft, not approved. Model: opus. Lane: `ammotypes` 07.
+
+**Runs after:** `ammotypes` 04, because the text uses its measured numbers.
 
 Use the names and text in `work/notes/20261213-ammo-types-proposal.md`, "Item descriptions". Where a measured number turned out different, use the measured one. Leave out
 "quiet" for Moonstone and Mithril unless `elven-ammo-quiet` has been built. The text is the flash-layers session's proposal, which the owner has not commented on.

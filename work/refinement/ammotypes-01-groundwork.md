@@ -7,6 +7,8 @@ Summary: shells, bullets, rockets and cells can each have their own bonus for a 
 
 Draft, not approved. Model: opus. Lane: `ammotypes` 01.
 
+**Runs after:** nothing. It can start now, next to `projectiletag` 01.
+
 Ammo materials already work: guns load them, use them up, and get their damage bonus. But each material has one damage bonus for all four kinds
 of ammo (`Tiers` in `DoomerfallAmmoTiers.cs`), and Ebony shells and Ebony bullets are about to need different ones. Give each kind its own.
 

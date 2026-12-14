@@ -5,34 +5,47 @@ Feature: Ammo and ammo tiers
 Order: 3
 Summary: Moonstone Gemini Rounds, Orichalcum Small Gauge and Ebony Black Powder.
 
-Draft, not approved. Model: opus. Lane: `ammotypes` 03, after `ammotypes` 01 and `projectiletag` 02.
+Draft, not approved. Model: opus. Lane: `ammotypes` 03.
 
-Build the hits, damage, spread and fire rate in `work/notes/20261213-ammo-types-proposal.md`, "Bullets", following "Rules these need". Black Powder passing through enemies is in `ammotypes` 04.
+**Runs after:** `ammotypes` 02. Both change how a gun fires its ammo.
 
-Watch for one trap, found by reading the code and not tested: `CountShot` in `DoomerfallAutomatics.zs` restarts the Automatics burst
-after more than 10 tics without a shot, even with the trigger held. At half speed, slower guns would get the burst bonus on every shot.
-The manual says the burst restarts when you let go of the trigger.
+100% is what the same gun does with Regular Bullets when everything hits. **Bold** was set by the owner; the rest is proposed.
 
-The numbers are in `work/notes/20261213-ammo-types-proposal.md`. **(owner)** marks what the owner set in words. The rest is the flash-layers session's
-proposal, which the owner saw as a table on 2026-12-13.
+## Build in this card
 
-Owner's words (2026-12-13; "Elven" is now named Moonstone, "Orcish" Orichalcum):
+| Bullet | Total damage per shot | What one bullet becomes | Damage of each | Spread | Firing speed |
+|---|---|---|---|---|---|
+| Moonstone Gemini Rounds | 130% | **1 bullet that hits twice** | 65% of a normal bullet | The gun's own | Normal |
+| Orichalcum Small Gauge | 185% | **A small shell:** 5 pellets | 37% of a normal bullet | **Much wider:** the Shotgun's, 6.5 degrees wide and 3 tall | Normal |
+| Ebony Black Powder | **340%** | 1 bullet | **340%** of a normal bullet | The gun's own | **Half**, so 170% over time |
 
-> Elven Gemini Rounds: 2x hits on a single bullet (doesn't flash multiple times), smaller flash
-> [...]
-> Orcish Small Gauge: Converts the pistol ammo to a small shell, much less accurate, even more damage to compensate.
-> Ebony Black Powder: Doubles the frame delay on any weapon firing it. GReatly increased damage on top of its innate damage. +1 Pen.
+## Stay as they are, or come later
 
-Further clarification (2026-12-13): "Black powder take to 340"
+| Bullet | Total damage | |
+|---|---|---|
+| Regular, Steel, Silver, **Mithril** | 100%, 120%, 110%, **140%** | Normal bullets, same as today |
+| Dwemer, Adamantium, Daedric | Keep today's bonus for now | Built in `ammotypes` 04 |
 
-Done when:
-- Gemini Rounds hit twice per bullet, use one round, and show one flash and one sound. Small Gauge fires small pellets from any
-  bullet gun, and the gun keeps its own skill.
-- Black Powder halves the firing speed of a pistol, a rifle and a chaingun (the notes give the measured rates) and does not slow
-  reloading.
-- The notes give the measured damage per shot and per second on one enemy at 6, 12, 18 and 24 m, next to the proposal's.
+## Rules
 
-Links: `work/notes/20261213-ammo-types-proposal.md` (numbers), `work/notes/20261213-ammo-types-owner-words.md` (the whole talk, in order).
+- Each bullet still uses one round. Gemini Rounds show one flash and play one sound.
+- A gun firing Small Gauge keeps its own skill: a pistol still counts as a pistol.
+- Black Powder slows only firing, not reloading.
+- Perks that depend on a gun's speed use its normal speed with Black Powder.
+- Flat skill bonuses aren't multiplied by extra hits. The Pistols bonus counts once per shot and is always exactly 100. The Automatics +25
+  and +7 count once per bullet, added before the bullet splits.
+- The Automatics slow and extra damage taken count on every hit.
+- These totals replace today's ammo bonus. Gun material, skills and attributes still multiply it as they do now.
+- Black Powder passing through enemies is in `ammotypes` 04.
 
-If some part of this card can't be done as written, make the fixes you can, and say in the notes what couldn't be done
-and what remains.
+**A trap, found by reading the code and not tested:** `CountShot` in `DoomerfallAutomatics.zs` restarts the Automatics burst after more than 10
+tics without a shot, even with the trigger held. At half speed, slower guns would get the burst bonus on every shot. The burst should
+restart only when the player lets go of the trigger, as the manual says.
+
+## Done when
+
+- On one enemy with everything hitting, each bullet does its total damage per shot.
+- Black Powder halves the firing speed of a pistol, a rifle and a chaingun. The notes give the measured speeds.
+- Holding the trigger with Black Powder gives the Automatics burst bonus only once.
+
+Links: `work/notes/20261213-ammo-types-proposal.md` (the full proposal), `work/notes/20261213-ammo-types-owner-words.md` (what the owner said).

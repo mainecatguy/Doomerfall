@@ -5,7 +5,9 @@ Feature: Ammo and ammo tiers; Gun materials
 Order: 2
 Summary: switching guns or ammo no longer changes the damage of a projectile already in the air.
 
-Draft, not approved. Model: opus. Lane: `projectiletag` 02, after `projectiletag` 01 and `ammotypes` 01.
+Draft, not approved. Model: opus. Lane: `projectiletag` 02.
+
+**Runs after:** `projectiletag` 01 and `ammotypes` 01, both merged.
 
 The damage bonus is looked up when a projectile hits, not when it is fired. Daggerfall sends Doom one damage bonus, for the gun in the
 player's hands and the ammo loaded in it right now. Fire an Ebony rocket, switch to a pistol with Regular bullets before it lands, and

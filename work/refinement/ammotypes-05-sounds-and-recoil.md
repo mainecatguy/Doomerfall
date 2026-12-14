@@ -5,8 +5,9 @@ Feature: Ammo and ammo tiers
 Order: 5
 Summary: each ammo changes the gun's own shot: volume, pitch and bass. Dwemer adds recoil.
 
-Draft, not approved. Model: opus. Lane: `ammotypes` 05. It can run at the same time as `ammotypes` 01 and `projectiletag` 01:
-Doom already knows which ammo is loaded.
+Draft, not approved. Model: opus. Lane: `ammotypes` 05.
+
+**Runs after:** nothing. It can run next to any of the others: Doom already knows which ammo is loaded.
 
 Apply the table in `work/notes/20261213-ammo-types-proposal.md`, "Sound", to the gun's own firing sound. If the engine can't change bass and treble while playing, say so in the
 notes and use volume and pitch only. Dwemer kicks the view up about 2 degrees more than normal. The table and the 2 degrees are the

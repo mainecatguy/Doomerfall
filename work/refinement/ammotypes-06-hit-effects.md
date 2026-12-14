@@ -5,7 +5,9 @@ Feature: Ammo and ammo tiers
 Order: 6
 Summary: Silver, Moonstone and Ebony Sand hit effects, with Silver's copied into our mod.
 
-Draft, not approved. Model: opus. Lane: `ammotypes` 06, after `ammotypes` 02 and 03.
+Draft, not approved. Model: opus. Lane: `ammotypes` 06.
+
+**Runs after:** `ammotypes` 03.
 
 Give Silver, Moonstone and Ebony Sand their own hit effects.
 
