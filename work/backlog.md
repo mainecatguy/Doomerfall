@@ -13,9 +13,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 ## Waiting for your approval
 
 - [Ammo that pierces, bleeds, burns and bursts](refinement/ammotypes-04-effects.md): penetration, bleeding, burning, and fragments, for shells and bullets. (**critical**)
-- [Each ammo sounds different](refinement/ammotypes-05-sounds.md): each ammo changes the gun's own shot: volume, pitch, bass and treble. (**critical**)
 - [Review when gun drawing is precalculated, where it's stored, and how it stays correct](refinement/gunflash-05-review-the-precalculations.md): a report for the owner on when the precalculations are made, where they are kept, and how they are maintained and invalidated. (**critical**)
-- [Loud ammo plays louder than normal](refinement/soundroom-01-room-above-normal-volume.md): the default master volume goes to 60% and every sound is turned down to match, so the game sounds the same but the loud ammos can go up to 120%. (**critical**)
 - [Ammo hits look different](refinement/ammotypes-06-hit-effects.md): Silver, Moonstone and Ebony Sand hit effects, with Silver's copied into our mod. (**critical**)
 - [The new ammos have names and descriptions](refinement/ammotypes-07-names-and-text.md): names such as Steel Slugs and Ebony Black Powder, item text, and the manual. (**critical**)
 - [Monster hits use Daggerfall's resistances by damage type](refinement/armor-01-damage-types.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 01. (**high**)
@@ -232,3 +230,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 ## Left over from finished cards
 
 - [Test tool changes that were never merged](backlog/unmerged-test-tool-changes.md): Commits c215825d and c8f44edf on `overnight/harness` add a `-dftesthp` Daggerfall test hook, `tools/common/unminimized.py` and changes to 9 test scripts. They are from early December and need rechecking before a merge. ... (**low**)
+
+## Other
+
+- [Loud ammo plays louder than normal](backlog/loud-ammo-over-100-volume.md): some ammos play louder than a gun's normal volume. Holds the owner's numbers.

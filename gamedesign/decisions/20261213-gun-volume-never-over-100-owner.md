@@ -22,10 +22,14 @@ Last:
 
 > Take volume over 100% out of the card and put it in a card in refinement while we wait for the agent
 
-**What stands:**
-- For now no ammo plays louder than 100%. The quiet ammos still play quieter.
-- Louder than 100% is a separate draft the owner has not decided on: a 60% default master volume, with the sound player playing every sound at 80% unless told
-  otherwise, so loud ammo can reach 120% of normal. No sound is edited one by one. Black Powder would be 120%, not 160%.
-- A volume the player has set is never changed, and nothing may distort.
+Asked whether to lift the limit on just the loud shots:
 
-Cards: `work/refinement/ammotypes-05-sounds.md`, then `work/refinement/soundroom-01-room-above-normal-volume.md`.
+> no we definitely must not EVER violate the contract that volume doesn't exceed master volume. that's an inviolable limit. Anyway... for now... put loudness going over 100% in the backlog just hold on to my original numbers as for the actual sound card. Anyway. I'm good with all this. One thing we need to be careful to do is not load different sounds when they change ammo, tehse should just be distortion effects, we don't duplicate sounds or something right we just want to have modifiers to sound effects in the engine playback unless that's problematic to add
+
+**What stands:**
+- **Inviolable: no sound ever plays louder than the player's master volume allows.** This covers every sound in the game.
+- No ammo plays louder than 100%. The quiet ammos still play quieter. Going over 100% is in the backlog with the owner's numbers.
+- Ammo changes the gun's own sound as it plays. No separate sounds are loaded and no sounds are copied, unless that is a problem to add.
+- A volume the player has set is never changed.
+
+Cards: `ammotypes` 05, and `work/backlog/loud-ammo-over-100-volume.md`.

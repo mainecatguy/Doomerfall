@@ -349,7 +349,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Ammo is Daggerfall inventory stacks in material tiers, with its own icons, names and prices, and sold in shops.
 - Missing: Silver and elven ammo bonuses are undecided, and energy cells are still easy to find.
-- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-04-effects.md, refinement/ammotypes-06-hit-effects.md, refinement/ammotypes-07-names-and-text.md, questions/20261213-adamantium-second-enemy.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, queue/gunflash/01.opus.port-to-engine.md, backlog/ammo-and-materials-mod.md, queue/projectiletag/01.opus.own-system.md, queue/ammotypes/held/02.opus.shells.md, queue/ammotypes/held/03.opus.bullets.md, queue/ammotypes/held/08.opus.review-black-powder-guns.md, queue/ammotypes/01.opus.groundwork.md, queue/projectiletag/held/02.opus.damage-from-the-tag.md, refinement/ammotypes-05-sounds.md, refinement/ammotypes-09-dwemer-recoil.md, refinement/soundroom-01-room-above-normal-volume.md
+- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-04-effects.md, refinement/ammotypes-06-hit-effects.md, refinement/ammotypes-07-names-and-text.md, questions/20261213-adamantium-second-enemy.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, queue/gunflash/01.opus.port-to-engine.md, backlog/ammo-and-materials-mod.md, queue/projectiletag/ran/01.opus.own-system.md, queue/ammotypes/held/02.opus.shells.md, queue/ammotypes/held/03.opus.bullets.md, queue/ammotypes/held/08.opus.review-black-powder-guns.md, queue/ammotypes/01.opus.groundwork.md, queue/projectiletag/held/02.opus.damage-from-the-tag.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, queue/ammotypes/held/05.opus.sounds.md
 - Lanes: ammo, ammotiers, ammoinv, ammoicon, ammoname, ammopile, ammoprices, ammosize, ammosizefix, autoreload, storeammo
 - Checked: 2026-12-13
 - Test save: Gun Test
@@ -361,7 +361,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour.
 - Missing: Daggerfall's material hit bonus is not yet a damage bonus.
-- Open work: backlog/tint-prefetch.md, refinement/gunflash-05-review-the-precalculations.md, queue/gunflash/01.opus.port-to-engine.md, queue/gunflash/held/02.opus.audit-and-simple-speedups.md, queue/gunflash/held/03.opus.precalculate.md, queue/gunflash/held/04.opus.gpu.md, backlog/ammo-and-materials-mod.md, queue/projectiletag/01.opus.own-system.md, queue/projectiletag/held/02.opus.damage-from-the-tag.md, oversights/20261213-gunflash-game-path-never-run.md
+- Open work: backlog/tint-prefetch.md, refinement/gunflash-05-review-the-precalculations.md, queue/gunflash/01.opus.port-to-engine.md, queue/gunflash/held/02.opus.audit-and-simple-speedups.md, queue/gunflash/held/03.opus.precalculate.md, queue/gunflash/held/04.opus.gpu.md, backlog/ammo-and-materials-mod.md, queue/projectiletag/ran/01.opus.own-system.md, queue/projectiletag/held/02.opus.damage-from-the-tag.md, oversights/20261213-gunflash-game-path-never-run.md, oversights/20261213-spawnparent-rename-ammotypes.md
 - Lanes: weaponmaterials, materials, doommaterial, materialtint, droplabel
 - Checked: 2026-12-13
 - Test save: Gun Test
@@ -976,7 +976,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Pistols, Rifles, Shotguns, Automatics, Explosives, Energy Weapons and Jumping have perks at 25, 50, 75 and 100 with popups.
 - Missing: A perks screen with toggles is unbuilt.
-- Open work: backlog/perks-screen.md, backlog/projectile-shotgun-pellets.md, backlog/nanomachic-rifle-mode.md, queue/burstreset/01.opus.letting-go-resets-the-burst.md
+- Open work: backlog/perks-screen.md, backlog/projectile-shotgun-pellets.md, backlog/nanomachic-rifle-mode.md, queue/burstreset/ran/01.opus.letting-go-resets-the-burst.md, oversights/20261213-untagged-deferred-gun-shots.md
 - Lanes: skillperks, perknumbers, perkpopups
 - Checked: 2026-12-13
 - Test save: Gun Test

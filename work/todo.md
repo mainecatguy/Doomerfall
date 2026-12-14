@@ -25,16 +25,11 @@ to `work/refinement/`.
 ## Critical
 
 - [Groundwork for the new ammo types](queue/ammotypes/01.opus.groundwork.md): each kind of ammo can have its own bonus for a material, one shared way for ammo to change a shot, and a list of the guns and their barrels. (**critical**, lane `ammotypes`, approved 2026-12-13)
-- [Make projectile tagging its own reusable system](queue/projectiletag/01.opus.own-system.md): a projectile tagging class with a small, clean engine extension, separate from the rest of Doomerfall so another mod can use it. (**critical**, lane `projectiletag`, approved 2026-12-13)
 
 ## High
 
 - [The test bot reads and answers Daggerfall windows](queue/questbot/01.opus.read-and-answer-windows.md): the bot can read any Daggerfall window as text, answer it, and see its active quests. (**high**, lane `questbot`, approved 2026-12-13)
 - [The test bot finds its way to people, items, enemies and exits](queue/questbot/02.opus.find-and-reach-things.md): one command takes the bot to a quest person, item, enemy or exit, in dungeons, towns and buildings. (**high**, lane `questbot`, approved 2026-12-13)
-
-## Very low
-
-- [Letting go of the trigger resets the Automatics burst bonus](queue/burstreset/01.opus.letting-go-resets-the-burst.md): the burst bonus resets the moment the player lets go of the trigger, and never while it is held. (**very low**, lane `burstreset`, approved 2026-12-13)
 
 ## Held until a condition is met
 
@@ -44,6 +39,7 @@ to `work/refinement/`.
 - [Shells: slugs, fine buck and sand](queue/ammotypes/held/02.opus.shells.md): Steel Slugs, Dwemer Centurion Slugs, Fine Buckshot (Moonstone), Adamantium Penetrators and Ebony Sand. (**critical**, lane `ammotypes`, approved 2026-12-13, held: ammotypes 01 must be merged into integration first)
 - [A projectile keeps the damage bonus of the gun and ammo that fired it](queue/projectiletag/held/02.opus.damage-from-the-tag.md): switching guns or ammo no longer changes the damage of a projectile already in the air. (**critical**, lane `projectiletag`, approved 2026-12-13, held: projectiletag 01 and ammotypes 01 must be merged into integration first. Nothing waits for this card)
 - [Bullets: Gemini Rounds, Small Gauge and Black Powder](queue/ammotypes/held/03.opus.bullets.md): Gemini Rounds (Moonstone), Orichalcum Small Gauge and Ebony Black Powder. (**critical**, lane `ammotypes`, approved 2026-12-13, held: ammotypes 01 must be merged into integration first)
+- [Each ammo sounds different](queue/ammotypes/held/05.opus.sounds.md): each ammo changes the gun's own shot: volume, pitch, bass and treble. (**critical**, lane `ammotypes`, approved 2026-12-13, held: ammotypes 01 must be merged into integration first)
 - [Review Black Powder on every bullet gun](queue/ammotypes/held/08.opus.review-black-powder-guns.md): try every bullet gun in DRLA and base Doom with Black Powder and report which ones behave oddly. (**critical**, lane `ammotypes`, approved 2026-12-13, held: ammotypes 03 must be merged into integration first)
 - [Haiku plays the main quest dungeons, one at a time](queue/questbot/held/03.opus.haiku-plays-main-quest-dungeons.md): a Haiku player does each main quest dungeon from its own save, with a very powerful character, and reports what is broken. (**high**, lane `questbot`, approved 2026-12-13, held: questbot 01 and 02 must be merged into integration first)
 - [Replay the main quest dungeons fast and out of sight](queue/questbot/held/04.opus.replay-the-main-quest.md): the dungeons Haiku finished play again by themselves, unseen and as fast as possible, as a weekly test. (**high**, lane `questbot`, approved 2026-12-13, held: questbot 03 must be merged into integration first)
@@ -52,4 +48,6 @@ to `work/refinement/`.
 
 ## Finished running, waiting to be merged
 
+- [Make projectile tagging its own reusable system](queue/projectiletag/ran/01.opus.own-system.md): a projectile tagging class with a small, clean engine extension, separate from the rest of Doomerfall so another mod can use it. (**critical**, lane `projectiletag`, approved 2026-12-13)
 - [heat 02: per-gun heat values, thermal pulse and BFG burst, as a play-test batch](queue/heat/ran/02.opus.per-gun-heat-test-batch.md): (**high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`. (**high**, lane `heat`, approved 2026-12-10)
+- [Letting go of the trigger resets the Automatics burst bonus](queue/burstreset/ran/01.opus.letting-go-resets-the-burst.md): the burst bonus resets the moment the player lets go of the trigger, and never while it is held. (**very low**, lane `burstreset`, approved 2026-12-13)
