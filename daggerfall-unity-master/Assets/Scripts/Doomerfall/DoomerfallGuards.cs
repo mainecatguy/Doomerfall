@@ -78,10 +78,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             public List<KeptGuard> guards = new List<KeptGuard>();
         }
 
+        // The ids as hex text: a guard id has its top bit set, which the serializer's Int64 cannot hold.
         public sealed class KeptGuard
         {
-            public ulong id;
-            public ulong loadID;
+            public string id;
+            public string loadID;
             public int corpse;
             public bool outdoor;
             public float worldX, worldZ;
@@ -129,7 +130,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 DaggerfallEnemy enemy = c.Value ? c.Value.GetComponent<DaggerfallEnemy>() : null;
                 if (!enemy)
                     continue;
-                KeptGuard kept = new KeptGuard { id = c.Key, loadID = enemy.LoadID };
+                KeptGuard kept = new KeptGuard { id = c.Key.ToString("x16"), loadID = enemy.LoadID.ToString("x16") };
                 corpses.TryGetValue(c.Key, out kept.corpse);
                 Vector2 world;
                 kept.outdoor = outdoorWorld.TryGetValue(c.Key, out world);
@@ -157,23 +158,32 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             pending.Clear();
             known.Clear();
             int joined = 0;
+            // A restored enemy registers its LoadID with the state manager only in its Start, a frame after OnLoad, so
+            // the copies are found among the enemies themselves (RestoreEnemyData sets each LoadID as it creates it).
+            Dictionary<ulong, DaggerfallEnemy> byLoadID = new Dictionary<ulong, DaggerfallEnemy>();
+            foreach (DaggerfallEnemy e in FindObjectsOfType<DaggerfallEnemy>())
+                byLoadID[e.LoadID] = e;
             foreach (KeptGuard k in kept)
             {
-                SerializableEnemy restored = SaveLoadManager.StateManager.GetEnemy(k.loadID);
+                ulong id, loadID;
+                DaggerfallEnemy restored = null;
+                if (ulong.TryParse(k.id, System.Globalization.NumberStyles.HexNumber, null, out id) &&
+                    ulong.TryParse(k.loadID, System.Globalization.NumberStyles.HexNumber, null, out loadID))
+                    byLoadID.TryGetValue(loadID, out restored);
                 if (!restored)
                 {
-                    bridge.LogLine(string.Format("guards: kept {0:x16} has no restored copy (LoadID {1})", k.id, k.loadID));
+                    bridge.LogLine(string.Format("guards: kept {0} has no restored copy (LoadID {1})", k.id, k.loadID));
                     continue;
                 }
                 GameObject guard = restored.gameObject;
-                copies[k.id] = guard;
-                corpses[k.id] = k.corpse;
+                copies[id] = guard;
+                corpses[id] = k.corpse;
                 known.Add(guard);
                 MakeInert(guard);
                 if (k.outdoor)
                 {
-                    outdoorWorld[k.id] = new Vector2(k.worldX, k.worldZ);
-                    outdoorNumber[k.id] = k.number;
+                    outdoorWorld[id] = new Vector2(k.worldX, k.worldZ);
+                    outdoorNumber[id] = k.number;
                 }
                 joined++;
             }

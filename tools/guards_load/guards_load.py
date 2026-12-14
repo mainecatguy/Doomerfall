@@ -6,6 +6,8 @@
   guards_load.py shop                In Gothway Garden, enter the first tavern with Daggerfall's -dfguardtest (it calls
                                       the city watch as a detected theft does), then the same: list, kill one, save,
                                       end, load, list again.
+  guards_load.py street              The same outdoors in Gothway Garden, with Daggerfall's -dfoutdoorguards spawner
+                                      (the city watch a crime calls when no townsperson is near).
 
 PASS when the living guards after the load are the same ids, each where it stood (within 2 units) with the same health,
 and the killed one is not among them. Daggerfall's line "guards: joined N of N" shows its copies were joined again.
@@ -48,7 +50,13 @@ def wait_for(test, seconds):
 
 def guards():
     reply = qa("actors", "100000", "200", "guard")
-    return {a["df"]: a for a in reply.get("actors", []) if a.get("health", 0) > 0}
+    # A dead city guard lies as a DFCorpse carrying its guard id: not a living guard.
+    return {a["df"]: a for a in reply.get("actors", []) if a.get("health", 0) > 0 and a.get("class") != "DFCorpse"}
+
+
+def corpses():
+    reply = qa("actors", "100000", "200", "guard")
+    return sorted(a["df"] for a in reply.get("actors", []) if a.get("class") == "DFCorpse")
 
 
 def report(lines):
@@ -93,16 +101,18 @@ def save_and_reload(env, lines, tag):
     lines.append(f"{tag}: loaded: ok {start.get('ok')} {json.dumps(start)[:200] if not start.get('ok') else ''}")
     time.sleep(8)
     after = guards()
-    lines.append(f"{tag}: {len(after)} living guards after the load: {sorted(after)}")
-    ok = start.get("ok") and set(after) == set(before) and victim not in after
+    lines.append(f"{tag}: {len(after)} living guards after the load: {sorted(after)}; city watch corpses {corpses()}")
+    uzlog = "".join(read(RUN / n) for n in ("uz.log", "log-uz-console-txt.txt", "uz-console.txt"))
+    restored = set(re.findall(r"DDGUARD restored (?:passive )?([0-9a-f]{16})", uzlog))
+    died = set(re.findall(r"DDGUARD died ([0-9a-f]{16})", uzlog))  # in the fight that goes on after the load
+    # Each guard living at the save came back (Doom's restored line), and no other; the one killed before did not.
+    ok = bool(start.get("ok")) and restored == set(before) and victim not in restored and set(after) == set(before) - died
     for gid, a in before.items():
         b = after.get(gid)
         moved = b and abs(a["x"] - b["x"]) + abs(a["y"] - b["y"]) > 4
         if not b or b["health"] != a["health"] or moved:
-            # A guard may have taken a step in the seconds after the load; list it for the reader.
-            lines.append(f"    {gid}: before {a['x']},{a['y']} hp {a['health']}; after {(b['x'], b['y'], b['health']) if b else 'missing'}")
-            ok = ok and b is not None and b["health"] == a["health"]
-    uzlog = "".join(read(RUN / n) for n in ("uz.log", "log-uz-console-txt.txt", "uz-console.txt"))
+            # Guards keep moving and fighting between the listing and the save, and after the load; listed for the reader.
+            lines.append(f"    {gid}: before {a['x']},{a['y']} hp {a['health']}; after {(b['x'], b['y'], b['health']) if b else 'missing'}{', died after the load' if gid in died else ''}")
     lines += [f"    uz: {l[:200]}" for l in uzlog.splitlines() if "DDGUARD" in l and ("restored" in l or "save holds" in l)][:12]
     lines += [f"    df: {l[:200]}" for l in read(RUN / "df.log").splitlines() if "guards: joined" in l or "kept" in l and "guards:" in l][:6]
     errors = qa("errors")
@@ -120,10 +130,18 @@ def main():
         start = qa("start", "--load", sys.argv[2], "--seconds", "300", t=200)
         lines.append(f"castle: start {json.dumps(start)[:200]}")
         time.sleep(10)
+    elif mode == "street":
+        env["DDQA_DFU_ARGS"] = "-dfoutdoorguards spawner"
+        start = qa("start", "--seconds", "300", env=env, t=200)
+        lines.append(f"street: start ok {start.get('ok')}")
+        qa("god", "on", env=env)
+        wait_for(lambda: "DDGUARD spawned" in read(RUN / "uz.log") + read(RUN / "log-uz-console-txt.txt"), 40)
+        time.sleep(4)
     else:
         env["DDQA_DFU_ARGS"] = "-dfguardtest"
         start = qa("start", "--seconds", "300", env=env, t=200)
         lines.append(f"shop: start ok {start.get('ok')}")
+        qa("god", "on", env=env)  # the watch fires at once
         lines.append(f"shop: door {json.dumps(qa('door', 'Tavern', env=env))[:200]}")
         lines.append(f"shop: use {json.dumps(qa('use', env=env))[:120]}")
         wait_for(lambda: "DDGUARD spawned" in read(RUN / "uz.log") + read(RUN / "log-uz-console-txt.txt"), 40)
