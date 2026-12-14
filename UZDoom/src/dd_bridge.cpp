@@ -1392,15 +1392,32 @@ bool DD_BridgeHpHit(player_t *player, int damage, const char *source, bool direc
 	return true;
 }
 
+// The damage bonus a shot kept from the moment it was fired: the mod's DoomerfallShotTag on the inflictor
+// (DoomerfallShots.zs) holds the bonus Daggerfall published for the gun and loaded ammo that fired it, and is copied to
+// everything the shot spawns (its explosion, fragments). False for an untagged inflictor (a melee hit, an untagged
+// puff, or no mod), which takes the live bonus.
+static bool ShotKeptBonus(AActor *inflictor, int32_t &bp)
+{
+	static PClassActor *tagClass = PClass::FindActor("DoomerfallShotTag");
+	if (!inflictor || !tagClass) return false;
+	AActor *tag = inflictor->FindInventory(tagClass, true);
+	if (!tag || !tag->IntVar(FName("bonusKept"))) return false;
+	bp = tag->IntVar(FName("bonusBp"));
+	return true;
+}
+
 // P_DamageMobj, next to the source's DamageMultiply: the damage the bridged player deals to anything but itself,
-// times Daggerfall's damage bonus (dfb_df_state.damage_bonus_bp), and on a hit to an unaware enemy also times its
-// backstab element (backstab_bonus_bp, dd_backstab.cpp). Unchanged with no session or no bonus that applies.
+// times Daggerfall's damage bonus (dfb_df_state.damage_bonus_bp, or the one the shot kept when it was fired), and on a
+// hit to an unaware enemy also times its backstab element (backstab_bonus_bp, dd_backstab.cpp). Unchanged with no
+// session or no bonus that applies.
 int DD_BridgeDamageBonus(AActor *source, AActor *target, AActor *inflictor, int damage)
 {
-	const int32_t bp = peerState.damage_bonus_bp, backstabBp = peerState.backstab_bonus_bp;
+	int32_t bp = peerState.damage_bonus_bp;
+	const int32_t backstabBp = peerState.backstab_bonus_bp;
 	if (!session || damage <= 0 || !source || source == target ||
 		!HpIsBridgedPlayer(source->player) || source->player->mo != source)
 		return damage;
+	const bool kept = ShotKeptBonus(inflictor, bp);
 	const double backstab = DD_BackstabFactor(source, target, inflictor, backstabBp); // counts sneak hits even at x1 (skill 0)
 	if (bp == 0 && backstab == 1.0) return damage;
 	const int scaled = std::max(1, int(damage * (1.0 + std::max(bp, -10000) / 10000.0) * backstab));
@@ -1409,8 +1426,8 @@ int DD_BridgeDamageBonus(AActor *source, AActor *target, AActor *inflictor, int 
 	{
 		logged++;
 		// "(N bp)" stays as it was before Backstabbing (tools/ammo/ammo.py and tools/energy/energy_test.py read it).
-		Log("damage bonus: %s hit by the player, %d -> %d (%d bp)%s", target ? target->GetClass()->TypeName.GetChars() : "?",
-			damage, scaled, bp, backstab != 1.0 ? FStringf(" backstab x%.4g", backstab).GetChars() : "");
+		Log("damage bonus: %s hit by the player, %d -> %d (%d bp)%s%s", target ? target->GetClass()->TypeName.GetChars() : "?",
+			damage, scaled, bp, backstab != 1.0 ? FStringf(" backstab x%.4g", backstab).GetChars() : "", kept ? " shot" : "");
 	}
 	return scaled;
 }
