@@ -2,14 +2,18 @@
 
 Priority: unknown
 Feature: Ammo and ammo tiers; Gun materials
-Order: 0
+Order: 1
 Summary: a projectile tagging class with a small, clean engine extension, separate from the rest of Doomerfall so another mod can use it.
 
-Draft, not approved. Model: opus. Lane: `ammotypes` 00, before `ammotypes` 01.
+Draft, not approved. Model: opus. Lane: `projectiletag` 01, its own branch. It can run at the same time as the `ammotypes` cards; neither waits
+for the other.
 
 Every projectile should be marked, when it is fired, with the gun that fired it, the gun's material, and the ammo's type and material. Whatever
 the projectile spawns, such as an explosion or fragments, gets the same mark. Nothing may be guessed from distance or timing. The ammo types and
 gun materials will become their own Doom mod later (`work/backlog/ammo-and-materials-mod.md`), so this must lift out cleanly.
+
+Today's tagging works, and it must work just as well afterward. `ammotypes` 01 may add the gun's material and the ammo to the old tag while
+this runs. If it has, carry that over.
 
 Most of it exists, tied to Doomerfall. This is mainly a decoupling job:
 - **Engine:** `UZDoom/src/dd_shotsource.cpp` and its one-line hooks record which actor spawned which. It's small, but only works while
@@ -30,6 +34,8 @@ Owner's words (2026-12-13):
   long as the engine extension is simple and clean. So, we need to have our projectile tagging system but ideally feed back into the
   other systems such that the tagging itself is something we can easily extract and reuse. That's where this code clean up may be,
   decoupling."
+- "I mean honestly can we do this part later or even in a parallel branch ? So that before/after the tagging works. I Think separate
+  branch works yeah. For the tagging cleanup."
 
 Done when:
 - Our UZDoom with only the tagging class and a small test mod loaded, no Doomerfall and no Daggerfall, keeps a rocket's gun, material and

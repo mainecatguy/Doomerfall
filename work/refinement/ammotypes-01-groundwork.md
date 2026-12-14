@@ -5,19 +5,20 @@ Feature: Ammo and ammo tiers
 Order: 1
 Summary: a projectile keeps the damage bonus of the ammo it was fired with, and shells and bullets can have different bonuses. No ammo's bonus changes yet.
 
-Draft, not approved. Model: opus. Lane: `ammotypes` 01, after `ammotypes` 00.
+Draft, not approved. Model: opus. Lane: `ammotypes` 01.
 
 Ammo materials already work: guns load them, use them up, and get their damage bonus. The next cards give every material its own effect, and
 two things are in the way. Both were found by reading the code, not by testing.
 
 1. **The damage bonus is looked up when a projectile hits, not when it is fired.** Daggerfall sends Doom one damage bonus, for the gun in
    the player's hands and the ammo loaded in it right now. Fire an Ebony rocket, switch to a pistol with Regular bullets before it
-   lands, and the rocket hits with the pistol's bonus. A projectile must keep the bonus of the gun and ammo that fired it, using
-   the tag from `ammotypes` 00.
+   lands, and the rocket hits with the pistol's bonus. A projectile must keep the bonus of the gun and ammo that fired it, so
+   add the ammo and the gun's material to the tag projectiles already carry (`DoomerfallShots.zs`).
 2. **Each material has one damage bonus for all four kinds of ammo** (`Tiers` in `DoomerfallAmmoTiers.cs`). Ebony shells and Ebony bullets
    are about to need different ones.
 
-The ammo and material code will become its own Doom mod later (`work/backlog/ammo-and-materials-mod.md`), so keep it in its own files.
+The ammo and material code will become its own Doom mod later (`work/backlog/ammo-and-materials-mod.md`), so keep it in its own files. Separating
+the tag itself from Doomerfall is another card, `projectiletag` 01, which may run at the same time. Keep changes to the tag small.
 
 The later cards also need a list of the guns. Shells will set how many projectiles each barrel fires, and DRLA fires all of a gun's
 barrels in one call, so its code doesn't show how many there are.
