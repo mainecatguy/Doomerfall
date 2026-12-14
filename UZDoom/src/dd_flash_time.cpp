@@ -42,7 +42,7 @@ StageClock::~StageClock() { stageNs[stage] += NowNs() - t0; }
 }
 
 const char *DD_TintTestCacheDir();	// dd_tint_test.cpp (-ddtintcache)
-void DD_TintTestMemory(size_t &pictures, size_t &kept, size_t &files);	// dd_tint.cpp
+void DD_TintTestMemory(size_t &pictures, size_t &kept);	// dd_tint.cpp
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -55,11 +55,14 @@ void DD_TintTestMemory(size_t &pictures, size_t &kept, size_t &files);	// dd_tin
 namespace
 {
 // "mem: ..." for a DDTIME line: the gun drawing's own counts (finished pictures in sets; kept layers and analysis; cache
-// file contents) and the process's private memory, in MB.
+// files on disk, all guns) and the process's private memory, in MB.
 std::string Memory()
 {
-	size_t pictures, kept, files;
-	DD_TintTestMemory(pictures, kept, files);
+	size_t pictures, kept, files = 0;
+	DD_TintTestMemory(pictures, kept);
+	std::error_code ec;	// the cache files on disk: what the game holds of them in memory
+	if (DD_TintTestCacheDir())
+		for (const auto &f : std::filesystem::directory_iterator(DD_TintTestCacheDir(), ec)) files += f.is_regular_file() ? size_t(f.file_size()) : 0;
 	double priv = 0;
 #ifdef _WIN32
 	PROCESS_MEMORY_COUNTERS_EX pmc{};
@@ -109,8 +112,8 @@ void Switch(const std::vector<std::string> &guns)
 			for (const std::string &gun : guns)
 			{
 				Time(gun, "switch", material, a);
-				size_t pictures, kept, files;
-				DD_TintTestMemory(pictures, kept, files);
+				size_t pictures, kept;
+				DD_TintTestMemory(pictures, kept);
 				most = std::max(most, pictures);
 			}
 	DD_DebugPrintf("DDTIME switch: pictures at most %.1f MB; now %s\n", most / 1048576.0, Memory().c_str());

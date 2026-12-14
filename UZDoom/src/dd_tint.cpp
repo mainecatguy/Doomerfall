@@ -1366,13 +1366,7 @@ FTextureID DD_TintTestPre(const char *cls, int material, FTextureID src)
 	return FNullTextureID();
 }
 
-void DD_TintTestMemory(size_t &pictures, size_t &kept, size_t &files)
-{
-	pictures = bytesTotal;
-	{ std::lock_guard<std::mutex> lock(prepMtx); kept = prepBytes; files = 0; for (auto &kv : preps) for (auto &f : kv.second->file.m) files += f.second.size(); }
-	std::lock_guard<std::mutex> lock(mtx);
-	for (auto &kv : flashFiles) for (auto &f : kv.second.m) files += f.second.size();
-}
+void DD_TintTestMemory(size_t &pictures, size_t &kept) { pictures = bytesTotal; kept = prepBytes; }	// counters, for -ddflashtime
 
 void DD_TintTestFree(const char *cls, int material, int ammo)
 {
