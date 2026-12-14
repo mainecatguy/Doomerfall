@@ -349,7 +349,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Ammo is Daggerfall inventory stacks in material tiers, with its own icons, names and prices, and sold in shops.
 - Missing: Silver and elven ammo bonuses are undecided, and energy cells are still easy to find.
-- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, queue/gunflash/ran/01.opus.port-to-engine.md, backlog/ammo-and-materials-mod.md, queue/ammotypes/02.opus.shells.md, queue/ammobullets/03.opus.bullets.md, queue/ammotypes/held/08.opus.review-black-powder-guns.md, queue/projectiletag/ran/02.opus.damage-from-the-tag.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, queue/ammosounds/05.opus.sounds.md, refinement/ammotypes-10-enemies-without-blood.md, queue/ammotypes/held/04.opus.effects.md, queue/ammotypes/held/07.opus.names-and-text.md, backlog/rail-guns-no-ammo-shot-hook.md
+- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, queue/gunflash/ran/01.opus.port-to-engine.md, backlog/ammo-and-materials-mod.md, queue/ammotypes/02.opus.shells.md, queue/ammobullets/03.opus.bullets.md, queue/ammotypes/held/08.opus.review-black-powder-guns.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, queue/ammosounds/05.opus.sounds.md, refinement/ammotypes-10-enemies-without-blood.md, queue/ammotypes/held/04.opus.effects.md, queue/ammotypes/held/07.opus.names-and-text.md, backlog/rail-guns-no-ammo-shot-hook.md
 - Lanes: ammo, ammotiers, ammoinv, ammoicon, ammoname, ammopile, ammoprices, ammosize, ammosizefix, autoreload, storeammo
 - Checked: 2026-12-14
 - Test save: Gun Test
@@ -359,9 +359,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 ### Gun materials
 - Icon: 🥇
 - Status: playable
-- Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour.
+- Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour. A shot keeps the bonus of the gun and ammo that fired it, even after a gun switch (tested only with a stand-in for Daggerfall).
 - Missing: Daggerfall's material hit bonus is not yet a damage bonus.
-- Open work: backlog/tint-prefetch.md, queue/gunflash/ran/01.opus.port-to-engine.md, queue/gunflash/02.opus.audit-and-simple-speedups.md, queue/gunflash/held/03.opus.precalculate.md, queue/gunflash/held/04.opus.gpu.md, backlog/ammo-and-materials-mod.md, queue/projectiletag/ran/02.opus.damage-from-the-tag.md, queue/gunflash/held/05.opus.review-the-precalculations.md, backlog/projectiletag-file-loaded-twice.md
+- Open work: backlog/tint-prefetch.md, queue/gunflash/ran/01.opus.port-to-engine.md, queue/gunflash/02.opus.audit-and-simple-speedups.md, queue/gunflash/held/03.opus.precalculate.md, queue/gunflash/held/04.opus.gpu.md, backlog/ammo-and-materials-mod.md, queue/gunflash/held/05.opus.review-the-precalculations.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md
 - Lanes: weaponmaterials, materials, doommaterial, materialtint, droplabel
 - Checked: 2026-12-14
 - Test save: Gun Test

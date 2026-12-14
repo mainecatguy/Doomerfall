@@ -48,6 +48,5 @@ to `work/refinement/`.
 ## Finished running, waiting to be merged
 
 - [Gun colours and ammo flashes in the engine, on a branch](queue/gunflash/ran/01.opus.port-to-engine.md): the Python splitter, gun colours and ammo flashes ported to UZDoom 1:1, clean and readable, not merged. (**urgent**, lane `gunflash`, approved 2026-12-13)
-- [A projectile keeps the damage bonus of the gun and ammo that fired it](queue/projectiletag/ran/02.opus.damage-from-the-tag.md): switching guns or ammo no longer changes the damage of a projectile already in the air. (**critical**, lane `projectiletag`, approved 2026-12-13)
 - [heat 02: per-gun heat values, thermal pulse and BFG burst, as a play-test batch](queue/heat/ran/02.opus.per-gun-heat-test-batch.md): (**high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`. (**high**, lane `heat`, approved 2026-12-10)
 - [The test bot reads and answers Daggerfall windows](queue/questbot/ran/01.opus.read-and-answer-windows.md): the bot can read any Daggerfall window as text, answer it, and see its active quests. (**high**, lane `questbot`, approved 2026-12-13)
