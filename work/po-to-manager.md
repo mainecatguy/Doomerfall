@@ -14,6 +14,7 @@ then deletes it.
   3. `ammotypes` 08 after 03, `ammotypes` 06 after 02, and `ammotypes` 04 after both 02 and 03.
   4. `ammotypes` 07 after 04.
   - `projectiletag` 02 runs once `projectiletag` 01 and `ammotypes` 01 are merged. Nothing waits for it.
-  - `ammotypes` 05 and `burstreset` 01 can run at any point once approved.
+  - `ammotypes` 05 is on hold: the owner is working out the sounds with F14. Not a lane task.
+  - `burstreset` 01 can run at any point once approved.
 - 2026-12-13: run `ammotypes` 08 on Opus at low effort. Owner: "approve bullets Black powder review let's go ahead and do it with Opus Low". The
   lane scripts don't seem to have a setting for effort.
