@@ -2,6 +2,7 @@
 
 Priority: medium
 Feature: unknown
+Closed: 2026-12-14, by 01.opus.hotkey-armor-enchantment-stays-on.md in lane hotkeyarmor
 Summary: Verdict: trivial fix; needs a fix card.
 
 Severity: medium. Verdict: needs a fix card (unverified).

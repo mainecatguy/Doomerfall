@@ -3,6 +3,7 @@
 Priority: high
 Feature: Saving and loading
 From: notes/20261214-savecrash.md
+Closed: 2026-12-14, by 01.opus.guards-after-loading.md in lane guardsload
 
 Loading a save made inside a dungeon with passive guards (palace guards, Orsinium orcs, Scourg Barrow residents) brings none of them back: Castle Sentinel
 and Castle Daggerfall both had 0 guards after loading. Saving and loading empties a castle. Evidence: `DD_QueuePassiveGuard` (`UZDoom/src/dd_guards.cpp`) is

@@ -2,6 +2,7 @@
 
 Priority: medium
 Feature: unknown
+Closed: 2026-12-14, by 01.opus.guards-after-loading.md in lane guardsload
 
 Severity: medium. Verdict: backlog (unverified).
 

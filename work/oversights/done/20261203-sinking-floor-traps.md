@@ -2,6 +2,7 @@
 
 Priority: medium
 Feature: unknown
+Closed: 2026-12-14, by 01.opus.sinking-floor-traps.md in lane sinkingfloors
 
 Severity: medium. Verdict: backlog (unverified).
 
