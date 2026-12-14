@@ -331,3 +331,4 @@ How this is read and written:
 - 2026-12-13 **Owner decided** [skills][weapons]: Letting go of the trigger, even for a moment, resets the Automatics burst bonus; replaces the 0.3 second reset: [file](decisions/20261213-burst-resets-on-release-owner.md)
 - 2026-12-13 **Owner decided** [ammo]: Moonstone (formerly Elven) shells and bullets are named just Fine Buckshot and Gemini Rounds, with no material in the name: [file](decisions/20261213-moonstone-ammo-names-owner.md)
 - 2026-12-13 **Owner decided** [ammo][audio]: Gun sounds start at about 85% volume; louder ammo scales up to 100% at most, and the player's volume settings are never changed: [file](decisions/20261213-gun-volume-never-over-100-owner.md)
+- 2026-12-13 **Owner decided** [audio]: Default master volume 60% with every sound turned down to match, so loud gun sounds can go to 120% of normal; replaces guns starting at 85%: [file](decisions/20261213-gun-volume-never-over-100-owner.md)

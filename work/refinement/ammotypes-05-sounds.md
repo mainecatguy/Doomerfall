@@ -3,12 +3,11 @@
 Priority: critical
 Feature: Ammo and ammo tiers
 Order: 5
-Held: the owner set the sounds with F14; waiting for the owner to say they are done there
 Summary: each ammo changes the gun's own shot: volume, pitch, bass and treble.
 
-**On hold (owner).** Draft, not approved. Model: opus. Lane: `ammotypes` 05.
+Draft, not approved. Model: opus. Lane: `ammotypes` 05.
 
-**Waiting on:** the owner saying they are done with F14. After that it can run next to any of the others.
+**Runs after:** `soundroom` 01, merged. It makes the room for sounds louder than normal.
 
 Change the gun's own firing sound with the loaded ammo. The numbers are the same for shells and bullets and for every gun:
 
@@ -30,11 +29,10 @@ The owner set these by ear in F14's sound tool, and later lowered Black Powder f
 everything below 200 Hz, treble everything above 3000 Hz, and lower pitch also plays slower.
 
 **Volume rules:**
-- Every gun's sounds start at 85% of today's volume, with any ammo, so there is room to go up. 94 of the 97 shell and bullet guns play at
-  100% today (F14), so on those any ammo over about 118% ends at the 100% limit.
-- The table multiplies that volume, up to 100% and never past it. A sound already at 100% gets no louder.
-- To make up for the 85%, Doomerfall's default master volume goes from 50% to 60%. The effects volume already defaults to 100%, its highest. This
-  is only the default for new players: a player's saved settings stay as they are.
+- 100% in the table is the gun's normal volume, as loud as today.
+- `soundroom` 01 lets a sound go up to 120% of normal. An ammo above that stops at 120%, so on most guns Dwemer, Orichalcum, Ebony Sand, Black
+  Powder and Daedric are equally loud, and pitch and bass tell them apart.
+- A gun that plays below full volume has more room: the Conqueror and Heavy Assault Shotguns play at 75%, and the Longhorn Revolver at 40% (F14).
 - Never change a volume the player has set, and never cut off or distort a sound to make it louder.
 
 **Bass and treble:** the engine has no control for these on a single sound. F14's untried idea is to make changed copies of the sounds when the
@@ -61,12 +59,16 @@ On volume (owner, 2026-12-13):
 
 > what are doom's defaults for sound volume settings. Whatever they are change our defaults so there's a correction for us starting at 85% while doing this. So we'll play gun sounds from 85% but also turn up the user's settings a little like 10% or something. Anyway, as for Black Powder, maybe 160% was too loud anyway, I'm good with 120%.
 
+This replaces starting guns at 85% (owner, 2026-12-13):
+
+> Okay, let's do this:
+> Master Volume now goes to 60% default.
+> HOWEVER, we reduce all sound in the game from maximum accordingly, normally, so like 20%. So, our 60% master is 50% base master. So we have functionally given us the ability to go over 100% sound level to 120% for some sounds. Then we only do that for these very loud gun sounds. Let's take that as our first task, then we'll do the sound effects as I specified. Go ahead and draft that card and link me it and this second sound card.
+
 Done when:
 - Every shell and bullet gun's shot changes with the loaded ammo, on every shot, and follows the table and the volume rules. Regular ammo, reloads and other gun sounds
-  change only by the 85%.
-- No sound plays above 100% or distorts, and a player's saved volume settings are never changed.
-- A new player starts with the master volume at 60%.
-- A louder ammo is louder than Regular wherever the gun has room. The notes list the guns where it isn't.
+  are unchanged.
+- Every louder ammo is louder than Regular on every gun, and nothing distorts.
 - The notes give the owner a short list of guns and ammos to listen to.
 
 Links: `work/notes/20261213-ammo-sounds-owner-numbers.md` (F14's write-up) and the sound tool in `tools/ammo_sounds`, both on branch `material-tint-f14` at

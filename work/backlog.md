@@ -13,7 +13,9 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 ## Waiting for your approval
 
 - [Ammo that pierces, bleeds, burns and bursts](refinement/ammotypes-04-effects.md): penetration, bleeding, burning, and fragments, for shells and bullets. (**critical**)
+- [Each ammo sounds different](refinement/ammotypes-05-sounds.md): each ammo changes the gun's own shot: volume, pitch, bass and treble. (**critical**)
 - [Review when gun drawing is precalculated, where it's stored, and how it stays correct](refinement/gunflash-05-review-the-precalculations.md): a report for the owner on when the precalculations are made, where they are kept, and how they are maintained and invalidated. (**critical**)
+- [Make room for sounds louder than normal](refinement/soundroom-01-room-above-normal-volume.md): the default master volume goes to 60% and every sound is turned down to match, so the game sounds the same but a sound can go up to 120%. (**critical**)
 - [Ammo hits look different](refinement/ammotypes-06-hit-effects.md): Silver, Moonstone and Ebony Sand hit effects, with Silver's copied into our mod. (**critical**)
 - [The new ammos have names and descriptions](refinement/ammotypes-07-names-and-text.md): names such as Steel Slugs and Ebony Black Powder, item text, and the manual. (**critical**)
 - [Monster hits use Daggerfall's resistances by damage type](refinement/armor-01-damage-types.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 01. (**high**)
@@ -32,7 +34,6 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Silver ammo hits some enemies much harder](refinement/silver-ammo-enemy-bonus.md): Draft, not approved. Waiting on the owner: which enemies, and how big the bonus is. The size needs a number before this goes to todo. **Model:** opus.
 - [Townspeople climb or open a door when there's no other way](refinement/townspeople-07-climb-and-open-doors.md): Draft, not approved. Priority: medium-low (proposed). Model: opus. Lane: `townspeople` 07, after 06. (**medium-low**)
 - [Cell bars in Privateer's Hold don't stop you](refinement/privateers-hold-bars-no-collision.md): Draft, not approved. Priority: low (owner, 2026-12-06). Model: opus. Lane: `dungeonair` 02. (**low**)
-- [Each ammo sounds different](refinement/ammotypes-05-sounds.md): each ammo changes the gun's own shot: volume, pitch, bass and treble. (**critical**, on hold: the owner set the sounds with F14; waiting for the owner to say they are done there)
 - [Dwemer ammo kicks](refinement/ammotypes-09-dwemer-recoil.md): Dwemer shells and bullets kick the view up 2 degrees more than normal, less on guns that fire fast. (on hold: the owner wants this done later (2026-12-13))
 - [Test rooms for every monster and boss](refinement/test-saves-monster-rooms.md): Draft, on hold, not approved. Model: opus. (on hold: until more of the game is finished, because the saves could go out of date (owner, 2026-12-13))
 - [Test saves for each quest type and main quest stage](refinement/test-saves-quests.md): Draft, on hold, not approved. Model: opus. (on hold: until more of the game is finished, because the saves could go out of date (owner, 2026-12-13))

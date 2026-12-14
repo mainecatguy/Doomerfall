@@ -8,10 +8,16 @@ Later the same day, told that 94 of the 97 shell and bullet guns already play at
 
 > what are doom's defaults for sound volume settings. Whatever they are change our defaults so there's a correction for us starting at 85% while doing this. So we'll play gun sounds from 85% but also turn up the user's settings a little like 10% or something. Anyway, as for Black Powder, maybe 160% was too loud anyway, I'm good with 120%.
 
-- Gun sounds start at about 85% so louder ammo has room.
-- Louder ammo scales a sound up to 100% at most. A sound already at the top gets no louder.
-- The default master volume goes up to make up for it: 50% to 60% (the exact number is the product owner's reading of "a little like 10%").
-- A volume the player has set is never changed.
+Then, replacing the 85% start for guns:
+
+> Okay, let's do this:
+> Master Volume now goes to 60% default.
+> HOWEVER, we reduce all sound in the game from maximum accordingly, normally, so like 20%. So, our 60% master is 50% base master. So we have functionally given us the ability to go over 100% sound level to 120% for some sounds. Then we only do that for these very loud gun sounds. Let's take that as our first task, then we'll do the sound effects as I specified. Go ahead and draft that card and link me it and this second sound card.
+
+**What stands:**
+- The default master volume is 60%, and every sound is turned down to 83.3% (100 / 120), so the game sounds as loud as before.
+- A sound can go up to 120% of normal. Only the loud gun sounds use it.
+- A volume the player has set is never changed, and nothing may distort.
 - Black Powder is 120%, not 160%.
 
-Card: `work/refinement/ammotypes-05-sounds.md`.
+Cards: `work/refinement/soundroom-01-room-above-normal-volume.md`, then `work/refinement/ammotypes-05-sounds.md`.
