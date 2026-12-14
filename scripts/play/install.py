@@ -10,6 +10,7 @@ import argparse
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -81,9 +82,10 @@ def replace_dfu(source, destination):
     moved aside to a sibling folder first, so an interrupted install still leaves it; the next install restores it."""
     live, aside = destination / "PortableAppdata", destination.parent / "dfu-PortableAppdata-keep"
     if live.exists():
-        if aside.exists():
-            shutil.rmtree(aside)
-        live.rename(aside)
+        if aside.exists():  # An install was interrupted: aside holds the player's own files, so it is the one restored.
+            live.rename(destination.parent / f"dfu-PortableAppdata-{int(time.time())}")
+        else:
+            live.rename(aside)
     replace_tree(source, destination)
     if aside.exists():
         shutil.rmtree(destination / "PortableAppdata", ignore_errors=True)  # One shipped in the build is not the player's.
