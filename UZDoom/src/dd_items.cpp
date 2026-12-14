@@ -1071,6 +1071,7 @@ bool DD_ItemsEvent(const dfb_event &e)
 		dfb_doom_item d;
 		memcpy(&d, e.payload, sizeof(d));
 		// The loaded ammo goes to DoomerfallAmmo.zs for the HUD: dfa_loaded:<tier or -1>:<type>:<tags>.
+		if (e.kind == DFB_KIND_AMMO_LOADED) DD_TintLoadedAmmo(int32_t(d.request));	// the flash it fires (dd_tint.cpp)
 		if (e.kind == DFB_KIND_AMMO_LOADED) doomOutgoing.push_back(FStringf("dfa_loaded:%d:%u:%s", int32_t(d.request), d.status, ClassOf(d).GetChars()));
 		else doomOutgoing.push_back(FStringf("dfa_unload:%u:%u:%s", d.request, d.status, ClassOf(d).GetChars()));
 		return true;

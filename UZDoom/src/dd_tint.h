@@ -16,6 +16,8 @@ FTextureID DD_TintWorldSprite(AActor *thing, FTextureID patch);
 FTextureID DD_TintWeaponSprite(DPSprite *psp, player_t *player, FTextureID patch);
 // Daggerfall's answer to a floor gun's material question (DFB_KIND_GUN_MATERIAL): the material, or -1.
 void DD_TintMaterialReply(uint32_t request, int material);
+// The ready gun's loaded ammo tier from Daggerfall (DFB_KIND_AMMO_LOADED), or -1: shell and bullet guns fire its flash.
+void DD_TintLoadedAmmo(int tier);
 // A gun's pickup sprite in this material, BGRA, for Daggerfall's inventory art. False when the material is not tinted.
 bool DD_TintPickupArt(AActor *pickupDefaults, int material, FTextureID frame, std::vector<uint32_t> &bgra, int &w, int &h);
 

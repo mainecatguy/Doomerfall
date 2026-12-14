@@ -3,14 +3,18 @@ every shell and bullet gun, with all ten ammos, untinted and in all eight metals
 
 usage: python flash_check.py WORKDIR [--only A,B] [--keep] [--build]
   --build  compiles flash_check.exe into WORKDIR first (VS 2026 x64 tools)
+  --review OUTDIR  also writes a page of the engine's frames to OUTDIR/index.html (viewer.html): every gun's firing frames
+           with all ten ammos, in the gun's own look and all eight metals (frames under 50 flash px are left out, as there)
 Per gun, WORKDIR/<gun>/ gets the canvases the game would read (normal and firing frames), the gun colour table and the
 reference frames; flash_check.exe recomputes them and prints the differences. Output shows game art: keep WORKDIR outside
 the repo. Without --keep each gun's files are deleted once checked."""
 import os, shutil, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
+import json
+from PIL import Image
 import sprites as S, decompose as D, ammo_fx as A
-from viewer import takes_ammo_types
+from viewer import takes_ammo_types, title, MIN_FLASH
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 METALS = [None, 'Silver', 'Elven', 'Dwarven', 'Mithril', 'Adamantium', 'Ebony', 'Orcish', 'Daedric']   # ddtint order
@@ -49,13 +53,41 @@ def write_gun(job):
                 np.array([x0, y0, x1 - x0, y1 - y0], np.int32).tofile(f)
                 for i in imgs: np.ascontiguousarray(i[y0:y1, x0:x1]).tofile(f)
         open(os.path.join(d, 'frames.txt'), 'w').write('\n'.join(lines) + '\n')
+        shots = [k for k, _, _, dd in frames if (dd.flash[..., 3] > 0).sum() >= MIN_FLASH]
+        open(os.path.join(d, 'shots.txt'), 'w').write('\n'.join(shots) + '\n')
         return name, len(frames), None
     except Exception as e:
         return name, 0, repr(e)
 
 
+def review_entry(d, name, out):
+    """The engine's frames of one gun (flash_check.exe's dump) as viewer.html's strips: a row per firing frame and look."""
+    entry = dict(name=name, title=title(name), tags=A.tags(name), frames=[], plain=0)
+    for k in open(os.path.join(d, 'shots.txt')).read().split():
+        raw = np.fromfile(os.path.join(d, k + '.eng'), np.uint8)
+        x0, y0, w, h = (int(v) for v in raw[:16].view(np.int32))
+        cells = raw[16:].reshape(len(A.AMMO), len(METALS), h, w, 4)
+        entry['h'], entry['w'] = h, w
+        for j, m in enumerate(METALS):
+            look = m or 'Normal'; file = f'{name}_{k}_{look}.png'
+            Image.fromarray(np.concatenate(list(cells[:, j]), 1)).save(os.path.join(out, 'img', file))
+            entry['frames'].append(dict(file=file, id=k, metal=look, flags=[], flash=0))
+    return entry
+
+
+def write_page(out, guns):
+    data = dict(ammo=list(A.AMMO), guns=sorted(guns, key=lambda g: g['title']),
+                excluded=sorted(title(n) for n in S.guns() if not takes_ammo_types(n)))
+    page = open(os.path.join(HERE, 'viewer.html'), encoding='utf-8').read()
+    with open(os.path.join(out, 'index.html'), 'w', encoding='utf-8') as f:
+        f.write(page.replace('/*DATA*/null', json.dumps(data).replace('</', '<\\/')))
+
+
 def main():
     root = os.path.abspath(sys.argv[1]); os.makedirs(root, exist_ok=True)
+    review = os.path.abspath(sys.argv[sys.argv.index('--review') + 1]) if '--review' in sys.argv else None
+    if review: os.makedirs(os.path.join(review, 'img'), exist_ok=True)
+    guns = []
     only = set(sys.argv[sys.argv.index('--only') + 1].split(',')) if '--only' in sys.argv else None
     exe = os.path.join(root, 'flash_check.exe')
     if '--build' in sys.argv:
@@ -67,13 +99,15 @@ def main():
     t0, total, bad = time.time(), 0, []
     for name, nframes, err in S.parallel(write_gun, [(n, root) for n in names]):
         if err: print(f'{name}: PYTHON ERROR {err}', flush=True); bad.append(name); continue
-        r = subprocess.run([exe, os.path.join(root, name), name], capture_output=True, text=True)
+        r = subprocess.run([exe, os.path.join(root, name), name] + ['dump'] * bool(review), capture_output=True, text=True)
+        if review and not r.returncode: guns.append(review_entry(os.path.join(root, name), name, review))
         diff = sum(int(l.split()[-1]) for l in r.stdout.splitlines() if l.startswith('DIFF'))
         total += diff
         print(f'{name}: {nframes} firing frames, {diff} differing pixels' + (f' (exit {r.returncode})' if r.returncode else ''), flush=True)
         if diff or r.returncode:
             bad.append(name); print(r.stdout[-3000:], r.stderr[-2000:], flush=True)
         elif '--keep' not in sys.argv: shutil.rmtree(os.path.join(root, name))
+    if review: write_page(review, guns)
     print(f'TOTAL {total} differing pixels; guns with differences: {bad or "none"}; {time.time() - t0:.0f}s')
 
 

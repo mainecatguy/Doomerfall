@@ -25,6 +25,7 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <tuple>
 #include <unordered_map>
 #include <vector>
 
@@ -33,6 +34,7 @@
 #include "d_player.h"
 #include "dd_tint.h"
 #include "dd_tint_core.h"
+#include "dd_flash.h"
 #include "filesystem.h"
 #include "gametexture.h"
 #include "i_specialpaths.h"
@@ -67,6 +69,7 @@ struct Entry
 	Entry *pre = nullptr;			// a firing frame's pre-shot frame (run.firing_pairs), converted from both
 	bool keepIn = false;			// a pre-shot or gun-colour frame: its source stays until the set is done
 	bool onCanvas = false;			// a firing or pre-shot frame: also read whole, into full
+	bool flashOut = false;			// a firing frame redrawn with the loaded ammo's flash: its texture is a whole canvas
 	std::vector<uint8_t> in;		// cropped RGBA source, freed once converted
 	std::vector<uint8_t> full;		// onCanvas frames: the whole RGBA source, transparent pixels with the PNG's own colour
 	std::vector<uint32_t> px;		// tinted canvas, BGRA
@@ -77,7 +80,8 @@ struct Entry
 struct Set
 {
 	FString name;
-	int mat = 0;					// ddtint index (Daggerfall material - 2)
+	int mat = 0;					// ddtint index (Daggerfall material - 2), or -1: the gun's own look
+	int ammo = -1;					// the loaded ammo whose flash the firing frames show (ddflash::Ammo), or -1: as drawn
 	std::vector<Entry *> entries;
 	std::unordered_map<int, Entry *> bySource;	// source texture index -> entry
 	ddtint::GunOptions opt;			// run.py's choices for this gun
@@ -97,7 +101,7 @@ class DDTintTexture : public FTexture
 {
 public:
 	Entry *e;
-	DDTintTexture(Entry *entry) : e(entry) { SetSize(entry->w, entry->h); }
+	DDTintTexture(Entry *entry, int w, int h) : e(entry) { SetSize(w, h); }
 	FBitmap GetBgraBitmap(const PalEntry *, int *) override;
 };
 
@@ -107,11 +111,16 @@ std::deque<Entry *> queue;
 std::deque<Set *> feeding;	// game thread: queued sets with sources still to read
 std::thread worker;
 bool started, initOk;
-std::map<std::pair<FName, int>, Set *> sets;					// (gun base name, material) -> set
+std::map<std::tuple<FName, int, int>, Set *> sets;			// (gun base name, material, ammo) -> set
 std::unordered_map<const PClass *, FName> baseOf;				// class -> gun base name
 std::atomic<size_t> bytesTotal{0};
 PClassActor *tokenClass;
 bool tokenLooked;
+int loadedAmmo = -1;	// the ready gun's loaded ammo tier, from Daggerfall (DD_TintLoadedAmmo), or -1
+
+const char *Label(const Set *s) { return s->mat >= 0 ? ddtint::Names[s->mat] : "own look"; }
+const char *AmmoLabel(const Set *s) { return s->ammo >= 0 ? ddflash::AmmoNames[s->ammo] : "as drawn"; }
+size_t PixelCount(const Entry *e) { return e->flashOut ? size_t(ddtint::CanvasW) * ddtint::CanvasH : size_t(e->w) * e->h; }
 
 // A whole source placed on the firing-frame canvas (offset point at CanvasX, CanvasY), as the Python reference does
 // (drla.on_canvas): the sprite's transparent pixels keep their colour, which the method reads.
@@ -175,6 +184,7 @@ struct GunPrep
 {
 	FileCache file;
 	std::unordered_map<ddtint::Key, ddtint::PreparedPtr, FileCache::KH> frames;
+	std::unordered_map<const FGameTexture *, std::unique_ptr<ddflash::Decomp>> flash;	// firing frame -> its layers
 	size_t bytes = 0; int64_t used = 0;
 };
 std::map<std::string, std::unique_ptr<GunPrep>> preps;
@@ -196,7 +206,7 @@ GunPrep &PrepFor(Set *s)
 		GunPrep *old = nullptr;
 		for (auto &kv : preps) if (kv.second.get() != g.get() && kv.second->bytes && (!old || kv.second->used < old->used)) old = kv.second.get();
 		if (!old) break;
-		prepBytes -= old->bytes; old->bytes = 0; old->frames.clear();
+		prepBytes -= old->bytes; old->bytes = 0; old->frames.clear(); old->flash.clear();
 	}
 	return *g;
 }
@@ -218,17 +228,78 @@ const ddtint::Prepared &Prepared(Entry *e, const uint8_t *in, const uint8_t *P, 
 	return *p;
 }
 
+void BuildGunColours(Set *s)
+{
+	if (s->gc) return;
+	s->gc = std::make_unique<ddtint::GunColours>();
+	for (Entry *g : s->gcFrames) s->gc->Add(g->in.data(), g->cw, g->ch);
+}
+
+// A firing frame's layers (decompose.decompose_gun), made on first use and shared by every set of the gun: the frame
+// with the normal frame of its sprite set that matches best, or else its planned pre-shot frame.
+const ddflash::Decomp &FlashLayers(Set *s, Entry *e)
+{
+	GunPrep &g = PrepFor(s);
+	auto &d = g.flash[e->src];
+	if (d) return *d;
+	BuildGunColours(s);
+	std::vector<uint8_t> F, P;
+	PlaceOnCanvas(e, F);
+	const FString name = e->src->GetName().MakeUpper();
+	std::vector<Entry *> same;
+	for (Entry *n : s->gcFrames) if (!strnicmp(n->src->GetName().GetChars(), name.GetChars(), 4)) same.push_back(n);
+	if (same.empty()) same = s->gcFrames;
+	std::vector<std::vector<uint8_t>> canvases(same.size());
+	std::vector<const uint8_t *> candidates;
+	for (size_t i = 0; i < same.size(); i++) { PlaceOnCanvas(same[i], canvases[i]); candidates.push_back(canvases[i].data()); }
+	const int pick = ddflash::PickPre(F.data(), candidates);
+	if (pick >= 0) P.swap(canvases[pick]);
+	else PlaceOnCanvas(e->pre, P);
+	d = std::make_unique<ddflash::Decomp>(ddflash::Decompose(F.data(), P.data(), *s->gc, name.GetChars(), ddflash::IsHaloGun(s->name.GetChars())));
+	const size_t bytes = d->gun.size() * 4 + d->change.size() * sizeof(double) + d->light.size();
+	g.bytes += bytes; prepBytes += bytes;
+	return *d;
+}
+
+// A firing frame of a shell or bullet gun (ammo_fx.draw): the loaded ammo's flash, on the gun in the set's metal or its own look.
+void FlashFrame(Entry *e)
+{
+	Set *s = e->set;
+	int down = 0;
+	const char *swap = s->ammo == ddflash::Regular ? nullptr : ddflash::SwapFrame(e->src->GetName().MakeUpper().GetChars(), down);
+	Entry *drawn = e;
+	if (swap) for (Entry *o : s->entries) if (o->flashOut && !o->src->GetName().CompareNoCase(swap)) drawn = o;
+	if (drawn == e) swap = nullptr;
+	const ddflash::Decomp &d = FlashLayers(s, drawn);
+	static thread_local std::vector<uint8_t> R;
+	R.resize(size_t(ddtint::CanvasW) * ddtint::CanvasH * 4);
+	ddflash::Compose(d, ddflash::ApplyAmmo(d, s->ammo, s->name.GetChars()), s->mat, R.data());
+	if (swap) ddflash::SwapShift(d, down, R.data());
+	for (size_t i = 0; i < e->px.size(); i++)
+	{
+		const uint8_t *p = &R[i * 4];
+		e->px[i] = uint32_t(p[3]) << 24 | uint32_t(p[0]) << 16 | uint32_t(p[1]) << 8 | p[2];
+	}
+}
+
 // Converts one frame on the worker: a firing frame on the canvas with its pre-shot frame, any other frame on its crop.
 void Convert(Entry *e, std::vector<uint8_t> &out)
 {
 	Set *s = e->set;
+	if (e->flashOut) { FlashFrame(e); return; }
+	if (s->mat < 0)	// the gun's own look: only its firing frames change
+	{
+		for (int y = 0; y < e->ch; y++)
+		{
+			const uint8_t *p = e->in.data() + size_t(y) * e->cw * 4;
+			uint32_t *d = e->px.data() + size_t(e->cy + y) * e->w + e->cx;
+			for (int x = 0; x < e->cw; x++, p += 4) d[x] = uint32_t(p[3]) << 24 | uint32_t(p[0]) << 16 | uint32_t(p[1]) << 8 | p[2];
+		}
+		return;
+	}
 	if (e->pre && !e->pre->full.empty() && !e->full.empty() && s->opt.conv != ddtint::GunOptions::NanoOnly)
 	{
-		if (!s->gc)
-		{
-			s->gc = std::make_unique<ddtint::GunColours>();
-			for (Entry *g : s->gcFrames) s->gc->Add(g->in.data(), g->cw, g->ch);
-		}
+		BuildGunColours(s);
 		static thread_local std::vector<uint8_t> F, P, R;
 		PlaceOnCanvas(e, F);
 		PlaceOnCanvas(e->pre, P);
@@ -268,7 +339,7 @@ void Work()
 			queue.pop_front();
 		}
 		const int64_t t0 = NowNs();
-		e->px.assign(size_t(e->w) * e->h, 0);
+		e->px.assign(PixelCount(e), 0);
 		if (e->cw > 0) Convert(e, out);
 		if (!e->keepIn) { std::vector<uint8_t>().swap(e->in); std::vector<uint8_t>().swap(e->full); }
 		const int64_t t1 = NowNs();
@@ -353,7 +424,7 @@ Entry *AddEntry(Set *s, FTextureID srcId, bool pickup)
 	e->pickup = pickup;
 	e->w = src->GetTexelWidth();
 	e->h = src->GetTexelHeight();
-	auto *tex = MakeGameTexture(new DDTintTexture(e), FStringf("DDTINT%d_%d", srcId.GetIndex(), s->mat).GetChars(), ETextureType::Special);
+	auto *tex = MakeGameTexture(new DDTintTexture(e, e->w, e->h), FStringf("DDTINT%d_%d_%d", srcId.GetIndex(), s->mat, s->ammo).GetChars(), ETextureType::Special);
 	tex->CopySize(src);
 	e->id = TexMan.AddGameTexture(tex);
 	s->entries.push_back(e);
@@ -439,7 +510,7 @@ void Queue(Set *s, bool front)
 	s->queuedNs = t1;
 	bytesTotal -= s->bytes;
 	s->bytes = 0;
-	for (Entry *e : s->entries) s->bytes += size_t(e->w) * e->h * 4;
+	for (Entry *e : s->entries) s->bytes += PixelCount(e) * 4;
 	bytesTotal += s->bytes;
 	{
 		std::lock_guard<std::mutex> lock(mtx);
@@ -449,7 +520,7 @@ void Queue(Set *s, bool front)
 	}
 	Hand(now, front);
 	if (!s->unread.empty()) feeding.push_back(s);
-	DD_DebugPrintf("tint: converting %s %s (%d frames, %d read now in %.2f ms)\n", s->name.GetChars(), ddtint::Names[s->mat], todo, int(now.size()), (t1 - t0) / 1e6);
+	DD_DebugPrintf("tint: converting %s %s, %s ammo (%d frames, %d read now in %.2f ms)\n", s->name.GetChars(), Label(s), AmmoLabel(s), todo, int(now.size()), (t1 - t0) / 1e6);
 }
 
 // Reads queued sets' remaining sources, about 1 ms at most every 5 ms, from the draw calls (game thread).
@@ -487,7 +558,7 @@ Entry *AddLate(Set *s, FTextureID srcId, bool pickup, bool front)
 		else queue.push_back(e);
 	}
 	workCv.notify_one();
-	DD_DebugPrintf("tint: late frame %s for %s %s\n", e->src->GetName().GetChars(), s->name.GetChars(), ddtint::Names[s->mat]);
+	DD_DebugPrintf("tint: late frame %s for %s %s\n", e->src->GetName().GetChars(), s->name.GetChars(), Label(s));
 	return e;
 }
 
@@ -500,7 +571,7 @@ void WaitSet(Set *s)
 		std::unique_lock<std::mutex> lock(mtx);
 		doneCv.wait(lock, [s] { return s->left == 0; });
 	}
-	DD_DebugPrintf("tint: waited %.1f ms for %s %s\n", (NowNs() - t0) / 1e6, s->name.GetChars(), ddtint::Names[s->mat]);
+	DD_DebugPrintf("tint: waited %.1f ms for %s %s\n", (NowNs() - t0) / 1e6, s->name.GetChars(), Label(s));
 }
 
 // Frees converted sets not drawn lately, least recently drawn first, until under the cap.
@@ -521,7 +592,7 @@ void Evict(int64_t nowMs)
 			TexMan.GetGameTexture(e->id)->CleanHardwareData();
 		}
 		s->queued = false;
-		DD_DebugPrintf("tint: evicted %s %s (%.1f MB)\n", s->name.GetChars(), ddtint::Names[s->mat], s->bytes / 1048576.0);
+		DD_DebugPrintf("tint: evicted %s %s (%.1f MB)\n", s->name.GetChars(), Label(s), s->bytes / 1048576.0);
 		bytesTotal -= s->bytes;
 		s->bytes = 0;
 	}
@@ -548,6 +619,24 @@ FName BaseName(const PClass *cls)
 // pre-shot frame is the nearest non-firing frame of the same sprite (earlier first, then later), else the nearest earlier
 // non-firing frame, else the first non-firing frame. A frame with two pre-shot frames keeps the first. The non-firing
 // frames give the gun colour table.
+// A set with a loaded ammo: its firing frames are redrawn whole on the Python's canvas, so a bigger flash is not cut off at
+// the sprite's edge. The normal frames are read whole too, to pick each firing frame's pre-shot frame (decompose.pick_pre).
+void PlanFlashes(Set *s, const std::vector<Entry *> &normal)
+{
+	for (Entry *e : normal) e->onCanvas = true;
+	for (Entry *e : s->entries)
+	{
+		if (!e->pre) continue;
+		e->flashOut = e->keepIn = true;	// kept: another firing frame may be drawn from it (ammo_fx.SWAP_FRAME)
+		auto *tex = MakeGameTexture(new DDTintTexture(e, ddtint::CanvasW, ddtint::CanvasH),
+			FStringf("DDFLASH%d_%d_%d", e->src->GetID().GetIndex(), s->mat, s->ammo).GetChars(), ETextureType::Special);
+		tex->SetDisplaySize(float(ddtint::CanvasW) * e->src->GetDisplayWidth() / e->src->GetTexelWidth(),
+			float(ddtint::CanvasH) * e->src->GetDisplayHeight() / e->src->GetTexelHeight());
+		tex->SetOffsets(ddtint::CanvasX, ddtint::CanvasY);
+		e->id = TexMan.AddGameTexture(tex);
+	}
+}
+
 void PlanFiring(Set *s, PClassActor *cls)
 {
 	if (!cls->ActorInfo()) return;
@@ -583,17 +672,19 @@ void PlanFiring(Set *s, PClassActor *cls)
 	}
 	s->gcFrames = normal;
 	for (Entry *e : normal) e->keepIn = true;
+	if (s->ammo >= 0) PlanFlashes(s, normal);
 }
 
 // The set of this gun in this material, built (but not queued) on first use.
-Set *SetFor(const PClass *cls, int mat)
+Set *SetFor(const PClass *cls, int mat, int ammo = -1)
 {
 	const FName base = BaseName(cls);
-	Set *&s = sets[{base, mat}];
+	Set *&s = sets[{base, mat, ammo}];
 	if (s) return s;
 	s = new Set;
 	s->name = base.GetChars();
 	s->mat = mat;
+	s->ammo = ammo;
 	// pickup frames first: a floor item needs only those
 	for (const char *suffix : { "Pickup", "PickupModded" })
 		if (PClassActor *p = PClass::FindActor(FStringf("%s%s", base.GetChars(), suffix).GetChars())) AddClassFrames(s, p, true);
@@ -644,6 +735,22 @@ int AskedMaterial(AActor *thing)
 
 // A gun Daggerfall holds: a weapon with a world pickup class or a world sprite (DoomerfallGuns.PickupFor). The fists
 // are not, so they stay untinted while the player's material token waits for the next gun.
+// viewer.takes_ammo_types: a gun fed by shells or bullets gets the ammo flashes. Owner: no rockets, energy or nano
+// weapons, and the plasmatic shrapnel shotguns count as energy (their flashes stay as drawn; materials still colour them).
+bool TakesNewFlashes(const PClass *cls)
+{
+	static std::unordered_map<const PClass *, bool> known;
+	auto it = known.find(cls);
+	if (it != known.end()) return it->second;
+	const char *name = cls->TypeName.GetChars();
+	bool fed = false;
+	if (strncmp(name, "RLNano", 6) && strncmp(name, "RLPlasmatic", 11) && cls->IsDescendantOf(NAME_Weapon))
+		if (AActor *def = GetDefaultByType(static_cast<const PClassActor *>(cls)))
+			for (FName field : { NAME_AmmoType1, NAME_AmmoType2 })
+				if (PClassActor *type = def->PointerVar<PClassActor>(field)) fed |= type->TypeName == FName("Clip") || type->TypeName == FName("Shell");
+	return known[cls] = fed;
+}
+
 bool IsGun(const PClass *cls)
 {
 	static std::unordered_map<const PClass *, bool> known;
@@ -711,17 +818,24 @@ FTextureID WorldFrame(AActor *thing, int mat, FTextureID patch)
 FTextureID DD_TintWeaponSprite(DPSprite *psp, player_t *player, FTextureID patch)
 {
 	if (!player || !player->mo || !player->ReadyWeapon || psp->GetCaller() != player->ReadyWeapon) return patch;
+	const PClass *cls = player->ReadyWeapon->GetClass();
 	const int mat = MaterialOf(player->mo);
-	if (mat < 0 || !IsGun(player->ReadyWeapon->GetClass())) return patch;
+	const int ammo = TakesNewFlashes(cls) ? loadedAmmo : -1;
+	if ((mat < 0 && ammo < 0) || !IsGun(cls)) return patch;
 	Start();
 	if (!initOk) return patch;
-	Set *s = SetFor(player->ReadyWeapon->GetClass(), mat);
-	if (!s->inHand && (s->inHand = true)) DD_DebugPrintf("tint: %s %s first drawn in hand, set %s\n", s->name.GetChars(), ddtint::Names[s->mat], s->queued && s->left == 0 ? "ready" : "not ready (waits)");
+	Set *s = SetFor(cls, mat, ammo);
+	if (!s->inHand && (s->inHand = true)) DD_DebugPrintf("tint: %s %s, %s ammo first drawn in hand, set %s\n", s->name.GetChars(), Label(s), AmmoLabel(s), s->queued && s->left == 0 ? "ready" : "not ready (waits)");
 	s->lastDrawMs = NowMs();
 	AddLate(s, patch, false, true);
 	WaitSet(s);
 	auto it = s->bySource.find(patch.GetIndex());
 	return it != s->bySource.end() ? it->second->id : patch;
+}
+
+void DD_TintLoadedAmmo(int tier)
+{
+	loadedAmmo = tier >= 0 && tier < ddflash::NAMMO ? tier : -1;
 }
 
 void DD_TintMaterialReply(uint32_t request, int material)

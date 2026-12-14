@@ -1,5 +1,5 @@
 // The game's ammo flashes (UZDoom/src/dd_flash.cpp) on one gun, against flash_check.py's reference frames.
-// usage: flash_check GUNDIR GUNCLASS   prints "DIFF <frame> <ammo> <metal> <pixels>" per drawing and a total.
+// usage: flash_check GUNDIR GUNCLASS [dump]   dump also writes GUNDIR/<frame>.eng; prints "DIFF <frame> <ammo> <metal> <pixels>" per drawing and a total.
 // Built by flash_check.py --build (cl /std:c++20 /O2 /EHsc /fp:precise), with the engine's maths files included.
 #include <cstdio>
 #include <fstream>
@@ -59,6 +59,8 @@ int main(int argc, char **argv)
 		const int32_t *box = (const int32_t *)ref.data();
 		const int x0 = box[0], y0 = box[1], w = box[2], h = box[3];
 		size_t at = 16;
+		std::ofstream eng;	// dump: the engine's frames, in the reference's layout (flash_check.py --review)
+		if (argc > 3) { eng.open(dir + "/" + k + ".eng", std::ios::binary); eng.write((const char *)box, 16); }
 		for (int a = 0; a < ddflash::NAMMO; a++)
 		{
 			int down = 0;
@@ -80,6 +82,14 @@ int main(int argc, char **argv)
 						const uint8_t *r = inBox ? &ref[at + (size_t(y - y0) * w + x - x0) * 4] : zero;
 						n += memcmp(p, r, 4) != 0;
 					}
+				if (eng.is_open())
+					for (int y = y0; y < y0 + h; y++)
+						for (int x = x0; x < x0 + w; x++)
+						{
+							uint8_t p[4]; memcpy(p, &out[(size_t(y) * ddtint::CanvasW + x) * 4], 4);
+							if (!p[3]) p[0] = p[1] = p[2] = 0;
+							eng.write((const char *)p, 4);
+						}
 				if (n) printf("DIFF %s %s %s %lld\n", k.c_str(), ddflash::AmmoNames[a], metal < 0 ? "Normal" : ddtint::Names[metal], n);
 				total += n;
 			}
