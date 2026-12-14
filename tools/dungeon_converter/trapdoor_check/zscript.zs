@@ -19,9 +19,11 @@ class DFTrapdoorCheck : EventHandler
 
 	PlayerPawn Pawn() { return PlayerPawn(players[consoleplayer].mo); }
 
-	static bool IsTile(DFAction a)
+	// td_sink 1 checks the sinking floor tiles (action 1, axis 11) instead of the hinged ones.
+	static bool IsTile(DFAction a, bool sinking)
 	{
-		if (a.kind != 1 || (a.flag != 18 && a.flag != 8)) return false;
+		if (a.kind != 1) return false;
+		if (sinking ? (a.flag != 1 || a.axis != 11) : (a.flag != 18 && a.flag != 8)) return false;
 		double w = a.boxMax.x - a.boxMin.x, d = a.boxMax.y - a.boxMin.y;
 		return w >= 90 && w <= 100 && d >= 90 && d <= 100 && a.boxMax.z - a.boxMin.z <= 8;
 	}
@@ -140,7 +142,8 @@ class DFTrapdoorCheck : EventHandler
 		{
 			let it = ThinkerIterator.Create("DFAction");
 			DFAction a;
-			while (a = DFAction(it.Next())) if (IsTile(a)) tiles.Push(a);
+			bool sinking = IntSetting("td_sink", 0) != 0;
+			while (a = DFAction(it.Next())) if (IsTile(a, sinking)) tiles.Push(a);
 			spawnAt = p.pos;
 			Console.Printf("TDSTART tiles=%d radius=%.1f height=%.0f", tiles.Size(), p.radius, p.height);
 			startTic = t + 1;

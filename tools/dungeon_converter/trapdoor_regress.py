@@ -31,6 +31,7 @@ parser.add_argument("--out", required=True)
 parser.add_argument("--only", nargs="*", default=None)
 parser.add_argument("--exe", default=EXE, help="uzdoom.exe to test with")
 parser.add_argument("--grid-shape", action="store_true", help="convert with the grid fallback instead of exact-shape collision")
+parser.add_argument("--sinking", action="store_true", help="check the sinking floor tiles (action 1, axis 11) instead of the hinged ones")
 args = parser.parse_args()
 EXE = args.exe
 failures = 0
@@ -41,7 +42,7 @@ def census():
     kinds = []
     for line in text.splitlines():
         m = re.match(r"KIND placed=(\d+) dungeons=\d+ (.*flag=(\d+) .*) eg (\d+) (.*) record=(\d+)$", line)
-        if m and m.group(3) in ("8", "18", "20"):
+        if m and (m.group(3) == "1" and "axis=11 " in m.group(2) if args.sinking else m.group(3) in ("8", "18", "20")):
             kinds.append((m.group(2), m.group(4), int(m.group(6)), int(m.group(1))))
     return kinds
 
@@ -95,6 +96,9 @@ def tile_problem(row, strict):
     # Walking on is judged only for walk-on tiles. Others are reached by walking but fire from their chain.
     if field(row, "trig") == 1 and (field(row, "walkOn") == 0 or (strict and field(row, "walkOn") != 1)):
         return "walk-on failed"
+    # A sinking tile carries the body down with it, about 1,336 units to the block's floor.
+    if args.sinking and float(re.search(r"drop=(-?[\d.]+)", row).group(1)) < 1000:
+        return "body did not ride down"
     return None
 
 
@@ -102,6 +106,8 @@ def run_dungeon(map_id):
     """Every tile in the dungeon, a slice per launch. Returns the rows, or None if a launch failed."""
     rows, first = [], 0
     flood = ["+set", "td_flood", "1"] if map_id in ORIGINAL else []
+    if args.sinking:
+        flood = ["+set", "td_sink", "1", "+set", "td_flood", "1"]
     while True:
         tag = f"trapdoor_{first}"
         text = launch(map_id, tag, "trapdoor_check", "TDDONE", ["+set", "td_first", str(first), "+set", "td_count", str(SLICE), *flood, "+map", "MAP01"])
@@ -118,17 +124,17 @@ def run_dungeon(map_id):
 
 
 kinds = census()
-sample = sorted({k[1] for k in kinds} | KNOWN | set(ORIGINAL))
+sample = sorted({k[1] for k in kinds} | (set() if args.sinking else KNOWN | set(ORIGINAL)))
 if args.only:
     sample = [s for s in sample if s in args.only]
-print(f"Census: {len(kinds)} hinged kinds, {sum(k[3] for k in kinds)} placed. Sample: {len(sample)} dungeons")
+print(f"Census: {len(kinds)} {'sinking' if args.sinking else 'hinged'} kinds, {sum(k[3] for k in kinds)} placed. Sample: {len(sample)} dungeons")
 seen = {}
 for map_id in sample:
     convert(map_id)
     rows, complete = run_dungeon(map_id)
-    strict = map_id in ORIGINAL
+    strict = map_id in ORIGINAL or args.sinking
     bad = [(r, tile_problem(r, strict)) for r in rows if tile_problem(r, strict)]
-    ok = complete and rows and not bad and (not strict or len(rows) == ORIGINAL[map_id])
+    ok = complete and rows and not bad and (not strict or len(rows) == ORIGINAL.get(map_id, len(rows)))
     failures += 0 if ok else 1
     seen[map_id] = {field(r, "record") for r in rows}
     noside = sum(field(r, "walkOn") == -1 for r in rows)
@@ -149,7 +155,7 @@ if not args.only:
 
 # Save and load with an action 18 and an action 8 tile open. Only Wayrest has both.
 map_id = "630439035"
-if map_id in sample:
+if map_id in sample and not args.sinking:
     folder = os.path.join(args.out, map_id)
     for old in glob.glob(os.path.join(folder, "*.zds")):
         os.remove(old)
