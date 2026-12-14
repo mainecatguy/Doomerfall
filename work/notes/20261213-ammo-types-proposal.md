@@ -26,7 +26,7 @@ Cells and rockets keep today's bonuses until then.
 | Fine Buckshot (Moonstone) | 135% | 130% | Twice the pellets at 60% damage **(owner)**, with an 8% bonus. Smaller hit effect **(owner)** |
 | Dwemer Centurion Slugs | 150% | 135% | Two slugs **(owner)** per barrel, 67.5% each. Noticeable recoil, very hot **(owner)** |
 | Adamantium Penetrators | 160% | 120% **(owner)** | Half the pellets **(owner)** at 2.4x damage. Always passes into 1 more enemy **(owner)**, at full damage |
-| Orichalcum Razor Buckshot | 170% | 155% | Buckshot that causes bleeding **(owner)**: 116% hit, then 39% over 5 seconds |
+| Orichalcum Razor Buckshot | 170% | 200% **(owner)** | Buckshot that causes bleeding **(owner)**: 100% hit, then 100% over 3 seconds, both of a Regular hit. Stacks without limit **(owner)** |
 | Mithril Buckshot | 140% | 140% **(owner)** | Normal buckshot. Quiet, a tenth of the weight |
 | Ebony Sand | 200% | 400% to 6 m, half at 18 m, 0% at 36 m | Ten grains per pellet **(owner)**, 40% each, over up to 4 times the normal hit area, capped **(owner)**. By far the shortest range of any shell **(owner)** |
 | Daedric Shells | 200% | 300%: 150% hit, 150% burn **(owner)** | Buckshot that passes into 1 more enemy and sets enemies on fire **(owner)**. Burns over 3 seconds and stacks without limit, the same way as Energy Weapons **(owner)**. No fire trail for now **(owner)** |
@@ -78,14 +78,14 @@ added, or its sand would be a flat line. For scale, the E1M1 start room is 24.5 
 | Steel Bullets | 120% | 120% | More damage, bigger flash **(owner)** |
 | Silver Bullets | 110% | 110% | Normal, plus the enemy bonus still to be designed |
 | Gemini Rounds (Moonstone) | 135% | 140% **(owner)** | Two bullets per round at 70% each. The second always gets an extra quarter of the Shotgun's spread **(owner)**. One flash, one sound |
-| Dwemer Frag Rounds | 150% | 135% | 110% hit, a small blast **(owner)** for 25%, and 3 fragments **(owner)** behind for a third of the hit each |
+| Dwemer Frag Rounds | 150% | 135% | 135% hit, a small explosion only for looks **(owner)**, and the same 3 fragments as Pistols 100 **(owner)**, each for a third of all the hit's damage |
 | Adamantium Bullets | 160% | 120% **(owner)** | Passes into 1 more enemy **(owner)**, at full damage |
 | Orichalcum Small Gauge | 170% | 185% | 5 small pellets of 37%, with the Shotgun's spread. About 136% lands at 12 m |
 | Mithril Bullets | 140% | 140% **(owner)** | Normal. Quiet, a tenth of the weight |
 | Ebony Black Powder | 200% | 340% per shot **(owner)**, 170% over time | Half the fire rate, passes into 1 more enemy **(owner)** |
-| Daedric Bullets | 200% | 300%: 150% hit, 150% burn **(owner)** | Passes into 1 more enemy and sets enemies on fire **(owner)**. 3 fragments **(owner)** for a third of the hit each |
+| Daedric Bullets | 200% | 300%: 150% hit, 150% burn **(owner)** | Passes into 1 more enemy and sets enemies on fire **(owner)**. No fragments **(owner)** |
 
-Adamantium's second enemy taking full damage is a reading of the owner's "true +1 pen"; just before that the owner had said 65%.
+Adamantium's second enemy takes full damage **(owner)**.
 
 **Dwemer with Pistols 100:** the two effects add, so a hit makes 6 fragments instead of 3.
 
@@ -211,7 +211,7 @@ slower) and a simple bass or treble change. The owner judges the result by ear.
 - **Fine Buckshot:** "Twice the pellets, each lighter. Quiet. 30% more damage in total."
 - **Dwemer Centurion Slugs:** "Two slugs in one shell, loaded hot. Kicks hard. +35% damage."
 - **Adamantium Penetrators:** "Half the pellets, each far deadlier. They punch through to the next enemy. +20% damage."
-- **Orichalcum Razor Buckshot:** "Bladed shot that leaves its target bleeding for 5 seconds. +55% damage, bleeding included."
+- **Orichalcum Razor Buckshot:** "Bladed shot that leaves its target bleeding for 3 seconds. +100% damage, bleeding included."
 - **Mithril Buckshot:** "Nearly weightless and quiet, and it hits harder than it should. +40% damage."
 - **Ebony Sand:** "A storm of black grit. Devastating up close, spent at long range. +300% damage at arm's length."
 - **Daedric Shells:** "Tears through one enemy and into the next, and sets its targets alight. They burn for as much again. +50%
@@ -222,12 +222,12 @@ slower) and a simple bass or treble change. The owner judges the result by ear.
 - **Steel Bullets:** "Harder rounds with a bigger charge. +20% damage."
 - **Silver Bullets:** "Silvered rounds. +10% damage." Enemy bonus text to follow.
 - **Gemini Rounds:** "Two bullets in every round. Quiet. 40% more damage in total."
-- **Dwemer Frag Rounds:** "Bursts on impact and throws fragments into whatever stands behind. +35% damage, blast included."
+- **Dwemer Frag Rounds:** "Bursts on impact and throws fragments into whatever stands behind. +35% damage."
 - **Adamantium Bullets:** "Passes through one enemy and into the next. +20% damage."
 - **Orichalcum Small Gauge:** "Turns any bullet gun into a small shotgun. Wildly inaccurate. Up to +85% damage."
 - **Mithril Bullets:** "A tenth of the weight, quiet, and stronger than steel. +40% damage."
 - **Ebony Black Powder:** "Your gun fires half as fast. Each shot deals more than triple damage and passes through one enemy."
-- **Daedric Bullets:** "Passes through one enemy, throws fragments and sets targets alight. They burn for as much again. +50% damage
+- **Daedric Bullets:** "Passes through one enemy and sets targets alight. They burn for as much again. +50% damage
   before burning."
 
 ## Risks to test
