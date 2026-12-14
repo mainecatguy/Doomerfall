@@ -27,6 +27,11 @@ to `work/refinement/`.
 - [Groundwork for the new ammo types](queue/ammotypes/01.opus.groundwork.md): each kind of ammo can have its own bonus for a material, one shared way for ammo to change a shot, and a list of the guns and their barrels. (**critical**, lane `ammotypes`, approved 2026-12-13)
 - [Make projectile tagging its own reusable system](queue/projectiletag/01.opus.own-system.md): a projectile tagging class with a small, clean engine extension, separate from the rest of Doomerfall so another mod can use it. (**critical**, lane `projectiletag`, approved 2026-12-13)
 
+## High
+
+- [The test bot reads and answers Daggerfall windows](queue/questbot/01.opus.read-and-answer-windows.md): the bot can read any Daggerfall window as text, answer it, and see its active quests. (**high**, lane `questbot`, approved 2026-12-13)
+- [The test bot finds its way to people, items, enemies and exits](queue/questbot/02.opus.find-and-reach-things.md): one command takes the bot to a quest person, item, enemy or exit, in dungeons, towns and buildings. (**high**, lane `questbot`, approved 2026-12-13)
+
 ## Very low
 
 - [Letting go of the trigger resets the Automatics burst bonus](queue/burstreset/01.opus.letting-go-resets-the-burst.md): the burst bonus resets the moment the player lets go of the trigger, and never while it is held. (**very low**, lane `burstreset`, approved 2026-12-13)
@@ -40,6 +45,8 @@ to `work/refinement/`.
 - [A projectile keeps the damage bonus of the gun and ammo that fired it](queue/projectiletag/held/02.opus.damage-from-the-tag.md): switching guns or ammo no longer changes the damage of a projectile already in the air. (**critical**, lane `projectiletag`, approved 2026-12-13, held: projectiletag 01 and ammotypes 01 must be merged into integration first. Nothing waits for this card)
 - [Bullets: Gemini Rounds, Small Gauge and Black Powder](queue/ammotypes/held/03.opus.bullets.md): Gemini Rounds (Moonstone), Orichalcum Small Gauge and Ebony Black Powder. (**critical**, lane `ammotypes`, approved 2026-12-13, held: ammotypes 01 must be merged into integration first)
 - [Review Black Powder on every bullet gun](queue/ammotypes/held/08.opus.review-black-powder-guns.md): try every bullet gun in DRLA and base Doom with Black Powder and report which ones behave oddly. (**critical**, lane `ammotypes`, approved 2026-12-13, held: ammotypes 03 must be merged into integration first)
+- [Haiku plays the main quest dungeons, one at a time](queue/questbot/held/03.opus.haiku-plays-main-quest-dungeons.md): a Haiku player does each main quest dungeon from its own save, with a very powerful character, and reports what is broken. (**high**, lane `questbot`, approved 2026-12-13, held: questbot 01 and 02 must be merged into integration first)
+- [Replay the main quest dungeons fast and out of sight](queue/questbot/held/04.opus.replay-the-main-quest.md): the dungeons Haiku finished play again by themselves, unseen and as fast as possible, as a weekly test. (**high**, lane `questbot`, approved 2026-12-13, held: questbot 03 must be merged into integration first)
 - [Town overhangs: solid 3D floors so a levitating player can stand on them](queue/townoverhangs/held/01.opus.town-overhang-3d-floors.md): solid tops for town overhangs. Held until the owner reads the `mapgen` 01 proposal, which may solve it another way. May also be overtaken by `dungeonshape` 02. (lane `townoverhangs`)
 - [Low: Daggerfall's save keeps a second copy of every shop shelf](queue/bugfix/held/28.sonnet.drop-duplicate-shop-shelves.md): Daggerfall's save stops keeping a second copy of shop shelves that the pile ledger holds. Making sure it won't break the game is part of the task; a report with no change is acceptable. **Paused (owner, 2026-12-06)**: a run was stopped after 3 minutes; partial work on branch `held/bugfix-28-shop-shelves-partial`. (**low**, lane `bugfix`, approved 2026-12-05)
 

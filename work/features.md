@@ -526,7 +526,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: All 35 main quest stages start and Doom enters their 20 dungeons; the stages have fixed levels.
 - Missing: The dungeon enemy themes and the story-return refill wait on the owner, and several steps are untested by walking.
-- Open work: questions/20261212-main-quest-dungeon-themes.md, questions/20261212-main-quest-revisit-refill.md, backlog/support-main-quest-dungeon-quest-steps.md, refinement/test-saves-quests.md, refinement/questbot-01-read-and-answer-windows.md, refinement/questbot-02-find-and-reach-things.md, refinement/questbot-04-replay-the-main-quest.md, refinement/questbot-03-haiku-plays-main-quest-dungeons.md
+- Open work: questions/20261212-main-quest-dungeon-themes.md, questions/20261212-main-quest-revisit-refill.md, backlog/support-main-quest-dungeon-quest-steps.md, refinement/test-saves-quests.md, queue/questbot/01.opus.read-and-answer-windows.md, queue/questbot/02.opus.find-and-reach-things.md, queue/questbot/held/03.opus.haiku-plays-main-quest-dungeons.md, queue/questbot/held/04.opus.replay-the-main-quest.md
 - Lanes: mainquest, mainquestlevels
 - Checked: 2026-12-13
 - Test save: none
