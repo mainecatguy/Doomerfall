@@ -2,7 +2,8 @@
 // nothing of the gun in memory, and logs "DDTIME ..." lines, then quits.
 //
 // guns: "all" (every gun that takes the ammo flashes) times each gun once in the Daedric metal: equipping with
-// Adamantium loaded, nothing in memory or on disk ("cold"), then a reload to Daedric ammo ("reload": the Adamantium
+// Adamantium loaded, nothing in memory or on disk ("cold"), again with nothing in memory but the disk cache ("disk"),
+// then a reload to Daedric ammo ("reload": the Adamantium
 // set's prepared frames and layers still in memory, as after a real equip). A comma list of gun classes times those in
 // more detail: in their own look and the Daedric metal, every ammo equipped cold, Adamantium equipped again from the
 // disk cache only ("disk"), the reload from Regular to every other ammo, and that ammo's set built again with everything
@@ -77,6 +78,8 @@ void Sweep(const std::string &gun)
 {
 	Forget(gun, false);
 	Time(gun, "cold", Daedric, ddflash::Adamantium);
+	Forget(gun, true);
+	Time(gun, "disk", Daedric, ddflash::Adamantium);
 	Time(gun, "reload", Daedric, ddflash::Daedric);
 	Forget(gun, false);
 }

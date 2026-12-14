@@ -547,7 +547,10 @@ void Work()
 		const int64_t t0 = NowNs();
 		PrepFor(s);			// makes the gun's caches (and evicts others') before the helpers look them up
 		RunAll(es, DecodeSource);	// every source first: a frame reads its pre-shot and gun-colour frames' sources
-		RunAll(es, ConvertOne);
+		std::vector<Entry *> order(es);	// the biggest frames first, so one slow frame does not start last
+		auto cost = [](const Entry *e) { return size_t(e->w) * e->h * (e->flashOut ? 4 : 1); };
+		std::stable_sort(order.begin(), order.end(), [&](const Entry *a, const Entry *b) { return cost(a) > cost(b); });
+		RunAll(order, ConvertOne);
 		for (Entry *e : es)	// freed after the batch: a swapped firing frame may read another's source (FlashFrame)
 			if (!e->keepIn) { std::vector<uint8_t>().swap(e->in); std::vector<uint8_t>().swap(e->full); }
 		const int64_t t1 = NowNs();
