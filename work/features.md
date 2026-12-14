@@ -112,7 +112,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Daggerfall dungeons load with their rooms, stairs, lit and dark areas, animated textures, torches and plants.
 - Missing: The first visit to a dungeon is slow, and a few graveyards have no entrance.
-- Open work: backlog/first-dungeon-visit-speed.md, backlog/investigate-sealed-5-block-graveyards.md, backlog/audit-and-fix-dungeons.md, oversights/20261214-privateers-hold-ramp-passage-needs-crouch.md
+- Open work: backlog/first-dungeon-visit-speed.md, backlog/investigate-sealed-5-block-graveyards.md, backlog/audit-and-fix-dungeons.md, oversights/20261214-privateers-hold-ramp-passage-needs-crouch.md, oversights/20261214-wayrest-floor-where-route-has-a-pit.md
 - Lanes: dungeon, dungeonshape, dungeonedges, dungeonsupport, graveyards, badmesh, dais, arrivalspawn
 - Checked: 2026-12-13
 - Test save: none
@@ -274,7 +274,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: Optional damage numbers show; Daggerfall calculates the bonus once and splash, burn and penetration follow the rules.
 - Missing: Thermal, Shock, Poison and Magic damage types and resistances are not mapped yet.
-- Open work: refinement/armor-01-damage-types.md, backlog/revisit-damage-and-resistances.md, questions/20261213-cacodemon-other-half.md, oversights/20261214-drla-bonus-adds-ten-percent.md
+- Open work: refinement/armor-01-damage-types.md, backlog/revisit-damage-and-resistances.md, questions/20261213-cacodemon-other-half.md, oversights/20261214-drla-bonus-adds-ten-percent.md, oversights/20261214-bonus-rounds-small-pellets-down.md
 - Lanes: damagetypes, dmgnumbers, energysplash, heat
 - Checked: 2026-12-13
 - Test save: none
@@ -361,7 +361,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour. A shot keeps the bonus of the gun and ammo that fired it, even after a gun switch (tested only with a stand-in for Daggerfall).
 - Missing: Daggerfall's material hit bonus is not yet a damage bonus.
-- Open work: backlog/tint-prefetch.md, queue/gunflash/ran/01.opus.port-to-engine.md, queue/gunflash/ran/02.opus.audit-and-simple-speedups.md, queue/gunflash/ran/03.opus.precalculate.md, queue/gunflash/04.opus.gpu.md, backlog/ammo-and-materials-mod.md, queue/gunflash/held/05.opus.review-the-precalculations.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md
+- Open work: backlog/tint-prefetch.md, queue/gunflash/ran/01.opus.port-to-engine.md, queue/gunflash/ran/02.opus.audit-and-simple-speedups.md, queue/gunflash/ran/03.opus.precalculate.md, queue/gunflash/04.opus.gpu.md, backlog/ammo-and-materials-mod.md, queue/gunflash/held/05.opus.review-the-precalculations.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md, oversights/20261214-gun-drawing-threads-frame-rate.md
 - Lanes: weaponmaterials, materials, doommaterial, materialtint, droplabel
 - Checked: 2026-12-14
 - Test save: Gun Test
