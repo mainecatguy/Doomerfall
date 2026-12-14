@@ -1,14 +1,14 @@
-# Each ammo sounds different, and Dwemer kicks
+# Each ammo sounds different
 
 Priority: critical
 Feature: Ammo and ammo tiers
 Order: 5
-Held: the owner set the sounds with F14; waiting for the owner to say they are done there, and for the Dwemer recoil
-Summary: each ammo changes the gun's own shot: volume, pitch, bass and treble. Dwemer adds recoil.
+Held: the owner set the sounds with F14; waiting for the owner to say they are done there
+Summary: each ammo changes the gun's own shot: volume, pitch, bass and treble.
 
 **On hold (owner).** Draft, not approved. Model: opus. Lane: `ammotypes` 05.
 
-**Waiting on:** the owner saying they are done with F14, and how strong Dwemer's recoil is. After that it can run next to any of the others.
+**Waiting on:** the owner saying they are done with F14. After that it can run next to any of the others.
 
 Change the gun's own firing sound with the loaded ammo. The numbers are the same for shells and bullets and for every gun:
 
@@ -35,12 +35,11 @@ everything below 200 Hz, treble everything above 3000 Hz, and lower pitch also p
 - Nearly all the firing sounds are recorded close to maximum, so a louder or bassier copy distorts unless it gets spare room. Black Powder is
   the worst case.
 
-**Dwemer recoil:** the view kicks up more than normal. How much is still open; the proposal's 2 degrees has had no answer from the owner.
+Dwemer's recoil is its own card, `ammotypes` 09.
 
 Owner's words (2026-12-13):
 - "Additionally these should alter the sound effect. For example, black powder should sound a bit deeper, with the base amplified,
   and/or slower. Most should be smaller alterations with raises or lowering the pitch."
-- "Dwemer is a very hot one with noticeable recoil."
 
 Further clarification (2026-12-13): "Sounds you don't necessarily have the ability to do much more than maybe a few knobs - volume and
 pitch and maybe a little else. so don't prescribe anything you can't do also silver wouldn't sound "clean" Daedric would be loud and
@@ -53,7 +52,6 @@ The sounds, as F14 passed it on (owner, 2026-12-13): "Here are numbers I was sat
 Done when:
 - Every shell and bullet gun's shot changes with the loaded ammo, on every shot, and matches the table. Regular ammo, reloads and other gun sounds are
   unchanged.
-- Dwemer shots kick the view up by that amount, and no other ammo adds any kick.
 - The louder ammos really are louder than Regular, and none of them distorts. The notes give the measurements.
 - The notes give the owner a short list of guns and ammos to listen to.
 

@@ -181,7 +181,7 @@ RLAntiFreakJackal's Daedric flash stays as it is **(owner)**.
 
 ## Sound
 
-**Replaced (2026-12-13):** the owner set new numbers by ear. They are in `work/refinement/ammotypes-05-sounds-and-recoil.md`.
+**Replaced (2026-12-13):** the owner set new numbers by ear. They are in `work/refinement/ammotypes-05-sounds.md`.
 
 Every ammo sounds like a gunshot, on every shot **(owner)**. Proposed: always the gun's own shot, nothing layered on top. The knobs are volume, pitch (lower is also
 slower) and a simple bass or treble change. The owner judges the result by ear.
