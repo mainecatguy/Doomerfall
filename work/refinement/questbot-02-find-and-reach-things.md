@@ -12,8 +12,9 @@ Draft, not approved. Model: opus. Lane: `questbot` 02.
 The test bot can only walk to coordinates, only in dungeons, and gets stuck on monsters and some corners. Give it commands that take it to a named
 person, item, enemy or exit, opening doors on the way, so a whole dungeon takes tens of commands, not hundreds.
 
-Fighting shouldn't slow it down. Add a setting, on top of god mode and the bot's `kill` command, that kills any hostile that attacks the bot or
-blocks its way. A hit must count even though god mode stops the damage. The kills must go through the normal damage, so quests notice them.
+Fighting shouldn't slow it down. Add a setting, on top of god mode and the bot's `kill` command, that kills any hostile the bot
+would bump into. The kills must go through the normal damage, so quests notice them. Killing hostiles that hit the bot is optional: add it only
+if it's simple.
 
 It must move as a player does, through the player's own input. Where a player would need to fly, it casts the real Levitate spell instead of
 using the bot's own fly command.
@@ -24,12 +25,14 @@ Further clarification (2026-12-13):
 
 > haiku also gets god mode and a kill enemy command. It maybe just autokills hostiles that damage it. That way it can keep the test moving.
 
+> yeah maybe just it autokills any hostile that would collide with it and then goes around doing stuff in god mode. That sounds easy to implement. The autokill enemies who hit it is fine but might be more complicated.
+
 Done when:
 - In god mode, the bot walks from the start of Privateer's Hold to the exit and out, without teleporting.
 - In a town, it walks from the gate into a building and up to a named person inside.
 - In one main quest dungeon, it reaches the quest's person, item or enemy.
 - It reaches one place that needs flying by casting Levitate.
-- With the setting on, a monster that attacks it dies by itself, and killing a quest's enemy this way moves the quest on.
+- With the setting on, a hostile in its way dies by itself and the bot keeps walking, and killing a quest's enemy this way moves the quest on.
 - Each run's report lists every place it got stuck, or used the fly or teleport command.
 
 Links: `work/notes/20261124-120622-qa-bot.md` (the bot's design and what its prototype did), `work/notes/20261204-020211.md` (fight commands, and
