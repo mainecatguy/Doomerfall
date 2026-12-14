@@ -2,7 +2,8 @@
 
 Priority: low
 Feature: Solid collision that matches Daggerfall
-Approved: 2026-12-13
+
+Draft, not approved. Priority: low (owner, 2026-12-06). Model: opus. Lane: `dungeonair` 02.
 
 The player walks straight through the iron bars of a cell in Privateer's Hold (the owner's screenshot, 2026-12-06: a wooden beam
 over a row of thin dark posts, in a stone room). Make bars like these solid for the player and monsters, there and wherever else

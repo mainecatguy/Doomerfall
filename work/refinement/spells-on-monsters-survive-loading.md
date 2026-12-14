@@ -2,8 +2,9 @@
 
 Priority: medium
 Feature: Spells against enemies
-Approved: 2026-12-13
 Closes: 20261212-spell-immunity-lost-on-load.md
+
+Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `magic` 10.
 
 A monster that is paralyzed, silenced, pacified or charmed should still be so after a save and load, with the same time left.
 Also check that titans and quest enemies are still immune to these spells after loading a save made in a dungeon. If some of
@@ -19,5 +20,3 @@ Done when:
 - After loading in a dungeon, a titan and a quest enemy still shrug the spells off.
 
 If some part of this card can't be done as written, make the fixes you can, and say in the notes what couldn't be done and what remains.
-
-If this needs new bridge kinds, use 230-239 (reserved for this card by the manager).

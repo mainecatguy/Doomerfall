@@ -2,9 +2,8 @@
 
 Priority: medium
 Feature: Play installer and launcher
-Approved: 2026-12-13
 
-Report only: change nothing.
+Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `launcher` 02. Report only: change nothing.
 
 The owner's request, as recorded 2026-12-10 (a summary, not a quote): the launcher should generally behave as if it's UZDoom, so
 UZDoom's settings, sound, keybinds and so on persist. The only exception: the player doesn't pick WADs or anything; they go

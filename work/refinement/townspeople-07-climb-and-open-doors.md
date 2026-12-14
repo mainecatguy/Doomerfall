@@ -2,7 +2,8 @@
 
 Priority: medium-low
 Feature: Townspeople
-Approved: 2026-12-13
+
+Draft, not approved. Priority: medium-low (proposed). Model: opus. Lane: `townspeople` 07, after 06.
 
 When a townsperson has no ordinary path, they climb over what's in the way or open a door. Both cost a lot in the path search,
 so they are a last resort. The player sees them do it.
