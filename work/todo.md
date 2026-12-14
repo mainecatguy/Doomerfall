@@ -27,6 +27,10 @@ to `work/refinement/`.
 - [Groundwork for the new ammo types](queue/ammotypes/01.opus.groundwork.md): each kind of ammo can have its own bonus for a material, one shared way for ammo to change a shot, and a list of the guns and their barrels. (**critical**, lane `ammotypes`, approved 2026-12-13)
 - [Make projectile tagging its own reusable system](queue/projectiletag/01.opus.own-system.md): a projectile tagging class with a small, clean engine extension, separate from the rest of Doomerfall so another mod can use it. (**critical**, lane `projectiletag`, approved 2026-12-13)
 
+## Very low
+
+- [Letting go of the trigger resets the Automatics burst bonus](queue/burstreset/01.opus.letting-go-resets-the-burst.md): the burst bonus resets the moment the player lets go of the trigger, and never while it is held. (**very low**, lane `burstreset`, approved 2026-12-13)
+
 ## Held until a condition is met
 
 - [Audit the new gun drawing code, then make the simple speed-ups](queue/gunflash/held/02.opus.audit-and-simple-speedups.md): a readability audit with fixes, simple optimisations, and worst-case times. No speed target. (**urgent**, lane `gunflash`, approved 2026-12-13, held: waits on gunflash 01)
