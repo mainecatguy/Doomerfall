@@ -1,6 +1,6 @@
 # Groundwork for the new ammo types
 
-Priority: unknown
+Priority: critical
 Feature: Ammo and ammo tiers
 Order: 1
 Summary: shells, bullets, rockets and cells can each have their own bonus for a material, plus a list of the guns and their barrels.

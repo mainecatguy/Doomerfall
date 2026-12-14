@@ -1,6 +1,6 @@
 # Ammo hits look different
 
-Priority: unknown
+Priority: critical
 Feature: Ammo and ammo tiers
 Order: 6
 Summary: Silver, Moonstone and Ebony Sand hit effects, with Silver's copied into our mod.

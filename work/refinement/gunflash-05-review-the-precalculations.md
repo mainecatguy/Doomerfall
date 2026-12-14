@@ -1,6 +1,6 @@
 # Review when gun drawing is precalculated, where it's stored, and how it stays correct
 
-Priority: unknown
+Priority: critical
 Feature: Gun materials
 Order: 5
 Summary: a report for the owner on when the precalculations are made, where they are kept, and how they are maintained and invalidated.

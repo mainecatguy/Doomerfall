@@ -1,6 +1,6 @@
 # Shells: slugs, fine buck and sand
 
-Priority: unknown
+Priority: critical
 Feature: Ammo and ammo tiers
 Order: 2
 Summary: Steel Slugs, Dwemer Centurion Slugs, Moonstone Fine Buck, Adamantium Penetrators and Ebony Sand.

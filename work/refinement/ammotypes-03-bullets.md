@@ -1,6 +1,6 @@
 # Bullets: double hits, small gauge and black powder
 
-Priority: unknown
+Priority: critical
 Feature: Ammo and ammo tiers
 Order: 3
 Summary: Moonstone Gemini Rounds, Orichalcum Small Gauge and Ebony Black Powder.

@@ -1,6 +1,6 @@
 # Each ammo sounds different, and Dwemer kicks
 
-Priority: unknown
+Priority: critical
 Feature: Ammo and ammo tiers
 Order: 5
 Summary: each ammo changes the gun's own shot: volume, pitch and bass. Dwemer adds recoil.

@@ -1,6 +1,6 @@
 # The new ammos have names and descriptions
 
-Priority: unknown
+Priority: critical
 Feature: Ammo and ammo tiers
 Order: 7
 Summary: names such as Steel Slugs and Ebony Black Powder, item text, and the manual.

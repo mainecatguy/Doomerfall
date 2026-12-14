@@ -1,6 +1,6 @@
 # Ammo that pierces, bleeds, burns and bursts
 
-Priority: unknown
+Priority: critical
 Feature: Ammo and ammo tiers
 Order: 4
 Summary: penetration, bleeding, burning, and fragments, for shells and bullets.

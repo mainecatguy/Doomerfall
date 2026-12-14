@@ -1,6 +1,6 @@
 # A projectile keeps the damage bonus of the gun and ammo that fired it
 
-Priority: unknown
+Priority: critical
 Feature: Ammo and ammo tiers; Gun materials
 Order: 2
 Summary: switching guns or ammo no longer changes the damage of a projectile already in the air.
