@@ -49,6 +49,7 @@
 #include "r_state.h"
 #include "texturemanager.h"
 #include "textures.h"
+#include "v_video.h"
 #include "playsim/dd_log.h"
 #include "dd_lootrng.h"
 
@@ -68,6 +69,10 @@ constexpr int64_t ShownMs = 1000;				// a set drawn within this long may be on s
 constexpr const char *MaterialToken = "DoomerfallGunMaterial";	// Daggerfall material + 1 (DoomerfallGuns.zs)
 
 int64_t NowNs() { return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
+// When the frame being drawn began. The same for the whole frame however long it takes, so a set drawn in it is never
+// deleted before the frame is finished, even after a long wait for another gun (WaitSet): its textures are in the draw list.
+int64_t NowMs() { return int64_t(screen->FrameTime); }
 
 struct Set;
 struct Entry
@@ -101,7 +106,8 @@ struct Set
 	FString name;
 	int mat = 0;					// ddtint index (Daggerfall material - 2), or -1: the gun's own look
 	int ammo = -1;					// the loaded ammo whose flash the firing frames show (ddflash::Ammo), or -1: as drawn
-	std::vector<Entry *> entries;
+	std::vector<Entry *> entries;	// game thread only: a late frame is added while the worker draws others (AddLate)
+	std::vector<Entry *> kept;		// the entries with keepIn, flashOut ones among them: fixed once SetFor built the set, so the worker may go through it
 	std::unordered_map<int, Entry *> bySource;	// source texture index -> entry
 	ddtint::GunOptions opt;			// run.py's choices for this gun
 	std::vector<Entry *> gcFrames;	// the normal frames the gun colour table comes from (firing guns only)
@@ -115,7 +121,10 @@ struct Set
 	std::atomic<size_t> bytes{0};	// the pixels its frames hold (the worker adds each batch's)
 	std::atomic<size_t> card{0};	// what its frames' textures take on the graphics card
 	size_t records = 0;				// its own memory: the set, its entries, their textures, the gun colour table
-	std::atomic<bool> settled{true};	// the worker has finished with it (after its last frame, the gun's files are saved)
+	// The worker's unfinished rounds of work on it, 1 from each time left leaves 0 until the worker's last use of the set
+	// after that round's last frame (its gun's files saved). Two can overlap: a frame added late (AddLate) while the worker
+	// ends the round before. Only at 0 may the set be deleted.
+	std::atomic<int> rounds{0};
 };
 
 // The tinted frame: its pixels are the entry's, and a draw before they exist waits for them.
@@ -627,7 +636,7 @@ void FlashFrame(Entry *e)
 	int down = 0;
 	const char *swap = s->ammo == ddflash::Regular ? nullptr : ddflash::SwapFrame(UpperName(e->src).c_str(), down);
 	Entry *drawn = e;
-	if (swap) for (Entry *o : s->entries) if (o->flashOut && !o->src->GetName().CompareNoCase(swap)) drawn = o;
+	if (swap) for (Entry *o : s->kept) if (o->flashOut && !o->src->GetName().CompareNoCase(swap)) drawn = o;
 	if (drawn == e) swap = nullptr;
 	ddflash::Prep &p = mine.prep;
 	ddflash::Unpack(FlashPrep(s, drawn), p);
@@ -799,6 +808,10 @@ void FreeScratch()
 	});
 }
 
+// A round of work on the set (Set::rounds), its gun in flight with it.
+void BeginRound(Set *s) { s->gun->inFlight++; s->rounds++; }
+void EndRound(Set *s) { s->gun->inFlight--; s->rounds--; }
+
 void Work()
 {
 	CleanCacheDir();
@@ -849,11 +862,10 @@ void Work()
 		}
 		if (last)	// the kept sources are no longer needed; new cache entries go to the gun's file
 		{
-			for (Entry *k : s->entries) if (k->keepIn && k->done) { std::vector<uint8_t>().swap(k->in); std::vector<uint8_t>().swap(k->full); }
+			for (Entry *k : s->kept) if (k->done) { std::vector<uint8_t>().swap(k->in); std::vector<uint8_t>().swap(k->full); }
 			SaveAnalysisFile(s);
 			SaveFlashFile(s);
-			s->gun->inFlight--;
-			s->settled = true;	// the last use of s here: from now on the game thread may delete it
+			EndRound(s);	// the last use of s here: from now on the game thread may delete it
 		}
 		doneCv.notify_all();
 	}
@@ -1117,9 +1129,8 @@ void Queue(Set *s, bool front)
 		return;
 	}
 	const int64_t t0 = NowNs();
-	Evict(t0 / 1000000, s);	// every new set, the gun in hand's too, keeps the total under the cap
-	s->settled = false;
-	s->gun->inFlight++;		// before PlanReads: the plan holds for the flash file the worker will read
+	Evict(NowMs(), s);	// every new set, the gun in hand's too, keeps the total under the cap
+	BeginRound(s);		// before PlanReads: the plan holds for the flash file the worker will read
 	if (s->ammo >= 0) PlanReads(s);
 	std::vector<Entry *> now;
 	int todo = 0, pick = 0;
@@ -1146,7 +1157,7 @@ void Queue(Set *s, bool front)
 		std::lock_guard<std::mutex> lock(mtx);
 		s->left = todo;
 		s->pickupLeft = pick;
-		if (!todo) { s->doneNs = t1; s->gun->inFlight--; s->settled = true; }
+		if (!todo) { s->doneNs = t1; EndRound(s); }
 	}
 	Hand(now, front);
 	if (!s->unread.empty()) feeding.push_back(s);
@@ -1180,7 +1191,7 @@ Entry *AddLate(Set *s, FTextureID srcId, bool pickup, bool front)
 	ReadSource(e);
 	{
 		std::lock_guard<std::mutex> lock(mtx);
-		if (s->left == 0) { s->settled = false; s->gun->inFlight++; }	// in flight again (the worker's last block ends it)
+		if (s->left == 0) BeginRound(s);	// the worker may still be ending the one before
 		s->left++;
 		if (pickup) s->pickupLeft++;
 		if (front) queue.push_front(e);
@@ -1200,15 +1211,16 @@ void WaitSet(Set *s)
 		std::unique_lock<std::mutex> lock(mtx);
 		doneCv.wait(lock, [s] { return s->left == 0; });
 	}
-	Evict(NowNs() / 1000000, s);	// what drawing it added (its pictures, its gun's analysis) is made room for at once
+	Evict(NowMs(), s);	// what drawing it added (its pictures, its gun's analysis) is made room for at once
 	DD_DebugPrintf("tint: waited %.1f ms for %s %s\n", (NowNs() - t0) / 1e6, s->name.GetChars(), Label(s));
 }
 
 // Frees a converted set's pixels and takes its textures off the graphics card; it is converted again when next wanted.
-// Game thread, the worker finished with the set (Set::settled).
+// Game thread. Waits until the worker has finished with the set (Set::rounds): Evict picks only sets it has; the tests may not.
 void FreeSet(Set *s)
 {
-	while (!s->settled) std::this_thread::yield();	// finished (left 0): the worker's last step on it is moments away
+	if (s->left > 0) Queue(s, true);	// sources only this thread can read (unread), else the wait would never end
+	while (s->rounds > 0) std::this_thread::yield();
 	for (Entry *e : s->entries)
 	{
 		e->done = false;
@@ -1242,7 +1254,7 @@ void Evict(int64_t nowMs, const Set *keep)
 	if (Held() <= MemoryCap) return;
 	std::vector<Set *> idle;
 	for (auto &kv : sets)
-		if (kv.second != keep && kv.second->left == 0 && kv.second->settled && nowMs - kv.second->lastDrawMs > ShownMs) idle.push_back(kv.second);
+		if (kv.second != keep && kv.second->rounds == 0 && nowMs - kv.second->lastDrawMs > ShownMs) idle.push_back(kv.second);
 	std::sort(idle.begin(), idle.end(), [](Set *a, Set *b) { return a->lastDrawMs < b->lastDrawMs; });
 	for (Set *s : idle)
 	{
@@ -1364,6 +1376,7 @@ Set *SetFor(const PClass *cls, int mat, int ammo = -1)
 	if (self && self->IsDescendantOf(NAME_Weapon)) AddClassFrames(s, self, false);
 	s->opt = ddtint::OptionsFor(base.GetChars());
 	if (self) PlanFiring(s, self);
+	for (Entry *e : s->entries) if (e->keepIn) s->kept.push_back(e);
 	const size_t own = sizeof(Set) + (s->gcFrames.empty() ? 0 : size_t(1) << 15);	// with GunColours::t, once built
 	s->records += own;
 	recordsTotal += own;
@@ -1379,8 +1392,6 @@ int MaterialOf(AActor *mo)
 	const int m = t ? t->IntVar(NAME_Amount) - 3 : -1;	// amount is material + 1; Silver (2) is tint 0
 	return m >= 0 && m < ddtint::NMAT ? m : -1;
 }
-
-int64_t NowMs() { return NowNs() / 1000000; }
 
 bool HasToken(AActor *mo) { return tokenClass && mo->Inventory && mo->FindInventory(tokenClass); }
 
