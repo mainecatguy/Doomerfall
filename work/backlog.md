@@ -21,6 +21,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Townspeople find their way on the real map](refinement/townspeople-06-paths-on-the-real-map.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 06, after 05. (**medium**)
 - [An assembled gun is worth what the new gun is worth](refinement/assembledguns-01-value-of-the-new-gun.md): after a DRLA assembly, the gun's gold value is the new gun's, with its material and enchantments.
 - [Energy weapons and rockets get a drawback](refinement/energy-and-rocket-ammo-penalties.md): Draft, not approved. Waiting on the owner: what the drawbacks are, and whether they belong to the guns or only to the better ammo. **Model:** opus.
+- [The saved gun pictures repair themselves and stay correct](refinement/guncache-01-stays-correct.md): fixes from the cache review: damaged data repairs itself, updates don't throw everything away, and old data is cleaned up.
 - [Heat 02: a heat personality for every gun (proposal)](refinement/heat-02-per-gun-heat-values.md): **Status:** proposal for the owner (2026-12-10), fourth revision. Nothing is built. Every value is Claude's proposal unless it is marked "owner". Follows `work/backlog/weapon-heat-shimmer.md` and the 2026-12-09 build ...
 - [Muzzle sparks from flash attach points (prototype)](refinement/muzzle-sparks.md): **Priority:** not approved; refine very soon (owner, 2026-12-09). **Model:** opus. Build goes back to the flash-layers session (branch `material-tint-f14`).
 - [Player collision that fits Daggerfall maps, on Daggerfall maps only](refinement/playercollision-01.daggerfall-map-player-collision.md): > **Sent back** by the manager, 2026-12-04. Branch `agent/playercollision-20261204-200853` (commit a94241bb + notes), notes `work/notes/20261204-200853.md`, demo ...
@@ -29,6 +30,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Cell bars in Privateer's Hold don't stop you](refinement/privateers-hold-bars-no-collision.md): Draft, not approved. Priority: low (owner, 2026-12-06). Model: opus. Lane: `dungeonair` 02. (**low**)
 - [Ammo hits look different](refinement/ammotypes-06-hit-effects.md): each ammo's hit looks like its material. F14 proposes the effects first. (**critical**, on hold: F14 is working on proposals for the owner to look at)
 - [Dwemer ammo kicks](refinement/ammotypes-09-dwemer-recoil.md): Dwemer shells and bullets kick the view up 2 degrees more than normal, less on guns that fire fast. (on hold: the owner wants this done later (2026-12-13))
+- [The new shells work in shotguns that fire projectiles](refinement/ammotypes-11-projectile-shotguns.md): the Marathon Shotguns and others ignore the new shells and only get a plain damage bonus. (on hold: the owner will look at it later (2026-12-14))
 - [Test rooms for every monster and boss](refinement/test-saves-monster-rooms.md): Draft, on hold, not approved. Model: opus. (on hold: until more of the game is finished, because the saves could go out of date (owner, 2026-12-13))
 - [Test saves for each quest type and main quest stage](refinement/test-saves-quests.md): Draft, on hold, not approved. Model: opus. (on hold: until more of the game is finished, because the saves could go out of date (owner, 2026-12-13))
 
@@ -197,6 +199,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 
 - [Every door leaves the dungeon or building](backlog/every-door-exits.md): medium priority; Sonnet investigates and fixes, Opus reviews the code (owner, 2026-11-28). (**medium**)
 - [Bug: sleeping enemies](backlog/sleeping-enemies-bug.md): medium priority; save backed up (owner, 2026-11-28). (**medium**)
+- [Test tools that are broken, stale or unreliable](backlog/test-tools-broken-or-stale.md): old test tools that fail, point at missing builds or give random results. (**medium**)
 - [Aeons of Death support](backlog/aeons-of-death-support.md): add Aeons of Death support; scope (weapons, monsters or both) open. (owner, 2026-12-04)
 - [Spent casings from DRLA guns (using Schism's casings)](backlog/drla-gun-casings.md): later; eject Schism's brass and shells from DRLA ballistic guns, capped on the floor.
 - [Exact collision: effects on the player and monsters](backlog/exact-collision-gameplay-effects.md): slopes and limits once collision matches the models; separate from the converter. (owner, 2026-12-02)

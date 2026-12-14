@@ -187,7 +187,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Both games save and load together, with autosaves on map changes, and a plain Daggerfall save can load from Doom's title.
 - Missing: Old saves can fail to load after the map converter changes, and saving during a level-up is unsafe.
-- Open work: oversights/20261212-converter-change-breaks-dungeon-saves.md, oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md, oversights/20261214-doom-crash-loading-mainquest-dungeon-saves.md, oversights/20261214-castle-guards-gone-after-loading.md
+- Open work: oversights/20261212-converter-change-breaks-dungeon-saves.md, oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md, oversights/20261214-castle-guards-gone-after-loading.md, oversights/20261214-town-save-with-city-watch-untested.md
 - Lanes: sync, autosaves, plainsaves, loadfreeze, loadspeed, loadprofile, loadscreen, newgameesc
 - Checked: 2026-12-13
 - Test save: none
@@ -349,7 +349,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Ammo is Daggerfall inventory stacks in material tiers, with its own icons, names and prices, and sold in shops. Special shells (slugs, fine buckshot, sand) and bullets (twin rounds, small gauge, black powder) change the shot, and each ammo changes the shot's sound. Adamantium and Black Powder pass through to a second enemy, Daedric ammo sets enemies burning, Orichalcum shells make them bleed, and Dwemer bullets throw fragments. Every shell and bullet has its own name, and each has its item text except Silver's, which is missing its enemy-bonus line.
 - Missing: Silver's enemy bonus is undecided, and energy cells are still easy to find; projectile, rail and fixed-pattern guns keep the old ammo bonus instead of the new shot effects; enemies without blood still bleed; Dwemer's small blast is not built; Black Powder does nothing on Doom's own Pistol and Chaingun and misbehaves on some DRLA guns (the Minigun, High-Power Minigun and Demolition Ammo Minigun, the dual Uzis, the Burst Cannon Chaingun, and the Gatling Gun's uneven rests).
-- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, backlog/ammo-and-materials-mod.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, refinement/ammotypes-10-enemies-without-blood.md, backlog/rail-guns-no-ammo-shot-hook.md, oversights/20261214-projectile-bullets-ignore-new-tiers.md, oversights/20261214-projectile-shotguns-ignore-new-shells.md, oversights/20261214-ammo-hook-missing-pistol-chaingun.md, oversights/20261214-powder-pause-locks-fire-after-altfire.md, oversights/20261214-powder-pause-never-on-autocannon-amr.md, oversights/20261214-powder-pause-dual-wield-uzi.md, oversights/20261214-powder-more-guns-fire-faster.md, oversights/20261214-powder-nanomachic-stops-after-one-shot.md, oversights/20261214-powder-pause-drops-quick-taps.md, oversights/20261214-powder-gatling-alternating-rests.md
+- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, backlog/ammo-and-materials-mod.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, refinement/ammotypes-10-enemies-without-blood.md, backlog/rail-guns-no-ammo-shot-hook.md, oversights/20261214-projectile-bullets-ignore-new-tiers.md, oversights/20261214-projectile-shotguns-ignore-new-shells.md, oversights/20261214-ammo-hook-missing-pistol-chaingun.md, oversights/20261214-powder-pause-locks-fire-after-altfire.md, oversights/20261214-powder-pause-never-on-autocannon-amr.md, oversights/20261214-powder-pause-dual-wield-uzi.md, oversights/20261214-powder-more-guns-fire-faster.md, oversights/20261214-powder-nanomachic-stops-after-one-shot.md, oversights/20261214-powder-pause-drops-quick-taps.md, oversights/20261214-powder-gatling-alternating-rests.md, refinement/ammotypes-11-projectile-shotguns.md, oversights/20261214-doom-guns-ammo-untested-with-daggerfall.md, oversights/20261214-mbf21-guns-ignore-special-ammo.md, oversights/20261214-powder-chaingun-flash-without-shot.md
 - Lanes: ammo, ammotiers, ammoinv, ammoicon, ammoname, ammopile, ammoprices, ammosize, ammosizefix, autoreload, storeammo
 - Checked: 2026-12-14
 - Test save: Gun Test
@@ -361,7 +361,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour. A shot keeps the bonus of the gun and ammo that fired it, even after a gun switch (tested only with a stand-in for Daggerfall). The loaded ammo changes the muzzle flash of 97 DRLA bullet and shell guns in the engine (shown with a test flag); a reload in a real Daggerfall session has not been checked. From the disk cache most guns redraw in under 20 ms and the slowest in up to about 90 ms; a first equip with nothing cached takes up to about 380 ms.
 - Missing: Daggerfall's material hit bonus is not yet a damage bonus.
-- Open work: backlog/tint-prefetch.md, backlog/ammo-and-materials-mod.md, queue/gunflash/05.opus.review-the-precalculations.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md, oversights/20261214-gun-drawing-threads-frame-rate.md, backlog/gun-drawing-box-format.md, oversights/20261214-gun-drawing-threads-memory.md
+- Open work: backlog/tint-prefetch.md, backlog/ammo-and-materials-mod.md, queue/gunflash/ran/05.opus.review-the-precalculations.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md, oversights/20261214-gun-drawing-threads-frame-rate.md, backlog/gun-drawing-box-format.md, oversights/20261214-gun-drawing-threads-memory.md, oversights/20261214-damaged-flash-cache-hides-frame.md, oversights/20261214-gun-caches-no-content-check.md, refinement/guncache-01-stays-correct.md, oversights/20261214-gun-pictures-first-equip-freeze.md, oversights/20261214-gun-pictures-memory.md
 - Lanes: weaponmaterials, materials, doommaterial, materialtint, droplabel
 - Checked: 2026-12-14
 - Test save: Gun Test
@@ -400,7 +400,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: Seeded packs roam towns at night and the wilderness, and quest ambushes use them.
 - Missing: The pack system was rebuilt recently and the old backlog entry still calls it unbuilt.
-- Open work: queue/outdoorpacks/03.sonnet.dead-pack-still-there-after-walking-back.md
+- Open work: queue/outdoorpacks/ran/03.sonnet.dead-pack-still-there-after-walking-back.md, oversights/20261205-treadmill-placeholder-overworld-packs.md
 - Lanes: outdoorpacks, outdoorredo
 - Checked: 2026-12-13
 - Test save: none
@@ -451,7 +451,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: People walk by day schedules, stand in pairs and circles, appear and vanish at real doors and stay dead when killed.
 - Missing: People with no street path to their goal do not walk.
-- Open work: questions/20261206-no-path-walks.md, refinement/townspeople-06-paths-on-the-real-map.md, refinement/townspeople-07-climb-and-open-doors.md, queue/townspeople/05.opus.real-homes-and-places.md
+- Open work: questions/20261206-no-path-walks.md, refinement/townspeople-06-paths-on-the-real-map.md, refinement/townspeople-07-climb-and-open-doors.md, queue/townspeople/ran/05.opus.real-homes-and-places.md
 - Lanes: townspeople, npcs, npcwander, townhomes, townlookback, townscorpse, npckill
 - Checked: 2026-12-13
 - Test save: none
@@ -502,7 +502,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Quest givers, quest people, items and foes appear in Doom, quests repeat the same way each game, and the journal opens on J.
 - Missing: Several quests are stuck or stubbed, and some quest steps wait on dungeon actions.
-- Open work: backlog/quests-full-version.md, backlog/quest-reward-scaling.md, backlog/quest-targets-in-mook-packs.md, oversights/20261212-quest-uid-faces-history.md, refinement/test-saves-quests.md, oversights/20261214-quest-people-in-dungeons-missing.md
+- Open work: backlog/quests-full-version.md, backlog/quest-reward-scaling.md, backlog/quest-targets-in-mook-packs.md, oversights/20261212-quest-uid-faces-history.md, refinement/test-saves-quests.md, oversights/20261214-quest-people-in-dungeons-missing.md, queue/questpeople/01.opus.appear-in-dungeons.md
 - Lanes: quests, questsbasic, questsfull, questnpcs, questfaces, questfoes, questgold, questrewards
 - Checked: 2026-12-13
 - Test save: none
@@ -526,7 +526,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: All 35 main quest stages start and Doom enters their 20 dungeons; the stages have fixed levels. A quest enemy killed in play moves its stage on (checked by the test bot).
 - Missing: The dungeon enemy themes and the story-return refill wait on the owner; several steps are untested by walking; the test bot cannot yet walk to every quest target, and in one test run a quest person placed in a dungeon did not appear in Doom (medium confidence; may not happen in normal play). Loading a save made inside 9 of 18 main quest dungeons (city palaces, Scourg Barrow) crashes Doom (the saves were made with the test flags; a normal game has not been checked); the test bot has finished only 2 dungeons by itself.
-- Open work: questions/20261212-main-quest-dungeon-themes.md, questions/20261212-main-quest-revisit-refill.md, backlog/support-main-quest-dungeon-quest-steps.md, refinement/test-saves-quests.md, backlog/questbot-town-gate-names-and-locked-doors.md, oversights/20261214-mainquest-dungeon-walk-data-closed.md, backlog/questbot-finish-more-main-quest-dungeons.md
+- Open work: questions/20261212-main-quest-dungeon-themes.md, questions/20261212-main-quest-revisit-refill.md, backlog/support-main-quest-dungeon-quest-steps.md, refinement/test-saves-quests.md, backlog/questbot-town-gate-names-and-locked-doors.md, oversights/20261214-mainquest-dungeon-walk-data-closed.md, backlog/questbot-finish-more-main-quest-dungeons.md, oversights/20261214-mainquest-replay-test-unreliable.md
 - Lanes: mainquest, mainquestlevels
 - Checked: 2026-12-14
 - Test save: none
