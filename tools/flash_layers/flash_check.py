@@ -1,0 +1,81 @@
+"""Parity check of the game's ammo flashes (UZDoom/src/dd_flash.cpp) against this Python, the reference: every firing frame of
+every shell and bullet gun, with all ten ammos, untinted and in all eight metals. Counts differing pixels.
+
+usage: python flash_check.py WORKDIR [--only A,B] [--keep] [--build]
+  --build  compiles flash_check.exe into WORKDIR first (VS 2026 x64 tools)
+Per gun, WORKDIR/<gun>/ gets the canvases the game would read (normal and firing frames), the gun colour table and the
+reference frames; flash_check.exe recomputes them and prints the differences. Output shows game art: keep WORKDIR outside
+the repo. Without --keep each gun's files are deleted once checked."""
+import os, shutil, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np
+import sprites as S, decompose as D, ammo_fx as A
+from viewer import takes_ammo_types
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+METALS = [None, 'Silver', 'Elven', 'Dwarven', 'Mithril', 'Adamantium', 'Ebony', 'Orcish', 'Daedric']   # ddtint order
+VCVARS = r'C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat'
+
+
+def canon(img):
+    out = img.copy(); out[img[..., 3] == 0] = 0
+    return out
+
+
+def write_gun(job):
+    """Inputs and reference frames of one gun. -> (gun, number of firing frames, error)."""
+    name, root = job
+    try:
+        d = os.path.join(root, name); os.makedirs(d, exist_ok=True)
+        seq = S.frame_sequence(S.actors[name][1]); pairs, normal = S.firing_pairs(seq)
+        frames, gc = D.decompose_gun(name)
+        lines, written = [], set()
+        def put(k):
+            if k not in written: S.frame(k).tofile(os.path.join(d, k + '.rgba')); written.add(k)
+        for k in normal: put(k); lines.append(f'N {k}')
+        seen = set()
+        for k, pre in pairs:
+            if k in seen: continue
+            seen.add(k); put(k); put(pre); lines.append(f'F {k} {pre}')
+        gc.astype(np.uint8).tofile(os.path.join(d, 'gc.bin'))
+        decomps = {k: dd for k, _, _, dd in frames}
+        for k, _, _, _ in frames:
+            imgs = [canon(A.draw(decomps, k, a, name, m)) for a in A.AMMO for m in METALS]
+            on = np.zeros(imgs[0].shape[:2], bool)
+            for i in imgs: on |= i[..., 3] > 0
+            ys, xs = np.nonzero(on) if on.any() else (np.array([0]), np.array([0]))
+            y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+            with open(os.path.join(d, k + '.ref'), 'wb') as f:
+                np.array([x0, y0, x1 - x0, y1 - y0], np.int32).tofile(f)
+                for i in imgs: np.ascontiguousarray(i[y0:y1, x0:x1]).tofile(f)
+        open(os.path.join(d, 'frames.txt'), 'w').write('\n'.join(lines) + '\n')
+        return name, len(frames), None
+    except Exception as e:
+        return name, 0, repr(e)
+
+
+def main():
+    root = os.path.abspath(sys.argv[1]); os.makedirs(root, exist_ok=True)
+    only = set(sys.argv[sys.argv.index('--only') + 1].split(',')) if '--only' in sys.argv else None
+    exe = os.path.join(root, 'flash_check.exe')
+    if '--build' in sys.argv:
+        src = os.path.join(HERE, 'flash_check.cpp')
+        cmd = f'call "{VCVARS}" >nul && cl /nologo /std:c++20 /O2 /EHsc /fp:precise "{src}" /Fo"{root}\\\\" /Fe"{exe}"'
+        if subprocess.call(cmd, shell=True, cwd=root): sys.exit('build failed')
+    names = [n for n in S.guns() if takes_ammo_types(n) and (not only or n in only)]
+    print(f'{len(names)} guns', flush=True)
+    t0, total, bad = time.time(), 0, []
+    for name, nframes, err in S.parallel(write_gun, [(n, root) for n in names]):
+        if err: print(f'{name}: PYTHON ERROR {err}', flush=True); bad.append(name); continue
+        r = subprocess.run([exe, os.path.join(root, name), name], capture_output=True, text=True)
+        diff = sum(int(l.split()[-1]) for l in r.stdout.splitlines() if l.startswith('DIFF'))
+        total += diff
+        print(f'{name}: {nframes} firing frames, {diff} differing pixels' + (f' (exit {r.returncode})' if r.returncode else ''), flush=True)
+        if diff or r.returncode:
+            bad.append(name); print(r.stdout[-3000:], r.stderr[-2000:], flush=True)
+        elif '--keep' not in sys.argv: shutil.rmtree(os.path.join(root, name))
+    print(f'TOTAL {total} differing pixels; guns with differences: {bad or "none"}; {time.time() - t0:.0f}s')
+
+
+if __name__ == '__main__':
+    main()

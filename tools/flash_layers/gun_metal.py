@@ -4,6 +4,7 @@ import os, sys
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'material_tint'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'material_tint', 'final'))   # the final F14 first (owner)
 import imgops as I, material_tint_F14 as F14
 
 F14.LIGHT.clear()                 # owner: no recolouring of lights

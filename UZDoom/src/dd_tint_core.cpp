@@ -477,7 +477,8 @@ static VD MetalMean(const Img &I, const VD &L, const VB &metal, int r, const uin
 }
 
 // factors: when given, the brightness factor of every material (factors[mat]), and d.factor is factors[mat].
-static bool Decide(const uint8_t *a, int W, int H, int mat, Decision &d, double *factors = nullptr)
+// metalOut: when given, Decide only fills it with the metal weight (F14.analyse's m) and returns false.
+static bool Decide(const uint8_t *a, int W, int H, int mat, Decision &d, double *factors = nullptr, VD *metalOut = nullptr)
 {
 	const Img I(W, H); const int N = I.N;
 	VB al(N); for (int i = 0; i < N; i++) al[i] = a[i * 4 + 3] > 0;
@@ -566,6 +567,7 @@ static bool Decide(const uint8_t *a, int W, int H, int mat, Decision &d, double 
 		const double v = std::isnan(wf[i]) ? 0 : wf[i];
 		d.wd[i] = core[i] ? std::max(v, .75) : v;
 	}
+	if (metalOut) { *metalOut = m; return false; }
 	// metal stats
 	VB metal(N); VD Lm;
 	for (int i = 0; i < N; i++) { metal[i] = m[i] > .5; if (mstat[i]) Lm.push_back(L[i]); }
@@ -1885,6 +1887,25 @@ GunOptions OptionsFor(const char *cls)
 bool Convert(const uint8_t *in, const uint8_t *P, int W, int H, int mat, const GunColours *gc, const GunOptions &o, uint8_t *out)
 {
 	return TintPrepared(*PrepareFrame(in, P, W, H, gc, o, nullptr), in, mat, out);
+}
+
+// ================================================================ shared with the flash layer (dd_flash.cpp)
+double SrgbToLinear(uint8_t v) { return S2L[v]; }
+void LinearToLab(const double *lin, double *lab) { lin2lab(lin, lab); }
+void LabToLinear(const double *lab, double *lin) { lab2lin(lab, lin); }
+uint8_t LinearToSrgb8(double lin) { return To8(std::clamp(lin, 0.0, 1.0)); }
+double PairwiseSum(const double *a, size_t n) { return PairSum(a, n); }
+double Percentile(const VD &sorted, double p) { return Pct(sorted, p); }
+double SmoothStep(double a, double b, double x) { return ss(a, b, x); }
+double PyMod(double a, double m) { return pymod(a, m); }
+VD MetalWeight(const uint8_t *a, int W, int H)
+{
+	const Crop b(W, H, [&](int i) { return a[i * 4 + 3] > 0; });
+	if (b.w <= 0) return VD(size_t(W) * H, 0);
+	const vector<uint8_t> c = b.Cut(a, W, 4);
+	Decision d; VD m;
+	Decide(c.data(), b.w, b.h, 0, d, nullptr, &m);
+	return b.Full(m, W, H);
 }
 
 bool Init()
