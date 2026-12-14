@@ -27,6 +27,7 @@ static partial class Program
     // memory; the kept samples stand for more area, so the score stays unbiased. Exteriors have open sky: see Tier.
     static double FidStep = 2, FidKeepScale = 1;
     static bool FidExterior;
+    static Action<List<(V3 at, double ceiling)>> FidReachReport; // given the positions the reach flood walks to; not called when the side comes from the cache
     // From DoomerfallClimb.zs: SteepNormalZ (steeper surfaces are climbed) and Touch (reach beyond the body radius).
     // Climbing has no height limit (holding still never slips), so the climb band reaches the ceiling over the floor.
     const double FidSteepZ = 0.34202, FidTouch = 12;
@@ -270,6 +271,7 @@ static partial class Program
         }
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var legal = FidLegal(entrance, out int allLegal);
+        FidReachReport?.Invoke(legal); // CityFidelity.cs: which town doors Daggerfall's walk reaches
         double legalSeconds = watch.Elapsed.TotalSeconds;
         var df = FidDfSide.Build(legal, tris, grid);
         df.AllLegal = allLegal;

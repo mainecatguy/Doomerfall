@@ -61,7 +61,44 @@ static partial class Program
                 }
             fidelityDir = outDir; fidelityCache = cache;
             FidExterior = true; FidStep = 4; FidKeepScale = 0.1;
+            FidReachReport = reach => File.WriteAllText(Path.Combine(outDir, slug + ".doorreach.txt"), DoorReach(scene.DoorLines, reach));
             return RunFidelity(wad, slug, new V3(startX, startY, double.NaN));
+        }
+
+        // <slug>.doorreach.txt for exterior_doors.py: one line per DDDOORS line, "index 1" when Daggerfall's walk reach
+        // (FidLegal: from the entrance and the map's edge, no climbing or levitation) stands somewhere the game's Use
+        // accepts (dd_treadmill.cpp CanUse: within UseReach across and in height, on the door's front side), else "index 0".
+        const double UseReach = 96;
+        static string DoorReach(List<string> doorLines, List<(V3 at, double ceiling)> reach)
+        {
+            var doors = doorLines.Select(l => l.Split(' ').Skip(3).Take(5).Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray()).ToList();
+            var near = new Dictionary<(int, int), List<int>>();
+            (int, int) Cell(double x, double y) => ((int)Math.Floor(x / UseReach), (int)Math.Floor(y / UseReach));
+            for (int i = 0; i < doors.Count; i++)
+            {
+                var (cx, cy) = Cell(doors[i][0], doors[i][1]);
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        if (!near.TryGetValue((cx + dx, cy + dy), out var list)) near[(cx + dx, cy + dy)] = list = new List<int>();
+                        list.Add(i);
+                    }
+            }
+            var ok = new bool[doors.Count];
+            var witness = new V3[doors.Count];
+            foreach (var (p, _) in reach)
+            {
+                if (!near.TryGetValue(Cell(p.X, p.Y), out var list)) continue;
+                foreach (int i in list)
+                {
+                    var d = doors[i];
+                    double dx = p.X - d[0], dy = p.Y - d[1];
+                    if (!ok[i] && dx * dx + dy * dy <= UseReach * UseReach && dx * d[3] + dy * d[4] >= 0 && Math.Abs(p.Z - d[2]) <= UseReach) { ok[i] = true; witness[i] = p; }
+                }
+            }
+            Console.WriteLine($"fidelity: {ok.Count(b => b)} of {doors.Count} doors within Use reach of Daggerfall's walk");
+            // A reached door also names one position it is used from: x y z.
+            return string.Concat(ok.Select((b, i) => b ? FormattableString.Invariant($"{i} 1 {witness[i].X:F0} {witness[i].Y:F0} {witness[i].Z:F0}\n") : $"{i} 0\n"));
         }
 
         sealed partial class Collision
