@@ -20,26 +20,26 @@ to `work/refinement/`.
 
 ## Urgent
 
-- [Gun colours and ammo flashes in the engine, on a branch](queue/gunflash/01.opus.port-to-engine.md): the Python splitter, gun colours and ammo flashes ported to UZDoom 1:1, clean and readable, not merged. (**urgent**, lane `gunflash`, approved 2026-12-13)
+- [Audit the new gun drawing code, then make the simple speed-ups](queue/gunflash/02.opus.audit-and-simple-speedups.md): a readability audit with fixes, simple optimisations, and worst-case times. No speed target. (**urgent**, lane `gunflash`, approved 2026-12-13)
 
 ## Critical
 
-- [Groundwork for the new ammo types](queue/ammotypes/01.opus.groundwork.md): each kind of ammo can have its own bonus for a material, one shared way for ammo to change a shot, and a list of the guns and their barrels. (**critical**, lane `ammotypes`, approved 2026-12-13)
+- [Shells: slugs, fine buck and sand](queue/ammotypes/02.opus.shells.md): Steel Slugs, Dwemer Centurion Slugs, Fine Buckshot (Moonstone), Adamantium Penetrators and Ebony Sand. (**critical**, lane `ammotypes`, approved 2026-12-13)
+- [A projectile keeps the damage bonus of the gun and ammo that fired it](queue/projectiletag/02.opus.damage-from-the-tag.md): switching guns or ammo no longer changes the damage of a projectile already in the air. (**critical**, lane `projectiletag`, approved 2026-12-13)
+- [Bullets: Gemini Rounds, Small Gauge and Black Powder](queue/ammobullets/03.opus.bullets.md): Gemini Rounds (Moonstone), Orichalcum Small Gauge and Ebony Black Powder. (**critical**, lane `ammobullets`, approved 2026-12-13)
+- [Each ammo sounds different](queue/ammosounds/05.opus.sounds.md): each ammo changes the gun's own shot: volume, pitch, bass and treble. (**critical**, lane `ammosounds`, approved 2026-12-13)
 
 ## High
 
-- [The test bot reads and answers Daggerfall windows](queue/questbot/01.opus.read-and-answer-windows.md): the bot can read any Daggerfall window as text, answer it, and see its active quests. (**high**, lane `questbot`, approved 2026-12-13)
 - [The test bot finds its way to people, items, enemies and exits](queue/questbotb/02.opus.find-and-reach-things.md): one command takes the bot to a quest person, item, enemy or exit, in dungeons, towns and buildings. (**high**, lane `questbotb`, approved 2026-12-13)
 
 ## Held until a condition is met
 
-- [Audit the new gun drawing code, then make the simple speed-ups](queue/gunflash/held/02.opus.audit-and-simple-speedups.md): a readability audit with fixes, simple optimisations, and worst-case times. No speed target. (**urgent**, lane `gunflash`, approved 2026-12-13, held: waits on gunflash 01)
 - [Work out the slow parts of gun drawing ahead of time](queue/gunflash/held/03.opus.precalculate.md): precalculate metal, wood, barrel alignment and heat glow, with fast data structures and very clean code. 20 ms is not expected yet. (**urgent**, lane `gunflash`, approved 2026-12-13, held: waits on gunflash 02)
 - [Draw the guns on the graphics card](queue/gunflash/held/04.opus.gpu.md): move the work to the GPU as far as possible, aiming for under 20 ms, and check every pixel against the Python. (**urgent**, lane `gunflash`, approved 2026-12-13, held: waits on gunflash 03)
-- [Shells: slugs, fine buck and sand](queue/ammotypes/held/02.opus.shells.md): Steel Slugs, Dwemer Centurion Slugs, Fine Buckshot (Moonstone), Adamantium Penetrators and Ebony Sand. (**critical**, lane `ammotypes`, approved 2026-12-13, held: ammotypes 01 must be merged into integration first)
-- [A projectile keeps the damage bonus of the gun and ammo that fired it](queue/projectiletag/held/02.opus.damage-from-the-tag.md): switching guns or ammo no longer changes the damage of a projectile already in the air. (**critical**, lane `projectiletag`, approved 2026-12-13, held: projectiletag 01 and ammotypes 01 must be merged into integration first. Nothing waits for this card)
-- [Bullets: Gemini Rounds, Small Gauge and Black Powder](queue/ammotypes/held/03.opus.bullets.md): Gemini Rounds (Moonstone), Orichalcum Small Gauge and Ebony Black Powder. (**critical**, lane `ammotypes`, approved 2026-12-13, held: ammotypes 01 must be merged into integration first)
-- [Each ammo sounds different](queue/ammotypes/held/05.opus.sounds.md): each ammo changes the gun's own shot: volume, pitch, bass and treble. (**critical**, lane `ammotypes`, approved 2026-12-13, held: ammotypes 01 must be merged into integration first)
+- [Ammo that pierces, bleeds, burns and fragments](queue/ammotypes/held/04.opus.effects.md): penetration, bleeding, burning and fragments, for shells and bullets. (**critical**, lane `ammotypes`, approved 2026-12-14, held: ammotypes 02 and 03 must be merged first)
+- [Review when gun drawing is precalculated, where it's stored, and how it stays correct](queue/gunflash/held/05.opus.review-the-precalculations.md): a report for the owner on when the precalculations are made, where they are kept, and how they are maintained and invalidated. (**critical**, lane `gunflash`, approved 2026-12-14, held: gunflash 01 to 04 must be merged first)
+- [The new ammos have names and descriptions](queue/ammotypes/held/07.opus.names-and-text.md): names such as Steel Slugs and Ebony Black Powder, item text, and the manual. (**critical**, lane `ammotypes`, approved 2026-12-14, held: ammotypes 04 must be merged first)
 - [Review Black Powder on every bullet gun](queue/ammotypes/held/08.opus.review-black-powder-guns.md): try every bullet gun in DRLA and base Doom with Black Powder and report which ones behave oddly. (**critical**, lane `ammotypes`, approved 2026-12-13, held: ammotypes 03 must be merged into integration first)
 - [Haiku plays the main quest dungeons, one at a time](queue/questbot/held/03.opus.haiku-plays-main-quest-dungeons.md): a Haiku player does each main quest dungeon from its own save, with a very powerful character, and reports what is broken. (**high**, lane `questbot`, approved 2026-12-13, held: questbot 01 and 02 must be merged into integration first)
 - [Replay the main quest dungeons fast and out of sight](queue/questbot/held/04.opus.replay-the-main-quest.md): the dungeons Haiku finished play again by themselves, unseen and as fast as possible, as a weekly test. (**high**, lane `questbot`, approved 2026-12-13, held: questbot 03 must be merged into integration first)
@@ -48,6 +48,6 @@ to `work/refinement/`.
 
 ## Finished running, waiting to be merged
 
-- [Make projectile tagging its own reusable system](queue/projectiletag/ran/01.opus.own-system.md): a projectile tagging class with a small, clean engine extension, separate from the rest of Doomerfall so another mod can use it. (**critical**, lane `projectiletag`, approved 2026-12-13)
+- [Gun colours and ammo flashes in the engine, on a branch](queue/gunflash/ran/01.opus.port-to-engine.md): the Python splitter, gun colours and ammo flashes ported to UZDoom 1:1, clean and readable, not merged. (**urgent**, lane `gunflash`, approved 2026-12-13)
 - [heat 02: per-gun heat values, thermal pulse and BFG burst, as a play-test batch](queue/heat/ran/02.opus.per-gun-heat-test-batch.md): (**high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`. (**high**, lane `heat`, approved 2026-12-10)
-- [Letting go of the trigger resets the Automatics burst bonus](queue/burstreset/ran/01.opus.letting-go-resets-the-burst.md): the burst bonus resets the moment the player lets go of the trigger, and never while it is held. (**very low**, lane `burstreset`, approved 2026-12-13)
+- [The test bot reads and answers Daggerfall windows](queue/questbot/ran/01.opus.read-and-answer-windows.md): the bot can read any Daggerfall window as text, answer it, and see its active quests. (**high**, lane `questbot`, approved 2026-12-13)

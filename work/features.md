@@ -250,7 +250,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Every Doom gun is a Daggerfall item with a weight, price, material and picture, can be sold in shops and sits on number hotkeys.
 - Missing: Doom item weights are still defaults.
-- Open work: backlog/doom-item-weights.md, backlog/inventory-translation.md
+- Open work: backlog/doom-item-weights.md, backlog/inventory-translation.md, refinement/assembledguns-01-value-of-the-new-gun.md
 - Lanes: gunsource, gunicons, weaponloot, weapontypes, startgun, doomitems, gunsfollowup, gunresearch
 - Checked: 2026-12-13
 - Test save: Gun Test
@@ -349,9 +349,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Ammo is Daggerfall inventory stacks in material tiers, with its own icons, names and prices, and sold in shops.
 - Missing: Silver and elven ammo bonuses are undecided, and energy cells are still easy to find.
-- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-04-effects.md, refinement/ammotypes-06-hit-effects.md, refinement/ammotypes-07-names-and-text.md, questions/20261213-adamantium-second-enemy.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, queue/gunflash/01.opus.port-to-engine.md, backlog/ammo-and-materials-mod.md, queue/projectiletag/ran/01.opus.own-system.md, queue/ammotypes/held/02.opus.shells.md, queue/ammotypes/held/03.opus.bullets.md, queue/ammotypes/held/08.opus.review-black-powder-guns.md, queue/ammotypes/01.opus.groundwork.md, queue/projectiletag/held/02.opus.damage-from-the-tag.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, queue/ammotypes/held/05.opus.sounds.md
+- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, queue/gunflash/ran/01.opus.port-to-engine.md, backlog/ammo-and-materials-mod.md, queue/ammotypes/02.opus.shells.md, queue/ammobullets/03.opus.bullets.md, queue/ammotypes/held/08.opus.review-black-powder-guns.md, queue/projectiletag/02.opus.damage-from-the-tag.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, queue/ammosounds/05.opus.sounds.md, refinement/ammotypes-10-enemies-without-blood.md, queue/ammotypes/held/04.opus.effects.md, queue/ammotypes/held/07.opus.names-and-text.md, backlog/rail-guns-no-ammo-shot-hook.md
 - Lanes: ammo, ammotiers, ammoinv, ammoicon, ammoname, ammopile, ammoprices, ammosize, ammosizefix, autoreload, storeammo
-- Checked: 2026-12-13
+- Checked: 2026-12-14
 - Test save: Gun Test
 - Playtested: not done
 - Feedback: not done
@@ -361,9 +361,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour.
 - Missing: Daggerfall's material hit bonus is not yet a damage bonus.
-- Open work: backlog/tint-prefetch.md, refinement/gunflash-05-review-the-precalculations.md, queue/gunflash/01.opus.port-to-engine.md, queue/gunflash/held/02.opus.audit-and-simple-speedups.md, queue/gunflash/held/03.opus.precalculate.md, queue/gunflash/held/04.opus.gpu.md, backlog/ammo-and-materials-mod.md, queue/projectiletag/ran/01.opus.own-system.md, queue/projectiletag/held/02.opus.damage-from-the-tag.md, oversights/20261213-gunflash-game-path-never-run.md, oversights/20261213-spawnparent-rename-ammotypes.md
+- Open work: backlog/tint-prefetch.md, queue/gunflash/ran/01.opus.port-to-engine.md, queue/gunflash/02.opus.audit-and-simple-speedups.md, queue/gunflash/held/03.opus.precalculate.md, queue/gunflash/held/04.opus.gpu.md, backlog/ammo-and-materials-mod.md, queue/projectiletag/02.opus.damage-from-the-tag.md, queue/gunflash/held/05.opus.review-the-precalculations.md, backlog/projectiletag-file-loaded-twice.md
 - Lanes: weaponmaterials, materials, doommaterial, materialtint, droplabel
-- Checked: 2026-12-13
+- Checked: 2026-12-14
 - Test save: Gun Test
 - Playtested: not done
 - Feedback: not done
@@ -526,7 +526,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: All 35 main quest stages start and Doom enters their 20 dungeons; the stages have fixed levels.
 - Missing: The dungeon enemy themes and the story-return refill wait on the owner, and several steps are untested by walking.
-- Open work: questions/20261212-main-quest-dungeon-themes.md, questions/20261212-main-quest-revisit-refill.md, backlog/support-main-quest-dungeon-quest-steps.md, refinement/test-saves-quests.md, queue/questbot/01.opus.read-and-answer-windows.md, queue/questbotb/02.opus.find-and-reach-things.md, queue/questbot/held/03.opus.haiku-plays-main-quest-dungeons.md, queue/questbot/held/04.opus.replay-the-main-quest.md
+- Open work: questions/20261212-main-quest-dungeon-themes.md, questions/20261212-main-quest-revisit-refill.md, backlog/support-main-quest-dungeon-quest-steps.md, refinement/test-saves-quests.md, queue/questbot/ran/01.opus.read-and-answer-windows.md, queue/questbotb/02.opus.find-and-reach-things.md, queue/questbot/held/03.opus.haiku-plays-main-quest-dungeons.md, queue/questbot/held/04.opus.replay-the-main-quest.md
 - Lanes: mainquest, mainquestlevels
 - Checked: 2026-12-13
 - Test save: none
@@ -592,7 +592,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Doom poison goes through Daggerfall, burn pays damage over 3 seconds and Y shows Daggerfall's status boxes.
 - Missing: Doom monsters cannot infect you with disease, and monsters have no status effects.
-- Open work: backlog/status-effects-on-mooks.md, future-ideas.md
+- Open work: backlog/status-effects-on-mooks.md, future-ideas.md, questions/20261213-daggerfall-damage-through-doom.md
 - Lanes: poisonrules, statuskey
 - Checked: 2026-12-13
 - Test save: none
@@ -859,7 +859,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Doors swing on hinges, open doors block movement, and every door exits the dungeon or building it should.
 - Missing: Doors do not swing both ways, and big monsters cannot pass some doorways.
-- Open work: backlog/doors-that-swing-in-both-directions.md, backlog/monsters-at-doors.md, backlog/every-door-exits.md
+- Open work: backlog/doors-that-swing-in-both-directions.md, backlog/monsters-at-doors.md, backlog/every-door-exits.md, oversights/20261214-privateers-hold-entrance-door-wont-open.md
 - Lanes: interiordoors, doorsolid
 - Checked: 2026-12-13
 - Test save: none
@@ -976,9 +976,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Pistols, Rifles, Shotguns, Automatics, Explosives, Energy Weapons and Jumping have perks at 25, 50, 75 and 100 with popups.
 - Missing: A perks screen with toggles is unbuilt.
-- Open work: backlog/perks-screen.md, backlog/projectile-shotgun-pellets.md, backlog/nanomachic-rifle-mode.md, queue/burstreset/ran/01.opus.letting-go-resets-the-burst.md, oversights/20261213-untagged-deferred-gun-shots.md
+- Open work: backlog/perks-screen.md, backlog/projectile-shotgun-pellets.md, backlog/nanomachic-rifle-mode.md, oversights/20261213-untagged-deferred-gun-shots.md
 - Lanes: skillperks, perknumbers, perkpopups
-- Checked: 2026-12-13
+- Checked: 2026-12-14
 - Test save: Gun Test
 - Playtested: not done
 - Feedback: not done

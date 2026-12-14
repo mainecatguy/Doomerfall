@@ -533,7 +533,7 @@ typedef struct dfb_hotkey_entry
 #define DFB_SHEET_AUTO_DAMAGE_BP      155  /* damage bonus in 1/10000ths (+0% to +60% by skill) */
 #define DFB_SHEET_AUTO_BURST_BP       156  /* burst fire: this much more damage ... */
 #define DFB_SHEET_AUTO_BURST_SHOTS    157  /* ... on the first this many shots of a burst ... */
-#define DFB_SHEET_AUTO_BURST_RESET_MS 158  /* ... which restarts this long after the last shot */
+#define DFB_SHEET_AUTO_BURST_RESET_MS 158  /* unused, always 0: the burst restarts when the trigger is let go */
 #define DFB_SHEET_AUTO_SHOTS_PER_AMMO 159  /* one ammo per this many shots; 1 or 0 is normal use */
 #define DFB_SHEET_AUTO_SUNDER_BP      160  /* each hit makes the enemy take this much more damage from all sources ... */
 #define DFB_SHEET_AUTO_SUNDER_MAX_BP  161  /* ... permanently, up to this much */
