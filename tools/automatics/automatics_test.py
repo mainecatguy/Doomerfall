@@ -147,8 +147,8 @@ def analyse(name, lines, checks, held=False):
         k = per_shot.get(gun, 1)
         # Damage factors. A shot is a tic in which the gun fired (one trigger pull of the stock Chaingun fires in two
         # tics); every hit line carries its tic, so shots are rebuilt from the tics here, and bursts from the tics the
-        # harness logged each new burst starting at (the first pull after a press; automatics_test.zs, Trigger). No
-        # time gap starts a burst.
+        # harness pressed the trigger at (automatics_test.zs, Trigger): the first shot after a press starts a burst. No
+        # time gap starts one.
         bad = []
         target_hits, target_lost = c.get("target", (0, 0))
         tics = sorted({int(h.group(8)) for h in c["hits"]})
@@ -186,11 +186,11 @@ def analyse(name, lines, checks, held=False):
             # Only bonus shots log in this rule set: 3 after each press (the start, after the long release, after the
             # one-tic release, and for the stock Chaingun the slow held stretch), none while the trigger stays held.
             got_idx = [index[t_] for t_ in tics]
-            presses = 4 if gun == "Chaingun" else 3
+            bursts = 4 if gun == "Chaingun" else 3  # the other guns do not fire in the slow stretch
             if spin:  # each harness pull is a short string of shots: at most 3 bonus shots per press
                 ok_idx = bool(got_idx) and max(got_idx) <= 3 and got_idx.count(1) >= 2
             else:
-                ok_idx = got_idx == [1, 2, 3] * presses and len(c["starts"]) == presses
+                ok_idx = got_idx == [1, 2, 3] * bursts and len(c["starts"]) == 4
             check(f"{tag}: every press, even of one tic, restarts the burst; holding never does", ok_idx,
                   f"burst indices {got_idx}, starts {c['starts']}")
             if gun == "Chaingun":

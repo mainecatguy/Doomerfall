@@ -356,7 +356,8 @@ class DoomerfallAutomaticsPerks : DoomerfallHitPart
 	int lastCount;
 	int burstShots;
 	int lastShotTic;
-	bool released;              // the trigger was up at the end of some tic since the burst's last shot
+	bool released;              // the trigger was up in some tic since the burst started ...
+	bool repressed;             // ... and pressed again after that
 	int unitsUsed, unitsPaid, unitsPer;
 	int freeShots;              // shots since the gun was raised, for the every-n-th free shot
 
@@ -405,16 +406,17 @@ class DoomerfallAutomaticsPerks : DoomerfallHitPart
 		return p && (p.cmd.buttons & (BT_ATTACK | BT_ALTATTACK));
 	}
 
-	// One shot per tic. The first shot with the trigger pressed after a tic it was up starts a new burst; a shot the gun
-	// fires on its own after the release (the rest of its firing frames) still belongs to the old one.
+	// One shot per tic. The first shot after the trigger is pressed again, following a tic it was up, starts a new burst
+	// (also a spin-up gun's first shot some tics after the press); a shot the gun fires on its own after the release,
+	// before any new press (the rest of its firing frames), still belongs to the old one.
 	void CountShot()
 	{
 		int now = level.maptime;
 		if (now == lastShotTic) return;
-		if (released && TriggerPressed())
+		if (released && (repressed || TriggerPressed()))
 		{
 			burstShots = 0;
-			released = false;
+			released = repressed = false;
 		}
 		burstShots++;
 		lastShotTic = now;
@@ -506,7 +508,9 @@ class DoomerfallAutomaticsPerks : DoomerfallHitPart
 	{
 		Super.DoEffect();
 		Sync();
-		if (!TriggerPressed()) released = true; // after the player's think, so this tic's shots are already counted
+		// After the player's think, so this tic's shots are already counted.
+		if (!TriggerPressed()) { released = true; repressed = false; }
+		else if (released) repressed = true;
 		if (bulletTic == level.maptime) ExtraBullet(); // a projectile shot rolls at its spawn event (WorldThingSpawned)
 	}
 

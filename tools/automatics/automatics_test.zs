@@ -79,16 +79,14 @@ class AutoPerkTest : EventHandler
 	int CaseLength(String c) { return c == "burst" ? SlowEnd + 5 : 75; }
 
 	// The trigger as the perks read it: attackdown, and this tic's button (DoomerfallAutomaticsPerks.TriggerPressed).
-	// WorldTick runs after the player's think, so the button lasts only for the rest of the tic: a shot the gun fires by
-	// itself during the player's think (a Chaingun pull's second shot) sees the trigger up. So a press starts a new burst
-	// at the harness's first pull after it, which is logged ("AUTOTEST burststart"); in a real game the button is in
-	// every tic's command, and the first shot of any kind after the press starts it.
-	bool wasHeld, pressPending;
+	// WorldTick runs after the player's think, so the button lasts for the rest of the tic, where the perks' DoEffect
+	// sees it; the first shot after a press starts a new burst ("AUTOTEST burststart" is the press).
+	bool wasHeld;
 	void Trigger(PlayerInfo p, bool down)
 	{
 		p.attackdown = down;
 		if (down) p.cmd.buttons |= BT_ATTACK;
-		if (down && !wasHeld) pressPending = true;
+		if (down && !wasHeld && phase == 4) Console.Printf("AUTOTEST burststart tic=%d", level.maptime);
 		wasHeld = down;
 	}
 
@@ -321,7 +319,7 @@ class AutoPerkTest : EventHandler
 				if ((p.WeaponState & WF_WEAPONREADY) && Pull(c, t))
 				{
 					int before = AmmoNow(p), hp = target.health;
-					if (pressPending) { pressPending = false; burstIndex = 0; Console.Printf("AUTOTEST burststart tic=%d", level.maptime); }
+					if (t == 0 || !Held(c, t - 1)) burstIndex = 0;
 					Console.Printf("AUTOTEST fire");
 					mo.FireWeapon(null);
 					int after = AmmoNow(p);
