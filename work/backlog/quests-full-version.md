@@ -33,7 +33,7 @@ lists what they left out. Table of every quest command and its status: `work/not
 
 - ~~Main quest globals set by dungeon action 31~~: work since `mainquest` 01 (`work/notes/20261203-135152.md`).
 - ~~Main quest permanent places not run~~: Doom enters every main quest stage's dungeon or castle since `mainquest` 02
-  (`work/notes/20261212-154909.md`). Nobody has walked the steps inside them yet; `questbot` 03 (refinement) does.
+  (`work/notes/20261212-154909.md`). Nobody has walked the steps inside them yet; `questbot` 03 (refinement) covers the dungeons.
 
 ### Stand-ins to replace
 

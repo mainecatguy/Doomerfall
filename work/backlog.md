@@ -27,8 +27,8 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Townspeople find their way on the real map](refinement/townspeople-06-paths-on-the-real-map.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 06, after 05. (**medium**)
 - [The test bot reads and answers Daggerfall windows](refinement/questbot-01-read-and-answer-windows.md): the bot can read any Daggerfall window as text, answer it, and see its active quests.
 - [The test bot finds its way to people, items, enemies and exits](refinement/questbot-02-find-and-reach-things.md): one command takes the bot to a quest person, item, enemy or exit, in dungeons, towns and buildings.
-- [Haiku plays the main quest through the test bot](refinement/questbot-03-haiku-plays-the-main-quest.md): a Haiku player goes through every main quest stage by playing it, and reports what is broken.
-- [Replay the main quest runs as an automatic test](refinement/questbot-04-replay-the-main-quest.md): the main quest runs Haiku finished can be played again without a model, as a regular test.
+- [Haiku plays the main quest dungeons, one at a time](refinement/questbot-03-haiku-plays-main-quest-dungeons.md): a Haiku player does each main quest dungeon from its own save, with a very powerful character, and reports what is broken.
+- [Replay the main quest dungeons fast and out of sight](refinement/questbot-04-replay-the-main-quest.md): the dungeons Haiku finished play again by themselves, unseen and as fast as possible, as a weekly test.
 - [Energy weapons and rockets get a drawback](refinement/energy-and-rocket-ammo-penalties.md): Draft, not approved. Waiting on the owner: what the drawbacks are, and whether they belong to the guns or only to the better ammo. **Model:** opus.
 - [Heat 02: a heat personality for every gun (proposal)](refinement/heat-02-per-gun-heat-values.md): **Status:** proposal for the owner (2026-12-10), fourth revision. Nothing is built. Every value is Claude's proposal unless it is marked "owner". Follows `work/backlog/weapon-heat-shimmer.md` and the 2026-12-09 build ...
 - [Muzzle sparks from flash attach points (prototype)](refinement/muzzle-sparks.md): **Priority:** not approved; refine very soon (owner, 2026-12-09). **Model:** opus. Build goes back to the flash-layers session (branch `material-tint-f14`).
@@ -96,7 +96,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 
 - [Daggerfall Unity's advanced climbing in Doom](backlog/advanced-climbing.md): Daggerfall Unity's advanced climbing in Doom (owner, 2026-11-26).
 - [Audit and fix dungeons](backlog/audit-and-fix-dungeons.md): Convert main quest and sample dungeons, fix breakage.
-- [Climbing, levitation, and steep surfaces](backlog/climbing-levitation-and-steep-surfaces.md): Match DF slope limits, climbing, and levitation.
+- [Climbing, levitation, and steep surfaces](backlog/climbing-levitation-and-steep-surfaces.md): Match DF slope limits and climbing on steep surfaces. Levitate is built.
 - [Dungeon actions: cast spell (type 9)](backlog/dungeon-action-cast-spell.md): Type 9 only logs today.
 - [Dungeon actions: dialogue on NPC flats (type 29)](backlog/dungeon-action-dialogue.md): Type 29 on 79 NPC flats only logs today.
 - [Dungeon actions: door info text (type 99)](backlog/dungeon-action-door-text.md): Type 99 on 120 castle doors. Needs an owner answer on angering guards.
