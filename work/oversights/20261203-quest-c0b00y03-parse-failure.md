@@ -1,5 +1,8 @@
 # Shipped quest C0B00Y03 fails to parse on its comma dungeon list; other quests may too
 
+Priority: medium
+Feature: unknown
+
 Severity: medium. Verdict: needs a fix card (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 208 of the old index, repeats: 1):

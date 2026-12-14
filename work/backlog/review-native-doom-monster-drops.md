@@ -1,5 +1,10 @@
 # Review native Doom monster drops
 
+Priority: unknown
+Feature: Monster drops
+Section: Late development polish
+Summary: Doom monsters keep native drops for now. Decide later whether to keep them.
+
 **Waiting on:** later development, once Daggerfall loot drops from mooks are working and can be play-tested beside native drops.
 
 **Current rule (owner, 2026-11-23):** Doom monsters keep their native drops for now. Daggerfall still rolls its own loot.

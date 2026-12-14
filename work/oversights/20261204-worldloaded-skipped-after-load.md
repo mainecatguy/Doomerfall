@@ -1,5 +1,9 @@
 # WorldLoaded is not called on ordinary event handlers restored from a savegame
 
+Priority: medium
+Feature: unknown
+Summary: Verdict: the old player radius is fixed; other handlers not audited.
+
 Source: 20261204-192912 playercollision reports, rounds 1-6, 8 and 9 (card 01.opus.daggerfall-map-player-collision.md).
 
 What is wrong: UZDoom does not call WorldLoaded on ordinary (non-static) event handlers restored from a savegame (UZDoom/src/events.cpp:667), so fix-ups in such handlers, for example CityExport.cs Fit and PlayerScale.cs DFPlayerSize, do not run after a save is loaded.

@@ -1,5 +1,10 @@
 # Artifact guns
 
+Priority: unknown
+Feature: Artifact guns and new gun styles
+Section: Magic
+Summary: Propose thematic daedric gun variants for Daggerfall's artifacts (owner, 2026-12-12).
+
 Waiting on: owner to pick it up (no priority given yet). The work is a proposal for the owner, not a build.
 
 Put to the owner (2026-12-12): "**Artifacts turned into guns:** Mehrunes' Razor and the Wabbajack become legendary guns,

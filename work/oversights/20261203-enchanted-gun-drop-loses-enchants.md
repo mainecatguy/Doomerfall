@@ -1,5 +1,8 @@
 # Dropping and retaking an enchanted gun loses enchantments and fully repairs it
 
+Priority: high
+Feature: unknown
+
 Severity: high. Verdict: needs a fix card (CHANGELOG line 43 says owner choice pending).
 
 What is wrong, evidence, what it could break, confidence (original report, line 171 of the old index, repeats: 2):

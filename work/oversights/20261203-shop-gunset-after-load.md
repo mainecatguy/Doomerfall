@@ -1,5 +1,9 @@
 # Shops may sell no guns after a save load in a fresh session (GunSet)
 
+Priority: medium
+Feature: unknown
+Summary: Verdict: GunSet set only in OnStarter; unverified.
+
 Severity: medium. Verdict: backlog (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 115 of the old index, repeats: 0):

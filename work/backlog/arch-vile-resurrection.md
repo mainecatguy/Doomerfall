@@ -1,5 +1,10 @@
 # Handle Arch-vile resurrection
 
+Priority: unknown
+Feature: unknown
+Section: Before initial release
+Summary: Research how revived mooks affect saves and quests, then propose handling.
+
 **Waiting on:** mook packs and death tracking, then owner design.
 
 **Current rule (owner, 2026-11-23):** Arch-viles keep their resurrection, and no monster is excluded or changed for it. Doom has no way to tell Daggerfall that a mook came back to life, so Daggerfall does not know. A revived mook may be counted dead by Daggerfall, and it may not return after a save and reload.

@@ -1,5 +1,10 @@
 # Ship boarding lands the player in the water, not on deck
 
+Priority: unknown
+Feature: Outdoor water and swimming
+Section: Overworld and towns
+Summary: Boarding either ship puts the player at water level, not on deck; the travel event carries no height.
+
 Waiting on: the owner (priority) and an engineering card. Found while merging traveloptions 01 (2026-11-27, report
 20261127-113137).
 

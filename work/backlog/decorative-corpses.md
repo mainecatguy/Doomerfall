@@ -1,5 +1,10 @@
 # Decorative corpses
 
+Priority: unknown
+Feature: Civil War armies
+Section: Before initial release
+Summary: Rare gene for zero-point corpses, such as the losing side of a finished Civil War.
+
 **Waiting on:** the encounter module ("Mook packs" in `work/todo.md`) landing.
 
 Owner idea (2026-11-24). A rare gene in the encounter genome places decorative monster corpses in some

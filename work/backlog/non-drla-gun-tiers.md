@@ -1,5 +1,10 @@
 # Re-review how guns from other Doom mods are tiered
 
+Priority: unknown
+Feature: unknown
+Section: Late development polish
+Summary: shops tier other mods' guns by WeaponValues.txt's inferred tiers for now; re-review whether a real DPS tier is wanted.
+
 Owner (2026-11-27): "Tiering guns from other doom mods, let's backlog that, if there's code for it now, you can take
 it, but take a backlog item to re-review it."
 

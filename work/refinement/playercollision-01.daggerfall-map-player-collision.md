@@ -1,5 +1,8 @@
 # Player collision that fits Daggerfall maps, on Daggerfall maps only
 
+Priority: unknown
+Feature: unknown
+
 > **Sent back** by the manager, 2026-12-04. Branch `agent/playercollision-20261204-200853` (commit a94241bb + notes), notes `work/notes/20261204-200853.md`, demo `D:\dev\DoomDaggerfall-loop\review\player-collision-20261205b\play.bat`.
 > 
 > Done (three runs): on Daggerfall maps only, the narrowed width affects collision only, an old 10.5 radius resets on load, and walls at the corner of the player's box outside Daggerfall's round body no longer stop the player (`DD_LineOpening`, p_map.cpp). Standard WADs unchanged (E1M1 stock and DRLA identical). Seven-dungeon parity: invisible walls 1,559 to 1,261; ramp spots failing 777 to 572; body-shape 396 to 84. Missing geometry rose 1,037 to 1,157 and slope overlap 6,444 to 7,879, because the body can now stand where only a corner line stopped it.

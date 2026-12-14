@@ -1,5 +1,10 @@
 # Brutal Doom and a melee combat mod
 
+Priority: unknown
+Feature: Support for other weapon mods
+Section: Before initial release
+Summary: Later, after mod compatibility research.
+
 **Waiting on:** owner. Later, after mod compatibility research.
 
 The owner (2026-11-25) wants to eventually support Brutal Doom and a melee combat mod (the owner recalls its name as

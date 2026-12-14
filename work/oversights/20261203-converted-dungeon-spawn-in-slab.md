@@ -1,5 +1,8 @@
 # Converted dungeon starts the player inside a 3D-floor slab (Scourg Barrow) or beneath the entrance (Mantellan Crux)
 
+Priority: medium
+Feature: unknown
+
 Severity: medium. Verdict: needs a fix card (dungeonshape work may already cover it).
 
 What is wrong, evidence, what it could break, confidence (original report, line 192 of the old index, repeats: 2):

@@ -1,5 +1,8 @@
 # Heat 02: a heat personality for every gun (proposal)
 
+Priority: unknown
+Feature: Weapon heat
+
 **Status:** proposal for the owner (2026-12-10), fourth revision. Nothing is built. Every value is Claude's proposal
 unless it is marked "owner". Follows `work/backlog/weapon-heat-shimmer.md` and the 2026-12-09 build
 (`work/notes/20261209-223238.md`, code `mods/doomerfall/src/zscript/DoomerfallHeat.zs`).

@@ -1,5 +1,10 @@
 # Lightweight location record (replaces location ledger cards 2-3)
 
+Priority: unknown
+Feature: Total persistence of kills, loot and doors
+Section: MVP
+Summary: Rebuild places from the seed and store only dead, wounded and awake mooks, used-up things and doors, in one Daggerfall copy. Replaces location ledger cards 2-3.
+
 **Status (2026-11-24, branch `worktree-agent-aaac61bc76d3610ff`, notes `work/notes/20261124-190017.md`):** cards 1-4
 and 6 built and proven in paired runs; card 5 (doors only, owner 2026-11-25) built 2026-11-25 (dungeon doors; city gates not
 covered, see the notes' "Card 5"). Remaining: the open items below.

@@ -1,5 +1,10 @@
 # Monster mix on stock Doom maps
 
+Priority: unknown
+Feature: unknown
+Section: Before initial release
+Summary: DRLA only for now. Decide later how stock maps mix DRLA and Colourful Hell.
+
 **Waiting on:** owner design.
 
 **Current rule (owner, 2026-11-23):** on ordinary Doom maps, stock monsters are replaced by DRLA monsters only. Colourful Hell's monsters never appear there. This happens because DRLA Monsters replaces stock monsters through skill `ReplaceActor` in MAPINFO, which the engine applies before Colourful Hell's DECORATE `replaces`. The Colourful Hell compatibility patch (`mods/ch-compat/`) loads Colourful Hell before DRLA.

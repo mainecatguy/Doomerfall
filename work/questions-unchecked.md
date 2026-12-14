@@ -15,3 +15,9 @@ here. Keep this file empty apart from new arrivals. Last emptied 2026-12-12 (log
 - [20261213-000240-r1-bugfixb] Dungeon doors now show their name label from 125 units, but Use opens them only from 64 (town building doors and items: label 125, Use 96). Should dungeon door labels follow Use reach instead?
   - Options: keep 125 for one consistent rule (agent preference), or scale the dungeon door label to Use reach plus 30 percent (about 83)
   - Context: card c1.opus.look-reach-30-percent asked for 125 for all doors; checked dd_look.cpp and door_objects.zs, no recorded design rule for dungeon door reach; no matching decision found in decisions.md
+- [20261213-162759-r1-pausesync] Should Daggerfall send its own damage (poison, disease ticks, its spell effects on the player) to Doom and have Doom echo it back, instead of Daggerfall lowering HP itself? Agent leaning: no; a small visual-only pain event could give the pain flash and sound.
+  - Options: echo through Doom (needs a flag to skip armor and Willpower, holds damage while paused or loading) or keep as is plus a visual-only event
+  - Context: Today Daggerfall lowers HP and Doom copies confirmed HP every tic. Echo would double-apply armor and Willpower unless flagged. Checked dd_bridge.cpp (DD_BridgeHpHit, DD_BridgeHpThink, DD_BridgeWillpowerDamage), DoomerfallHp.cs, DaggerfallEntity.DecreaseHealth. decisions.md has nothing on it.
+- [20261213-162759-r2-keybinds] Default keys take V, B, C and M from DRLA, which binds them to remove armor, remove boots, armor special and drop special item. The owner layout gives them to change ammo, spellbook, character and map, so those four DRLA actions have no default key on a fresh install. Does any need a default key?
+  - Options: none given (agent leaning: leave unbound, since armor and boots come off via Daggerfall inventory; L stays DRLA PDA)
+  - Context: Agent followed the owner key table. Checked decisions.md and the keybinds card.

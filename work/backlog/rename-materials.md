@@ -1,5 +1,10 @@
 # Rename three materials: Moonstone, Dwemer, Orichalcum
 
+Priority: unknown
+Feature: unknown
+Section: Late development polish
+Summary: card filled out, ready for todo if the owner decides to do it.
+
 **Deferred to the backlog (owner, 2026-12-09):** the card is complete and can go to todo as written if the owner decides to do it; no need for it now. **Model:** opus.
 
 ## Owner's direction (2026-12-07)

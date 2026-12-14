@@ -1,5 +1,10 @@
 # Player installation guide
 
+Priority: unknown
+Feature: Play installer and launcher
+Section: Before initial release
+Summary: Deferred until ready to send to players; card ready.
+
 Waiting on: the project being ready to send to players (owner, 2026-11-27: "player installation needs to be deferred
 until we're ready to send it to players"). Card ready.
 

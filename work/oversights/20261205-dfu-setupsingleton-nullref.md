@@ -1,5 +1,8 @@
 # NullReferenceException in DaggerfallUI.SetupSingleton at startup
 
+Priority: unknown
+Feature: unknown
+
 What is wrong: Daggerfall Unity's Player.log shows a NullReferenceException in DaggerfallUI.SetupSingleton (UnityEngine.Component.get_gameObject) at startup in paired runs.
 
 Evidence: review/outdoor-redo/dfu/PortableAppdata/Player.log around line 625. Not checked whether it predates the branch.

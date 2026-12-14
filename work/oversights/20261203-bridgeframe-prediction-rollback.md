@@ -1,5 +1,9 @@
 # Actors spawned from DD_BridgeFrame may be destroyed by prediction rollback
 
+Priority: medium
+Feature: unknown
+Summary: Verdict: quest foes could vanish; unverified.
+
 Severity: medium. Verdict: backlog (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 16 of the old index, repeats: 0):

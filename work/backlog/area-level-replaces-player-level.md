@@ -1,5 +1,10 @@
 # Area level replaces player level
 
+Priority: unknown
+Feature: Area level and danger
+Section: Inventory
+Summary: Scale by area and reroll Daedric results.
+
 **Waiting on:** "Compute area levels in Daggerfall" in the todo, and owner approval to move to todo. The owner approved the area level proposal on 2026-11-23 (`work/notes/20261123-225515-area-level-proposal.md`).
 
 Owner decisions (2026-11-23):

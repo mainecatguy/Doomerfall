@@ -1,5 +1,9 @@
 # Town and dungeon cache has no converter version key, so fixes never reach cached places
 
+Priority: high
+Feature: unknown
+Summary: Verdict: converter fixes never reach cached places; confirmed.
+
 Severity: medium. Verdict: needs a fix card (confirmed: no version key in dd_towncache.cpp).
 
 What is wrong, evidence, what it could break, confidence (original report, line 67 of the old index, repeats: 4):

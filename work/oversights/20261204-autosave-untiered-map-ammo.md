@@ -1,4 +1,8 @@
-﻿# Map-change autosave may leave dungeon ammo untiered
+# Map-change autosave may leave dungeon ammo untiered
+
+Priority: medium
+Feature: unknown
+Summary: Verdict: confirmed in play 2026-12-12; fix waits on the owner.
 
 Source: 20261204-032859-r1-bugfix (card 08.sonnet.ammo-tier-on-map-load.md)
 

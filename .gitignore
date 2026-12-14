@@ -17,6 +17,9 @@
 /work/agent-reports/
 /work/suspectedoversights.md
 /work/queue/
+/work/tracking-check.md
+/work/.tracking.lock
+/work/.check-concerns.lock
 
 __pycache__/
 *.pyc

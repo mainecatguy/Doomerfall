@@ -1,5 +1,11 @@
 # Doom weapons have a Daggerfall material
 
+Priority: unknown
+Feature: unknown
+Section: Inventory
+Closed: 2026-12-13, finished: merged 2026-11-24, lane doommaterial 01 and 02 (CHANGELOG: Doom guns carry a Daggerfall material that scales damage)
+Summary: Material metadata on Doom weapons, rolled with the approved odds.
+
 **Waiting on:** owner approval to move to todo, and *Doom items replace most weapon loot* (where most of these weapons come from).
 
 Owner decisions (2026-11-24): a Doom weapon can be made of a Daggerfall material, and Daggerfall respects it. It is

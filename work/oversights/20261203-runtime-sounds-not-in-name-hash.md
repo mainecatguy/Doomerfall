@@ -1,5 +1,8 @@
 # Sounds added by AddSoundLump are not in the name hash, so saved ones come back silent
 
+Priority: medium
+Feature: unknown
+
 Severity: medium. Verdict: needs a fix card (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 178 of the old index, repeats: 3):

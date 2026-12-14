@@ -1,5 +1,8 @@
 # Ammo tier level can be stale after a map change
 
+Priority: medium
+Feature: unknown
+
 Severity: medium. Verdict: backlog (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 36 of the old index, repeats: 0):

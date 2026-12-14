@@ -1,5 +1,9 @@
 # Daggerfall object culling moves outdoor loot, enemies and NPCs away
 
+Priority: medium
+Feature: unknown
+Summary: Verdict: still walks only StreamingTarget children.
+
 Severity: medium. Verdict: backlog (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 183 of the old index, repeats: 0):

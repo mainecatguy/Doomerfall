@@ -1,5 +1,10 @@
 # Make the angled refit succeed on 45-degree walls
 
+Priority: unknown
+Feature: Solid collision that matches Daggerfall
+Section: Collision and combat polish
+Summary: Make the angled refit succeed on 45-degree staircases. Needs the metric.
+
 **Waiting on:** the collision fidelity metric (`collision-fidelity-metric.md`), which must show an overall improvement. Owner approval to move to todo.
 
 The owner reports from play that 45-degree walls are the worst offenders in Privateer's Hold. Two causes found in `AngledCollision.cs` (integration as of 2026-11-27, before `dungeonedges`):

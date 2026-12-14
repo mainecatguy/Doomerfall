@@ -1,6 +1,6 @@
 # Future ideas
 
-Ideas for after the initial release. These are not planned or approved work. If the owner picks one up, it moves to the backlog (`work/backlog.md` and `work/backlog/`).
+Ideas for after the initial release. These are not planned or approved work. If the owner picks one up, it moves to the backlog (a file in `work/backlog/`).
 
 - **DoomRPG:** Bring DoomRPG into Daggerfall's systems. It is not part of the initial release.
 - **Daggerfall mods:** Add support for a number of Daggerfall Unity mods.
@@ -44,4 +44,4 @@ Ideas for after the initial release. These are not planned or approved work. If 
   Daggerfall Unity nor our build does this today (the Travel Options mod does). If built, the pack met would come from the
   outdoor grid at that place and game time. Open: how often, and where travel stops.
 - **Mark with up to 12 places** (owner, 2026-12-04: post-release): the 12-slot Mark and Recall menu designed 2026-11-25
-  (`work/backlog/magic-mark-and-recall.md`). The initial release uses Daggerfall's own single anchor.
+  (`work/backlog/done/magic-mark-and-recall.md`). The initial release uses Daggerfall's own single anchor.

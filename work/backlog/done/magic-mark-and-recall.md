@@ -1,5 +1,11 @@
 # Magic: Mark and Recall
 
+Priority: unknown
+Feature: Mark and Recall
+Section: Magic
+Closed: 2026-12-13, finished: merged in 749e4f02, lane magic 02. The 12-slot design is kept here for work/future-ideas.md
+Summary: Daggerfall's own Mark and Recall for initial release (card in refinement: `work/refinement/magic-02-mark-and-recall.md`); 12 places are a future idea (owner, 2026-12-04).
+
 **Owner, 2026-12-04:** for the initial release, Mark and Recall work exactly as in Daggerfall (one anchor). The 12-slot design below is a post-release idea (`work/future-ideas.md`). Card: `work/refinement/magic-02-mark-and-recall.md`.
 
 **Waiting on:** "Magic: casting and self spells" and owner approval. Owner wants this (2026-11-25).

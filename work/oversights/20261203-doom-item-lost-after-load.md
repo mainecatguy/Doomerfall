@@ -1,5 +1,9 @@
 # Doom item used from Daggerfall inventory may be lost if Doom inventory is not restored after load
 
+Priority: high
+Feature: unknown
+Summary: Verdict: possible inventory loss; about 50% confidence, needs a load test.
+
 Severity: medium. Verdict: backlog (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 118 of the old index, repeats: 0):

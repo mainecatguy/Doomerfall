@@ -26,15 +26,16 @@ These pillars must survive every decision:
 | `architecture.md` | Milestones, technical hurdles, and engine ownership. |
 | `designgoals.md` | Original design goals. |
 | `work/goal.md` | The current goal. Written with the owner and not committed. |
-| `work/todo.md` | Owner-approved work that is ready to do automatically. |
-| `work/backlog.md` | One-line index of work that needs owner input or depends on unfinished work. |
-| `work/backlog/` | One detail file per backlog item. Open only the items you need. |
+| `work/features.md` | Where every feature stands, and the open work on it. |
+| `work/todo.md` | Owner-approved work that is ready to do automatically. The cards are in `work/queue/<lane>/`. |
+| `work/backlog.md` | Work that needs owner input or depends on unfinished work, one line per file in `work/backlog/`. Open only the items you need. |
+| `work/refinement/` | Draft cards the owner has not approved. |
 | `work/future-ideas.md` | Unplanned ideas for after the initial release. Never start these unless the owner asks. |
 | `work/least-priority.md` | Known issues the owner says will almost certainly never be done, one file each in `work/least-priority/`. Never start these unless the owner asks. |
 | `work/notes/` | Plans, findings, and play-test lists, one file per run. |
-| `work/agent-reports/` | Raw questions and oversights from overnight agents, one file per run, awaiting orchestrator triage. Not committed. |
-| `work/questions.md` | Triaged open questions for the owner. Managed by the orchestrator and not committed. |
-| `work/suspectedoversights.md` | Triaged major oversights outside any agent's task. Managed by the orchestrator and not committed. |
+| `work/agent-reports/` | Raw questions and oversights from overnight agents, one file per run, until the note taker files them. Not committed. |
+| `work/questions.md` | Open questions for the owner, one line per file in `work/questions/`. Not committed. |
+| `work/oversights/` | Suspected bugs nobody has checked yet. |
 | `art/` | Original custom art made for Doomerfall, listed in `art/README.md`. Our own work, so it may be committed. |
 | `mods/doomerfall/src/sprites/` | Game-ready copies of the custom art, loaded by the Doomerfall mod. |
 | `GameResources/` | Local copyrighted game data. |
@@ -45,7 +46,9 @@ These pillars must survive every decision:
 
 - If you are a manager or orchestrator, read `work/orchestrator.md`.
 - If you are the product owner, read `work/product-owner.md`.
+- If you create or change a card, whatever your role, read `work/product-owner.md` first and follow it (owner, 2026-12-13).
 - **Todo** is ready: approved by the owner, needing no owner input, and depending only on finished work or earlier todo items. Automated loops take work only from `work/todo.md`.
+- `todo.md`, `backlog.md`, `questions.md` and `suspectedoversights.md` are written by `scripts/tracking/tracking.py` from the item files. Never edit them by hand. Worker agents do not touch the tracking files at all.
 
 ## Engine ownership
 
@@ -65,15 +68,16 @@ Do not make wholesale game system design choices without the owner's preferences
 `gamedesign/decisions.md` and the topic files in `gamedesign/` (grep for the topic; do not read them whole). Ask only
 if you find no clear answer.
 
-**Ask only real design questions.** Test: would a player notice which way it went? If not, it is an engineering call:
-make it and note it. Write each question so the owner can answer without asking back:
+**Ask only real design questions.** Test: does it change how the game plays, even subtly? If not, it is an engineering call:
+make it and note it. Write each question so the owner can answer without asking back, in two short parts:
 
-- What the thing is, in one or two plain sentences, with no card IDs or internal terms left unexplained.
-- Why it matters in play: what the player would see or feel.
-- Your preference and why, if you have one.
-- Where you already looked for the answer.
+- **The question,** in one or two plain sentences, with no card IDs or internal terms left unexplained.
+- **Why I'm asking:** what came up that raised it, with any context you already have. Do not investigate just to fill this in.
 
-Ask an open question, not a menu: never "should it be A, B or C?" (owner, 2026-12-10).
+Below those, list file names, run numbers, and where you already looked for the answer.
+
+Ask an open question, not a menu: never "should it be A, B or C?" (owner, 2026-12-10). Do not give a preference. If you
+know of a real problem, state it as a fact.
 
 Worker agents never edit this file. In an overnight run, report questions through the `questions` status field. Otherwise, put them in a "Questions for the owner" section of your final report.
 
@@ -83,7 +87,7 @@ Worker agents never edit this file. In an overnight run, report questions throug
 
 Report only major missed dependencies, missed gaps, or critical bugs that are outside your current task. Check `work/least-priority.md` first and do not report what is already listed there. Genuine but  minor issues may be reported. Give what is wrong, the evidence, what it could break, and your confidence. Do not investigate work that is not in the scope of your task.
 
-In an overnight run, use the `oversights` status field. Otherwise, use a "Suspected oversights" section of your final report. Worker agents never edit `work/suspectedoversights.md`. The orchestrator triages reports into it.
+In an overnight run, use the `oversights` status field. Otherwise, use a "Suspected oversights" section of your final report. Someone checks the claim against the code before it goes further, so name the file and function.
 
 ## Working rules
 

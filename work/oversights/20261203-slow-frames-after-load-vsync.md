@@ -1,5 +1,8 @@
 # Daggerfall runs at about 250 ms per frame after a -dfflow load with VSync on
 
+Priority: unknown
+Feature: unknown
+
 Source: 20261203-193341-r2-loadfreeze, 20261203-193341-r3-loadfreeze
 
 **What is wrong:** after a -dfflow load, Daggerfall Unity runs at about 250 ms per frame on quiet_run's private desktop with VSync on. New Game on the same desktop runs at 8.5 ms; 11-28 builds ran at about 9 ms after a load. With VSync off, frames are about 0.23-0.25 ms (other cases not rerun), which suggests VSync waiting rather than game code. Root cause not established.
