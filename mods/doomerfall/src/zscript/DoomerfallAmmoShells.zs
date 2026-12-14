@@ -207,7 +207,7 @@ class DoomerfallShellPulls : Inventory
 			{
 				dmg = p.blast / n + (i < p.blast % n ? 1 : 0);
 			}
-			a.FireBullet(ao, so, dmg);
+			ProjectileTagger.TagFired(a.FireBullet(ao, so, dmg), a.shooter); // fired outside the gun's action: no spawn parent names it
 			dealt += dmg;
 		}
 		DDLog.Debug(String.Format("SHELLPULL %s %s layer %d barrels %d pellets %d blast %d -> %d bullets, %d damage, spread %.3f x %.3f (gun %.3f x %.3f)",
