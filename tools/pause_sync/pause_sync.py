@@ -1,7 +1,9 @@
 r"""Pause sync: Doom's pauses hold Daggerfall's clock, poison and HP, and both games carry on together afterwards.
 
 usage: pause_sync.py assemble
-       pause_sync.py pause MODE [window|crash] [--timeout S]   MODE: menu | console | game | background
+       pause_sync.py pause MODE [window|crash] [--timeout S]   MODE: menu | console | game | background | menuhang
+                                                                 | menusave (a save as the pause ends)
+                                                                 | menuload (a load from Doom's menu; run menusave first)
        pause_sync.py dfwindow [--timeout S]     Daggerfall opens windows by itself (-dfownwindowtest): Doom stands still
        pause_sync.py travel                     fast travel to unconverted Aldingford, its conversion slowed by 40 s
 
@@ -13,11 +15,13 @@ pause     the overworld (DDOVER01) paired with -dfsynctest. Once Daggerfall play
           HP and poison across it, then the poison's first tick after it (Daggerfall running again).
 Every launch is on a private desktop through quiet_run.py, with a private config, and stops on a fatal error.
 """
+import json
 import re
 import shutil
 import subprocess
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -130,7 +134,12 @@ def pause(mode, timeout, variant=None):
     name = "pause-" + mode + ("-" + variant if variant else "")
     df_extra = ["-dfloadingpausetest"] + (["-dfownwindowtest"] if variant == "window" else [])
     done = kill_doom_when_held(name) if variant == "crash" else (lambda u, d: "poison after the release" in d)
+    if mode == "menuload":  # the load replaces the poison; a second save 8 s later shows the clock running instead
+        done = lambda u, d: "committed (both games saved)" in u.split("saving ddpausetest-after")[-1] and "saving ddpausetest-after" in u
+        (REVIEW / "run" / "saves" / "ddpausetest-after.zds").unlink(missing_ok=True)
     uz, df, con = launch(name, ["-dfbridgetestpause", mode], df_extra, timeout, done)
+    if mode == "menuload":
+        return menuload_check(uz, df)
     if variant == "crash":
         for line in df.splitlines():
             if "pause: " in line or "loadingpausetest" in line or "stale" in line:
@@ -166,6 +175,34 @@ def pause(mode, timeout, variant=None):
     moved = tick is not None and tick.group(1) != tick.group(2)
     print("check: clock, HP and poison unchanged across the hold:", still, "| clock moved again after it (poison ticked):", moved)
     ok = ok and still and moved
+    print("result:", "PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
+
+def game_time(save):
+    """Daggerfall's world clock (seconds) inside a Doomerfall save bundle."""
+    with zipfile.ZipFile(save) as z:
+        return json.loads(z.read("doomerfall/daggerfall/SaveInfo.txt").decode("utf-8-sig"))["dateAndTime"]["gameTime"]
+
+
+def menuload_check(uz, df):
+    """A load from Doom's menu ends the pause. Daggerfall must not stay paused after it: its clock in a save made 8 s
+    after the load is later than in the loaded save (written by `pause menusave`)."""
+    for line in df.splitlines():
+        if "pause: " in line or "load 1:" in line or "loadingpausetest: released" in line:
+            print("df", line.strip()[:240])
+    for line in uz.splitlines():
+        if "test pause" in line or "load 1: both games resumed" in line or "committed" in line:
+            print("doom", line.strip()[:200])
+    saves = REVIEW / "run" / "saves"
+    loaded, after = saves / "ddpausetest.zds", saves / "ddpausetest-after.zds"
+    if not after.exists():
+        print("result: FAIL, no save after the load")
+        return 1
+    a, b = game_time(loaded), game_time(after)
+    resumed = "load 1: both games ready, resuming" in df and "paused False" in df.split("both games ready, resuming")[-1].splitlines()[0]
+    print("check: Daggerfall clock in the loaded save %d, in the save 8 s after the load %d (moved %d game s); resumed unpaused: %s" % (a, b, b - a, resumed))
+    ok = resumed and b > a
     print("result:", "PASS" if ok else "FAIL")
     return 0 if ok else 1
 
