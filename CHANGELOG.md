@@ -5,9 +5,11 @@ What is done on the project, newest first. Agents do not need to read this unles
 ## Current state
 
 - **Current game:** run `D:\dev\DoomDaggerfall-loop\play\play.bat`, then choose New Game. It is built from `integration` at `f0e1ed9f` (2026-12-13). Rebuild it with `python scripts/play/install.py` (copying a newer build there needs the owner's OK).
-- **Integration:** `a857490c` (2026-12-14). The sections below say what each merge added.
+- **Integration:** `7c88f9af` (2026-12-14). The sections below say what each merge added.
 
 ## 2026-12-14
+
+- Review only, with a new test tool: every bullet gun (8 in Doom, 79 in DRLA with every mod pack) was fired with Black Powder in the real game, and none crashed. Most guns pause correctly, but Doom's own Pistol and Chaingun ignore Black Powder entirely, the two kinds of Minigun behave in opposite ways, the dual Uzis stutter, a few guns fire faster than with Regular Bullets, quick taps are dropped, and one DRLA gun stops after one shot; suspected bugs and two questions were filed. ([notes](work/notes/20261214-034834.md))
 
 - Ammo effects: Adamantium bullets and shells (+20%) and Ebony Black Powder pass through to a second enemy for full damage, Daedric shells and bullets (+50%) set every enemy they hit burning for the hit's damage again over 3 s, Orichalcum shells make enemies bleed for the hit's damage over 3 s, and Dwemer bullets (+35%) throw three fragments of a third of the hit behind the enemy. Projectile and rail guns get none of these and keep the old bonus, which the owner has not yet confirmed. Measured with both real games at the merge, not yet played by hand; every enemy bleeds for now, even ones without blood. ([notes](work/notes/20261214-034829.md))
 - Every shell and bullet now has the owner's name (for example Gemini Rounds, Fine Buckshot, Ebony Sand) in Daggerfall's inventory, shops and info text and in Doom's pickup messages and HUD, and old Doom saves show the new names. The manual lists every ammo. Tested in Doom (stock and DRLA, and an old Doom save); the Daggerfall build compiles, but the inventory, shop and info popup were not seen in a real Daggerfall session. ([notes](work/notes/20261214-050610.md))
