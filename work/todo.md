@@ -29,7 +29,7 @@ to `work/refinement/`.
 ## High
 
 - [The test bot reads and answers Daggerfall windows](queue/questbot/01.opus.read-and-answer-windows.md): the bot can read any Daggerfall window as text, answer it, and see its active quests. (**high**, lane `questbot`, approved 2026-12-13)
-- [The test bot finds its way to people, items, enemies and exits](queue/questbot/02.opus.find-and-reach-things.md): one command takes the bot to a quest person, item, enemy or exit, in dungeons, towns and buildings. (**high**, lane `questbot`, approved 2026-12-13)
+- [The test bot finds its way to people, items, enemies and exits](queue/questbotb/02.opus.find-and-reach-things.md): one command takes the bot to a quest person, item, enemy or exit, in dungeons, towns and buildings. (**high**, lane `questbotb`, approved 2026-12-13)
 
 ## Held until a condition is met
 

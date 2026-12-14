@@ -15,5 +15,3 @@ then deletes it.
   - `ammotypes` 09 (Dwemer recoil) is on hold for later (owner).
 - 2026-12-13: run `ammotypes` 08 on Opus at low effort. Owner: "approve bullets Black powder review let's go ahead and do it with Opus Low". The
   lane scripts don't seem to have a setting for effort.
-- 2026-12-13: four `questbot` cards are approved, high priority. 01 and 02 are ready and can run side by side (they share a lane folder, so that
-  takes two lanes). 03 is held until both are merged, and 04 until 03 is.
