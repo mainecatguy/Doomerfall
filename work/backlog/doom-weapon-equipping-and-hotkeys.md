@@ -1,5 +1,10 @@
 # Doom weapon equipping and hotkeys
 
+Priority: unknown
+Feature: Hotkeys
+Section: Inventory
+Summary: Assign Doom weapons, items, and spells to hotkeys.
+
 **Waiting on:** Daggerfall item pickup, the owner answers listed below, and owner approval to move to todo. The owner confirmed real mouse mapping in the inventory works (2026-11-23).
 
 Doom will be the client, so this is not a Daggerfall-only feature. Daggerfall's inventory is shown through Doom by a cross-game overlay, and the hotkeys are Doom keybindings that act on that menu.

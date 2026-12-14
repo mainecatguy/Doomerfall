@@ -1,4 +1,9 @@
-﻿# Soul Bound guns: replace the forced enchantments that do nothing
+# Soul Bound guns: replace the forced enchantments that do nothing
+
+Priority: very low
+Feature: Gun enchantments
+Section: Magic
+Summary: Some souls force Potent Vs or Low Damage Vs onto a gun, where they do nothing; propose same-quality replacements. Needs the owner's yes.
 
 **Waiting on:** the owner's yes to start. Very low priority (owner, 2026-12-03). No other blocker.
 

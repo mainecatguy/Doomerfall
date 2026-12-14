@@ -1,5 +1,8 @@
 # Proposal: the player launcher behaves like UZDoom
 
+Priority: medium
+Feature: unknown
+
 Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `launcher` 02. Report only: change nothing.
 Feature: Play installer and launcher
 

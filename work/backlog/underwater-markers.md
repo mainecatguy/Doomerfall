@@ -1,5 +1,10 @@
 # Underwater enemy markers spawn only underwater-capable monsters
 
+Priority: low
+Feature: Doom monster packs in dungeons
+Section: Before initial release
+Summary: (on hold) Only underwater-capable monsters there. Low priority; card ready.
+
 Waiting on: the owner. On hold, low priority (owner, 2026-11-27). Card ready.
 
 Daggerfall uses a separate underwater table (slaughterfish, dreugh, lamia) for enemy markers below a block's water

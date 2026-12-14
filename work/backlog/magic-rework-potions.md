@@ -1,4 +1,9 @@
-﻿# Check whether the magic rework hits potions
+# Check whether the magic rework hits potions
+
+Priority: unknown
+Feature: Potions
+Section: MVP
+Summary: (before release) Waits on the magic rework; potion and healing HP restoration must end up 3x.
 
 **Waiting on:** the magic system rework, discussed and done in another chat. Do before the initial release.
 

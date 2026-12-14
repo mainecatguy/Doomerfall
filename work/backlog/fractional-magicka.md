@@ -1,5 +1,10 @@
 # Fractional magicka
 
+Priority: unknown
+Feature: unknown
+Section: Magic
+Summary: Costs under one point for big packs; fraction carry for now.
+
 **Waiting on:** owner approval to move to todo. Owner chose the fraction carry for now (2026-11-25). Needed before damage spells or other new effects with per-target or per-tick costs (owner, 2026-11-25): with slaughter-sized packs, a cost per monster can be well under one point.
 
 Owner asked for floating-point magicka if it is not too complicated; otherwise revisit.

@@ -1,5 +1,10 @@
 # Weapon material damage bonus
 
+Priority: unknown
+Feature: Gun materials
+Section: Inventory
+Summary: Daggerfall's hit chance bonus becomes a damage modifier, through the existing damage bonus path.
+
 **Waiting on:** owner approval to move to todo, and *Doom weapons have a Daggerfall material*.
 
 Owner rule (2026-11-24): a Doom weapon's material gives a damage modifier taken from Daggerfall's own material system,

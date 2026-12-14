@@ -1,7 +1,12 @@
 # Approve the main quest dungeon themes
 
-**Situation.** The proposal the owner asked for is ready: one theme per main quest dungeon, from the monsters Daggerfall
+**Why I'm asking.** The proposal the owner asked for is ready: one theme per main quest dungeon, from the monsters Daggerfall
 put there (`work/notes/20261212-131340.md`).
+
+---
+
+Feature: Main quest
+Holds up: unknown
 
 **Why it matters.** Today four of the last five stops are plain humans with guns.
 

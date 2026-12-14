@@ -1,5 +1,8 @@
 # Constant-false if with break inside a ZScript switch can silently stop or hang UZDoom
 
+Priority: medium
+Feature: unknown
+
 Severity: medium. Verdict: backlog (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 13 of the old index, repeats: 0):

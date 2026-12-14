@@ -1,4 +1,7 @@
-﻿# Mantellan Crux quest teleport retries forever
+# Mantellan Crux quest teleport retries forever
+
+Priority: unknown
+Feature: unknown
 
 From the reviewer of `bugfix` 07 (run 20261204-021647, verified), 2026-12-04.
 

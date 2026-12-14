@@ -1,5 +1,8 @@
 # Stuck quest move keeps both holds 180 s and silently drops saves
 
+Priority: high
+Feature: unknown
+
 Severity: high. Verdict: needs a fix card (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 221 of the old index, repeats: 1):

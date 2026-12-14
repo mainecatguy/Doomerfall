@@ -1,5 +1,10 @@
 # Consider moving the project's tracking files to Markplane
 
+Priority: unknown
+Feature: unknown
+Section: After initial release
+Summary: A free tool for tracking work in markdown files; needs our files converted.
+
 No priority given.
 
 Owner (2026-12-13): "take a backlog item to consider porting over to markplane."

@@ -1,5 +1,10 @@
 # Skyrim-style UI, with SWF support in both engines
 
+Priority: unknown
+Feature: Inventory
+Section: Inventory
+Summary: Restyle menus after Skyrim; SWF support in both engines (owner, 2026-11-27).
+
 Waiting on: the owner moving it to todo; the Tab menu card (`tabmenu` 01) comes first.
 
 Owner (2026-11-27): "We probably need to add SWF support to both daggerfall's and Doom's UI because we're taking a

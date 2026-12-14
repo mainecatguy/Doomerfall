@@ -1,5 +1,10 @@
 # Save size and load time at slaughter scale
 
+Priority: unknown
+Feature: Saving and loading
+Section: MVP
+Summary: Measure load time with many cleared dungeons; segment world facts only if needed.
+
 Waiting on: the owner moving it to todo.
 
 Measured (`work/notes/20261124-133643.md`): one cleared area-level-30 dungeon adds about 3,800 facts (101 hurt or moved

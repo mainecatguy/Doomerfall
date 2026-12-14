@@ -1,5 +1,10 @@
 # Mod compatibility research (specialist)
 
+Priority: unknown
+Feature: Doom gunplay
+Section: Before initial release
+Summary: Specialist reviews history; new mods' weapons work with Daggerfall systems.
+
 **Waiting on:** the owner moving it to todo ("a todo in the future", owner, 2026-11-25).
 
 A specialist research task. Review the commit history (`git log` on `integration`, `CHANGELOG.md`, `work/notes/`) to

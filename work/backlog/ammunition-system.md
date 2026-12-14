@@ -1,5 +1,10 @@
 # Ammunition system
 
+Priority: unknown
+Feature: unknown
+Section: Inventory
+Summary: Add material-tiered ammo as real inventory items.
+
 **Waiting on:** owner answers below and owner approval to move to todo. Depends on Daggerfall item pickup and the one-gun slice in "Doom weapon equipping and hotkeys".
 
 Owner decisions (2026-11-23):

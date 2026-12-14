@@ -1,4 +1,7 @@
-﻿# Paired tests stall when the display is off (VSync)
+# Paired tests stall when the display is off (VSync)
+
+Priority: unknown
+Feature: unknown
 
 Reported by the batch 28 merge agent, 2026-12-04.
 

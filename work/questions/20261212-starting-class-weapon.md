@@ -1,7 +1,12 @@
 # Second starting gun from the class weapon
 
-**Situation.** A new character gets a starting gun from their skills. The weapon their Daggerfall class starts with now also
+**Why I'm asking.** A new character gets a starting gun from their skills. The weapon their Daggerfall class starts with now also
 becomes a common gun, so they start with two.
+
+---
+
+Feature: New game and character creation
+Holds up: unknown
 
 **Why it matters.** Changes how well armed the first dungeon is.
 

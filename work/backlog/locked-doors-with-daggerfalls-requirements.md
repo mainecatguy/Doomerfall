@@ -1,5 +1,10 @@
 # Locked doors with Daggerfall's requirements
 
+Priority: unknown
+Feature: Lockpicking
+Section: Collision and combat polish
+Summary: Use DF's real lock data and rules in Doom.
+
 **Waiting on:** the engine-sync contract.
 
 Doors that were locked in Daggerfall must have the same requirements in Doom.

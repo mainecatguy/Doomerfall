@@ -1,7 +1,12 @@
 # Your own Fireball hurting you at 3x
 
-**Situation.** In Daggerfall, area spells thrown at range also hit the caster if they are close. Damage spells do 3x, so a
+**Why I'm asking.** In Daggerfall, area spells thrown at range also hit the caster if they are close. Damage spells do 3x, so a
 level 20 Fireball at your feet does about 240 before resistances; a level 20 character with 50 Endurance has 163 HP.
+
+---
+
+Feature: Casting spells
+Holds up: unknown
 
 **Why it matters.** Firing at your own feet can kill you outright, like a rocket.
 

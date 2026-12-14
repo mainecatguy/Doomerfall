@@ -1,5 +1,10 @@
 # Energy cells are hard to find
 
+Priority: unknown
+Feature: Ammo and ammo tiers
+Section: Inventory
+Summary: Cell pickups become other ammo outside jackpots, 20% kept (owner, 2026-11-26).
+
 Waiting on: the owner moving it to todo. (The "Cheap Energy Cell" alternative was dropped by the owner, 2026-11-26.)
 
 Energy weapons are meant to be logistically expensive, carried by expensive cells, not by their perks. Cells found as

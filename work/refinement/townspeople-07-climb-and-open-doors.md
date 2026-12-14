@@ -1,5 +1,8 @@
 # Townspeople climb or open a door when there's no other way
 
+Priority: medium-low
+Feature: unknown
+
 Draft, not approved. Priority: medium-low (proposed). Model: opus. Lane: `townspeople` 07, after 06.
 Feature: Townspeople
 

@@ -1,5 +1,9 @@
 # Use on outdoor faction NPCs does nothing (witches' covens unusable)
 
+Priority: high
+Feature: unknown
+Summary: Verdict: needs a fix card.
+
 Sources: 20261205-004426-r1-bugfix, 20261205-120643-r1-bugfix. Card: 14.opus.coven-doors.md.
 
 **What is wrong:** Outdoor Daggerfall NPCs drawn in Doom cannot be talked to.

@@ -1,5 +1,8 @@
 # Paired tests fail when the TV is off: Daggerfall Unity falls back to the AMD iGPU
 
+Priority: unknown
+Feature: unknown
+
 Found by the manager's diagnosis agent, 2026-12-04, while merging batch 34.
 
 **What is wrong:** with the LG TV off or on another input (Windows shows only a 1707x960 `WinDisc` screen), Daggerfall Unity creates its D3D11 device on the AMD Radeon iGPU, while UZDoom stays on the RTX 5080 (Vulkan). Daggerfall's menu never reaches Doom (no `ui latency` lines, black Doom screenshots), so the paired New Game check stops at the first DaggerfallMessageBox.

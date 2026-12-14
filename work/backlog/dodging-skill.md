@@ -1,5 +1,10 @@
 # Dodging skill in Doom
 
+Priority: unknown
+Feature: Skills and skill XP
+Section: Before initial release
+Summary: Needs a Doom definition, or removal (owner, 2026-11-26).
+
 Waiting on: owner design; Dodging may be removed (owner, 2026-11-26: "Dodging is a mess stick that in the backlog. It
 may be removed IDK.").
 

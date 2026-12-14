@@ -1,5 +1,8 @@
 # Silver ammo hits some enemies much harder
 
+Priority: unknown
+Feature: Ammo and ammo tiers
+
 Draft, not approved. Waiting on the owner: which enemies, and how big the bonus is. The size needs a number before this goes to todo.
 **Model:** opus.
 

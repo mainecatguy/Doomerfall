@@ -1,5 +1,8 @@
 # Cell bars in Privateer's Hold don't stop you
 
+Priority: low
+Feature: unknown
+
 Draft, not approved. Priority: low (owner, 2026-12-06). Model: opus. Lane: `dungeonair` 02.
 Feature: Solid collision that matches Daggerfall
 

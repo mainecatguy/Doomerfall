@@ -1,5 +1,10 @@
 # Moonstone and Mithril ammo are quiet
 
+Priority: unknown
+Feature: Ammo and ammo tiers
+Section: MVP
+Summary: Silent on one-shot kills, and `reduced_noise` halves aggro and gun volume.
+
 **Waiting on:** the ammo tiers (`work/queue/ammotiers`).
 
 The owner (2026-11-24): Elven ammo (now named Moonstone) is quiet, and Mithril gets the quiet tag too. It can't be completely silent, but:

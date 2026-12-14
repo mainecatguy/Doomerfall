@@ -1,5 +1,10 @@
 # Outdoor mook packs (exterior encounters and ambushes)
 
+Priority: unknown
+Feature: Outdoor packs
+Section: Late development polish
+Summary: exterior encounters and quest ambushes use real packs; not built (one-Imp stand-in for quests). (owner, 2026-11-28)
+
 **Not built (owner, 2026-11-28: "we need to make sure to document what isn't done in our backlog, so specifically
 exterior mook packs and using them in ambushes").**
 

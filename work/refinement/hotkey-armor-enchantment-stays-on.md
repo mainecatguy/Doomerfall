@@ -1,5 +1,8 @@
 # Taking armor off by hotkey stops its enchantment
 
+Priority: medium
+Feature: unknown
+
 Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `hotkeyarmor` 01.
 Feature: Hotkeys
 Closes: 20261203-unequip-keeps-enchantments.md

@@ -1,5 +1,10 @@
 # Revisit languages
 
+Priority: unknown
+Feature: Skills and skill XP
+Section: MVP
+Summary: The nine monster languages are removed for now (their slots hold the gun skills). Maybe re-add them later.
+
 **Waiting on:** owner design. Not now.
 
 The owner (2026-11-24): language skills other than Streetwise and Etiquette are probably on the way out for now

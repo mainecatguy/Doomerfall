@@ -1,5 +1,10 @@
 # Daggerfall Unity's advanced climbing in Doom
 
+Priority: unknown
+Feature: Climbing
+Section: Dungeons
+Summary: Daggerfall Unity's advanced climbing in Doom (owner, 2026-11-26).
+
 Waiting on: the owner moving it to todo.
 
 Owner (2026-11-26): "if we don't have a backlog item for advanced climbing we need one". Daggerfall Unity has an

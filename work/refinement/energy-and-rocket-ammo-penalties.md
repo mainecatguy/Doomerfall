@@ -1,5 +1,8 @@
 # Energy weapons and rockets get a drawback
 
+Priority: unknown
+Feature: Ammo and ammo tiers
+
 Draft, not approved. Waiting on the owner: what the drawbacks are, and whether they belong to the guns or only to the better
 ammo. **Model:** opus.
 

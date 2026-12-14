@@ -1,5 +1,10 @@
 # Bug: sleeping enemies
 
+Priority: medium
+Feature: Sleeping and unaware monsters
+Section: Late development polish
+Summary: medium priority; save backed up (owner, 2026-11-28).
+
 Medium priority (owner, 2026-11-28: "I have another bug, this one is called sleepingenemies, take a copy of the save and
 medium priority backlog it"). Not investigated; ask the owner what is wrong if the save does not make it obvious.
 

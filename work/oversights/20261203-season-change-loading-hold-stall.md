@@ -1,5 +1,8 @@
 # First visit to a city in a new season may stall on the loading hold
 
+Priority: medium
+Feature: unknown
+
 Severity: medium. Verdict: backlog (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 57 of the old index, repeats: 0):

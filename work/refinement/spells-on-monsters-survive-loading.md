@@ -1,5 +1,8 @@
 # Spells on monsters survive saving and loading
 
+Priority: medium
+Feature: unknown
+
 Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `magic` 10.
 Feature: Spells against enemies
 Closes: 20261212-spell-immunity-lost-on-load.md

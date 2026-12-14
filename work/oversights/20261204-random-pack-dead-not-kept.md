@@ -1,4 +1,7 @@
-﻿# Random outdoor packs may come back after a cleared visit
+# Random outdoor packs may come back after a cleared visit
+
+Priority: unknown
+Feature: unknown
 
 Source: 20261204-004705, card 05a.opus.treadmill-gone-marker.md
 

@@ -1,5 +1,10 @@
 # Hotkey check uses plain squares only
 
+Priority: unknown
+Feature: Pickups
+Section: Inventory
+Summary: A taken gun should fill its key when the plain squares are empty; today Ctrl and Alt also block it. Low value, waits on tokens.
+
 Waiting on: the owner deciding it is worth the tokens (owner, 2026-11-26: "kinda low value high token cost
 potentially").
 

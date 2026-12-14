@@ -1,5 +1,10 @@
 # Remove the city return freeze
 
+Priority: unknown
+Feature: Load times and performance
+Section: MVP
+Summary: Returning to the City of Daggerfall still freezes for about 1.2 s.
+
 **Waiting on:** the owner saying to start it. It is a problem but not an emergency (2026-11-23).
 
 Returning to the City of Daggerfall from a building still freezes for about 1.2 s. The largest remaining cost scales with the city's 43.5 MB of generated map text, and a return does a full level load every time. Details are in `work/notes/20261123-185345.md`.

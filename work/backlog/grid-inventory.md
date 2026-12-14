@@ -1,5 +1,10 @@
 # Grid inventory (shelved by owner, 2026-11-22)
 
+Priority: unknown
+Feature: Inventory
+Section: Inventory
+Summary: Diablo-style inventory grid. Shelved.
+
 **Waiting on:** the owner deciding to revisit it. The existing inventory stays for now.
 
 A Diablo-style grid replacing Daggerfall's inventory, chest, and trade item lists, matching Daggerfall's UI. Ideas so far:

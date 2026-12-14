@@ -1,5 +1,8 @@
 # Townspeople live and stop at real buildings, in as many places as intended
 
+Priority: medium
+Feature: unknown
+
 Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 05.
 Feature: Townspeople
 Closes: 20261212-townsfolk-near-rng-by-value.md; 20261212-homes-patrol-doorless-buildings.md; 20261206-no-path-walks.md

@@ -1,5 +1,10 @@
 # Original weapon skills in Doom
 
+Priority: unknown
+Feature: Skills and skill XP
+Section: Before initial release
+Summary: Short Blade, Long Blade, Axe, Blunt, Archery stay; make them work.
+
 **Waiting on:** owner design.
 
 The owner (2026-11-25): Short Blade, Long Blade, Axe, Blunt Weapon, Archery and Destruction are not out ("not that far off from getting put

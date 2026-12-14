@@ -1,5 +1,10 @@
 # Triage agent reports so questions and oversights are not missed
 
+Priority: unknown
+Feature: unknown
+Section: Late development polish
+Summary: agent-report questions and oversights are not being triaged (93 files, 318 items); triage them and make it routine.
+
 Waiting on: the owner picking this up.
 
 Owner (2026-11-27): "we need a backlog item to check reports for qs are these getting a quality review and flags as

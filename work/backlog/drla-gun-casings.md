@@ -1,5 +1,10 @@
 # Spent casings from DRLA guns (using Schism's casings)
 
+Priority: unknown
+Feature: unknown
+Section: Late development polish
+Summary: later; eject Schism's brass and shells from DRLA ballistic guns, capped on the floor.
+
 Owner (2026-12-08): the guns should eject spent casings and shells onto the ground, including DRLA weapons while DRLA
 is loaded. Maybe rocket or energy-cell housings too. Pass to the Product Owner for later.
 

@@ -1,5 +1,8 @@
 # Monster hits use Daggerfall's resistances by damage type
 
+Priority: high
+Feature: Damage numbers and damage types
+
 Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 01.
 Feature: Armor and resistances in combat; Damage numbers and damage types
 

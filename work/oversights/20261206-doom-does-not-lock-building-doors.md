@@ -1,5 +1,9 @@
 # Doom does not lock building doors at night
 
+Priority: high
+Feature: Opening hours and town gates
+Summary: Verdict: breaks Daggerfall-owns-locks; unverified.
+
 What is wrong: DoomerfallTransition comment says Doom does not lock building doors yet, so entering one Daggerfall holds locked counts as breaking in. At night the player can walk into closed shops and houses that Daggerfall would keep locked. Daggerfall then switches off everyone inside (DaggerfallInterior.AddPeople).
 
 Evidence: report 20261205-233006-r1-questsfull (lane people-and-items). The lane exempts quest givers only.

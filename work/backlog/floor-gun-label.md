@@ -1,5 +1,10 @@
 # Better floor gun label
 
+Priority: unknown
+Feature: Dungeon and building loot; Looking at things
+Section: Inventory
+Summary: Plain Doom name shows for a few frames before Daggerfall's; revisit (owner, 2026-11-26).
+
 Waiting on: an owner idea or a proposal; not urgent.
 
 A floor gun's look label shows the plain Doom name ("Battle Rifle") for a few frames before Daggerfall's name

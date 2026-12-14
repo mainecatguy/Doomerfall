@@ -1,5 +1,8 @@
 # Daggerfall-opened windows or house-entry popups can freeze play behind an invisible window
 
+Priority: high
+Feature: unknown
+
 Severity: high. Verdict: needs a fix card (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 157 of the old index, repeats: 2):

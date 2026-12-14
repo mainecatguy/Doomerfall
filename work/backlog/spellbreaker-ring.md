@@ -1,5 +1,10 @@
 # Spell Breaker becomes a ring
 
+Priority: unknown
+Feature: Item maker and enchanting
+Section: Late development polish
+Summary: the quest artifact shield turns into a ring while shields are out.
+
 Waiting on: shields being removed (`noshields` 01) to land, and the owner picking this up.
 
 Shields are removed from the game for now (backlog `shield-support`), but quests still place the artifact shields so

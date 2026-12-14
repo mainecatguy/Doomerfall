@@ -1,5 +1,10 @@
 # Doom weapons have a Daggerfall material
 
+Priority: unknown
+Feature: unknown
+Section: Inventory
+Summary: Material metadata on Doom weapons, rolled with the approved odds.
+
 **Waiting on:** owner approval to move to todo, and *Doom items replace most weapon loot* (where most of these weapons come from).
 
 Owner decisions (2026-11-24): a Doom weapon can be made of a Daggerfall material, and Daggerfall respects it. It is

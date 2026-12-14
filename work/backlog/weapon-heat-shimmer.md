@@ -1,5 +1,10 @@
 # Weapon heat and heat shimmer
 
+Priority: unknown
+Feature: unknown
+Section: Late development polish
+Summary: test build with presets made (2026-12-09); waiting on the owner's picks (cap, cooling, max heat), then metal-mask heat sources.
+
 **Status:** backlog. Owner-designed on 2026-12-09. A test build with switchable options was made on 2026-12-09
 (see "Built so far"); the owner picks questions 1-3 by playing its presets, then the rest below goes to todo.
 

@@ -1,5 +1,8 @@
 # Muzzle sparks from flash attach points (prototype)
 
+Priority: unknown
+Feature: unknown
+
 **Priority:** not approved; refine very soon (owner, 2026-12-09). **Model:** opus. Build goes back to the flash-layers session (branch
 `material-tint-f14`).
 

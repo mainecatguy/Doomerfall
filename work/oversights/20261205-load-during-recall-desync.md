@@ -1,4 +1,8 @@
-﻿# A load during a Recall may be cancelled only on the Daggerfall side
+# A load during a Recall may be cancelled only on the Daggerfall side
+
+Priority: medium
+Feature: unknown
+Summary: Verdict: never run; low-medium confidence.
 
 Source: 20261204-230234-r3-magic (card 02.opus.mark-and-recall.md).
 

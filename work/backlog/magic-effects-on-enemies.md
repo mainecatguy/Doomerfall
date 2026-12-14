@@ -1,5 +1,10 @@
 # Magic: effects on enemies
 
+Priority: unknown
+Feature: Spells against enemies
+Section: After initial release
+Summary: Pacify and Charm, Paralyze, Soul Trap, Ranged Attack Suppression, Detect; not an initial release target (owner, 2026-12-04).
+
 **Owner, 2026-12-04:** not an initial release target; stays in the backlog.
 
 **Waiting on:** "Magic: casting and self spells" (cast plumbing) and owner approval.

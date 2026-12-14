@@ -1,5 +1,8 @@
 # Invisible walls in dungeons where Daggerfall has open air
 
+Priority: high
+Feature: unknown
+
 Draft, not approved. Priority: high (proposed). Model: opus. Lane: `dungeonair` 01.
 Feature: Solid collision that matches Daggerfall
 Closes: 20261204-converted-dungeon-solid-where-df-air.md

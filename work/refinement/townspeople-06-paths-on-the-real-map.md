@@ -1,5 +1,8 @@
 # Townspeople find their way on the real map
 
+Priority: medium
+Feature: unknown
+
 Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 06, after 05.
 Feature: Townspeople
 

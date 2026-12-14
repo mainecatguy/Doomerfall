@@ -1,5 +1,10 @@
 # DRLA recipes as Daggerfall rewards
 
+Priority: unknown
+Feature: unknown
+Section: Inventory
+Summary: Make PDA recipes an item Daggerfall can award, only when DRLA is loaded.
+
 **Waiting on:** inventory translation, and owner design for which rewards give recipes.
 
 **Owner request (2026-11-23):** make DRLA's PDA recipes, its weapon and armor assemblies, an item the player can acquire. Daggerfall can give it as a reward, for example from quests or loot.

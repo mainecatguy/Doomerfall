@@ -1,5 +1,10 @@
 # Climbing, levitation, and steep surfaces
 
+Priority: unknown
+Feature: Climbing; Horses, carts and levitation
+Section: Dungeons
+Summary: Match DF slope limits, climbing, and levitation.
+
 **Waiting on:** owner design input after the research step.
 
 Owner decision (2026-11-23): town roofs keep Daggerfall's original pitch.

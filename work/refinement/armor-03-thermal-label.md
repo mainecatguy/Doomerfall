@@ -1,5 +1,8 @@
 # Fire damage and resistance are called Thermal
 
+Priority: medium
+Feature: Damage numbers and damage types
+
 Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `armor` 03, after `armor` 01.
 Feature: Armor and resistances in combat
 

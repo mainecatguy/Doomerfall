@@ -1,5 +1,10 @@
 # Other collision improvement ideas
 
+Priority: unknown
+Feature: Solid collision that matches Daggerfall
+Section: Collision and combat polish
+Summary: Dual contouring, split at stacked conflicts, adaptive cells, posts, steep slopes, towns, and more.
+
 **Waiting on:** the collision fidelity metric (`collision-fidelity-metric.md`). Owner picks which, if any, become their own items. Each one must prove an overall improvement on the metric.
 
 From the owner brainstorm of 2026-11-27, roughly best value first:
