@@ -200,7 +200,18 @@ class AutoPerkTest : EventHandler
 		if (t == 0)
 		{
 			if (n == "earlier") mo.SpawnPlayerMissile("PlasmaBall");
-			else if (n == "own" || n == "close") mo.SpawnPlayerMissile("PlasmaBall");
+			else if (n == "own" || n == "close")
+			{
+				// Fired for the held gun from this event handler, outside any weapon action: the harness says so
+				// (ProjectileTagger.TagFired; tags never come from a guess), before the spawn check so a point-blank
+				// hit already carries the gun.
+				let m = Actor.Spawn("PlasmaBall", mo.Vec3Offset(0, 0, mo.AttackZOffset + mo.height / 2), ALLOW_REPLACE);
+				m.target = mo;
+				m.angle = mo.angle;
+				m.Vel3DFromAngle(m.Speed, mo.angle, mo.pitch);
+				ProjectileTagger.TagFired(m, mo);
+				m.CheckMissileSpawn(mo.radius);
+			}
 			else if (n == "barrel")
 			{
 				let b = Actor.Spawn("ExplosiveBarrel", target.Vec3Offset(40, 50, 0));

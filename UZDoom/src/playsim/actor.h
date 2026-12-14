@@ -1275,7 +1275,7 @@ public:
 	int				ddLookSlot = -1;	// [Doomerfall] Place in the look registry (dd_lookreg.cpp), or -1.
 	uint32_t		ddDiedAt = 0;	// [Doomerfall] Its last death, in Daggerfall game minutes, for corpse decay (dd_corpsedecay.cpp). Zero on all stock actors.
 	uint64_t		ddHandoffId = 0;	// [Doomerfall] A placed monster's id a DRLA spawner passes on to the monster it makes (dd_monsters.cpp). Zero on all stock actors.
-	uint32_t		ddSerial = 0, ddSpawnedBy = 0;	// [Doomerfall] Spawn serial, and the serial of the actor that spawned it (dd_shotsource.cpp). Not saved; zero outside bridge sessions.
+	uint32_t		SpawnSerial = 0, SpawnParentSerial = 0;	// [spawn parent] This actor's serial (handed out on demand), and its spawner's (p_spawnparent.cpp). Not saved.
 	DVector3		SpawnPoint; 	// For nightmare respawn
 	int				StartHealth;
 	uint8_t			WeaveIndexXY;	// Separated from special2 because it's used by globally accessible functions.
