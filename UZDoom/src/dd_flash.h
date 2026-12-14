@@ -75,7 +75,7 @@ struct Shot
 	std::vector<double> change;			// per pixel of Prep::lit, 3 each
 	double kept = 1;					// new flash area / old (resize_flash)
 };
-Shot ApplyAmmo(const Prep &p, int ammo, const char *gun);
+void ApplyAmmo(const Prep &p, int ammo, const char *gun, Shot &s);	// s: reused, its canvases' memory kept
 
 // The frame with the shot drawn on it: the gun in metal (ddtint material index) or its own (-1). out: a whole canvas.
 // analyses: where the lit gun's F14 analysis is kept (it changes with the ammo's light, so it is keyed by the pixels).

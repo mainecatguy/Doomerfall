@@ -250,10 +250,15 @@ struct Img
 	int W, H, N;
 	Img(int w, int h) : W(w), H(h), N(w * h) {}
 	// (2r+1)^2 window over the values that are not NaN, visited dy outer, dx inner (numpy's stacked nb order)
+	// Rows are shared out (ForRanges): each pixel's window is read and written on its own.
 	template <class F> void window(const VD &X, int r, const uint8_t *only, F f) const
 	{
+		ForRanges(H, std::max(1, 8192 / std::max(W, 1)), [&](int ya, int yb) { window(X, r, only, f, ya, yb); });
+	}
+	template <class F> void window(const VD &X, int r, const uint8_t *only, F f, int ya, int yb) const
+	{
 		double buf[49];
-		for (int y = 0; y < H; y++)
+		for (int y = ya; y < yb; y++)
 			for (int x = 0; x < W; x++)
 			{
 				const int i = y * W + x;
@@ -412,12 +417,31 @@ struct Lab	// a palette of the distinct colours and an index per pixel (index 0:
 {
 	vector<Colour> pal; vector<int> idx;
 	const Colour &operator[](int i) const { return pal[idx[i]]; }
+	// Large images in parts (ForRanges), each with its own palette, then joined: the colours are the same, only their
+	// order in pal differs.
 	Lab(const uint8_t *a, int N, const uint8_t *need = nullptr)
 	{
-		idx.assign(N, 0); pal.push_back(Colour{});
+		idx.assign(N, 0);
+		const int P = std::clamp(N / 16384, 1, 32);
+		if (P == 1) { pal.push_back(Colour{}); Part(a, 0, N, need, pal); return; }
+		vector<vector<Colour>> pals(P);
+		ForRanges(P, 1, [&](int k0, int k1) { for (int k = k0; k < k1; k++) Part(a, int(int64_t(N) * k / P), int(int64_t(N) * (k + 1) / P), need, pals[k]); });
+		pal.push_back(Colour{});
+		vector<int> base(P);
+		for (int k = 0; k < P; k++) { base[k] = int(pal.size()) - 1; pal.insert(pal.end(), pals[k].begin(), pals[k].end()); }
+		ForRanges(P, 1, [&](int k0, int k1) {
+			for (int k = k0; k < k1; k++)
+				for (int i = int(int64_t(N) * k / P), e = int(int64_t(N) * (k + 1) / P); i < e; i++) if (idx[i]) idx[i] += base[k];
+		});
+	}
+	// Pixels [i0, i1): idx as 1 + their colour's place in own (own's first entry, when given, is the "none" colour 0).
+	void Part(const uint8_t *a, int i0, int i1, const uint8_t *need, vector<Colour> &own)
+	{
+		const int off = own.empty() ? 1 : 0;	// own without the "none" entry: its colours count from 1
 		std::unordered_map<uint32_t, int> memo;
+		vector<Colour> &pal = own;	// shadows the member on purpose: this part's palette
 		uint32_t lastKey = ~0u; int last = 0;
-		for (int i = 0; i < N; i++)
+		for (int i = i0; i < i1; i++)
 		{
 			if (need && !need[i]) continue;
 			const uint8_t *p = a + i * 4;
@@ -433,7 +457,7 @@ struct Lab	// a palette of the distinct colours and an index per pixel (index 0:
 					c.L = o[0]; c.a = o[1]; c.b = o[2]; c.C = std::hypot(o[1], o[2]); c.h = pymod(std::atan2(o[2], o[1]) * R2D, 360);
 					const double mx = std::max({p[0], p[1], p[2]}), mn = std::min({p[0], p[1], p[2]});
 					c.s = mx > 0 ? (mx - mn) / std::max(mx, 1.0) : 0;
-					it = memo.emplace(key, (int)pal.size()).first;
+					it = memo.emplace(key, (int)pal.size() + off).first;
 					pal.push_back(c);
 				}
 				lastKey = key; last = it->second;
@@ -1493,18 +1517,24 @@ static void ApplyPrepare(const uint8_t *a0, int W0, int H0, const Decision &d0, 
 	VD L(N, 0); for (int i = 0; i < N; i++) if (need[i]) L[i] = lab[i].L;
 	const VD mm1 = MetalMean(I, L, metal, 1, need.data()), mm2 = MetalMean(I, L, metal, 2, need.data());
 	const double A = d0.A, g = d0.g;
-	for (int i = 0; i < N; i++)
-	{
-		if (!need[i]) continue;
-		const double t = std::clamp(mm1[i] * g, 0.0, 1.0);
-		const double c = std::clamp((L[i] - mm2[i]) / .08, -1.0, 1.0);
-		const double edge = ss(.3, 1, c), cav = ss(.3, 1, -c) * ss(.25, .5, t) * (1 - A);
-		p.ci.push_back(i); p.oi.push_back((bx.y0 + i / bx.w) * W0 + bx.x0 + i % bx.w);
-		p.al.push_back(p.alc[i]); p.metal.push_back(metal[i]);
-		p.t.push_back(t); p.lmm1.push_back(L[i] - mm1[i]); p.e6.push_back(.06 * edge * dk[i]); p.c4.push_back(.04 * cav);
-		p.edge.push_back(edge); p.cav.push_back(cav); p.k.push_back(dk[i]); p.m.push_back(dm[i]); p.wd.push_back(dwd[i]);
-		const Colour &cc = lab[i]; p.L.push_back(cc.L); p.a.push_back(cc.a); p.b.push_back(cc.b);
-	}
+	for (int i = 0; i < N; i++) if (need[i]) p.ci.push_back(i);
+	const int n = int(p.ci.size());
+	p.oi.resize(n); p.al.resize(n); p.metal.resize(n);
+	for (VD *v : {&p.t, &p.lmm1, &p.e6, &p.c4, &p.edge, &p.cav, &p.k, &p.m, &p.wd, &p.L, &p.a, &p.b}) v->resize(n);
+	ForRanges(n, 4096, [&](int j0, int j1) {	// each entry on its own
+		for (int j = j0; j < j1; j++)
+		{
+			const int i = p.ci[j];
+			const double t = std::clamp(mm1[i] * g, 0.0, 1.0);
+			const double c = std::clamp((L[i] - mm2[i]) / .08, -1.0, 1.0);
+			const double edge = ss(.3, 1, c), cav = ss(.3, 1, -c) * ss(.25, .5, t) * (1 - A);
+			p.oi[j] = (bx.y0 + i / bx.w) * W0 + bx.x0 + i % bx.w;
+			p.al[j] = p.alc[i]; p.metal[j] = metal[i];
+			p.t[j] = t; p.lmm1[j] = L[i] - mm1[i]; p.e6[j] = .06 * edge * dk[i]; p.c4[j] = .04 * cav;
+			p.edge[j] = edge; p.cav[j] = cav; p.k[j] = dk[i]; p.m[j] = dm[i]; p.wd[j] = dwd[i];
+			const Colour &cc = lab[i]; p.L[j] = cc.L; p.a[j] = cc.a; p.b[j] = cc.b;
+		}
+	});
 }
 // out holds the image ApplyPrepare saw; writes its opaque pixels.
 static void ApplyMat(const ApplyPrep &p, int mat, double factor, uint8_t *out)
@@ -1513,30 +1543,37 @@ static void ApplyMat(const ApplyPrep &p, int mat, double factor, uint8_t *out)
 	const MatT &P = MT[mat]; const double A = p.A; const size_t n = p.ci.size();
 	const bool daed = mat == Daedric;
 	VD Lmat(n), sa(n, 0), sb(n, 0);
-	for (size_t j = 0; j < n; j++)
-	{
-		const double lm = P.Lmin + (P.Lmax - P.Lmin) * std::pow(p.t[j], P.gam) + p.lmm1[j] + p.e6[j] - p.c4[j];
-		Lmat[j] = lm - A * p.k[j] * .5 * std::max(lm - .50, 0.0);
-	}
+	// Every loop below works on each entry on its own (the window mean reads the finished Lmat), so they are shared out.
+	const int ni = int(n), per = 4096;
+	ForRanges(ni, per, [&](int j0, int j1) {
+		for (int j = j0; j < j1; j++)
+		{
+			const double lm = P.Lmin + (P.Lmax - P.Lmin) * std::pow(p.t[j], P.gam) + p.lmm1[j] + p.e6[j] - p.c4[j];
+			Lmat[j] = lm - A * p.k[j] * .5 * std::max(lm - .50, 0.0);
+		}
+	});
 	if (daed)
 	{
 		const Img I(p.cw, p.ch);
 		VD X(I.N, NaN);
-		for (size_t j = 0; j < n; j++) { Lmat[j] = Lmat[j] * (1 - DK * ss(.22, .50, p.t[j]) * p.k[j]); if (p.metal[j]) X[p.ci[j]] = Lmat[j]; }
+		ForRanges(ni, per, [&](int j0, int j1) { for (int j = j0; j < j1; j++) { Lmat[j] = Lmat[j] * (1 - DK * ss(.22, .50, p.t[j]) * p.k[j]); if (p.metal[j]) X[p.ci[j]] = Lmat[j]; } });
 		const VD Ls = I.nanmean(X, 1, p.alc.data());
-		for (size_t j = 0; j < n; j++)
-		{
-			if (!p.al[j]) continue;
-			const double lv = Ls[p.ci[j]], ls = std::isnan(lv) ? Lmat[j] : lv;
-			const double up = std::max(ss(DL0, DL1, ls), ss(DL0, DL1, Lmat[j]));
-			const double Cd = std::min(DC, DR * ls) * (1 - up) + DS * up, hh = (DH0 + (DH1 - DH0) * up) * D2R;
-			sa[j] = Cd * std::cos(hh); sb[j] = Cd * std::sin(hh);
-		}
+		ForRanges(ni, per, [&](int j0, int j1) {
+			for (int j = j0; j < j1; j++)
+			{
+				if (!p.al[j]) continue;
+				const double lv = Ls[p.ci[j]], ls = std::isnan(lv) ? Lmat[j] : lv;
+				const double up = std::max(ss(DL0, DL1, ls), ss(DL0, DL1, Lmat[j]));
+				const double Cd = std::min(DC, DR * ls) * (1 - up) + DS * up, hh = (DH0 + (DH1 - DH0) * up) * D2R;
+				sa[j] = Cd * std::cos(hh); sb[j] = Cd * std::sin(hh);
+			}
+		});
 	}
 	else
 	{
 		const double a10 = arc(P.h1 - P.h0), a21 = arc(P.h2 - P.h1);
-		for (size_t j = 0; j < n; j++)
+		ForRanges(ni, per, [&](int j0, int j1) {
+		for (int j = j0; j < j1; j++)
 		{
 			if (!p.al[j]) continue;
 			const double ti = p.t[j];
@@ -1545,12 +1582,14 @@ static void ApplyMat(const ApplyPrep &p, int mat, double factor, uint8_t *out)
 			const double Cs = P.Cpk * hump * (1 + P.ew * p.edge[j]);
 			sa[j] = Cs * std::cos(hs * D2R); sb[j] = Cs * std::sin(hs * D2R);
 		}
+		});
 	}
 	const double cca = P.Cc * std::cos(P.hc * D2R), ccb = P.Cc * std::sin(P.hc * D2R);
 	const double pa = .04 * std::cos(P.hpat * D2R), pb = .04 * std::sin(P.hpat * D2R);
 	const double wh = WD[mat][0], wc = WD[mat][1], wl = WD[mat][2];
+	ForRanges(ni, per, [&](int j0, int j1) {	// each range fits its own out-of-gamut pixels (each on its own)
 	vector<Pend> pend;
-	for (size_t j = 0; j < n; j++)
+	for (int j = j0; j < j1; j++)
 	{
 		if (!p.al[j]) continue;
 		const double ki = p.k[j], cv = p.cav[j];
@@ -1578,6 +1617,7 @@ static void ApplyMat(const ApplyPrep &p, int mat, double factor, uint8_t *out)
 		else pend.push_back({p.oi[j], o[0], o[1], o[2]});
 	}
 	GamutPending(pend, out);
+	});
 }
 
 // Highlight keep (keep_rule) split the same way: the pixels with a keep weight above 0 (elsewhere the blend gives the
@@ -1890,6 +1930,15 @@ bool Convert(const uint8_t *in, const uint8_t *P, int W, int H, int mat, const G
 }
 
 // ================================================================ shared with the flash layer (dd_flash.cpp)
+static PartRunner partRunner;
+void SetPartRunner(PartRunner r) { partRunner = r; }
+void ForRanges(int n, int minPer, const std::function<void(int, int)> &fn)
+{
+	const int parts = std::min(32, n / std::max(minPer, 1));
+	if (!partRunner || parts <= 1) { if (n > 0) fn(0, n); return; }
+	partRunner(parts, [&](int k) { fn(int(int64_t(n) * k / parts), int(int64_t(n) * (k + 1) / parts)); });
+}
+
 double SrgbToLinear(uint8_t v) { return S2L[v]; }
 void LinearToLab(const double *lin, double *lab) { lin2lab(lin, lab); }
 void LabToLinear(const double *lab, double *lin) { lab2lin(lab, lin); }

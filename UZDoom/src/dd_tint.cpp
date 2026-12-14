@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <deque>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <string>
 #include <memory>
@@ -426,8 +427,10 @@ void FlashFrame(Entry *e)
 	if (drawn == e) swap = nullptr;
 	const ddflash::Prep &p = FlashPrep(s, drawn);
 	static thread_local std::vector<uint8_t> R;
+	static thread_local ddflash::Shot shot;	// this thread's canvases, reused frame after frame
 	R.resize(size_t(ddtint::CanvasW) * ddtint::CanvasH * 4);
-	ddflash::Compose(p, ddflash::ApplyAmmo(p, s->ammo, s->name.GetChars()), s->mat, &PrepFor(s).shared, R.data());
+	ddflash::ApplyAmmo(p, s->ammo, s->name.GetChars(), shot);
+	ddflash::Compose(p, shot, s->mat, &PrepFor(s).shared, R.data());
 	if (swap) ddflash::SwapShift(p.d, down, R.data());
 	for (size_t i = 0; i < e->px.size(); i++)
 	{
@@ -482,12 +485,66 @@ void Convert(Entry *e, std::vector<uint8_t> &out)
 
 // The frames are independent once their set's gun colours exist, so the worker shares each batch (queued frames of one
 // set, pickup or not) with helper threads: every core but two, so the game thread keeps one to itself. A batch is marked
-// done as a whole, as one frame was before.
-struct Batch { std::vector<Entry *> es; void (*fn)(Entry *) = nullptr; std::atomic<size_t> next{0}; std::atomic<size_t> left{0}; };
+// done as a whole, as one frame was before. A frame's own per-pixel loops (ddtint::ForRanges) are shared the same way:
+// a job is a count of independent parts; idle threads take parts from the newest job (a frame's rows before the batch's
+// next frame); the thread that posted a job runs its parts too, then waits for the ones others took.
+struct Job { const std::function<void(int)> *fn; int n, next = 0; std::atomic<int> left; };
 std::mutex poolMtx;
 std::condition_variable poolCv, poolDoneCv;
-std::shared_ptr<Batch> batch;
-uint64_t batchGen;
+std::vector<Job *> jobs;	// under poolMtx: jobs with parts not yet taken
+int poolThreads = 1;
+
+bool TakePart(Job *&j, int &i)	// under poolMtx
+{
+	while (!jobs.empty())
+	{
+		j = jobs.back();
+		if (j->next < j->n) { i = j->next++; return true; }
+		jobs.pop_back();
+	}
+	return false;
+}
+void RunPart(Job *j, int i)
+{
+	(*j->fn)(i);
+	if (--j->left == 0) { std::lock_guard<std::mutex> lock(poolMtx); poolDoneCv.notify_all(); }
+}
+void Help()
+{
+	for (;;)
+	{
+		Job *j; int i;
+		{
+			std::unique_lock<std::mutex> lock(poolMtx);
+			poolCv.wait(lock, [&] { return TakePart(j, i); });
+		}
+		RunPart(j, i);
+	}
+}
+// Runs fn(0) .. fn(n - 1), each part once, on the pool; returns when all are done.
+void RunParts(int n, const std::function<void(int)> &fn)
+{
+	if (n <= 1 || poolThreads <= 1) { for (int i = 0; i < n; i++) fn(i); return; }
+	Job j{&fn, n}; j.left = n;
+	{
+		std::lock_guard<std::mutex> lock(poolMtx);
+		jobs.push_back(&j);
+	}
+	poolCv.notify_all();
+	for (;;)
+	{
+		int i;
+		{
+			std::lock_guard<std::mutex> lock(poolMtx);
+			if (j.next >= n) { jobs.erase(std::remove(jobs.begin(), jobs.end(), &j), jobs.end()); break; }
+			i = j.next++;
+		}
+		RunPart(&j, i);
+	}
+	std::unique_lock<std::mutex> lock(poolMtx);
+	poolDoneCv.wait(lock, [&] { return j.left == 0; });
+}
+void RunAll(const std::vector<Entry *> &es, void (*fn)(Entry *)) { RunParts(int(es.size()), [&](int i) { fn(es[i]); }); }
 
 void DecodeSource(Entry *e);	// below, by the reading of sources
 
@@ -497,47 +554,6 @@ void ConvertOne(Entry *e)
 	e->px.assign(PixelCount(e), 0);
 	if (e->flashOut) { if (e->cached || e->cw > 0) FlashFrame(e); }
 	else if (e->cw > 0) Convert(e, out);
-}
-
-void RunBatch(Batch &b)
-{
-	for (size_t i; (i = b.next++) < b.es.size();)
-	{
-		b.fn(b.es[i]);
-		if (--b.left == 0) { std::lock_guard<std::mutex> lock(poolMtx); poolDoneCv.notify_all(); }
-	}
-}
-
-void Help()
-{
-	uint64_t seen = 0;
-	for (;;)
-	{
-		std::shared_ptr<Batch> b;
-		{
-			std::unique_lock<std::mutex> lock(poolMtx);
-			poolCv.wait(lock, [&] { return batchGen != seen; });
-			seen = batchGen;
-			b = batch;
-		}
-		RunBatch(*b);
-	}
-}
-
-// Runs fn on every entry, on the worker and the helpers; returns when all are done.
-void RunAll(const std::vector<Entry *> &es, void (*fn)(Entry *))
-{
-	auto b = std::make_shared<Batch>();
-	b->es = es; b->fn = fn; b->left = es.size();
-	{
-		std::lock_guard<std::mutex> lock(poolMtx);
-		batch = b;
-		batchGen++;
-	}
-	poolCv.notify_all();
-	RunBatch(*b);
-	std::unique_lock<std::mutex> lock(poolMtx);
-	poolDoneCv.wait(lock, [&] { return b->left == 0; });
 }
 
 void Work()
@@ -596,8 +612,9 @@ void Start()
 	else
 	{
 		worker = std::thread(Work);
-		const unsigned threads = DD_TintTestThreads(std::max(std::thread::hardware_concurrency(), 3u) - 2);	// every core but two
-		for (unsigned i = 1; i < threads; i++) std::thread(Help).detach();	// with the worker
+		poolThreads = int(DD_TintTestThreads(std::max(std::thread::hardware_concurrency(), 3u) - 2));	// every core but two
+		for (int i = 1; i < poolThreads; i++) std::thread(Help).detach();	// with the worker
+		ddtint::SetPartRunner(RunParts);
 	}
 	if (worker.joinable()) worker.detach();	// lives for the whole process; it only ever waits on the queue
 }

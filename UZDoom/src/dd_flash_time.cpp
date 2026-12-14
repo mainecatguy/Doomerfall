@@ -123,11 +123,12 @@ void DD_FlashTimeTick(FLevelLocals *Level)
 			if (DD_TintTestTakesFlashes(cls->TypeName.GetChars())) { Sweep(cls->TypeName.GetChars()); guns++; }
 		DD_DebugPrintf("DDTIME swept %d guns\n", guns);
 	}
-	else
+	else	// "sweep=A,B": those guns as "all" times them; else each listed gun in detail
 	{
-		std::stringstream list(arg);
+		const bool sweep = !strncmp(arg, "sweep=", 6);
+		std::stringstream list(sweep ? arg + 6 : arg);
 		std::string gun;
-		while (std::getline(list, gun, ',')) if (!gun.empty()) Detail(gun);
+		while (std::getline(list, gun, ',')) if (!gun.empty()) { if (sweep) Sweep(gun); else Detail(gun); }
 	}
 	DD_DebugPrintf("DDTIME DONE in %.0f s\n", Ms(t0) / 1000);
 	AddCommandString("wait 5; quit");
