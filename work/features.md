@@ -112,9 +112,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Daggerfall dungeons load with their rooms, stairs, lit and dark areas, animated textures, torches and plants.
 - Missing: The first visit to a dungeon is slow, and a few graveyards have no entrance.
-- Open work: backlog/first-dungeon-visit-speed.md, backlog/investigate-sealed-5-block-graveyards.md, backlog/audit-and-fix-dungeons.md, oversights/20261214-privateers-hold-ramp-passage-needs-crouch.md, oversights/20261214-wayrest-floor-where-route-has-a-pit.md, queue/dungeonpits/01.opus.floor-where-there-should-be-a-pit.md
+- Open work: backlog/first-dungeon-visit-speed.md, backlog/investigate-sealed-5-block-graveyards.md, backlog/audit-and-fix-dungeons.md, oversights/20261214-privateers-hold-ramp-passage-needs-crouch.md, oversights/20261214-route-drops-bot-cannot-fall.md
 - Lanes: dungeon, dungeonshape, dungeonedges, dungeonsupport, graveyards, badmesh, dais, arrivalspawn
-- Checked: 2026-12-13
+- Checked: 2026-12-14
 - Test save: none
 - Playtested: not done
 - Feedback: not done
@@ -361,7 +361,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour. A shot keeps the bonus of the gun and ammo that fired it, even after a gun switch (tested only with a stand-in for Daggerfall). The loaded ammo changes the muzzle flash of 97 DRLA bullet and shell guns in the engine (shown with a test flag); a reload in a real Daggerfall session has not been checked. From the disk cache most guns redraw in under 20 ms and the slowest in up to about 90 ms; a first equip with nothing cached takes up to about 380 ms.
 - Missing: Daggerfall's material hit bonus is not yet a damage bonus.
-- Open work: backlog/tint-prefetch.md, backlog/ammo-and-materials-mod.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md, oversights/20261214-gun-drawing-threads-frame-rate.md, backlog/gun-drawing-box-format.md, oversights/20261214-gun-drawing-threads-memory.md, oversights/20261214-damaged-flash-cache-hides-frame.md, oversights/20261214-gun-caches-no-content-check.md, oversights/20261214-gun-pictures-first-equip-freeze.md, oversights/20261214-gun-pictures-memory.md, queue/guncache/01.opus.stays-correct.md
+- Open work: backlog/tint-prefetch.md, backlog/ammo-and-materials-mod.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md, oversights/20261214-gun-drawing-threads-frame-rate.md, backlog/gun-drawing-box-format.md, oversights/20261214-gun-drawing-threads-memory.md, oversights/20261214-damaged-flash-cache-hides-frame.md, oversights/20261214-gun-caches-no-content-check.md, oversights/20261214-gun-pictures-first-equip-freeze.md, oversights/20261214-gun-pictures-memory.md, queue/guncache/01.opus.stays-correct.md, oversights/20261214-widowmaker-screen-recoloured-by-ammo.md
 - Lanes: weaponmaterials, materials, doommaterial, materialtint, droplabel
 - Checked: 2026-12-14
 - Test save: Gun Test
@@ -398,9 +398,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 ### Outdoor packs
 - Icon: 🦇
 - Status: started
-- Works: Seeded packs roam towns at night and the wilderness, and quest ambushes use them. A killed pack's bodies stay where they fell after walking 2 km away and back, and no found member of the pack came back to life.
-- Missing: Old placeholder monster packs still appear in the countryside; one pack member was once never found in Doom.
-- Open work: oversights/20261205-treadmill-placeholder-overworld-packs.md, queue/outdoorpacks/04.opus.remove-old-placeholder-packs.md, queue/outdoorpacks/05.opus.town-packs-at-night.md, oversights/20261214-pack-member-vanishes-in-countryside.md
+- Works: Seeded packs roam the wilderness and towns at night (inside the town's own map too, leaving at dawn and back the next night), and quest ambushes use them. A killed pack's bodies stay where they fell after walking 2 km away and back, and no found member of the pack came back to life. The old placeholder monster packs are gone, also from older saves.
+- Missing: One pack member was once never found in Doom.
+- Open work: oversights/20261214-pack-member-vanishes-in-countryside.md
 - Lanes: outdoorpacks, outdoorredo
 - Checked: 2026-12-14
 - Test save: none
@@ -500,11 +500,11 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 ### Daggerfall quests
 - Icon: 📖
 - Status: playable
-- Works: Quest givers, quest people, items and foes appear in Doom, quests repeat the same way each game, and the journal opens on J.
+- Works: Quest givers, quest people, items and foes appear in Doom (quest people deep in a dungeon too, from the moment you enter), quests repeat the same way each game, and the journal opens on J.
 - Missing: Several quests are stuck or stubbed, and some quest steps wait on dungeon actions.
-- Open work: backlog/quests-full-version.md, backlog/quest-reward-scaling.md, backlog/quest-targets-in-mook-packs.md, oversights/20261212-quest-uid-faces-history.md, refinement/test-saves-quests.md, oversights/20261214-quest-people-in-dungeons-missing.md, queue/questpeople/01.opus.appear-in-dungeons.md
+- Open work: backlog/quests-full-version.md, backlog/quest-reward-scaling.md, backlog/quest-targets-in-mook-packs.md, oversights/20261212-quest-uid-faces-history.md, refinement/test-saves-quests.md
 - Lanes: quests, questsbasic, questsfull, questnpcs, questfaces, questfoes, questgold, questrewards
-- Checked: 2026-12-13
+- Checked: 2026-12-14
 - Test save: none
 - Playtested: not done
 - Feedback: not done
@@ -1130,11 +1130,11 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 ### Play installer and launcher
 - Icon: ⚙️
 - Status: playable
-- Works: One installer assembles a playable folder and one launcher starts both games.
+- Works: One installer assembles a playable folder and one launcher starts both games. Reinstalling keeps Daggerfall's settings, key bindings and saves.
 - Missing: The installer can leave an older build, and Unity licensing needs the owner.
-- Open work: oversights/20261212-play-install-old-build.md, backlog/player-install-guide.md, queue/opengl/01.opus.start-with-drla.md, queue/installkeep/01.sonnet.keep-players-settings.md, queue/launcher/02.opus.behaves-like-uzdoom.md
+- Open work: oversights/20261212-play-install-old-build.md, backlog/player-install-guide.md, queue/opengl/ran/01.opus.start-with-drla.md, queue/launcher/02.opus.behaves-like-uzdoom.md
 - Lanes: launcher, cleanlaunch, quietlaunch
-- Checked: 2026-12-13
+- Checked: 2026-12-14
 - Test save: none
 - Playtested: not done
 - Feedback: not done

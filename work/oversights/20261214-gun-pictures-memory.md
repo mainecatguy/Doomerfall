@@ -17,7 +17,7 @@ all at once because if so that's wrong."
 The second worst gun, the Storm Uzi, holds 128 MB, and 82 MB of that is metal analysis that cropping doesn't shrink. A median gun holds 22 MB. Loaded cache files
 count against no limit.
 
-The report recommends storing only the part of each picture with gun in it and enforcing the limit on guns in the hand. Neither should change how a gun looks. Nothing is built.
+The report recommends storing only the part of each picture with gun in it and enforcing the limit on guns in the hand. Neither should change how a gun looks. (Option A in the notes, colouring the Widowmaker's screen as a screen, would; it is an owner question.) Nothing is built.
 This changes what `queue/guncache/01.opus.stays-correct.md` protects, so do this first.
 
 Confidence: high; the causes were checked in the code. Not tested: a session long enough to show that looks are never freed.

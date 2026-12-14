@@ -2,6 +2,7 @@
 
 Priority: medium
 Feature: unknown
+Closed: 2026-12-14, by 01.sonnet.keep-players-settings.md in lane installkeep
 
 Severity: medium. Verdict: needs a fix card (from code reading, not run).
 
