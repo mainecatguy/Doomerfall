@@ -4,6 +4,7 @@
 // Stages, each replaceable on its own: F14 Decide / Apply (f14split.py), TintNormal (method.tint_normal), TintFiring
 // (method.tint_firing_split / tint_firing_glow), Nano (nano.py), and the per-gun choices (run.py).
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -62,4 +63,24 @@ bool Nano(const uint8_t *in, int W, int H, int mat, uint8_t *out);
 bool TintFiring(const uint8_t *F, const uint8_t *P, int mat, const GunColours &gc, const GunOptions &o, uint8_t *out);
 // The whole per-frame choice: nano / tint / tint then nano. P null for a normal frame (then in is any size).
 bool Convert(const uint8_t *in, const uint8_t *P, int W, int H, int mat, const GunColours *gc, const GunOptions &o, uint8_t *out);
+
+// A frame's per-pixel loops may be split across threads (gunflash 04). Each part is independent of the others and computes
+// its pixels exactly as one thread would, so the result is the same on any number of threads. The engine sets the runner
+// (dd_tint.cpp's pool: runs part(0) .. part(n - 1), returns when all are done); without one the loops run in order here.
+using PartRunner = void (*)(int n, const std::function<void(int)> &part);
+void SetPartRunner(PartRunner r);
+// fn(begin, end) over [0, n) in ranges of at least minPer (all of it in one range when n is small).
+void ForRanges(int n, int minPer, const std::function<void(int begin, int end)> &fn);
+
+// Colour maths and numpy-exact helpers, shared with the ammo flash layer (dd_flash.cpp).
+double SrgbToLinear(uint8_t v);
+void LinearToLab(const double *lin, double *lab);	// no clamping
+void LabToLinear(const double *lab, double *lin);
+uint8_t LinearToSrgb8(double lin);					// clamps to 0..1 first
+double PairwiseSum(const double *a, size_t n);		// numpy's sum of a 1-D array
+double Percentile(const std::vector<double> &sorted, double p);	// numpy's linear method, p in 0..100
+double SmoothStep(double a, double b, double x);
+double PyMod(double a, double m);					// Python's %
+// F14's metal weight per pixel (material_tint_F14.analyse()['m']) of an RGBA image.
+std::vector<double> MetalWeight(const uint8_t *rgba, int W, int H);
 }

@@ -16,11 +16,25 @@ namespace
 uint32_t Be32(const uint8_t *b) { return uint32_t(b[0]) << 24 | uint32_t(b[1]) << 16 | uint32_t(b[2]) << 8 | b[3]; }
 }
 
+static bool Decode(FileSys::FileReader &fr, int w, int h, std::vector<uint8_t> &rgba);
+
 // RGBA (w*h*4) of the PNG in lump, as Pillow's convert('RGBA') gives it. False if the lump is not such a PNG of that size.
 bool DD_TintRawPng(int lump, int w, int h, std::vector<uint8_t> &rgba)
 {
 	if (lump < 0) return false;
 	FileSys::FileReader fr = fileSystem.OpenFileReader(lump);
+	return Decode(fr, w, h, rgba);
+}
+
+// The same from the lump's bytes, read earlier on the game thread: safe on any thread (gunflash 04).
+bool DD_TintPngBytes(const uint8_t *data, size_t n, int w, int h, std::vector<uint8_t> &rgba)
+{
+	FileSys::FileReader fr;
+	return fr.OpenMemory(data, FileSys::FileReader::Size(n)) && Decode(fr, w, h, rgba);
+}
+
+static bool Decode(FileSys::FileReader &fr, int w, int h, std::vector<uint8_t> &rgba)
+{
 	uint8_t hd[13];
 	if (fr.Read(hd, 8) != 8 || memcmp(hd, "\x89PNG\r\n\x1a\n", 8)) return false;
 	int W = 0, H = 0, depth = 0, type = -1, interlace = 0, palN = 0;

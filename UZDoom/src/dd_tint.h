@@ -16,12 +16,21 @@ FTextureID DD_TintWorldSprite(AActor *thing, FTextureID patch);
 FTextureID DD_TintWeaponSprite(DPSprite *psp, player_t *player, FTextureID patch);
 // Daggerfall's answer to a floor gun's material question (DFB_KIND_GUN_MATERIAL): the material, or -1.
 void DD_TintMaterialReply(uint32_t request, int material);
+// The ready gun's loaded ammo tier from Daggerfall (DFB_KIND_AMMO_LOADED), or -1: shell and bullet guns fire its flash.
+void DD_TintLoadedAmmo(int tier);
 // A gun's pickup sprite in this material, BGRA, for Daggerfall's inventory art. False when the material is not tinted.
 bool DD_TintPickupArt(AActor *pickupDefaults, int material, FTextureID frame, std::vector<uint32_t> &bgra, int &w, int &h);
 
 // Test support (dd_tint_test.cpp): converts the set now and returns the worker's time for it in ms (-1 on failure);
-// frames is the set's frame count. Pixels returns the tinted canvas of one source texture in that set (BGRA).
-double DD_TintTestConvert(const char *cls, int material, int &frames);
-const uint32_t *DD_TintTestPixels(const char *cls, int material, FTextureID src, int &w, int &h);
+// frames is the set's frame count. Pixels returns the tinted canvas of one source texture in that set (BGRA). With an
+// ammo (ddflash::Ammo), the set is the gun in hand with that ammo loaded: material 1 is then the gun's own look, and a
+// firing frame's pixels are its whole flash canvas (ddtint::CanvasW x CanvasH).
+double DD_TintTestConvert(const char *cls, int material, int &frames, int ammo = -1);
+const uint32_t *DD_TintTestPixels(const char *cls, int material, FTextureID src, int &w, int &h, int ammo = -1);
+// Frees a converted set (as eviction does). Whether the gun in hand would show the loaded ammo's flash.
+void DD_TintTestFree(const char *cls, int material, int ammo = -1);
+bool DD_TintTestTakesFlashes(const char *cls);
+// Frees every set of this gun class and drops its prepared frames and layers (-ddflashtime). The class must exist.
+void DD_TintTestForget(const char *cls);
 // The pre-shot frame the set pairs with this firing frame (invalid for a normal frame).
 FTextureID DD_TintTestPre(const char *cls, int material, FTextureID src);

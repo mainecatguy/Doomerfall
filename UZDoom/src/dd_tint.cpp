@@ -20,11 +20,13 @@
 #include <cstdio>
 #include <deque>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <string>
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <tuple>
 #include <unordered_map>
 #include <vector>
 
@@ -33,6 +35,7 @@
 #include "d_player.h"
 #include "dd_tint.h"
 #include "dd_tint_core.h"
+#include "dd_flash.h"
 #include "filesystem.h"
 #include "gametexture.h"
 #include "i_specialpaths.h"
@@ -46,6 +49,8 @@
 
 bool DD_ItemsAskGunMaterial(uint32_t request, uint64_t id, const char *cls);	// dd_items.cpp
 bool DD_TintRawPng(int lump, int w, int h, std::vector<uint8_t> &rgba);		// dd_tint_png.cpp
+bool DD_TintPngBytes(const uint8_t *data, size_t n, int w, int h, std::vector<uint8_t> &rgba);	// dd_tint_png.cpp
+unsigned DD_TintTestThreads(unsigned usual);	// dd_tint_test.cpp (-ddtintthreads)
 const char *DD_TintTestCacheDir();											// dd_tint_test.cpp (-ddtintcache)
 
 namespace
@@ -67,6 +72,11 @@ struct Entry
 	Entry *pre = nullptr;			// a firing frame's pre-shot frame (run.firing_pairs), converted from both
 	bool keepIn = false;			// a pre-shot or gun-colour frame: its source stays until the set is done
 	bool onCanvas = false;			// a firing or pre-shot frame: also read whole, into full
+	bool flashOut = false;			// a firing frame redrawn with the loaded ammo's flash: its texture is a whole canvas
+	bool keyed = false;				// flashOut frames: key is its Prep's key in the gun's flash file (FlashKey)
+	bool cached = false;			// flashOut frames: that Prep is stored, so the frame's source is not read (PlanReads)
+	ddtint::Key key;
+	std::vector<uint8_t> raw;		// the source's PNG bytes, until the worker decodes them into in and full
 	std::vector<uint8_t> in;		// cropped RGBA source, freed once converted
 	std::vector<uint8_t> full;		// onCanvas frames: the whole RGBA source, transparent pixels with the PNG's own colour
 	std::vector<uint32_t> px;		// tinted canvas, BGRA
@@ -77,7 +87,8 @@ struct Entry
 struct Set
 {
 	FString name;
-	int mat = 0;					// ddtint index (Daggerfall material - 2)
+	int mat = 0;					// ddtint index (Daggerfall material - 2), or -1: the gun's own look
+	int ammo = -1;					// the loaded ammo whose flash the firing frames show (ddflash::Ammo), or -1: as drawn
 	std::vector<Entry *> entries;
 	std::unordered_map<int, Entry *> bySource;	// source texture index -> entry
 	ddtint::GunOptions opt;			// run.py's choices for this gun
@@ -97,7 +108,7 @@ class DDTintTexture : public FTexture
 {
 public:
 	Entry *e;
-	DDTintTexture(Entry *entry) : e(entry) { SetSize(entry->w, entry->h); }
+	DDTintTexture(Entry *entry, int w, int h) : e(entry) { SetSize(w, h); }
 	FBitmap GetBgraBitmap(const PalEntry *, int *) override;
 };
 
@@ -107,11 +118,16 @@ std::deque<Entry *> queue;
 std::deque<Set *> feeding;	// game thread: queued sets with sources still to read
 std::thread worker;
 bool started, initOk;
-std::map<std::pair<FName, int>, Set *> sets;					// (gun base name, material) -> set
+std::map<std::tuple<FName, int, int>, Set *> sets;			// (gun base name, material, ammo) -> set
 std::unordered_map<const PClass *, FName> baseOf;				// class -> gun base name
 std::atomic<size_t> bytesTotal{0};
 PClassActor *tokenClass;
 bool tokenLooked;
+int loadedAmmo = -1;	// the ready gun's loaded ammo tier, from Daggerfall (DD_TintLoadedAmmo), or -1
+
+const char *Label(const Set *s) { return s->mat >= 0 ? ddtint::Names[s->mat] : "own look"; }
+const char *AmmoLabel(const Set *s) { return s->ammo >= 0 ? ddflash::AmmoNames[s->ammo] : "as drawn"; }
+size_t PixelCount(const Entry *e) { return e->flashOut ? size_t(ddtint::CanvasW) * ddtint::CanvasH : size_t(e->w) * e->h; }
 
 // A whole source placed on the firing-frame canvas (offset point at CanvasX, CanvasY), as the Python reference does
 // (drla.on_canvas): the sprite's transparent pixels keep their colour, which the method reads.
@@ -139,6 +155,8 @@ struct FileCache : ddtint::Cache
 	struct KH { size_t operator()(const ddtint::Key &k) const { return size_t(k.a ^ k.b); } };
 	std::unordered_map<ddtint::Key, std::vector<uint8_t>, KH> m;
 	std::string path; bool dirty = false;
+	ddtint::Key version = ddtint::VersionKey();	// a file written under another version is discarded whole
+	bool Has(const ddtint::Key &k) const { return m.count(k) != 0; }
 	bool Get(const ddtint::Key &k, std::vector<uint8_t> &v) override { auto it = m.find(k); if (it == m.end()) return false; v = it->second; return true; }
 	void Put(const ddtint::Key &k, std::vector<uint8_t> &&v) override { m[k] = std::move(v); dirty = true; }
 	void Load()
@@ -146,7 +164,7 @@ struct FileCache : ddtint::Cache
 		FILE *f = path.empty() ? nullptr : fopen(path.c_str(), "rb");
 		if (!f) return;
 		ddtint::Key ver, k; uint32_t n;
-		if (fread(&ver, sizeof ver, 1, f) == 1 && ver == ddtint::VersionKey())
+		if (fread(&ver, sizeof ver, 1, f) == 1 && ver == version)
 			while (fread(&k, sizeof k, 1, f) == 1 && fread(&n, 4, 1, f) == 1 && n < (64u << 20))
 			{
 				std::vector<uint8_t> v(n);
@@ -162,8 +180,7 @@ struct FileCache : ddtint::Cache
 		const std::string tmp = path + ".tmp";
 		FILE *f = fopen(tmp.c_str(), "wb");
 		if (!f) return;
-		const ddtint::Key ver = ddtint::VersionKey();
-		bool ok = fwrite(&ver, sizeof ver, 1, f) == 1;
+		bool ok = fwrite(&version, sizeof version, 1, f) == 1;
 		for (auto &kv : m) { const uint32_t n = uint32_t(kv.second.size()); ok = ok && fwrite(&kv.first, sizeof kv.first, 1, f) == 1 && fwrite(&n, 4, 1, f) == 1 && (!n || fwrite(kv.second.data(), n, 1, f) == 1); }
 		ok = fclose(f) == 0 && ok;
 		std::error_code ec;
@@ -171,17 +188,63 @@ struct FileCache : ddtint::Cache
 		if (!ok || ec) { std::filesystem::remove(tmp, ec); DD_DebugPrintf("tint: could not write %s\n", path.c_str()); }
 	}
 };
+// The frames of one set are converted on several threads at once (Work), so a gun's caches are shared: prepMtx guards the
+// maps below (their structure, and the byte counts); a frame's analysis cache file is reached through Shared, which locks.
+std::mutex prepMtx;
 struct GunPrep
 {
 	FileCache file;
+	struct Shared : ddtint::Cache
+	{
+		FileCache &f; std::mutex m;
+		explicit Shared(FileCache &file) : f(file) {}
+		bool Get(const ddtint::Key &k, std::vector<uint8_t> &v) override { std::lock_guard<std::mutex> l(m); return f.Get(k, v); }
+		void Put(const ddtint::Key &k, std::vector<uint8_t> &&v) override { std::lock_guard<std::mutex> l(m); f.Put(k, std::move(v)); }
+	} shared{file};
 	std::unordered_map<ddtint::Key, ddtint::PreparedPtr, FileCache::KH> frames;
+	std::unordered_map<const FGameTexture *, std::unique_ptr<ddflash::Prep>> flash;	// firing frame -> its Prep
 	size_t bytes = 0; int64_t used = 0;
 };
 std::map<std::string, std::unique_ptr<GunPrep>> preps;
 size_t prepBytes;
 
+// Each gun's firing-frame Preps (ddflash::Prep in WritePrep's form, a few hundred kB each), kept in memory and in
+// <gun>.ddfl beside the tint cache, so a firing frame's layers, metal mask and lookups are worked out once, ever. Keyed by
+// FlashKey, which hashes the frame's sprite file and those of its pre-shot and normal frames, so a changed sprite misses;
+// a file from another build of the converter is discarded whole. The game thread loads a gun's file when its first ammo
+// set is queued; the worker adds to it and saves it. Under mtx.
+std::map<std::string, FileCache> flashFiles;
+ddtint::Key FlashVersion()	// the Prep's own code, and the planning here that picks a firing frame's pre-shot and candidate frames
+{
+	static const char stamp[] = "dd_tint flash plan; built " __DATE__ " " __TIME__;
+	static const ddtint::Key k = ddtint::HashBytes(stamp, sizeof stamp, ddflash::PrepVersion());
+	return k;
+}
+
+// A frame's fingerprint: its sprite file's bytes, size and offsets, hashed without decoding the picture (game thread).
+// None for a frame not drawn from one file (a TEXTURES composite).
+std::unordered_map<const FGameTexture *, std::pair<bool, ddtint::Key>> prints;
+bool Print(const Entry *e, ddtint::Key &k)
+{
+	auto it = prints.find(e->src);
+	if (it == prints.end())
+	{
+		std::pair<bool, ddtint::Key> p{false, {}};
+		if (const int lump = e->src->GetSourceLump(); lump >= 0)
+		{
+			const auto data = fileSystem.ReadFile(lump);
+			const int where[4] = {int(e->src->GetTexelWidth()), int(e->src->GetTexelHeight()), e->src->GetTexelLeftOffset(0), e->src->GetTexelTopOffset(0)};
+			p = {true, ddtint::HashBytes(data.data(), data.size(), ddtint::HashBytes(where, sizeof where, ddtint::Key{}))};
+		}
+		it = prints.emplace(e->src, p).first;
+	}
+	k = it->second.second;
+	return it->second.first;
+}
+
 GunPrep &PrepFor(Set *s)
 {
+	std::lock_guard<std::mutex> lock(prepMtx);
 	static int64_t clock;
 	auto &g = preps[s->name.GetChars()];
 	if (!g)
@@ -196,7 +259,7 @@ GunPrep &PrepFor(Set *s)
 		GunPrep *old = nullptr;
 		for (auto &kv : preps) if (kv.second.get() != g.get() && kv.second->bytes && (!old || kv.second->used < old->used)) old = kv.second.get();
 		if (!old) break;
-		prepBytes -= old->bytes; old->bytes = 0; old->frames.clear();
+		prepBytes -= old->bytes; old->bytes = 0; old->frames.clear(); old->flash.clear();
 	}
 	return *g;
 }
@@ -208,27 +271,194 @@ const ddtint::Prepared &Prepared(Entry *e, const uint8_t *in, const uint8_t *P, 
 	Set *s = e->set;
 	GunPrep &g = PrepFor(s);
 	const ddtint::Key key{uint64_t(uintptr_t(e->src)), uint64_t(uintptr_t(P && e->pre ? e->pre->src : nullptr))};
-	auto &p = g.frames[key];
+	{
+		std::lock_guard<std::mutex> lock(prepMtx);
+		if (auto it = g.frames.find(key); it != g.frames.end() && it->second) return *it->second;
+	}
+	ddtint::PreparedPtr made = ddtint::PrepareFrame(in, P, w, h, P ? s->gc.get() : nullptr, s->opt, &g.shared);
+	std::lock_guard<std::mutex> lock(prepMtx);
+	auto &p = g.frames[key];	// node-based: the reference stays valid while other threads add frames
 	if (!p)
 	{
-		p = ddtint::PrepareFrame(in, P, w, h, P ? s->gc.get() : nullptr, s->opt, &g.file);
+		p = std::move(made);
 		const size_t b = ddtint::PreparedBytes(*p);
 		g.bytes += b; prepBytes += b;
 	}
 	return *p;
 }
 
-// Converts one frame on the worker: a firing frame on the canvas with its pre-shot frame, any other frame on its crop.
+void BuildGunColours(Set *s)
+{
+	static std::mutex m;
+	std::lock_guard<std::mutex> lock(m);
+	if (s->gc) return;
+	s->gc = std::make_unique<ddtint::GunColours>();
+	for (Entry *g : s->gcFrames) s->gc->Add(g->in.data(), g->cw, g->ch);
+}
+
+// The normal frames a firing frame may be split against (decompose.decompose_gun): those of its own sprite set (the
+// same four letters), or all of them when it has none.
+std::vector<Entry *> PreCandidates(const Set *s, const Entry *firing)
+{
+	std::vector<Entry *> same;
+	for (Entry *n : s->gcFrames) if (!strnicmp(n->src->GetName().GetChars(), firing->src->GetName().GetChars(), 4)) same.push_back(n);
+	return same.empty() ? s->gcFrames : same;
+}
+
+// The key of a firing frame's Prep in its gun's flash file: everything the Prep is worked out from (the frame, its planned
+// pre-shot frame, and the normal frames that give the candidates and the gun colour table, in order). Game thread.
+bool FlashKey(const Set *s, const Entry *e, ddtint::Key &key)
+{
+	key = ddtint::HashBytes(s->name.GetChars(), s->name.Len(), FlashVersion());
+	const FString frame = e->src->GetName();
+	key = ddtint::HashBytes(frame.GetChars(), frame.Len(), key);
+	std::vector<const Entry *> from{e, e->pre};
+	from.insert(from.end(), s->gcFrames.begin(), s->gcFrames.end());
+	for (const Entry *f : from)
+	{
+		ddtint::Key k;
+		if (!f || !Print(f, k)) return false;
+		key = ddtint::HashBytes(&k, sizeof k, key);
+	}
+	return true;
+}
+
+// A texture's name in capitals, on any thread. Not FString::MakeUpper: it goes through MakeUTF8's one shared buffer, so
+// two workers naming frames at once could read each other's letters (gunflash 04: JOTDD0 lost its swap now and then).
+std::string UpperName(const FGameTexture *t)
+{
+	std::string s = t->GetName().GetChars();
+	for (char &c : s) if (c >= 'a' && c <= 'z') c = char(c - 'a' + 'A');
+	return s;
+}
+
+// Works out a firing frame's layers (decompose.decompose_gun: the frame split against the candidate normal frame that
+// matches it best, or else its planned pre-shot frame) and the rest of its Prep, from the sources read whole.
+ddflash::Prep MakeFlashPrep(Set *s, Entry *e)
+{
+	BuildGunColours(s);
+	std::vector<uint8_t> F, P;
+	PlaceOnCanvas(e, F);
+	const std::string name = UpperName(e->src);
+	const std::vector<Entry *> same = PreCandidates(s, e);
+	std::vector<std::vector<uint8_t>> canvases(same.size());
+	std::vector<const uint8_t *> candidates;
+	for (size_t i = 0; i < same.size(); i++) { PlaceOnCanvas(same[i], canvases[i]); candidates.push_back(canvases[i].data()); }
+	ddflash::Pick pick = ddflash::PickPre(F.data(), candidates);
+	if (pick.index >= 0) P.swap(canvases[pick.index]);
+	else { PlaceOnCanvas(e->pre, P); ddflash::AlignWhole(F.data(), P.data(), pick.sy, pick.sx); }
+	return ddflash::MakePrep(ddflash::Decompose(F.data(), P.data(), pick.sy, pick.sx, *s->gc, name.c_str(), ddflash::IsHaloGun(s->name.GetChars())), s->name.GetChars());
+}
+
+// A firing frame's Prep, shared by every set of the gun: from memory, else from the gun's flash file, else worked out and
+// stored there.
+const ddflash::Prep &FlashPrep(Set *s, Entry *e)
+{
+	const ddflash::StageClock clock(ddflash::StageLayers);
+	GunPrep &g = PrepFor(s);
+	{
+		std::lock_guard<std::mutex> lock(prepMtx);
+		if (auto it = g.flash.find(e->src); it != g.flash.end() && it->second) return *it->second;
+	}
+	auto p = std::make_unique<ddflash::Prep>();	// worked out here, then kept unless another thread kept the same frame's first
+	std::vector<uint8_t> bytes;
+	bool have = false;
+	if (e->keyed)
+	{
+		std::lock_guard<std::mutex> lock(mtx);
+		have = flashFiles[s->name.GetChars()].Get(e->key, bytes);
+	}
+	if (have && !ddflash::ReadPrep(bytes.data(), bytes.size(), *p))
+	{
+		have = false;
+		DD_DebugPrintf("tint: stored flash layers of %s damaged, worked out again\n", e->src->GetName().GetChars());
+	}
+	if (!have && e->full.empty())	// stored, so its source was not read, but unreadable: an empty frame until the next build
+	{
+		ddflash::Decomp none;
+		none.gun.assign(size_t(ddtint::CanvasW) * ddtint::CanvasH * 4, 0); none.flash = none.halo = none.gun;
+		none.light.assign(size_t(ddtint::CanvasW) * ddtint::CanvasH, 0); none.change.assign(none.light.size() * 3, 0.0);
+		*p = ddflash::MakePrep(std::move(none), s->name.GetChars());
+		std::lock_guard<std::mutex> lock(mtx);
+		flashFiles[s->name.GetChars()].m.erase(e->key);
+	}
+	else if (!have)
+	{
+		*p = MakeFlashPrep(s, e);
+		if (e->keyed)
+		{
+			ddflash::WritePrep(*p, bytes);
+			std::lock_guard<std::mutex> lock(mtx);
+			flashFiles[s->name.GetChars()].Put(e->key, std::move(bytes));
+		}
+	}
+	const ddflash::Decomp &d = p->d;
+	const size_t b = d.gun.size() + d.flash.size() + d.halo.size() + p->change.size() * sizeof(double) + p->lit.size() * 4 + p->greyMetal.size() + p->nearest.size() * 4;
+	std::lock_guard<std::mutex> lock(prepMtx);
+	auto &kept = g.flash[e->src];
+	if (!kept) { kept = std::move(p); g.bytes += b; prepBytes += b; }
+	return *kept;
+}
+
+// Saves the gun's flash file if the worker added to it (worker; written from a copy, outside the lock).
+void SaveFlashFile(const Set *s)
+{
+	FileCache copy;
+	{
+		std::lock_guard<std::mutex> lock(mtx);
+		auto it = flashFiles.find(s->name.GetChars());
+		if (it == flashFiles.end() || !it->second.dirty) return;
+		it->second.dirty = false;
+		copy = it->second;
+	}
+	copy.dirty = true;
+	copy.Save();
+}
+
+// A firing frame of a shell or bullet gun (ammo_fx.draw): the loaded ammo's flash, on the gun in the set's metal or its own look.
+void FlashFrame(Entry *e)
+{
+	const ddflash::StageClock clock(ddflash::StageFlash);
+	Set *s = e->set;
+	int down = 0;
+	const char *swap = s->ammo == ddflash::Regular ? nullptr : ddflash::SwapFrame(UpperName(e->src).c_str(), down);
+	Entry *drawn = e;
+	if (swap) for (Entry *o : s->entries) if (o->flashOut && !o->src->GetName().CompareNoCase(swap)) drawn = o;
+	if (drawn == e) swap = nullptr;
+	const ddflash::Prep &p = FlashPrep(s, drawn);
+	static thread_local std::vector<uint8_t> R;
+	static thread_local ddflash::Shot shot;	// this thread's canvases, reused frame after frame
+	R.resize(size_t(ddtint::CanvasW) * ddtint::CanvasH * 4);
+	ddflash::ApplyAmmo(p, s->ammo, s->name.GetChars(), shot);
+	ddflash::Compose(p, shot, s->mat, &PrepFor(s).shared, R.data());
+	if (swap) ddflash::SwapShift(p.d, down, R.data());
+	// px is all zero already; outside the frame's rows R is empty too (a swapped frame moves down: all rows)
+	const size_t from = swap ? 0 : size_t(p.r0) * ddtint::CanvasW, to = swap ? e->px.size() : size_t(p.r1) * ddtint::CanvasW;
+	for (size_t i = from; i < to; i++)
+	{
+		const uint8_t *p = &R[i * 4];
+		e->px[i] = uint32_t(p[3]) << 24 | uint32_t(p[0]) << 16 | uint32_t(p[1]) << 8 | p[2];
+	}
+}
+
+// Converts one frame on the worker (not a flash frame): a firing frame on the canvas with its pre-shot frame, any other
+// frame on its crop.
 void Convert(Entry *e, std::vector<uint8_t> &out)
 {
 	Set *s = e->set;
+	if (s->mat < 0)	// the gun's own look: only its firing frames change
+	{
+		for (int y = 0; y < e->ch; y++)
+		{
+			const uint8_t *p = e->in.data() + size_t(y) * e->cw * 4;
+			uint32_t *d = e->px.data() + size_t(e->cy + y) * e->w + e->cx;
+			for (int x = 0; x < e->cw; x++, p += 4) d[x] = uint32_t(p[3]) << 24 | uint32_t(p[0]) << 16 | uint32_t(p[1]) << 8 | p[2];
+		}
+		return;
+	}
 	if (e->pre && !e->pre->full.empty() && !e->full.empty() && s->opt.conv != ddtint::GunOptions::NanoOnly)
 	{
-		if (!s->gc)
-		{
-			s->gc = std::make_unique<ddtint::GunColours>();
-			for (Entry *g : s->gcFrames) s->gc->Add(g->in.data(), g->cw, g->ch);
-		}
+		BuildGunColours(s);
 		static thread_local std::vector<uint8_t> F, P, R;
 		PlaceOnCanvas(e, F);
 		PlaceOnCanvas(e->pre, P);
@@ -255,37 +485,117 @@ void Convert(Entry *e, std::vector<uint8_t> &out)
 	}
 }
 
-void Work()
+// The frames are independent once their set's gun colours exist, so the worker shares each batch (queued frames of one
+// set, pickup or not) with helper threads: every core but two, so the game thread keeps one to itself. A batch is marked
+// done as a whole, as one frame was before. A frame's own per-pixel loops (ddtint::ForRanges) are shared the same way:
+// a job is a count of independent parts; idle threads take parts from the newest job (a frame's rows before the batch's
+// next frame); the thread that posted a job runs its parts too, then waits for the ones others took.
+struct Job { const std::function<void(int)> *fn; int n, next = 0; std::atomic<int> left; };
+std::mutex poolMtx;
+std::condition_variable poolCv, poolDoneCv;
+std::vector<Job *> jobs;	// under poolMtx: jobs with parts not yet taken
+int poolThreads = 1;
+
+bool TakePart(Job *&j, int &i)	// under poolMtx
 {
-	std::vector<uint8_t> out;	// the worker's own scratch (the maths keeps its buffers per thread too)
+	while (!jobs.empty())
+	{
+		j = jobs.back();
+		if (j->next < j->n) { i = j->next++; return true; }
+		jobs.pop_back();
+	}
+	return false;
+}
+void RunPart(Job *j, int i)
+{
+	(*j->fn)(i);
+	if (--j->left == 0) { std::lock_guard<std::mutex> lock(poolMtx); poolDoneCv.notify_all(); }
+}
+void Help()
+{
 	for (;;)
 	{
-		Entry *e;
+		Job *j; int i;
+		{
+			std::unique_lock<std::mutex> lock(poolMtx);
+			poolCv.wait(lock, [&] { return TakePart(j, i); });
+		}
+		RunPart(j, i);
+	}
+}
+// Runs fn(0) .. fn(n - 1), each part once, on the pool; returns when all are done.
+void RunParts(int n, const std::function<void(int)> &fn)
+{
+	if (n <= 1 || poolThreads <= 1) { for (int i = 0; i < n; i++) fn(i); return; }
+	Job j{&fn, n}; j.left = n;
+	{
+		std::lock_guard<std::mutex> lock(poolMtx);
+		jobs.push_back(&j);
+	}
+	poolCv.notify_all();
+	for (;;)
+	{
+		int i;
+		{
+			std::lock_guard<std::mutex> lock(poolMtx);
+			if (j.next >= n) { jobs.erase(std::remove(jobs.begin(), jobs.end(), &j), jobs.end()); break; }
+			i = j.next++;
+		}
+		RunPart(&j, i);
+	}
+	std::unique_lock<std::mutex> lock(poolMtx);
+	poolDoneCv.wait(lock, [&] { return j.left == 0; });
+}
+void RunAll(const std::vector<Entry *> &es, void (*fn)(Entry *)) { RunParts(int(es.size()), [&](int i) { fn(es[i]); }); }
+
+void DecodeSource(Entry *e);	// below, by the reading of sources
+
+void ConvertOne(Entry *e)
+{
+	static thread_local std::vector<uint8_t> out;	// this thread's scratch (the maths keeps its buffers per thread too)
+	e->px.assign(PixelCount(e), 0);
+	if (e->flashOut) { if (e->cached || e->cw > 0) FlashFrame(e); }
+	else if (e->cw > 0) Convert(e, out);
+}
+
+void Work()
+{
+	for (;;)
+	{
+		std::vector<Entry *> es;
 		{
 			std::unique_lock<std::mutex> lock(mtx);
 			workCv.wait(lock, [] { return !queue.empty(); });
-			e = queue.front();
-			queue.pop_front();
+			const Entry *first = queue.front();
+			for (auto it = queue.begin(); it != queue.end();)
+				if ((*it)->set == first->set && (*it)->pickup == first->pickup) { es.push_back(*it); it = queue.erase(it); }
+				else ++it;
 		}
+		Set *s = es.front()->set;
 		const int64_t t0 = NowNs();
-		e->px.assign(size_t(e->w) * e->h, 0);
-		if (e->cw > 0) Convert(e, out);
-		if (!e->keepIn) { std::vector<uint8_t>().swap(e->in); std::vector<uint8_t>().swap(e->full); }
+		PrepFor(s);			// makes the gun's caches (and evicts others') before the helpers look them up
+		RunAll(es, DecodeSource);	// every source first: a frame reads its pre-shot and gun-colour frames' sources
+		std::vector<Entry *> order(es);	// the biggest frames first, so one slow frame does not start last
+		auto cost = [](const Entry *e) { return size_t(e->w) * e->h * (e->flashOut ? 4 : 1); };
+		std::stable_sort(order.begin(), order.end(), [&](const Entry *a, const Entry *b) { return cost(a) > cost(b); });
+		RunAll(order, ConvertOne);
+		for (Entry *e : es)	// freed after the batch: a swapped firing frame may read another's source (FlashFrame)
+			if (!e->keepIn) { std::vector<uint8_t>().swap(e->in); std::vector<uint8_t>().swap(e->full); }
 		const int64_t t1 = NowNs();
 		bool last;
 		{
 			std::lock_guard<std::mutex> lock(mtx);
-			Set *s = e->set;
 			s->workNs += t1 - t0;
-			e->done = true;
-			if (e->pickup) s->pickupLeft--;
-			last = --s->left == 0;
+			for (Entry *e : es) { e->done = true; if (e->pickup) s->pickupLeft--; }
+			s->left -= int(es.size());
+			last = s->left == 0;
 			if (last) s->doneNs = t1;
 		}
 		if (last)	// the kept sources are no longer needed; new cache entries go to the gun's file
 		{
-			for (Entry *k : e->set->entries) if (k->keepIn && k->done) { std::vector<uint8_t>().swap(k->in); std::vector<uint8_t>().swap(k->full); }
-			PrepFor(e->set).file.Save();
+			for (Entry *k : s->entries) if (k->keepIn && k->done) { std::vector<uint8_t>().swap(k->in); std::vector<uint8_t>().swap(k->full); }
+			PrepFor(s).file.Save();
+			SaveFlashFile(s);
 		}
 		doneCv.notify_all();
 	}
@@ -301,12 +611,74 @@ void Start()
 	if (!cacheDir.empty() && !std::filesystem::create_directories(cacheDir, ec) && ec) cacheDir.clear();
 	initOk = ddtint::Init();
 	if (!initOk) DD_DebugPrintf("tint: byte table check failed, tint disabled\n");
-	else worker = std::thread(Work);
+	else
+	{
+		worker = std::thread(Work);
+		poolThreads = int(DD_TintTestThreads(std::max(std::thread::hardware_concurrency(), 3u) - 2));	// every core but two
+		for (int i = 1; i < poolThreads; i++) std::thread(Help).detach();	// with the worker
+		ddtint::SetPartRunner(RunParts);
+	}
 	if (worker.joinable()) worker.detach();	// lives for the whole process; it only ever waits on the queue
 }
 
-// Reads one entry's source frame (game thread) and crops it to its opaque box.
+// Crops whole RGBA pixels (a decoded PNG) to their opaque box as ReadBitmap does: transparent pixels inside the box
+// are left black, as UZDoom's bitmaps leave them; full keeps the PNG's own colour there. Any thread.
+void CropDecoded(Entry *e, std::vector<uint8_t> &rgba)
+{
+	const int w = e->w, h = e->h;
+	int x0 = w, y0 = h, x1 = -1, y1 = -1;
+	for (int y = 0; y < h; y++)
+		for (int x = 0; x < w; x++)
+			if (rgba[(size_t(y) * w + x) * 4 + 3]) { x0 = std::min(x0, x); x1 = std::max(x1, x); y0 = std::min(y0, y); y1 = std::max(y1, y); }
+	e->cx = x1 >= 0 ? x0 : 0; e->cy = y1 >= 0 ? y0 : 0;
+	e->cw = x1 >= 0 ? x1 - x0 + 1 : 0; e->ch = y1 >= 0 ? y1 - y0 + 1 : 0;
+	e->in.resize(size_t(e->cw) * e->ch * 4);
+	for (int y = 0; y < e->ch; y++)
+	{
+		const uint8_t *s = &rgba[(size_t(e->cy + y) * w + e->cx) * 4];
+		uint8_t *d = e->in.data() + size_t(y) * e->cw * 4;
+		for (int x = 0; x < e->cw; x++, s += 4, d += 4) { if (s[3]) memcpy(d, s, 4); else memset(d, 0, 4); }
+	}
+	if (e->onCanvas) e->full.swap(rgba);
+}
+
+// Decodes a source whose PNG bytes ReadSource fetched (worker and helpers, before the batch converts).
+void DecodeSource(Entry *e)
+{
+	if (e->raw.empty()) return;
+	std::vector<uint8_t> rgba;
+	if (DD_TintPngBytes(e->raw.data(), e->raw.size(), e->w, e->h, rgba)) CropDecoded(e, rgba);
+	else { e->cw = e->ch = 0; DD_DebugPrintf("tint: could not decode %s\n", e->src->GetName().GetChars()); }
+	std::vector<uint8_t>().swap(e->raw);
+}
+
+// A PNG lump DD_TintPngBytes decodes (colour type 3, or 8-bit type 2 or 6, not interlaced) at the texture's size.
+bool DecodablePng(const FileSys::FileData &d, int w, int h)
+{
+	const uint8_t *b = d.bytes();
+	auto be32 = [](const uint8_t *p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; };
+	if (d.size() < 33 || memcmp(b, "\x89PNG\r\n\x1a\n", 8) || memcmp(b + 12, "IHDR", 4)) return false;
+	const int depth = b[24], type = b[25], interlace = b[28];
+	return int(be32(b + 16)) == w && int(be32(b + 20)) == h && !interlace && (type == 3 || (depth == 8 && (type == 2 || type == 6)));
+}
+
+// Fetches one entry's source frame (game thread): a PNG's bytes only, decoded by the worker (gunflash 04: decoding a
+// big set on the game thread took tens of ms); anything else is read and cropped here (ReadBitmap).
+void ReadBitmap(Entry *e);
 void ReadSource(Entry *e)
+{
+	if (e->cached) return;	// a firing frame drawn from its stored Prep alone
+	e->ox = e->src->GetTexelLeftOffset(0); e->oy = e->src->GetTexelTopOffset(0);
+	if (const int lump = e->src->GetSourceLump(); lump >= 0)
+	{
+		const auto d = fileSystem.ReadFile(lump);
+		if (DecodablePng(d, e->w, e->h)) { e->raw.assign(d.bytes(), d.bytes() + d.size()); return; }
+	}
+	ReadBitmap(e);
+}
+
+// Reads one entry's source frame through UZDoom's texture (game thread) and crops it to its opaque box.
+void ReadBitmap(Entry *e)
 {
 	FBitmap bmp = e->src->GetTexture()->GetBgraBitmap(nullptr, nullptr);
 	const int w = bmp.GetWidth(), h = bmp.GetHeight();
@@ -353,7 +725,7 @@ Entry *AddEntry(Set *s, FTextureID srcId, bool pickup)
 	e->pickup = pickup;
 	e->w = src->GetTexelWidth();
 	e->h = src->GetTexelHeight();
-	auto *tex = MakeGameTexture(new DDTintTexture(e), FStringf("DDTINT%d_%d", srcId.GetIndex(), s->mat).GetChars(), ETextureType::Special);
+	auto *tex = MakeGameTexture(new DDTintTexture(e, e->w, e->h), FStringf("DDTINT%d_%d_%d", srcId.GetIndex(), s->mat, s->ammo).GetChars(), ETextureType::Special);
 	tex->CopySize(src);
 	e->id = TexMan.AddGameTexture(tex);
 	s->entries.push_back(e);
@@ -402,6 +774,62 @@ std::vector<Entry *> ReadRest(Set *s)
 	return read;
 }
 
+// A normal frame of the set as another set of the same gun and metal (another ammo, or none) has converted it, or null.
+const Entry *Converted(const Set *s, const Entry *e)
+{
+	for (int a = -1; a < ddflash::NAMMO; a++)
+	{
+		auto it = a == s->ammo ? sets.end() : sets.find({FName(s->name.GetChars()), s->mat, a});
+		if (it == sets.end()) continue;
+		auto o = it->second->bySource.find(e->src->GetID().GetIndex());
+		if (o != it->second->bySource.end() && o->second->done && !o->second->pre && !o->second->flashOut && o->second->px.size() == PixelCount(e)) return o->second;
+	}
+	return nullptr;
+}
+
+// What an ammo set must read (game thread, before Queue reads its sources). A firing frame whose Prep is in the gun's
+// flash file needs no source; one without needs its own, its pre-shot frame's and its candidates' whole sources, and the
+// gun-colour frames. A normal frame another set of the same gun and metal has converted is copied from it (a reload with
+// another ammo changes only the firing frames), unless the layers to work out need its source.
+void PlanReads(Set *s)
+{
+	const std::string name = s->name.GetChars();
+	bool loaded;
+	{
+		std::lock_guard<std::mutex> lock(mtx);
+		loaded = flashFiles.count(name) != 0;
+	}
+	if (!loaded)
+	{
+		FileCache f;
+		f.version = FlashVersion();
+		if (!cacheDir.empty()) f.path = cacheDir + "/" + name + ".ddfl";
+		f.Load();
+		std::lock_guard<std::mutex> lock(mtx);
+		flashFiles.emplace(name, std::move(f));
+	}
+	bool layers = false;
+	for (Entry *e : s->entries) e->onCanvas = false;
+	for (Entry *e : s->entries)
+	{
+		if (!e->flashOut) continue;
+		e->keyed = FlashKey(s, e, e->key);
+		{
+			std::lock_guard<std::mutex> lock(mtx);
+			e->cached = e->keyed && flashFiles[name].Has(e->key);
+		}
+		if (e->cached) continue;
+		layers = true;
+		e->onCanvas = e->pre->onCanvas = true;
+		for (Entry *n : PreCandidates(s, e)) n->onCanvas = true;
+	}
+	for (Entry *e : s->entries)
+	{
+		if (e->flashOut || e->pre || e->done || (layers && e->keepIn)) continue;
+		if (const Entry *o = Converted(s, e)) { e->px = o->px; e->done = true; }
+	}
+}
+
 // Hands every unconverted frame of the set to the worker; front puts them ahead of everything queued. Decoding a big
 // set's source frames takes tens of ms (Storm Uzi: about 75), so unless the set is wanted now (front), only its pickup
 // frames are read at once and the rest are read a little per frame by Feed.
@@ -420,6 +848,7 @@ void Queue(Set *s, bool front)
 		return;
 	}
 	const int64_t t0 = NowNs();
+	if (s->ammo >= 0) PlanReads(s);
 	std::vector<Entry *> now;
 	int todo = 0, pick = 0;
 	s->unread.clear();
@@ -439,7 +868,7 @@ void Queue(Set *s, bool front)
 	s->queuedNs = t1;
 	bytesTotal -= s->bytes;
 	s->bytes = 0;
-	for (Entry *e : s->entries) s->bytes += size_t(e->w) * e->h * 4;
+	for (Entry *e : s->entries) s->bytes += PixelCount(e) * 4;
 	bytesTotal += s->bytes;
 	{
 		std::lock_guard<std::mutex> lock(mtx);
@@ -449,7 +878,7 @@ void Queue(Set *s, bool front)
 	}
 	Hand(now, front);
 	if (!s->unread.empty()) feeding.push_back(s);
-	DD_DebugPrintf("tint: converting %s %s (%d frames, %d read now in %.2f ms)\n", s->name.GetChars(), ddtint::Names[s->mat], todo, int(now.size()), (t1 - t0) / 1e6);
+	DD_DebugPrintf("tint: converting %s %s, %s ammo (%d frames, %d read now in %.2f ms)\n", s->name.GetChars(), Label(s), AmmoLabel(s), todo, int(now.size()), (t1 - t0) / 1e6);
 }
 
 // Reads queued sets' remaining sources, about 1 ms at most every 5 ms, from the draw calls (game thread).
@@ -477,8 +906,8 @@ Entry *AddLate(Set *s, FTextureID srcId, bool pickup, bool front)
 	Entry *e = AddEntry(s, srcId, pickup);
 	if (!e || !s->queued) return e;
 	ReadSource(e);
-	s->bytes += size_t(e->w) * e->h * 4;
-	bytesTotal += size_t(e->w) * e->h * 4;
+	s->bytes += PixelCount(e) * 4;
+	bytesTotal += PixelCount(e) * 4;
 	{
 		std::lock_guard<std::mutex> lock(mtx);
 		s->left++;
@@ -487,7 +916,7 @@ Entry *AddLate(Set *s, FTextureID srcId, bool pickup, bool front)
 		else queue.push_back(e);
 	}
 	workCv.notify_one();
-	DD_DebugPrintf("tint: late frame %s for %s %s\n", e->src->GetName().GetChars(), s->name.GetChars(), ddtint::Names[s->mat]);
+	DD_DebugPrintf("tint: late frame %s for %s %s\n", e->src->GetName().GetChars(), s->name.GetChars(), Label(s));
 	return e;
 }
 
@@ -500,7 +929,21 @@ void WaitSet(Set *s)
 		std::unique_lock<std::mutex> lock(mtx);
 		doneCv.wait(lock, [s] { return s->left == 0; });
 	}
-	DD_DebugPrintf("tint: waited %.1f ms for %s %s\n", (NowNs() - t0) / 1e6, s->name.GetChars(), ddtint::Names[s->mat]);
+	DD_DebugPrintf("tint: waited %.1f ms for %s %s\n", (NowNs() - t0) / 1e6, s->name.GetChars(), Label(s));
+}
+
+// Frees a converted set's pixels; it is converted again when next wanted.
+void FreeSet(Set *s)
+{
+	for (Entry *e : s->entries)
+	{
+		e->done = false;
+		std::vector<uint32_t>().swap(e->px);
+		TexMan.GetGameTexture(e->id)->CleanHardwareData();
+	}
+	s->queued = false;
+	bytesTotal -= s->bytes;
+	s->bytes = 0;
 }
 
 // Frees converted sets not drawn lately, least recently drawn first, until under the cap.
@@ -514,16 +957,8 @@ void Evict(int64_t nowMs)
 	for (Set *s : idle)
 	{
 		if (bytesTotal <= MemoryCap) break;
-		for (Entry *e : s->entries)
-		{
-			e->done = false;
-			std::vector<uint32_t>().swap(e->px);
-			TexMan.GetGameTexture(e->id)->CleanHardwareData();
-		}
-		s->queued = false;
-		DD_DebugPrintf("tint: evicted %s %s (%.1f MB)\n", s->name.GetChars(), ddtint::Names[s->mat], s->bytes / 1048576.0);
-		bytesTotal -= s->bytes;
-		s->bytes = 0;
+		DD_DebugPrintf("tint: evicted %s %s (%.1f MB)\n", s->name.GetChars(), Label(s), s->bytes / 1048576.0);
+		FreeSet(s);
 	}
 }
 
@@ -542,6 +977,23 @@ FName BaseName(const PClass *cls)
 	if (EndsWith(n, "PickupModded")) n.Truncate(n.Len() - 12);
 	else if (EndsWith(n, "Pickup")) n.Truncate(n.Len() - 6);
 	return baseOf[cls] = FName(n.GetChars());
+}
+
+// A set with a loaded ammo: its firing frames are redrawn whole on the Python's canvas, so a bigger flash is not cut off at
+// the sprite's edge. Which sources are read whole for their layers is decided when the set is queued (PlanReads).
+void PlanFlashes(Set *s)
+{
+	for (Entry *e : s->entries)
+	{
+		if (!e->pre) continue;
+		e->flashOut = e->keepIn = true;	// kept: another firing frame may be drawn from it (ammo_fx.SWAP_FRAME)
+		auto *tex = MakeGameTexture(new DDTintTexture(e, ddtint::CanvasW, ddtint::CanvasH),
+			FStringf("DDFLASH%d_%d_%d", e->src->GetID().GetIndex(), s->mat, s->ammo).GetChars(), ETextureType::Special);
+		tex->SetDisplaySize(float(ddtint::CanvasW) * e->src->GetDisplayWidth() / e->src->GetTexelWidth(),
+			float(ddtint::CanvasH) * e->src->GetDisplayHeight() / e->src->GetTexelHeight());
+		tex->SetOffsets(ddtint::CanvasX, ddtint::CanvasY);
+		e->id = TexMan.AddGameTexture(tex);
+	}
 }
 
 // run.firing_pairs on the gun class's own states, in order: a frame shown in a Bright state is a firing frame; its
@@ -564,7 +1016,9 @@ void PlanFiring(Set *s, PClassActor *cls)
 		auto it = sf.Texture[0].isValid() ? s->bySource.find(sf.Texture[0].GetIndex()) : s->bySource.end();
 		// as drla.frame_sequence, which knows only sprite files: a TEXTURES composite (Longhorn's LONGO0) takes no part
 		if (it != s->bySource.end() && fileSystem.CheckNumForName(it->second->src->GetName().GetChars(), FileSys::ns_sprites) < 0) continue;
-		if (it != s->bySource.end()) seq.push_back({ it->second, st.sprite, (st.StateFlags & STF_FULLBRIGHT) != 0 });
+		// a flash set also takes the firing frames DRLA does not mark Bright (sprites.UNMARKED_SHOTS); material sets keep run.py's rule
+		if (it != s->bySource.end()) seq.push_back({ it->second, st.sprite, (st.StateFlags & STF_FULLBRIGHT) != 0 ||
+			(s->ammo >= 0 && ddflash::IsUnmarkedShot(it->second->src->GetName().GetChars())) });
 	}
 	std::unordered_map<Entry *, bool> firing;
 	for (auto &q : seq) if (q.bright) firing[q.e] = true;
@@ -583,17 +1037,19 @@ void PlanFiring(Set *s, PClassActor *cls)
 	}
 	s->gcFrames = normal;
 	for (Entry *e : normal) e->keepIn = true;
+	if (s->ammo >= 0) PlanFlashes(s);
 }
 
-// The set of this gun in this material, built (but not queued) on first use.
-Set *SetFor(const PClass *cls, int mat)
+// The set of this gun in this material with this loaded ammo, built (but not queued) on first use.
+Set *SetFor(const PClass *cls, int mat, int ammo = -1)
 {
 	const FName base = BaseName(cls);
-	Set *&s = sets[{base, mat}];
+	Set *&s = sets[{base, mat, ammo}];
 	if (s) return s;
 	s = new Set;
 	s->name = base.GetChars();
 	s->mat = mat;
+	s->ammo = ammo;
 	// pickup frames first: a floor item needs only those
 	for (const char *suffix : { "Pickup", "PickupModded" })
 		if (PClassActor *p = PClass::FindActor(FStringf("%s%s", base.GetChars(), suffix).GetChars())) AddClassFrames(s, p, true);
@@ -640,6 +1096,22 @@ int AskedMaterial(AActor *thing)
 	askedById[id] = sent ? -2 : -1;
 	if (sent) askById[request] = id;
 	return sent ? -2 : -1;
+}
+
+// viewer.takes_ammo_types: a gun fed by shells or bullets gets the ammo flashes. Owner: no rockets, energy or nano
+// weapons, and the plasmatic shrapnel shotguns count as energy (their flashes stay as drawn; materials still colour them).
+bool TakesNewFlashes(const PClass *cls)
+{
+	static std::unordered_map<const PClass *, bool> known;
+	auto it = known.find(cls);
+	if (it != known.end()) return it->second;
+	const char *name = cls->TypeName.GetChars();
+	bool fed = false;
+	if (strncmp(name, "RLNano", 6) && strncmp(name, "RLPlasmatic", 11) && cls->IsDescendantOf(NAME_Weapon))
+		if (AActor *def = GetDefaultByType(static_cast<const PClassActor *>(cls)))
+			for (FName field : { NAME_AmmoType1, NAME_AmmoType2 })
+				if (PClassActor *type = def->PointerVar<PClassActor>(field)) fed |= type->TypeName == FName("Clip") || type->TypeName == FName("Shell");
+	return known[cls] = fed;
 }
 
 // A gun Daggerfall holds: a weapon with a world pickup class or a world sprite (DoomerfallGuns.PickupFor). The fists
@@ -711,17 +1183,24 @@ FTextureID WorldFrame(AActor *thing, int mat, FTextureID patch)
 FTextureID DD_TintWeaponSprite(DPSprite *psp, player_t *player, FTextureID patch)
 {
 	if (!player || !player->mo || !player->ReadyWeapon || psp->GetCaller() != player->ReadyWeapon) return patch;
+	const PClass *cls = player->ReadyWeapon->GetClass();
 	const int mat = MaterialOf(player->mo);
-	if (mat < 0 || !IsGun(player->ReadyWeapon->GetClass())) return patch;
+	const int ammo = TakesNewFlashes(cls) ? loadedAmmo : -1;
+	if ((mat < 0 && ammo < 0) || !IsGun(cls)) return patch;
 	Start();
 	if (!initOk) return patch;
-	Set *s = SetFor(player->ReadyWeapon->GetClass(), mat);
-	if (!s->inHand && (s->inHand = true)) DD_DebugPrintf("tint: %s %s first drawn in hand, set %s\n", s->name.GetChars(), ddtint::Names[s->mat], s->queued && s->left == 0 ? "ready" : "not ready (waits)");
+	Set *s = SetFor(cls, mat, ammo);
+	if (!s->inHand && (s->inHand = true)) DD_DebugPrintf("tint: %s %s, %s ammo first drawn in hand, set %s\n", s->name.GetChars(), Label(s), AmmoLabel(s), s->queued && s->left == 0 ? "ready" : "not ready (waits)");
 	s->lastDrawMs = NowMs();
 	AddLate(s, patch, false, true);
 	WaitSet(s);
 	auto it = s->bySource.find(patch.GetIndex());
 	return it != s->bySource.end() ? it->second->id : patch;
+}
+
+void DD_TintLoadedAmmo(int tier)
+{
+	loadedAmmo = tier >= 0 && tier < ddflash::NAMMO ? tier : -1;
 }
 
 void DD_TintMaterialReply(uint32_t request, int material)
@@ -755,29 +1234,29 @@ bool DD_TintPickupArt(AActor *pickupDefaults, int material, FTextureID frame, st
 	return true;
 }
 
-double DD_TintTestConvert(const char *cls, int material, int &frames)
+double DD_TintTestConvert(const char *cls, int material, int &frames, int ammo)
 {
 	frames = 0;
 	PClassActor *c = PClass::FindActor(cls);
 	const int mat = material - 2;
-	if (!c || mat < 0 || mat >= ddtint::NMAT) return -1;
+	if (!c || mat < (ammo >= 0 ? -1 : 0) || mat >= ddtint::NMAT || ammo >= ddflash::NAMMO) return -1;
 	Start();
 	if (!initOk) return -1;
-	Set *s = SetFor(c, mat);
+	Set *s = SetFor(c, mat, ammo);
 	WaitSet(s);
 	frames = int(s->entries.size());
 	return s->workNs / 1e6;
 }
 
-const uint32_t *DD_TintTestPixels(const char *cls, int material, FTextureID src, int &w, int &h)
+const uint32_t *DD_TintTestPixels(const char *cls, int material, FTextureID src, int &w, int &h, int ammo)
 {
 	PClassActor *c = PClass::FindActor(cls);
 	if (!c) return nullptr;
-	Set *s = SetFor(c, material - 2);
+	Set *s = SetFor(c, material - 2, ammo);
 	auto it = s->bySource.find(src.GetIndex());
 	if (it == s->bySource.end() || !it->second->done) return nullptr;
-	w = it->second->w;
-	h = it->second->h;
+	w = it->second->flashOut ? ddtint::CanvasW : it->second->w;
+	h = it->second->flashOut ? ddtint::CanvasH : it->second->h;
 	return it->second->px.data();
 }
 
@@ -790,4 +1269,24 @@ FTextureID DD_TintTestPre(const char *cls, int material, FTextureID src)
 	if (it == s->bySource.end() || !it->second->pre) return FNullTextureID();
 	for (auto &kv : s->bySource) if (kv.second == it->second->pre) { FTextureID id; id.SetIndex(kv.first); return id; }
 	return FNullTextureID();
+}
+
+void DD_TintTestFree(const char *cls, int material, int ammo)
+{
+	if (PClassActor *c = PClass::FindActor(cls)) FreeSet(SetFor(c, material - 2, ammo));
+}
+
+bool DD_TintTestTakesFlashes(const char *cls)
+{
+	PClassActor *c = PClass::FindActor(cls);
+	return c && TakesNewFlashes(c) && IsGun(c);
+}
+
+void DD_TintTestForget(const char *cls)
+{
+	const FName base = BaseName(PClass::FindActor(cls));
+	for (auto &kv : sets) if (std::get<0>(kv.first) == base) FreeSet(kv.second);
+	preps.erase(base.GetChars());
+	std::lock_guard<std::mutex> lock(mtx);
+	flashFiles.erase(base.GetChars());
 }
