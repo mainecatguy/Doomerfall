@@ -10,6 +10,8 @@ run       a real New Game arrival in Privateer's Hold (a Civil War at area level
           the Civil War's crossfire and counts every hit and target between it and the other monsters, hits each way
           directly, then checks it fights the player and lets the player kill it. Uses tools/fixed_drops/paired.py's
           runner (wrap the whole script in quiet_run.py). Output goes to PLAY/../quest-shield-paired.
+return    the same New Game and quest; quest_return.zs hurts the foe, leaves the dungeon, comes back, and checks the
+          foe still carries its shield on every tic and takes nothing from other monsters' hits. Name it return*.
 check     reads a run's results and prints PASS or FAIL for each condition.
 """
 import re
@@ -33,6 +35,51 @@ def make_harness(out, name, play=None):
         z.writestr("zscript.txt", (HERE / "quest_shield.zs").read_text())
         z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "QSHarness" }\n')
     return harness
+
+
+def exit_spot(play):
+    """The dungeon's exit (x y z nx ny) from the DDDUNGN lump, as tools/dungeon_reentry."""
+    with zipfile.ZipFile(play / "data" / "privateershold_doors.pk3") as z:
+        return ", ".join(next(l.split()[1:6] for l in z.read("DDDUNGN").decode().splitlines() if l.startswith("exit")))
+
+
+def make_return_harness(play):
+    def make(out, name, _play=None):
+        harness = out / f"quest-return-{name}.pk3"
+        text = (HERE / "quest_return.zs").read_text().replace("@DOOR@", paired.door_spot(play)).replace("@EXIT@", exit_spot(play))
+        with zipfile.ZipFile(harness, "w") as z:
+            z.writestr("zscript.txt", text)
+            z.writestr("mapinfo.txt", 'gameinfo { addeventhandlers = "QRHarness" }\n')
+        return harness
+    return make
+
+
+def check_return(out, name):
+    """The foe was hurt, the player left and came back, and the same foe still had its shield every tic."""
+    text = (out / f"result-{name}.txt").read_text()
+    ok = True
+
+    def case(good, what):
+        nonlocal ok
+        ok &= bool(good)
+        print("CASE", "pass" if good else "FAIL", what)
+
+    for line in text.splitlines():
+        if line.startswith("PDQR"):
+            print(" ", line[:240])
+    first = re.search(r"PDQRFIRST \S+ health \d+ -> (\d+) of (\d+) shield (\d)", text)
+    again = re.search(r"PDQRAGAIN \S+ health (\d+) \(hurt to (\d+)", text)
+    report = re.search(r"PDQRREPORT shielded-tics (\d+) of (\d+) direct-tries (\d+) dealt-by-monsters (\d+)", text)
+    case(re.search(r"^result: ok$", text, re.M), "the run finished")
+    case(first and int(first.group(1)) < int(first.group(2)) and first.group(3) == "1", "the foe was shielded and the player hurt it")
+    case("PDQRFROZEN 0" in text, "the New Game's freeze was over once both games ran")
+    case("DDPREDICT ALARM" not in (out / f"{name}-uz.log").read_text(errors="replace"), "no prediction alarm in the bridge log")
+    case("PDQROUT" in text and "PDQRBACK" in text, "the player left the dungeon and came back in")
+    case(again and again.group(1) == again.group(2), "the same hurt foe was back (the world table kept it)")
+    case(report and int(report.group(2)) > 0 and report.group(1) == report.group(2), "it carried the shield on every tic after the return")
+    case(report and int(report.group(3)) > 0 and report.group(4) == "0", "other monsters' direct hits dealt nothing")
+    print("QUEST RETURN", "PASS" if ok else "FAIL")
+    return ok
 
 
 def assemble(play, source, release):
@@ -102,7 +149,14 @@ if __name__ == "__main__":
         paired.EXTRA_DF += ["-dfquestfoetest", QUEST]
         paired.run(play, out, name, area)
         check(out, name)
+    elif sys.argv[1] == "return":
+        out.mkdir(exist_ok=True)
+        paired.make_harness = make_return_harness(play)
+        paired.TIMEOUT = 360
+        paired.EXTRA_DF += ["-dfquestfoetest", QUEST]
+        paired.run(play, out, name, 10)
+        check_return(out, name)
     elif sys.argv[1] == "check":
-        check(out, name)
+        check_return(out, name) if name.startswith("return") else check(out, name)
     else:
         sys.exit(__doc__)

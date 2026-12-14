@@ -34,6 +34,12 @@
 #include "printf.h"
 #include "maps.h"
 
+// [Doomerfall] The prediction alarm (src/dd_predict_alarm.cpp).
+void DD_PredictAlarmSpawn(DObject *obj);
+void DD_PredictAlarmForget(DObject *obj);
+void DD_PredictAlarmVerify(DObject *obj);
+void DD_PredictAlarmDestroy(DObject *obj);
+
 //==========================================================================
 //
 //
@@ -752,6 +758,8 @@ void NetworkEntityManager::AddNetworkEntity(DObject* const ent)
 
 void NetworkEntityManager::RemoveNetworkEntity(DObject* const ent)
 {
+	if (IsPredicting() && ent->IsNetworked())
+		DD_PredictAlarmDestroy(ent); // [Doomerfall] its id is never freed
 	if (IsPredicting() || !ent->IsNetworked())
 		return;
 
@@ -777,13 +785,17 @@ DObject* NetworkEntityManager::GetNetworkEntity(const uint32_t id)
 void NetworkEntityManager::AddPredictedEntity(DObject* ent)
 {
 	if (IsPredicting() && !ent->IsClientSide() && !ent->IsPredicted())
+	{
 		s_problemEntities.Push(ent);
+		DD_PredictAlarmSpawn(ent); // [Doomerfall]
+	}
 }
 
 void NetworkEntityManager::VerifyPredictedEntities()
 {
 	for (auto e : s_problemEntities)
 	{
+		DD_PredictAlarmVerify(e); // [Doomerfall]
 		if (e->ObjectFlags & (OF_EuthanizeMe | OF_Sentinel | OF_ClientSide))
 			continue;
 
@@ -806,6 +818,7 @@ void NetworkEntityManager::RemovePredictedEntity(DObject* ent)
 		}
 		else if (!ent->IsClientSide())
 		{
+			DD_PredictAlarmForget(ent); // [Doomerfall]
 			s_problemEntities.Delete(s_problemEntities.Find(ent));
 		}
 	}

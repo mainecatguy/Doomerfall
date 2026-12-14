@@ -3022,7 +3022,25 @@ static bool PlayerPaused()
 }
 
 void DD_QaFrame(); // [Doomerfall] QA bot (dd_qa.cpp), inactive without -ddqa
+void DD_PredictAlarmTestFrame(); // Test only, does nothing without -ddpredictalarmtest (dd_predict_alarm_test.cpp)
+void P_PredictClient();
+static void BridgeFrame();
+
+// UZDoom predicts the player between tics (P_PredictClient) and undoes it before the next tic: the player is restored
+// from a snapshot and every object created meanwhile is destroyed. This frame changes the game (a quest foe's shield,
+// the new game freeze, monsters removed), so it takes the prediction back first and predicts again after it, from the
+// changed game. In single player the prediction is usually no tic ahead, so what is drawn is the same.
+// dd_predict_alarm.cpp reports this mistake anywhere else.
 void DD_BridgeFrame()
+{
+	DD_PredictAlarmTestFrame();
+	const bool predicted = gamestate == GS_LEVEL && NetworkEntityManager::IsPredicting();
+	if (predicted) P_UnPredictClient();
+	BridgeFrame();
+	if (predicted && gamestate == GS_LEVEL && players[consoleplayer].mo) P_PredictClient();
+}
+
+static void BridgeFrame()
 {
 	DD_QaFrame();
 	if (!session) return;
