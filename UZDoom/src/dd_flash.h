@@ -62,6 +62,9 @@ struct Prep
 	// nearest gun-outline pixel (y * W + x), or -1 for a gun pixel or none
 	int ry0 = 0, rx0 = 0, rh = 0, rw = 0;
 	std::vector<int32_t> nearest;
+	// The rows [r0, r1) anything of this frame can be drawn in, for any ammo (the layers, the resize box, a lance's reach):
+	// the whole-canvas loops skip the rest (gunflash 04). Worked out by MakePrep and ReadPrep, not stored.
+	int r0 = 0, r1 = 0;
 };
 Prep MakePrep(Decomp d, const char *gun);
 void WritePrep(const Prep &p, std::vector<uint8_t> &out);

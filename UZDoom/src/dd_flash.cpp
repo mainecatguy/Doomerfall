@@ -595,9 +595,12 @@ struct Rim
 
 // A step that recolours each flash pixel on its own: OKLab in, OKLab out. In place (gunflash 04: no new canvas per step);
 // a pixel reads only itself, so this is the same as writing a copy.
+// The pixels [rowsFrom, rowsTo) the current frame's steps can touch (ApplyAmmo sets them from Prep::r0, r1; outside them
+// every layer is empty, so a step there changes nothing).
+static thread_local int rowsFrom = 0, rowsTo = N;
 template <class Fn> static void EachPixel(Image &img, Fn fn)
 {
-	for (int i = 0; i < N; i++)
+	for (int i = rowsFrom; i < rowsTo; i++)
 		if (On(img, i)) { double lab[3]; LabOf8(&img[i * 4], lab); fn(lab); LabTo8(lab, &img[i * 4]); }
 }
 template <class Fn> static Image EachPixel(const Image &img, Fn fn) { Image out = img; EachPixel(out, fn); return out; }
@@ -754,6 +757,7 @@ void ApplyAmmo(const Prep &p, int ammo, const char *gunName, Shot &s)	// ammo_fx
 	s.flash = d.flash; s.change = p.change; s.kept = 1;	// assigned, so a reused Shot keeps its canvases' memory
 	if (p.anyHalo) s.halo = d.halo; else s.halo.clear();
 	static thread_local Image scratch;
+	struct Rows { Rows(const Prep &p) { rowsFrom = p.r0 * W; rowsTo = p.r1 * W; } ~Rows() { rowsFrom = 0; rowsTo = N; } } rows(p);
 	const Rim rim{p.rimLo, p.rimHi, p.rimOk};
 	for (const Step &st : Recipe(ammo, gun))
 		switch (st.kind)
@@ -790,11 +794,12 @@ void ApplyAmmo(const Prep &p, int ammo, const char *gunName, Shot &s)	// ammo_fx
 // It is TintNormal through the prepared path: the analysis (F14's masks and whole-gun figures) comes from `analyses` when
 // these pixels were analysed before, so only the colouring runs per metal.
 // Into out, a whole canvas (gunflash 04: the thread's own buffers, no new canvases).
-static void Tint(const Image &rgba, int metal, ddtint::Cache *analyses, uint8_t *out)
+// rgba is empty outside rows [r0, r1).
+static void Tint(const Image &rgba, int metal, ddtint::Cache *analyses, uint8_t *out, int r0, int r1)
 {
 	memcpy(out, rgba.data(), size_t(N) * 4);
 	int y0 = H, y1 = -1, x0 = W, x1 = -1;
-	for (int i = 0; i < N; i++) if (On(rgba, i)) { const int y = i / W, x = i % W; y0 = std::min(y0, y); y1 = std::max(y1, y); x0 = std::min(x0, x); x1 = std::max(x1, x); }
+	for (int i = r0 * W; i < r1 * W; i++) if (On(rgba, i)) { const int y = i / W, x = i % W; y0 = std::min(y0, y); y1 = std::max(y1, y); x0 = std::min(x0, x); x1 = std::max(x1, x); }
 	if (y1 < 0) return;
 	const int w = x1 + 1 - x0, h = y1 + 1 - y0;
 	static thread_local vector<uint8_t> box, done;
@@ -809,7 +814,7 @@ static void Tint(const Image &rgba, int metal, ddtint::Cache *analyses, uint8_t 
 static void LitGun(const Prep &p, const VD &change, double scale, int metal, ddtint::Cache *analyses, uint8_t *out)
 {
 	const Decomp &d = p.d;
-	if (!p.anyLight) { Tint(d.gun, metal, analyses, out); return; }
+	if (!p.anyLight) { Tint(d.gun, metal, analyses, out, p.r0, p.r1); return; }
 	const size_t n = p.lit.size();
 	VD lit(n * 3), grey(n);
 	static thread_local Image base;
@@ -821,7 +826,7 @@ static void LitGun(const Prep &p, const VD &change, double scale, int metal, ddt
 		grey[k] = std::min({lit[k * 3], lit[k * 3 + 1], lit[k * 3 + 2]});
 		if (p.greyMetal[k]) for (int q = 0; q < 3; q++) base[i * 4 + q] = ddtint::LinearToSrgb8(grey[k]);
 	}
-	Tint(base, metal, analyses, out);
+	Tint(base, metal, analyses, out, p.r0, p.r1);
 	for (size_t k = 0; k < n; k++)
 	{
 		const int i = p.lit[k];
@@ -850,7 +855,7 @@ void Compose(const Prep &p, const Shot &s, int metal, ddtint::Cache *analyses, u
 			for (int q = 0; q < 3; q++) out[i * 4 + q] = ddtint::LinearToSrgb8(Lin(d.gun[i * 4 + q]) + scale * s.change[k * 3 + q]);
 		}
 	}
-	for (int i = 0; i < N; i++)
+	for (int i = p.r0 * W; i < p.r1 * W; i++)	// the flash and halo are empty outside the frame's rows
 	{
 		if (On(s.flash, i)) memcpy(out + i * 4, &s.flash[i * 4], 4);
 		if (!s.halo.empty() && On(s.halo, i)) memcpy(out + i * 4, &s.halo[i * 4], 4);
@@ -865,6 +870,7 @@ static double BiggestSize(const std::string &gun)	// the largest size any ammo's
 	return big;
 }
 
+static void PrepRows(Prep &p);	// below
 Prep MakePrep(Decomp d, const char *gun)
 {
 	Prep p; p.d = std::move(d);
@@ -905,7 +911,24 @@ Prep MakePrep(Decomp d, const char *gun)
 		for (int i = 0; i < N; i++) if (On(*layer, i)) { double lab[3]; LabOf8(&(*layer)[i * 4], lab); a.push_back(lab[1]); b.push_back(lab[2]); }
 	if (!a.empty()) { p.hasHue = true; p.hue = std::atan2(ddtint::PairwiseSum(b.data(), b.size()), ddtint::PairwiseSum(a.data(), a.size())) * R2D; }
 	if (p.flashPx && p.anyGun) NearestOutline(p, BiggestSize(gun ? gun : ""));
+	PrepRows(p);
 	return p;
+}
+
+// Prep::r0, r1: rows holding any layer pixel or the resize box, padded for a lance (it reaches at most `tallest` 17 px
+// past the flash, 6 px wide) and kept whole when the frame is empty.
+static void PrepRows(Prep &p)
+{
+	int a = H, b = -1;
+	for (const Image *img : {&p.d.gun, &p.d.flash, &p.d.halo})
+		for (int i = 0; i < N; i++)	// any byte, not only alpha: a transparent pixel's colour is copied too
+		{
+			uint32_t v; memcpy(&v, &(*img)[size_t(i) * 4], 4);
+			if (v) { a = std::min(a, i / W); b = std::max(b, i / W); }
+		}
+	if (p.rh > 0) { a = std::min(a, p.ry0); b = std::max(b, p.ry0 + p.rh - 1); }
+	if (b < 0) { p.r0 = 0; p.r1 = H; return; }
+	p.r0 = std::max(a - 32, 0); p.r1 = std::min(b + 33, H);
 }
 
 ddtint::Key PrepVersion()
@@ -1005,7 +1028,9 @@ bool ReadPrep(const uint8_t *data, size_t n, Prep &p)
 		if (v < -1 || v >= N || len <= 0 || p.nearest.size() + len > size_t(p.rh) * p.rw) return false;
 		p.nearest.insert(p.nearest.end(), size_t(len), v);
 	}
-	return !r.bad && r.p == r.e && p.nearest.size() == size_t(p.rh) * p.rw && (!p.flashPx || !p.anyGun || p.rh > 0);
+	const bool ok = !r.bad && r.p == r.e && p.nearest.size() == size_t(p.rh) * p.rw && (!p.flashPx || !p.anyGun || p.rh > 0);
+	if (ok) PrepRows(p);
+	return ok;
 }
 
 void SwapShift(const Decomp &other, int down, uint8_t *canvas)	// the rest of ammo_fx.draw

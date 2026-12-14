@@ -432,7 +432,9 @@ void FlashFrame(Entry *e)
 	ddflash::ApplyAmmo(p, s->ammo, s->name.GetChars(), shot);
 	ddflash::Compose(p, shot, s->mat, &PrepFor(s).shared, R.data());
 	if (swap) ddflash::SwapShift(p.d, down, R.data());
-	for (size_t i = 0; i < e->px.size(); i++)
+	// px is all zero already; outside the frame's rows R is empty too (a swapped frame moves down: all rows)
+	const size_t from = swap ? 0 : size_t(p.r0) * ddtint::CanvasW, to = swap ? e->px.size() : size_t(p.r1) * ddtint::CanvasW;
+	for (size_t i = from; i < to; i++)
 	{
 		const uint8_t *p = &R[i * 4];
 		e->px[i] = uint32_t(p[3]) << 24 | uint32_t(p[0]) << 16 | uint32_t(p[1]) << 8 | p[2];

@@ -67,7 +67,8 @@ int main(int argc, char **argv)
 			int down = 0;
 			const char *swap = a == ddflash::Regular ? nullptr : ddflash::SwapFrame(k.c_str(), down);
 			const ddflash::Prep &d = decomps.at(swap ? std::string(swap) : k);
-			const ddflash::Shot shot = ddflash::ApplyAmmo(d, a, gun.c_str());
+			ddflash::Shot shot;
+			ddflash::ApplyAmmo(d, a, gun.c_str(), shot);
 			for (int metal = -1; metal < ddtint::NMAT; metal++, at += size_t(w) * h * 4)
 			{
 				ddflash::Compose(d, shot, metal, nullptr, out.data());
