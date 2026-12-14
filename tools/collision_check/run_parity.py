@@ -22,6 +22,7 @@ SETS = {
     # Capitals: their palaces are the big castle exteriors.
     "capitals": ["group:9183"],
     "wayrest": ["group:9726"],
+    "hamlet": ["group:3246"],
     # Interiors: building interiors (tavern, store, temple, guild hall) and dungeons.
     "interiors": ["space:3205705", "space:3205706", "space:10403787", "space:10403539",
                   "Privateer's Hold", "Scourg Barrow", "#630439035", "#6634853"],
@@ -33,9 +34,14 @@ def main():
     env["DD_PARITY_UZDOOM"] = UZDOOM
     env.pop("DD_GRID_SHAPE", None)
     for name in sys.argv[1:]:
+        # "<set>-all": also samples layers Daggerfall's walking flood never reaches (roofs, wall tops, closed rooms),
+        # which levitation, climbing and jumping can reach. Separate output folder.
+        unfiltered = name.endswith("-all")
+        run_env = dict(env, DD_PARITY_UNFILTERED="1") if unfiltered else env
         with open(os.path.join(BUILD, f"parity-{name}.log"), "w") as log:
             subprocess.run([sys.executable, os.path.join(HERE, "..", "dungeon_converter", "exact_parity.py"), DLL,
-                            os.path.join(BUILD, "parity"), "--reach"] + SETS[name], stdout=log, stderr=subprocess.STDOUT, env=env)
+                            os.path.join(BUILD, "parity-all" if unfiltered else "parity"), "--reach"]
+                           + SETS[name[:-4] if unfiltered else name], stdout=log, stderr=subprocess.STDOUT, env=run_env)
 
 
 if __name__ == "__main__":
