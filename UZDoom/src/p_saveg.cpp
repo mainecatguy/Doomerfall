@@ -800,7 +800,10 @@ void FLevelLocals::ReadMultiplePlayers(FSerializer &arc, int numPlayers, bool fr
 	for (auto& p : tempPlayers)
 	{
 		if (!p.bUsed)
+		{
 			p.Info.mo->Destroy();
+			if (p.Info.Bot != nullptr) p.Info.Bot->Destroy();	// [Doomerfall] or it also thinks for the next bot given this slot
+		}
 	}
 }
 
@@ -1021,7 +1024,13 @@ void FLevelLocals::Serialize(FSerializer &arc, bool hubload)
 	// [ZZ] serialize events
 	arc("firstevent", localEventManager->FirstEventHandler)
 		("lastevent", localEventManager->LastEventHandler);
-	if (arc.isReading()) localEventManager->CallOnRegister();
+	if (arc.isReading())
+	{
+		// [Doomerfall] Moved up from the end of this function: reading the players destroys the pawns of players no longer
+		// in the game (every saved guard bot, dd_guards.cpp), and the handlers' WorldThingDestroyed needs the owner.
+		localEventManager->SetOwnerForHandlers();	// This cannot be automated.
+		localEventManager->CallOnRegister();
+	}
 	Thinkers.SerializeThinkers(arc, hubload);
 	arc("polyobjs", Polyobjects);
 	SerializeSubsectors(arc, "subsectors");
@@ -1046,7 +1055,6 @@ void FLevelLocals::Serialize(FSerializer &arc, bool hubload)
 				FWeaponSlots::SetupWeaponSlots(Players[i]->mo);
 			}
 		}
-		localEventManager->SetOwnerForHandlers();	// This cannot be automated.
 		RecreateAllAttachedLights();
 		InitPortalGroups(this);
 
