@@ -5,13 +5,14 @@ What is done on the project, newest first. Agents do not need to read this unles
 ## Current state
 
 - **Current game:** run `D:\dev\DoomDaggerfall-loop\play\play.bat`, then choose New Game. It is built from `integration` at `f0e1ed9f` (2026-12-13). Rebuild it with `python scripts/play/install.py` (copying a newer build there needs the owner's OK).
-- **Integration:** `c72c96d6` (2026-12-14). The sections below say what each merge added.
+- **Integration:** `6fbc9b95` (2026-12-14). The sections below say what each merge added.
 
 ## 2026-12-14
 
 - Letting go of the trigger for even one tic (1/35 s) now restarts the Automatics burst bonus, in place of the old 0.3 second gap; holding the trigger never restarts it, however slow the gun. Passes its tests in Doom runs and with a real Daggerfall session, not yet played by hand. ([notes](work/notes/20261213-221701-burstreset.md))
 - A shot, its explosion, fragments and what they spawn now carry the gun that fired them, with no guessing by distance (blood and things spawned during a hit's damage are never tagged; a barrel's napalm aimed at the player is now untagged, so its hits earn no gun perks). In the standalone test they also carry the gun's material and the loaded ammo's type and material; in Doomerfall runs those two values have only shown as None so far. Gun perks and skill training should work as before, but the Daggerfall-paired, Rifles, Shotguns, Energy and Pistols tests were not run. The engine now records which thing spawned which on every map, with no change to play in plain Doom. ([notes](work/notes/20261213-221701-projectiletag.md))
 - Groundwork for the new ammo types: each ammo type can now have its own material bonus, and loaded ammo can change the pellets, damage and spread of bullet shots (projectile shots only get angle and pitch, and rail guns have no hook yet). Nothing a player sees changed yet: no ammo uses it and every bonus is as before. Includes a test ammo behind a flag and a list of DRLA's 32 shell and 72 bullet guns. ([notes](work/notes/20261213-221701-ammotypes.md))
+- A rocket or other shot now keeps the damage bonus of the gun and ammo that fired it, so switching guns while it flies no longer changes its damage: an Ebony rocket fired at +50% still hits for 30 after a switch to a pistol, the same as with no switch. Its explosion and fragments keep it too. Passes its new test and the damage bonus test in Doom runs with a stand-in for Daggerfall, not yet tried with a real Daggerfall session or played by hand. The DRLA version of the damage bonus test fails 2 of its 9 checks, the same as before this change. ([notes](work/notes/20261214-002943.md))
 - Research and tool prototypes only: gun flash layer tools and muzzle heat and smoke prototypes, from the gun-colour branch. ([notes](work/notes/20261208-muzzle-offgassing-research.md))
 - Owner rulings: gun sounds never go over 100% volume, and Moonstone ammo names. Designer verdict, not the owner's: how barrels count on guns held two at a time ([gamedesign/decisions](gamedesign/decisions.md)). The ammo proposal was updated ([proposal](work/notes/20261213-ammo-types-proposal.md)).
 

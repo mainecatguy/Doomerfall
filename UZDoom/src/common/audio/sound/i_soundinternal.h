@@ -168,6 +168,10 @@ struct FISoundChannel
 	float		DistanceSqr;
 	bool		ManualRolloff;
 	EChanFlags	ChanFlags;
+	// Doomerfall: the loaded ammo's tone on a shot, in dB below 200 Hz and above 4000 Hz (dd_shotsound.cpp); DD_Toned once
+	// the shot's volume, pitch and tone are applied.
+	float		DD_Bass, DD_Treble;
+	bool		DD_Toned;
 };
 
 void S_SetSoundPaused(int state);

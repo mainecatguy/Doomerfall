@@ -321,6 +321,12 @@ public:
 	void RelinkSound(int sourcetype, const void* from, const void* to, const FVector3* optpos);
 	void ChangeSoundVolume(int sourcetype, const void* source, int channel, double dvolume);
 	void ChangeSoundPitch(int sourcetype, const void* source, int channel, double pitch, FSoundID sound_id = INVALID_SOUND);
+
+	// Doomerfall: the loaded ammo's change to a shot's sound (dd_shotsound.cpp). While DD_Next.on, every sound started
+	// gets it; DD_ToneJustStarted gives it to the source's sounds started since the last sound update.
+	struct DDTone { bool on = false; float volume = 1.f, pitch = 1.f, bass = 0.f, treble = 0.f; } DD_Next;
+	void DD_ToneChannel(FSoundChan *chan, const DDTone &tone, bool playing);
+	void DD_ToneJustStarted(int sourcetype, const void *source, const DDTone &tone);
 	bool IsSourcePlayingSomething(int sourcetype, const void* actor, int channel, FSoundID sound_id = INVALID_SOUND);
 
 	// Stop and resume music, during game PAUSE.

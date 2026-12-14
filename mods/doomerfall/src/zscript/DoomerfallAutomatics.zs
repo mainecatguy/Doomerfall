@@ -549,6 +549,7 @@ class DoomerfallAutomaticsPerks : DoomerfallHitPart
 		hitGun = gun;
 		hitBy = inflictor;
 		hitFlat = DoomerfallAutomatics.BandDamage(band, pen);
+		if (!DoomerfallAmmoBullet.TakesFlat(owner)) hitFlat = 0; // once per round fired (Gemini, Small Gauge: DoomerfallAmmoBullets.zs)
 		hitBp = DoomerfallAutomatics.Rule(DoomerfallAutomatics.AutoDamageBp) + (burst ? DoomerfallAutomatics.Rule(DoomerfallAutomatics.AutoBurstBp) : 0);
 		pool.AddFlat(hitFlat * EarlyFactor(inflictor));
 		pool.AddIncreased(hitBp);

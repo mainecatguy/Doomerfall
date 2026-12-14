@@ -425,6 +425,7 @@ FSoundChan *SoundEngine::StartSound(int type, const void *source,
 
 	// Scale volume according to SNDINFO data.
 	volume = min(volume * sfx->Volume, 1.f);
+	if (DD_Next.on) volume *= DD_Next.volume; // Doomerfall: the loaded ammo's shot (never above 1, dd_shotsound.cpp)
 	if (volume <= 0)
 		return NULL;
 
@@ -562,6 +563,9 @@ FSoundChan *SoundEngine::StartSound(int type, const void *source,
 	}
 
 	float pitch = spitch > 0 ? spitch : CalcPitch(sfx->PitchMask, defpitch, defpitchmax);
+	if (DD_Next.on) pitch *= DD_Next.pitch; // Doomerfall: the loaded ammo's shot
+	GSnd->DD_NextBass = DD_Next.on ? DD_Next.bass : 0.f;
+	GSnd->DD_NextTreble = DD_Next.on ? DD_Next.treble : 0.f;
 	if (chanflags & CHANF_EVICTED)
 	{
 		chan = NULL;
@@ -588,6 +592,7 @@ FSoundChan *SoundEngine::StartSound(int type, const void *source,
 			chan = (FSoundChan*)GSnd->StartSound (sfx->data, float(volume), pitch, startflags, NULL, startTime);
 		}
 	}
+	GSnd->DD_NextBass = GSnd->DD_NextTreble = 0.f;
 	if (chan == NULL && (chanflags & CHANF_LOOP))
 	{
 		chan = (FSoundChan*)GetChannel(NULL);
@@ -624,6 +629,7 @@ FSoundChan *SoundEngine::StartSound(int type, const void *source,
 		chan->DistanceScale = float(attenuation);
 		chan->SourceType = type;
 		chan->UserData = 0;
+		if (DD_Next.on) DD_ToneChannel(chan, DD_Next, false); // the volume, pitch and tone are already in its start
 		if (type == SOURCE_Unattached)
 		{
 			chan->Point[0] = pt->X; chan->Point[1] = pt->Y; chan->Point[2] = pt->Z;
@@ -1074,6 +1080,44 @@ void SoundEngine::SetPitch(FSoundChan *chan, float pitch)
 	assert(chan != nullptr);
 	GSnd->ChannelPitch(chan, max(0.0001f, pitch));
 	chan->Pitch = pitch;
+}
+
+//==========================================================================
+//
+// Doomerfall: the loaded ammo's change to a shot's sound (dd_shotsound.cpp)
+//
+// A channel gets the tone once. DD_ToneJustStarted catches a shot's sound
+// started just before the gun's shot in the same tic.
+//
+//==========================================================================
+
+void DD_DebugPrintf(const char *format, ...); // playsim/dd_log.h
+
+void SoundEngine::DD_ToneChannel(FSoundChan *chan, const DDTone &tone, bool playing)
+{
+	if (chan->DD_Toned) return;
+	chan->DD_Toned = true;
+	chan->DD_Bass = tone.bass;
+	chan->DD_Treble = tone.treble;
+	if (playing && chan->SysChannel != nullptr)
+	{
+		chan->Volume *= tone.volume;
+		GSnd->ChannelVolume(chan, chan->Volume);
+		SetPitch(chan, chan->Pitch * tone.pitch);
+		GSnd->DD_ChannelTone(chan);
+	}
+	DD_DebugPrintf("ammo sound: %s %s channel %d volume %.3f pitch %.3f bass %.1f treble %.1f\n", playing ? "after" : "at start",
+		GetSoundName(chan->OrgID), chan->EntChannel, chan->Volume, chan->Pitch, chan->DD_Bass, chan->DD_Treble);
+}
+
+void SoundEngine::DD_ToneJustStarted(int sourcetype, const void *source, const DDTone &tone)
+{
+	for (FSoundChan *chan = Channels; chan != NULL; chan = chan->NextChan)
+	{
+		if (chan->SourceType == sourcetype && chan->Source == source && (chan->ChanFlags & CHANF_JUSTSTARTED) &&
+			!(chan->ChanFlags & (CHANF_EVICTED | CHANF_LOOP)))
+			DD_ToneChannel(chan, tone, true);
+	}
 }
 
 //==========================================================================
