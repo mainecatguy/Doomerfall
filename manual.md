@@ -756,35 +756,57 @@ day whatever the shop's delivery days. Goods nobody buys
 stay on the shelf: cheap things sell to other customers within days, expensive pieces such as Daedric weapons can stay
 for months.
 
-Regular ammo has no material, so it goes by its plain name: Bullets, Shells, Rockets, Energy Cells. Every other tier
-puts its material first, such as Silver Bullets.
+**Every kind of ammo.** Regular ammo has no material, so it goes by its plain name: Bullets, Shells, Rockets, Energy Cells. Shells and bullets
+of the other tiers each have a name of their own, below. Rockets and cells put the material first, such as Silver
+Rockets. Every ammo's info in the inventory says what it does. Damage is compared with Regular ammo from the same gun,
+and your gun's material, skills and attributes multiply it as usual.
 
-**Special bullets.** Three bullet tiers change the shot itself instead of adding a damage bonus:
+**Shells**
 
-- **Moonstone (Gemini Rounds):** every round fires two bullets, each at 70% damage (140% in all). The second flies a
-  little wider than the gun's own spread, so the two can hit different enemies.
-- **Orichalcum (Small Gauge):** every round is a small shell of five pellets at 37% damage each (185% in all), spread
-  like a shotgun's. The gun still counts as its own kind: a pistol is still a pistol.
-- **Ebony (Black Powder):** one bullet at 340% damage, but the gun rests on its idle frame between shots, so it fires at
-  half its normal speed. Reloading is not slowed. Each bullet also passes into one more enemy.
+| Tier | Name | What it does |
+|---|---|---|
+| Regular | Shells | Ordinary buckshot. |
+| Steel | Steel Slugs | One heavy slug per barrel carries that barrel's whole blast, +20% damage. Much tighter spread, so it is accurate at range. |
+| Silver | Silver Shells | Ordinary buckshot, +10% damage. |
+| Moonstone | Fine Buckshot | Twice the pellets, each lighter: 30% more damage in total, at the gun's normal spread. |
+| Dwemer | Dwemer Centurion Slugs | Two slugs per barrel, +35% damage in total. Tighter spread. |
+| Adamantium | Adamantium Penetrators | Half the pellets, each far heavier, +20% damage in total. A little tighter, and every pellet passes into one more enemy behind, which takes full damage. |
+| Orichalcum | Orichalcum Razor Buckshot | Ordinary damage, and every pellet that hits makes the enemy bleed for as much again over 3 seconds (200% in all). Bleeding stacks without limit. |
+| Mithril | Mithril Buckshot | Ordinary buckshot, +40% damage, a tenth of the weight. |
+| Ebony | Ebony Sand | Ten grains for every pellet, in a cloud twice as wide and tall as the gun's spread (at most 4.5 degrees wider each way). 400% damage up to 6 metres, then less: 300% at 12 m, 200% at 18 m, about 130% at 24 m, nothing from 36 m. |
+| Daedric | Daedric Shells | +50% damage, every pellet passes into one more enemy, and every enemy hit burns for as much again over 3 seconds (300% in all). |
 
-Flat skill bonuses count once per shot: Gemini's two bullets and Small Gauge's five pellets share one.
+A Double or Quad Shotgun fires each barrel's slugs separately: both barrels of Steel Slugs are two slugs.
 
-**Ammo that pierces, bleeds, burns and fragments.** Some tiers do something extra where they hit:
+**Bullets**
 
-- **Adamantium bullets and shells:** each bullet or slug passes through its enemy into one more behind it, which takes
-  full damage. Bullets +20%, shells +20% (half the pellets, each far heavier).
-- **Dwemer bullets (Frag Rounds):** +35% damage, and each hit throws three fragments behind the enemy, each worth a
-  third of the hit. With Pistols 100 on a pistol, that makes six fragments.
-- **Orichalcum shells (Razor Buckshot):** normal damage, and every pellet that hits makes the enemy bleed for as much
-  again over 3 seconds. Bleeding stacks without limit.
-- **Daedric bullets and shells:** +50% damage, each hit passes into one more enemy, and every enemy hit burns for as
-  much again over 3 seconds, stacking without limit. It is the same burn plasma sets, so plasma at Energy Weapons 50 or
-  more can set it off.
+| Tier | Name | What it does |
+|---|---|---|
+| Regular | Bullets | Ordinary rounds. |
+| Steel | Steel Bullets | +20% damage. |
+| Silver | Silver Bullets | +10% damage. |
+| Moonstone | Gemini Rounds | Every round fires two bullets at 70% damage each (140% in all). The second flies a little wider than the gun's own spread, so the two can hit different enemies. |
+| Dwemer | Dwemer Frag Rounds | +35% damage, and each hit throws three fragments behind the enemy, each worth a third of the hit. With Pistols 100 on a pistol, that makes six fragments. |
+| Adamantium | Adamantium Bullets | +20% damage, and each bullet passes into one more enemy behind, which takes full damage. |
+| Orichalcum | Orichalcum Small Gauge | Every round is a small shell of five pellets at 37% damage each (185% in all), spread like a shotgun's. The gun still counts as its own kind: a pistol is still a pistol. |
+| Mithril | Mithril Bullets | +40% damage, a tenth of the weight. |
+| Ebony | Ebony Black Powder | One bullet at 340% damage that passes into one more enemy, but the gun rests on its idle frame between shots, so it fires at half its normal speed. Reloading is not slowed. |
+| Daedric | Daedric Bullets | +50% damage, each bullet passes into one more enemy, and every enemy hit burns for as much again over 3 seconds (300% in all). |
 
-Passing through adds to the skills: with Automatics 50 or Rifles 50, an Adamantium bullet goes through two enemies
-instead of one. These effects come only from guns that fire bullets or pellets; a gun that fires projectiles or a
-rail keeps the tier's ordinary damage bonus instead.
+**Rockets and cells** add a plain damage bonus by material: Steel +20%, Silver +10%, Moonstone +35%, Dwemer +50%,
+Adamantium +60%, Orichalcum +70%, Mithril +40%, Ebony and Daedric +100%.
+
+**Weights.** Moonstone ammo weighs half as much as Regular, Mithril a tenth, and Dwemer and Ebony twice as much.
+
+**How the effects add up.**
+
+- Flat skill bonuses count once per shot: Gemini's two bullets and Small Gauge's five pellets share one.
+- Passing through adds to the skills: with Automatics 50 or Rifles 50, an Adamantium bullet goes through two enemies
+  instead of one.
+- Daedric's burn is the same burn plasma sets, so plasma at Energy Weapons 50 or more can set it off.
+- These effects come only from guns that fire bullets or pellets. A gun the ammo cannot change (one that fires
+  projectiles or a rail, or a shotgun with a fixed pattern) gets the material's plain bonus above instead, with no
+  other effect. Ebony Black Powder still makes such a gun fire at half speed.
 
 **Changing ammo.** The **Change Ammo** control (**V**; Options, Customize Controls, Doomerfall Controls) loads the next tier
 you carry for the gun in your hands. The gun reloads with it, and a notice such as "Loading Silver Bullets." shows at
