@@ -3,7 +3,6 @@
 // Exactness follows dd_tint_core.cpp's notes: numpy's FMA chain for OKLab, pairwise sums, linear percentiles, x ** .5 as
 // sqrt, x ** 2 as x * x, np.rint and round() as round-half-even.
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -19,12 +18,6 @@ static constexpr int W = CanvasW, H = CanvasH, N = W * H;
 static const double PI = 3.141592653589793238462643383279502884, R2D = 180.0 / PI, D2R = PI / 180.0;
 
 const char *const AmmoNames[NAMMO] = {"Regular", "Steel", "Silver", "Moonstone", "Dwemer", "Adamantium", "Orichalcum", "Mithril", "Ebony", "Daedric"};
-
-const char *const StageNames[NSTAGE] = {"tint", "pick", "split", "ammo", "compose", "metal"};
-std::atomic<int64_t> stageNs[NSTAGE];
-static int64_t NowNs() { return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
-StageClock::StageClock(Stage s) : stage(s), t0(NowNs()) {}
-StageClock::~StageClock() { stageNs[stage] += NowNs() - t0; }
 
 // ================================================================ the owner's tables (decompose.py, ammo_fx.py)
 
@@ -327,7 +320,6 @@ int AlignWhole(const uint8_t *F, const uint8_t *P, int &by, int &bx)
 
 Pick PickPre(const uint8_t *F, const vector<const uint8_t *> &candidates)	// decompose.pick_pre
 {
-	const StageClock clock(StagePick);
 	int drawn = 0, best = -1;
 	for (int i = 0; i < N; i++) drawn += On(F, i);
 	Pick pick;
@@ -419,7 +411,6 @@ static Mask NotFlashArea(const char *frame)	// decompose.not_flash_area, or empt
 
 Decomp Decompose(const uint8_t *F, const uint8_t *P, int sy, int sx, const ddtint::GunColours &gc, const char *frame, bool haloGun)
 {
-	const StageClock clock(StageSplit);
 	Mask drawn(N), gunColour(N);
 	VD LF(N, 0), satF(N, 0);
 	for (int i = 0; i < N; i++)
@@ -736,7 +727,6 @@ static Image Lance(const Image &flash, const Mask &gun)
 
 Shot ApplyAmmo(const Decomp &d, int ammo, const char *gunName)	// ammo_fx.apply, up to the metal
 {
-	const StageClock clock(StageAmmo);
 	const std::string gun = gunName ? gunName : "";
 	Shot s; s.flash = d.flash; s.halo = d.halo; s.change = d.change;
 	const Rim rim(d.flash);
@@ -820,13 +810,9 @@ static Image LitGun(const Decomp &d, const VD &change, double scale, int metal)
 
 void Compose(const Decomp &d, const Shot &s, int metal, uint8_t *out)	// the end of ammo_fx.apply, and recolour.rebuild
 {
-	const StageClock clock(StageCompose);
 	const double scale = std::min(s.kept, 1.0);	// a smaller flash throws less light
 	if (metal >= 0)	// the light is drawn into the metal gun
-	{
-		const StageClock metalClock(StageMetal);
 		memcpy(out, LitGun(d, s.change, scale, metal).data(), size_t(N) * 4);
-	}
 	else
 	{
 		memcpy(out, d.gun.data(), size_t(N) * 4);

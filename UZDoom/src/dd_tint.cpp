@@ -91,7 +91,7 @@ struct Set
 	std::atomic<int> left{0}, pickupLeft{0};
 	bool queued = false;			// game thread only: sources read and frames handed to the worker
 	bool inHand = false;			// drawn as the gun in hand at least once (for the log)
-	int64_t lastDrawMs = 0, queuedNs = 0, readNs = 0;	// readNs: reading the sources Queue read at once
+	int64_t lastDrawMs = 0, queuedNs = 0;
 	std::atomic<int64_t> workNs{0}, doneNs{0};
 	size_t bytes = 0;
 };
@@ -248,6 +248,7 @@ std::vector<Entry *> PreCandidates(const Set *s, const Entry *firing)
 // with the candidate normal frame that matches best, or else its planned pre-shot frame.
 const ddflash::Decomp &FlashLayers(Set *s, Entry *e)
 {
+	const ddflash::StageClock clock(ddflash::StageLayers);
 	GunPrep &g = PrepFor(s);
 	auto &d = g.flash[e->src];
 	if (d) return *d;
@@ -271,6 +272,7 @@ const ddflash::Decomp &FlashLayers(Set *s, Entry *e)
 // A firing frame of a shell or bullet gun (ammo_fx.draw): the loaded ammo's flash, on the gun in the set's metal or its own look.
 void FlashFrame(Entry *e)
 {
+	const ddflash::StageClock clock(ddflash::StageFlash);
 	Set *s = e->set;
 	int down = 0;
 	const char *swap = s->ammo == ddflash::Regular ? nullptr : ddflash::SwapFrame(e->src->GetName().MakeUpper().GetChars(), down);
@@ -348,7 +350,7 @@ void Work()
 		const int64_t t0 = NowNs();
 		e->px.assign(PixelCount(e), 0);
 		if (e->cw > 0 && e->flashOut) FlashFrame(e);
-		else if (e->cw > 0) { const ddflash::StageClock clock(ddflash::StageTint); Convert(e, out); }
+		else if (e->cw > 0) Convert(e, out);
 		if (!e->keepIn) { std::vector<uint8_t>().swap(e->in); std::vector<uint8_t>().swap(e->full); }
 		const int64_t t1 = NowNs();
 		bool last;
@@ -513,7 +515,6 @@ void Queue(Set *s, bool front)
 		else s->unread.push_back(e);
 	}
 	const int64_t t1 = NowNs();
-	s->readNs = t1 - t0;
 	s->queued = true;
 	s->workNs = 0;
 	s->queuedNs = t1;
@@ -934,23 +935,9 @@ bool DD_TintTestTakesFlashes(const char *cls)
 	return c && TakesNewFlashes(c) && IsGun(c);
 }
 
-void DD_TintTestForget(const char *cls, bool keepFile)
+void DD_TintTestForget(const char *cls)
 {
-	PClassActor *c = PClass::FindActor(cls);
-	if (!c) return;
-	const FName base = BaseName(c);
-	for (auto &kv : sets)
-		if (std::get<0>(kv.first) == base) { FreeSet(kv.second); kv.second->gc.reset(); }
-	auto it = preps.find(base.GetChars());
-	if (it == preps.end()) return;
-	prepBytes -= it->second->bytes;
-	std::error_code ec;
-	if (!keepFile && !it->second->file.path.empty()) std::filesystem::remove(it->second->file.path, ec);
-	preps.erase(it);
-}
-
-double DD_TintTestReadMs(const char *cls, int material, int ammo)
-{
-	PClassActor *c = PClass::FindActor(cls);
-	return c ? SetFor(c, material - 2, ammo)->readNs / 1e6 : -1;
+	const FName base = BaseName(PClass::FindActor(cls));
+	for (auto &kv : sets) if (std::get<0>(kv.first) == base) FreeSet(kv.second);
+	preps.erase(base.GetChars());
 }

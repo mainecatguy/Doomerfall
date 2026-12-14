@@ -7,11 +7,15 @@
 // more detail: in their own look and the Daedric metal, every ammo equipped cold, Adamantium equipped again from the
 // disk cache only ("disk"), and the reload from Regular to every other ammo.
 //
-// Each line: wall (the game thread's wait, reading the sources included), read (reading the sources), worker (all the
-// worker's time on the set) and the worker's stages (ddflash::StageNames; metal is inside compose).
-// The tint cache folder should be a scratch one (-ddtintcache), since cold runs delete the gun's cache file.
+// Each line: wall (the game thread's wait), read (wall - worker: reading the sources on the game thread, plus handing
+// over), worker (all the worker's time on the set), and how the worker's time divides: tint (the normal frames' material
+// tint and copies), layers (splitting the firing frames into layers, decompose.py: pick and split) and draw (the ammo's
+// flash and the gun in its metal, ammo_fx.apply and gun_metal.py).
+// The tint cache folder should be a scratch one (-ddtintcache), since cold runs delete the gun's cache file. The gun's
+// colour table (Set::gc) is kept when a gun is forgotten; it is small next to the rest.
 #include <chrono>
 #include <cstring>
+#include <filesystem>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -27,11 +31,30 @@
 
 FARG_ADVANCED(ddflashtime, "Doomerfall", "guns", "Ammo flash test only: times drawing these guns (or all) with nothing in memory, then quits.");
 
+namespace ddflash	// the stage clocks dd_tint.cpp starts (dd_flash.h)
+{
+std::atomic<int64_t> stageNs[NSTAGE];
+static int64_t NowNs() { return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+StageClock::StageClock(Stage s) : stage(s), t0(NowNs()) {}
+StageClock::~StageClock() { stageNs[stage] += NowNs() - t0; }
+}
+
+const char *DD_TintTestCacheDir();	// dd_tint_test.cpp (-ddtintcache)
+
 namespace
 {
 const int Daedric = 7 + 2;	// Daggerfall material number (ddtint index + 2)
 
 double Ms(std::chrono::steady_clock::time_point t0) { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); }
+
+// Forgets the gun: its sets, prepared frames and layers, and unless keepFile its tint cache file.
+void Forget(const std::string &gun, bool keepFile)
+{
+	if (!DD_TintTestTakesFlashes(gun.c_str())) return;	// not a gun with flashes (or no such class): Time logs it
+	DD_TintTestForget(gun.c_str());
+	std::error_code ec;
+	if (!keepFile && DD_TintTestCacheDir()) std::filesystem::remove(std::filesystem::path(DD_TintTestCacheDir()) / (gun + ".ddtc"), ec);
+}
 
 // Converts the gun's in-hand set and logs its times. material: Daggerfall's number, or 1 for the gun's own look.
 double Time(const std::string &gun, const char *what, int material, int ammo)
@@ -42,20 +65,19 @@ double Time(const std::string &gun, const char *what, int material, int ammo)
 	const double worker = DD_TintTestConvert(gun.c_str(), material, frames, ammo);
 	const double wall = Ms(t0);
 	if (worker < 0) { DD_DebugPrintf("DDTIME %s: cannot convert\n", gun.c_str()); return -1; }
-	std::string stages;
-	for (int i = 0; i < ddflash::NSTAGE; i++) stages += FStringf(" %s=%.1f", ddflash::StageNames[i], ddflash::stageNs[i] / 1e6).GetChars();
-	DD_DebugPrintf("DDTIME %s %s %s %s frames=%d wall=%.1f read=%.1f worker=%.1f%s\n", gun.c_str(), what,
-		material >= 2 ? ddtint::Names[material - 2] : "Own", ddflash::AmmoNames[ammo], frames, wall,
-		DD_TintTestReadMs(gun.c_str(), material, ammo), worker, stages.c_str());
+	const double flash = ddflash::stageNs[ddflash::StageFlash] / 1e6, layers = ddflash::stageNs[ddflash::StageLayers] / 1e6;
+	DD_DebugPrintf("DDTIME %s %s %s %s frames=%d wall=%.1f read=%.1f worker=%.1f tint=%.1f layers=%.1f draw=%.1f\n", gun.c_str(), what,
+		material >= 2 ? ddtint::Names[material - 2] : "Own", ddflash::AmmoNames[ammo], frames, wall, wall - worker, worker,
+		worker - flash, layers, flash - layers);
 	return wall;
 }
 
 void Sweep(const std::string &gun)
 {
-	DD_TintTestForget(gun.c_str(), false);
+	Forget(gun, false);
 	Time(gun, "cold", Daedric, ddflash::Adamantium);
 	Time(gun, "reload", Daedric, ddflash::Daedric);
-	DD_TintTestForget(gun.c_str(), false);
+	Forget(gun, false);
 }
 
 void Detail(const std::string &gun)
@@ -64,18 +86,18 @@ void Detail(const std::string &gun)
 	{
 		for (int a = 0; a < ddflash::NAMMO; a++)
 		{
-			DD_TintTestForget(gun.c_str(), false);
+			Forget(gun, false);
 			Time(gun, "cold", material, a);
 		}
-		DD_TintTestForget(gun.c_str(), true);
+		Forget(gun, true);
 		Time(gun, "disk", material, ddflash::Adamantium);
 		for (int a = 1; a < ddflash::NAMMO; a++)
 		{
-			DD_TintTestForget(gun.c_str(), true);
+			Forget(gun, true);
 			Time(gun, "equip", material, ddflash::Regular);
 			Time(gun, "reload", material, a);
 		}
-		DD_TintTestForget(gun.c_str(), false);
+		Forget(gun, false);
 	}
 }
 }

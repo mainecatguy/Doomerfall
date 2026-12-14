@@ -5,8 +5,7 @@ median of each stage. With a sweep (-ddflashtime all), also the N slowest guns b
 import re, statistics, sys
 from collections import defaultdict
 
-FIELDS = ['wall', 'read', 'worker', 'tint', 'pick', 'split', 'ammo', 'compose', 'metal']
-
+FIELDS = ['wall', 'read', 'worker', 'tint', 'layers', 'draw']
 
 def main():
     args = sys.argv[1:]
@@ -19,6 +18,9 @@ def main():
             if not m:
                 continue
             vals = dict(kv.split('=') for kv in m.group(6).split())
+            if 'pick' in vals:  # an older log: fold its stages into today's
+                vals['layers'] = float(vals['pick']) + float(vals['split'])
+                vals['draw'] = float(vals['ammo']) + float(vals['compose'])
             rows[(m.group(1), m.group(2), m.group(3))].append({k: float(vals[k]) for k in FIELDS} | {'ammo_name': m.group(4), 'frames': int(m.group(5))})
     print('gun case look (n ammos, frames): median wall / max wall (ammo) | medians: ' + ' '.join(FIELDS[1:]))
     for (gun, case, look), rs in sorted(rows.items()):

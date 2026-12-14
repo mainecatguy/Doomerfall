@@ -59,10 +59,9 @@ const char *SwapFrame(const char *frame, int &down);
 // The swap's move: the composed other frame shifted down; rows below its gun's lowest row are cleared.
 void SwapShift(const Decomp &other, int down, uint8_t *canvas);
 
-// Worker time per stage of drawing a gun, summed since the last reset: for the logs and -ddflashtime. Compose's metal
-// stage is inside Compose, and Pick and Split are what a firing frame's layers cost the first time.
-enum Stage { StageTint, StagePick, StageSplit, StageAmmo, StageCompose, StageMetal, NSTAGE };
-extern const char *const StageNames[NSTAGE];
+// Worker time on flash frames, summed: whole flash frames, and of that their layers. Defined in dd_flash_time.cpp (test
+// only, -ddflashtime); dd_tint.cpp starts one clock per stage.
+enum Stage { StageFlash, StageLayers, NSTAGE };
 extern std::atomic<int64_t> stageNs[NSTAGE];
 struct StageClock
 {
