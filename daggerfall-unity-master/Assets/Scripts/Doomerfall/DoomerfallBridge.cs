@@ -177,6 +177,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             DoomerfallSkillsNowTest.Attach(gameObject, sync, Environment.GetCommandLineArgs()); // test only: -dfskillsnowtest
             DoomerfallFistFatigueTest.Attach(gameObject, sync, Environment.GetCommandLineArgs()); // test only: -dffisttest
             DoomerfallEnchantSkillsTest.Attach(gameObject, sync, Environment.GetCommandLineArgs()); // test only: -dfenchantskillstest
+            DoomerfallHotkeyArmorTest.Attach(gameObject, sync, Environment.GetCommandLineArgs()); // test only: -dfhotkeyarmortest
             faces = new DoomerfallFaces(this);
             hudArt = new DoomerfallHudArt(this);
             hotkeyRow = new DoomerfallHotkeyRow(this);

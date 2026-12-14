@@ -603,7 +603,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 if (item.IsEquipped)
                 {
-                    player.ItemEquipTable.UnequipItem(item);
+                    player.ItemEquipTable.UnequipItem(item.EquipSlot); // the slot overload stops its enchantments; UnequipItem(item) does not
                     player.UpdateEquippedArmorValues(item, false);
                 }
                 else
