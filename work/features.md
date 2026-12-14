@@ -295,10 +295,10 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 
 ### Melee, punch and kick
 - Icon: 👊
-- Status: started
-- Works: The fist is always on key 1, punch and kick use Daggerfall fatigue, and Strength raises melee damage.
-- Missing: Kicking with any weapon out is not built.
-- Open work: queue/keybinds/ran/02.opus.kick-with-any-weapon.md
+- Status: playable
+- Works: The fist is always on key 1, punch and kick use Daggerfall fatigue, Strength raises melee damage, and F kicks with any weapon out while you keep firing.
+- Missing: DRLA's Gothic/Geo gauntlet frames before and after the kick are not drawn. Kick sounds use their own channels, so they do not cut off the gun's sounds as DRLA's do.
+- Open work: none
 - Lanes: drlafatigue
 - Checked: 2026-12-13
 - Test save: none
@@ -1014,8 +1014,8 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Icon: 🪟
 - Status: playable
 - Works: Daggerfall's windows, in its font, show over the paused Doom view and the mouse works.
-- Missing: Forced answer windows can still be skipped with the close key.
-- Open work: queue/answerwindows/ran/01.sonnet.forced-answer-windows.md
+- Missing: the Create Item list's close-key block has not been run in a test.
+- Open work: none
 - Lanes: menus, menufont, menumouse, menures, menubackdrop, tabmenu
 - Checked: 2026-12-13
 - Test save: none
@@ -1024,10 +1024,10 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 
 ### Controls and key layout
 - Icon: 🎮
-- Status: started
-- Works: Use is the single interact key, Tab opens the menu, P the sheet and Backspace the spellbook.
-- Missing: The owner's default key layout is not built.
-- Open work: queue/keybinds/ran/01.opus.default-keys.md
+- Status: playable
+- Works: The owner's default key layout on a fresh install (F kick, G cast, C character, B spellbook, T fast travel and the rest), keeping keys you changed; plain Doom keeps its keys.
+- Missing: The hotkey modifier keys (Ctrl, Alt) can't be moved to other keys.
+- Open work: none
 - Lanes: keybinds, usekey, statuskey
 - Checked: 2026-12-13
 - Test save: none
@@ -1104,8 +1104,8 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Icon: 🔌
 - Status: playable
 - Works: Daggerfall Unity and UZDoom share position, HP, time and state through a bridge, started by a launcher that closes both together.
-- Missing: A paused game can still run in the other, and some network commands misparse.
-- Open work: queue/pausesync/ran/01.opus.pause-sync.md, oversights/20261212-net-command-misparse.md, backlog/turn-off-daggerfalls-3d-simulation.md
+- Missing: Some network commands misparse. Pausing Doom when Daggerfall pauses for any other reason is not built (it would lock both games paused); see work/notes/20261213-162759-pausesync.md.
+- Open work: oversights/20261212-net-command-misparse.md, backlog/turn-off-daggerfalls-3d-simulation.md
 - Lanes: bridge, bridgeversion, netcommand, netevents, busyheartbeat, launcher, sync, harness
 - Checked: 2026-12-13
 - Test save: none

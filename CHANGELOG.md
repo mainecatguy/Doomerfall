@@ -5,9 +5,16 @@ What is done on the project, newest first. Agents do not need to read this unles
 ## Current state
 
 - **Current game:** run `D:\dev\DoomDaggerfall-loop\play\play.bat`, then choose New Game. It is built from `integration` at `f0e1ed9f` (2026-12-13). Rebuild it with `python scripts/play/install.py` (copying a newer build there needs the owner's OK).
-- **Integration:** `7f686021` (2026-12-13). The sections below say what each merge added.
+- **Integration:** `da6aa31a` (2026-12-13). The sections below say what each merge added.
 
 ## 2026-12-13
+
+- The owner's default key layout is set on a fresh install: WASD, G cast, V change ammo, T fast travel, H transport, Z rest, C character, B spellbook, M map, and the rest of the owner's table. Keys you already changed are kept, and plain Doom keeps its normal keys. DRLA loses its default V, B, C and M binds. Every Daggerfall window key was pressed in a paired run and opened its window, except the spellbook: that test character carries none. ([notes](work/notes/20261213-162759.md))
+- F kicks with any weapon out, with the fist's damage, reach, boots and fatigue, and you can keep firing and reloading while you kick. The leg is drawn behind the gun where the fist's kick appears, and the kick counts as Hand-to-Hand with none of the gun's bonuses. ([notes](work/notes/20261213-192623.md))
+- Pausing Doom (Escape menu, console or Pause key) now pauses Daggerfall too, so poison, disease and the clock stop. The window going to the background also pauses both by default, but play.bat turns that off (i_pauseinbackground 0). Daggerfall also carries on after Doom's death menu and after its title screen. Fast travel to a town not yet converted shows "Loading..." at once and no game time passes while it loads (about 49 s in the latest slowed test, 47 s in the first). The bridge changed. ([notes](work/notes/20261213-162759-pausesync.md), [continued](work/notes/20261213-192623-pausesync.md))
+- Doom's close key no longer skips a Daggerfall question that needs an answer: quest Yes/No and multiple-choice boxes, the court's questions and sentence. The Create Item list is changed too, but no test has run it yet. Ordinary windows still close. ([notes](work/notes/20261213-192623-answerwindows.md))
+- Tracking work: the work lists became one file per item, written by a script, and the card queue is kept in git. Owner-approved flash cards 1 to 4 (held for the F14 merge) and draft ammo-type cards (in refinement, not approved) were added, not yet built. ([notes](work/notes/20261213-ammo-and-flash-handover.md))
+- Owner rulings: Daedric ammo burns like Energy Weapons, with no fire trail for now, and 20 ms covers redrawing a whole gun ([gamedesign/decisions](gamedesign/decisions.md)). Adherence to your role and its process is not optional ([AGENTS.md](AGENTS.md)).
 
 - The play folder has Gun Test saves (every gun in every material, at five skill levels) and a Magic Test save. The tools that make them now cope with Schism's lower-case "game saved". ([how to remake them](tools/test_saves/README.md))
 - Townspeople spend the day all over town, houses included, instead of crowding shops and taverns. They stand in pairs and small circles facing each other, or alone. In a simulated City of Daggerfall, shops draw 2.7 times a house's crowd for their size (was 11) and taverns 4.5 times (was 9). The bridge changed, so both games must be rebuilt. ([notes](work/notes/20261212-231805.md))
