@@ -23,16 +23,19 @@ Change the gun's own firing sound with the loaded ammo. The numbers are the same
 | Orichalcum | 120% | 0.76 | 0 | 0 |
 | Mithril | 50% | 1.05 | -6 dB | 0 |
 | Ebony Sand (shells) | 130% | 0.88 | +6 dB | 0 |
-| Ebony Black Powder (bullets) | 160% | 0.69 | +9 dB | 0 |
+| Ebony Black Powder (bullets) | 120% | 0.69 | +9 dB | 0 |
 | Daedric | 140% | 0.81 | +6 dB | 0 |
 
-The owner set these by ear in F14's sound tool. Bass and treble are F14's starting numbers, which the owner heard and left alone. Bass is
+The owner set these by ear in F14's sound tool, and later lowered Black Powder from 160%. Bass and treble are F14's starting numbers, which the owner heard and left alone. Bass is
 everything below 200 Hz, treble everything above 3000 Hz, and lower pitch also plays slower.
 
 **Volume rules:**
-- Every gun's sounds start at 85% of today's volume, with any ammo, so there is room to go up.
+- Every gun's sounds start at 85% of today's volume, with any ammo, so there is room to go up. 94 of the 97 shell and bullet guns play at
+  100% today (F14), so on those any ammo over about 118% ends at the 100% limit.
 - The table multiplies that volume, up to 100% and never past it. A sound already at 100% gets no louder.
-- Never change the player's volume settings, and never cut off or distort a sound to make it louder.
+- To make up for the 85%, Doomerfall's default master volume goes from 50% to 60%. The effects volume already defaults to 100%, its highest. This
+  is only the default for new players: a player's saved settings stay as they are.
+- Never change a volume the player has set, and never cut off or distort a sound to make it louder.
 
 **Bass and treble:** the engine has no control for these on a single sound. F14's untried idea is to make changed copies of the sounds when the
 game loads. Nearly all the firing sounds are recorded close to maximum, so a copy with more bass needs to be made quieter to fit, or it
@@ -56,10 +59,13 @@ On volume (owner, 2026-12-13):
 
 > as for volume like yeah do it without truncating sound if sound would get truncated over the top of the range or something would get messed up I guess maybe just instead hit 100% it's not a huge deal if you can't go over 100% especially if that has undesirable side effects. The one thing I don't want to happen is to find out we're overriding the user's sound settings or breaking something fundamental to make sounds louder than 100%. So the rule on sounds over 100% is like doon't change the users volume don't fuck something up don't do anything crazy if it can't be done without actually fucking something up that being said I think many sounds ARE under 100% volume where we actually would make them louder without them breaking the sound effect max... so we only make things louder proportional to their current max... any sounds that are already topping out the loudest volume the SFX channel can play on DO NOT get any more loud anywhere... so we scale up sound linearly up to the natural max of their settings if we have such slack to do that for overmax sound but we DO NOT go over 100%. Additionally we might by default reduce all gun sounds by say 15% so we have room to move up. So if we don't already initially guns start at 85% or so.
 
+> what are doom's defaults for sound volume settings. Whatever they are change our defaults so there's a correction for us starting at 85% while doing this. So we'll play gun sounds from 85% but also turn up the user's settings a little like 10% or something. Anyway, as for Black Powder, maybe 160% was too loud anyway, I'm good with 120%.
+
 Done when:
 - Every shell and bullet gun's shot changes with the loaded ammo, on every shot, and follows the table and the volume rules. Regular ammo, reloads and other gun sounds
   change only by the 85%.
-- No sound plays above 100% or distorts, and the player's volume settings are never changed.
+- No sound plays above 100% or distorts, and a player's saved volume settings are never changed.
+- A new player starts with the master volume at 60%.
 - A louder ammo is louder than Regular wherever the gun has room. The notes list the guns where it isn't.
 - The notes give the owner a short list of guns and ammos to listen to.
 
