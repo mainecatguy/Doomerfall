@@ -1,0 +1,6 @@
+225808.940 encounters: outdoor b0001b6556a5c000 GiantBat sent at 3593110,11190748 (Wilderness 'Wilderness' area level 1)
+225808.980 encounters: outdoor b0001b6556a5c000 has a living member (Doom)
+225834.925 monsters: death b0001b6556a5c000, outdoor grid pack member 0
+225837.409 monsters: death b0001b6556a5c001, outdoor grid pack member 1
+225837.423 encounters: outdoor b0001b6556a5c000 all dead (Doom)
+226656.296 encounters: outdoor b0001b6556a5c000 came near, all dead: no encounter
