@@ -31,7 +31,7 @@ python scripts/tracking/tracking.py check                              finds dea
 The note taker runs after each card in a lane and once after each group of merges. It files design questions in `work/questions-unchecked.md` and suspected bugs in `work/oversights/` (both for the product owner), unfinished pieces of merged cards in the backlog, and lines for you in `work/secretary-to-manager.md`. It never decides on blocked cards; you do (owner, 2026-11-27).
 
 - **At every lane end, read `work/secretary-to-manager.md` and act on it** (owner, 2026-11-27): blocked cards, merge checks, review flags, harness notes, stale text. It is an inbox: delete each line once you have acted on it, so the file stays short (owner, 2026-12-03).
-- **The product owner handles questions and suspected bugs.** Ask the owner yourself only when the answer is blocking work right now. Record the answer in `gamedesign/decisions.md` the same day, as `work/product-owner.md` describes under "Questions".
+- **The product owner handles questions and suspected bugs.** Ask the owner yourself only when the answer is blocking work right now; the open questions are listed in `work/questions.md`. Record the answer in `gamedesign/decisions.md` the same day, as `work/product-owner.md` describes under "Questions".
 - **Cards blocked on missing information go back to refinement (owner, 2026-11-27).** When a card stops because
   information it needs cannot be determined (it needs an owner answer or design the card does not give), `move` it to
   refinement, saying in `--why` why it stopped and the branch and notes with the work so far. Other failures (bugs, build

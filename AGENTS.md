@@ -79,9 +79,7 @@ Below those, list file names, run numbers, and where you already looked for the 
 Ask an open question, not a menu: never "should it be A, B or C?" (owner, 2026-12-10). Do not give a preference. If you
 know of a real problem, state it as a fact.
 
-Worker agents never edit this file. In an overnight run, report questions through the `questions` status field. Otherwise, put them in a "Questions for the owner" section of your final report.
-
-@work/questions.md
+Worker agents never edit the question files. In an overnight run, report questions through the `questions` status field. Otherwise, put them in a "Questions for the owner" section of your final report.
 
 ## Suspected oversights
 
