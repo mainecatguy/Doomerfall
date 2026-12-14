@@ -15,3 +15,27 @@ doomerfall/hunting/scope		DFHRSCOP
 
 // The lockpicking minigame (zscript/DoomerfallLockpick.zs): the owner's own pick-breaking sound (2026-12-12).
 doomerfall/lockpick/break		DFLPBRK
+
+// The kick (zscript/DoomerfallKick.zs): DRLA's kick and fist-hit sounds, renamed (credits.txt), so the kick sounds the
+// same without DRLA.
+$random doomerfall/kick/swing { doomerfall/kick/swing1 doomerfall/kick/swing2 }
+doomerfall/kick/swing1		DFKICKS1
+doomerfall/kick/swing2		DFKICKS2
+$random doomerfall/kick/hit { doomerfall/kick/hit1 doomerfall/kick/hit2 }
+doomerfall/kick/hit1		DFKICKH1
+doomerfall/kick/hit2		DFKICKH2
+$random doomerfall/kick/fisthit { doomerfall/kick/fh1 doomerfall/kick/fh2 doomerfall/kick/fh3 doomerfall/kick/fh4 doomerfall/kick/fh5 doomerfall/kick/fh6 doomerfall/kick/fh7 doomerfall/kick/fh8 doomerfall/kick/fh9 doomerfall/kick/fh0 }
+doomerfall/kick/fh1			DFKFSTH1
+doomerfall/kick/fh2			DFKFSTH2
+doomerfall/kick/fh3			DFKFSTH3
+doomerfall/kick/fh4			DFKFSTH4
+doomerfall/kick/fh5			DFKFSTH5
+doomerfall/kick/fh6			DFKFSTH6
+doomerfall/kick/fh7			DFKFSTH7
+doomerfall/kick/fh8			DFKFSTH8
+doomerfall/kick/fh9			DFKFSTH9
+doomerfall/kick/fh0			DFKFSTH0
+$random doomerfall/kick/fistwall { doomerfall/kick/fw1 doomerfall/kick/fw2 doomerfall/kick/fw3 }
+doomerfall/kick/fw1			DFKFSTM1
+doomerfall/kick/fw2			DFKFSTM2
+doomerfall/kick/fw3			DFKFSTM3

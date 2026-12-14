@@ -37,6 +37,7 @@
 #include "v_video.h"
 
 void DD_BridgeLog(const char *text);
+void DD_DefaultKeys(); // dd_defaultkeys.cpp: Doomerfall's default keys, Find NPC's N among them
 
 namespace
 {
@@ -162,30 +163,6 @@ void Select(size_t index)
 	topText.clear();
 	active = true;
 	Log("findnpc: marker on %s, target kind %u id %016llx point %.1f %.1f", marker.label.c_str(), marker.target, (unsigned long long)marker.id, marker.x, marker.z);
-}
-
-// Find NPC's default key, N, also for configs from before it existed: once Daggerfall runs (a bridge session), N is
-// bound to it if nothing is bound to it yet and N is free. Once per config (the mod's dd_findnpc_keyset), so a player
-// who clears or moves it keeps that, and a key bound to anything else is never touched (N taken: tried next launch).
-// Here and not in the mod, because ZScript may change bindings only from menu code.
-void DefaultKey()
-{
-	static bool checked;
-	if (checked) return;
-	checked = true;
-	constexpr int KeyN = 0x31; // Doom's key code for N (the DirectInput scan code)
-	FBaseCVar *done = FindCVar("dd_findnpc_keyset", nullptr); // the Doomerfall mod's; nothing to do without it
-	if (!done || done->GetGenericRep(CVAR_Bool).Bool) return;
-	int first, second;
-	if (!Bindings.GetKeysForCommand("dd_findnpc", &first, &second))
-	{
-		if (Bindings.GetBinding(KeyN).IsNotEmpty()) { Log("findnpc: N is taken (%s): Find NPC has no key", Bindings.GetBinding(KeyN).GetChars()); return; }
-		Bindings.SetBind(KeyN, "dd_findnpc");
-		Log("findnpc: bound N to Find NPC");
-	}
-	UCVarValue yes;
-	yes.Bool = true;
-	done->SetGenericRep(yes, CVAR_Bool);
 }
 
 uint64_t ActorId(AActor *mo) { return uint64_t(uint32_t(mo->args[1])) << 32 | uint32_t(mo->args[0]); }
@@ -371,7 +348,7 @@ void DD_FindNpcFrame(dfb_session *session)
 	lastSession = session;
 	if (!session || gametic == lastTic) return;
 	lastTic = gametic;
-	DefaultKey();
+	DD_DefaultKeys();
 	if (topUntil >= 0 && gametic > topUntil) { topText.clear(); topUntil = -2; }
 	if (!active) return;
 	int area;

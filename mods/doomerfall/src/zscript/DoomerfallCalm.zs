@@ -112,7 +112,7 @@ class DoomerfallCalm : Inventory
 	static bool IsPunch(Actor inflictor, Actor source, int flags)
 	{
 		if (source == null || source.player == null || inflictor == null) return false;
-		if (inflictor.bMissile || (flags & DMG_EXPLOSION)) return false;
+		if (inflictor.bMissile || (flags & DMG_EXPLOSION) || inflictor is "DoomerfallKickPuff") return false; // our kick, not a punch
 		let w = source.player.ReadyWeapon;
 		class<Actor> fist = Actor.GetReplacement("Fist");
 		if (w == null || fist == null || w.GetClass() != fist) return false;
