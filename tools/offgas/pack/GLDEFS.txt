@@ -1,0 +1,29 @@
+// Gun smoke (test pack). Defined first, so it runs before the shimmer and the shimmer bends it too. Runs before the
+// weapon is drawn, so the gun covers the base of the plume.
+HardwareShader PostProcess beforebloom
+{
+	Name "DDSmoke"
+	Shader "shaders/smoke.fp" 330
+	Uniform float uAmount = 0.0       // 0 = off, 1 = full; sets density and plume height (height stops growing at 1.5)
+	Uniform float uThickness = 0.03   // plume width at the source, share of screen height
+	Uniform vec2 uSource = 0.5 0.30   // plume source in texture coordinates (0,0 = bottom left)
+	Uniform float uLight = 0.6        // room light, 0-1; smoke is lit by the room, it does not glow
+	Uniform vec3 uTint = 0.75 0.75 0.78  // smoke colour (neutral grey by default)
+	Uniform float uDensity = 0.8      // opacity of the thickest smoke at amount 1
+	Uniform float uSheen = 0.0        // oily thin-film colour on the folds, 0-1
+	Uniform float uPuff = 0.0         // strength of the puff on each shot, 0-1
+	Uniform float uPuffAge = -1.0     // seconds since the last shot (negative: none)
+	Uniform float uPuffTime = 0.6     // how long a puff lasts, seconds
+	Uniform float uPuffAdd = 0.0      // 0 = puff is smoke that covers, 1 = additive glow behind the flash
+}
+
+// Muzzle off-gassing shimmer (test pack). Runs before the weapon is drawn, so only the world behind the gas bends.
+HardwareShader PostProcess beforebloom
+{
+	Name "DDOffgas"
+	Shader "shaders/offgas.fp" 330
+	Uniform float uStrength = 0.0     // 0 = off, 1 = strongest intended; sets both shift and plume height (height stops growing at 1.5)
+	Uniform float uRadius = 0.12      // plume size, share of screen height
+	Uniform vec2 uMuzzle = 0.5 0.35   // plume origin in texture coordinates (0,0 = bottom left)
+	Uniform float uMaxShift = 0.0014  // shift at strength 1, share of screen height (owner: old .25 of 0.004 was already strong)
+}
