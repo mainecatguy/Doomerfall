@@ -21,7 +21,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Spells on monsters survive saving and loading](refinement/spells-on-monsters-survive-loading.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `magic` 10. (**medium**)
 - [Townspeople live and stop at real buildings, in as many places as intended](refinement/townspeople-05-real-homes-and-places.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 05. (**medium**)
 - [Townspeople find their way on the real map](refinement/townspeople-06-paths-on-the-real-map.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 06, after 05. (**medium**)
-- [A projectile tagging class that works in base Doom](refinement/ammotypes-00-projectile-tag-class.md): a class that marks each projectile with the gun, gun material and ammo that fired it. Works on the normal UZDoom and ships in our pk3.
+- [Make projectile tagging its own reusable system](refinement/ammotypes-00-projectile-tag-class.md): a projectile tagging class with a small, clean engine extension, separate from the rest of Doomerfall so another mod can use it.
 - [Groundwork for the new ammo types](refinement/ammotypes-01-groundwork.md): a projectile keeps the damage bonus of the ammo it was fired with, and shells and bullets can have different bonuses. No ammo's bonus changes yet.
 - [Shells: slugs, fine buck and sand](refinement/ammotypes-02-shells.md): Steel Slugs, Dwemer Centurion Slugs, Moonstone Fine Buck, Adamantium Penetrators and Ebony Sand.
 - [Bullets: double hits, small gauge and black powder](refinement/ammotypes-03-bullets.md): Moonstone Gemini Rounds, Orichalcum Small Gauge and Ebony Black Powder.
