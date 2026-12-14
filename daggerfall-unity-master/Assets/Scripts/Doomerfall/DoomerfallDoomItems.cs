@@ -103,13 +103,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         // A DRLA assembly made this gun another Doom gun (DoomerfallHotkeys.OnAssembled). It stays the same Daggerfall item:
-        // only the Doom class changes, and its weight and gold value become the new gun's with its material (owner,
-        // 2026-12-13), the same Apply a load gives. Material, enchantments, condition, ammo tier and name stay.
+        // the Doom class changes, and its weight and gold value become the new gun's with its material and the
+        // enchantments' share it carries, as one found in the world (owner, 2026-12-13; DoomerfallWeaponValues.Apply).
+        // Material, enchantments, condition, ammo tier and name stay.
         internal void Reclass(string doomClass)
         {
             shortName = doomClass + shortName.Substring(DoomClass.Length);
             DoomerfallWeaponValues.Apply(this);
         }
+
+        // The plain gold price (class and material, DoomerfallWeaponValues.ValueOf) this item's value was last set
+        // against, 0 if never. Kept in message (saved; Daggerfall uses it only for books and paintings).
+        internal int PriceBasis { get { return message; } set { message = value; } }
 
         // Enchantments put back on a gun taken from Doom's floor (DoomerfallGunCarry), identified as the item maker leaves them.
         internal void SetCarriedMagic(DaggerfallEnchantment[] magic)
