@@ -216,6 +216,18 @@ private:
 
 	bool WasInWater;
 
+	// Doomerfall: bass and treble of the loaded ammo's shot (dd_shotsound.cpp). A toned sound plays through an
+	// equalizer on the second effect send in place of its direct path; nothing changes until one plays.
+	void DD_ChannelTone(FISoundChannel *chan) override;
+	void DD_SetTone(ALuint source, float bass, float treble, bool noreverb);
+	ALuint DD_EQSlot(float bass, float treble);
+	struct DDEQ { ALuint slot, effect; float bass, treble; };
+	DDEQ DD_EQ[8] = {};
+	int DD_EQCount = 0, DD_EQNext = 0;
+	ALCint DD_Sends = 0;
+	ALuint DD_MuteFilter = 0;
+	bool DD_ToneUsed = false;
+
 	TArray<OpenALSoundStream*> Streams;
 	friend class OpenALSoundStream;
 

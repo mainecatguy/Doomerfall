@@ -892,7 +892,11 @@ OpenALSoundRenderer::OpenALSoundRenderer()
 	}
 
 	if(EnvSlot)
+	{
 		Printf("  EFX enabled\n");
+		alcGetIntegerv(Device, ALC_MAX_AUXILIARY_SENDS, 1, &DD_Sends); // Doomerfall: the ammo tone needs a second send
+		if(getALCError(Device) != AL_NO_ERROR) DD_Sends = 0;
+	}
 
 	if(AL.SOFT_source_resampler && strcmp(*snd_alresampler, "Default") != 0)
 	{
@@ -954,6 +958,14 @@ OpenALSoundRenderer::~OpenALSoundRenderer()
 	{
 		alDeleteAuxiliaryEffectSlots(1, &EnvSlot);
 		alDeleteFilters(2, EnvFilters);
+		for(int i = 0; i < DD_EQCount; i++) // Doomerfall: the ammo tone's equalizers
+		{
+			alDeleteAuxiliaryEffectSlots(1, &DD_EQ[i].slot);
+			alDeleteEffects(1, &DD_EQ[i].effect);
+		}
+		if(DD_MuteFilter) alDeleteFilters(1, &DD_MuteFilter);
+		DD_EQCount = 0;
+		DD_MuteFilter = 0;
 	}
 	EnvSlot = 0;
 	EnvFilters[0] = EnvFilters[1] = 0;
@@ -1318,6 +1330,8 @@ FISoundChannel *OpenALSoundRenderer::StartSound(SoundHandle sfx, float vol, floa
 			alSource3i(source, AL_AUXILIARY_SEND_FILTER, 0, 0, AL_FILTER_NULL);
 		}
 		alSourcef(source, AL_ROOM_ROLLOFF_FACTOR, 0.f);
+		if(reuse_chan) DD_SetTone(source, reuse_chan->DD_Bass, reuse_chan->DD_Treble, !!(chanflags&SNDF_NOREVERB)); // Doomerfall
+		else DD_SetTone(source, DD_NextBass, DD_NextTreble, !!(chanflags&SNDF_NOREVERB));
 	}
 	if(WasInWater && !(chanflags&SNDF_NOREVERB))
 		alSourcef(source, AL_PITCH, pitch * PITCH_MULT);
@@ -1490,6 +1504,8 @@ FISoundChannel *OpenALSoundRenderer::StartSound3D(SoundHandle sfx, SoundListener
 			alSource3i(source, AL_AUXILIARY_SEND_FILTER, 0, 0, AL_FILTER_NULL);
 		}
 		alSourcef(source, AL_ROOM_ROLLOFF_FACTOR, 0.f);
+		if(reuse_chan) DD_SetTone(source, reuse_chan->DD_Bass, reuse_chan->DD_Treble, !!(chanflags&SNDF_NOREVERB)); // Doomerfall
+		else DD_SetTone(source, DD_NextBass, DD_NextTreble, !!(chanflags&SNDF_NOREVERB));
 	}
 	if(WasInWater && !(chanflags&SNDF_NOREVERB))
 		alSourcef(source, AL_PITCH, pitch * PITCH_MULT);
@@ -1575,6 +1591,95 @@ void OpenALSoundRenderer::ChannelPitch(FISoundChannel *chan, float pitch)
 		alSourcef(source, AL_PITCH, max(pitch, 0.0001f)*PITCH_MULT);
 	else
 		alSourcef(source, AL_PITCH, max(pitch, 0.0001f));
+}
+
+//==========================================================================
+//
+// Doomerfall: the loaded ammo's bass and treble on a shot (dd_shotsound.cpp)
+//
+// A toned sound's direct path is muted and it plays through an equalizer on
+// effect send 1 instead: a low shelf at 200 Hz and a high shelf at 4000 Hz
+// (OpenAL's lowest), with the slot's gain turning the whole sound down by the
+// largest boost, so no part of it is ever louder than the sound itself. The
+// underwater filter goes on that send as it would on the direct path, and the
+// reverb send is left as it is. Sounds without a tone are untouched until the
+// first toned one has played; after that, each new sound clears send 1.
+//
+//==========================================================================
+
+void DD_DebugPrintf(const char *format, ...); // playsim/dd_log.h
+
+ALuint OpenALSoundRenderer::DD_EQSlot(float bass, float treble)
+{
+	for(int i = 0; i < DD_EQCount; i++)
+		if(DD_EQ[i].bass == bass && DD_EQ[i].treble == treble) return DD_EQ[i].slot;
+
+	int i = DD_EQCount;
+	if(i == (int)countof(DD_EQ)) i = DD_EQNext++ % (int)countof(DD_EQ); // more tones than ammos: reuse the oldest
+	else
+	{
+		alGenAuxiliaryEffectSlots(1, &DD_EQ[i].slot);
+		alGenEffects(1, &DD_EQ[i].effect);
+		if(getALError() == AL_NO_ERROR) alEffecti(DD_EQ[i].effect, AL_EFFECT_TYPE, AL_EFFECT_EQUALIZER);
+		if(getALError() != AL_NO_ERROR)
+		{
+			alDeleteEffects(1, &DD_EQ[i].effect);
+			alDeleteAuxiliaryEffectSlots(1, &DD_EQ[i].slot);
+			getALError();
+			DD_Sends = 0; // no equalizer: shots keep their volume and pitch changes only
+			return 0;
+		}
+		DD_EQCount++;
+	}
+	float lo = clamp(powf(10.f, bass / 20.f), 0.126f, 7.943f), hi = clamp(powf(10.f, treble / 20.f), 0.126f, 7.943f);
+	ALuint effect = DD_EQ[i].effect, slot = DD_EQ[i].slot;
+	alEffectf(effect, AL_EQUALIZER_LOW_GAIN, lo);
+	alEffectf(effect, AL_EQUALIZER_LOW_CUTOFF, 200.f);
+	alEffectf(effect, AL_EQUALIZER_MID1_GAIN, 1.f);
+	alEffectf(effect, AL_EQUALIZER_MID2_GAIN, 1.f);
+	alEffectf(effect, AL_EQUALIZER_HIGH_GAIN, hi);
+	alEffectf(effect, AL_EQUALIZER_HIGH_CUTOFF, 4000.f);
+	alAuxiliaryEffectSloti(slot, AL_EFFECTSLOT_AUXILIARY_SEND_AUTO, AL_FALSE);
+	alAuxiliaryEffectSlotf(slot, AL_EFFECTSLOT_GAIN, 1.f / max(1.f, max(lo, hi)));
+	alAuxiliaryEffectSloti(slot, AL_EFFECTSLOT_EFFECT, effect);
+	DD_EQ[i].bass = bass;
+	DD_EQ[i].treble = treble;
+	DD_DebugPrintf("Doomerfall ammo tone: equalizer %d bass %.1f dB treble %.1f dB, gain %.3f\n", i, bass, treble, 1.f / max(1.f, max(lo, hi)));
+	return getALError() == AL_NO_ERROR ? slot : 0;
+}
+
+void OpenALSoundRenderer::DD_SetTone(ALuint source, float bass, float treble, bool noreverb)
+{
+	if(!EnvSlot || DD_Sends < 2) return;
+	if(bass == 0.f && treble == 0.f)
+	{
+		if(DD_ToneUsed) alSource3i(source, AL_AUXILIARY_SEND_FILTER, 0, 1, AL_FILTER_NULL);
+		return;
+	}
+	if(!DD_MuteFilter)
+	{
+		alGenFilters(1, &DD_MuteFilter);
+		alFilteri(DD_MuteFilter, AL_FILTER_TYPE, AL_FILTER_LOWPASS);
+		alFilterf(DD_MuteFilter, AL_LOWPASS_GAIN, 0.f);
+		alFilterf(DD_MuteFilter, AL_LOWPASS_GAINHF, 0.f);
+		if(getALError() != AL_NO_ERROR) { DD_Sends = 0; return; }
+	}
+	ALuint slot = DD_EQSlot(bass, treble);
+	if(!slot) return;
+	DD_ToneUsed = true;
+	alSourcei(source, AL_DIRECT_FILTER, DD_MuteFilter);
+	alSource3i(source, AL_AUXILIARY_SEND_FILTER, slot, 1, noreverb ? AL_FILTER_NULL : EnvFilters[0]);
+	ALfloat rolloff = 0.f; // the send follows the source's distance as the direct path did
+	alGetSourcef(source, AL_ROLLOFF_FACTOR, &rolloff);
+	alSourcef(source, AL_ROOM_ROLLOFF_FACTOR, rolloff);
+	getALError();
+}
+
+void OpenALSoundRenderer::DD_ChannelTone(FISoundChannel *chan)
+{
+	if(chan == NULL || chan->SysChannel == NULL) return;
+	alDeferUpdatesSOFT();
+	DD_SetTone(GET_PTRID(chan->SysChannel), chan->DD_Bass, chan->DD_Treble, !!(chan->ChanFlags & CHANF_UI));
 }
 
 void OpenALSoundRenderer::StopChannel(FISoundChannel *chan)
@@ -1810,6 +1915,7 @@ void OpenALSoundRenderer::UpdateListener(SoundListener *listener)
 					{
 						alSourcei(source, AL_DIRECT_FILTER, EnvFilters[0]);
 						alSource3i(source, AL_AUXILIARY_SEND_FILTER, EnvSlot, 0, EnvFilters[1]);
+						DD_SetTone(source, schan->DD_Bass, schan->DD_Treble, false); // Doomerfall: the ammo tone, water on its send
 					}
 					schan = schan->NextChan;
 				}
@@ -1848,6 +1954,7 @@ void OpenALSoundRenderer::UpdateListener(SoundListener *listener)
 				{
 					alSourcei(source, AL_DIRECT_FILTER, EnvFilters[0]);
 					alSource3i(source, AL_AUXILIARY_SEND_FILTER, EnvSlot, 0, EnvFilters[1]);
+					DD_SetTone(source, schan->DD_Bass, schan->DD_Treble, false); // Doomerfall: the ammo tone, water on its send
 				}
 				schan = schan->NextChan;
 			}

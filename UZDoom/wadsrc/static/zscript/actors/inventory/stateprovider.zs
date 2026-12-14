@@ -127,6 +127,7 @@ class StateProvider : Inventory
 		shot.spreadXY = kind == DDShot.Accurate ? 0. : spreadXY * factor; // an accurate shot has none; gunSpread is the call's
 		shot.spreadZ = kind == DDShot.Accurate ? 0. : spreadZ * factor;
 		if (player && player.mo) for (let item = player.mo.Inv; item; item = item.Inv) item.ModifyShot(shot);
+		if (player && player.mo) for (let item = player.mo.Inv; item; item = item.Inv) item.GunFired(shot.weap, missile);
 		return shot;
 	}
 
@@ -465,6 +466,7 @@ class StateProvider : Inventory
 		p.spawnclass = spawnclass;
 		p.SpiralOffset = SpiralOffset;
 		p.limit = limit;
+		for (let item = Inv; item; item = item.Inv) item.GunFired(weapon, null); // Doomerfall: the loaded ammo's shot sound
 		self.RailAttack(p);
 	}
 
