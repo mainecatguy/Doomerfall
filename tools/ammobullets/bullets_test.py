@@ -25,7 +25,7 @@ import shot_test  # noqa: E402
 IWAD, MODS, DRLA, MOD, BAD = shot_test.IWAD, shot_test.MODS, shot_test.DRLA, shot_test.MOD, shot_test.BAD
 CHANGED = ["zscript/actors/inventory/stateprovider.zs", "zscript/actors/inventory/inventory.zs",
            "zscript/actors/player/player.zs"]
-BASE = "HEAD"  # the scripts before this card's change, when run from an uncommitted tree
+BASE = "c72c96d6"  # the scripts before this card's change
 GUNS = ["RLPistol", "RLBattleRifle", "RLChaingun", "RLMinigun"]
 HOLD = 210
 

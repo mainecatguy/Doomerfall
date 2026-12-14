@@ -759,6 +759,17 @@ for months.
 Regular ammo has no material, so it goes by its plain name: Bullets, Shells, Rockets, Energy Cells. Every other tier
 puts its material first, such as Silver Bullets.
 
+**Special bullets.** Three bullet tiers change the shot itself instead of adding a damage bonus:
+
+- **Moonstone (Gemini Rounds):** every round fires two bullets, each at 70% damage (140% in all). The second flies a
+  little wider than the gun's own spread, so the two can hit different enemies.
+- **Orichalcum (Small Gauge):** every round is a small shell of five pellets at 37% damage each (185% in all), spread
+  like a shotgun's. The gun still counts as its own kind: a pistol is still a pistol.
+- **Ebony (Black Powder):** one bullet at 340% damage, but the gun rests on its idle frame between shots, so it fires at
+  half its normal speed. Reloading is not slowed.
+
+Flat skill bonuses count once per shot: Gemini's two bullets and Small Gauge's five pellets share one.
+
 **Changing ammo.** The **Change Ammo** control (**V**; Options, Customize Controls, Doomerfall Controls) loads the next tier
 you carry for the gun in your hands. The gun reloads with it, and a notice such as "Loading Silver Bullets." shows at
 the top of the screen. The HUD shows the loaded ammo's name and its icon, in its tier's colour, so you can always see
