@@ -16,6 +16,9 @@ works there."
 Earlier note in the backlog file this replaces (2026-11-24, a summary and not a quote): Silver ammo has a 0% to +10% base bonus
 but a big bonus against certain enemy types. Daedric ammo gets the same bonus. Mithril may get it later.
 
+Whether Daedric still gets it is open (`work/questions/20261213-daedric-silver-bonus.md`): on 2026-12-13 the owner set Daedric to a
+150% hit plus a 150% burn.
+
 ## Proposal (the product owner's, not approved)
 
 Silver hits the dead and spirits harder. That is 7 of the 17 Doom monster kinds, with all their variants:

@@ -21,6 +21,16 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Spells on monsters survive saving and loading](refinement/spells-on-monsters-survive-loading.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `magic` 10. (**medium**)
 - [Townspeople live and stop at real buildings, in as many places as intended](refinement/townspeople-05-real-homes-and-places.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 05. (**medium**)
 - [Townspeople find their way on the real map](refinement/townspeople-06-paths-on-the-real-map.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 06, after 05. (**medium**)
+- [Every shot knows which ammo it was fired with](refinement/ammotypes-01-groundwork.md): groundwork for the new ammo types. No ammo's damage changes yet.
+- [Gun colours and ammo flashes split a firing frame the same way](refinement/gunflash-01-one-splitter.md): one Python reference draws any gun material with any ammo flash, for the owner to review.
+- [Shells: slugs, fine buck and sand](refinement/ammotypes-02-shells.md): Steel Slugs, Dwemer Centurion Slugs, Moonstone Fine Buck, Adamantium Penetrators and Ebony Sand.
+- [The new gun colours run in the game](refinement/gunflash-02-splitter-in-game.md): the reviewed splitter and gun colours in UZDoom, with Regular flashes only.
+- [Bullets: double hits, small gauge and black powder](refinement/ammotypes-03-bullets.md): Moonstone Gemini Rounds, Orichalcum Small Gauge and Ebony Black Powder.
+- [Each ammo has its own muzzle flash in the game](refinement/gunflash-03-ammo-flashes-in-game.md): the ten ammo flashes from the review page, in the game, for shell and bullet guns.
+- [Ammo that pierces, bleeds, burns and bursts](refinement/ammotypes-04-effects.md): penetration, bleeding, burning with a fire trail, and fragments, for shells and bullets.
+- [Each ammo sounds different, and Dwemer kicks](refinement/ammotypes-05-sounds-and-recoil.md): each ammo changes the gun's own shot: volume, pitch and bass. Dwemer adds recoil.
+- [Ammo hits look different](refinement/ammotypes-06-hit-effects.md): Silver, Moonstone and Ebony Sand hit effects, with Silver's copied into our mod.
+- [The new ammos have names and descriptions](refinement/ammotypes-07-names-and-text.md): names such as Steel Slugs and Ebony Black Powder, item text, and the manual.
 - [Energy weapons and rockets get a drawback](refinement/energy-and-rocket-ammo-penalties.md): Draft, not approved. Waiting on the owner: what the drawbacks are, and whether they belong to the guns or only to the better ammo. **Model:** opus.
 - [Heat 02: a heat personality for every gun (proposal)](refinement/heat-02-per-gun-heat-values.md): **Status:** proposal for the owner (2026-12-10), fourth revision. Nothing is built. Every value is Claude's proposal unless it is marked "owner". Follows `work/backlog/weapon-heat-shimmer.md` and the 2026-12-09 build ...
 - [Muzzle sparks from flash attach points (prototype)](refinement/muzzle-sparks.md): **Priority:** not approved; refine very soon (owner, 2026-12-09). **Model:** opus. Build goes back to the flash-layers session (branch `material-tint-f14`).

@@ -5,7 +5,8 @@ Feature: Ammo and ammo tiers
 Section: MVP
 Summary: Silent on one-shot kills, and `reduced_noise` halves aggro and gun volume.
 
-**Waiting on:** the ammo tiers (`work/queue/ammotiers`).
+**Waiting on:** the owner picking it up. The ammo tiers it waited on are built. The draft `ammotypes-07` writes the item text and
+leaves out "quiet" until this is done.
 
 The owner (2026-11-24): Elven ammo (now named Moonstone) is quiet, and Mithril gets the quiet tag too. It can't be completely silent, but:
 
