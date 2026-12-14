@@ -2,7 +2,7 @@
 
 Priority: low
 Feature: Gun materials
-From: queue/gunflash/ran/05.opus.review-the-precalculations.md
+From: queue/gunflash/done/05.opus.review-the-precalculations.md
 
 A gun's firing pictures are only made when it is first held with ammo loaded, and the game waits: median 44 ms, the Widowmaker 0.4-0.5 s, on a very
 fast machine. It happens again after every build that recompiles the gun drawing code, because the saved files are stamped with the build time, not a

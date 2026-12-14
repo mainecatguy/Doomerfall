@@ -3,6 +3,7 @@
 Priority: high
 Feature: Gun materials
 From: notes/20261214-gun-memory.md
+Closed: 2026-12-14, by 02.opus.gun-memory.md in lane guncache
 
 One Widowmaker SMG in one metal with one ammo holds about 560 MB (measured 2026-12-14). Stored sensibly, the same pictures would take about 14 MB (computed). The owner
 asked for a report: "This is a red flag that something was majorly done wrong this is like 70 frames are we caching all the different ways the widowmaker could be rendered

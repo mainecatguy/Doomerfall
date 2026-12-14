@@ -3,6 +3,7 @@
 Priority: medium
 Feature: Gun materials
 From: notes/20261214-gun-memory.md
+Closed: 2026-12-14, by 02.opus.gun-memory.md in lane guncache
 
 The Widowmaker SMG has a small animated screen (98 pictures, 22x14 pixels). DRLA marks it Bright because it glows, and our gun drawing takes every Bright picture for
 a firing frame (`PlanFiring`, `UZDoom/src/dd_tint.cpp`; `firing_pairs` in the Python).
