@@ -46,13 +46,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         void LateUpdate()
         {
             IUserInterfaceWindow top = DaggerfallUI.UIManager.TopWindow;
-            if (!pushed && top is DaggerfallCharacterSheetWindow && mode == "court")
+            if (!pushed && top is DaggerfallCharacterSheetWindow && mode.StartsWith("court"))
             {
                 pushed = true;
                 var player = GameManager.Instance.PlayerEntity;
                 player.DeductGoldAmount(player.GetGoldAmount());
                 player.CrimeCommitted = PlayerEntity.Crimes.High_Treason;
-                court = new DaggerfallCourtWindow(DaggerfallUI.UIManager, top);
+                court = mode == "courtfound" ? new FoundGuiltyCourt(DaggerfallUI.UIManager, top) : new DaggerfallCourtWindow(DaggerfallUI.UIManager, top);
                 DaggerfallUI.UIManager.PushWindow(court);
                 Write("court pushed");
             }
@@ -81,6 +81,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return;
             last = line;
             Write(line);
+        }
+    }
+
+    // The failed-debate branch of the real court (state 2: the "found guilty" text, then the prison sentence), without the dice.
+    internal sealed class FoundGuiltyCourt : DaggerfallCourtWindow
+    {
+        public FoundGuiltyCourt(IUserInterfaceManager ui, IUserInterfaceWindow previous) : base(ui, previous) { }
+
+        protected override void DebateLie_OnButtonClick(DaggerfallMessageBox sender, DaggerfallMessageBox.MessageBoxButtons button)
+        {
+            sender.CloseWindow();
+            state = 2;
         }
     }
 }

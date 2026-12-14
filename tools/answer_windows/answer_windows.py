@@ -7,8 +7,10 @@ run answer: outside Privateer's Hold with DRLA. Doom's -dfuitest opens the chara
   and sheet must stay. Then Y answers the box (as in Daggerfall), and P closes the menu.
 run plain: the same box with buttons but not marked as a quest or court box: P must close everything.
 run cancel: the same box with AllowCancel true (a question Daggerfall lets you cancel). P must close everything.
-run guilty | run verdict: the real court window (a crime set, no gold, so the sentence is prison days) over the sheet.
+run guilty | run verdict | run found: the real court window (a crime set, no gold, so the sentence is prison days) over the sheet.
   guilty: P on the guilty question (kept), G, P during the prison countdown (kept), then the player is released.
+  found: N, D with the failed-debate branch forced (FoundGuiltyCourt): the "found guilty" text, then prison. P on the text closes it;
+    the court stays (log "kept the court window"), the prison countdown runs, the player is released.
   verdict: N, D (pleads not guilty and debates), P on the verdict text (closes it; the court stays), then released.
 check: DOOM.WAD E1M1 with no bridge, stock and with the DRLA set, and -norun.
 """
@@ -159,7 +161,7 @@ class Run:
               "-ddtowncache", str(REVIEW / "data" / "cache"), "-ddconverter", str(REVIEW / "data" / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
               "-dfuitest", "1", "+dd_ui_test_menu", "11", "+logfile", "answer", "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0",
               "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+bind", "p", "netevent df_character", "+map", f"DDT{GROUP:05d}"]
-        df = ["-dfbridgelog", str(self.df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfanswertest", str(self.views), "court" if self.mode in ("guilty", "verdict") else self.mode,
+        df = ["-dfbridgelog", str(self.df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfanswertest", str(self.views), {"guilty": "court", "verdict": "court", "found": "courtfound"}.get(self.mode, self.mode),
               "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "400"]
         command = [sys.executable, QUIET, "--timeout", "300", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                    "--uzdoom", str(REVIEW / "uzdoom" / "uzdoom.exe"), "--dfu", str(REVIEW / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
@@ -206,6 +208,17 @@ class Run:
             time.sleep(1.0)
             self.case(self.wait(self.df_log, r"kept the court window", 5) and self.tops()[-1] == "DaggerfallCourtWindow" and "prison=True" in read(self.views).splitlines()[-1],
                       f"close key during the countdown kept the court window and the prison (top {self.tops()[-1]})")
+        elif self.mode == "found":
+            doom.press(VK_N)
+            time.sleep(1.0)
+            doom.press(VK_D)
+            time.sleep(1.5)
+            self.case(self.tops()[-1] == "DaggerfallMessageBox" and "crime=High_Treason" in read(self.views), f"the found-guilty text is on top ({self.tops()[-1]})")
+            doom.press(VK_P)
+            time.sleep(1.0)
+            self.case(self.wait(self.df_log, r"kept the court window", 5) and self.tops()[-1] == "FoundGuiltyCourt"
+                      and not re.search(r"menu \d+ closed, reason", read(self.df_log)), f"close key closed the text, then kept the court window (top {self.tops()[-1]})")
+            self.case(self.wait(self.views, r"top FoundGuiltyCourt crime=High_Treason prison=True", 10), "the prison countdown started after the text closed")
         else:
             doom.press(VK_N)
             time.sleep(1.0)
@@ -220,7 +233,7 @@ class Run:
         print("  prison seen:", "prison=True" in read(self.views))
 
     def scenario(self):
-        if self.mode in ("guilty", "verdict"):
+        if self.mode in ("guilty", "verdict", "found"):
             return self.court(None)
         if not self.wait(self.views, r"pushed box", 120):
             self.case(False, "the box never opened on the sheet (game not ready)")
@@ -272,7 +285,7 @@ def check():
 
 ap = argparse.ArgumentParser()
 ap.add_argument("command", choices=("assemble", "run", "check"))
-ap.add_argument("mode", nargs="?", choices=("answer", "cancel", "plain", "guilty", "verdict"))
+ap.add_argument("mode", nargs="?", choices=("answer", "cancel", "plain", "guilty", "verdict", "found"))
 args = ap.parse_args()
 if args.command == "assemble":
     assemble()
