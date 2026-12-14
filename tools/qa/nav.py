@@ -26,6 +26,7 @@ class Graph:
         self.links = defaultdict(list)  # id -> [(id, door)]
         self.start = None
         self.lev = set()  # (from, to) links that need levitation
+        self.blocked = set()  # nodes a run found it cannot pass (a door that will not open): plans go round them
         for line in open(path):
             f = line.split()
             if not f:
@@ -93,6 +94,8 @@ class Graph:
                 break
             x, y, f, *_ = self.nodes[n]
             for m, _door in self.links[n]:
+                if m in self.blocked:
+                    continue
                 mx, my, mf, *_ = self.nodes[m]
                 ng = g + math.hypot(mx - x, my - y) + abs(mf - f) * 0.5 + (LEV_COST if (n, m) in self.lev else 0)
                 if ng < cost.get(m, 1e18):
@@ -137,7 +140,9 @@ class Graph:
             if k < steps and len(self.links[n]) < 4:
                 return False
             last, prev = fl, n
-        return True
+        # The walk must end on b itself: a drop's lower node lies under the ledge, so every sample stays on the upper
+        # floor and the shortcut would skip the drop. (Found in play: Wayrest's pit at (-650, 1850), 288 units deep.)
+        return prev == b
 
     def smooth(self, path):
         """Greedy string pulling: keeps a waypoint only where a straight walk would leave the graph. Door nodes stay."""

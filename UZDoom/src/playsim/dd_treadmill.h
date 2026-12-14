@@ -42,6 +42,8 @@ bool DDTreadmill_HasRow(uint64_t id);	// The world table keeps this id (changed,
 bool DDTreadmill_RowDead(uint64_t id);	// The world table keeps this id as a corpse or gone.
 int DDTreadmill_RestoreMonsterRowAt(uint64_t id, double x, double y, double z);	// Moves a kept living monster's row to a Doom spot of the running map and restores it there if live and not already here: 1 if restored.
 void DDTreadmill_ParkMonster(AActor *mo);	// Removes it from the map as leaving the window would (a row if it changed).
+int DDTreadmill_SpaceExits(double *xyznxny, int max);	// [Doomerfall] QA bot: the current building's or dungeon's exits, x y z nx ny each.
+int DDTreadmill_TownDoors(double *out, int max);	// [Doomerfall] QA bot: the town map's location doors, x y z nx ny kind target each.
 bool DDTreadmill_PlayerSpace(double &x, double &y, double &z, double &yawDegrees, int &target);	// Inside a building or dungeon: position in its own Daggerfall units. False between maps.
 bool DDTreadmill_RequestTravel(double x, double y, double yawDegrees);	// Daggerfall world units. Moves the player on the next tic.
 bool DDTreadmill_DoorInReach(AActor *pmo, double reach, int &kind, int &index, double &worldX, double &worldY);	// The look label: the location door or exit Use would take now.

@@ -853,6 +853,7 @@ class Actor : Thinker native
 	native clearscope int SpawnHealth() const;
 	native int DD_HealthCheckLimit(int health); // [Doomerfall] see A_JumpIfHealthLower
 	native clearscope static Name DD_StateLabel(State st); // [Doomerfall] the label a state is declared under (the nearest one before it in its class), or 'None'
+	native void DD_ShotSound(double volume, double pitch, double bass, double treble); // [Doomerfall] this tic's shot sound: volume 0-1 of its own, pitch, bass and treble dB (dd_shotsound.cpp)
 	native clearscope int DD_LootSeed(); // [Doomerfall] fixed loot seed of a drop (dd_lootrng.cpp), folded to 32 bits; 0 on stock actors
 	native clearscope int DD_GuardSeed(); // [Doomerfall] fixed seed of a guard bot from its building and running number there (dd_guards.cpp); 0 for anything else
 	native void DD_TakeLootId(Actor from); // [Doomerfall] take over another item loot identity (dd_lootrng.cpp)

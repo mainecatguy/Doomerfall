@@ -216,7 +216,7 @@ class ProjectileTagger : StaticEventHandler
 		if (have) return have.carrier ? null : have;
 		let h = Get();
 		if (!h || !h.Rules().Enabled()) return null;
-		return h.NewTag(shot, null, false, "fired", 0, shooter);
+		return h.NewTag(shot, null, shot.bIsPuff, "fired", 0, shooter); // a puff is a carrier, as in Classify
 	}
 
 	// The body of the player with this spawn serial, or null.

@@ -61,8 +61,12 @@ struct MoveJob
 	DVector3 start;
 	bool fly = false;	// fly_to: the QA bot's own flight, in place of Levitate (which Doomerfall does not have yet).
 	bool landing = false;	// Over the goal with flight off, falling onto it.
+	bool face = false;	// face x y: only turn toward the spot, through the player's own turning.
+	bool lev = false;	// fly_to ... lev: the player is already flying by the Levitate spell; the job only steers and never sets flight.
 	double goalZ = 0;
 } move;
+
+bool autokill;	// Setup: kills any hostile the player is about to bump into, through the normal damage path.
 
 int qaPress;	// Buttons pressed for one built command (use).
 
@@ -147,8 +151,9 @@ const char *Kind(AActor *mo)
 
 void CmdPos(FLevelLocals *Level, const std::string &id, AActor *pmo)
 {
-	FString f = FStringf("\"ok\":true,\"map\":%s,%s,\"health\":%d,\"god\":%d,\"df_phase\":%d,\"gun\":%s,\"ammo\":%d", Quote(Level->MapName.GetChars()).GetChars(), Where(pmo).GetChars(),
-		pmo->health, (pmo->player->cheats & CF_GODMODE) != 0, *dd_sync_df_phase, Quote(GunName(pmo->player)).GetChars(), AmmoTotal(pmo->player));
+	FString f = FStringf("\"ok\":true,\"map\":%s,%s,\"health\":%d,\"god\":%d,\"df_phase\":%d,\"gun\":%s,\"ammo\":%d,\"flying\":%d,\"autokill\":%d", Quote(Level->MapName.GetChars()).GetChars(), Where(pmo).GetChars(),
+		pmo->health, (pmo->player->cheats & CF_GODMODE) != 0, *dd_sync_df_phase, Quote(GunName(pmo->player)).GetChars(), AmmoTotal(pmo->player),
+		(pmo->flags2 & MF2_FLY) != 0, autokill);
 	double x, y, z, yaw;
 	int target;
 	if (DDTreadmill_PlayerSpace(x, y, z, yaw, target)) f.AppendFormat(",\"df_space\":[%.1f,%.1f,%.1f],\"df_target\":%d", x, y, z, target);
@@ -165,6 +170,8 @@ void CmdActors(FLevelLocals *Level, const std::string &id, AActor *pmo, double r
 	{
 		if (mo == pmo || (mo->renderflags & RF_INVISIBLE)) continue;
 		const char *kind = Kind(mo);
+		// The links of converted dungeons' door leaves, only when asked for: qa.py stands clear of a door's swing.
+		if (!kind && !stricmp(only, "doorlink") && mo->GetClass()->TypeName == FName("DFDoorBlocker")) kind = "doorlink";
 		if (!kind) continue;
 		if (mo->health <= 0 && strcmp(kind, "item")) continue;
 		if (*only && stricmp(only, kind)) continue;
@@ -385,13 +392,13 @@ void SetFlight(AActor *pmo, bool on)
 // Every flight ends here or in TickMove, and both report it as a flew event, which the run summary lists.
 void FlewEvent(AActor *pmo, const char *result)
 {
-	Event("flew", FStringf("\"result\":\"%s\",\"from\":[%.1f,%.1f,%.1f],\"to\":[%.1f,%.1f,%.1f]", result, move.start.X, move.start.Y, move.start.Z,
+	Event(move.lev ? "levitated" : "flew", FStringf("\"result\":\"%s\",\"from\":[%.1f,%.1f,%.1f],\"to\":[%.1f,%.1f,%.1f]", result, move.start.X, move.start.Y, move.start.Z,
 		pmo->X(), pmo->Y(), pmo->Z()).GetChars());
 }
 
 void EndJob(AActor *pmo, const char *result)
 {
-	if (move.active && move.fly && pmo) { SetFlight(pmo, false); FlewEvent(pmo, result ? result : "ended"); }
+	if (move.active && move.fly && pmo) { if (!move.lev) SetFlight(pmo, false); FlewEvent(pmo, result ? result : "ended"); }
 	if (move.active && result) Reply(move.id, FStringf("\"done\":true,\"result\":\"%s\"", result).GetChars());
 	move.active = false;
 }
@@ -419,10 +426,14 @@ void Run(FLevelLocals *Level, const std::string &line)
 	{
 		// fly_to x y z: rise to z, cross to (x, y), turn flight off and land there. Only for spots that would need
 		// Levitate; qa.py goto uses it on the walk graph's levitation links only, and lists every flight.
+		// fly_to x y z tolerance seconds lev: the same steering while the Levitate spell keeps the player flying.
 		const bool fly = !stricmp(cmd, "fly_to");
 		double x, y, z = 0, tolerance = fly ? 12 : 24, seconds = 30;
-		const int got = fly ? sscanf(rest, "%lf %lf %lf %lf %lf", &x, &y, &z, &tolerance, &seconds) : sscanf(rest, "%lf %lf %lf %lf", &x, &y, &tolerance, &seconds);
-		if (got < (fly ? 3 : 2)) { Reply(id, fly ? "\"ok\":false,\"error\":\"fly_to x y z [tolerance] [seconds]\"" : "\"ok\":false,\"error\":\"move_to x y [tolerance] [seconds]\""); return; }
+		char mode[8] = "";
+		const int got = fly ? sscanf(rest, "%lf %lf %lf %lf %lf %7s", &x, &y, &z, &tolerance, &seconds, mode) : sscanf(rest, "%lf %lf %lf %lf", &x, &y, &tolerance, &seconds);
+		if (got < (fly ? 3 : 2)) { Reply(id, fly ? "\"ok\":false,\"error\":\"fly_to x y z [tolerance] [seconds] [lev]\"" : "\"ok\":false,\"error\":\"move_to x y [tolerance] [seconds]\""); return; }
+		const bool lev = fly && !stricmp(mode, "lev");
+		if (lev && !(pmo->flags2 & MF2_FLY)) { Reply(id, "\"ok\":false,\"error\":\"not levitating\""); return; }
 		EndJob(pmo, "replaced");
 		EndAttack("replaced", pmo);
 		move = MoveJob();
@@ -435,8 +446,55 @@ void Run(FLevelLocals *Level, const std::string &line)
 		move.limitTics = int(seconds * TICRATE);
 		move.fly = fly;
 		move.goalZ = z;
-		if (fly) SetFlight(pmo, true);
-		Reply(id, FStringf("\"ok\":true,\"job\":\"%s\",\"fly\":%d,\"from\":[%.1f,%.1f,%.1f]", id, fly, pmo->X(), pmo->Y(), pmo->Z()).GetChars());
+		move.lev = lev;
+		if (fly && !lev) SetFlight(pmo, true);
+		Reply(id, FStringf("\"ok\":true,\"job\":\"%s\",\"fly\":%d,\"lev\":%d,\"from\":[%.1f,%.1f,%.1f]", id, fly, lev, pmo->X(), pmo->Y(), pmo->Z()).GetChars());
+	}
+	else if (!stricmp(cmd, "face"))	// face x y: turn toward a spot (a door before Use) and report when facing it.
+	{
+		double x, y;
+		if (sscanf(rest, "%lf %lf", &x, &y) < 2) { Reply(id, "\"ok\":false,\"error\":\"face x y\""); return; }
+		EndJob(pmo, "replaced");
+		EndAttack("replaced", pmo);
+		move = MoveJob();
+		move.id = id;
+		move.active = move.face = true;
+		move.goal = { x, y };
+		move.start = pmo->Pos();
+		move.startTic = move.lastProgressTic = Level->maptime;
+		move.limitTics = 2 * TICRATE;
+		Reply(id, FStringf("\"ok\":true,\"job\":\"%s\"", id).GetChars());
+	}
+	else if (!stricmp(cmd, "exits"))	// The exits of the building or dungeon the player is in (Use one, facing it, to leave).
+	{
+		double e[5 * 16];
+		const int n = DDTreadmill_SpaceExits(e, 16);
+		FString list = "[";
+		for (int i = 0; i < n; i++)
+			list.AppendFormat("%s{\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"nx\":%.3f,\"ny\":%.3f,\"dist\":%.0f}", i ? "," : "", e[5 * i], e[5 * i + 1], e[5 * i + 2], e[5 * i + 3], e[5 * i + 4],
+				(DVector2(e[5 * i], e[5 * i + 1]) - pmo->Pos().XY()).Length());
+		Reply(id, FStringf("\"ok\":true,\"exits\":%s]", list.GetChars()).GetChars());
+	}
+	else if (!stricmp(cmd, "doors"))	// The town map's building doors and dungeon entrances, nearest first.
+	{
+		static double d[7 * 512];
+		const int n = DDTreadmill_TownDoors(d, 512);
+		std::vector<int> order(n);
+		for (int i = 0; i < n; i++) order[i] = i;
+		auto dist = [&](int i) { return (DVector2(d[7 * i], d[7 * i + 1]) - pmo->Pos().XY()).Length(); };
+		std::sort(order.begin(), order.end(), [&](int a, int b) { return dist(a) < dist(b); });
+		FString list = "[";
+		for (int k = 0; k < n && k < 40; k++)
+		{
+			const double *e = d + 7 * order[k];
+			list.AppendFormat("%s{\"kind\":%d,\"target\":%d,\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"nx\":%.3f,\"ny\":%.3f,\"dist\":%.0f}", k ? "," : "", int(e[5]), int(e[6]), e[0], e[1], e[2], e[3], e[4], dist(order[k]));
+		}
+		Reply(id, FStringf("\"ok\":true,\"total\":%d,\"doors\":%s]", n, list.GetChars()).GetChars());
+	}
+	else if (!stricmp(cmd, "autokill"))	// Setup: kill hostiles the player is about to bump into (TickAutokill).
+	{
+		autokill = strstr(rest, "off") == nullptr;
+		Reply(id, FStringf("\"ok\":true,\"setup\":true,\"autokill\":%d", autokill).GetChars());
 	}
 	else if (!stricmp(cmd, "guns"))
 	{
@@ -513,15 +571,21 @@ void TickMove(FLevelLocals *Level, AActor *pmo)
 	const double d = (move.goal - pmo->Pos().XY()).Length();
 	const int now = Level->maptime;
 	const char *result = nullptr;
-	if (move.fly && d <= move.tolerance && !move.landing && pmo->Z() >= move.goalZ - 2)
+	if (move.face)
 	{
-		SetFlight(pmo, false);	// Over the goal: flight off, and gravity lands the player.
+		const DVector2 to = move.goal - pmo->Pos().XY();
+		if (fabs(remainder(atan2(to.Y, to.X) * 57.29577951308232 - pmo->Angles.Yaw.Degrees(), 360.)) < 3) result = "faced";
+		else if (now - move.startTic > move.limitTics) result = "timeout";
+	}
+	else if (move.fly && d <= move.tolerance && !move.landing && pmo->Z() >= move.goalZ - 2)
+	{
+		if (!move.lev) SetFlight(pmo, false);	// Over the goal: flight off, and gravity lands the player (Levitate: fly down).
 		move.landing = true;
 		move.lastProgressTic = now;
 	}
 	if (move.landing)
 	{
-		if (pmo->Z() <= pmo->floorz + 1 && pmo->Vel.Z == 0) result = pmo->floorz >= move.goalZ - 8 ? "arrived" : "missed";
+		if (pmo->Z() <= pmo->floorz + 1 && (move.lev || pmo->Vel.Z == 0)) result = pmo->floorz >= move.goalZ - 8 ? "arrived" : "missed";
 		else if (now - move.lastProgressTic > TICRATE * 3) result = "stuck";
 	}
 	else if (d <= move.tolerance && !move.fly) result = "arrived";
@@ -535,12 +599,39 @@ void TickMove(FLevelLocals *Level, AActor *pmo)
 	}
 	if (pmo->health <= 0) result = "died";
 	if (!result) return;
-	if (move.fly) SetFlight(pmo, false);
+	if (move.fly && !move.lev) SetFlight(pmo, false);
 	move.active = false;
 	FString flew = move.fly ? FStringf(",\"flew\":true,\"fly_from\":[%.1f,%.1f,%.1f],\"goal_z\":%.1f", move.start.X, move.start.Y, move.start.Z, move.goalZ) : FString();
 	Reply(move.id, FStringf("\"done\":true,\"result\":\"%s\",\"honest\":true%s,\"dist\":%.1f,\"tics\":%d,\"travelled\":%.1f,%s", result, flew.GetChars(), d,
 		now - move.startTic, (pmo->Pos() - move.start).Length(), Where(pmo).GetChars()).GetChars());
 	if (move.fly) FlewEvent(pmo, result);
+}
+
+// autokill: a living hostile monster touching the player, or in the spot the player will be in four tics, dies through
+// P_DamageMobj with the player as source, as the kill command does, so Daggerfall's quests and kill counts see it.
+// Townspeople and guards count only while they are after the player.
+void TickAutokill(FLevelLocals *Level, AActor *pmo)
+{
+	if (!autokill || pmo->health <= 0) return;
+	const DVector2 ahead = pmo->Pos().XY() + pmo->Vel.XY() * 4;
+	auto it = Level->GetThinkerIterator<AActor>();
+	while (AActor *mo = it.Next())
+	{
+		if (mo == pmo || mo->health <= 0 || !(mo->flags3 & MF3_ISMONSTER) || !(mo->flags & MF_SHOOTABLE) || (mo->flags & MF_FRIENDLY)) continue;
+		const char *kind = Kind(mo);
+		if (kind && (!strcmp(kind, "npc") || !strcmp(kind, "guard")) && mo->target != pmo) continue;
+		if (mo->Z() > pmo->Top() + 8 || mo->Top() < pmo->Z() - 8) continue;
+		const double reach = pmo->radius + mo->radius + 8;
+		if ((mo->Pos().XY() - pmo->Pos().XY()).Length() > reach && (mo->Pos().XY() - ahead).Length() > reach) continue;
+		const DVector3 at = mo->Pos();
+		const uint64_t df = mo->ddRecordId;
+		FString cls = mo->GetClass()->TypeName.GetChars();
+		setupKill = true;	// Not a gun's hit: the tally leaves it out.
+		P_DamageMobj(mo, pmo, pmo, 100000, NAME_None);
+		setupKill = false;
+		Event("autokill", FStringf("\"class\":%s,\"df\":\"%016" PRIx64 "\",\"at\":[%.0f,%.0f,%.0f],\"dead\":%d", Quote(cls.GetChars()).GetChars(), df,
+			at.X, at.Y, at.Z, mo->health <= 0).GetChars());
+	}
 }
 }
 
@@ -612,6 +703,7 @@ void DD_QaTick(FLevelLocals *Level)
 	}
 	if (pmo) TickMove(Level, pmo);
 	if (pmo) TickAttack(Level, pmo);
+	if (pmo) TickAutokill(Level, pmo);
 }
 
 // From G_BuildTiccmd: adds the QA job's steering to the player's own input, as keys and a mouse would.
@@ -630,8 +722,21 @@ void DD_QaInput(int &forward, int &side, int &fly, uint32_t &buttons, uint32_t &
 		if (attack.fire && attack.readyHeld % 6 != 5) buttons |= BT_ATTACK;
 		return;
 	}
-	if (!move.active || move.landing || gamestate != GS_LEVEL || !players[consoleplayer].mo) return;
+	if (!move.active || gamestate != GS_LEVEL || !players[consoleplayer].mo) return;
 	AActor *pmo = players[consoleplayer].mo;
+	if (move.landing)
+	{
+		if (!move.lev) return;
+		fly -= 768;	// Levitating over the goal: fly down onto it with the fly-down key, holding the spot.
+		const DVector2 off = move.goal - pmo->Pos().XY();
+		const double len = off.Length(), yaw = pmo->Angles.Yaw.Radians();
+		if (len > 3)
+		{
+			forward += int(forwardmove[0] * (off.X * cos(yaw) + off.Y * sin(yaw)) / len);
+			side += int(sidemove[0] * (off.X * sin(yaw) - off.Y * cos(yaw)) / len);
+		}
+		return;
+	}
 	const DVector2 to = move.goal - pmo->Pos().XY();
 	if (move.fly)	// Fly up or down to just over the goal's floor, as the fly keys would, and cross only once above it.
 	{
@@ -653,7 +758,7 @@ void DD_QaInput(int &forward, int &side, int &fly, uint32_t &buttons, uint32_t &
 	double delta = remainder(want - pmo->Angles.Yaw.Degrees(), 360.);
 	delta = clamp(delta * 0.6, -60., 60.);	// Commands are built ahead of the tic that applies them, so turn part way.
 	viewAngle += uint32_t(int(delta / 360. * 4294967296.));
-	if (fabs(delta) >= 45) return;
+	if (fabs(delta) >= 45 || move.face) return;
 	if (move.tolerance <= 8 && !move.fly)	// A precise stop: release, or tap back, when the slide (about 10x speed) would overshoot.
 	{
 		const double slide = (pmo->Vel.X * to.X + pmo->Vel.Y * to.Y) / std::max(to.Length(), 1e-6) * 10;

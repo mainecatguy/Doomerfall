@@ -55,6 +55,7 @@
 #include "v_draw.h"
 #include "v_font.h"
 #include "vm.h"
+#include "dd_shotsound.h" // [Doomerfall]
 
 // EXTERNAL DATA DEFINITIONS -------------------------------------------------
 
@@ -530,6 +531,7 @@ void S_SoundPitchActor(AActor *ent, int channel, EChanFlags flags, FSoundID soun
 		)) flags |= CHANF_RUMBLE;
 	}
 
+	DDShotToneScope ddTone(ent); // [Doomerfall] the loaded ammo's shot (dd_shotsound.cpp)
 	if (VerifyActorSound(ent, sound_id, channel, flags))
 		soundEngine->StartSound (SOURCE_Actor, ent, nullptr, channel, flags, sound_id, volume, attenuation, 0, pitch, startTime);
 }
@@ -624,6 +626,7 @@ void S_PlaySoundPitch(AActor *a, int chan, EChanFlags flags, FSoundID sid, float
 		{
 			if (!(flags & CHANF_NOSTOP) || !soundEngine->IsSourcePlayingSomething(SOURCE_None, nullptr, chan, sid))
 			{
+				DDShotToneScope ddTone(a); // [Doomerfall] the loaded ammo's shot (dd_shotsound.cpp)
 				S_SoundPitch(chan, flags, sid, vol, ATTN_NONE, pitch, startTime);
 			}
 		}
