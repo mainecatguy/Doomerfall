@@ -23,7 +23,7 @@ Cells and rockets keep today's bonuses until then.
 | Regular Shells | 100% | 100% | Normal buckshot |
 | Steel Slugs | 120% | 120% | One slug per barrel **(owner)** carries that barrel's whole blast |
 | Silver Shells | 110% | 110% | Normal buckshot **(owner)**, plus the enemy bonus still to be designed |
-| Moonstone Fine Buck | 135% | 130% | Twice the pellets at 60% damage **(owner)**, with an 8% bonus. Smaller hit effect **(owner)** |
+| Fine Buckshot (Moonstone) | 135% | 130% | Twice the pellets at 60% damage **(owner)**, with an 8% bonus. Smaller hit effect **(owner)** |
 | Dwemer Centurion Slugs | 150% | 135% | Two slugs **(owner)** per barrel, 67.5% each. Noticeable recoil, very hot **(owner)** |
 | Adamantium Penetrators | 160% | 120% **(owner)** | Half the pellets **(owner)** at 2.4x damage. Always passes into 1 more enemy **(owner)**, at full damage |
 | Orichalcum Razor Buckshot | 170% | 155% | Buckshot that causes bleeding **(owner)**: 116% hit, then 39% over 5 seconds |
@@ -35,7 +35,7 @@ Cells and rockets keep today's bonuses until then.
 Centurion Slugs, and a Quad Shotgun never fires fewer than 4 projectiles. DRLA fires all barrels in one call (14 and 40 pellets), so
 the number of calls does not show the number of barrels.
 
-**Fewer pellets means a tighter spread (owner).** Moonstone Fine Buck is the exception: it has more pellets but keeps the gun's normal
+**Fewer pellets means a tighter spread (owner).** Fine Buckshot is the exception: it has more pellets but keeps the gun's normal
 spread. Ebony Sand has its own spread, below.
 
 Proposed: a flat number of degrees off the gun's spread in each direction, but never below a share of it. This helps normal shotguns a
@@ -77,7 +77,7 @@ added, or its sand would be a flat line. For scale, the E1M1 start room is 24.5 
 | Regular Bullets | 100% | 100% | Normal |
 | Steel Bullets | 120% | 120% | More damage, bigger flash **(owner)** |
 | Silver Bullets | 110% | 110% | Normal, plus the enemy bonus still to be designed |
-| Moonstone Gemini Rounds | 135% | 140% **(owner)** | Two bullets per round at 70% each. The second always gets an extra quarter of the Shotgun's spread **(owner)**. One flash, one sound |
+| Gemini Rounds (Moonstone) | 135% | 140% **(owner)** | Two bullets per round at 70% each. The second always gets an extra quarter of the Shotgun's spread **(owner)**. One flash, one sound |
 | Dwemer Frag Rounds | 150% | 135% | 110% hit, a small blast **(owner)** for 25%, and 3 fragments **(owner)** behind for a third of the hit each |
 | Adamantium Bullets | 160% | 120% **(owner)** | Passes into 1 more enemy **(owner)**, at full damage |
 | Orichalcum Small Gauge | 170% | 185% | 5 small pellets of 37%, with the Shotgun's spread. About 136% lands at 12 m |
@@ -206,7 +206,7 @@ slower) and a simple bass or treble change. The owner judges the result by ear.
 
 - **Steel Slugs:** "A single heavy slug carries the whole blast. Accurate at range. +20% damage."
 - **Silver Shells:** "Silvered buckshot. +10% damage." Enemy bonus text to follow.
-- **Moonstone Fine Buck:** "Twice the pellets, each lighter. Quiet. 30% more damage in total."
+- **Fine Buckshot:** "Twice the pellets, each lighter. Quiet. 30% more damage in total."
 - **Dwemer Centurion Slugs:** "Two slugs in one shell, loaded hot. Kicks hard. +35% damage."
 - **Adamantium Penetrators:** "Half the pellets, each far deadlier. They punch through to the next enemy. +20% damage."
 - **Orichalcum Razor Buckshot:** "Bladed shot that leaves its target bleeding for 5 seconds. +55% damage, bleeding included."
@@ -219,7 +219,7 @@ slower) and a simple bass or treble change. The owner judges the result by ear.
 
 - **Steel Bullets:** "Harder rounds with a bigger charge. +20% damage."
 - **Silver Bullets:** "Silvered rounds. +10% damage." Enemy bonus text to follow.
-- **Moonstone Gemini Rounds:** "Two bullets in every round. Quiet. 40% more damage in total."
+- **Gemini Rounds:** "Two bullets in every round. Quiet. 40% more damage in total."
 - **Dwemer Frag Rounds:** "Bursts on impact and throws fragments into whatever stands behind. +35% damage, blast included."
 - **Adamantium Bullets:** "Passes through one enemy and into the next. +20% damage."
 - **Orichalcum Small Gauge:** "Turns any bullet gun into a small shotgun. Wildly inaccurate. Up to +85% damage."

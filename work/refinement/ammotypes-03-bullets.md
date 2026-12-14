@@ -3,7 +3,7 @@
 Priority: critical
 Feature: Ammo and ammo tiers
 Order: 3
-Summary: Moonstone Gemini Rounds, Orichalcum Small Gauge and Ebony Black Powder.
+Summary: Gemini Rounds (Moonstone), Orichalcum Small Gauge and Ebony Black Powder.
 
 Draft, not approved. Model: opus. Lane: `ammotypes` 03.
 
@@ -15,7 +15,7 @@ Draft, not approved. Model: opus. Lane: `ammotypes` 03.
 
 | Bullet | Total damage per shot | What one round fires | Damage of each | Spread | Firing speed |
 |---|---|---|---|---|---|
-| Moonstone Gemini Rounds | **140%** | **2 bullets** | **70%** of a normal bullet | First bullet: the gun's own. Second bullet: **the gun's own plus a quarter of the Shotgun's**, so 1.625 degrees wider and 0.75 taller, always | Normal |
+| Gemini Rounds (Moonstone) | **140%** | **2 bullets** | **70%** of a normal bullet | First bullet: the gun's own. Second bullet: **the gun's own plus a quarter of the Shotgun's**, so 1.625 degrees wider and 0.75 taller, always | Normal |
 | Orichalcum Small Gauge | 185% | **A small shell:** 5 pellets | 37% of a normal bullet | **Much wider:** the Shotgun's, 6.5 degrees wide and 3 tall | Normal |
 | Ebony Black Powder | **340%** | 1 bullet | **340%** of a normal bullet | The gun's own | **Half**, so 170% over time |
 
@@ -38,8 +38,9 @@ Draft, not approved. Model: opus. Lane: `ammotypes` 03.
 - These totals replace today's ammo bonus. Gun material, skills and attributes still multiply it as they do now.
 - Black Powder passing through enemies is in `ammotypes` 04.
 
-**Ignore the Automatics burst bonus.** With Black Powder's slower firing, `CountShot` in `DoomerfallAutomatics.zs` can restart the burst while the
-trigger is held. That is being fixed in its own lane, `burstreset` 01.
+**Out of scope:** the Automatics burst bonus has a bug: `CountShot` in `DoomerfallAutomatics.zs` can restart the burst while the trigger is held, which
+Black Powder's slower firing makes more noticeable. Don't worry about it or fix it here. `burstreset` 01 fixes it. The bonus itself still
+applies as it does now.
 
 ## Owner's clarifications (2026-12-13)
 

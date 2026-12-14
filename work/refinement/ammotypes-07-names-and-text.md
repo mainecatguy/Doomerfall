@@ -15,6 +15,9 @@ Use the names and text in `work/notes/20261213-ammo-types-proposal.md`, "Item de
 Owner's words (2026-12-13): "We also will need the items to be described". The names are the owner's, in `work/notes/20261213-ammo-types-owner-words.md`; "Elven" is now named
 Moonstone, "Orcish" Orichalcum.
 
+Further clarification (2026-12-13): "Also I want the elven ammos to not have Elven in the name just Gemini Rounds and FIne Buckshot or whatever". So Moonstone's shells are named Fine Buckshot and its bullets Gemini Rounds, with no material in the
+name.
+
 Done when:
 - The inventory, shops, pickups in Doom and the HUD all use the new name for the same ammo, and old saves show it too.
 - Each shell and bullet's info text says what it does.
