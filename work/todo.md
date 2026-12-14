@@ -18,12 +18,15 @@ to `work/refinement/`.
 
 <!-- Written by scripts/tracking/tracking.py from here down. Do not edit: change the item's own file. -->
 
+## Urgent
+
+- [Gun colours and ammo flashes in the engine, on a branch](queue/gunflash/01.opus.port-to-engine.md): the Python splitter, gun colours and ammo flashes ported to UZDoom 1:1, clean and readable, not merged. (**urgent**, lane `gunflash`, approved 2026-12-13)
+
 ## Held until a condition is met
 
-- [Gun colours and ammo flashes in the engine, on a branch](queue/gunflash/held/01.opus.port-to-engine.md): the Python splitter, gun colours and ammo flashes ported to UZDoom 1:1, clean and readable, not merged. (lane `gunflash`, approved 2026-12-13, held: the branch material-tint-f14 must be merged into integration first. Also needs a priority from the owner.)
-- [Audit the new gun drawing code, then make the simple speed-ups](queue/gunflash/held/02.opus.audit-and-simple-speedups.md): a readability audit with fixes, simple optimisations, and worst-case times. No speed target. (lane `gunflash`, approved 2026-12-13, held: waits on gunflash 01)
-- [Work out the slow parts of gun drawing ahead of time](queue/gunflash/held/03.opus.precalculate.md): precalculate metal, wood, barrel alignment and heat glow, with fast data structures and very clean code. 20 ms is not expected yet. (lane `gunflash`, approved 2026-12-13, held: waits on gunflash 02)
-- [Draw the guns on the graphics card](queue/gunflash/held/04.opus.gpu.md): move the work to the GPU as far as possible, aiming for under 20 ms, and check every pixel against the Python. (lane `gunflash`, approved 2026-12-13, held: waits on gunflash 03)
+- [Audit the new gun drawing code, then make the simple speed-ups](queue/gunflash/held/02.opus.audit-and-simple-speedups.md): a readability audit with fixes, simple optimisations, and worst-case times. No speed target. (**urgent**, lane `gunflash`, approved 2026-12-13, held: waits on gunflash 01)
+- [Work out the slow parts of gun drawing ahead of time](queue/gunflash/held/03.opus.precalculate.md): precalculate metal, wood, barrel alignment and heat glow, with fast data structures and very clean code. 20 ms is not expected yet. (**urgent**, lane `gunflash`, approved 2026-12-13, held: waits on gunflash 02)
+- [Draw the guns on the graphics card](queue/gunflash/held/04.opus.gpu.md): move the work to the GPU as far as possible, aiming for under 20 ms, and check every pixel against the Python. (**urgent**, lane `gunflash`, approved 2026-12-13, held: waits on gunflash 03)
 - [Town overhangs: solid 3D floors so a levitating player can stand on them](queue/townoverhangs/held/01.opus.town-overhang-3d-floors.md): solid tops for town overhangs. Held until the owner reads the `mapgen` 01 proposal, which may solve it another way. May also be overtaken by `dungeonshape` 02. (lane `townoverhangs`)
 - [Low: Daggerfall's save keeps a second copy of every shop shelf](queue/bugfix/held/28.sonnet.drop-duplicate-shop-shelves.md): Daggerfall's save stops keeping a second copy of shop shelves that the pile ledger holds. Making sure it won't break the game is part of the task; a report with no change is acceptable. **Paused (owner, 2026-12-06)**: a run was stopped after 3 minutes; partial work on branch `held/bugfix-28-shop-shelves-partial`. (**low**, lane `bugfix`, approved 2026-12-05)
 
