@@ -17,6 +17,9 @@ The status is a judgement about how the feature plays, not a count of finished c
 - Open work: backlog/magic-open-and-lock.md
 - Lanes: lockpick, lockpickshops
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 ```
 
 - **Icon** is one emoji. Each area has one too, on an `- Icon:` line right under its `##` heading.
@@ -27,9 +30,13 @@ The status is a judgement about how the feature plays, not a count of finished c
   - `done (agent)`: an agent believes nothing is left to do.
   - `done (owner)`: the owner confirmed it is done. Agents set this only when the owner says so.
 - **Works** and **Missing**: one line each, in words a player would use. `Missing: nothing known` is fine.
-- **Open work**: files in `work/` (todo cards, drafts, backlog, questions), separated by commas, or `none`.
+- **Open work**: files in `work/` (todo cards, drafts, backlog, questions, concerns), separated by commas, or `none`. Written by
+  `scripts/tracking/tracking.py` from each file's `Feature:` line; only entries that are not such items are kept by hand.
 - **Lanes**: folders in `work/queue/` that built it, or `none`.
 - **Checked**: the date someone last compared this entry with the game or the code.
+- **Test save**: the save made for the owner to play-test it, or `none`.
+- **Playtested** and **Feedback**: `done` or `not done`: whether the owner has played it, and whether their feedback is dealt with.
+  Only the owner's word makes either one `done`. They say so in chat, and whoever hears it updates the line.
 
 A feature is something a player would name ("lockpicking", "fast travel", "townspeople"), not a fix or a single card. Expect 50 or
 more. Each feature is listed once, under the area that fits best. Areas can be added, split or renamed.
