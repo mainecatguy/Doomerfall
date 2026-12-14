@@ -129,9 +129,15 @@ void DD_FlashTestTick(FLevelLocals *Level)
 		if (const char *t = Args->CheckValue(FArg_ddflashammo)) DD_TintLoadedAmmo(atoi(t));
 		state = Args->CheckValue(FArg_ddflashtest) ? 0 : 1;
 	}
-	static bool execDone;
+	static bool execDone;	// one command string, so its "wait"s count tics (they do not inside an exec'd file)
 	if (!execDone && Level->maptime >= 5 && (execDone = true))
-		if (const char *cfg = Args->CheckValue(FArg_ddflashexec)) AddCommandString(FStringf("exec \"%s\"", cfg).GetChars());
+		if (const char *cfg = Args->CheckValue(FArg_ddflashexec))
+		{
+			std::ifstream f(cfg);
+			std::string line, all;
+			while (std::getline(f, line)) if (!line.empty()) all += line + "; ";
+			AddCommandString(all.c_str());
+		}
 	if (state != 0 || Level->maptime < 5) return;
 	state = 1;
 	const std::filesystem::path root = Args->CheckValue(FArg_ddflashtest);
