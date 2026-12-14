@@ -2,7 +2,7 @@
 
 Priority: low
 Feature: Gun materials
-From: 00.opus.gun-memory (notes/20261214-115605.md, audit "Left")
+From: notes/20261214-115605.md
 
 Memory is limited and no longer grows without end, but four parts of it are not under one limit (`UZDoom/src/dd_tint.cpp`):
 - The metal analysis is kept per gun until a separate 256 MB limit (`PrepCap`); the Storm Uzi's is about 90 MB.
