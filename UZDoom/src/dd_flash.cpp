@@ -949,14 +949,16 @@ ddtint::Key PrepVersion()
 }
 
 // The box of a whole canvas's non-zero bytes (a transparent pixel keeps its colour): y0, x0, h, w; all 0 when it has none.
-static void BoxOf(const Image &img, int32_t box[4])
+// Only rows [r0, r1) are searched: the caller knows the rest is zero (Prep::r0, r1).
+static void BoxOf(const Image &img, int32_t box[4], int r0 = 0, int r1 = H)
 {
 	int y0 = H, y1 = -1, x0 = W, x1 = -1;
-	for (int i = 0; i < N; i++)
-	{
-		uint32_t v; memcpy(&v, &img[size_t(i) * 4], 4);
-		if (v) { const int y = i / W, x = i % W; y0 = std::min(y0, y); y1 = std::max(y1, y); x0 = std::min(x0, x); x1 = std::max(x1, x); }
-	}
+	for (int y = r0; y < r1; y++)
+		for (int x = 0; x < W; x++)
+		{
+			uint32_t v; memcpy(&v, &img[(size_t(y) * W + x) * 4], 4);
+			if (v) { y0 = std::min(y0, y); y1 = std::max(y1, y); x0 = std::min(x0, x); x1 = std::max(x1, x); }
+		}
 	if (y1 < 0) y0 = x0 = 0;
 	box[0] = y0; box[1] = x0; box[2] = y1 + 1 - y0; box[3] = x1 + 1 - x0;
 }
@@ -970,7 +972,7 @@ Packed Pack(Prep p)
 	{
 		const Image &img = *layers[l];
 		Packed::Box &b = *boxes[l];
-		int32_t box[4]; BoxOf(img, box);
+		int32_t box[4]; BoxOf(img, box, p.r0, p.r1);	// PrepRows: every non-zero byte is in these rows
 		b.y0 = box[0]; b.x0 = box[1]; b.h = box[2]; b.w = box[3];
 		b.px.resize(size_t(b.h) * b.w * 4);
 		for (int y = 0; y < b.h; y++) memcpy(&b.px[size_t(y) * b.w * 4], &img[(size_t(b.y0 + y) * W + b.x0) * 4], size_t(b.w) * 4);
