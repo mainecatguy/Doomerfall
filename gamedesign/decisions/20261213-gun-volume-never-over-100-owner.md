@@ -14,8 +14,12 @@ Then, replacing the 85% start for guns:
 > Master Volume now goes to 60% default.
 > HOWEVER, we reduce all sound in the game from maximum accordingly, normally, so like 20%. So, our 60% master is 50% base master. So we have functionally given us the ability to go over 100% sound level to 120% for some sounds. Then we only do that for these very loud gun sounds. Let's take that as our first task, then we'll do the sound effects as I specified. Go ahead and draft that card and link me it and this second sound card.
 
+On how to do it:
+
+> Well IF we do this we need to be careful that we DON'T touch every sound in the game lol. By default we should have the sound player play every sound at 80% volume unless otherwise specified. That would be the implementation.
+
 **What stands:**
-- The default master volume is 60%, and every sound is turned down to 83.3% (100 / 120), so the game sounds as loud as before.
+- The default master volume is 60%, and the sound player plays every sound at 80% unless told otherwise, so the game sounds about as loud as before. No sound is edited one by one.
 - A sound can go up to 120% of normal. Only the loud gun sounds use it.
 - A volume the player has set is never changed, and nothing may distort.
 - Black Powder is 120%, not 160%.
