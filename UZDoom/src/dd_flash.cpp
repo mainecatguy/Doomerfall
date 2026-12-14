@@ -636,8 +636,8 @@ static void Recolour(const Prep &p, const Image &flash, double target, Image *fl
 {
 	const Decomp &d = p.d;
 	const double spread = .5;
-	change = d.change;
-	if (!p.hasHue) { if (flashOut) *flashOut = flash; if (haloOut) *haloOut = d.halo; return; }
+	change = p.change;
+	if (!p.hasHue) { if (flashOut) *flashOut = flash; if (haloOut && p.anyHalo) *haloOut = d.halo; return; }
 	const double centre = p.hue;
 	auto turn = [&](double *lab) {	// recolour.turn
 		const double C = std::hypot(lab[1], lab[2]), h = std::atan2(lab[2], lab[1]) * R2D;
@@ -645,19 +645,19 @@ static void Recolour(const Prep &p, const Image &flash, double target, Image *fl
 		lab[1] = C * std::cos(nh); lab[2] = C * std::sin(nh);
 	};
 	if (flashOut) *flashOut = EachPixel(flash, turn);
-	if (haloOut) *haloOut = EachPixel(d.halo, turn);
+	if (haloOut && p.anyHalo) *haloOut = EachPixel(d.halo, turn);
 	// the shot's light is the change in a, b: that vector turns by the flash's turn
 	const double r = (target - centre) * D2R, c = std::cos(r), s = std::sin(r);
-	for (int i = 0; i < N; i++)
+	for (size_t k = 0; k < p.lit.size(); k++)
 	{
-		if (!d.light[i]) continue;
+		const int i = p.lit[k];
 		double g[3], lit[3], G[3], Lt[3], out[3];
-		for (int q = 0; q < 3; q++) { g[q] = Lin(d.gun[i * 4 + q]); lit[q] = std::clamp(g[q] + d.change[i * 3 + q], 0.0, 1.0); }
+		for (int q = 0; q < 3; q++) { g[q] = Lin(d.gun[i * 4 + q]); lit[q] = std::clamp(g[q] + p.change[k * 3 + q], 0.0, 1.0); }
 		LabOf(g, G); LabOf(lit, Lt);
 		const double dl[3] = {Lt[0] - G[0], Lt[1] - G[1], Lt[2] - G[2]};
 		const double lab[3] = {G[0] + dl[0], G[1] + (c * dl[1] - s * dl[2]), G[2] + (s * dl[1] + c * dl[2])};
 		FitGamut(lab, out);
-		for (int q = 0; q < 3; q++) change[i * 3 + q] = out[q] - g[q];
+		for (int q = 0; q < 3; q++) change[k * 3 + q] = out[q] - g[q];
 	}
 }
 
@@ -667,15 +667,15 @@ static VD GunLight(const Prep &p, double hue, double strength)
 	const Decomp &d = p.d;
 	VD change; Recolour(p, d.flash, hue, nullptr, nullptr, change);
 	if (strength == 1) return change;
-	for (int i = 0; i < N; i++)
+	for (size_t k = 0; k < p.lit.size(); k++)
 	{
-		if (!d.light[i]) continue;
+		const int i = p.lit[k];
 		double g[3], lit[3], G[3], Lt[3], out[3];
-		for (int q = 0; q < 3; q++) { g[q] = Lin(d.gun[i * 4 + q]); lit[q] = std::clamp(g[q] + change[i * 3 + q], 0.0, 1.0); }
+		for (int q = 0; q < 3; q++) { g[q] = Lin(d.gun[i * 4 + q]); lit[q] = std::clamp(g[q] + change[k * 3 + q], 0.0, 1.0); }
 		LabOf(g, G); LabOf(lit, Lt);
 		const double lab[3] = {G[0] + (Lt[0] - G[0]), G[1] + (Lt[1] - G[1]) * strength, G[2] + (Lt[2] - G[2]) * strength};
 		FitGamut(lab, out);
-		for (int q = 0; q < 3; q++) change[i * 3 + q] = out[q] - g[q];
+		for (int q = 0; q < 3; q++) change[k * 3 + q] = out[q] - g[q];
 	}
 	return change;
 }
@@ -737,7 +737,8 @@ Shot ApplyAmmo(const Prep &p, int ammo, const char *gunName)	// ammo_fx.apply, u
 {
 	const Decomp &d = p.d;
 	const std::string gun = gunName ? gunName : "";
-	Shot s; s.flash = d.flash; s.halo = d.halo; s.change = d.change;
+	Shot s; s.flash = d.flash; s.change = p.change;
+	if (p.anyHalo) s.halo = d.halo;
 	const Rim rim{p.rimLo, p.rimHi, p.rimOk};
 	for (const Step &st : Recipe(ammo, gun))
 		switch (st.kind)
@@ -753,13 +754,15 @@ Shot ApplyAmmo(const Prep &p, int ammo, const char *gunName)	// ammo_fx.apply, u
 		case Step::RimTint:
 		{
 			auto fn = [&](const Image &x) { return RimTint(x, rim, st); };
-			s.flash = fn(s.flash); s.halo = RedOnly(s.halo, fn);
+			s.flash = fn(s.flash);
+			if (p.anyHalo) s.halo = RedOnly(s.halo, fn);
 			break;
 		}
 		case Step::Fire:
 		{
 			auto fn = [&](const Image &x) { return Fire(x, rim, st); };
-			s.flash = fn(s.flash); s.halo = RedOnly(s.halo, fn);
+			s.flash = fn(s.flash);
+			if (p.anyHalo) s.halo = RedOnly(s.halo, fn);
 			s.change = GunLight(p, st.rim, 1);
 			break;
 		}
@@ -794,24 +797,25 @@ static Image LitGun(const Prep &p, const VD &change, double scale, int metal, dd
 {
 	const Decomp &d = p.d;
 	if (!p.anyLight) return Tint(d.gun, metal, analyses);
-	VD lit(size_t(N) * 3), grey(N);
+	const size_t n = p.lit.size();
+	VD lit(n * 3), grey(n);
 	Image base = d.gun;
-	for (int i = 0; i < N; i++)
+	for (size_t k = 0; k < n; k++)
 	{
-		if (!d.light[i]) continue;
-		for (int q = 0; q < 3; q++) lit[i * 3 + q] = std::clamp(Lin(d.gun[i * 4 + q]) + scale * change[i * 3 + q], 0.0, 1.0);
-		grey[i] = std::min({lit[i * 3], lit[i * 3 + 1], lit[i * 3 + 2]});
-		if (p.greyMetal[i]) for (int q = 0; q < 3; q++) base[i * 4 + q] = ddtint::LinearToSrgb8(grey[i]);
+		const int i = p.lit[k];
+		for (int q = 0; q < 3; q++) lit[k * 3 + q] = std::clamp(Lin(d.gun[i * 4 + q]) + scale * change[k * 3 + q], 0.0, 1.0);
+		grey[k] = std::min({lit[k * 3], lit[k * 3 + 1], lit[k * 3 + 2]});
+		if (p.greyMetal[k]) for (int q = 0; q < 3; q++) base[i * 4 + q] = ddtint::LinearToSrgb8(grey[k]);
 	}
 	Image out = Tint(base, metal, analyses);
-	for (int i = 0; i < N; i++)
+	for (size_t k = 0; k < n; k++)
 	{
-		if (!d.light[i]) continue;
-		const double white = ddtint::SmoothStep(.80, .98, std::max({lit[i * 3], lit[i * 3 + 1], lit[i * 3 + 2]}));	// blown out: stays so
+		const int i = p.lit[k];
+		const double white = ddtint::SmoothStep(.80, .98, std::max({lit[k * 3], lit[k * 3 + 1], lit[k * 3 + 2]}));	// blown out: stays so
 		for (int q = 0; q < 3; q++)
 		{
-			const double now = Lin(out[i * 4 + q]), l = lit[i * 3 + q];
-			const double v = p.greyMetal[i] ? (now + l - grey[i]) * (1 - white) + l * white : now + scale * change[i * 3 + q];
+			const double now = Lin(out[i * 4 + q]), l = lit[k * 3 + q];
+			const double v = p.greyMetal[k] ? (now + l - grey[k]) * (1 - white) + l * white : now + scale * change[k * 3 + q];
 			out[i * 4 + q] = ddtint::LinearToSrgb8(v);
 		}
 	}
@@ -827,13 +831,16 @@ void Compose(const Prep &p, const Shot &s, int metal, ddtint::Cache *analyses, u
 	else
 	{
 		memcpy(out, d.gun.data(), size_t(N) * 4);
-		for (int i = 0; i < N; i++)
-			if (d.light[i]) for (int q = 0; q < 3; q++) out[i * 4 + q] = ddtint::LinearToSrgb8(Lin(d.gun[i * 4 + q]) + scale * s.change[i * 3 + q]);
+		for (size_t k = 0; k < p.lit.size(); k++)
+		{
+			const int i = p.lit[k];
+			for (int q = 0; q < 3; q++) out[i * 4 + q] = ddtint::LinearToSrgb8(Lin(d.gun[i * 4 + q]) + scale * s.change[k * 3 + q]);
+		}
 	}
 	for (int i = 0; i < N; i++)
 	{
 		if (On(s.flash, i)) memcpy(out + i * 4, &s.flash[i * 4], 4);
-		if (On(s.halo, i)) memcpy(out + i * 4, &s.halo[i * 4], 4);
+		if (!s.halo.empty() && On(s.halo, i)) memcpy(out + i * 4, &s.halo[i * 4], 4);
 	}
 }
 
@@ -848,14 +855,21 @@ static double BiggestSize(const std::string &gun)	// the largest size any ammo's
 Prep MakePrep(Decomp d, const char *gun)
 {
 	Prep p; p.d = std::move(d);
-	const Decomp &D = p.d;
+	Decomp &D = p.d;
 	p.anyLight = Any(D.light);
-	p.greyMetal.assign(N, 0);
 	if (p.anyLight)
 	{
 		const VD mw = ddtint::MetalWeight(D.gun.data(), W, H);
-		for (int i = 0; i < N; i++) p.greyMetal[i] = D.light[i] && mw[i] > .5;
+		for (int i = 0; i < N; i++)
+			if (D.light[i])
+			{
+				p.lit.push_back(i);
+				p.change.insert(p.change.end(), &D.change[size_t(i) * 3], &D.change[size_t(i) * 3 + 3]);
+				p.greyMetal.push_back(mw[i] > .5);
+			}
 	}
+	Mask().swap(D.light); VD().swap(D.change);	// kept as the lists above
+	for (int i = 0; i < N && !p.anyHalo; i++) p.anyHalo = On(D.halo, i);
 	int fy0 = H, fy1 = -1, fx0 = W, fx1 = -1;
 	VD L;
 	for (int i = 0; i < N; i++)
@@ -930,9 +944,8 @@ void WritePrep(const Prep &p, vector<uint8_t> &out)
 	Out w{out};
 	const Decomp &d = p.d;
 	w.Pod(uint8_t(d.kind)); w.Box(d.gun); w.Box(d.flash); w.Box(d.halo);
-	w.Pod(int32_t(Count(d.light)));
-	for (int i = 0; i < N; i++)
-		if (d.light[i]) { w.Pod(int32_t(i)); for (int q = 0; q < 3; q++) w.Pod(d.change[i * 3 + q]); w.Pod(p.greyMetal[i]); }
+	w.Pod(int32_t(p.lit.size()));
+	for (size_t k = 0; k < p.lit.size(); k++) { w.Pod(p.lit[k]); for (int q = 0; q < 3; q++) w.Pod(p.change[k * 3 + q]); w.Pod(p.greyMetal[k]); }
 	w.Pod(p.anyGun); w.Pod(int32_t(p.flashPx));
 	for (int v : {p.fy0, p.fy1, p.fx0, p.fx1}) w.Pod(int32_t(v));
 	w.Pod(p.rimOk); w.Pod(p.rimLo); w.Pod(p.rimHi); w.Pod(p.hasHue); w.Pod(p.hue);
@@ -955,16 +968,17 @@ bool ReadPrep(const uint8_t *data, size_t n, Prep &p)
 	r.Box(d.gun); r.Box(d.flash); r.Box(d.halo);
 	const int32_t lit = r.Pod<int32_t>();
 	if (r.bad || lit < 0 || lit > N) return false;
-	d.light.assign(N, 0); d.change.assign(size_t(N) * 3, 0.0); p.greyMetal.assign(N, 0);
+	p.lit.resize(lit); p.change.resize(size_t(lit) * 3); p.greyMetal.resize(lit);
 	for (int k = 0; k < lit && !r.bad; k++)
 	{
 		const int32_t i = r.Pod<int32_t>();
-		if (i < 0 || i >= N) return false;
-		d.light[i] = 1;
-		for (int q = 0; q < 3; q++) d.change[size_t(i) * 3 + q] = r.Pod<double>();
-		p.greyMetal[i] = r.Pod<uint8_t>();
+		if (i < 0 || i >= N || (k && i <= p.lit[k - 1])) return false;
+		p.lit[k] = i;
+		for (int q = 0; q < 3; q++) p.change[size_t(k) * 3 + q] = r.Pod<double>();
+		p.greyMetal[k] = r.Pod<uint8_t>();
 	}
 	p.anyLight = lit > 0;
+	for (int i = 0; i < N && !p.anyHalo; i++) p.anyHalo = On(d.halo, i);
 	p.anyGun = r.Pod<bool>(); p.flashPx = r.Pod<int32_t>();
 	for (int *v : {&p.fy0, &p.fy1, &p.fx0, &p.fx1}) *v = r.Pod<int32_t>();
 	p.rimOk = r.Pod<bool>(); p.rimLo = r.Pod<double>(); p.rimHi = r.Pod<double>(); p.hasHue = r.Pod<bool>(); p.hue = r.Pod<double>();

@@ -47,9 +47,14 @@ Decomp Decompose(const uint8_t *F, const uint8_t *P, int sy, int sx, const ddtin
 // the ammo steps read from the layers alone.
 struct Prep
 {
-	Decomp d;
-	Mask greyMetal;						// lit pixels on metal (gun_metal.lit_gun: light and analyse(gun)['m'] > .5)
-	bool anyLight = false, anyGun = false;
+	Decomp d;							// its light and change are moved into the lists below (MakePrep, ReadPrep)
+	// The shot's light as a list (gunflash 04: a few thousand pixels instead of whole canvases): the lit pixels (y * W + x,
+	// ascending), each one's change (3 per pixel, linear RGB) and whether it is grey metal (gun_metal.lit_gun: light and
+	// analyse(gun)['m'] > .5).
+	std::vector<int32_t> lit;
+	std::vector<double> change;
+	Mask greyMetal;
+	bool anyLight = false, anyGun = false, anyHalo = false;
 	int flashPx = 0, fy0 = 0, fy1 = -1, fx0 = 0, fx1 = -1;	// the flash's pixel count and box (fy1 < 0: no flash)
 	bool rimOk = false; double rimLo = 0, rimHi = 0;	// ammo_fx.rim_weight's percentiles of the flash
 	bool hasHue = false; double hue = 0;	// recolour.main_hue of the flash and halo, degrees
@@ -66,8 +71,8 @@ ddtint::Key PrepVersion();	// changes with this file's build, so stored Preps of
 // One ammo's flash layers on one frame (ammo_fx.apply up to the metal): the same in every metal.
 struct Shot
 {
-	Image flash, halo;
-	std::vector<double> change;
+	Image flash, halo;					// halo: empty when the frame has none
+	std::vector<double> change;			// per pixel of Prep::lit, 3 each
 	double kept = 1;					// new flash area / old (resize_flash)
 };
 Shot ApplyAmmo(const Prep &p, int ammo, const char *gun);
