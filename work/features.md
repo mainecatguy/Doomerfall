@@ -347,9 +347,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 ### Ammo and ammo tiers
 - Icon: 🧨
 - Status: playable
-- Works: Ammo is Daggerfall inventory stacks in material tiers, with its own icons, names and prices, and sold in shops.
-- Missing: Silver and elven ammo bonuses are undecided, and energy cells are still easy to find.
-- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, queue/gunflash/ran/01.opus.port-to-engine.md, backlog/ammo-and-materials-mod.md, queue/ammotypes/ran/02.opus.shells.md, queue/ammobullets/ran/03.opus.bullets.md, queue/ammotypes/held/08.opus.review-black-powder-guns.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, queue/ammosounds/ran/05.opus.sounds.md, refinement/ammotypes-10-enemies-without-blood.md, queue/ammotypes/held/04.opus.effects.md, queue/ammotypes/held/07.opus.names-and-text.md, backlog/rail-guns-no-ammo-shot-hook.md, oversights/20261214-projectile-bullets-ignore-new-tiers.md, oversights/20261214-projectile-shotguns-ignore-new-shells.md
+- Works: Ammo is Daggerfall inventory stacks in material tiers, with its own icons, names and prices, and sold in shops. Special shells (slugs, fine buckshot, sand) and bullets (twin rounds, small gauge, black powder) change the shot, and each ammo changes the shot's sound.
+- Missing: Silver and elven ammo bonuses are undecided, and energy cells are still easy to find; projectile, rail and fixed-pattern guns keep the old ammo bonus instead of the new shot effects; Adamantium shells do not pass through enemies yet.
+- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, queue/gunflash/ran/01.opus.port-to-engine.md, backlog/ammo-and-materials-mod.md, queue/ammobullets/08.opus.review-black-powder-guns.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, refinement/ammotypes-10-enemies-without-blood.md, queue/ammotypes/04.opus.effects.md, queue/ammotypes/held/07.opus.names-and-text.md, backlog/rail-guns-no-ammo-shot-hook.md, oversights/20261214-projectile-bullets-ignore-new-tiers.md, oversights/20261214-projectile-shotguns-ignore-new-shells.md
 - Lanes: ammo, ammotiers, ammoinv, ammoicon, ammoname, ammopile, ammoprices, ammosize, ammosizefix, autoreload, storeammo
 - Checked: 2026-12-14
 - Test save: Gun Test
@@ -361,7 +361,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour. A shot keeps the bonus of the gun and ammo that fired it, even after a gun switch (tested only with a stand-in for Daggerfall).
 - Missing: Daggerfall's material hit bonus is not yet a damage bonus.
-- Open work: backlog/tint-prefetch.md, queue/gunflash/ran/01.opus.port-to-engine.md, queue/gunflash/ran/02.opus.audit-and-simple-speedups.md, queue/gunflash/ran/03.opus.precalculate.md, queue/gunflash/04.opus.gpu.md, backlog/ammo-and-materials-mod.md, queue/gunflash/held/05.opus.review-the-precalculations.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md, oversights/20261214-gun-drawing-threads-frame-rate.md
+- Open work: backlog/tint-prefetch.md, queue/gunflash/ran/01.opus.port-to-engine.md, queue/gunflash/ran/02.opus.audit-and-simple-speedups.md, queue/gunflash/ran/03.opus.precalculate.md, backlog/ammo-and-materials-mod.md, queue/gunflash/held/05.opus.review-the-precalculations.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md, oversights/20261214-gun-drawing-threads-frame-rate.md, refinement/gunflash-04-gpu.md
 - Lanes: weaponmaterials, materials, doommaterial, materialtint, droplabel
 - Checked: 2026-12-14
 - Test save: Gun Test
@@ -524,11 +524,11 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 ### Main quest
 - Icon: 👑
 - Status: started
-- Works: All 35 main quest stages start and Doom enters their 20 dungeons; the stages have fixed levels.
-- Missing: The dungeon enemy themes and the story-return refill wait on the owner, and several steps are untested by walking.
-- Open work: questions/20261212-main-quest-dungeon-themes.md, questions/20261212-main-quest-revisit-refill.md, backlog/support-main-quest-dungeon-quest-steps.md, refinement/test-saves-quests.md, queue/questbot/ran/01.opus.read-and-answer-windows.md, queue/questbotb/02.opus.find-and-reach-things.md, queue/questbot/held/03.opus.haiku-plays-main-quest-dungeons.md, queue/questbot/held/04.opus.replay-the-main-quest.md
+- Works: All 35 main quest stages start and Doom enters their 20 dungeons; the stages have fixed levels. A quest enemy killed in play moves its stage on (checked by the test bot).
+- Missing: The dungeon enemy themes and the story-return refill wait on the owner; several steps are untested by walking; the test bot cannot yet walk to every quest target, and in one test run a quest person placed in a dungeon did not appear in Doom (medium confidence; may not happen in normal play).
+- Open work: questions/20261212-main-quest-dungeon-themes.md, questions/20261212-main-quest-revisit-refill.md, backlog/support-main-quest-dungeon-quest-steps.md, refinement/test-saves-quests.md, queue/questbot/03.opus.haiku-plays-main-quest-dungeons.md, queue/questbot/held/04.opus.replay-the-main-quest.md, backlog/questbot-town-gate-names-and-locked-doors.md
 - Lanes: mainquest, mainquestlevels
-- Checked: 2026-12-13
+- Checked: 2026-12-14
 - Test save: none
 - Playtested: not done
 - Feedback: not done

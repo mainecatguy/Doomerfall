@@ -12,6 +12,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 
 ## Waiting for your approval
 
+- [Draw the guns on the graphics card](refinement/gunflash-04-gpu.md): move the work to the GPU as far as possible, aiming for under 20 ms, and check every pixel against the Python. (**urgent**, sent back)
 - [Monster hits use Daggerfall's resistances by damage type](refinement/armor-01-damage-types.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 01. (**high**)
 - [Armor reduces physical damage](refinement/armor-02-armor-and-physical-resistance.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 02, after `armor` 01. (**high**)
 - [Invisible walls in dungeons where Daggerfall has open air](refinement/invisible-walls-open-air.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `dungeonair` 01. (**high**)
@@ -229,6 +230,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 ## Left over from finished cards
 
 - [ProjectileTag.zs would be defined twice by two mods](backlog/projectiletag-file-loaded-twice.md): Two mods that both include `mods/doomerfall/src/zscript/ProjectileTag.zs` in one load order would define its classes twice, a ZScript error. When the ammo and materials mod (`work/backlog/ammo-and-materials-mod.md`) is ...
+- [Test bot - town gate start, people by name, locked doors](backlog/questbot-town-gate-names-and-locked-doors.md): The bot reaches a town person only from a setup start at a building door, because the town has no gate list. It cannot pick a person by their Daggerfall name, since its actor list has no names. Locked dungeon doors ...
 - [Rail guns are not reached by the ammo shot hook](backlog/rail-guns-no-ammo-shot-hook.md): Loaded ammo can change the pellets, damage and spread of bullet shots, but guns that fire with `A_RailAttack` (Gauss Rifle, Anti-Materiel Rifle, Soulstorm Rifle, Mysterious Magnum) have no hook, so an ammo effect cannot ...
 - [Test tool changes that were never merged](backlog/unmerged-test-tool-changes.md): Commits c215825d and c8f44edf on `overnight/harness` add a `-dftesthp` Daggerfall test hook, `tools/common/unminimized.py` and changes to 9 test scripts. They are from early December and need rechecking before a merge. ... (**low**)
 
