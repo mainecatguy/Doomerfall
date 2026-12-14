@@ -121,7 +121,7 @@ void DD_DefaultKeys()
 	if (had < 1)
 		for (const Bind &b : Layout) kept += !Apply(b, findNpcSet);
 	for (const Bind &b : Layout2) kept += !Apply(b, findNpcSet);
-	Log("keys: default layout %d applied, %d key%s kept as the player set them", had < 1 ? 1 : 2, kept, kept == 1 ? "" : "s");
+	Log("keys: default layout 2 applied (config had %d), %d key%s kept as the player set them", had, kept, kept == 1 ? "" : "s");
 	UCVarValue two;
 	two.Int = 2;
 	done->SetGenericRep(two, CVAR_Int);

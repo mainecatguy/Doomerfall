@@ -42,7 +42,8 @@ FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continu
 LAYOUT = {"t": "netevent df_fast_travel", "h": "netevent df_transport", "z": "netevent df_rest", "n": "dd_findnpc",
           "y": "netevent df_status", "i": "netevent df_inventory", "j": "netevent df_journal", "k": "netevent df_skills",
           "c": "netevent df_character", "b": "netevent df_spellbook", "m": "netevent df_map", "g": "netevent df_cast",
-          "v": "netevent df_change_ammo", "q": "netevent df_info", "x": "crouch", "tab": "togglemap"}
+          "v": "netevent df_change_ammo", "q": "netevent df_info", "x": "crouch", "tab": "togglemap",
+          "f": "netevent dd_kick"}  # F: layout 2 (the kick card)
 STOCK = {"w": "+forward", "a": "+moveleft", "s": "+back", "d": "+moveright", "shift": "+speed", "capslock": "toggle cl_run",
          "space": "+jump", "ctrl": "+crouch", "e": "+use", "r": "+reload", "mouse1": "+attack", "mouse2": "+altattack",
          "mouse3": "+zoom", "mwheeldown": "weapnext", "mwheelup": "weapprev", "1": "slot 1", "0": "slot 0", "`": "toggleconsole",
@@ -58,7 +59,7 @@ OLD = {"q": "netevent df_info", "i": "netevent df_inventory", "k": "netevent df_
 # The engine takes the df_ network events before ZScript, so their evidence is the engine's own log lines: Daggerfall
 # opening a window (bridge log, after that key's press), or the cast and change ammo lines. Q (Info) logs nothing when
 # nothing is looked at, so only its binding is checked.
-PRESS = [("g", r"magic: df_cast"), ("v", r"doomitems: change ammo key"), ("x", r"DKCROUCH 1"),
+PRESS = [("g", r"magic: df_cast"), ("f", r"kick: started with"), ("v", r"doomitems: change ammo key"), ("x", r"DKCROUCH 1"),
          ("x", r"DKCROUCH -1"), ("n", r"DKMENU DoomerfallFindNpcMenu"), ("tab", r"tween menu opened"),
          ("t", ""), ("h", ""), ("z", ""), ("y", ""), ("i", ""), ("j", ""), ("k", ""), ("c", ""), ("b", ""), ("m", "")]
 VK = {"tab": 0x09, "escape": 0x1B, "f1": 0x70, "f10": 0x79}
@@ -199,7 +200,7 @@ def press():
     except subprocess.TimeoutExpired:
         subprocess.call(["taskkill", "/T", "/F", "/PID", str(proc.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     log, bridge = read(console), read(uz)
-    c.case("keys: default layout applied" in bridge, "fresh config: the layout is applied once Daggerfall runs")
+    c.case(re.search(r"keys: default layout 2 applied \(config had 0\)", bridge), "fresh config: the layout is applied once Daggerfall runs")
     c.case("keytest: done" in bridge, "every key was pressed, then the game quit")
     presses = re.split(r"keytest: press ", bridge)[1:]
     pressed = {p.split()[0].lower(): p for p in presses}
@@ -217,7 +218,7 @@ def press():
     c.case(re.search(r"(?m)^L=drla_pda\s*$", read(ini).split("[Doom.DoomRLArsenalSection.Bindings]", 1)[-1].split("\n[", 1)[0]),
            "L is DRLA's PDA (saved in DRLA's own key section)")
     c.case(not any(binds.get(k) for k in FREE), f"free keys unbound: {[(k, binds[k]) for k in FREE if binds.get(k)]}")
-    c.case(re.search(r"(?mi)^dd_keys_layout=1\s*$", read(ini)), "dd_keys_layout=1 saved")
+    c.case(re.search(r"(?mi)^dd_keys_layout=2\s*$", read(ini)), "dd_keys_layout=2 saved")
     c.case(not any(k in read(console) for k in FATAL), "no fatal error")
     c.summary()
 
@@ -252,7 +253,8 @@ def keys():
     b = bindings(old)
     want = {"g": "netevent df_cast", "x": "crouch", "t": "netevent df_fast_travel", "k": "netevent df_skills", "c": "netevent df_character",
             "b": "netevent df_spellbook", "m": "netevent df_map", "v": "netevent df_change_ammo", "q": "netevent df_info", "i": "netevent df_inventory",
-            "j": "netevent df_journal", "y": "netevent df_status", "n": "dd_findnpc", "o": "netevent df_rest", "h": "echo mine", "tab": "togglemap"}
+            "j": "netevent df_journal", "y": "netevent df_status", "n": "dd_findnpc", "o": "netevent df_rest", "h": "echo mine", "tab": "togglemap",
+            "f": "netevent dd_kick"}
     c.case(all(b.get(k) == v for k, v in want.items()), f"older install moved to the layout, player's O and H kept: {[(k, b.get(k)) for k, v in want.items() if b.get(k) != v]} wrong")
     c.case(not any(b.get(k) for k in ("p", "backspace", "u", "z")) and "netevent df_transport" not in b.values(),
            f"old keys freed (P, Backspace, U), Z not rest, transport unbound (H taken): {[(k, b.get(k)) for k in ('p', 'backspace', 'u', 'z')]}")
@@ -266,6 +268,15 @@ def keys():
     after = bindings(old)
     c.case("keys: " not in uz and not after.get("t") and not after.get("m") and after.get("p") == "netevent df_map",
            f"a config with the layout keeps later changes: t={after.get('t')} m={after.get('m')} p={after.get('p')}")
+    # A config from layout 1 (before the kick): only F is added; the player's later changes stay.
+    after.pop("f", None)
+    write_bindings(old, after)
+    old.write_text(re.sub(r"(?mi)^dd_keys_layout=2\s*$", "dd_keys_layout=1", read(old)))
+    uz, _ = quit_run(run, old, "layout1")
+    l2 = bindings(old)
+    c.case(l2.get("f") == "netevent dd_kick" and not l2.get("t") and not l2.get("m") and l2.get("p") == "netevent df_map"
+           and re.search(r"(?mi)^dd_keys_layout=2\s*$", read(old)),
+           f"a layout 1 config gets F (kick) and keeps the rest: f={l2.get('f')} t={l2.get('t')} m={l2.get('m')} p={l2.get('p')}")
     c.summary()
 
 
@@ -289,7 +300,7 @@ def check():
         code = plain(runs, ini, label, files, [])
         log = read(runs / f"log-{label}.txt")
         b = bindings(ini)
-        ours = [k for k, v in b.items() if v.startswith("netevent df_") or v == "dd_findnpc"]
+        ours = [k for k, v in b.items() if v.startswith("netevent df_") or v in ("dd_findnpc", "netevent dd_kick")]
         c.case(code == 0 and "E1M1" in log and not any(k in log for k in FATAL) and b.get("t") == "messagemode" and b.get("tab") == "togglemap"
                and b.get("x") == "crouch" and not ours and "keys: " not in log,
                f"{label}: E1M1 runs (exit {code}), T chat, Tab automap, X crouch, no Doomerfall keys {ours}")

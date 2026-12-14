@@ -5,7 +5,7 @@ usage: python quiet_run.py --timeout 600 -- python tools/kick/kicktest.py <uzdoo
 Two runs of DOOM.WAD E1M1 (-nomonsters): stock (doomerfall.pk3) and drla (play_drlax.bat's DRLA set plus
 doomerfall-drla.pk3). The harness (harness.zs) holds a kick on its hit frame with the fist, the pistol and the rocket
 launcher out (a screenshot of each), then for Strength 0/100 x Hand-to-Hand 10/90 kicks a dummy 8 times with the
-pistol out (firing the pistol during each kick) and punches it 8 times with the fist. Checks:
+pistol out (firing the pistol during each kick) and punches it 24 times with the fist. Checks:
   - every kick hit is the fist's (DoomerfallShots: the fist's class, skill 30 Hand-to-Hand) though the pistol is held,
     and the pistol's own shots during kicks are the pistol's;
   - kick and punch damage both double from Strength 0 to 100 (+1% a point), and Hand-to-Hand moves neither;
@@ -37,7 +37,7 @@ def build(work):
     return stock, drla, harness
 
 
-def launch(exe, work, files, peer, name, timeout=240):
+def launch(exe, work, files, peer, name, timeout=320):
     out = work / f"{name}.out"
     (work / f"{name}-bridge.log").unlink(missing_ok=True)  # the bridge log appends
     shots = work / f"shots-{name}"
@@ -45,7 +45,7 @@ def launch(exe, work, files, peer, name, timeout=240):
     shots.mkdir(parents=True)
     args = [str(exe), "-iwad", str(at.IWAD), "-file", *map(str, files), "-config", str(work / f"{name}.ini"), "-nosound", "-noautoload",
             "-noactivate", "-stdout", "-nomonsters", "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0",
-            "+vid_fullscreen", "0", "-width", "1280", "-height", "800", "-skill", "3", "+set", "screenshot_dir", str(shots),
+            "+vid_fullscreen", "0", "-width", "1280", "-height", "800", "-skill", "3", "+set", "screenshot_dir", str(shots), "+set", "dd_perklog", "1",
             "+map", "E1M1", "-dfbridge", peer.id, "-dfbridgelog", str(work / f"{name}-bridge.log"),
             "+wait 300;screenshot;wait 350;screenshot;wait 350;screenshot"]
     asked = set()
@@ -86,7 +86,7 @@ def analyse(name, text, bridge, drla, check):
           sorted({(h[4], h[5]) for h in kicks}))
     check(name, "the pistol fired during kicks and its hits are the pistol's", len(shots) > 0 and all(h[4] == pistol for h in shots),
           (len(shots), sorted({(h[2], h[4], h[5]) for h in shots})))
-    check(name, "every punch is the fist's, Hand-to-Hand", len(punches) >= 16 and all(h[4] == fist and h[5] == "30" for h in punches), len(punches))
+    check(name, "every punch is the fist's, Hand-to-Hand", len(punches) >= 4 * 20 and all(h[4] == fist and h[5] == "30" for h in punches), len(punches))
     mean = {}
     for cfg in CONFIGS:
         for label, group in (("kick", kicks), ("punch", punches)):
@@ -94,13 +94,28 @@ def analyse(name, text, bridge, drla, check):
             mean[(cfg, label)] = statistics.mean(d) if d else 0
             print(f"  {name} {cfg:8} {label:5} n={len(d):2} mean={mean[(cfg, label)]:7.1f} {d}")
     for label in ("kick", "punch"):
-        for k in ("k10", "k90"):
-            lo, hi = mean[(f"s0{k}", label)], mean[(f"s100{k}", label)]
-            check(name, f"{label} {k}: Strength 100 about doubles Strength 0 ({lo:.1f} -> {hi:.1f})", lo > 0 and 1.6 < hi / lo < 2.4)
+        # The stock punch (2-20) is too spread for 24 samples a setting, so punches are judged over both skill values,
+        # which the next check shows deal the same.
+        for ks in ((("k10",), ("k90",)) if label == "kick" else (("k10", "k90"),)):
+            lo = statistics.mean(mean[(f"s0{k}", label)] for k in ks)
+            hi = statistics.mean(mean[(f"s100{k}", label)] for k in ks)
+            check(name, f"{label} {'+'.join(ks)}: Strength 100 about doubles Strength 0 ({lo:.1f} -> {hi:.1f})", lo > 0 and 1.6 < hi / lo < 2.4)
         a, b = mean[("s0k10", label)] + mean[("s100k10", label)], mean[("s0k90", label)] + mean[("s100k90", label)]
         check(name, f"{label}: Hand-to-Hand 10 and 90 deal the same ({a:.1f} vs {b:.1f})", a > 0 and 0.75 < b / a < 1.33)
     s0 = [int(h[3]) for h in kicks if h[0].startswith("s0")]
     check(name, "kick at Strength 0 is 2 x 12-24", s0 and all(24 <= d <= 48 for d in s0), (min(s0 or [0]), max(s0 or [0])))
+    if drla:  # boots, at Strength 100 (x2): Shockwave adds its waves; Leonidas is 4 x 12-24 (x2: 96-192) or a 500 (x2) crit
+        shock = [h for h in hits if h[1] == "shockwave"]
+        sparta = [h for h in hits if h[1] == "sparta"]
+        check(name, "boot kicks are the fist's, Hand-to-Hand", shock and sparta and all(h[4] == fist and h[5] == "30" for h in shock + sparta),
+              sorted({(h[2], h[4], h[5]) for h in shock + sparta}))
+        check(name, "Shockwave boots: the kick and its waves hit", any("Kick" in h[2] for h in shock) and any("Wave" in h[2] for h in shock),
+              sorted({h[2] for h in shock}))
+        sp = [int(h[3]) for h in sparta if "Kick" in h[2]]
+        rel = re.search(r"KICKTEST reload mag=(-?\d+)", text)
+        check(name, "the pistol reloads during a kick, and the kick hits", "KICKTEST reload start" in text and rel and int(rel.group(1)) > 2
+              and any(h[1] == "reload" and "Kick" in h[2] for h in hits), rel.group(0) if rel else None)
+        check(name, "Leonidas boots: 4 x 12-24 or a crit", len(sp) >= 5 and all(96 <= d <= 192 or d == 1000 for d in sp), sp)
     uses = re.findall(r"skillxp: sent \d+ XP, (\d+) uses of skill (-?\d+)", bridge)
     check(name, "Hand-to-Hand uses sent to Daggerfall (skill 30) and no other skill's but the pistol's",
           any(s == "30" and int(u) > 0 for u, s in uses) and all(s in ("30", "7", "-1") for u, s in uses), uses[:6])

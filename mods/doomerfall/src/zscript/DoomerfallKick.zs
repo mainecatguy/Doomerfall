@@ -16,6 +16,8 @@
 //     so everything that judges a hit by the weapon (Hand-to-Hand skill and its XP, Strength's melee bonus, gun
 //     perks, materials and enchantments, DoomerfallShots' tags, DoomerfallCalm) treats the kick as the fist's, and
 //     none of the gun's bonuses apply. The gun is put back before the action ends; nothing else runs in between.
+//     What the kick spawns (boot waves, the Torgue blast) is tagged as the fist's there and then: UZDoom announces a
+//     new actor (WorldThingSpawned) only on its first tick, when the gun is held again.
 class DoomerfallKickEvents : EventHandler
 {
 	override void NetworkProcess(ConsoleEvent e)
@@ -162,11 +164,16 @@ class DoomerfallKicker : CustomInventory
 		else
 		{
 			A_CustomPunch(plainMult[pick] * random(12, 24), true, 0, berserk ? kickPuff : noGibPuff, 96, mode == 1 && berserk ? 0.01 : 0);
-			if (mode == 1) A_FireProjectile(DoomerfallKicker.Puff('RLShockwaveBootsWave', 'None'), 0, false, 4, 8);
+			if (mode == 1) DoomerfallShots.Tag(A_FireProjectile(DoomerfallKicker.Puff('RLShockwaveBootsWave', 'None'), 0, false, 4, 8));
 			Name torgueName = "RLTorgueBootsExplosion";
 			class<Actor> torgue = torgueName;
 			if (mode == 0 && torgue && DoomerfallKicker.Has(self, "RLTorgueSetBonusActive"))
-				A_SpawnItemEx(torgue, 32, 4, 48, 0, 0, 0, 0, SXF_NOCHECKPOSITION);
+			{
+				bool spawned;
+				Actor blast;
+				[spawned, blast] = A_SpawnItemEx(torgue, 32, 4, 48, 0, 0, 0, 0, SXF_NOCHECKPOSITION);
+				DoomerfallShots.Tag(blast);
+			}
 		}
 		invoker.hitting = false;
 		if (fist && player.ReadyWeapon == fist) player.ReadyWeapon = held;
@@ -180,12 +187,13 @@ class DoomerfallKicker : CustomInventory
 		Weapon fist = invoker.Fist(self);
 		if (fist) player.ReadyWeapon = fist;
 		invoker.hitting = true;
-		A_FireProjectile(DoomerfallKicker.Puff('RLShockwaveBootsWave', 'None'), 0, false, 4, 8);
+		DoomerfallShots.Tag(A_FireProjectile(DoomerfallKicker.Puff('RLShockwaveBootsWave', 'None'), 0, false, 4, 8));
 		invoker.hitting = false;
 		if (fist && player.ReadyWeapon == fist) player.ReadyWeapon = held;
 	}
 
-	// Fist.txt's kicks, with its fist frames (FSTI BC before, FSTI CB A after) blank. TNT1 A 10 at the end is DRLA's
+	// Fist.txt's kicks, with its leg (LEG2) renamed DFLG so no other mod's LEG2 (Schism's gibs) can replace it, and
+	// its fist frames (FSTI BC before, FSTI CB A after) blank. TNT1 A 10 at the end is DRLA's
 	// TNT1 A 6 plus those four tics.
 	States
 	{
@@ -195,33 +203,33 @@ class DoomerfallKicker : CustomInventory
 	Kick:
 		TNT1 A 2;
 		TNT1 A 0 DD_KickStart();
-		LEG2 A 2;
-		LEG2 B 2;
-		LEG2 CD 1;
+		DFLG A 2;
+		DFLG B 2;
+		DFLG CD 1;
 		TNT1 A 0 DD_KickHit(0);
-		LEG2 EFFEDCBA 1;
+		DFLG EFFEDCBA 1;
 		TNT1 A 10;
 		Stop;
 	Shockwave:
-		LEG2 A 2;
-		LEG2 B 2;
-		LEG2 CD 1;
+		DFLG A 2;
+		DFLG B 2;
+		DFLG CD 1;
 		TNT1 A 0 DD_KickHit(1);
-		LEG2 E 1 DD_KickWave();
-		LEG2 F 1;
-		LEG2 F 2 DD_KickWave();
-		LEG2 F 1 DD_KickWave();
-		LEG2 E 1;
-		LEG2 E 2 DD_KickWave();
-		LEG2 DCBA 1;
+		DFLG E 1 DD_KickWave();
+		DFLG F 1;
+		DFLG F 2 DD_KickWave();
+		DFLG F 1 DD_KickWave();
+		DFLG E 1;
+		DFLG E 2 DD_KickWave();
+		DFLG DCBA 1;
 		TNT1 A 10;
 		Stop;
 	Sparta:
-		LEG2 A 2;
-		LEG2 B 2;
-		LEG2 CD 1;
+		DFLG A 2;
+		DFLG B 2;
+		DFLG CD 1;
 		TNT1 A 0 DD_KickHit(2);
-		LEG2 EFFEDCBA 1;
+		DFLG EFFEDCBA 1;
 		TNT1 A 10;
 		Stop;
 	}

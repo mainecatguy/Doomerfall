@@ -40,6 +40,11 @@ Hunting Rifle - Realm667 armory #719, "Hunting Rifle"
   The download (Hunting Rifle.wad) has no credits file. Its sprites (LDHR), sounds (HUNTRIF1, HUNTRIF2) and code are
   credited to their authors as listed on its Realm667 page: https://www.realm667.com/get/armory/719-hunting-rifle
 
+Kick - Doom Roguelike Arsenal's kick (DoomRL_Arsenal_1.1.5.pk3, actors/weapons/standard/Fist.txt), by Yholl and the
+  DRLA team, included with permission and renamed for Doomerfall: the leg sprites LEG2A0-LEG2F0 (sprites/kick/DFLG*),
+  the kick sounds DSKICKS1-2 and DSKICKH1-2 (sounds/kick/DFKICK*) and the fist hit sounds DSFISTH0-9 and DSFISTM1-3
+  (sounds/kick/DFKFST*). Code: zscript/DoomerfallKick.zs, after Fist.txt's kick.
+
 DRLA Battle Rifle art and sounds used elsewhere in Doomerfall: see Doom Roguelike Arsenal below.
 Other original Doomerfall art is listed in art/README.md of the project.
 

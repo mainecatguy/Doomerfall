@@ -2,10 +2,11 @@ version "4.10"
 
 // Kick test harness (tools/kick/kicktest.py). DOOM.WAD E1M1, -nomonsters, with a fake Daggerfall peer.
 //   Poses: the fist, a small gun (pistol) and a large gun (rocket launcher) each held with a kick frozen on its hit
-//          frame (LEG2 D) for PoseTics, for screenshots taken by the command line's waits.
+//          frame (DFLG D) for PoseTics, for screenshots taken by the command line's waits.
 //   Damage: for each sheet config the runner sends (KICKTEST want <cfg>), Kicks kicks with the pistol out, firing the
-//          pistol during each kick, then Kicks punches with the fist. Every hit on the dummy is logged with what
+//          pistol during each kick, then Punches punches with the fist. Every hit on the dummy is logged with what
 //          DoomerfallShots and DoomerfallAttributeEffects say dealt it.
+//   Boots (DRLA only, last sheet config): BootKicks kicks with Shockwave boots, then with Leonidas boots; then the pistol reloads during a kick.
 class KickDummy : Actor
 {
 	Default
@@ -28,6 +29,8 @@ class KickTest : EventHandler
 	const PoseStart = 100;
 	const PoseTics = 350;
 	const Kicks = 8;
+	const BootKicks = 6;
+	const Punches = 24; // the stock fist's 2-20 needs more samples than the kick's 24-48 for a steady mean
 	const Gap = 30;
 	static const String cfgs[] = { "s0k10", "s0k90", "s100k10", "s100k90" };
 	static const int cfgStr[] = { 0, 0, 100, 100 };
@@ -37,6 +40,8 @@ class KickTest : EventHandler
 	int cfg, phase, phaseTic, count;
 	bool asked, holding;
 	String mode;
+
+	static class<Inventory> Cls(Name n) { class<Inventory> c = n; return c; } // DRLA classes, looked up at run time
 
 	bool Drla() { Name n = "RLFist"; class<Actor> c = n; return c != null; }
 
@@ -91,7 +96,7 @@ class KickTest : EventHandler
 			int which = (t - PoseStart) / PoseTics, at = (t - PoseStart) % PoseTics;
 			if (at == 0) { if (psp) psp.Destroy(); psp = null; holding = false; Hold(p, which); }
 			if (at == 80) EventHandler.SendNetworkEvent("dd_kick");
-			if (!holding && psp && psp.CurState && psp.CurState.sprite == Actor.GetSpriteIndex('LEG2') && psp.CurState.Frame == 3)
+			if (!holding && psp && psp.CurState && psp.CurState.sprite == Actor.GetSpriteIndex('DFLG') && psp.CurState.Frame == 3)
 			{
 				psp.Tics = -1;
 				holding = true;
@@ -105,7 +110,14 @@ class KickTest : EventHandler
 			dummy = Actor.Spawn("KickDummy", mo.Vec3Angle(mo.radius + 40, mo.angle), NO_REPLACE);
 			Console.Printf("KICKTEST dummy %d", dummy != null);
 		}
-		if (cfg >= cfgs.Size() || !dummy) { if (cfg >= cfgs.Size() && phase == 0) { Console.Printf("KICKTEST done"); phase = 9; } return; }
+		if (!dummy || phase == 9) return;
+		if (cfg >= cfgs.Size() && phase == 0)
+		{
+			// With DRLA, the boots: Shockwave boots kicks, then Leonidas boots kicks, with the pistol out.
+			if (!Drla()) { Console.Printf("KICKTEST done"); phase = 9; return; }
+			mo.GiveInventory(Cls("RLShockwaveBootsToken"), 1);
+			phase = 3; phaseTic = t; count = 0; mode = "shockwave"; Hold(p, 1);
+		}
 		if (phase == 0)
 		{
 			if (!asked) { Console.Printf("KICKTEST want %s", cfgs[cfg]); asked = true; }
@@ -131,7 +143,35 @@ class KickTest : EventHandler
 		if (phase == 2)
 		{
 			if (at % Gap == 0 && (p.WeaponState & WF_WEAPONREADY)) { mo.FireWeapon(null); count++; }
-			if (count >= Kicks && at % Gap == Gap - 1) { cfg++; phase = 0; asked = false; }
+			if (count >= Punches && at % Gap == Gap - 1) { cfg++; phase = 0; asked = false; }
+			return;
+		}
+		if (phase == 3 || phase == 4)
+		{
+			if (at % Gap == 0 && count < BootKicks) { EventHandler.SendNetworkEvent("dd_kick"); count++; }
+			if (count >= BootKicks && at % Gap == Gap - 1)
+			{
+				if (phase == 3)
+				{
+					mo.TakeInventory(Cls("RLShockwaveBootsToken"), 1);
+					mo.GiveInventory(Cls("RLLeonidasBootsToken"), 1);
+					phase = 4; phaseTic = t; count = 0; mode = "sparta";
+				}
+				else
+				{
+					mo.TakeInventory(Cls("RLLeonidasBootsToken"), 1);
+					phase = 5; phaseTic = t; count = 0; mode = "reload";
+				}
+			}
+			return;
+		}
+		// The pistol reloads during a kick: its magazine down to 2, a kick, and the pistol's Reload state 3 tics in.
+		if (phase == 5)
+		{
+			let w = p.ReadyWeapon;
+			if (at == 0 && w && w.Ammo1) { w.Ammo1.Amount = 2; EventHandler.SendNetworkEvent("dd_kick"); }
+			if (at == 3 && w && (p.WeaponState & WF_WEAPONREADY)) { p.SetPSprite(PSP_WEAPON, w.FindState("Reload")); Console.Printf("KICKTEST reload start"); }
+			if (at == 90) { Console.Printf("KICKTEST reload mag=%d of %s", w && w.Ammo1 ? w.Ammo1.Amount : -1, w ? w.GetClassName() : 'None'); Console.Printf("KICKTEST done"); phase = 9; }
 		}
 	}
 
