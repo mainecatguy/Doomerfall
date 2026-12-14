@@ -17,6 +17,7 @@ gun picture itself, before the game's lighting and scaling, with `gunflash` 01's
 - Red, green and blue each within 3 levels, on every pixel.
 - On average, each of red, green and blue within half a level over a frame.
 - Alpha identical, so the gun and flash keep their exact shape.
+- Small differences in Adamantium's lance are fine and don't count against these limits.
 
 Rounding can flip a yes/no choice and change a pixel completely, so work those out ahead of time or in whole numbers. Use full precision
 (OpenGL ES allows less), and don't round to 0-255 between steps. The F14 session imitated graphics card rounding on 4 guns: colours moved by at
@@ -39,9 +40,11 @@ Further clarification (2026-12-13):
   limits of rounding during GPU rendering*, this should not be more than a few small units of color, it should be very close but I can't
   give exact numbers off the top of my head here. Please try to define that."
 - On the limits above: "Yes I do agree as long as that's compatible with how GPU rounding is"
+- "look we don't care about small changes to the adamantium lance"
 
 Done when:
-- A test compares every covered gun, firing frame, ammo and material with the Python, and all are within the limits above. The notes give the
+- A test compares every covered gun, firing frame, ammo and material with the Python, and all are within the limits above, apart from small
+  differences in Adamantium's lance. The notes give the
   largest and average difference.
 - The notes give the worst-case time and the longest frame while changing ammo. If the time is 20 ms or more, they say why, step by step.
 - It works with each of UZDoom's renderers (Vulkan, OpenGL and OpenGL ES), the notes say which were tested on what card, and a machine

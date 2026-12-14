@@ -18,7 +18,7 @@ What the worker could not easily find:
   the same for all ten on the 3 guns tried. The light or dark class and the whole-gun brightness figures were not checked. If any of
   these change with the ammo, caching them once per gun breaks the match.
 - **For part 4,** also work out the rest of the yes/no choices here where they don't depend on the colouring: which frame is the pre-shot
-  one, every label, the resize lookup, and Adamantium's lance (place, height, pixels and colours).
+  one, every label and the resize lookup.
 - Today's tint already caches its own alignment on disk (`FileCache` in `dd_tint.cpp`). Reading the Storm Uzi's pictures alone took about
   70 ms in an earlier test (`work/notes/20261206-191052.md`), so look at that step too.
 
