@@ -79,8 +79,8 @@ struct Entry
 	std::vector<uint8_t> raw;		// the source's PNG bytes, until the worker decodes them into in and full
 	std::vector<uint8_t> in;		// cropped RGBA source, freed once converted
 	std::vector<uint8_t> full;		// onCanvas frames: the whole RGBA source, transparent pixels with the PNG's own colour
-	std::vector<uint32_t> px;		// tinted canvas, BGRA; flashOut frames: only the box below
-	int bx = 0, by = 0, bw = 0, bh = 0;	// flashOut frames: the box of the canvas's non-zero pixels that px holds
+	std::vector<uint32_t> px;		// the tinted picture, BGRA: only the box below (PlaceBox gives the whole texture)
+	int bx = 0, by = 0, bw = 0, bh = 0;	// the box of the texture's non-zero pixels that px holds
 	FTextureID id;					// the tinted texture
 	std::atomic<bool> done{false};
 };
@@ -128,12 +128,31 @@ int loadedAmmo = -1;	// the ready gun's loaded ammo tier, from Daggerfall (DD_Ti
 
 const char *Label(const Set *s) { return s->mat >= 0 ? ddtint::Names[s->mat] : "own look"; }
 const char *AmmoLabel(const Set *s) { return s->ammo >= 0 ? ddflash::AmmoNames[s->ammo] : "as drawn"; }
-size_t PixelCount(const Entry *e) { return size_t(e->w) * e->h; }	// a frame other than flashOut: its whole texture
+// A frame's texture size: a flashOut frame's is the whole firing-frame canvas.
+int TexW(const Entry *e) { return e->flashOut ? ddtint::CanvasW : e->w; }
+int TexH(const Entry *e) { return e->flashOut ? ddtint::CanvasH : e->h; }
 
-// A flashOut frame's picture on its whole canvas (out: CanvasW x CanvasH, zero): its box put back in place.
+// A frame's picture on its whole texture (out: TexW x TexH, zero): its box put back in place.
 void PlaceBox(const Entry *e, uint32_t *out)
 {
-	for (int y = 0; y < e->bh; y++) memcpy(out + size_t(e->by + y) * ddtint::CanvasW + e->bx, e->px.data() + size_t(y) * e->bw, size_t(e->bw) * 4);
+	for (int y = 0; y < e->bh; y++) memcpy(out + size_t(e->by + y) * TexW(e) + e->bx, e->px.data() + size_t(y) * e->bw, size_t(e->bw) * 4);
+}
+
+// Keeps only the box of a whole picture's non-zero pixels (gun memory, 2026-12-14: whole canvases cost up to 100x the gun).
+// whole: TexW x TexH BGRA.
+void KeepBox(Entry *e, const std::vector<uint32_t> &whole)
+{
+	const int W = TexW(e), H = TexH(e);
+	int y0 = H, y1 = -1, x0 = W, x1 = -1;
+	for (int y = 0; y < H; y++)
+		for (int x = 0; x < W; x++)
+			if (whole[size_t(y) * W + x]) { y0 = std::min(y0, y); y1 = std::max(y1, y); x0 = std::min(x0, x); x1 = std::max(x1, x); }
+	std::vector<uint32_t>().swap(e->px);
+	e->bx = e->by = e->bw = e->bh = 0;
+	if (y1 < 0) return;
+	e->bx = x0; e->by = y0; e->bw = x1 + 1 - x0; e->bh = y1 + 1 - y0;
+	e->px.resize(size_t(e->bw) * e->bh);
+	for (int y = 0; y < e->bh; y++) memcpy(&e->px[size_t(y) * e->bw], &whole[size_t(y0 + y) * W + x0], size_t(e->bw) * 4);
 }
 
 // A whole source placed on the firing-frame canvas (offset point at CanvasX, CanvasY), as the Python reference does
@@ -590,8 +609,11 @@ void ConvertOne(Entry *e)
 		if (e->cached || e->cw > 0) FlashFrame(e);
 		return;
 	}
-	e->px.assign(PixelCount(e), 0);
-	if (e->cw > 0) Convert(e, mine.out);
+	std::vector<uint32_t> whole(size_t(e->w) * e->h, 0);
+	e->px.swap(whole);
+	if (e->cw > 0) Convert(e, mine.out);	// into px, the whole texture
+	e->px.swap(whole);
+	KeepBox(e, whole);
 }
 
 // Every pool thread frees its scratch (ThreadScratch, ddflash::FreeScratch). Each part waits until all have started, so
@@ -845,7 +867,7 @@ const Entry *Converted(const Set *s, const Entry *e)
 		auto it = a == s->ammo ? sets.end() : sets.find({FName(s->name.GetChars()), s->mat, a});
 		if (it == sets.end()) continue;
 		auto o = it->second->bySource.find(e->src->GetID().GetIndex());
-		if (o != it->second->bySource.end() && o->second->done && !o->second->pre && !o->second->flashOut && o->second->px.size() == PixelCount(e)) return o->second;
+		if (o != it->second->bySource.end() && o->second->done && !o->second->pre && !o->second->flashOut && o->second->w == e->w && o->second->h == e->h) return o->second;
 	}
 	return nullptr;
 }
@@ -889,7 +911,7 @@ void PlanReads(Set *s)
 	for (Entry *e : s->entries)
 	{
 		if (e->flashOut || e->pre || e->done || (layers && e->keepIn)) continue;
-		if (const Entry *o = Converted(s, e)) { e->px = o->px; e->done = true; }
+		if (const Entry *o = Converted(s, e)) { e->px = o->px; e->bx = o->bx; e->by = o->by; e->bw = o->bw; e->bh = o->bh; e->done = true; }
 	}
 }
 
@@ -1197,8 +1219,7 @@ bool IsGun(const PClass *cls)
 FBitmap DDTintTexture::GetBgraBitmap(const PalEntry *, int *)
 {
 	if (!e->done) WaitSet(e->set);
-	if (!e->flashOut) return FBitmap((uint8_t *)e->px.data(), Width * 4, Width, Height);
-	FBitmap whole;	// a flash frame's box on its whole canvas, only while it is uploaded
+	FBitmap whole;	// the box on the whole texture, only while it is uploaded
 	whole.Create(Width, Height);
 	PlaceBox(e, (uint32_t *)whole.GetPixels());
 	return whole;
@@ -1298,9 +1319,10 @@ bool DD_TintPickupArt(AActor *pickupDefaults, int material, FTextureID frame, st
 		std::unique_lock<std::mutex> lock(mtx);
 		doneCv.wait(lock, [e] { return e->done.load(); });
 	}
-	bgra = e->px;
 	w = e->w;
 	h = e->h;
+	bgra.assign(size_t(w) * h, 0);
+	PlaceBox(e, bgra.data());
 	return true;
 }
 
@@ -1325,9 +1347,8 @@ const uint32_t *DD_TintTestPixels(const char *cls, int material, FTextureID src,
 	Set *s = SetFor(c, material - 2, ammo);
 	auto it = s->bySource.find(src.GetIndex());
 	if (it == s->bySource.end() || !it->second->done) return nullptr;
-	w = it->second->flashOut ? ddtint::CanvasW : it->second->w;
-	h = it->second->flashOut ? ddtint::CanvasH : it->second->h;
-	if (!it->second->flashOut) return it->second->px.data();
+	w = TexW(it->second);
+	h = TexH(it->second);
 	static std::vector<uint32_t> whole;	// as the texture shows it
 	whole.assign(size_t(w) * h, 0);
 	PlaceBox(it->second, whole.data());
