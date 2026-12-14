@@ -178,7 +178,8 @@ static bool Differs(const uint8_t *a, const uint8_t *b, int n)	// imgops.differs
 static int ColourKey(const uint8_t *p) { return ((p[0] >> 3) << 10) | ((p[1] >> 3) << 5) | (p[2] >> 3); }	// sprites.colour_key
 static int Count(const Mask &m) { int n = 0; for (uint8_t v : m) n += v; return n; }
 static bool Any(const Mask &m) { for (uint8_t v : m) if (v) return true; return false; }
-static Mask Drawn(const Image &img) { Mask m(N); for (int i = 0; i < N; i++) m[i] = On(img, i); return m; }
+static Mask Drawn(const uint8_t *img) { Mask m(N); for (int i = 0; i < N; i++) m[i] = On(img, i); return m; }
+static Mask Drawn(const Image &img) { return Drawn(img.data()); }
 
 // recolour.fit_gamut: lower chroma (14 halvings) until the colour fits; -> linear RGB clipped to 0..1.
 static void FitGamut(const double *lab, double *rgb)
@@ -448,7 +449,7 @@ Decomp Decompose(const uint8_t *F, const uint8_t *P, int sy, int sx, const ddtin
 	if (!baked)
 	{
 		// Overlay: the frame is only the flash, drawn over the gun. Gun parts it redraws (dark or grey gun colours) stay gun.
-		Mask parts(N), flame(N), inP = Drawn(Image(P, P + size_t(N) * 4));
+		Mask parts(N), flame(N), inP = Drawn(P);
 		for (int i = 0; i < N; i++)
 		{
 			if (!drawn[i]) { parts[i] = flame[i] = 0; continue; }
@@ -786,9 +787,9 @@ static Image Tint(const Image &rgba, int metal)
 	return out;
 }
 
-// gun_metal.lit_gun: the gun in this metal with the shot's light (`change`, linear) on it. Lit grey metal is tinted as grey
-// and the coloured rest, the flash's own light, goes back on top.
-static Image LitGun(const Decomp &d, const VD &change, int metal)
+// gun_metal.lit_gun: the gun in this metal with the shot's light (scale x `change`, linear) on it. Lit grey metal is tinted
+// as grey and the coloured rest, the flash's own light, goes back on top.
+static Image LitGun(const Decomp &d, const VD &change, double scale, int metal)
 {
 	if (!Any(d.light)) return Tint(d.gun, metal);
 	const VD mw = ddtint::MetalWeight(d.gun.data(), W, H);
@@ -798,7 +799,7 @@ static Image LitGun(const Decomp &d, const VD &change, int metal)
 	{
 		greyMetal[i] = d.light[i] && mw[i] > .5;
 		if (!d.light[i]) continue;
-		for (int q = 0; q < 3; q++) lit[i * 3 + q] = std::clamp(Lin(d.gun[i * 4 + q]) + change[i * 3 + q], 0.0, 1.0);
+		for (int q = 0; q < 3; q++) lit[i * 3 + q] = std::clamp(Lin(d.gun[i * 4 + q]) + scale * change[i * 3 + q], 0.0, 1.0);
 		grey[i] = std::min({lit[i * 3], lit[i * 3 + 1], lit[i * 3 + 2]});
 		if (greyMetal[i]) for (int q = 0; q < 3; q++) base[i * 4 + q] = ddtint::LinearToSrgb8(grey[i]);
 	}
@@ -810,7 +811,7 @@ static Image LitGun(const Decomp &d, const VD &change, int metal)
 		for (int q = 0; q < 3; q++)
 		{
 			const double now = Lin(out[i * 4 + q]), l = lit[i * 3 + q];
-			const double v = greyMetal[i] ? (now + l - grey[i]) * (1 - white) + l * white : now + change[i * 3 + q];
+			const double v = greyMetal[i] ? (now + l - grey[i]) * (1 - white) + l * white : now + scale * change[i * 3 + q];
 			out[i * 4 + q] = ddtint::LinearToSrgb8(v);
 		}
 	}
@@ -820,21 +821,20 @@ static Image LitGun(const Decomp &d, const VD &change, int metal)
 void Compose(const Decomp &d, const Shot &s, int metal, uint8_t *out)	// the end of ammo_fx.apply, and recolour.rebuild
 {
 	const StageClock clock(StageCompose);
-	const double scale = std::min(s.kept, 1.0);
-	const Image *gun = &d.gun; Image metalGun;
-	const VD *change = &s.change; VD none;
-	if (metal >= 0)
+	const double scale = std::min(s.kept, 1.0);	// a smaller flash throws less light
+	if (metal >= 0)	// the light is drawn into the metal gun
 	{
 		const StageClock metalClock(StageMetal);
-		VD lit(s.change.size());
-		for (size_t k = 0; k < lit.size(); k++) lit[k] = scale * s.change[k];
-		metalGun = LitGun(d, lit, metal); gun = &metalGun;
-		none.assign(s.change.size(), 0.0); change = &none;
+		memcpy(out, LitGun(d, s.change, scale, metal).data(), size_t(N) * 4);
 	}
-	memcpy(out, gun->data(), size_t(N) * 4);
+	else
+	{
+		memcpy(out, d.gun.data(), size_t(N) * 4);
+		for (int i = 0; i < N; i++)
+			if (d.light[i]) for (int q = 0; q < 3; q++) out[i * 4 + q] = ddtint::LinearToSrgb8(Lin(d.gun[i * 4 + q]) + scale * s.change[i * 3 + q]);
+	}
 	for (int i = 0; i < N; i++)
 	{
-		if (d.light[i]) for (int q = 0; q < 3; q++) out[i * 4 + q] = ddtint::LinearToSrgb8(Lin((*gun)[i * 4 + q]) + scale * (*change)[i * 3 + q]);
 		if (On(s.flash, i)) memcpy(out + i * 4, &s.flash[i * 4], 4);
 		if (On(s.halo, i)) memcpy(out + i * 4, &s.halo[i * 4], 4);
 	}
