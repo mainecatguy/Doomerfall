@@ -33,4 +33,5 @@ OptionMenu "DoomerfallControlsMenu"
 	Control "Status (location, time, health)", "netevent df_status"
 	Control "Change Ammo", "netevent df_change_ammo"
 	Control "Find NPC", "dd_findnpc"
+	Control "Kick (with any weapon out)", "netevent dd_kick"
 }

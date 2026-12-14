@@ -22,12 +22,17 @@ namespace
 {
 struct Bind { const char *key, *command; };
 
-// The keys this layout sets that UZDoom does not. F (kick) comes with the kick card; L is DRLA's own (defaultbind).
+// The keys this layout sets that UZDoom does not. L is DRLA's own (defaultbind).
 const Bind Layout[] = {
 	{ "t", "netevent df_fast_travel" }, { "h", "netevent df_transport" }, { "z", "netevent df_rest" }, { "n", "dd_findnpc" },
 	{ "y", "netevent df_status" }, { "i", "netevent df_inventory" }, { "j", "netevent df_journal" }, { "k", "netevent df_skills" },
 	{ "c", "netevent df_character" }, { "b", "netevent df_spellbook" }, { "m", "netevent df_map" }, { "g", "netevent df_cast" },
 	{ "v", "netevent df_change_ammo" }, { "q", "netevent df_info" }, { "x", "crouch" }, { "tab", "togglemap" },
+};
+
+// Added in layout 2, so a config that already has layout 1 gets them too.
+const Bind Layout2[] = {
+	{ "f", "netevent dd_kick" },
 };
 
 // Bindings no player chose, so the layout may take their key or move their command.
@@ -108,13 +113,16 @@ void DD_DefaultKeys()
 	if (checked) return;
 	checked = true;
 	FBaseCVar *done = FindCVar("dd_keys_layout", nullptr); // the Doomerfall mod's; nothing to do without it
-	if (!done || done->GetGenericRep(CVAR_Int).Int >= 1) return;
+	const int had = done ? done->GetGenericRep(CVAR_Int).Int : 2;
+	if (had >= 2) return;
 	FBaseCVar *findNpc = FindCVar("dd_findnpc_keyset", nullptr);
 	const bool findNpcSet = findNpc && findNpc->GetGenericRep(CVAR_Bool).Bool; // set by the old Find NPC default
 	int kept = 0;
-	for (const Bind &b : Layout) kept += !Apply(b, findNpcSet);
-	Log("keys: default layout applied, %d key%s kept as the player set them", kept, kept == 1 ? "" : "s");
-	UCVarValue one;
-	one.Int = 1;
-	done->SetGenericRep(one, CVAR_Int);
+	if (had < 1)
+		for (const Bind &b : Layout) kept += !Apply(b, findNpcSet);
+	for (const Bind &b : Layout2) kept += !Apply(b, findNpcSet);
+	Log("keys: default layout %d applied, %d key%s kept as the player set them", had < 1 ? 1 : 2, kept, kept == 1 ? "" : "s");
+	UCVarValue two;
+	two.Int = 2;
+	done->SetGenericRep(two, CVAR_Int);
 }
