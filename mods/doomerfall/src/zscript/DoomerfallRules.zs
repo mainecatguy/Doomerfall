@@ -157,7 +157,8 @@ class DoomerfallRules : StaticEventHandler
 		AutoDamageBp,        // damage bonus, +0% to +60% by skill
 		AutoBurstBp,         // 25: burst fire, this much more damage ...
 		AutoBurstShots,      // ... on the first this many shots of a burst ...
-		AutoBurstResetMs,    // ... which restarts this long after the last shot
+		AutoBurstUnused,     // always 0: was the burst's time reset, replaced by letting go of the trigger (owner, 2026-12-13);
+		                     // kept so later rules keep their test sheet slots
 		AutoShotsPerAmmo,    // one ammo per this many shots: 2 at 50, 4 at 100; 1 or 0 is normal use
 		AutoSunderBp,        // 75: each hit makes the enemy take this much more damage from all sources (1%; 2% at 100) ...
 		AutoSunderMaxBp,     // ... permanently, up to this much (15%; 30% at 100, the total, not added to 75's)
@@ -278,7 +279,6 @@ class DoomerfallRules : StaticEventHandler
 		case AutoDamageBp:       return 6000 * s / 100;
 		case AutoBurstBp:        return skill >= 25 ? 3000 : 0;
 		case AutoBurstShots:     return skill >= 25 ? 3 : 0;
-		case AutoBurstResetMs:   return skill >= 25 ? 300 : 0;
 		case AutoShotsPerAmmo:   return skill >= 100 ? 4 : skill >= 50 ? 2 : 1;
 		case AutoSunderBp:       return skill >= 100 ? 200 : skill >= 75 ? 100 : 0;
 		case AutoSunderMaxBp:    return skill >= 100 ? 3000 : skill >= 75 ? 1500 : 0;

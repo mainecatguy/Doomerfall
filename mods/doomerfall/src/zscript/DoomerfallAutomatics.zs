@@ -4,8 +4,9 @@
 // rapid-fire gun. Without a Daggerfall character every rule reads off, so a Doom-only game is unchanged.
 //
 //   damage bonus   every hit from the gun does +x% (0 to 60%).
-//   burst fire     the first n shots of a burst do +x% (increased: adds to the damage bonus). The burst restarts once
-//                  the gun has not fired for the reset time (0.3 s).
+//   burst fire     the first n shots of a burst do +x% (increased: adds to the damage bonus). Letting go of the trigger,
+//                  even for one tic, starts a new burst; holding it never does, however slowly the gun fires (owner,
+//                  2026-12-13).
 //   ammo saving    one ammo per n shots, or every n-th shot free: the gun spends its ammo as usual and Doom gives back
 //                  the rounds it saved, to the ammo the gun fired from (stock: the reserve, which Doom then reports to
 //                  Daggerfall as usual; DRLA: the loaded magazine). The every-n-th count restarts when the gun is lowered.
@@ -48,7 +49,6 @@ class DoomerfallAutomatics : StaticEventHandler
 	const AutoDamageBp = DoomerfallRules.AutoDamageBp;
 	const AutoBurstBp = DoomerfallRules.AutoBurstBp;
 	const AutoBurstShots = DoomerfallRules.AutoBurstShots;
-	const AutoBurstResetMs = DoomerfallRules.AutoBurstResetMs;
 	const AutoShotsPerAmmo = DoomerfallRules.AutoShotsPerAmmo;
 	const AutoSunderBp = DoomerfallRules.AutoSunderBp;
 	const AutoSunderMaxBp = DoomerfallRules.AutoSunderMaxBp;
@@ -356,6 +356,7 @@ class DoomerfallAutomaticsPerks : DoomerfallHitPart
 	int lastCount;
 	int burstShots;
 	int lastShotTic;
+	bool released;              // the trigger was up at the end of some tic since the burst's last shot
 	int unitsUsed, unitsPaid, unitsPer;
 	int freeShots;              // shots since the gun was raised, for the every-n-th free shot
 
@@ -397,13 +398,24 @@ class DoomerfallAutomaticsPerks : DoomerfallHitPart
 		return p && (p.attackdown || ((p.cmd.buttons | p.oldbuttons) & (BT_ATTACK | BT_ALTATTACK)));
 	}
 
-	// One shot per tic; a gap longer than the reset time starts a new burst.
+	// This tic's own trigger input (not oldbuttons or attackdown, which outlast a short release).
+	bool TriggerPressed()
+	{
+		let p = owner ? owner.player : null;
+		return p && (p.cmd.buttons & (BT_ATTACK | BT_ALTATTACK));
+	}
+
+	// One shot per tic. The first shot with the trigger pressed after a tic it was up starts a new burst; a shot the gun
+	// fires on its own after the release (the rest of its firing frames) still belongs to the old one.
 	void CountShot()
 	{
 		int now = level.maptime;
 		if (now == lastShotTic) return;
-		int resetTics = max(1, DoomerfallAutomatics.Rule(DoomerfallAutomatics.AutoBurstResetMs) * TICRATE / 1000);
-		if (now - lastShotTic > resetTics) burstShots = 0;
+		if (released && TriggerPressed())
+		{
+			burstShots = 0;
+			released = false;
+		}
 		burstShots++;
 		lastShotTic = now;
 	}
@@ -494,6 +506,7 @@ class DoomerfallAutomaticsPerks : DoomerfallHitPart
 	{
 		Super.DoEffect();
 		Sync();
+		if (!TriggerPressed()) released = true; // after the player's think, so this tic's shots are already counted
 		if (bulletTic == level.maptime) ExtraBullet(); // a projectile shot rolls at its spawn event (WorldThingSpawned)
 	}
 

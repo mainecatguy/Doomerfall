@@ -8,8 +8,10 @@ logs what it changed (+set dd_perklog 1). Runs DOOM.WAD E1M1:
   stock    doomerfall.pk3 only: the stock Chaingun.
   drla     play_drlax.bat's DRLA set: RLChaingun, RLBattleRifle, RLUzi, RLMinigun (and the stock Chaingun class).
   nobridge doomerfall.pk3 only, no bridge session: nothing changes.
-Rule sets: off, dmg (+60%), burst (+30% on the first 3 shots, 0.3 s reset), ammo2 / ammo4 (one ammo per 2 / 4 shots),
-sunder (+1% per hit up to +15%), full (all of skill 100's rules). Whole script must run under quiet_run.py.
+Rule sets: off, dmg (+60%), burst (+30% on the first 3 shots after each press of the trigger), ammo2 / ammo4 (one ammo
+per 2 / 4 shots), sunder (+1% per hit up to +15%), full (all of skill 100's rules). The burst set lets go of the trigger
+for 20 tics, then for one tic, then holds it while the stock Chaingun fires every 20 tics (a slow gun, held): each press
+gives 3 bonus shots, the held trigger no more. Whole script must run under quiet_run.py.
 """
 import ctypes as C, math, re, struct, subprocess, sys, time, uuid, zipfile
 from pathlib import Path
@@ -25,9 +27,9 @@ SHEET_INTS, SHEET_FORMAT_VERSION = 227, 14
 # DRLA guns that spin up: the harness cannot hold a real trigger (a console +attack does not reach a game on the
 # private desktop), so each pull fires only a short string of shots. They are checked with fewer shots.
 SPINUP = {"RLChaingun", "RLMinigun"}
-RULES = {  # 155 damage, 156/157/158 burst bp/shots/reset ms, 159 shots per ammo, 160/161 sunder bp/max
-    "off": {}, "dmg": {155: 6000}, "burst": {156: 3000, 157: 3, 158: 300}, "ammo2": {159: 2}, "ammo4": {159: 4},
-    "sunder": {160: 100, 161: 1500}, "full": {155: 6000, 156: 3000, 157: 3, 158: 300, 159: 4, 160: 100, 161: 1500}}
+RULES = {  # 155 damage, 156/157 burst bp/shots (158 unused), 159 shots per ammo, 160/161 sunder bp/max
+    "off": {}, "dmg": {155: 6000}, "burst": {156: 3000, 157: 3}, "ammo2": {159: 2}, "ammo4": {159: 4},
+    "sunder": {160: 100, 161: 1500}, "full": {155: 6000, 156: 3000, 157: 3, 159: 4, 160: 100, 161: 1500}}
 BAD = re.compile(r'Script error, "(doomerfall|autotest)\.pk3|(doomerfall|autotest)\.pk3:zscript\S*, line \d+|\bFatal error|VM execution aborted', re.I)
 HIT = re.compile(r"automatics: hit (\S+) with (\S+) shot (\d+)( burst)?: (\d+) -> (\d+) \(x([\d.]+)\) tic (\d+)")
 SHOT = re.compile(r"AUTOTEST shot (\w+) (\w+) n=(\d+) burst=(\d+) tic=(\d+) ammo=(-?\d+)->(-?\d+) lost=(\d+)")
@@ -113,10 +115,12 @@ def analyse(name, lines, checks, held=False):
         m = re.search(r"AUTOTEST case (\w+) (\w+) cat=(\w+) slot=(-?\d+)", l)
         if m:
             cur = (m.group(1), m.group(2))
-            cases[cur] = {"cat": m.group(3), "slot": int(m.group(4)), "shots": [], "hitlines": 0, "hits": []}
+            cases[cur] = {"cat": m.group(3), "slot": int(m.group(4)), "shots": [], "hitlines": 0, "hits": [], "starts": []}
             continue
         if "AUTOTEST src" in l:
             cur = None
+        elif (b := re.search(r"AUTOTEST burststart tic=(\d+)", l)) and cur:
+            cases[cur]["starts"].append(int(b.group(1)))
         elif "AUTOTEST fire" in l:
             hits = []
         elif (h := HIT.search(l)) and cur:
@@ -142,14 +146,18 @@ def analyse(name, lines, checks, held=False):
         rules = RULES[cfg] if auto else {}
         k = per_shot.get(gun, 1)
         # Damage factors. A shot is a tic in which the gun fired (one trigger pull of the stock Chaingun fires in two
-        # tics); every hit line carries its tic, so shots and bursts are rebuilt from the tics here.
+        # tics); every hit line carries its tic, so shots are rebuilt from the tics here, and bursts from the tics the
+        # harness logged each new burst starting at (the first pull after a press; automatics_test.zs, Trigger). No
+        # time gap starts a burst.
         bad = []
         target_hits, target_lost = c.get("target", (0, 0))
         tics = sorted({int(h.group(8)) for h in c["hits"]})
-        index, last = {}, -1000
+        index, start, n = {}, None, 0
         for tic in tics:
-            index[tic] = 1 if tic - last > 10 else index[last] + 1
-            last = tic
+            s_ = max((x for x in c["starts"] if x <= tic), default=None)
+            n = 1 if s_ != start else n + 1
+            start = s_
+            index[tic] = n
         base_f = 1 + rules.get(155, 0) / 10000
         if base_f == 1 and not rules.get(157) and c["hits"]:
             bad.append(f"{len(c['hits'])} hit lines with no damage rule")
@@ -175,14 +183,23 @@ def analyse(name, lines, checks, held=False):
                 bad.append("hit lines exceed the damage taken")
         check(f"{tag}: damage x{'right' if auto else '1 (not Automatics)'} on every hit", not bad, bad[:4])
         if cfg == "burst" and auto:
-            # Only bonus shots log in this rule set: 3 at the start, 3 after the long pause, none after the short one.
+            # Only bonus shots log in this rule set: 3 after each press (the start, after the long release, after the
+            # one-tic release, and for the stock Chaingun the slow held stretch), none while the trigger stays held.
             got_idx = [index[t_] for t_ in tics]
-            if spin:  # each harness pull is a short string of shots with long gaps between: every one starts a burst
+            presses = 4 if gun == "Chaingun" else 3
+            if spin:  # each harness pull is a short string of shots: at most 3 bonus shots per press
                 ok_idx = bool(got_idx) and max(got_idx) <= 3 and got_idx.count(1) >= 2
             else:
-                ok_idx = got_idx == [1, 2, 3, 1, 2, 3]
-            check(f"{tag}: bursts restart at the start and after the long pause only, not the short one", ok_idx,
-                  f"burst indices {[index[t_] for t_ in tics]}")
+                ok_idx = got_idx == [1, 2, 3] * presses and len(c["starts"]) == presses
+            check(f"{tag}: every press, even of one tic, restarts the burst; holding never does", ok_idx,
+                  f"burst indices {got_idx}, starts {c['starts']}")
+            if gun == "Chaingun":
+                # The slow held stretch really fired more than 3 shots, at gaps over 10 tics (0.3 s), all after its press.
+                last = max(c["starts"], default=0)
+                slow = sorted({int(s.group(5)) for s, _ in c["shots"] if int(s.group(5)) >= last})
+                gaps = [b - a for a, b in zip(slow, slow[1:])]
+                check(f"{tag}: the held slow stretch fired over 3 pulls, over 10 tics apart", len(slow) >= 4 and min(gaps) > 10,
+                      f"pull tics {slow}")
         if not auto and gun == "RLUzi" and cfg == "full":
             check(f"{tag}: the Uzi is a Pistol, so no Automatics perks", c["hitlines"] == 0 and c["slot"] == 7, c)
         # Ammo.
