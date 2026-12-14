@@ -767,6 +767,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     bridge.LogLine("ui: Doom's close key kept a window that needs an answer");
                     return;
                 }
+                // The court window closes itself when the sentence is done (ReleaseFromPrison). Popping it first would skip the
+                // sentence, or end the prison countdown (OnPop clears InPrison). A verdict text above it may close, as a click does.
+                if (ui.TopWindow is DaggerfallCourtWindow)
+                {
+                    closeReason = 0;
+                    bridge.LogLine("ui: Doom's close key kept the court window, it closes itself when the sentence is done");
+                    return;
+                }
                 ui.PopWindow();
             }
         }

@@ -3,10 +3,14 @@
 //   answer: as a quest's question (Daggerfall's Escape does nothing on it). Doom's close key must leave it open.
 //   plain:  an ordinary box with buttons, not marked. Doom's close key must close everything.
 //   cancel: as a question Daggerfall lets you cancel (AllowCancel true). Doom's close key must close everything.
+//   court:  a real court window with a crime set (High_Treason, no gold, so the sentence is always prison days). Doom's close key
+//           must leave the guilty question, must close a verdict text without skipping the sentence, and must not end the
+//           prison countdown. Logs the crime, InPrison and days each time they change.
 // Logs the top window each time it changes and the answer the box gives.
 
 using System;
 using System.IO;
+using DaggerfallWorkshop.Game.Entity;
 using DaggerfallWorkshop.Game.UserInterface;
 using DaggerfallWorkshop.Game.UserInterfaceWindows;
 using UnityEngine;
@@ -17,6 +21,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     {
         string path, mode, last;
         bool pushed;
+        DaggerfallCourtWindow court;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void StartIfRequested()
@@ -41,7 +46,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         void LateUpdate()
         {
             IUserInterfaceWindow top = DaggerfallUI.UIManager.TopWindow;
-            if (!pushed && top is DaggerfallCharacterSheetWindow)
+            if (!pushed && top is DaggerfallCharacterSheetWindow && mode == "court")
+            {
+                pushed = true;
+                var player = GameManager.Instance.PlayerEntity;
+                player.DeductGoldAmount(player.GetGoldAmount());
+                player.CrimeCommitted = PlayerEntity.Crimes.High_Treason;
+                court = new DaggerfallCourtWindow(DaggerfallUI.UIManager, top);
+                DaggerfallUI.UIManager.PushWindow(court);
+                Write("court pushed");
+            }
+            else if (!pushed && top is DaggerfallCharacterSheetWindow)
             {
                 pushed = true;
                 DaggerfallMessageBox box = new DaggerfallMessageBox(DaggerfallUI.UIManager, top);
@@ -57,6 +72,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Write("pushed box, allow cancel " + box.AllowCancel);
             }
             string line = "top " + (top == null ? "none" : top.GetType().Name);
+            if (court != null)
+            {
+                var p = GameManager.Instance.PlayerEntity;
+                line += " crime=" + p.CrimeCommitted + " prison=" + p.InPrison + " days=" + court.DaysInPrison;
+            }
             if (line == last)
                 return;
             last = line;
