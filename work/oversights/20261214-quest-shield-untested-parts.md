@@ -1,7 +1,7 @@
 # Parts of the quest target protection fix nobody has tested
 
 Priority: medium
-Feature: Quest targets
+Feature: Two games, one world
 From: notes/20261214-114038.md
 
 The fix is merged: `DD_BridgeFrame` (`UZDoom/src/dd_bridge.cpp`) undoes UZDoom's player prediction, runs, and predicts again on every frame of a Daggerfall session. Not tested:
