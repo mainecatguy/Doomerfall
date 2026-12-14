@@ -912,6 +912,7 @@ namespace DaggerfallWorkshop.Game.Questing
             DaggerfallMessageBox messageBox = new DaggerfallMessageBox(DaggerfallUI.UIManager, DaggerfallMessageBox.CommonMessageBoxButtons.YesNo, tokens);
             messageBox.ClickAnywhereToClose = false;
             messageBox.AllowCancel = false;
+            messageBox.DoomerfallMandatory = true;
             messageBox.ParentPanel.BackgroundColor = Color.clear;
 
             return messageBox;

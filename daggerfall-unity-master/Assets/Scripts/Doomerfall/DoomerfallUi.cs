@@ -761,8 +761,34 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     bridge.LogLine("ui: Doom's close key kept the character sheet, its level-up points are not spent");
                     return;
                 }
+                if (NeedsAnswer(ui.TopWindow))
+                {
+                    closeReason = 0;
+                    bridge.LogLine("ui: Doom's close key kept a window that needs an answer");
+                    return;
+                }
+                // The court window closes itself when the sentence is done (ReleaseFromPrison). Popping it first would skip the
+                // sentence, or end the prison countdown (OnPop clears InPrison). A verdict text above it may close, as a click does.
+                if (ui.TopWindow is DaggerfallCourtWindow)
+                {
+                    closeReason = 0;
+                    bridge.LogLine("ui: Doom's close key kept the court window, it closes itself when the sentence is done");
+                    return;
+                }
                 ui.PopWindow();
             }
+        }
+
+        // Quest Yes/No and multiple-choice boxes, the court's boxes and the Create Item list: Daggerfall's Escape does
+        // nothing on them (AllowCancel false), so Doom's close key must not skip them either.
+        // Other boxes with buttons (OK boxes, confirmations) are not on that list and still close.
+        static bool NeedsAnswer(IUserInterfaceWindow w)
+        {
+            var box = w as DaggerfallMessageBox;
+            if (box != null) return box.DoomerfallNeedsAnswer;
+            var picker = w as DaggerfallListPickerWindow;
+            if (picker != null) return !picker.AllowCancel;
+            return false;
         }
 
         void Finish(uint reason)
