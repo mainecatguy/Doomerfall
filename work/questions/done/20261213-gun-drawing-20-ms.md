@@ -11,5 +11,6 @@ Storm Uzi, the slowest gun today, take about 600 ms the first time and 76 to 171
 Feature: Gun materials
 Holds up: work/refinement/gunflash-02-audit-and-simple-speedups.md, work/refinement/gunflash-03-precalculate.md, work/refinement/gunflash-04-gpu.md
 From: work/notes/20261213-ammo-and-flash-handover.md
+Closed: 2026-12-13, gamedesign/decisions/20261213-gun-drawing-20-ms-owner.md
 
 The times are for one material on one worker (`work/notes/20261208-141947.md`). Reading it as the whole gun is the flash-layers session's.

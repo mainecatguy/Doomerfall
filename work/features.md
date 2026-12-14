@@ -361,7 +361,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour.
 - Missing: Daggerfall's material hit bonus is not yet a damage bonus.
-- Open work: backlog/tint-prefetch.md, refinement/gunflash-01-port-to-engine.md, refinement/gunflash-02-audit-and-simple-speedups.md, refinement/gunflash-03-precalculate.md, refinement/gunflash-04-gpu.md, questions/20261213-gun-drawing-20-ms.md
+- Open work: backlog/tint-prefetch.md, refinement/gunflash-01-port-to-engine.md, refinement/gunflash-02-audit-and-simple-speedups.md, refinement/gunflash-03-precalculate.md, refinement/gunflash-04-gpu.md
 - Lanes: weaponmaterials, materials, doommaterial, materialtint, droplabel
 - Checked: 2026-12-13
 - Test save: Gun Test
