@@ -2,7 +2,7 @@
 Take-notes step, run by queue.ps1 after each card whatever its result, and by tracking.py finish once after each group of
 merges. A Sonnet note taker files every report in work\agent-reports\ (questions, oversights, manager notes) and moves each
 to triaged\. See take-notes.md. A merged-*.md file there is a group of merges: the changelog, features and documents are updated
-too. Those runs are written by Opus on low effort, checked by two Haikus (check-notes.md), and corrected by Sonnet (fix-notes.md).
+too. Only the run finish starts (-Lane merge) takes those; a lane's run leaves them. They are written by Opus on low effort, checked by two Haikus (check-notes.md), and corrected by Sonnet (fix-notes.md).
 One note taker at a time across lanes, under work\.take-notes.lock ("<pid> <ISO time>"). A lock held by a live process
 younger than 40 minutes is waited for (polled every 15 s); otherwise it is taken over. Never throws: a failure is
 logged and returned, so the lane carries on. Never builds or launches game programs.
@@ -13,8 +13,8 @@ param(
     [string]$Lane = 'manual',
     [Parameter(Mandatory)][string]$RunDir,
     [string]$WorkDir,                # default: <main checkout>\work. Tests point it at a scratch copy.
-    [double]$MaxUsd = 1,
-    [int]$TimeoutMinutes = 10,
+    [double]$MaxUsd = $(if ($Lane -eq 'merge') { 3 } else { 1 }),
+    [int]$TimeoutMinutes = $(if ($Lane -eq 'merge') { 18 } else { 10 }),
     [int]$LockStaleMinutes = 40,    # longer than every step's time limit together
     [int]$PollSeconds = 15,
     [string]$ClaudeExe = 'claude',
@@ -38,6 +38,11 @@ function Write-Step([string]$Text) {
     $line = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') [$Lane] take-notes: $Text"
     try { Add-Content -LiteralPath $StepLog -Value $line -Encoding utf8 } catch { }
     Write-Output $line
+}
+
+function Get-Inbox {
+    Get-ChildItem -LiteralPath $Reports -File -Filter '*.md' -ErrorAction SilentlyContinue |
+        Where-Object { $Lane -eq 'merge' -or $_.Name -notlike 'merged-*' }
 }
 
 # Returns once this process holds the lock. Its only output is log lines.
@@ -118,24 +123,27 @@ function Copy-Records([string]$To) {
     foreach ($f in 'CHANGELOG.md', 'manual.md', 'architecture.md', 'test-procedures.md') {
         if (Test-Path -LiteralPath (Join-Path $Repo $f)) { New-Item -ItemType Directory -Force $To | Out-Null; Copy-Item -LiteralPath (Join-Path $Repo $f) -Destination $To }
     }
-    New-Item -ItemType Directory -Force (Join-Path $To 'work\oversights') | Out-Null
+    New-Item -ItemType Directory -Force (Join-Path $To 'work') | Out-Null
     foreach ($f in 'features.md', 'questions-unchecked.md', 'secretary-to-manager.md') {
         if (Test-Path -LiteralPath (Join-Path $WorkDir $f)) { Copy-Item -LiteralPath (Join-Path $WorkDir $f) -Destination (Join-Path $To 'work') }
     }
-    Get-ChildItem -LiteralPath (Join-Path $WorkDir 'oversights') -File -Filter '*.md' | Copy-Item -Destination (Join-Path $To 'work\oversights')
+    foreach ($d in 'oversights', 'backlog') {
+        New-Item -ItemType Directory -Force (Join-Path $To "work\$d") | Out-Null
+        Get-ChildItem -LiteralPath (Join-Path $WorkDir $d) -File -Filter '*.md' -ErrorAction SilentlyContinue | Copy-Item -Destination (Join-Path $To "work\$d")
+    }
 }
 
 $held = $false
 $copies = $Log -replace '\.log$', '-records'
 try {
     . (Join-Path $PSScriptRoot 'lane_job.ps1')
-    if (-not @(Get-ChildItem -LiteralPath $Reports -File -Filter '*.md' -ErrorAction SilentlyContinue).Count) {
+    if (-not @(Get-Inbox).Count) {
         Write-Step 'no reports to file'; return
     }
     Enter-NotesLock; $held = $true
     Write-Step "lock held ($Me)"
     # Recheck under the lock: the previous holder may have filed everything.
-    if (-not @(Get-ChildItem -LiteralPath $Reports -File -Filter '*.md' -ErrorAction SilentlyContinue).Count) {
+    if (-not @(Get-Inbox).Count) {
         Write-Step 'no reports left to file'; return
     }
     New-Item -ItemType Directory -Force (Join-Path $Reports 'triaged'), (Join-Path $WorkDir 'oversights') | Out-Null
@@ -143,7 +151,8 @@ try {
     $fill = { param($file) [IO.File]::ReadAllText((Join-Path $PSScriptRoot $file)).
         Replace('{{REPORTS}}', $Reports).Replace('{{WORK}}', $WorkDir).
         Replace('{{DECISIONS}}', (Join-Path $Repo 'gamedesign\decisions.md')).Replace('{{REPO}}', $Repo).
-        Replace('{{TODAY}}', (Get-Date -Format 'yyyy-MM-dd')) }
+        Replace('{{TODAY}}', (Get-Date -Format 'yyyy-MM-dd')).
+        Replace('{{MERGES}}', $(if ($Lane -eq 'merge') { 'handle it last, as "A group of merges" below says' } else { 'another run handles it, so leave it where it is' })) }
     # Edits are confined to the work folder and the documents a merge can make stale; the shell may only list, read, append,
     # create folders and move files.
     $w = ($WorkDir -replace '\\', '/') -replace '^([A-Za-z]):', '//$1'
@@ -152,12 +161,12 @@ try {
     $edits = "Edit($w/**),$docs"
     $shell = 'PowerShell(Add-Content *),PowerShell(Move-Item *),PowerShell(Get-ChildItem *),PowerShell(Test-Path *),PowerShell(Get-Content *),PowerShell(Select-String *),PowerShell(New-Item *)'
 
-    $merged = @(Get-ChildItem -LiteralPath $Reports -File -Filter 'merged-*.md' | ForEach-Object Name)
+    $merged = @(Get-Inbox | Where-Object { $_.Name -like 'merged-*' } | ForEach-Object Name)
     if ($merged) { Copy-Records "$copies\a" }
     $model = if ($merged) { 'opus --effort low' } else { 'sonnet' }
     $run = Start-Claude '' (& $fill 'take-notes.md') $model "$edits,$shell" $MaxUsd
     Wait-Claude $run $TimeoutMinutes
-    $left = @(Get-ChildItem -LiteralPath $Reports -File -Filter '*.md' -ErrorAction SilentlyContinue).Count
+    $left = @(Get-Inbox).Count
     Write-Step "$left left in inbox: $(if ($run.Said) { $run.Said -replace '\s+', ' ' } else { '(no result)' })"
     if (-not $merged) { return }
 

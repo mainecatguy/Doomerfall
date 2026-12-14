@@ -35,7 +35,7 @@ When you stop, report one status in the structured output:
 - `DONE` if the goal is met. An independent verifier and a real build check will then test your work.
 - `BLOCKED` if you cannot make further useful progress without the owner. This is an acceptable result. Do not guess to avoid it.
 
-Put anything only the owner can answer in `questions`, one self-contained question per item, in the shape `AGENTS.md` gives under "Open questions for the owner". The loop saves them for the orchestrator, which triages them and brings them to the owner. Ask only what affects this goal, combine related questions, and do not repeat the open questions below.
+Put anything only the owner can answer in `questions`, one self-contained question per item, in the shape `AGENTS.md` gives under "Open questions for the owner". The loop saves them for the product owner, who brings them to the owner. Ask only what affects this goal, combine related questions, and do not repeat the open questions below.
 
 Put suspected oversights in `oversights`, one self-contained item each. Use this only for major missed dependencies, missed gaps, or critical bugs outside this goal. Give what is wrong, the evidence, what it could break, and your confidence. Do not investigate them further or fix them.
 

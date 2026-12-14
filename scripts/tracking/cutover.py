@@ -25,21 +25,20 @@ LEVEL = r"extremely low|very low|medium-low|medium-high|very high|critical|urgen
 
 QUESTIONS_HEAD = """# Open questions for the owner
 
-One file per question in `work/questions/`, listed by feature. Questions that hold up a card come first, and only those
-are put in front of the owner. How to write and close one: `work/product-owner.md`, "Questions". Questions on hold are in
+One file per question in `work/questions/`, listed by feature. Questions that hold up a card come first.
+How to write and close one: `work/product-owner.md`, "Questions". Questions on hold are in
 [`questions-on-hold.md`](questions-on-hold.md); do not raise them."""
 
 CONCERNS_HEAD = """# Suspected oversights
 
-An inbox of claims nobody has checked, one file each in `work/oversights/`. After each lane run a cheap agent checks the
-newest ones (`scripts/overnight/check_concerns.ps1`): fixed and not real ones are closed, and a confirmed bug becomes a
-draft card in `work/refinement/`."""
+Bugs that agents reported and nobody has checked, one file each in `work/oversights/`. When the owner asks to go through
+them, the product owner has the worst ones checked first (`work/product-owner.md`)."""
 
 BACKLOG_HEAD = """# Backlog
 
-Work that needs owner input or depends on unfinished work. **Automated loops never take work from this index or `work/backlog/`.**
+Drafts waiting for approval, then work that needs owner input or depends on unfinished work. **Automated loops never take work from this index or `work/backlog/`.**
 
-One line per file in `work/backlog/`. Each file starts with what the item is waiting on. To add an item, write its file (`work/product-owner.md`, "Writing cards") and run `python scripts/tracking/tracking.py lists`."""
+One line per file in `work/refinement/` and `work/backlog/`. Each backlog file starts with what the item is waiting on. To add an item, write its file (`work/product-owner.md`, "Writing cards") and run `python scripts/tracking/tracking.py lists`."""
 
 TODO_INTRO = """# Todo
 
@@ -47,6 +46,9 @@ Work that is ready to do automatically, sorted highest to lowest priority (owner
 Every item is approved by the owner, needs no owner input, and depends only on finished work or earlier items. Anything
 else stays in `work/backlog.md`. Merged work is recorded in `CHANGELOG.md`, not here. Items waiting on owner input go
 to `work/refinement/`."""
+# The saves made for people to play, and the features they plainly test.
+SAVES = {"Gun Test": ["Guns as Daggerfall items", "Gun materials", "Ammo and ammo tiers", "Gun skill perks"],
+         "Magic Test": ["Casting spells", "Spells against enemies"]}
 TODO_RULES = [
     (r"- If an item turns out to need owner input, send it back.*?(?=\n- )",
      "- If an item turns out to need owner input, send it back (`python scripts/tracking/tracking.py move <card> refinement\n"
@@ -160,7 +162,8 @@ class Conversion:
             if item.rel not in listed:
                 self.aside(item, f"was in queue/{item.lane}/{'held/' if item.place == 'held' else ''} but not on todo.md")
         for item in self.w.at("refinement"):
-            self.header(item)
+            held = re.search(r"(?m)^Held: (.+)$", item.text)
+            self.header(item, Held=held and held.group(1))
 
     def backlog(self):
         index = {}
@@ -230,8 +233,8 @@ class Conversion:
                     + "\n\n".join(below) + "\n", keep_time=True)
 
     def heads(self):
-        """The hand-written top of each list. The status notes and the owner's words in the old files are kept."""
-        todo = self.old["todo.md"].split("\n## Ready", 1)[0]
+        """The hand-written top of each list. The owner's words in the old files are kept, and todo's old status notes are not."""
+        todo = re.split(r"\n## (?:Status|Ready)", self.old["todo.md"], maxsplit=1)[0]
         todo = TODO_INTRO + "\n\n## Rules" + todo.split("\n## Rules", 1)[-1]
         for pattern, new in TODO_RULES:
             todo, count = re.subn(pattern, lambda _: new, todo, flags=re.S)
@@ -248,8 +251,29 @@ class Conversion:
                            ("suspectedoversights.md", CONCERNS_HEAD), ("todo.md", todo)]:  # todo.md last: it marks the end
             t.write(self.w.work / name, f"{head.rstrip()}\n\n{t.MARK}\n\n")
 
+    def playtests(self):
+        """The play-test lines of each feature, after its "Checked" line."""
+        name, fenced, lines = None, False, []
+        saves = {feature: save for save, features in SAVES.items() for feature in features}
+        for line in self.old["features.md"].split("\n"):
+            fenced ^= line.lstrip().startswith("```")
+            if not fenced and line.startswith("#"):
+                name = line[4:].strip() if line.startswith("### ") else None
+            lines.append(line)
+            if not fenced and name and line.startswith("- Checked:") and "Test save" not in self.w.features[name]:
+                lines += [f"- {key}: {value}" for key, value in {**t.PLAYTEST, "Test save": saves.get(name, "none")}.items()]
+        t.write(self.w.work / "features.md", "\n".join(lines))
+
+    def baseline(self):
+        """The first group of merges starts at the integration commit of today."""
+        commit = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "--verify", "--quiet", "integration"],
+                                capture_output=True, text=True).stdout.strip()
+        if commit and not self.w.merge_records():
+            t.write(self.w.work / "agent-reports" / "triaged" / f"merged-{time.strftime('%Y%m%d-%H%M%S')}.md",
+                    f"# Start of the merge records\n\nTo: {commit}\n")
+
     def run(self):
-        for step in (self.cards, self.backlog, self.concerns, self.questions):
+        for step in (self.cards, self.backlog, self.concerns, self.questions, self.playtests, self.baseline):
             step()
         self.heads()
         self.w = t.Work(self.w.root)
@@ -282,11 +306,13 @@ class Conversion:
         listed = {name: len(re.findall(r"(?m)^(?:[-*]|\d+\w?\.) ", self.old[name].split("\n## Ready", 1)[-1])) for name in LISTS[:4]}
         now = {name: len(re.findall(r"(?m)^- ", t.read(w.work / name).split(t.MARK)[1])) for name in LISTS[:4]}
         out.append("Lines on the lists (before -> after): " + ", ".join(f"{name} {listed[name]} -> {now[name]}" for name in listed))
+        undated = [item.rel for item in w.at("todo") if not item.get("Approved")]
+        out.append(f"Cards on todo without an approval date, so lanes will skip them: {', '.join(undated) or 'none'}")
         out.append(f"\nNot placed, for the orchestrator or product owner to sort ({len(self.unplaced)}):")
         out += [f"  {line}" for line in sorted(self.unplaced)]
         out.append(f"\nWorth knowing ({len(self.notes)}):")
         out += [f"  {line}" for line in sorted(self.notes)]
-        out.append(f"  {self.unarchived} concern files were on neither suspectedoversights.md nor the archive. They are in the inbox.")
+        out.append(f"  {self.unarchived} concern files were on neither suspectedoversights.md nor the archive. They are on the list now.")
         old = [item.rel for item in w.at("done") if item.lane and item.rel in self.before]
         out.append(f"\nCards already in done/ were left alone and count as merged: {len(old)}.")
         recent = []

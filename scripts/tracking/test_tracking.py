@@ -8,6 +8,7 @@ With --copy-of, files that were already converted are fine: the conversion part 
 """
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -139,12 +140,9 @@ elif "You are checking records" in text:  # a checker. The second one fails when
         sys.exit(1)
     written = Path(re.search(r"What was written: `([^`]+)`", text).group(1)).read_text(encoding="utf-8")
     out["result"] = "- WRONG: fake" if "+- Fake line" in written else "No mistakes found."
-else:  # the concern checker
-    out["structured_output"] = {"verdicts": [{"file": f, "verdict": "not real", "evidence": 'Fake "check".'}
-                                             for f in re.findall(r"(?m)^- (oversights/\\S+)", text)]}
 print(json.dumps(out))
 """)
-    git = lambda *args: subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True)
+    git = lambda *args, **more: subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True, **more)
     git("init", "-q", "-b", "integration")
     git("config", "user.email", "t@t")
     git("config", "user.name", "t")
@@ -165,7 +163,12 @@ def flow(root, git):
     put(work, "oversights/20260102-test-lantern-crash.md", f"# Test lantern crash\n\n{head}\nIt crashes.\n")
     put(work, "refinement/test-lantern-card.md", f"# Test lantern card\n\n{head}"
         "Closes: backlog/test-lanterns.md, oversights/20260102-test-lantern-crash.md\n\nLanterns.\n\nDone when: they glow.\n")
+    put(work, "refinement/test-on-hold.md", f"# Test on hold\n\nPriority: urgent\nFeature: {feature}\nHeld: waits for the owner\n\nText.\n")
     tool("lists")
+    drafts = text("backlog.md").split("## Waiting for your approval")[-1].split("\n## ")[0]
+    check("drafts head the backlog, those on hold last", -1 < drafts.find("test-lantern-card") < drafts.find("test-on-hold")
+          and "on hold: waits for the owner" in drafts, drafts)
+    (work / "refinement/test-on-hold.md").unlink()
     check("a covered concern shows under its card", "A card will fix these" in text("suspectedoversights.md")
           and "Waiting for a card to be merged" in text("backlog.md"))
     name = "testlane/01.opus.test-lantern-card.md"
@@ -225,26 +228,64 @@ def flow(root, git):
     code, out = tool("move", "02.opus.test-stuck.md", "refinement", "--why", "needs a number, branch overnight/testlane")
     back = work / "refinement/testlane-02-test-stuck.md"
     check("a card that stopped goes back to refinement", code == 0 and "Sent back:" in back.read_text() and "Approved:" not in back.read_text(), out)
-    tool("close", back.name, "--why", "test over")
+    code, out = tool("move", back.name, "todo", "--as", "testlane/04.opus.test-stuck.md", "--approved", TODAY)
+    again = work / "queue/testlane/04.opus.test-stuck.md"
+    check("approved again, it still names the earlier work", code == 0 and "branch overnight/testlane" in again.read_text(), out)
+    code, out = tool("move", again.name, "refinement", "--why", "second stop")
+    check("a second stop keeps the first reason", "second stop Before that:" in (work / "refinement/testlane-04-test-stuck.md").read_text(), out)
+    tool("close", "testlane-04-test-stuck.md", "--why", "test over")
 
 
-def concerns(root):
-    work = root / "work"
-    names = [f"oversights/29990101-test-{word}.md" for word in ("fixed", "real", "unsure")]
-    for name in names:
-        put(work, name, f"# {name}\n\nPriority: high\nFeature: unknown\n\nClaim.\n")
-    listed = run(root, "tracking.py", "concerns", "--next", 3)[1].split()
-    check("the checker gets the newest concerns", sorted(listed) == sorted(names), str(listed))
-    verdicts = put(root, "verdicts.json", json.dumps({"verdicts": [
-        {"file": names[0], "verdict": "fixed", "evidence": "Fixed in A.cs."},
-        {"file": names[1], "verdict": "confirmed", "evidence": "Seen in B.cs.", "title": "Test real bug", "problem": "It breaks.", "done_when": "It works."},
-        {"file": names[2], "verdict": "unsure", "evidence": "Needs the game."}]}))
-    code, out = run(root, "tracking.py", "concerns", "--apply", verdicts)
-    draft = work / "refinement/test-real.md"
-    check("fixed closes, confirmed becomes a draft card, unsure stays",
-          code == 0 and (work / "oversights/done/29990101-test-fixed.md").is_file() and f"Closes: {names[1]}" in draft.read_text()
-          and "could not settle" in (work / "suspectedoversights.md").read_text(encoding="utf-8"), out)
-    run(root, "tracking.py", "close", "29990101-test-real.md", "29990101-test-unsure.md", "test-real.md", "--why", "test over")
+def merges(root, git):
+    """A merge nobody finished, a lane that is not merged, and a finish that was cut short."""
+    work, head = root / "work", f"Priority: low\nFeature: none\nApproved: {TODAY}\n"
+    tool = lambda *args: run(root, "tracking.py", *args)
+    fake = ("--run-dir", root.with_name("rundir"), "--claude-exe", sys.executable, "--claude-prefix", (root / "fake_claude.py").as_posix())
+
+    def commit(rel, message, when):
+        put(root, rel, message)
+        git("add", "-f", rel)
+        git("commit", "-q", "-m", message, env={**os.environ, "GIT_COMMITTER_DATE": when})
+    old, quiet = "2099-01-01T00:00:00", lambda: "never finished" not in tool("check")[1]
+    commit("work/notes/29990102-x.md", "Only notes", "2020-01-01T00:00:00")
+    commit("CHANGELOG.md", "Only a document", "2020-01-01T00:00:00")
+    check("documents and tracking files need no finish", quiet())
+    commit("code.cs", "Fresh merge", old)
+    check("a merge from the last hour is not reported yet", quiet())
+    git("checkout", "-q", "-b", "overnight/testmerge")
+    commit("code.cs", "Lane work", "2020-01-01T00:00:00")
+    git("checkout", "-q", "integration")
+    git("merge", "-q", "--no-ff", "-m", "Merge testmerge 01", "overnight/testmerge", env={**os.environ, "GIT_COMMITTER_DATE": "2020-01-01T00:00:00"})
+    out = tool("check")[1]
+    check("a merge older than an hour without a finish is reported", "1 merges or commits" in out and "Merge testmerge 01" in out, out)
+
+    for n in ("01", "02"):
+        put(work, f"queue/testmerge/ran/{n}.opus.test-merge-{n}.md", f"# Merge {n}\n\n{head}\nDone when: x.\n")
+    names = [f"{n}.opus.test-merge-{n}.md" for n in ("01", "02")]
+    git("checkout", "-q", "overnight/testmerge")
+    commit("other.cs", "Newer lane work", "2020-01-01T00:00:00")
+    git("checkout", "-q", "integration")
+    code, out = tool("finish", names[0], *fake)
+    check("finish refuses a card whose lane is not merged", code == 2 and "--force" in out and (work / "queue/testmerge/ran" / names[0]).is_file(), out)
+    code, out = tool("finish", names[0], "--force", *fake)
+    check("--force finishes it", code == 0 and (work / "queue/testmerge/done" / names[0]).is_file() and quiet(), out)
+
+    # Cut short after writing the record: only the first card was closed and the note taker never ran.
+    tip = subprocess.run(["git", "-C", str(root), "rev-parse", "integration"], capture_output=True, text=True).stdout.strip()
+    record = put(work, "agent-reports/merged-29980101-000000.md", f"# Merged work\n\nFrom: {tip}\nTo: {tip}\n\n## Cards\n\n"
+                 + "".join(f"- `work/queue/testmerge/done/{name}`. Feature: none\n" for name in names))
+    notes = lambda lane: subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(root / "scripts/overnight/take_notes.ps1"),
+                                         "-Lane", lane, "-RunDir", str(fake[1]), "-ClaudeExe", sys.executable, "-ClaudePrefix", fake[5]],
+                                        capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+    check("a lane's note taker leaves a merge group alone", "no reports to file" in notes("testq") and record.is_file())
+    report = put(work, "agent-reports/29980101-000000-r1-testq.md", "# Report\n\n- [x] [harness] Text.\n")
+    out = notes("testq")
+    prompt = max((fake[1] / "take-notes").glob("*-testq-*.log.in"), key=lambda p: p.stat().st_mtime).read_text(encoding="utf-8")
+    check("and is told so when it has reports to file", "another run handles it" in prompt and "{{" not in prompt, out)
+    report.unlink()
+    code, out = tool("finish", *names, "--force", *fake)
+    check("a finish that was cut short can be run again", code == 0 and "already finished, so it was skipped" in out and not record.exists()
+          and (work / "queue/testmerge/done" / names[1]).is_file() and not list((work / "agent-reports").glob("merged-*.md")), out)
 
 
 def planted(root):
@@ -299,18 +340,18 @@ def together(root):
 
 
 def lane(root):
-    """queue.ps1 with a stand-in for run.ps1 and for claude: a verified card moves to ran/ and a concern is checked."""
+    """queue.ps1 with a stand-in for run.ps1 and for claude: a verified card moves to ran/, and one without approval does not run."""
     scripts, work = root / "scripts", root / "work"
     head = f"Priority: high\nFeature: none\nApproved: {TODAY}\n"
     put(work, "queue/testq/01.opus.test-lane.md", f"# Test lane\n\n{head}\nDone when: x.\n")
-    put(work, "oversights/29990102-test-claim.md", "# Claim\n\nPriority: high\nFeature: unknown\n\nClaim.\n")
+    put(work, "queue/testq/02.opus.test-unapproved.md", "# Not approved\n\nPriority: high\nFeature: none\n\nDone when: x.\n")
     done = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(scripts / "overnight/queue.ps1"), "-Lane", "testq",
                            "-GoalDir", str(work / "queue/testq"), "-RunDir", str(root / "rundir"), "-ClaudeExe", sys.executable,
                            "-ClaudePrefix", str(root / "fake_claude.py").replace("\\", "/")], capture_output=True, text=True, timeout=300)
     out = done.stdout + done.stderr
     check("a lane moves its verified card to ran/ and lists it there", (work / "queue/testq/ran/01.opus.test-lane.md").is_file()
           and "queue/testq/ran/01.opus.test-lane.md" in (work / "todo.md").read_text(encoding="utf-8"), out[-1500:])
-    check("the lane's concern check closes a claim", (work / "oversights/done/29990102-test-claim.md").is_file(), out[-1500:])
+    check("a lane skips a card without approval", (work / "queue/testq/02.opus.test-unapproved.md").is_file() and "no Approved line" in out, out[-1500:])
     check("the lane ends with the check", "tracking: lists remade" in out and "check: " in out and "Lane finished" in out, out[-1500:])
 
 
@@ -338,17 +379,19 @@ def main():
         if not args.copy_of:
             work = root / "work"
             read = lambda rel: (work / rel).read_text(encoding="utf-8")
-            check("conversion: todo line, status note and stray card", "**high**, lane `shop`, approved 2026-01-02" in read("todo.md")
-                  and "The owner's status note." in read("todo.md") and (work / "queue/shop/unsorted/03.opus.stray.md").is_file(), read("todo.md"))
+            check("conversion: todo line and stray card, old status notes dropped", "**high**, lane `shop`, approved 2026-01-02" in read("todo.md")
+                  and "The owner's status note." not in read("todo.md") and (work / "queue/shop/unsorted/03.opus.stray.md").is_file(), read("todo.md"))
             check("conversion: backlog text and prose", "More shelves, many." in read("backlog.md") and "Prose kept (owner, 2026-01-01)." in read("backlog.md")
                   and "(on hold) Lamps." in read("backlog.md"), read("backlog.md"))
             check("conversion: a question gets its parts", "**Why I'm asking.** They open." in read("questions/20260101-doors.md")
                   and read("questions/20260101-doors.md").index("---") < read("questions/20260101-doors.md").index("**Why it matters.**"))
             check("conversion: archived concern closed, open one kept", (work / "oversights/done/20260101-gone.md").is_file() and "Till breaks" in read("suspectedoversights.md"))
             check("conversion: hand-kept Open work entries stay", "backlog/shelves.md, future-ideas.md" in read("features.md"))
+            check("conversion: every feature gets its play-test lines", read("features.md").count(
+                "- Checked: 2026-01-01\n- Test save: none\n- Playtested: not done\n- Feedback: not done\n") == 2, read("features.md"))
         git = checkout(root)
         flow(root, git)
-        concerns(root)
+        merges(root, git)
         planted(root)
         together(root)
         if args.viewer:

@@ -4,16 +4,14 @@
                                "Open work" lines in features.md
   check                        report problems (also written to work/tracking-check.md). Exit 1 if there are any
   move ITEM PLACE              PLACE: backlog, refinement, todo, held
-  finish CARD... --since COMMIT   once after each group of merges: close the cards and everything they close, then start the
-                               note taker on what was merged. --since is only needed the first time
+  finish CARD...               once after each group of merges: close the cards and everything they close, then start the
+                               note taker on what was merged since the last time
   close ITEM... --why TEXT     close an item without a merge
-  concerns --next N | --apply FILE   used by scripts/overnight/check_concerns.ps1
 
 ITEM is a path in work/, or just the file name. The header lines are described in work/product-owner.md, "Writing cards".
 Standard library only. Works on the checkout it is in, one command at a time (work/.tracking.lock).
 """
 import argparse
-import json
 import os
 import re
 import subprocess
@@ -26,7 +24,7 @@ LEVELS = ["urgent", "critical", "very high", "high", "medium-high", "medium", "u
           "very low", "extremely low"]  # the project viewer reads the same words
 STATUSES = ["planned", "started", "playable", "done (agent)", "done (owner)"]
 KEYS = ["Priority", "Feature", "Section", "Order", "Approved", "Held", "Sent back", "Closes", "Holds up", "From",
-        "Checked", "Closed", "Summary"]
+        "Closed", "Summary"]
 REFS = ["Closes", "Holds up", "From"]  # header lines that name other items
 CARDS = ["refinement", "todo", "held", "ran"]
 OPEN = CARDS + ["backlog", "question", "concern"]
@@ -35,7 +33,9 @@ PARTS = ["Why I'm asking"]
 MARK = "<!-- Written by scripts/tracking/tracking.py from here down. Do not edit: change the item's own file. -->"
 BACKLOG_SECTIONS = ["Engine bridge", "MVP", "NPCs", "Overworld and towns", "Dungeons", "Inventory",
                     "Collision and combat polish", "Magic", "Before initial release", "After initial release",
-                    "Late development polish"]
+                    "Late development polish", "Left over from finished cards"]
+PLAYTEST = {"Test save": "none", "Playtested": "not done", "Feedback": "not done"}  # in each feature, after "Checked"
+DOCS = [":!work", ":!gamedesign", ":!*.md"]  # changing only these needs no finish
 TODAY = date.today().isoformat()
 
 
@@ -284,12 +284,15 @@ class Work:
             + group("Held until a condition is met", ranked("held"), card_line) \
             + group("Finished running, waiting to be merged", ranked("ran"), card_line)
 
+        drafts = sorted(ranked("refinement"), key=lambda item: bool(item.get("Held")))
         sections = {}
         for item in ranked("backlog"):
             name = "Waiting for a card to be merged" if item.rel in covered else item.get("Section") or "Other"
             sections.setdefault(name, []).append(item)
         order = BACKLOG_SECTIONS + sorted(set(sections) - set(BACKLOG_SECTIONS))
-        lists["backlog.md"] = sum((group(name, sections.get(name, [])) for name in order), [])
+        lists["backlog.md"] = group("Waiting for your approval", drafts, lambda item: line(
+            item, "sent back" if item.get("Sent back") else "", f"on hold: {item.get('Held')}" if item.get("Held") else "")) \
+            + sum((group(name, sections.get(name, [])) for name in order), [])
 
         # The viewer shows a question's own text only when its line says little more than the title, so the card is not named.
         names, by_feature = [*self.features, "Feature not known"], {}
@@ -303,9 +306,7 @@ class Work:
 
         concerns = ranked("concern")
         lists["suspectedoversights.md"] = \
-            group("Not checked yet", [i for i in concerns if i.rel not in covered and not i.get("Checked")]) \
-            + group("The checker could not settle these", [i for i in concerns if i.rel not in covered and i.get("Checked")],
-                    lambda item: line(item, item.get("Checked"))) \
+            group("No card yet", [i for i in concerns if i.rel not in covered]) \
             + group("A card will fix these", [i for i in concerns if i.rel in covered])
 
         texts = {self.work / "features.md": self.render_features()}
@@ -354,18 +355,15 @@ class Work:
             self.check_item(item, covered)
         self.check_two_places(covered)
         self.check_lists()
+        self.check_merges()
 
         for key in ("Priority", "Feature", "Holds up"):
             items = [item for item in self.at(*OPEN) if item.get(key).lower() == "unknown"]
             if items:
                 counts = [(place, sum(item.place == place for item in items)) for place in OPEN]
                 notes.append(f"{key} unknown: {len(items)} ({', '.join(f'{n} {place}' for place, n in counts if n)})")
-        for count, text in [(len(self.at("unsorted")), "In `unsorted` or `proposed` folders, so not on any list"),
-                            (sum(i.rel not in covered and not i.get("Checked") for i in self.at("concern")), "Concerns not checked yet"),
-                            (sum(i.rel not in covered and "unsure" in i.get("Checked") for i in self.at("concern")),
-                             "Concerns the checker could not settle, for the orchestrator")]:
-            if count:
-                notes.append(f"{text}: {count}")
+        if self.at("unsorted"):
+            notes.append(f"In `unsorted` or `proposed` folders, so not on any list: {len(self.at('unsorted'))}")
         write(self.work / "tracking-check.md",
               f"# Tracking check, {time.strftime('%Y-%m-%d %H:%M')}\n\nWritten by `scripts/tracking/tracking.py check`. "
               f"The orchestrator fixes these.\n\n## Problems: {len(self.problems)}\n\n"
@@ -410,11 +408,9 @@ class Work:
                 bad("does not say whether a card is waiting on it (Holds up: <card>, or nothing)")
         elif item.place == "todo":
             if not fields.get("Approved"):
-                bad("is in a lane folder without the owner's approval date, so it is not on the todo list")
+                bad("is in a lane folder without the owner's approval date, so it is not on the todo list and lanes skip it")
             if not re.match(r"\w+\.\w+\..+\.md$", item.path.name):
                 bad("lanes skip it: the name is not NN.model.name.md")
-        elif item.place == "concern" and "confirmed" in fields.get("Checked", "") and item.rel not in covered:
-            bad("is a confirmed bug that no card will fix; write a card or close it")
         elif item.place == "ran" and self.is_merged(item.lane):
             bad("its branch is merged, but the card was not finished (tracking.py finish)")
 
@@ -456,16 +452,43 @@ class Work:
         for name, values in self.features.items():
             if values.get("Status") not in STATUSES:
                 self.bad("features.md", f"{name} has no valid status")
+            missing = [key for key in PLAYTEST if not values.get(key)]
+            if missing:
+                self.bad("features.md", f"{name} has no line for: {', '.join(missing)}")
+
+    def merge_records(self):
+        """The records finish wrote, oldest first."""
+        reports = self.work / "agent-reports"
+        return sorted([*reports.glob("merged-*.md"), *reports.glob("triaged/merged-*.md")], key=lambda path: path.name)
+
+    def last_merged(self):
+        """The integration commit the last record ends at, or None."""
+        ends = [re.search(r"(?m)^To: (\w+)", read(path)) for path in self.merge_records()]
+        return next((end[1] for end in reversed(ends) if end), None)
+
+    def check_merges(self):
+        """Work that reached integration over an hour ago without a finish."""
+        since = self.last_merged()
+        if not since:
+            return
+        log = subprocess.run(["git", "-C", str(self.links_also_in), "log", "--first-parent", "--format=%ct %h %s", f"{since}..integration",
+                              "--", ".", *DOCS], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+        late = [line.split(" ", 1)[1] for line in log.splitlines() if int(line.split(" ", 1)[0]) < time.time() - 3600]
+        if late:
+            self.bad("integration", f"{len(late)} merges or commits older than an hour were never finished. Run `tracking.py finish` with "
+                     f"every card in them: {'; '.join(late[:5])}" + "; ..." * (len(late) > 5))
 
     def exists(self, ref, near):
         ref = ref.split("#")[0].replace("%20", " ")
         return not ref or any((base / ref).exists() for base in (near.parent, self.work, self.root, self.links_also_in)) or bool(self.find(ref))
 
-    def is_merged(self, lane):
+    def is_merged(self, lane, unknown=False):
+        """Whether integration has everything on the lane's branch. `unknown` is the answer if there is no such branch."""
         branch = f"refs/heads/overnight/{lane}"
         git = lambda *args: subprocess.run(["git", "-C", str(self.links_also_in), *args], capture_output=True).returncode
-        return git("show-ref", "--verify", "--quiet", branch) == 0 and \
-            git("merge-base", "--is-ancestor", branch, "refs/heads/integration") == 0
+        if git("show-ref", "--verify", "--quiet", branch) != 0:
+            return unknown
+        return git("merge-base", "--is-ancestor", branch, "refs/heads/integration") == 0
 
     # ---- moving and closing ----
 
@@ -519,10 +542,17 @@ def links(text):
 
 def finish(w, args):
     """Closes a group of merged cards and writes down what was merged, for the note taker (main starts it)."""
-    cards = list({card.rel: card for card in map(w.need, args.cards)}.values())
+    named = list({card.rel: card for card in map(w.need, args.cards)}.values())
+    cards = [card for card in named if card.place != "done"]
+    out = [f"{card.rel} was already finished, so it was skipped" for card in named if card.place == "done"]
     for card in cards:
-        if not card.lane or card.place == "done":
-            raise Refused(f"{card.rel} is " + ("already finished" if card.lane else "not a card in work/queue/, so it was not merged"))
+        if not card.lane:
+            raise Refused(f"{card.rel} is not a card in work/queue/, so it was not merged")
+    ahead = sorted({card.lane for card in cards if not w.is_merged(card.lane, unknown=True)})
+    if ahead and not args.force:
+        raise Refused(f"integration does not have everything on overnight/{', overnight/'.join(ahead)}. Make sure the cards named are "
+                      "merged (a squash, or a newer card on the branch, also looks like this), then add --force")
+    for card in cards:
         for ref in card.many("Closes"):
             target = w.find(ref)
             if not target or target.place in CARDS:
@@ -530,8 +560,7 @@ def finish(w, args):
                               + ("is a card: finish or close that one itself" if target else "does not exist"))
     git = lambda *a: subprocess.run(["git", "-C", str(w.root), *a], capture_output=True, text=True, encoding="utf-8", errors="replace")
     reports = w.work / "agent-reports"
-    batches = sorted([*reports.glob("merged-*.md"), *reports.glob("triaged/merged-*.md")], key=lambda path: path.name)
-    since = args.since or (re.search(r"(?m)^To: (\w+)", read(batches[-1]))[1] if batches else None)
+    since = args.since or w.last_merged()
     if not since:
         raise Refused("give the integration commit from before this group of merges: --since <commit>. Later groups start where this one ends")
     commits = [git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").stdout.strip() for ref in (since, "integration")]
@@ -539,17 +568,18 @@ def finish(w, args):
         raise Refused(f"git does not know {since if not commits[0] else 'the integration branch'}")
     span = "..".join(commits)
     log = git("log", "--first-parent", "--format=- %h %s", span).stdout
-    if not cards and not log:
+    unfiled = "".join(map(read, reports.glob("merged-*.md")))  # an earlier finish that was cut short
+    if not cards and not log and not unfiled:
         raise Refused("nothing was merged since the last group")
-    named = [f"- `work/queue/{card.lane}/done/{card.path.name}`. Feature: {card.get('Feature') or 'unknown'}" for card in cards]
+    listed = [f"- `work/queue/{card.lane}/done/{card.path.name}`. Feature: {card.get('Feature') or 'unknown'}" for card in cards]
     notes = git("diff", "--name-only", "--diff-filter=AM", span, "--", "work/notes").stdout.split()
     files = git("diff", "--stat=160", "--stat-count=150", span, "--", ":!work/notes").stdout
     # Written first: if this is cut short, the note taker still gets it, and the command can be run again.
-    write(reports / f"merged-{time.strftime('%Y%m%d-%H%M%S')}.md",
-          f"# Merged work\n\nFrom: {commits[0]}\nTo: {commits[1]}\n\n## Cards\n\n" + ("\n".join(named) or "None.")
-          + f"\n\n## Merges and commits\n\n{log or 'None.'}\n## Notes added or changed\n\n"
-          + ("\n".join(f"- `{name}`" for name in notes) or "None.") + f"\n\n## Files changed\n\n```\n{files}```\n")
-    out = []
+    if log or any(line not in unfiled for line in listed):
+        write(reports / f"merged-{time.strftime('%Y%m%d-%H%M%S')}.md",
+              f"# Merged work\n\nFrom: {commits[0]}\nTo: {commits[1]}\n\n## Cards\n\n" + ("\n".join(listed) or "None.")
+              + f"\n\n## Merges and commits\n\n{log or 'None.'}\n## Notes added or changed\n\n"
+              + ("\n".join(f"- `{name}`" for name in notes) or "None.") + f"\n\n## Files changed\n\n```\n{files}```\n")
     for card in cards:
         out += [w.close_item(w.find(ref), f"by {card.path.name} in lane {card.lane}") for ref in card.many("Closes")]
         out.append(w.close_item(w.find(card.rel), "merged"))
@@ -561,7 +591,7 @@ def take_notes(root, args):
     statuses = lambda: {name: values.get("Status") for name, values in Work(root).features.items()}
     before = statuses()
     command = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(root / "scripts/overnight/take_notes.ps1"),
-               "-Lane", "merge", "-RunDir", str(args.run_dir or root.with_name(root.name + "-loop")), "-TimeoutMinutes", "18", "-MaxUsd", "3"]
+               "-Lane", "merge", "-RunDir", str(args.run_dir or root.with_name(root.name + "-loop")),]
     for flag, value in (("-ClaudeExe", args.claude_exe), ("-ClaudePrefix", args.claude_prefix)):
         command += [flag, value] if value else []
     print("starting the note taker", flush=True)
@@ -580,7 +610,7 @@ def move(w, args):
         if not re.fullmatch(r"[\w-]+/\w+\.\w+\.[^/]+\.md", target):
             raise Refused("give the lane and file name: --as <lane>/<NN>.<model>.<name>.md")
         rel = f"queue/{target}" if args.place == "todo" else f"queue/{target.replace('/', '/held/')}"
-        changes = {"Held": None, "Sent back": None, **({"Approved": args.approved} if args.approved else {})}
+        changes = {"Held": None, **({"Approved": args.approved} if args.approved else {})}
         if args.place == "held":
             if not args.why:
                 raise Refused("say what it is held for: --why \"...\"")
@@ -599,7 +629,8 @@ def move(w, args):
         if item.lane:  # a card that stopped halfway
             if not args.why:
                 raise Refused("say why it goes back: --why \"...\"")
-            changes = {"Sent back": f"{TODAY}, {args.why}", "Approved": None, "Held": None}
+            earlier = item.get("Sent back")  # it may name the branch with the first attempt
+            changes = {"Sent back": f"{TODAY}, {args.why}" + (f" Before that: {earlier}" if earlier else ""), "Approved": None, "Held": None}
             rel = f"{args.place}/{item.lane}-{item.path.name.split('.')[0]}-{item.slug}.md"
     if rel != item.rel and (w.work / rel).exists():
         raise Refused(f"{rel} already exists")
@@ -624,37 +655,6 @@ def close(w, args):
     return out
 
 
-def concerns(w, args):
-    covered = w.covered()
-    waiting = [item.rel for item in w.at("concern") if item.rel not in covered and not item.get("Checked")]
-    if not args.apply:
-        return sorted(waiting, reverse=True)[:args.next]  # newest first
-    out = []
-    for verdict in json.loads(Path(args.apply).read_text(encoding="utf-8-sig"))["verdicts"]:
-        item = w.find(verdict["file"])
-        if not item or item.rel not in waiting:
-            out.append(f"{verdict['file']}: skipped, it was not waiting")
-            continue
-        waiting.remove(item.rel)
-        word = verdict["verdict"]
-        if word in ("fixed", "not real"):
-            out.append(f"{word}: " + w.close_item(item, f"{word}: {verdict['evidence']}"))
-            continue
-        feature = verdict["feature"] if verdict.get("feature") in w.features else item.get("Feature") or "unknown"
-        priority = item.get("Priority") or "unknown"
-        item.set({"Priority": priority, "Feature": feature, "Checked": f"{TODAY}, {word}: {verdict['evidence']}"})
-        out.append(f"{word}: {item.rel}")
-        if word == "confirmed":
-            path, number = w.work / "refinement" / f"{item.slug}.md", 2
-            while path.exists():
-                path, number = path.with_name(f"{item.slug}-{number}.md"), number + 1
-            write(path, f"# {verdict.get('title') or item.title}\n\nPriority: {priority}\nFeature: {feature}\nCloses: {item.rel}\n\n"
-                        f"{verdict.get('problem') or verdict['evidence']}\n\nNot the owner's idea: an agent reported this and a second one confirmed it in the "
-                        f"code.\n\nDone when: {verdict.get('done_when') or 'the problem no longer happens.'}\n")
-            out[-1] += f", draft card refinement/{path.name}"
-    return out
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--root", default=Path(__file__).resolve().parents[2], help="checkout to work on (for tests)")
@@ -670,15 +670,13 @@ def main(argv=None):
     p = commands.add_parser("finish")
     p.add_argument("cards", nargs="*", help="none if nothing in the group had a card")
     p.add_argument("--since", help="the integration commit before the group. Normally where the last group ended")
+    p.add_argument("--force", action="store_true", help="the cards are merged although integration lacks commits on their lane branch")
     p.add_argument("--run-dir", help="where the note taker's log goes")
     p.add_argument("--claude-exe", help="for tests")
     p.add_argument("--claude-prefix", help="for tests")
     p = commands.add_parser("close")
     p.add_argument("items", nargs="+")
     p.add_argument("--why", required=True)
-    p = commands.add_parser("concerns")
-    p.add_argument("--next", type=int, default=5)
-    p.add_argument("--apply")
     args = parser.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
@@ -697,11 +695,9 @@ def main(argv=None):
             take_notes(root, args)
         with Lock(root / "work"):
             w = Work(root)
-            action = {"move": move, "close": close, "concerns": concerns}.get(args.command)
+            action = {"move": move, "close": close}.get(args.command)
             if action:
                 print("\n".join(action(w, args)))
-                if args.command == "concerns" and not args.apply:
-                    return 0
                 w.load()
             if args.command != "check":
                 print(w.write_lists())

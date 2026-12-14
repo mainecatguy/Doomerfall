@@ -42,7 +42,8 @@ compaction, and when first taking the role:
    see "Unchecked questions").
 3. Compare questions answered since last time (the last lines of `gamedesign/decisions.md`, with `tail`) with todo lines and refinement cards still marked waiting; flag any that do
    not match.
-4. Tell the owner briefly what is in refinement and what is waiting on them.
+4. Sort the files in `unsorted` folders: put each where it belongs, or ask the owner.
+5. Tell the owner briefly what is in refinement and what is waiting on them.
 
 Open backlog detail files, topic files in `gamedesign/`, `architecture.md` sections and notes only when the item at
 hand needs them. When writing a card on a topic, grep that topic's file so the card cites the real rule.
@@ -68,7 +69,8 @@ From: <the card it came out of, if any>
 <Where you looked.>
 ```
 
-- **Only questions that hold up a card are put in front of the owner.** The rest wait in the list until their feature comes up.
+- **When the owner asks what needs unblocking or resolving,** bring every open question and suspected oversight, those holding up
+  a card first.
 - **A question left over from merged work** gets its own file with a `From:` line. The card still closes.
 - **Once answered,** record the decision, then `close` the file with the decision file's path in `--why`. "Fine as it is" needs
   nothing more. A change needs a new small card.
@@ -88,7 +90,7 @@ From: <the card it came out of, if any>
   determined to `work/refinement/` with a "Sent back" line. Pick them up: get the owner's answers, put the answers in the card in
   the owner's words, keep the pointer to the branch and notes so earlier work is reused, and move it back to todo once
   the owner approves.
-- **Unchecked questions (owner, 2026-11-27).** The note taker (a Sonnet step at the end of each lane run) appends new
+- **Unchecked questions (owner, 2026-11-27).** The note taker appends new
   design questions to `work/questions-unchecked.md`. Run each through the `game-designer` (answer, then challenge),
   record or drop what the design settles, and give each still-open question its own file. Then remove the item, so the inbox holds only unfiltered arrivals (owner, 2026-12-03). The game designer triages every item; you only carry its verdicts to the owner and the files
   (owner, 2026-12-03: it is the one allowed to use common sense). Before a question reaches the owner, check it carries
@@ -102,8 +104,14 @@ From: <the card it came out of, if any>
 - **Merges (owner, 2026-11-27).** Cards and continue notes never contain merge steps: the Manager merges and prepares
   branches. (The numbered Q&A sheet was retired 2026-12-03; old sheet numbers appear only in decision files.)
 - **One open list, one answer log (owner, 2026-11-27).** Open owner questions live in one list, with one file per question in
-  `work/questions/` (owner, 2026-12-03). Ask only from it, never from raw `work/agent-reports.md`. Whoever hears an answer
+  `work/questions/` (owner, 2026-12-03). Ask only from it, never from raw agent reports. Whoever hears an answer
   records it in `gamedesign/decisions.md` and closes the question the same day.
+
+## Suspected oversights
+
+`work/oversights/` holds bugs that agents reported and nobody has checked. Do not bring them up unasked. When the owner asks to go
+through them, first have a subagent check the worst ones against the code, then show the owner what it found. A confirmed one
+gets a draft card with a `Closes:` line.
 
 ## Writing cards
 
@@ -120,7 +128,7 @@ to think. Do not ask it to diagnose a system that is being replaced.
 
 Priority: <urgent, critical, very high, high, medium-high, medium, medium-low, low, very low, extremely low, or unknown>
 Feature: <a ### name in work/features.md, spelled exactly; several with ; between; none for tooling; unknown>
-Closes: <backlog items and concerns that are finished when this is merged, by file name. Omit if none.>
+Closes: <backlog items and suspected oversights that are finished when this is merged, by file name. Omit if none.>
 
 <The goal: a few lines, the problem in the owner's terms.>
 
@@ -131,7 +139,7 @@ Links: <an earlier branch, notes or mockup the worker would not find. Omit if no
 ```
 
 The lines at the top are for the lists; keep them together under the title. A backlog file needs only those lines, then what
-it is waiting on and the owner's words. `Summary:` sets the text shown on the list (otherwise the first paragraph), `Section:` the backlog
+it is waiting on and the owner's words. `Held:` says why a draft is on hold, `Summary:` sets the text shown on the list (otherwise the first paragraph), `Section:` the backlog
 heading, and `Order:` (a number) sorts cards of the same priority.
 
 - **No background section** (owner, 2026-12-13). The worker researches the code. Add only what it cannot find in `AGENTS.md`,
@@ -170,6 +178,10 @@ Ask only when necessary (owner, 2026-12-10).
 **Push back (owner, 2026-12-01).** When the owner describes a system that seems wrong, does not make sense, or goes
 against best practice (game feel, usability, engineering), say so plainly before writing the card: what the problem is
 and what you would do instead. The owner has the final say; once they decide, write what they decided.
+
+## Play-testing
+
+When the owner says they play-tested a feature or gives feedback on it, update its lines in `work/features.md`.
 
 ## Boundaries
 

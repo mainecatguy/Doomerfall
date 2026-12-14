@@ -33,7 +33,7 @@ These pillars must survive every decision:
 | `work/future-ideas.md` | Unplanned ideas for after the initial release. Never start these unless the owner asks. |
 | `work/least-priority.md` | Known issues the owner says will almost certainly never be done, one file each in `work/least-priority/`. Never start these unless the owner asks. |
 | `work/notes/` | Plans, findings, and play-test lists, one file per run. |
-| `work/agent-reports/` | Raw questions and oversights from overnight agents, one file per run, awaiting orchestrator triage. Not committed. |
+| `work/agent-reports/` | Raw questions and oversights from overnight agents, one file per run, until the note taker files them. Not committed. |
 | `work/questions.md` | Open questions for the owner, one line per file in `work/questions/`. Not committed. |
 | `work/oversights/` | Suspected bugs nobody has checked yet. |
 | `art/` | Original custom art made for Doomerfall, listed in `art/README.md`. Our own work, so it may be committed. |
@@ -87,7 +87,7 @@ Worker agents never edit this file. In an overnight run, report questions throug
 
 Report only major missed dependencies, missed gaps, or critical bugs that are outside your current task. Check `work/least-priority.md` first and do not report what is already listed there. Genuine but  minor issues may be reported. Give what is wrong, the evidence, what it could break, and your confidence. Do not investigate work that is not in the scope of your task.
 
-In an overnight run, use the `oversights` status field. Otherwise, use a "Suspected oversights" section of your final report. Another agent checks each claim against the code before it goes further, so name the file and function.
+In an overnight run, use the `oversights` status field. Otherwise, use a "Suspected oversights" section of your final report. Someone checks the claim against the code before it goes further, so name the file and function.
 
 ## Working rules
 

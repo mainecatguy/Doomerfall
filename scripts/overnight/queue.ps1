@@ -57,6 +57,9 @@ while ($true) {
 
     $parts = $file.Name.Split('.')
     if ($parts.Count -lt 4) { Write-Queue "Skipping $($file.Name): expected NN.model.name.md."; continue }
+    if (-not (Select-String -LiteralPath $file.FullName -Pattern '^Approved:\s*\d{4}-\d\d-\d\d' -Quiet)) {
+        Write-Queue "Skipping $($file.Name): no Approved line (tracking.py move ... todo adds it)."; continue
+    }
     $model = $parts[1]
     $budget = [Math]::Min($left, $MaxUsdPerGoal)
     Write-Queue "Starting $($file.Name) on $model with `$$($budget.ToString('0.00', $Culture))."
@@ -100,10 +103,8 @@ while ($true) {
         Move-Item -LiteralPath $file.FullName -Destination (Join-Path $GoalDir 'ran') -Force   # waits there for the merge
     }
     else { $misses++ }
-    # Check the newest concerns, then remake the lists and look for problems (work/tracking-check.md). Neither fails the lane.
+    # Remake the lists and look for problems (work/tracking-check.md). Never fails the lane.
     try {
-        & (Join-Path $PSScriptRoot 'check_concerns.ps1') -Lane $Lane -RunDir $RunDir -ClaudeExe $ClaudeExe -ClaudePrefix $ClaudePrefix |
-            ForEach-Object { Write-Queue "check-concerns: $_" }
         $tracking = Join-Path $Repo 'scripts\tracking\tracking.py'
         Write-Queue "tracking: $(@(& python $tracking lists)[-1]); $(@(& python $tracking check)[-1])"
     }
