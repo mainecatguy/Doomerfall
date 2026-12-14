@@ -28,6 +28,20 @@
   qa.py summary                  Print the run summary (setup commands used, and every place the bot flew) and write it
                                  to the session's qa/summary.txt.
   qa.py wait <job> [seconds]     Block until a job (the id move_to returned) finishes; prints its result.
+  Daggerfall (its own -ddqa reader, DoomerfallQaTest.cs; replies are short JSON):
+  qa.py window                   The open Daggerfall window: {window, text, choices, input}. "none" at the HUD.
+  qa.py choose <n|label>         Pick a choice (number from 1, or its label or a unique part of it). Buttons are clicked
+                                 through Doom's forwarded mouse; list rows and inventory items are picked directly.
+                                 Replies with the window that follows. In the inventory: `choose use` then
+                                 `choose <item>` uses it; `choose right <item>` right-clicks it, which drops it.
+  qa.py type <text>              Type into the window's text box (riddles, hours to rest, place names), then Return.
+  qa.py press <key>              enter, escape, space, backspace, arrows, pageup/pagedown, a letter or digit.
+  qa.py open <what>              Press the player's key for a Daggerfall screen: travel, rest, inventory, journal,
+                                 character, map, spellbook, status, transport, skills (Doom's netevent bindings).
+  qa.py quests | journal | inventory | stats   Active quests; journal entries; carried items; hp, gold, place, time.
+  qa.py riddle [index]           Setup: Daggerfall's riddle box for action text 5400+index (default 6, answer "one").
+  qa.py doors [kind]             Town building doors here (Gothway Garden): n, kind (Temple, GuildHall, Tavern...).
+  qa.py door <n|kind>            Setup: teleport to the front of that building door, facing it. Then `use` enters.
   qa.py events                   Print the events written since the session started.
   qa.py quit                     End the session.
 
@@ -64,6 +78,10 @@ POINTS = next((p for p in map(Path, [os.environ.get("DDQA_POINTS", ""), str(PLAY
               Path("privateershold.points.txt"))
 QA = SESSION / "qa"
 INBOX, OUTBOX = QA / "inbox.txt", QA / "outbox.jsonl"
+DF_INBOX, DF_OUTBOX = QA / "df_inbox.txt", QA / "df_outbox.jsonl"  # Daggerfall's own reader (DoomerfallQaTest.cs)
+DF_VERBS = ("window", "choose", "type", "press", "quests", "journal", "inventory", "stats", "riddle")
+OPEN = {"travel": "df_fast_travel", "rest": "df_rest", "inventory": "df_inventory", "journal": "df_journal", "character": "df_character",
+        "map": "df_map", "spellbook": "df_spellbook", "status": "df_status", "transport": "df_transport", "skills": "df_skills"}
 FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
 
 
@@ -71,11 +89,12 @@ def say(obj):
     print(json.dumps(obj, separators=(",", ":")))
 
 
-def lines():
-    if not OUTBOX.exists():
+def lines(path=None):
+    path = path or OUTBOX
+    if not path.exists():
         return []
     out = []
-    for raw in OUTBOX.read_text(errors="replace").splitlines():
+    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
             out.append(json.loads(raw))
         except ValueError:
@@ -102,10 +121,10 @@ def send(text):
     return cid
 
 
-def await_line(match, seconds):
+def await_line(match, seconds, path=None):
     end = time.time() + seconds
     while time.time() < end:
-        for obj in lines():
+        for obj in lines(path):
             if match(obj):
                 return obj
         if fatal():
@@ -124,6 +143,51 @@ def command(words, seconds=10):
     return got
 
 
+def df_command(words, seconds=20):
+    """One command to Daggerfall's reader; it answers after the window has had time to change."""
+    seq = QA / "df_seq"
+    n = int(seq.read_text()) + 1 if seq.exists() else 1
+    seq.write_text(str(n))
+    cid = f"d{n}"
+    with open(DF_INBOX, "a", encoding="utf-8", newline="\n") as f:
+        f.write(f"{cid} {' '.join(words)}\n")
+    got = await_line(lambda o: o.get("id") == cid, seconds, DF_OUTBOX)
+    if got is None:
+        got = {"id": cid, "ok": False, "error": "no reply from Daggerfall (not running with -ddqa, or busy loading?)"}
+    got.pop("id", None)
+    return got
+
+
+def town_doors():
+    """[(n, kind, row)] for the town's building doors, kinds from the converter's building list (cached in the session)."""
+    cache = SESSION / "run" / "buildings.json"
+    if not cache.exists():
+        out = subprocess.run(["dotnet", str(SESSION / "data" / "converter" / "DungeonConverter.dll"), "--group", str(GROUP), "--list-buildings",
+                              "--arena2", str(GAME / "DAGGER" / "ARENA2")], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace").stdout
+        cache.write_text(json.dumps({m[0]: m[1] for m in re.findall(r"BUILDING (\d+) (\S+)", out)}))
+    kinds = json.loads(cache.read_text())
+    rows = [l.split() for l in lumps(SESSION / "data" / "cache" / f"T{GROUP:05d}.ddt")["DDDOORS"].decode().splitlines() if l.strip()]
+    doors, seen = [], set()
+    for r in rows:
+        if r[0] == "0" and r[1] not in seen:  # One door per building.
+            seen.add(r[1])
+            doors.append((len(doors) + 1, kinds.get(r[1], "?"), r))
+    return doors
+
+
+def go_door(which):
+    """Setup: stand 48 units in front of a building's door, facing it (as start does for Privateer's Hold)."""
+    doors = town_doors()
+    pick = next((d for d in doors if str(d[0]) == which), None) or next((d for d in doors if d[1].lower() == which.lower()), None)
+    if not pick:
+        return {"ok": False, "error": f"no door {which}"}
+    import math
+    x, y, z, nx, ny = map(float, pick[2][3:8])
+    face = math.degrees(math.atan2(-ny, -nx))
+    got = command(["teleport", f"{x + nx * 48:.1f}", f"{y + ny * 48:.1f}", "nan", f"{face:.1f}"])
+    return {"ok": got.get("ok", False), "n": pick[0], "kind": pick[1], "setup": True}
+
+
 def lumps(path):
     with open(path, "rb") as f:
         f.read(4)
@@ -134,6 +198,19 @@ def lumps(path):
 
 def assemble():
     SESSION.mkdir(parents=True, exist_ok=True)
+    # The window commands need a Daggerfall with DoomerfallQaTest.cs. DDQA_DFU_BUILD names such a build (a CliBuild
+    # output folder): it goes over a copy of the play folder's portable Daggerfall and gets the same registry isolation
+    # as scripts/play/install.py, so it never shares the owner's Daggerfall settings.
+    build = os.environ.get("DDQA_DFU_BUILD")
+    if build:
+        if (SESSION / "dfu").is_junction():
+            os.rmdir(SESSION / "dfu")  # Removes the link only.
+        if not (SESSION / "dfu").exists():
+            shutil.copytree(PLAY / "dfu", SESSION / "dfu")
+        shutil.copytree(build, SESSION / "dfu", dirs_exist_ok=True)
+        sys.path.insert(0, str(REPO / "scripts" / "play"))
+        import install
+        install.isolate_registry(SESSION / "dfu")
     for name in ("dfu", "data"):  # Junctions to the play folder: no copy.
         if not (SESSION / name).exists():
             subprocess.check_call(["cmd", "/c", "mklink", "/J", str(SESSION / name), str(PLAY / name)], stdout=subprocess.DEVNULL)
@@ -187,7 +264,7 @@ def start(dungeon, solo=None):
           "-ddarena2", str(GAME / "DAGGER" / "ARENA2"), "+logfile", "uz-console.txt", "+vid_fullscreen", "0", "+wipetype", "0",
           "+screenshot_dir", str(QA / "shots"), "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0",
           "+map", f"DDT{GROUP:05d}"]
-    df = ["-dfbridgelog", str(run / "df.log"), "-dfsynctest", str(GAME / "DAGGER"), "-dfmute", "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
+    df = ["-ddqa", str(QA), "-dfbridgelog", str(run / "df.log"), "-dfsynctest", str(GAME / "DAGGER"), "-dfmute", "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
     cmd = [sys.executable, QUIET, "--timeout", str(SESSION_SECONDS), "--", str(SESSION / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
            "--uzdoom", str(SESSION / "uzdoom" / "uzdoom.exe"), "--dfu", str(SESSION / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
            "--uzdoom-cwd", str(run), "--log", str(run / "launcher.log")]
@@ -407,7 +484,9 @@ def hunt(seconds=60.0, per=10.0):
 
 def summary():
     """Setup commands used and every flight, from the session's own logs (inbox and outbox)."""
-    setup = [l.split(" ", 1)[1] for l in INBOX.read_text().splitlines() if len(l.split()) > 1 and l.split()[1] in ("teleport", "god", "kill", "con")] \
+    setup = [l.split(" ", 1)[1] for l in INBOX.read_text().splitlines() if len(l.split()) > 1 and l.split()[1] in ("teleport", "god", "kill", "con")
+             and not l.split(" ", 1)[1].startswith("con netevent df_")]  # `open`: the player's own key binding, not setup
+    setup += [l.split(" ", 1)[1] for l in DF_INBOX.read_text().splitlines() if len(l.split()) > 1 and l.split()[1] == "riddle"] if DF_INBOX.exists() else [] \
         if INBOX.exists() else []
     flights = [{k: o.get(k) for k in ("tic", "result", "from", "to")} for o in lines() if o.get("event") == "flew"]
     text = ["QA run summary", f"setup commands: {len(setup)}"] + [f"  {s}" for s in setup]
@@ -472,9 +551,17 @@ def main():
     elif verb == "errors":
         say({"ok": True, "errors": errors(), "fatal": fatal()})
     elif verb == "events":
-        say([o for o in lines() if "event" in o])
+        say([o for o in lines() + lines(DF_OUTBOX) if "event" in o])
     elif verb == "summary":
         summary()
+    elif verb in DF_VERBS:
+        say(df_command(args))
+    elif verb == "open" and len(args) > 1 and args[1] in OPEN:
+        say(command(["con", "netevent", OPEN[args[1]]]))
+    elif verb == "doors":
+        say([f"{n} {k} {float(r[3]):.0f} {float(r[4]):.0f}" for n, k, r in town_doors() if len(args) < 2 or k.lower() == args[1].lower()])
+    elif verb == "door":
+        say(go_door(args[1]))
     elif verb == "quit":
         quit_session()
     else:
