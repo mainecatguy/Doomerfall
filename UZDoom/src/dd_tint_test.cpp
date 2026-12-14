@@ -34,6 +34,11 @@ FARG_ADVANCED(ddtintcache, "Doomerfall", "folder", "Material tint test only: kee
 
 const char *DD_TintTestCacheDir() { return Args->CheckValue(FArg_ddtintcache); }
 
+FARG_ADVANCED(ddtintthreads, "Doomerfall", "count", "Material tint test only: converts gun frames on this many threads in all (to time an ordinary machine).");
+
+// The tint's thread count: the -ddtintthreads value when given, else `usual`.
+unsigned DD_TintTestThreads(unsigned usual) { const char *t = Args->CheckValue(FArg_ddtintthreads); return t && atoi(t) > 0 ? unsigned(atoi(t)) : usual; }
+
 namespace
 {
 std::vector<uint8_t> ReadAll(const std::filesystem::path &p)

@@ -49,6 +49,7 @@
 bool DD_ItemsAskGunMaterial(uint32_t request, uint64_t id, const char *cls);	// dd_items.cpp
 bool DD_TintRawPng(int lump, int w, int h, std::vector<uint8_t> &rgba);		// dd_tint_png.cpp
 bool DD_TintPngBytes(const uint8_t *data, size_t n, int w, int h, std::vector<uint8_t> &rgba);	// dd_tint_png.cpp
+unsigned DD_TintTestThreads(unsigned usual);	// dd_tint_test.cpp (-ddtintthreads)
 const char *DD_TintTestCacheDir();											// dd_tint_test.cpp (-ddtintcache)
 
 namespace
@@ -321,6 +322,15 @@ bool FlashKey(const Set *s, const Entry *e, ddtint::Key &key)
 	return true;
 }
 
+// A texture's name in capitals, on any thread. Not FString::MakeUpper: it goes through MakeUTF8's one shared buffer, so
+// two workers naming frames at once could read each other's letters (gunflash 04: JOTDD0 lost its swap now and then).
+std::string UpperName(const FGameTexture *t)
+{
+	std::string s = t->GetName().GetChars();
+	for (char &c : s) if (c >= 'a' && c <= 'z') c = char(c - 'a' + 'A');
+	return s;
+}
+
 // Works out a firing frame's layers (decompose.decompose_gun: the frame split against the candidate normal frame that
 // matches it best, or else its planned pre-shot frame) and the rest of its Prep, from the sources read whole.
 ddflash::Prep MakeFlashPrep(Set *s, Entry *e)
@@ -328,7 +338,7 @@ ddflash::Prep MakeFlashPrep(Set *s, Entry *e)
 	BuildGunColours(s);
 	std::vector<uint8_t> F, P;
 	PlaceOnCanvas(e, F);
-	const FString name = e->src->GetName().MakeUpper();
+	const std::string name = UpperName(e->src);
 	const std::vector<Entry *> same = PreCandidates(s, e);
 	std::vector<std::vector<uint8_t>> canvases(same.size());
 	std::vector<const uint8_t *> candidates;
@@ -336,7 +346,7 @@ ddflash::Prep MakeFlashPrep(Set *s, Entry *e)
 	ddflash::Pick pick = ddflash::PickPre(F.data(), candidates);
 	if (pick.index >= 0) P.swap(canvases[pick.index]);
 	else { PlaceOnCanvas(e->pre, P); ddflash::AlignWhole(F.data(), P.data(), pick.sy, pick.sx); }
-	return ddflash::MakePrep(ddflash::Decompose(F.data(), P.data(), pick.sy, pick.sx, *s->gc, name.GetChars(), ddflash::IsHaloGun(s->name.GetChars())), s->name.GetChars());
+	return ddflash::MakePrep(ddflash::Decompose(F.data(), P.data(), pick.sy, pick.sx, *s->gc, name.c_str(), ddflash::IsHaloGun(s->name.GetChars())), s->name.GetChars());
 }
 
 // A firing frame's Prep, shared by every set of the gun: from memory, else from the gun's flash file, else worked out and
@@ -410,7 +420,7 @@ void FlashFrame(Entry *e)
 	const ddflash::StageClock clock(ddflash::StageFlash);
 	Set *s = e->set;
 	int down = 0;
-	const char *swap = s->ammo == ddflash::Regular ? nullptr : ddflash::SwapFrame(e->src->GetName().MakeUpper().GetChars(), down);
+	const char *swap = s->ammo == ddflash::Regular ? nullptr : ddflash::SwapFrame(UpperName(e->src).c_str(), down);
 	Entry *drawn = e;
 	if (swap) for (Entry *o : s->entries) if (o->flashOut && !o->src->GetName().CompareNoCase(swap)) drawn = o;
 	if (drawn == e) swap = nullptr;
@@ -586,8 +596,8 @@ void Start()
 	else
 	{
 		worker = std::thread(Work);
-		const unsigned cores = std::thread::hardware_concurrency();
-		for (unsigned i = 2; i + 1 < cores; i++) std::thread(Help).detach();	// with the worker: every core but two
+		const unsigned threads = DD_TintTestThreads(std::max(std::thread::hardware_concurrency(), 3u) - 2);	// every core but two
+		for (unsigned i = 1; i < threads; i++) std::thread(Help).detach();	// with the worker
 	}
 	if (worker.joinable()) worker.detach();	// lives for the whole process; it only ever waits on the queue
 }

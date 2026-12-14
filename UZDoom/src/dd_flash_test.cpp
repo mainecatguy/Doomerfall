@@ -10,6 +10,7 @@
 //
 // -ddflashammo <tier>: the gun in hand shows this loaded ammo's flash (0 Regular .. 9 Daedric) without Daggerfall, and
 // -ddflashexec <cfg> runs a console script once the map is running: for screenshots of the flash in the game.
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -30,7 +31,9 @@ FARG_ADVANCED(ddflashtest, "Doomerfall", "folder", "Ammo flash test only: compar
 
 FARG_ADVANCED(ddflashammo, "Doomerfall", "tier", "Ammo flash test only: the gun in hand shows this loaded ammo's flash (0-9) without Daggerfall.");
 
-FARG_ADVANCED(ddflashexec, "Doomerfall", "file", "Ammo flash test only: runs this console script once the map is running (screenshots).");
+FARG_ADVANCED(ddflashrepeat, "Doomerfall", "count", "Ammo flash test only: runs -ddflashtest's comparison this many times (to catch a rare wrong frame).");
+
+FARG_ADVANCED(ddflashexec,"Doomerfall", "file", "Ammo flash test only: runs this console script once the map is running (screenshots).");
 
 namespace
 {
@@ -155,14 +158,16 @@ void DD_FlashTestTick(FLevelLocals *Level)
 		DD_DebugPrintf("DDFLASH choice: %d guns take the new flashes, %d differ from Python\n", takes, wrong);
 		ok &= !wrong;
 	}
-	for (const auto &d : std::filesystem::directory_iterator(root, ec))
-		if (d.is_directory() && std::filesystem::exists(d.path() / "frames.txt"))
-		{
-			const long long n = RunGun(d.path());
-			guns++;
-			ok &= n == 0;
-			if (n > 0) total += n;
-		}
+	const char *rep = Args->CheckValue(FArg_ddflashrepeat);
+	for (int r = 0, reps = rep ? std::max(atoi(rep), 1) : 1; r < reps; r++)
+		for (const auto &d : std::filesystem::directory_iterator(root, ec))
+			if (d.is_directory() && std::filesystem::exists(d.path() / "frames.txt"))
+			{
+				const long long n = RunGun(d.path());
+				guns++;
+				ok &= n == 0;
+				if (n > 0) total += n;
+			}
 	DD_DebugPrintf("DDFLASH %s (%d guns, %lld differing px)\n", ok && guns ? "PASS" : "FAIL", guns, total);
 	AddCommandString("wait 5; quit");
 }
