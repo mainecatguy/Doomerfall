@@ -487,26 +487,27 @@ class DoomerfallAmmoShell : DoomerfallAmmoPickup abstract { Default { Doomerfall
 class DoomerfallAmmoRocket : DoomerfallAmmoPickup abstract { Default { DoomerfallAmmoPickup.AmmoType 2; } States { Spawn: ROCK A -1; Stop; } }
 class DoomerfallAmmoCell : DoomerfallAmmoPickup abstract { Default { DoomerfallAmmoPickup.AmmoType 3; } States { Spawn: CELL A -1; Stop; } }
 
-// One class per ammo type and tier, so the treadmill table and saves keep the tier.
+// One class per ammo type and tier, so the treadmill table and saves keep the tier. The tags are the item names
+// (DoomerfallAmmoTiers.Name in Daggerfall, card ammotypes/07); they show on pickup and on the HUD.
 class DFAmmo_Clip_0 : DoomerfallAmmoClip { Default { DoomerfallAmmoPickup.Tier 0; Tag "Bullets"; } }
 class DFAmmo_Clip_1 : DoomerfallAmmoClip { Default { DoomerfallAmmoPickup.Tier 1; Tag "Steel Bullets"; } }
 class DFAmmo_Clip_2 : DoomerfallAmmoClip { Default { DoomerfallAmmoPickup.Tier 2; Tag "Silver Bullets"; } }
-class DFAmmo_Clip_3 : DoomerfallAmmoClip { Default { DoomerfallAmmoPickup.Tier 3; Tag "Moonstone Bullets"; } }
-class DFAmmo_Clip_4 : DoomerfallAmmoClip { Default { DoomerfallAmmoPickup.Tier 4; Tag "Dwemer Bullets"; } }
+class DFAmmo_Clip_3 : DoomerfallAmmoClip { Default { DoomerfallAmmoPickup.Tier 3; Tag "Gemini Rounds"; } }
+class DFAmmo_Clip_4 : DoomerfallAmmoClip { Default { DoomerfallAmmoPickup.Tier 4; Tag "Dwemer Frag Rounds"; } }
 class DFAmmo_Clip_5 : DoomerfallAmmoClip { Default { DoomerfallAmmoPickup.Tier 5; Tag "Adamantium Bullets"; } }
-class DFAmmo_Clip_6 : DoomerfallAmmoClip { Default { DoomerfallAmmoPickup.Tier 6; Tag "Orichalcum Bullets"; } }
+class DFAmmo_Clip_6 : DoomerfallAmmoClip { Default { DoomerfallAmmoPickup.Tier 6; Tag "Orichalcum Small Gauge"; } }
 class DFAmmo_Clip_7 : DoomerfallAmmoClip { Default { DoomerfallAmmoPickup.Tier 7; Tag "Mithril Bullets"; } }
-class DFAmmo_Clip_8 : DoomerfallAmmoClip { Default { DoomerfallAmmoPickup.Tier 8; Tag "Ebony Bullets"; } }
+class DFAmmo_Clip_8 : DoomerfallAmmoClip { Default { DoomerfallAmmoPickup.Tier 8; Tag "Ebony Black Powder"; } }
 class DFAmmo_Clip_9 : DoomerfallAmmoClip { Default { DoomerfallAmmoPickup.Tier 9; Tag "Daedric Bullets"; } }
 class DFAmmo_Shell_0 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 0; Tag "Shells"; } }
-class DFAmmo_Shell_1 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 1; Tag "Steel Shells"; } }
+class DFAmmo_Shell_1 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 1; Tag "Steel Slugs"; } }
 class DFAmmo_Shell_2 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 2; Tag "Silver Shells"; } }
-class DFAmmo_Shell_3 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 3; Tag "Moonstone Shells"; } }
-class DFAmmo_Shell_4 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 4; Tag "Dwemer Shells"; } }
-class DFAmmo_Shell_5 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 5; Tag "Adamantium Shells"; } }
-class DFAmmo_Shell_6 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 6; Tag "Orichalcum Shells"; } }
-class DFAmmo_Shell_7 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 7; Tag "Mithril Shells"; } }
-class DFAmmo_Shell_8 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 8; Tag "Ebony Shells"; } }
+class DFAmmo_Shell_3 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 3; Tag "Fine Buckshot"; } }
+class DFAmmo_Shell_4 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 4; Tag "Dwemer Centurion Slugs"; } }
+class DFAmmo_Shell_5 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 5; Tag "Adamantium Penetrators"; } }
+class DFAmmo_Shell_6 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 6; Tag "Orichalcum Razor Buckshot"; } }
+class DFAmmo_Shell_7 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 7; Tag "Mithril Buckshot"; } }
+class DFAmmo_Shell_8 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 8; Tag "Ebony Sand"; } }
 class DFAmmo_Shell_9 : DoomerfallAmmoShell { Default { DoomerfallAmmoPickup.Tier 9; Tag "Daedric Shells"; } }
 class DFAmmo_Rocket_0 : DoomerfallAmmoRocket { Default { DoomerfallAmmoPickup.Tier 0; Tag "Rockets"; } }
 class DFAmmo_Rocket_1 : DoomerfallAmmoRocket { Default { DoomerfallAmmoPickup.Tier 1; Tag "Steel Rockets"; } }

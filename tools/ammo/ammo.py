@@ -353,8 +353,18 @@ SHOP_PACK = {"Bullets": 80, "Shells": 20, "Rockets": 8, "Energy Cells": 100}  # 
 def split_name(name):
     """Daggerfall's ammo name as (tier, kind): Regular has only the plain name ("Bullets"), other tiers put the material
     first ("Silver Bullets")."""
+    if name in OWN_NAMES:
+        return OWN_NAMES[name]
     first, _, rest = name.partition(" ")
     return (first, rest) if first in TIER_NAMES[1:] and rest else ("Regular", name)
+
+
+# Shells and bullets have the owner's own names (card ammotypes/07, DoomerfallAmmoTiers.Name), in tier order.
+OWN_NAMES = {n: (TIER_NAMES[i + 1], kind) for kind, names in (
+    ("Bullets", ("Steel Bullets", "Silver Bullets", "Gemini Rounds", "Dwemer Frag Rounds", "Adamantium Bullets",
+                 "Orichalcum Small Gauge", "Mithril Bullets", "Ebony Black Powder", "Daedric Bullets")),
+    ("Shells", ("Steel Slugs", "Silver Shells", "Fine Buckshot", "Dwemer Centurion Slugs", "Adamantium Penetrators",
+                "Orichalcum Razor Buckshot", "Mithril Buckshot", "Ebony Sand", "Daedric Shells"))) for i, n in enumerate(names)}
 
 
 DOOM_UNIT = {"Bullets": 10, "Shells": 4, "Rockets": 1, "Energy Cells": 20}  # Regular shop stock comes in these.

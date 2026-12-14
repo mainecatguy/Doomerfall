@@ -23,6 +23,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             public WeaponMaterialTypes material; // The Daggerfall material this tier maps to.
             public double[] bonus;               // Damage bonus as a fraction (0.2 is +20%) for each ammo type, in
                                                  // DoomerfallAmmo.Types order: bullets, shells, rockets, cells.
+            public double baseBonus;             // The material's general bonus, before any ammo type's own (Own).
             public int priceMul;                 // Price per round, as a multiple of the base price.
             public float weightMul;
             public Color32 dark, light;          // The material's colour ramp (Daggerfall's metal dye), darkest and lightest.
@@ -55,7 +56,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             double[] byType = new double[TypeCount];
             for (int t = 0; t < byType.Length; t++)
                 byType[t] = bonus;
-            return new Tier { name = name, material = material, bonus = byType, priceMul = price, weightMul = weight,
+            return new Tier { name = name, material = material, bonus = byType, baseBonus = bonus, priceMul = price, weightMul = weight,
                 dark = new Color32(dr, dg, db, 255), light = new Color32(lr, lg, lb, 255) };
         }
 
@@ -116,11 +117,22 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return false;
         }
 
-        // Regular has no material, so it is the plain name ("Bullets"); a tier puts its material first ("Silver Bullets")
-        // (owner, 2026-11-26). Doom's pickup tags (DoomerfallAmmo.zs) match. A save holds only the template, so old saves
-        // show the new name.
+        // Regular has no material, so it is the plain name ("Bullets"); a tier puts its material first ("Silver Rockets")
+        // (owner, 2026-11-26). Shells and bullets have the owner's own names (card ammotypes/07; Moonstone's carry no
+        // material, owner 2026-12-13). Doom's pickup tags (DoomerfallAmmo.zs) match. A save holds only the template, so
+        // old saves show the new name.
+        static readonly string[][] OwnNames =
+        {
+            new[] { null, "Steel Bullets", "Silver Bullets", "Gemini Rounds", "Dwemer Frag Rounds", "Adamantium Bullets",
+                "Orichalcum Small Gauge", "Mithril Bullets", "Ebony Black Powder", "Daedric Bullets" },
+            new[] { null, "Steel Slugs", "Silver Shells", "Fine Buckshot", "Dwemer Centurion Slugs", "Adamantium Penetrators",
+                "Orichalcum Razor Buckshot", "Mithril Buckshot", "Ebony Sand", "Daedric Shells" },
+        };
+
         internal static string Name(int type, int tier)
         {
+            if (type < OwnNames.Length && OwnNames[type][tier] != null)
+                return OwnNames[type][tier];
             string name = DoomerfallAmmo.Types[type].name;
             return tier == Regular ? name : Tiers[tier].name + " " + name;
         }
@@ -149,51 +161,91 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         static readonly string[] NoTags = new string[0];
         internal static string[] Tags(int type, int tier) { return NoTags; }
 
-        // Ammo whose shot itself changes (DoomerfallAmmoBullets.zs) says what it does instead of a bonus.
-        static string ShotText(int type, int tier)
+        // What each shell and bullet does, in the owner's item text (work/notes/20261213-ammo-types-proposal.md, "Item
+        // descriptions", card ammotypes/07), checked against the measured numbers of cards 02-04. "Quiet" is left out
+        // until elven-ammo-quiet is built, and "Kicks hard" until the recoil card (ammotypes 09) is.
+        static readonly string[][] Descriptions =
         {
-            if (type == Shells)
-            {
-                switch (tier)
-                {
-                    case 5: return "+20% damage, and each hit passes into one more enemy";
-                    case 6: return "no damage bonus, but each hit makes the enemy bleed for as much again over 3 seconds";
-                    case 9: return "+50% damage, each hit passes into one more enemy and sets it burning for as much again";
-                    default: return null;
-                }
-            }
-            if (type != Bullets) return null;
-            switch (tier)
-            {
-                case 3: return "two bullets from every round, each 70% damage (140%)";
-                case 4: return "+35% damage, and each hit throws three fragments behind the enemy, each a third of the hit";
-                case 5: return "+20% damage, and each hit passes into one more enemy";
-                case 6: return "a small shell of five pellets, each 37% damage (185%), spread like a shotgun";
-                case 8: return "340% damage and passes into one more enemy, but the gun pauses between shots (half the firing speed)";
-                case 9: return "+50% damage, each hit passes into one more enemy and sets it burning for as much again";
-                default: return null;
-            }
+            new[] {
+                "Ordinary rounds. No damage bonus.",
+                "Harder rounds with a bigger charge. +20% damage.",
+                "Silvered rounds. +10% damage.",
+                "Two bullets in every round. 40% more damage in total.",
+                "Bursts on impact and throws fragments into whatever stands behind. +35% damage.",
+                "Passes through one enemy and into the next. +20% damage.",
+                "Turns any bullet gun into a small shotgun. Wildly inaccurate. Up to +85% damage.",
+                "A tenth of the weight, and stronger than steel. +40% damage.",
+                "Your gun fires half as fast. Each shot deals more than triple damage and passes through one enemy.",
+                "Passes through one enemy and sets targets alight. They burn for as much again. +50% damage before burning.",
+            },
+            new[] {
+                "Ordinary buckshot. No damage bonus.",
+                "A single heavy slug carries the whole blast. Accurate at range. +20% damage.",
+                "Silvered buckshot. +10% damage.",
+                "Twice the pellets, each lighter. 30% more damage in total.",
+                "Two slugs in one shell, loaded hot. +35% damage.",
+                "Half the pellets, each far deadlier. They punch through to the next enemy. +20% damage.",
+                "Bladed shot that leaves its target bleeding for 3 seconds. +100% damage, bleeding included.",
+                "Nearly weightless, and it hits harder than it should. +40% damage.",
+                "A storm of black grit. Devastating up close, spent at long range. +300% damage at arm's length.",
+                "Tears through one enemy and into the next, and sets its targets alight. They burn for as much again. +50% damage before burning.",
+            },
+        };
+
+        // Shells and bullets whose shot or hit Doom changes (DoomerfallAmmoShells.zs, DoomerfallAmmoBullets.zs,
+        // DoomerfallAmmoHits.zs). A gun the ammo cannot change (one that fires projectiles or a rail, or a fixed pattern)
+        // gets the material's general bonus instead (their Unreached), with no other effect.
+        static readonly int[][] Changed = { new[] { 3, 4, 5, 6, 8, 9 }, new[] { 1, 3, 4, 5, 6, 8, 9 } };
+
+        static string Unchanged(int type, int tier)
+        {
+            if (type >= Changed.Length || Array.IndexOf(Changed[type], tier) < 0)
+                return null;
+            return string.Format("Guns it cannot change, such as those that fire projectiles, get +{0:0}% damage instead{1}.",
+                Tiers[tier].baseBonus * 100, type == Bullets && tier == 8 ? " and still fire half as fast" : "");
         }
 
         internal static string BonusText(int type, int tier)
         {
-            string shot = ShotText(type, tier);
-            if (shot != null) return shot;
+            if (type < Descriptions.Length)
+                return Descriptions[type][tier];
             double b = Bonus(type, tier);
-            return b <= 0 ? "no damage bonus" : string.Format("+{0:0}% damage", b * 100);
+            DoomerfallAmmo.AmmoType a = DoomerfallAmmo.Types[type];
+            if (tier == Regular)
+                return b <= 0 ? "No damage bonus." : string.Format("+{0:0}% damage.", b * 100);
+            return string.Format("{0} {1}: +{2:0}% damage with every gun that fires {1}.", Tiers[tier].name, a.lowerName, b * 100);
         }
 
-        // The info popup: what the ammo does, including its bonus (owner, 2026-11-24).
+        // The info popup: what the ammo does, including its bonus (owner, 2026-11-24). Daggerfall's message box does not
+        // wrap, so the text is broken into lines here.
         internal static TextFile.Token[] Info(int type, int tier, int count)
         {
-            DoomerfallAmmo.AmmoType a = DoomerfallAmmo.Types[type];
-            string what = tier == Regular
-                ? string.Format("{0}: {1}.", a.name, BonusText(type, tier))
-                : string.Format("{0} {1}: {2} with every gun that fires {1}.", Tiers[tier].name, a.lowerName, BonusText(type, tier));
-            return DaggerfallUnity.Instance.TextProvider.CreateTokens(TextFile.Formatting.JustifyCenter,
-                string.Format("{0} ({1})", Name(type, tier), count),
-                what,
-                string.Format("Each round weighs {0:0.###} kg and is worth {1} gold.", Weight(type, tier), Price(type, tier)));
+            List<string> lines = new List<string>();
+            lines.Add(string.Format("{0} ({1})", Name(type, tier), count));
+            Wrap(BonusText(type, tier), lines);
+            string unchanged = Unchanged(type, tier);
+            if (unchanged != null)
+                Wrap(unchanged, lines);
+            lines.Add(string.Format("Each round weighs {0:0.###} kg and is worth {1} gold.", Weight(type, tier), Price(type, tier)));
+            return DaggerfallUnity.Instance.TextProvider.CreateTokens(TextFile.Formatting.JustifyCenter, lines.ToArray());
+        }
+
+        const int LineWidth = 48; // characters, about the width of the weight and price line
+
+        static void Wrap(string text, List<string> lines)
+        {
+            string line = "";
+            foreach (string word in text.Split(' '))
+            {
+                if (line.Length > 0 && line.Length + 1 + word.Length > LineWidth)
+                {
+                    lines.Add(line);
+                    line = "";
+                }
+                line = line.Length == 0 ? word : line + " " + word;
+            }
+            if (line.Length > 0)
+                lines.Add(line);
         }
 
         // ---- Colour tints ------------------------------------------------------------------------------------------
