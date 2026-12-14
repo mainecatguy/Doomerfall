@@ -110,9 +110,9 @@ class StateProvider : Inventory
 	// Doomerfall: one player shot as the gun asked for it, after the Shotguns skill (DD_Pellets and DD_Spread, which a
 	// spread shot asks first), then after every item's Inventory.ModifyShot. Unchanged unless the Doomerfall mod gives
 	// such an item.
-	static DDShot DD_Shot(PlayerInfo player, int kind, int pellets, double damage, double spreadXY, double spreadZ, class<Actor> missile = null)
+	static DDShot DD_Shot(PlayerInfo player, int kind, int pellets, double damage, double spreadXY, double spreadZ, class<Actor> missile = null, DDShot shot = null)
 	{
-		let shot = new("DDShot");
+		if (!shot) shot = new("DDShot");
 		shot.weap = player ? player.ReadyWeapon : null;
 		shot.kind = kind;
 		shot.missile = missile;
@@ -174,8 +174,10 @@ class StateProvider : Inventory
 		// Doomerfall: the shot after the Shotguns skill and the loaded ammo (DD_Shot). An accurate shot nothing changed
 		// takes Doom's own path below; anything else takes the spread loop.
 		bool accurate = (numbullets == 1 && !player.refire) || numbullets == 0;
+		let fire = new("DDShot"); // Doomerfall: where the shot goes, for an item that fires its bullets itself (DDShot.FireBullet)
+		fire.SetAim(self, bangle, bslope, range, pufftype, laflags, !(flags & FBF_NORANDOM), stateinfo != null ? stateinfo.mPSPIndex : 0);
 		let shot = DD_Shot(player, accurate ? DDShot.Accurate : (flags & FBF_EXPLICITANGLE) ? DDShot.Explicit : DDShot.Spread,
-			(accurate || numbullets < 0) ? 1 : numbullets, damageperbullet, spread_xy, spread_z, missile);
+			(accurate || numbullets < 0) ? 1 : numbullets, damageperbullet, spread_xy, spread_z, missile, fire);
 		if (accurate && shot.pellets == 1 && shot.spreadXY == 0 && shot.spreadZ == 0)
 		{
 			int damage = shot.PelletDamage(!(flags & FBF_NORANDOM)); // Doomerfall
@@ -611,5 +613,34 @@ class DDShot play
 		int whole = int(d);
 		if (d > whole && frandom[DDShot](0, 1) < d - whole) whole++;
 		return whole;
+	}
+
+	// Where an A_FireBullets shot goes, for an item that holds its bullets back (pellets 0) and fires its own later in
+	// the tic with FireBullet. Unset (shooter null) for projectile shots.
+	Actor shooter;
+	double angle, slope, range; // the aim (after autoaim) and the range
+	class<Actor> puff;
+	int laflags;
+	bool roll;                  // Doom's 1-3 roll on each bullet (no FBF_NORANDOM)
+	int layer;                  // the weapon layer (PSprite) that fired it: each hand of a two-handed gun has its own
+
+	void SetAim(Actor shooter, double angle, double slope, double range, class<Actor> puff, int laflags, bool roll, int layer)
+	{
+		self.shooter = shooter;
+		self.angle = angle;
+		self.slope = slope;
+		self.range = range;
+		self.puff = puff;
+		self.laflags = laflags;
+		self.roll = roll;
+		self.layer = layer;
+	}
+
+	// Fires one bullet of this shot, offset from its aim by degrees, doing exactly this damage. Returns the puff.
+	Actor FireBullet(double angleOfs, double slopeOfs, int dmg)
+	{
+		if (!shooter) return null;
+		FTranslatedLineTarget t;
+		return shooter.LineAttack(angle + angleOfs, range, slope + slopeOfs, dmg, 'Hitscan', puff, laflags, t);
 	}
 }
