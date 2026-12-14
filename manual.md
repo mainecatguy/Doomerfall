@@ -332,8 +332,9 @@ Automatics covers chainguns, miniguns and other rapid-fire guns, such as the sto
 Uzi and its variants are Automatics too.
 
 - **Damage:** automatic guns do more damage as the skill rises, up to 60% more at 100.
-- **25, burst fire:** the first 3 shots of each burst do 30% more damage. Let go of the trigger for a moment (0.3
-  seconds) and the next burst gets the bonus again, so short bursts hit harder than holding the trigger down.
+- **25, burst fire:** the first 3 shots of each burst do 30% more damage. Let go of the trigger, even for a moment,
+  and the next 3 shots get the bonus again. Holding the trigger down never restarts it, however slowly the gun fires,
+  so short bursts hit harder.
 - **25, ammo:** every third shot uses no ammo. The count starts again when you put the gun away.
 - **50:** every second shot uses no ammo (this replaces the 25 saving).
 - **50, fire-rate bonus:** every automatic gun has a speed of its own, set by the time between its shots, and gets

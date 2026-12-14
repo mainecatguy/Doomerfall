@@ -1,4 +1,4 @@
-"""Exact "which gun fired this" (UZDoom/src/dd_shotsource.cpp + DoomerfallShots.zs) with two guns firing into one pack.
+"""Exact "which gun fired this" (UZDoom/src/playsim/p_spawnparent.cpp + DoomerfallShots.zs) with two guns firing into one pack.
 
 usage: python quiet_run.py --timeout 900 -- python tools/gunsource/gunsource_test.py <uzdoom.exe> <doomerfall_bridge.dll> <work folder> [stock|drla|nobridge ...]
 

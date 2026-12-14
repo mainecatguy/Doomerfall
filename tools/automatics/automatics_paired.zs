@@ -59,6 +59,7 @@ class AutoPairHarness : EventHandler
 		if (t < 72)
 		{
 			p.attackdown = true;
+			p.cmd.buttons |= BT_ATTACK; // what the burst reset reads (DoomerfallAutomaticsPerks.TriggerPressed)
 			if (p.WeaponState & WF_WEAPONREADY)
 			{
 				int before = AmmoNow(p), hp = target.health;

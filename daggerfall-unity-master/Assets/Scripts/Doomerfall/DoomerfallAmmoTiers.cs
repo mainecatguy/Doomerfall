@@ -21,16 +21,19 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             public string name;
             public WeaponMaterialTypes material; // The Daggerfall material this tier maps to.
-            public double bonus;                 // Damage bonus as a fraction, 0.2 is +20%.
+            public double[] bonus;               // Damage bonus as a fraction (0.2 is +20%) for each ammo type, in
+                                                 // DoomerfallAmmo.Types order: bullets, shells, rockets, cells.
             public int priceMul;                 // Price per round, as a multiple of the base price.
             public float weightMul;
             public Color32 dark, light;          // The material's colour ramp (Daggerfall's metal dye), darkest and lightest.
         }
 
         internal const int Regular = 0, Daedric = 9;
+        internal const int Bullets = 0, Shells = 1, Rockets = 2, Cells = 3, TypeCount = 4; // DoomerfallAmmo.Types order
 
         // The owner's table, in its order. Prices are multiples of each type's base reference; nothing is 1x, Regular is 3x
-        // (owner, 2026-11-27, Q&A item 36). Tint ramps are the darkest and lightest colours of each material's metal dye
+        // (owner, 2026-11-27, Q&A item 36). The bonus given here is every ammo type's; a type with its own bonus for a
+        // tier is set in Own below (card ammotypes/01). Tint ramps are the darkest and lightest colours of each material's metal dye
         // table (ImageProcessing.GetMetalColorTable) in ART_PAL.COL, the palette of Daggerfall's item pictures.
         internal static readonly Tier[] Tiers =
         {
@@ -49,9 +52,28 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         static Tier T(string name, WeaponMaterialTypes material, double bonus, int price, float weight,
             byte dr, byte dg, byte db, byte lr, byte lg, byte lb)
         {
-            return new Tier { name = name, material = material, bonus = bonus, priceMul = price, weightMul = weight,
+            double[] byType = new double[TypeCount];
+            for (int t = 0; t < byType.Length; t++)
+                byType[t] = bonus;
+            return new Tier { name = name, material = material, bonus = byType, priceMul = price, weightMul = weight,
                 dark = new Color32(dr, dg, db, 255), light = new Color32(lr, lg, lb, 255) };
         }
+
+        // Bonuses one ammo type has of its own for a tier, replacing the tier's bonus for that type: { type, tier, bonus }.
+        // Empty: every ammo still does what it did before the split. The shells and bullets cards add theirs here, for
+        // example { Shells, 8, 3.00 } for Ebony shells at +300%.
+        static readonly double[][] Own =
+        {
+        };
+
+        static DoomerfallAmmoTiers()
+        {
+            foreach (double[] o in Own)
+                Tiers[(int)o[1]].bonus[(int)o[0]] = o[2];
+        }
+
+        // The damage bonus of one ammo type in one tier, as a fraction (0.5 is +50%).
+        internal static double Bonus(int type, int tier) { return Tiers[tier].bonus[type]; }
 
         // Rounds in one vendor pack. Every tier's pack holds the same as Regular's: higher tiers are rarer, not smaller
         // (owner, 2026-11-26). Shop stock only: pickups and drops in Doom give stock Doom's amounts, which
@@ -109,9 +131,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         static readonly string[] NoTags = new string[0];
         internal static string[] Tags(int type, int tier) { return NoTags; }
 
-        internal static string BonusText(int tier)
+        internal static string BonusText(int type, int tier)
         {
-            double b = Tiers[tier].bonus;
+            double b = Bonus(type, tier);
             return b <= 0 ? "no damage bonus" : string.Format("+{0:0}% damage", b * 100);
         }
 
@@ -120,8 +142,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         {
             DoomerfallAmmo.AmmoType a = DoomerfallAmmo.Types[type];
             string what = tier == Regular
-                ? string.Format("{0}: {1}.", a.name, BonusText(tier))
-                : string.Format("{0} {1}: {2} with every gun that fires {1}.", Tiers[tier].name, a.lowerName, BonusText(tier));
+                ? string.Format("{0}: {1}.", a.name, BonusText(type, tier))
+                : string.Format("{0} {1}: {2} with every gun that fires {1}.", Tiers[tier].name, a.lowerName, BonusText(type, tier));
             return DaggerfallUnity.Instance.TextProvider.CreateTokens(TextFile.Formatting.JustifyCenter,
                 string.Format("{0} ({1})", Name(type, tier), count),
                 what,

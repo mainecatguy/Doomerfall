@@ -142,10 +142,12 @@ def analyse(out, text, dft, fatal):
     for c in done:
         want = rules(c["skill"])
         check("Doom read Daggerfall's rules for the skill", c["read"] == want, f"skill {c['skill']}: read {c['read']} want {want}")
-        f_base = 1 + want["dmg"] / 10000
         for n, lost, hl in c["shots"]:
-            f = f_base * (1 + want["burstbp"] / 10000 if want["burstn"] and n <= want["burstn"] else 1)
+            f = 1 + want["dmg"] / 10000
             for h in hl:
+                # The burst bonus adds to the damage bonus, on the first shots the gun fired since the trigger went down
+                # (the hit line's own count: a DRLA Chaingun pull fires two, and holding on never starts a new burst).
+                f = 1 + (want["dmg"] + (want["burstbp"] if int(h.group(3)) <= want["burstn"] else 0)) / 10000
                 check("every hit has the right factor", abs(float(h.group(7)) - f) < 1e-3, f"skill {c['skill']} shot {n}: x{h.group(7)} want x{f:.4f}")
             if lost > 0 and f != 1:
                 check("every hit that landed was boosted", hl, f"skill {c['skill']} shot {n} lost {lost} with no hit line")

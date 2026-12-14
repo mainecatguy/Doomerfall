@@ -534,7 +534,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 return 0.0;
             if (TestBonus != null && readyType < TestBonus.Length)
                 return TestBonus[readyType];
-            return DoomerfallAmmoTiers.Tiers[loadedTier[readyType]].bonus;
+            return DoomerfallAmmoTiers.Bonus(readyType, loadedTier[readyType]);
         }
 
         // DFB_KIND_AMMO_TAKE: the player touched a tiered pickup in Doom. Its rounds become a stack in Daggerfall's
