@@ -498,6 +498,22 @@ const ddflash::Packed &FlashPrep(Set *s, Entry *e)
 	return *kept;
 }
 
+// Saves the gun's analysis file if it was added to (worker; written from a copy, outside the lock other sets of the gun
+// use for it while converting).
+void SaveAnalysisFile(Set *s)
+{
+	GunPrep &g = PrepFor(s);
+	FileCache copy;
+	{
+		std::lock_guard<std::mutex> lock(g.shared.m);
+		if (!g.file.dirty) return;
+		g.file.dirty = false;
+		copy = g.file;
+	}
+	copy.dirty = true;
+	copy.Save();
+}
+
 // Saves the gun's flash file if the worker added to it (worker; written from a copy, outside the lock).
 void SaveFlashFile(const Set *s)
 {
@@ -752,7 +768,7 @@ void Work()
 		if (last)	// the kept sources are no longer needed; new cache entries go to the gun's file
 		{
 			for (Entry *k : s->entries) if (k->keepIn && k->done) { std::vector<uint8_t>().swap(k->in); std::vector<uint8_t>().swap(k->full); }
-			PrepFor(s).file.Save();
+			SaveAnalysisFile(s);
 			SaveFlashFile(s);
 		}
 		doneCv.notify_all();

@@ -149,7 +149,9 @@ def main():
     # e5e: both files random bytes: unreadable, deleted at start, written again
     def garbage(cache):
         for f in (fl, tc): open(os.path.join(cache, f), "wb").write(os.urandom(os.path.getsize(os.path.join(cache, f))))
-    case("garbage", garbage, lambda c, dmg, cl, o: "" if "2 old ones deleted" in cl else "not deleted")
+    # The game thread may be reading the .ddfl's header just as the worker deletes it (Windows then refuses): it is then
+    # replaced by this session's save instead. Either way no unreadable file may be left.
+    case("garbage", garbage, lambda c, dmg, cl, o: "" if (" old ones deleted" in cl and "0 old ones" not in cl) and not good_files(c) else "not deleted or replaced")
 
     # files of other gun drawing code, a stray file of another gun, and temporary files: old ones go, new ones stay
     def old_files(cache):
