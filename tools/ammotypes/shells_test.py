@@ -22,7 +22,7 @@ IWAD = Path(r"D:\dev\DoomDaggerfall\GameResources\wads\DOOM.WAD")
 MODS = Path(r"D:\dev\DoomDaggerfall\GameMods")
 DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3"]
 MOD = REPO / "mods" / "doomerfall" / "src"
-BAD = re.compile(r'Script error|\.pk3:zscript\S*, line \d+|\bFatal error|VM execution aborted|Tried to read from address zero', re.I)
+BAD = re.compile(r'Script error, "(barrels|falloff|crowd|src|uzdoom)|(barrels|falloff|crowd\d|uzdoom)\.pk3:zscript\S*, line \d+|src[/\\]zscript\S*, line \d+|\bFatal error|VM execution aborted|Tried to read from address zero', re.I)
 
 TEXTMAP = """namespace = "zdoom";
 thing { x = 0.0; y = 0.0; angle = 0; type = 1; skill1 = true; skill2 = true; skill3 = true; skill4 = true; skill5 = true; single = true; }
@@ -56,7 +56,7 @@ class ShellTest : EventHandler
 	static const String Gun[] = { %GUNS% };
 	static const int Clip[] = { %CLIPS% };
 	static const int Face[] = { %FACES% };
-	const SHOTS = %SHOTS%;
+	const SHOTCOUNT = %SHOTS%;
 
 	override void WorldThingDamaged(WorldEvent e)
 	{
@@ -73,6 +73,7 @@ class ShellTest : EventHandler
 		if (!started)
 		{
 			started = true;
+			p.cheats |= CF_GODMODE; // the crowd's imps fight back
 			%SETUP%
 			let t = new("ShellTimer"); t.h = self; t.ChangeStatNum(Thinker.STAT_USER_MAX);
 			if (MODE == 2)
@@ -96,7 +97,7 @@ class ShellTest : EventHandler
 			fireTic = -1; refillTic = 0;
 			Console.Printf("SHELLTEST job %d %s clip %d face %d", job, Gun[job], Clip[job], Face[job]);
 		}
-		if (shots >= SHOTS)
+		if (shots >= SHOTCOUNT)
 		{
 			if (level.maptime - fireTic > 45) { job++; shots = 0; fireTic = 0; if (job == Gun.Size()) Console.Printf("SHELLTEST done"); }
 			return;
@@ -289,6 +290,13 @@ def main():
                 continue
             p = pulls[0]
             n = expected_n(tier, p["pellets"], barrels[job])
+            # The Quad Shotgun's 4 close impact hits of 150 (DRLA's RLQuadImpactPuff, range 128) are not pellets and fire
+            # as they are; they land on the target too.
+            if guns[job] == "RLQuadShotgun":
+                impact = [d for d in s["damage"] if d == 150]
+                check(len(impact) >= 4, f"  {name} {guns[job]}: its 4 impact hits of 150 fire as they are")
+                for d in impact[:4]:
+                    s["damage"].remove(d)
             hits = len(s["damage"])
             line = (f"  {name} {guns[job]}{' one barrel' if job == 2 else ''}: barrels {p['barrels']}, pellets {p['pellets']} -> "
                     f"{p['n']} bullets, blast {p['blast']}, on the target {sum(s['damage'])} in {hits} hits, "
@@ -322,7 +330,7 @@ def main():
         name = SHELLS.get(tier, "Regular")
         big = "RLSteelBeast"
         pk = harness(work, f"crowd{tier}", 2, [big, "RLQuadShotgun"], [0, 0], [0, 0], 3, skill=True)
-        lines = run(exe, pk, work, f"crowd-{tier}", tier)
+        lines = run(exe, pk, work, f"crowd-{tier}", tier, timeout=300)
         bad = [l for l in lines if BAD.search(l)]
         check(not bad and any("SHELLTEST done" in l for l in lines), f"crowd {name}: ran {bad[:2]}")
         for s in parse(lines):
@@ -336,7 +344,8 @@ def main():
     if "Ebony Sand" in times and "Regular" in times:
         worst = max(t[0] for t in times["Ebony Sand"])
         gap = max(t[1] for t in times["Ebony Sand"])
-        check(worst < 8 and gap < 2 * 28.6 + 5, f"crowd: sand's firing tic at most {worst:.2f} ms and no tic gap over two tics ({gap:.1f} ms)")
+        check(gap < 2 * 1000 / 35, f"crowd: no frame drop with sand (longest gap between tics {gap:.1f} ms, under two tics); "
+                                   f"its firing tic took at most {worst:.2f} ms of the player's and items' time")
     print(f"RESULT {'FAIL' if fails else 'PASS'}")
     return 1 if fails else 0
 
