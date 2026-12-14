@@ -12,9 +12,9 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 
 ## Waiting for your approval
 
-- [Groundwork for the new ammo types](refinement/ammotypes-01-groundwork.md): shells, bullets, rockets and cells can each have their own bonus for a material, plus a list of the guns and their barrels. (**critical**)
+- [Groundwork for the new ammo types](refinement/ammotypes-01-groundwork.md): each kind of ammo can have its own bonus for a material, one shared way for ammo to change a shot, and a list of the guns and their barrels. (**critical**)
 - [A projectile keeps the damage bonus of the gun and ammo that fired it](refinement/projectiletag-02-damage-from-the-tag.md): switching guns or ammo no longer changes the damage of a projectile already in the air. (**critical**)
-- [Bullets: double hits, small gauge and black powder](refinement/ammotypes-03-bullets.md): Moonstone Gemini Rounds, Orichalcum Small Gauge and Ebony Black Powder. (**critical**)
+- [Bullets: Gemini Rounds, Small Gauge and Black Powder](refinement/ammotypes-03-bullets.md): Moonstone Gemini Rounds, Orichalcum Small Gauge and Ebony Black Powder. (**critical**)
 - [Ammo that pierces, bleeds, burns and bursts](refinement/ammotypes-04-effects.md): penetration, bleeding, burning, and fragments, for shells and bullets. (**critical**)
 - [Each ammo sounds different, and Dwemer kicks](refinement/ammotypes-05-sounds-and-recoil.md): each ammo changes the gun's own shot: volume, pitch and bass. Dwemer adds recoil. (**critical**)
 - [Review when gun drawing is precalculated, where it's stored, and how it stays correct](refinement/gunflash-05-review-the-precalculations.md): a report for the owner on when the precalculations are made, where they are kept, and how they are maintained and invalidated. (**critical**)
@@ -29,6 +29,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Spells on monsters survive saving and loading](refinement/spells-on-monsters-survive-loading.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `magic` 10. (**medium**)
 - [Townspeople live and stop at real buildings, in as many places as intended](refinement/townspeople-05-real-homes-and-places.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 05. (**medium**)
 - [Townspeople find their way on the real map](refinement/townspeople-06-paths-on-the-real-map.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 06, after 05. (**medium**)
+- [Letting go of the trigger resets the Automatics burst bonus](refinement/burstreset-01-letting-go-resets-the-burst.md): the burst bonus resets the moment the player lets go of the trigger, and never while it is held.
 - [Energy weapons and rockets get a drawback](refinement/energy-and-rocket-ammo-penalties.md): Draft, not approved. Waiting on the owner: what the drawbacks are, and whether they belong to the guns or only to the better ammo. **Model:** opus.
 - [Heat 02: a heat personality for every gun (proposal)](refinement/heat-02-per-gun-heat-values.md): **Status:** proposal for the owner (2026-12-10), fourth revision. Nothing is built. Every value is Claude's proposal unless it is marked "owner". Follows `work/backlog/weapon-heat-shimmer.md` and the 2026-12-09 build ...
 - [Muzzle sparks from flash attach points (prototype)](refinement/muzzle-sparks.md): **Priority:** not approved; refine very soon (owner, 2026-12-09). **Model:** opus. Build goes back to the flash-layers session (branch `material-tint-f14`).

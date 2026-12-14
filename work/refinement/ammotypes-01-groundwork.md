@@ -3,7 +3,7 @@
 Priority: critical
 Feature: Ammo and ammo tiers
 Order: 1
-Summary: shells, bullets, rockets and cells can each have their own bonus for a material, plus a list of the guns and their barrels.
+Summary: each kind of ammo can have its own bonus for a material, one shared way for ammo to change a shot, and a list of the guns and their barrels.
 
 Draft, not approved. Model: opus. Lane: `ammotypes` 01.
 
@@ -11,6 +11,10 @@ Draft, not approved. Model: opus. Lane: `ammotypes` 01.
 
 Ammo materials already work: guns load them, use them up, and get their damage bonus. But each material has one damage bonus for all four kinds
 of ammo (`Tiers` in `DoomerfallAmmoTiers.cs`), and Ebony shells and Ebony bullets are about to need different ones. Give each kind its own.
+
+The shells and bullets cards also both need the loaded ammo to change a shot: how many bullets it fires, the damage of each, and the spread.
+Build that once here, so those two cards can run at the same time and only add their own ammo. Today's firing hooks (`ModifyPellets` and
+`ModifySpread`, called from `stateprovider.zs`) give only a count and a factor, and don't know the gun's own spread.
 
 The ammo and material code will become its own Doom mod later (`work/backlog/ammo-and-materials-mod.md`), so keep it in its own files.
 
@@ -30,6 +34,8 @@ Owner's words (2026-12-13):
 
 Done when:
 - Shells, bullets, rockets and cells can each have their own bonus for a material, and every ammo still does the damage it does today.
+- A test ammo can set how many bullets a shot fires, the damage of each, and the width and height of the spread in degrees, starting from the
+  gun's own. Extra pellets from the Shotguns skill are counted first.
 - Doom without Daggerfall is unchanged.
 - The notes list whatever the ammo and material code still needs from Daggerfall, the rest of our mod or our engine changes, and why.
 - The notes list every DRLA gun that takes shells or bullets, with its number of barrels, whether it fires bullets or projectiles, and

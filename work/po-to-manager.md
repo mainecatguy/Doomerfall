@@ -9,8 +9,7 @@ then deletes it.
 - 2026-12-13: running order for the ammo and tagging cards. Each card also has a "Runs after" line. Only `projectiletag` 01 and `ammotypes` 02 (held) are approved so far;
   the rest are drafts. A lane runs its cards by number without checking the other lane, so keep a card held until what it runs after is merged.
   1. `projectiletag` 01 and `ammotypes` 01, at the same time
-  2. `projectiletag` 02, after both
-  3. `ammotypes` 02, then 03
-  4. `ammotypes` 04 and 06, after 03
-  5. `ammotypes` 07, after 04
-  - `ammotypes` 05 can run at any point.
+  2. `ammotypes` 02 and 03 once `ammotypes` 01 is merged, and `projectiletag` 02 once both 01s are merged. All three can run together.
+  3. `ammotypes` 04 after 02 and 03, and `ammotypes` 06 after 02
+  4. `ammotypes` 07, after 04
+  - `ammotypes` 05 and `burstreset` 01 can run at any point.

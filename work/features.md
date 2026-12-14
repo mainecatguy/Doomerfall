@@ -976,7 +976,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Pistols, Rifles, Shotguns, Automatics, Explosives, Energy Weapons and Jumping have perks at 25, 50, 75 and 100 with popups.
 - Missing: A perks screen with toggles is unbuilt.
-- Open work: backlog/perks-screen.md, backlog/projectile-shotgun-pellets.md, backlog/nanomachic-rifle-mode.md
+- Open work: backlog/perks-screen.md, backlog/projectile-shotgun-pellets.md, backlog/nanomachic-rifle-mode.md, refinement/burstreset-01-letting-go-resets-the-burst.md
 - Lanes: skillperks, perknumbers, perkpopups
 - Checked: 2026-12-13
 - Test save: Gun Test

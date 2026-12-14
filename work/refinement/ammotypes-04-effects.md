@@ -7,7 +7,7 @@ Summary: penetration, bleeding, burning, and fragments, for shells and bullets.
 
 Draft, not approved. Model: opus. Lane: `ammotypes` 04.
 
-**Runs after:** `ammotypes` 03. **Waiting on:** the owner's answer on
+**Runs after:** `ammotypes` 02 and 03. **Waiting on:** the owner's answer on
 `20261213-adamantium-second-enemy`.
 
 Build one shared version of each effect, used by both shells and bullets. Daedric uses the game's existing burn, so plasma at Energy
@@ -16,7 +16,7 @@ Weapons 50 and up can set it off (`gamedesign/decisions/20261213-ammo-types-tria
 | Ammo | Effects |
 |---|---|
 | Adamantium, both | passes into 1 more enemy |
-| Ebony Black Powder | passes into 1 more enemy |
+| Ebony Black Powder (bullets) | passes into 1 more enemy |
 | Orichalcum Shells | bleeding |
 | Dwemer Bullets | small explosion, 3 fragments |
 | Daedric Shells | passes into 1 more enemy, burning |

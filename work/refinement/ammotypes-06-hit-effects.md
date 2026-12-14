@@ -7,7 +7,7 @@ Summary: Silver, Moonstone and Ebony Sand hit effects, with Silver's copied into
 
 Draft, not approved. Model: opus. Lane: `ammotypes` 06.
 
-**Runs after:** `ammotypes` 03.
+**Runs after:** `ammotypes` 02, for Ebony Sand.
 
 Give Silver, Moonstone and Ebony Sand their own hit effects.
 
