@@ -5,7 +5,7 @@ Feature: Ammo and ammo tiers
 Order: 3
 Summary: Moonstone Gemini Rounds, Orichalcum Small Gauge and Ebony Black Powder.
 
-Draft, not approved. Model: opus. Lane: `ammotypes` 03, after `ammotypes` 01.
+Draft, not approved. Model: opus. Lane: `ammotypes` 03, after `ammotypes` 01 and `projectiletag` 02.
 
 Build the hits, damage, spread and fire rate in `work/notes/20261213-ammo-types-proposal.md`, "Bullets", following "Rules these need". Black Powder passing through enemies is in `ammotypes` 04.
 

@@ -21,9 +21,9 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Spells on monsters survive saving and loading](refinement/spells-on-monsters-survive-loading.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `magic` 10. (**medium**)
 - [Townspeople live and stop at real buildings, in as many places as intended](refinement/townspeople-05-real-homes-and-places.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 05. (**medium**)
 - [Townspeople find their way on the real map](refinement/townspeople-06-paths-on-the-real-map.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 06, after 05. (**medium**)
-- [Groundwork for the new ammo types](refinement/ammotypes-01-groundwork.md): a projectile keeps the damage bonus of the ammo it was fired with, and shells and bullets can have different bonuses. No ammo's bonus changes yet.
-- [Make projectile tagging its own reusable system](refinement/projectiletag-01-own-system.md): a projectile tagging class with a small, clean engine extension, separate from the rest of Doomerfall so another mod can use it.
+- [Groundwork for the new ammo types](refinement/ammotypes-01-groundwork.md): shells, bullets, rockets and cells can each have their own bonus for a material, plus a list of the guns and their barrels.
 - [Shells: slugs, fine buck and sand](refinement/ammotypes-02-shells.md): Steel Slugs, Dwemer Centurion Slugs, Moonstone Fine Buck, Adamantium Penetrators and Ebony Sand.
+- [A projectile keeps the damage bonus of the gun and ammo that fired it](refinement/projectiletag-02-damage-from-the-tag.md): switching guns or ammo no longer changes the damage of a projectile already in the air.
 - [Bullets: double hits, small gauge and black powder](refinement/ammotypes-03-bullets.md): Moonstone Gemini Rounds, Orichalcum Small Gauge and Ebony Black Powder.
 - [Ammo that pierces, bleeds, burns and bursts](refinement/ammotypes-04-effects.md): penetration, bleeding, burning, and fragments, for shells and bullets.
 - [Each ammo sounds different, and Dwemer kicks](refinement/ammotypes-05-sounds-and-recoil.md): each ammo changes the gun's own shot: volume, pitch and bass. Dwemer adds recoil.

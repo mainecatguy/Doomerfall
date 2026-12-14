@@ -5,7 +5,7 @@ Feature: Ammo and ammo tiers
 Order: 2
 Summary: Steel Slugs, Dwemer Centurion Slugs, Moonstone Fine Buck, Adamantium Penetrators and Ebony Sand.
 
-Draft, not approved. Model: opus. Lane: `ammotypes` 02, after `ammotypes` 01.
+Draft, not approved. Model: opus. Lane: `ammotypes` 02, after `ammotypes` 01 and `projectiletag` 02.
 
 Build the pellets, damage, spread and falloff in `work/notes/20261213-ammo-types-proposal.md`, "Shells", following "Rules these need". Adamantium passing through enemies, Orichalcum's bleeding and
 everything Daedric are in `ammotypes` 04.
