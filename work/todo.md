@@ -20,11 +20,7 @@ to `work/refinement/`.
 
 ## Urgent
 
-- [Gun colours and ammo flashes in the engine, on a branch](queue/gunflash/01.opus.port-to-engine.md): the Python splitter, gun colours and ammo flashes ported to UZDoom 1:1, clean and readable, not merged. (**urgent**, lane `gunflash`, approved 2026-12-13)
-
-## Critical
-
-- [Groundwork for the new ammo types](queue/ammotypes/01.opus.groundwork.md): each kind of ammo can have its own bonus for a material, one shared way for ammo to change a shot, and a list of the guns and their barrels. (**critical**, lane `ammotypes`, approved 2026-12-13)
+- [Audit the new gun drawing code, then make the simple speed-ups](queue/gunflash/02.opus.audit-and-simple-speedups.md): a readability audit with fixes, simple optimisations, and worst-case times. No speed target. (**urgent**, lane `gunflash`, approved 2026-12-13)
 
 ## High
 
@@ -33,7 +29,6 @@ to `work/refinement/`.
 
 ## Held until a condition is met
 
-- [Audit the new gun drawing code, then make the simple speed-ups](queue/gunflash/held/02.opus.audit-and-simple-speedups.md): a readability audit with fixes, simple optimisations, and worst-case times. No speed target. (**urgent**, lane `gunflash`, approved 2026-12-13, held: waits on gunflash 01)
 - [Work out the slow parts of gun drawing ahead of time](queue/gunflash/held/03.opus.precalculate.md): precalculate metal, wood, barrel alignment and heat glow, with fast data structures and very clean code. 20 ms is not expected yet. (**urgent**, lane `gunflash`, approved 2026-12-13, held: waits on gunflash 02)
 - [Draw the guns on the graphics card](queue/gunflash/held/04.opus.gpu.md): move the work to the GPU as far as possible, aiming for under 20 ms, and check every pixel against the Python. (**urgent**, lane `gunflash`, approved 2026-12-13, held: waits on gunflash 03)
 - [Shells: slugs, fine buck and sand](queue/ammotypes/held/02.opus.shells.md): Steel Slugs, Dwemer Centurion Slugs, Fine Buckshot (Moonstone), Adamantium Penetrators and Ebony Sand. (**critical**, lane `ammotypes`, approved 2026-12-13, held: ammotypes 01 must be merged into integration first)
@@ -48,6 +43,8 @@ to `work/refinement/`.
 
 ## Finished running, waiting to be merged
 
+- [Gun colours and ammo flashes in the engine, on a branch](queue/gunflash/ran/01.opus.port-to-engine.md): the Python splitter, gun colours and ammo flashes ported to UZDoom 1:1, clean and readable, not merged. (**urgent**, lane `gunflash`, approved 2026-12-13)
+- [Groundwork for the new ammo types](queue/ammotypes/ran/01.opus.groundwork.md): each kind of ammo can have its own bonus for a material, one shared way for ammo to change a shot, and a list of the guns and their barrels. (**critical**, lane `ammotypes`, approved 2026-12-13)
 - [Make projectile tagging its own reusable system](queue/projectiletag/ran/01.opus.own-system.md): a projectile tagging class with a small, clean engine extension, separate from the rest of Doomerfall so another mod can use it. (**critical**, lane `projectiletag`, approved 2026-12-13)
 - [heat 02: per-gun heat values, thermal pulse and BFG burst, as a play-test batch](queue/heat/ran/02.opus.per-gun-heat-test-batch.md): (**high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`. (**high**, lane `heat`, approved 2026-12-10)
 - [Letting go of the trigger resets the Automatics burst bonus](queue/burstreset/ran/01.opus.letting-go-resets-the-burst.md): the burst bonus resets the moment the player lets go of the trigger, and never while it is held. (**very low**, lane `burstreset`, approved 2026-12-13)
