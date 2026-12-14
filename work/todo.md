@@ -22,10 +22,6 @@ to `work/refinement/`.
 
 - [Review Black Powder on every bullet gun](queue/ammobullets/08.opus.review-black-powder-guns.md): try every bullet gun in DRLA and base Doom with Black Powder and report which ones behave oddly. (**critical**, lane `ammobullets`, approved 2026-12-13)
 
-## High
-
-- [Replay the main quest dungeons fast and out of sight](queue/questbot/04.opus.replay-the-main-quest.md): the dungeons Haiku finished play again by themselves, unseen and as fast as possible, as a weekly test. (**high**, lane `questbot`, approved 2026-12-13)
-
 ## Held until a condition is met
 
 - [Review when gun drawing is precalculated, where it's stored, and how it stays correct](queue/gunflash/held/05.opus.review-the-precalculations.md): a report for the owner on when the precalculations are made, where they are kept, and how they are maintained and invalidated. (**critical**, lane `gunflash`, approved 2026-12-14, held: gunflash 01 to 04 must be merged first)
@@ -39,3 +35,4 @@ to `work/refinement/`.
 - [Work out the slow parts of gun drawing ahead of time](queue/gunflash/ran/03.opus.precalculate.md): precalculate metal, wood, barrel alignment and heat glow, with fast data structures and very clean code. 20 ms is not expected yet. (**urgent**, lane `gunflash`, approved 2026-12-13)
 - [heat 02: per-gun heat values, thermal pulse and BFG burst, as a play-test batch](queue/heat/ran/02.opus.per-gun-heat-test-batch.md): (**high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`. (**high**, lane `heat`, approved 2026-12-10)
 - [Haiku plays the main quest dungeons, one at a time](queue/questbot/ran/03.opus.haiku-plays-main-quest-dungeons.md): a Haiku player does each main quest dungeon from its own save, with a very powerful character, and reports what is broken. (**high**, lane `questbot`, approved 2026-12-13)
+- [Replay the main quest dungeons fast and out of sight](queue/questbot/ran/04.opus.replay-the-main-quest.md): the dungeons Haiku finished play again by themselves, unseen and as fast as possible, as a weekly test. (**high**, lane `questbot`, approved 2026-12-13)
