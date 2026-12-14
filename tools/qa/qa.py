@@ -14,6 +14,9 @@
                                  route exists, it plans again with levitation links (fewest flights first) and flies
                                  those links with fly_to: the QA bot's own flight, standing in for Levitate until
                                  Doomerfall has it. Every flight is listed in the reply and in the run summary.
+  qa.py start --load <save.zds>  Start paired from a Doom save (Daggerfall follows with -dfflow), where the save is: no
+                                 teleport. Extra Daggerfall test flags go in DDQA_DFU_ARGS.
+  qa.py doors                    (engine) The town map's building doors (kind 0, target = building) and dungeon entrances.
   qa.py start --dungeon --levitate  Also has Daggerfall ready its own Levitate spell (test flag -dfqalevitate), so goto's
                                  flights cast it with Doom's cast key and fly on it ("fly_to ... lev"), not the bot's flight.
   qa.py reach <target> [seconds] One command to a thing, by the walk graph in dungeons and by straight walks that go round
@@ -197,12 +200,15 @@ def start(dungeon, solo=None, levitate_setup=False):
     if solo:
         return start_solo(solo)
     data = SESSION / "data"
+    load = os.environ.get("DDQA_LOAD", "")  # set by start --load: a Doom save, loaded paired with Daggerfall's -dfflow
+    if load:
+        shutil.copy2(load, run / "saves" / "qa-load.zds")
     uz = ["-noactivate", "-ddqa", str(QA), "-config", str(run / "qa.ini"), "-savedir", str(run / "saves"), "-dfbridgelog", str(run / "uz.log"),
           "-nosound", "-noautoload", "-skill", "3", "-ddtowncache", str(data / "cache"), "-ddconverter", str(data / "converter" / "DungeonConverter.exe"),
           "-ddarena2", str(GAME / "DAGGER" / "ARENA2"), "+logfile", "uz-console.txt", "+vid_fullscreen", "0", "+wipetype", "0",
           "+screenshot_dir", str(QA / "shots"), "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0",
-          "+map", f"DDT{GROUP:05d}"]
-    df = ["-dfbridgelog", str(run / "df.log"), "-dfsynctest", str(GAME / "DAGGER"), "-dfmute", "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
+          ] + (["-dfflow", "-loadgame", "qa-load.zds"] if load else ["+map", f"DDT{GROUP:05d}"])
+    df = ["-dfbridgelog", str(run / "df.log"), "-dfflow" if load else "-dfsynctest", str(GAME / "DAGGER"), "-dfmute", "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "360"]
     cmd = [sys.executable, QUIET, "--timeout", str(SESSION_SECONDS), "--", str(SESSION / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
            "--uzdoom", str(SESSION / "uzdoom" / "uzdoom.exe"), "--dfu", str(SESSION / "dfu" / "DaggerfallUnity.exe"), "--iwad", str(GAME / "wads" / "DOOM2.WAD"),
            "--uzdoom-cwd", str(run), "--log", str(run / "launcher.log")]
@@ -227,6 +233,10 @@ def start(dungeon, solo=None, levitate_setup=False):
         time.sleep(0.5)
     else:
         return say({"ok": False, "error": "Daggerfall never reached sync phase 3", "last": p})
+    if load:  # Where the save put the player: no teleport.
+        (QA / "errors_at_start").write_text(json.dumps(new_errors({})[1]))
+        (QA / "start_seq").write_text((QA / "seq").read_text())
+        return say({"ok": True, "seconds": round(time.time() - t0, 1), "loaded": load, "pos": command(["pos"])})
     door = next(r for r in (l.split() for l in lumps(SESSION / "data" / "cache" / f"T{GROUP:05d}.ddt")["DDDOORS"].decode().splitlines() if l.strip()) if r[0] == "1")
     x, y, z, nx, ny = map(float, door[3:8])
     import math
@@ -516,14 +526,14 @@ def reach(target, seconds=120):
     elif target == "door" or target.startswith("door:"):
         if not str(here.get("map", "")).upper().startswith("DDT"):
             return {"ok": False, "error": "town doors are only on a town map"}
-        rows = [r.split() for r in lumps(SESSION / "data" / "cache" / f"T{int(here['map'][3:]):05d}.ddt")["DDDOORS"].decode().splitlines() if r.strip()]
-        rows = [r for r in rows if r[0] == "0" and (target == "door" or r[1] == target[5:])]
+        # The live map's doors (engine `doors`, nearest first): the cache's own list is in the town's coordinates, which
+        # are not this map's once the treadmill has moved its origin.
+        rows = [d for d in command(["doors"]).get("doors", []) if d["kind"] == 0 and (target == "door" or str(d["target"]) == target[5:])]
         if not rows:
-            return {"ok": False, "error": "no such building door in the town cache"}
-        r = min(rows, key=lambda r: math.hypot(float(r[3]) - here["x"], float(r[4]) - here["y"]))
-        x, y, z, nx, ny = map(float, r[3:8])
-        out = use_door(x, y, z, nx, ny, seconds)
-        out["building"] = r[1]
+            return {"ok": False, "error": "no such building door on this map (see: qa.py doors)"}
+        d = rows[0]
+        out = use_door(d["x"], d["y"], d["z"], d["nx"], d["ny"], seconds)
+        out["building"] = d["target"]
     else:
         a = find_actor(target)
         if not a:
@@ -766,6 +776,8 @@ def main():
         global SESSION_SECONDS
         if "--seconds" in args:  # quiet_run's hard limit on this session (default DDQA_SECONDS or 240).
             SESSION_SECONDS = int(args[args.index("--seconds") + 1])
+        if "--load" in args:
+            os.environ["DDQA_LOAD"] = str(Path(args[args.index("--load") + 1]).resolve())
         start("--dungeon" in args, args[args.index("--solo") + 1:] if "--solo" in args else None, "--levitate" in args)
     elif verb == "reach":
         say(reach(args[1], float(args[2]) if len(args) > 2 else 120))
