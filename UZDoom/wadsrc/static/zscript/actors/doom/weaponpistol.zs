@@ -76,22 +76,33 @@ extend class StateProvider
 	// This is also used by the shotgun and chaingun
 	//===========================================================================
 
-	protected action void GunShot(bool accurate, Class<Actor> pufftype, double pitch, double spread = 1) // Doomerfall: spread
+	protected action void GunShot(bool accurate, Class<Actor> pufftype, double pitch)
 	{
-		int damage = 5 * random[GunShot](1, 3);
-		double ang = angle;
+		DD_GunShots(accurate, 1, pufftype, pitch); // Doomerfall
+	}
 
-		if (!accurate)
+	// Doomerfall: the bullets of one shot of Doom's own guns, after the Shotguns skill and the loaded ammo (DD_Shot, as in
+	// A_FireBullets). A shot no item changed is Doom's own: the same random numbers in the same order, none for an
+	// accurate bullet's aim or for height while vertspread is off. sg2 is the Super Shotgun's spread and random numbers.
+	protected action void DD_GunShots(bool accurate, int bullets, class<Actor> pufftype, double pitch, bool sg2 = false)
+	{
+		double spreadXY = sg2 ? 11.25 : 5.625;
+		double spreadZ = sg2 ? 7.097 : (GetCVar ("vertspread") && !sv_novertspread) ? 3.549 : 0.;
+		let shot = new("DDShot");
+		shot.SetAim(self, angle, pitch, PLAYERMISSILERANGE, pufftype, 0, true, stateinfo != null ? stateinfo.mPSPIndex : 0);
+		DD_Shot(player, accurate ? DDShot.Accurate : DDShot.Spread, bullets, 5, spreadXY, spreadZ, null, shot);
+
+		for (int i = 0; i < shot.pellets + max(0, shot.extra); i++)
 		{
-			ang += Random2[GunShot]() * (5.625 / 256) * spread;
-
-			if (GetCVar ("vertspread") && !sv_novertspread)
-			{
-				pitch += Random2[GunShot]() * (3.549 / 256) * spread;
-			}
+			int damage = shot.RolledDamage(sg2 ? random[FireSG2](1, 3) : random[GunShot](1, 3));
+			bool extra = i >= shot.pellets;
+			double xy = extra ? shot.extraSpreadXY : shot.spreadXY;
+			double z = extra ? shot.extraSpreadZ : shot.spreadZ;
+			double ang = angle, slope = pitch;
+			if (xy != 0) ang += (sg2 ? Random2[FireSG2]() : Random2[GunShot]()) * (xy / 256);
+			if (z != 0) slope += (sg2 ? Random2[FireSG2]() : Random2[GunShot]()) * (z / 256);
+			LineAttack(ang, PLAYERMISSILERANGE, slope, damage, 'Hitscan', pufftype);
 		}
-
-		LineAttack(ang, PLAYERMISSILERANGE, pitch, damage, 'Hitscan', pufftype);
 	}
 
 	//===========================================================================
