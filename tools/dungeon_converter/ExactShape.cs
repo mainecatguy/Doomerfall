@@ -913,8 +913,11 @@ static partial class Program
         if (string.IsNullOrEmpty(at)) at = exactDebugAt;
         if (string.IsNullOrEmpty(at)) return;
         Console.WriteLine($"debug: {loops.Count} faces, points {at}");
+        bool brief = Environment.GetEnvironmentVariable("DD_EXACT_DEBUG_BRIEF") == "1"; // only the "debug at" line per point
+        if (at.StartsWith("@")) at = File.ReadAllText(at.Substring(1)).Replace("\r", "").Replace('\n', ';').Trim(';'); // one x,y per line
         // Leaks: edges of the outer face (most negative area) with model ground on the outer face's side. A loop that
         // does not close lets the room inside it join the outside.
+        if (!brief)
         {
             int outer = Enumerable.Range(0, loops.Count).OrderBy(f => area[f]).First(), leaks = 0;
             foreach (int h in loops[outer])
@@ -933,7 +936,7 @@ static partial class Program
             // Edges near the point (within 80), with the faces on each side, and any pair of them that cross without
             // a shared point (a graph that is not planar gives faces that miss parts of the ground).
             var near = new List<int>();
-            for (int f = 0; f < loops.Count; f++)
+            for (int f = 0; f < (brief ? 0 : loops.Count); f++)
                 foreach (int h in loops[f])
                 {
                     if (hFrom[h] > hTo[h]) continue;
@@ -967,7 +970,7 @@ static partial class Program
                 double minX = loops[f].Min(h => px[hFrom[h]]), maxX = loops[f].Max(h => px[hFrom[h]]), minY = loops[f].Min(h => py[hFrom[h]]), maxY = loops[f].Max(h => py[hFrom[h]]);
                 Console.WriteLine($"debug at {x},{y}: face {f} area {area[f] / 2:F0} edges {loops[f].Count} (zone-only {zoneOnly}) box {minX:F0},{minY:F0}..{maxX:F0},{maxY:F0} " +
                     $"sig {sig[f]} {Layers(sig[f])} (before slivers {Layers(sigBeforeSliver[f])}, voted {Layers(sigVoted[f])}) zone {zone[f]} model {Layers(XSig(x, y))}");
-                if (loops[f].Count < 40)
+                if (!brief && loops[f].Count < 40)
                     foreach (int h in loops[f])
                     {
                         double x0 = px[hFrom[h]], y0 = py[hFrom[h]], dx = px[hTo[h]] - x0, dy = py[hTo[h]] - y0, l = Math.Sqrt(dx * dx + dy * dy);

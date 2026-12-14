@@ -4,7 +4,8 @@ version "4.10"
 // loaded. Lump lines: "Q x y" (a point) or "B x y r" (every line crossing the box of half-width r around x,y).
 // Q answer:  DFXC <index> <sector> <floor z> <ceiling z> then <bottom> <top> <control sector> per solid 3D floor.
 // B answer:  one DFXS <box index> <line> <side> <x> <y> <sector> <floor> <ceiling> [3D floors] per side of each line,
-//            at the line's point nearest the box's centre moved 0.5 into that side (where P_LineOpening reads it).
+//            at the line's point nearest the box's centre (where P_LineOpening reads it) moved 0.5 into that side, and
+//            the sector's planes are read there too (the model's column is read at the same point).
 //            A one-sided line's back is "-1" (outside the map).
 
 class DFColumnProbe : EventHandler
@@ -64,8 +65,9 @@ class DFColumnProbe : EventHandler
 				Vector2 p = l.v1.p + d * t;
 				Vector2 nrm = (d.y, -d.x).Unit() * 0.5; // toward the front side
 				Vector2 fp = p + nrm, bp = p - nrm;
-				Console.Printf("DFXS %d %d 0 %.3f %.3f %s", at, l.Index(), fp.x, fp.y, Column(l.frontsector, p));
-				Console.Printf("DFXS %d %d 1 %.3f %.3f %s", at, l.Index(), bp.x, bp.y, l.backsector ? Column(l.backsector, p) : "-1");
+				// Read at the same point as the model's column, so a steep plane does not count as a difference.
+				Console.Printf("DFXS %d %d 0 %.3f %.3f %s", at, l.Index(), fp.x, fp.y, Column(l.frontsector, fp));
+				Console.Printf("DFXS %d %d 1 %.3f %.3f %s", at, l.Index(), bp.x, bp.y, l.backsector ? Column(l.backsector, bp) : "-1");
 			}
 		}
 		if (at >= qx.Size()) { active = false; Console.Printf("DFXDONE"); }

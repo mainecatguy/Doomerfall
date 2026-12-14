@@ -1,0 +1,11 @@
+Tried in run 20261214-091333 (work/notes/20261214-091333.md, section 5), not applied: the sliver pass also refuses a
+neighbour layout that loses a walkable layer at any corner of the strip. Apply with: git apply tools/dungeon_air/sliver_corners.patch
+
+--- a/tools/dungeon_converter/ExactShape.cs
++++ b/tools/dungeon_converter/ExactShape.cs
+@@ -796,2 +796,5 @@
+                 if (sigBefore[face] != 0 && XLosesAir(sigBefore[face], os, mx, my)) continue; // door 8 of Privateer's Hold: the strip across a doorway kept its opening
++                // ... anywhere on the strip, not only at this edge's middle (Privateer's Hold 543,457: a sloped layer under
++                // crouch height at the edge's middle, a walkable one at the strip's corners, filled by the neighbour's slab).
++                if (sigBefore[face] != 0 && loop.Any(g => XLosesAir(sigBefore[face], os, px[hFrom[g]], py[hFrom[g]]))) continue;
+                 // A strip with no layout of its own takes the lowest floor among the neighbours it may join. Doom's box
