@@ -101,6 +101,12 @@ template <size_t n> static bool Listed(const char *const (&list)[n], const std::
 
 bool IsHaloGun(const char *gun) { return gun && !strcmp(gun, "RLShotgun"); }	// decompose.Settings.halo_guns
 bool IsUnmarkedShot(const char *frame) { return frame && !stricmp(frame, "STELC0"); }	// sprites.UNMARKED_SHOTS
+bool IsNotShot(const char *frame)	// sprites.NOT_SHOTS: the Widowmaker's screen, Bright because it glows
+{
+	static const char *const NOT_SHOTS[] = {"WSMX", "WSMS", "WSMF", "WSMN", "WSMQ"};
+	if (frame) for (const char *s : NOT_SHOTS) if (!strnicmp(frame, s, 4)) return true;
+	return false;
+}
 
 const char *SwapFrame(const char *frame, int &down)	// ammo_fx.SWAP_FRAME
 {
@@ -598,6 +604,10 @@ struct Rim
 // The pixels [rowsFrom, rowsTo) the current frame's steps can touch (ApplyAmmo sets them from Prep::r0, r1; outside them
 // every layer is empty, so a step there changes nothing).
 static thread_local int rowsFrom = 0, rowsTo = N;
+// This thread's canvases, kept from frame to frame (gunflash 04) until FreeScratch.
+struct ThreadScratch { Image resized, base; vector<uint8_t> box, done; };
+static thread_local ThreadScratch mine;
+void FreeScratch() { mine = ThreadScratch(); }
 template <class Fn> static void EachPixel(Image &img, Fn fn)
 {
 	for (int i = rowsFrom; i < rowsTo; i++)
@@ -756,7 +766,7 @@ void ApplyAmmo(const Prep &p, int ammo, const char *gunName, Shot &s)	// ammo_fx
 	const std::string gun = gunName ? gunName : "";
 	s.flash = d.flash; s.change = p.change; s.kept = 1;	// assigned, so a reused Shot keeps its canvases' memory
 	if (p.anyHalo) s.halo = d.halo; else s.halo.clear();
-	static thread_local Image scratch;
+	Image &scratch = mine.resized;
 	struct Rows { Rows(const Prep &p) { rowsFrom = p.r0 * W; rowsTo = p.r1 * W; } ~Rows() { rowsFrom = 0; rowsTo = N; } } rows(p);
 	const Rim rim{p.rimLo, p.rimHi, p.rimOk};
 	for (const Step &st : Recipe(ammo, gun))
@@ -802,7 +812,7 @@ static void Tint(const Image &rgba, int metal, ddtint::Cache *analyses, uint8_t 
 	for (int i = r0 * W; i < r1 * W; i++) if (On(rgba, i)) { const int y = i / W, x = i % W; y0 = std::min(y0, y); y1 = std::max(y1, y); x0 = std::min(x0, x); x1 = std::max(x1, x); }
 	if (y1 < 0) return;
 	const int w = x1 + 1 - x0, h = y1 + 1 - y0;
-	static thread_local vector<uint8_t> box, done;
+	vector<uint8_t> &box = mine.box, &done = mine.done;
 	box.resize(size_t(w) * h * 4); done.resize(box.size());
 	for (int y = 0; y < h; y++) memcpy(&box[size_t(y) * w * 4], &rgba[(size_t(y0 + y) * W + x0) * 4], size_t(w) * 4);
 	ddtint::TintPrepared(*ddtint::PrepareFrame(box.data(), nullptr, w, h, nullptr, ddtint::GunOptions{}, analyses), box.data(), metal, done.data());
@@ -817,7 +827,7 @@ static void LitGun(const Prep &p, const VD &change, double scale, int metal, ddt
 	if (!p.anyLight) { Tint(d.gun, metal, analyses, out, p.r0, p.r1); return; }
 	const size_t n = p.lit.size();
 	VD lit(n * 3), grey(n);
-	static thread_local Image base;
+	Image &base = mine.base;
 	base = d.gun;
 	for (size_t k = 0; k < n; k++)
 	{
@@ -938,6 +948,63 @@ ddtint::Key PrepVersion()
 	return k;
 }
 
+// The box of a whole canvas's non-zero bytes (a transparent pixel keeps its colour): y0, x0, h, w; all 0 when it has none.
+static void BoxOf(const Image &img, int32_t box[4])
+{
+	int y0 = H, y1 = -1, x0 = W, x1 = -1;
+	for (int i = 0; i < N; i++)
+	{
+		uint32_t v; memcpy(&v, &img[size_t(i) * 4], 4);
+		if (v) { const int y = i / W, x = i % W; y0 = std::min(y0, y); y1 = std::max(y1, y); x0 = std::min(x0, x); x1 = std::max(x1, x); }
+	}
+	if (y1 < 0) y0 = x0 = 0;
+	box[0] = y0; box[1] = x0; box[2] = y1 + 1 - y0; box[3] = x1 + 1 - x0;
+}
+
+Packed Pack(Prep p)
+{
+	Packed k;
+	Image *layers[3] = {&p.d.gun, &p.d.flash, &p.d.halo};
+	Packed::Box *boxes[3] = {&k.gun, &k.flash, &k.halo};
+	for (int l = 0; l < 3; l++)
+	{
+		const Image &img = *layers[l];
+		Packed::Box &b = *boxes[l];
+		int32_t box[4]; BoxOf(img, box);
+		b.y0 = box[0]; b.x0 = box[1]; b.h = box[2]; b.w = box[3];
+		b.px.resize(size_t(b.h) * b.w * 4);
+		for (int y = 0; y < b.h; y++) memcpy(&b.px[size_t(y) * b.w * 4], &img[(size_t(b.y0 + y) * W + b.x0) * 4], size_t(b.w) * 4);
+		Image().swap(*layers[l]);
+	}
+	k.rest = std::move(p);
+	return k;
+}
+
+void Unpack(const Packed &k, Prep &p)
+{
+	Image *layers[3] = {&p.d.gun, &p.d.flash, &p.d.halo};
+	const Packed::Box *boxes[3] = {&k.gun, &k.flash, &k.halo};
+	const int c0 = p.r0, c1 = p.r1;	// every non-zero byte the last Unpack drew is in these rows (PrepRows)
+	Image keep[3];
+	for (int l = 0; l < 3; l++) keep[l].swap(*layers[l]);
+	p = k.rest;	// the lists reuse p's memory
+	for (int l = 0; l < 3; l++)
+	{
+		Image &img = *layers[l];
+		img.swap(keep[l]);
+		if (img.size() != size_t(N) * 4) img.assign(size_t(N) * 4, 0);
+		else std::fill(img.begin() + size_t(c0) * W * 4, img.begin() + size_t(c1) * W * 4, 0);
+		const Packed::Box &b = *boxes[l];
+		for (int y = 0; y < b.h; y++) memcpy(&img[(size_t(b.y0 + y) * W + b.x0) * 4], &b.px[size_t(y) * b.w * 4], size_t(b.w) * 4);
+	}
+}
+
+size_t Packed::Bytes() const
+{
+	return sizeof *this + gun.px.size() + flash.px.size() + halo.px.size() + rest.lit.size() * sizeof(int32_t)
+		+ rest.change.size() * sizeof(double) + rest.greyMetal.size() + rest.nearest.size() * sizeof(int32_t);
+}
+
 // Stored form: whole canvases as the box of their non-zero bytes (a transparent pixel keeps its colour), the light as a
 // list of its pixels with their change and metal flag, the lookup as runs of one value.
 namespace
@@ -948,14 +1015,8 @@ struct Out
 	template <class T> void Pod(const T &v) { const uint8_t *q = (const uint8_t *)&v; o.insert(o.end(), q, q + sizeof v); }
 	void Box(const Image &img)
 	{
-		int y0 = H, y1 = -1, x0 = W, x1 = -1;
-		for (int i = 0; i < N; i++)
-		{
-			uint32_t v; memcpy(&v, &img[i * 4], 4);
-			if (v) { const int y = i / W, x = i % W; y0 = std::min(y0, y); y1 = std::max(y1, y); x0 = std::min(x0, x); x1 = std::max(x1, x); }
-		}
-		if (y1 < 0) y0 = x0 = 0;
-		const int32_t box[4] = {y0, x0, y1 + 1 - y0, x1 + 1 - x0};
+		int32_t box[4]; BoxOf(img, box);
+		const int y0 = box[0], x0 = box[1];
 		for (int32_t v : box) Pod(v);
 		for (int y = 0; y < box[2]; y++) { const uint8_t *row = &img[(size_t(y0 + y) * W + x0) * 4]; o.insert(o.end(), row, row + size_t(box[3]) * 4); }
 	}

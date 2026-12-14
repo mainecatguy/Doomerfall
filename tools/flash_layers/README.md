@@ -73,6 +73,9 @@ Write sheets and check output **outside the repo**, because they contain game ar
 - `ammo_fx.FLASH_LIMITS`: the owner's smallest and biggest flash size for single guns. The gun's sizes are rescaled in a straight line.
   `USE_LIGHT_COLORS`, `COLOURS_OF` and `DRAWN_AS` are the owner's colour tags on single guns. `ammo_fx.recipe` applies them all.
 - `ammo_fx.SWAP_FRAME`: a firing frame drawn as another frame of the same gun, moved down by its recoil, for every ammo but Regular.
+- `sprites.NOT_SHOTS` (2026-12-14): sprites DRLA marks Bright that are not shots, the Widowmaker's little screen. They are left out of
+  the flash work and coloured as plain frames; before, each of its 98 screen pictures was treated as a firing frame (and some ammos
+  recoloured its text). The engine's copy is `ddflash::IsNotShot`.
 - `decompose.NOT_FLASH`: a hand-drawn outline for a single frame the general rules split wrongly. Use it instead of bending the rules.
   `LIT_GUN` goes with it where the flash's light is painted into the gun: it gives each pixel the pre-shot frame's colour and makes the rest light.
 - Adamantium's `lance` step adds a thin jet to the flash. Its place and size depend only on the frame, so a game can work them out once.

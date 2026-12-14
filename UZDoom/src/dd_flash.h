@@ -67,6 +67,22 @@ struct Prep
 	int r0 = 0, r1 = 0;
 };
 Prep MakePrep(Decomp d, const char *gun);
+
+// A Prep as it is kept between draws (gun memory, 2026-12-14): its three layers cropped to the box of their non-zero
+// bytes, as the flash file stores them, so a kept frame costs about its gun's size, not three whole canvases. Unpack
+// gives back the whole-canvas Prep the drawing steps read, exactly.
+struct Packed
+{
+	struct Box { int y0 = 0, x0 = 0, h = 0, w = 0; Image px; };
+	Prep rest;							// everything but the layers: rest.d's canvases are empty
+	Box gun, flash, halo;
+	size_t Bytes() const;				// the memory it holds
+};
+Packed Pack(Prep p);
+// Into p, a Prep reused frame after frame (one per drawing thread): its canvases keep their memory, and only the rows its
+// last Unpack can have drawn (Prep::r0, r1) are cleared.
+void Unpack(const Packed &k, Prep &p);
+
 void WritePrep(const Prep &p, std::vector<uint8_t> &out);
 bool ReadPrep(const uint8_t *data, size_t n, Prep &p);	// false: damaged (p is then unusable)
 ddtint::Key PrepVersion();	// changes with this file's build, so stored Preps of another build are not read
@@ -79,6 +95,8 @@ struct Shot
 	double kept = 1;					// new flash area / old (resize_flash)
 };
 void ApplyAmmo(const Prep &p, int ammo, const char *gun, Shot &s);	// s: reused, its canvases' memory kept
+// Frees the canvases this thread keeps between frames (ApplyAmmo, Compose); they are made again on the next frame.
+void FreeScratch();
 
 // The frame with the shot drawn on it: the gun in metal (ddtint material index) or its own (-1). out: a whole canvas.
 // analyses: where the lit gun's F14 analysis is kept (it changes with the ammo's light, so it is keyed by the pixels).
@@ -104,4 +122,6 @@ struct StageClock
 bool IsHaloGun(const char *gun);
 // sprites.UNMARKED_SHOTS: a firing frame DRLA does not mark Bright (the Stealth Rifle's second flash frame).
 bool IsUnmarkedShot(const char *frame);
+// sprites.NOT_SHOTS: a sprite DRLA marks Bright that is not a shot (the Widowmaker's screen). frame: a sprite or frame name.
+bool IsNotShot(const char *frame);
 }

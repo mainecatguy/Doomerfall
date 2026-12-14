@@ -42,9 +42,34 @@ StageClock::~StageClock() { stageNs[stage] += NowNs() - t0; }
 }
 
 const char *DD_TintTestCacheDir();	// dd_tint_test.cpp (-ddtintcache)
+void DD_TintTestMemory(size_t &pictures, size_t &kept, size_t &files);	// dd_tint.cpp
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <psapi.h>
+#pragma comment(lib, "psapi.lib")
+#endif
 
 namespace
 {
+// "mem: ..." for a DDTIME line: the gun drawing's own counts (finished pictures in sets; kept layers and analysis; cache
+// file contents) and the process's private memory, in MB.
+std::string Memory()
+{
+	size_t pictures, kept, files;
+	DD_TintTestMemory(pictures, kept, files);
+	double priv = 0;
+#ifdef _WIN32
+	PROCESS_MEMORY_COUNTERS_EX pmc{};
+	if (GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&pmc, sizeof pmc)) priv = pmc.PrivateUsage / 1048576.0;
+#endif
+	char s[160];
+	snprintf(s, sizeof s, "pictures=%.1fMB kept=%.1fMB files=%.1fMB private=%.0fMB", pictures / 1048576.0, kept / 1048576.0, files / 1048576.0, priv);
+	return s;
+}
+
 const int Daedric = 7 + 2;	// Daggerfall material number (ddtint index + 2)
 
 double Ms(std::chrono::steady_clock::time_point t0) { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); }
@@ -68,10 +93,27 @@ double Time(const std::string &gun, const char *what, int material, int ammo)
 	const double wall = Ms(t0);
 	if (worker < 0) { DD_DebugPrintf("DDTIME %s: cannot convert\n", gun.c_str()); return -1; }
 	const double flash = ddflash::stageNs[ddflash::StageFlash] / 1e6, layers = ddflash::stageNs[ddflash::StageLayers] / 1e6;
-	DD_DebugPrintf("DDTIME %s %s %s %s frames=%d wall=%.1f read=%.1f worker=%.1f tint=%.1f layers=%.1f draw=%.1f\n", gun.c_str(), what,
+	DD_DebugPrintf("DDTIME %s %s %s %s frames=%d wall=%.1f read=%.1f worker=%.1f tint=%.1f layers=%.1f draw=%.1f %s\n", gun.c_str(), what,
 		material >= 2 ? ddtint::Names[material - 2] : "Own", ddflash::AmmoNames[ammo], frames, wall, wall - worker, worker,
-		worker - flash, layers, flash - layers);
+		worker - flash, layers, flash - layers, Memory().c_str());
 	return wall;
+}
+
+// "switch=A,B": as a player who only switches guns, metals and ammo: each gun in every look with every ammo, one after
+// another, nothing forgotten. Logs the memory after each, then the most the finished pictures held.
+void Switch(const std::vector<std::string> &guns)
+{
+	size_t most = 0;
+	for (int material = 1; material <= Daedric; material++)
+		for (int a = 0; a < ddflash::NAMMO; a++)
+			for (const std::string &gun : guns)
+			{
+				Time(gun, "switch", material, a);
+				size_t pictures, kept, files;
+				DD_TintTestMemory(pictures, kept, files);
+				most = std::max(most, pictures);
+			}
+	DD_DebugPrintf("DDTIME switch: pictures at most %.1f MB; now %s\n", most / 1048576.0, Memory().c_str());
 }
 
 void Sweep(const std::string &gun)
@@ -123,12 +165,14 @@ void DD_FlashTimeTick(FLevelLocals *Level)
 			if (DD_TintTestTakesFlashes(cls->TypeName.GetChars())) { Sweep(cls->TypeName.GetChars()); guns++; }
 		DD_DebugPrintf("DDTIME swept %d guns\n", guns);
 	}
-	else	// "sweep=A,B": those guns as "all" times them; else each listed gun in detail
+	else	// "sweep=A,B": those guns as "all" times them; "switch=A,B": Switch; else each listed gun in detail
 	{
-		const bool sweep = !strncmp(arg, "sweep=", 6);
-		std::stringstream list(sweep ? arg + 6 : arg);
+		const bool sweep = !strncmp(arg, "sweep=", 6), swap = !strncmp(arg, "switch=", 7);
+		std::stringstream list(sweep ? arg + 6 : swap ? arg + 7 : arg);
 		std::string gun;
-		while (std::getline(list, gun, ',')) if (!gun.empty()) { if (sweep) Sweep(gun); else Detail(gun); }
+		std::vector<std::string> guns;
+		while (std::getline(list, gun, ',')) if (!gun.empty()) { if (sweep) Sweep(gun); else if (swap) guns.push_back(gun); else Detail(gun); }
+		if (swap) Switch(guns);
 	}
 	DD_DebugPrintf("DDTIME DONE in %.0f s\n", Ms(t0) / 1000);
 	AddCommandString("wait 5; quit");
