@@ -28,6 +28,13 @@ class DoomerfallShellEffect : DoomerfallAmmoEffect
 
 	override void Shoot(DDShot shot) { DoomerfallShellPulls.Hold(shot, self); }
 
+	// Shots these shells do not change (projectile shotguns, the Jackhammer's fixed pattern, the Quad Shotgun's close
+	// blast) keep the material's general bonus (DoomerfallAmmoTiers.cs table) in place of the shell's own total, which
+	// Daggerfall applies to every hit: OldBonus is the first, OwnBonus the second.
+	virtual double OldBonus() { return 0; }
+	virtual double OwnBonus() { return 0; }
+	override double Unreached() { return (1 + OldBonus()) / (1 + OwnBonus()); }
+
 	// "less degrees less, but at least atLeast of the gun's own" (owner, 2026-12-13: exactly as written).
 	static double Tighter(double s, double less, double atLeast) { return max(s - less, s * atLeast); }
 }
@@ -36,6 +43,8 @@ class DoomerfallShellEffect : DoomerfallAmmoEffect
 class DoomerfallSteelSlugs : DoomerfallShellEffect
 {
 	override int Tier() { return 1; }
+	override double OldBonus() { return 0.20; }
+	override double OwnBonus() { return 0.20; }
 	override int Projectiles(int pellets, int barrels) { return barrels; }
 	override double Spread(double s) { return Tighter(s, 5, 0.25); }
 }
@@ -44,6 +53,8 @@ class DoomerfallSteelSlugs : DoomerfallShellEffect
 class DoomerfallCenturionSlugs : DoomerfallShellEffect
 {
 	override int Tier() { return 4; }
+	override double OldBonus() { return 0.50; }
+	override double OwnBonus() { return 0.35; }
 	override int Projectiles(int pellets, int barrels) { return 2 * barrels; }
 	override double Spread(double s) { return Tighter(s, 4, 0.35); }
 }
@@ -52,6 +63,8 @@ class DoomerfallCenturionSlugs : DoomerfallShellEffect
 class DoomerfallFineBuckshot : DoomerfallShellEffect
 {
 	override int Tier() { return 3; }
+	override double OldBonus() { return 0.35; }
+	override double OwnBonus() { return 0.30; }
 	override int Projectiles(int pellets, int barrels) { return 2 * pellets; }
 }
 
@@ -59,6 +72,8 @@ class DoomerfallFineBuckshot : DoomerfallShellEffect
 class DoomerfallAdamantiumPenetrators : DoomerfallShellEffect
 {
 	override int Tier() { return 5; }
+	override double OldBonus() { return 0.60; }
+	override double OwnBonus() { return 0.20; }
 	override int Projectiles(int pellets, int barrels) { return max(barrels, (pellets + 1) / 2); }
 	override double Spread(double s) { return Tighter(s, 2, 0.6); }
 }
@@ -73,6 +88,8 @@ class DoomerfallEbonySand : DoomerfallShellEffect
 	const MINSPREAD = 1.0;
 
 	override int Tier() { return 8; }
+	override double OldBonus() { return 1.00; }
+	override double OwnBonus() { return 3.00; }
 	override int Projectiles(int pellets, int barrels) { return clamp(GRAINS * pellets, barrels, max(barrels, HITS)); }
 	override double Spread(double s) { return max(MINSPREAD, s + min(s, 4.5)); }
 	override bool Sand() { return true; }
@@ -188,6 +205,7 @@ class DoomerfallShellPulls : Inventory
 		let e = p.effect;
 		let a = p.aim;
 		bool sand = e.Sand();
+		DoomerfallAmmoBullet.MarkHitscan(a); // these hits carry the shell's own total (Unreached)
 		int n = max(1, e.Projectiles(p.pellets, barrels));
 		double sx = e.Spread(p.spreadXY), sz = e.Spread(p.spreadZ);
 		double carry = 0;

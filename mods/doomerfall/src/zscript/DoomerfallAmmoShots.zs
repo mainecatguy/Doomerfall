@@ -19,6 +19,10 @@ class DoomerfallAmmoEffect abstract play
 
 	// Changes one shot of a gun loaded with this ammo. Pellets, damage and spreads start as the gun's after the skill.
 	virtual void Shoot(DDShot shot) {}
+
+	// The factor on a hit this effect could not change (a projectile, its explosion, a rail, a fixed-pattern shot), which
+	// does not fire as this ammo: it puts back the material's general bonus in place of the ammo's own total.
+	virtual double Unreached() { return 1; }
 }
 
 class DoomerfallAmmoShots : StaticEventHandler
@@ -67,6 +71,13 @@ class DoomerfallAmmoShots : StaticEventHandler
 		return h.effects[type * DoomerfallAmmoTiers.TIERCOUNT + tiers.loadedTier];
 	}
 
+	// Unreached of the ammo loaded in this gun, 1 without an effect.
+	static double UnreachedBy(Weapon w)
+	{
+		let e = Loaded(w);
+		return e ? e.Unreached() : 1.;
+	}
+
 	// The shot item goes on each player only in a bridge session, where Daggerfall sends the loaded ammo.
 	override void WorldTick()
 	{
@@ -78,6 +89,7 @@ class DoomerfallAmmoShots : StaticEventHandler
 		{
 			let mo = playeringame[i] ? players[i].mo : null;
 			if (mo && mo.health > 0 && !mo.FindInventory("DoomerfallAmmoShot")) mo.GiveInventory("DoomerfallAmmoShot", 1);
+			if (mo && mo.health > 0 && !mo.FindInventory("DoomerfallPowderPause")) mo.GiveInventory("DoomerfallPowderPause", 1); // DoomerfallAmmoBullets.zs
 		}
 	}
 }

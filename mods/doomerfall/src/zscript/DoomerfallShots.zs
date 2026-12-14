@@ -20,6 +20,7 @@ class DoomerfallShotTag : ProjectileTag
 	// hits and to everything it spawns (DD_BridgeDamageBonus, dd_bridge.cpp, reads both fields by name), so switching
 	// guns or ammo while it flies changes nothing. Ints, not a bool: the engine reads them with IntVar.
 	int bonusBp, bonusKept;
+	double unreached;       // the factor of the ammo that fired it on shots it cannot change (DoomerfallAmmoEffect.Unreached)
 
 	clearscope static DoomerfallShotTag Of(Actor a)
 	{
@@ -39,6 +40,7 @@ class DoomerfallShotTag : ProjectileTag
 		autoBand = d.autoBand;
 		bonusBp = d.bonusBp;
 		bonusKept = d.bonusKept;
+		unreached = d.unreached;
 	}
 }
 
@@ -78,6 +80,7 @@ class DoomerfallShotRules : ProjectileTagRules
 		d.skill = DoomerfallWeaponCategory.SkillSlotOf(w);
 		d.bonusBp = Actor.DD_DamageBonusBp(); // the held gun's and its loaded ammo's, as the shot leaves
 		d.bonusKept = 1;
+		d.unreached = DoomerfallAmmoShots.UnreachedBy(w);
 	}
 
 	override void Tagged(Actor m, ProjectileTag tag, String how)

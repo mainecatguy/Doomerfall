@@ -1200,6 +1200,10 @@ class Inventory : Actor
 	// Doomerfall: tells an item on the player that the held gun fired: a bullet or projectile call (after ModifyShot,
 	// missile is the projectile or null) or a rail (missile null). For the loaded ammo's shot sound.
 	virtual void GunFired(Weapon weap, class<Actor> missile) {}
+	// Doomerfall: called on each of the player's items just before (after = false) and just after (true) the player's
+	// weapon frames tick and the trigger is checked (PlayerPawn.PlayerThink), so an item (Black Powder's pause) can hide
+	// the trigger from the gun for that moment only.
+	virtual void DD_AroundWeapon(bool after) {}
 
 	virtual Vector3, Vector3 ModifyBob3D(Vector3 Translation, Vector3 Rotation, double ticfrac) {return Translation, Rotation;}
 

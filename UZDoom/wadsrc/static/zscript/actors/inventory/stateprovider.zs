@@ -179,7 +179,7 @@ class StateProvider : Inventory
 		fire.SetAim(self, bangle, bslope, range, pufftype, laflags, !(flags & FBF_NORANDOM), stateinfo != null ? stateinfo.mPSPIndex : 0);
 		let shot = DD_Shot(player, accurate ? DDShot.Accurate : (flags & FBF_EXPLICITANGLE) ? DDShot.Explicit : DDShot.Spread,
 			(accurate || numbullets < 0) ? 1 : numbullets, damageperbullet, spread_xy, spread_z, missile, fire);
-		if (accurate && shot.pellets == 1 && shot.spreadXY == 0 && shot.spreadZ == 0)
+		if (accurate && shot.pellets == 1 && shot.spreadXY == 0 && shot.spreadZ == 0 && shot.extra <= 0)
 		{
 			int damage = shot.PelletDamage(!(flags & FBF_NORANDOM)); // Doomerfall
 
@@ -215,7 +215,7 @@ class StateProvider : Inventory
 			numbullets = shot.pellets; // Doomerfall: DD_Shot above
 			spread_xy = shot.spreadXY;
 			spread_z = shot.spreadZ;
-			for (i = 0; i < numbullets; i++)
+			for (i = 0; i < numbullets + max(0, shot.extra); i++) // Doomerfall: plus the shot's extra bullets
 			{
 				double pangle = bangle;
 				double slope = bslope;
@@ -225,10 +225,15 @@ class StateProvider : Inventory
 					pangle += spread_xy;
 					slope += spread_z;
 				}
-				else
+				else if (i < numbullets)
 				{
 					pangle += spread_xy * Random2[cabullet]() / 255.;
 					slope += spread_z * Random2[cabullet]() / 255.;
+				}
+				if (i >= numbullets) // Doomerfall: an extra bullet (DDShot.extra)
+				{
+					pangle += shot.extraSpreadXY * Random2[cabullet]() / 255.;
+					slope += shot.extraSpreadZ * Random2[cabullet]() / 255.;
 				}
 
 				int damage = shot.PelletDamage(!(flags & FBF_NORANDOM)); // Doomerfall
@@ -607,6 +612,10 @@ class DDShot play
 	int pellets;                 // Bullets this call fires
 	double damage;               // Each bullet's damage before Doom's 1-3 roll; a fraction rounds up with its chance
 	double spreadXY, spreadZ;
+	// A_FireBullets only: bullets fired after the ones above, with the same damage, each at a random offset within
+	// ± extraSpread (on top of the fixed offset for an Explicit shot). 0 unless an ammo adds them (Gemini Rounds).
+	int extra;
+	double extraSpreadXY, extraSpreadZ;
 
 	// One bullet's damage: Doom's roll (unless the gun asked for none) on this shot's damage.
 	int PelletDamage(bool roll)
