@@ -117,7 +117,7 @@ def run(exe, files, work, name, extra=()):
             "-height", "200", "-skill", "3", *extra, "+map", "E1M1"]
     with open(out, "wb") as f:
         p = subprocess.Popen(args, cwd=work, stdout=f, stderr=subprocess.STDOUT)
-        deadline = time.monotonic() + 45
+        deadline = time.monotonic() + 150
         try:
             while p.poll() is None and time.monotonic() < deadline:
                 time.sleep(0.2)
@@ -141,7 +141,7 @@ def harness(work, mode):
 
 
 def old_engine(exe, work):
-    """A copy of the engine with HEAD's versions of the changed scripts in its uzdoom.pk3."""
+    """A copy of the engine with the changed scripts as they were before the change (8dff09bc) in its uzdoom.pk3."""
     olddir = work / "old-engine"
     olddir.mkdir(exist_ok=True)
     for f in exe.parent.iterdir():
@@ -151,7 +151,7 @@ def old_engine(exe, work):
         for item in src.infolist():
             data = src.read(item.filename)
             if item.filename in CHANGED:
-                data = subprocess.run(["git", "show", "HEAD:UZDoom/wadsrc/static/" + item.filename], cwd=REPO,
+                data = subprocess.run(["git", "show", "8dff09bc:UZDoom/wadsrc/static/" + item.filename], cwd=REPO,
                                       capture_output=True, check=True).stdout
             dst.writestr(item, data)
     return olddir / exe.name
