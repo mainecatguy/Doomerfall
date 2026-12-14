@@ -1,7 +1,7 @@
-# Each ammo material plays differently
+# Ammo types: what the owner said
 
-Draft, not approved. Waiting on the owner's approval of the suggested numbers, sounds and item text, which are in
-`work/notes/20261213-ammo-types-proposal.md` and are not approved unless marked (owner) there. **Model:** opus.
+The record behind the ammo and flash cards, split into one card per piece of work on 2026-12-13. Not a card itself. Start at
+`work/notes/20261213-ammo-and-flash-handover.md`, which lists the cards. The numbers are in `work/notes/20261213-ammo-types-proposal.md`.
 
 Each material of shell and bullet gets its own effect, flash, sound and description, instead of only a damage bonus.
 
@@ -173,14 +173,6 @@ The owner's lines are quotes. The session's are summaries of what it told the ow
   flashes is fine but its the color palette that's the issue."
 - Session: did both, plus the owner's tags for single guns. They are listed in the notes under "Flash tags for single guns".
 
-Done when:
-- Every shell and bullet material does its effect, damage, spread, flash and sound as approved, and a comparison table in the notes
-  shows the measured damage against one enemy at 6, 12, 18 and 24 m.
-- Each item has its description, and the manual covers the ammo types.
-
 Context: `work/notes/20261213-ammo-types-proposal.md` has the full tables, the rules for skills that stack per hit, and what was tried
 and ruled out. Energy and rocket ammo: `work/refinement/energy-and-rocket-ammo-penalties.md`. Quiet Moonstone and Mithril:
 `work/backlog/elven-ammo-quiet.md`.
-
-If some part of this card can't be done as written, make the fixes you can, and say in the notes what couldn't be done
-and what remains.

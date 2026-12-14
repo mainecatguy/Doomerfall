@@ -1,7 +1,8 @@
 # Ammo types proposal: shells and bullets
 
-Draft for the owner, 2026-12-13. Not approved. The effects are the owner's. The numbers, sounds, sizes, colours and
-descriptions are suggestions unless marked **(owner)**. Rows with no mark still need the owner's yes.
+2026-12-13. The effects are the owner's. **(owner)** marks what the owner set in words. The owner also went through the damage tables and
+reviewed the flashes on every gun. Sounds, recoil and item text have had no answer yet. What is still open, and the cards:
+`work/notes/20261213-ammo-and-flash-handover.md`.
 
 Not covered: Silver's enemy bonus, and penalties for energy and rocket ammo. Both went to the Product Owner.
 Cells and rockets keep today's bonuses until then.

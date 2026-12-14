@@ -1,0 +1,30 @@
+# Each ammo has its own muzzle flash in the game
+
+Priority: unknown
+Feature: Gun materials and flashes
+Order: 3
+Summary: the ten ammo flashes from the review page, in game, for shell and bullet guns.
+
+Draft from the flash-layers session, not approved. **Waiting on:** `gunflash-02`. **Model:** opus.
+
+## Owner's words
+
+- (2026-12-13) "Implement this new custom flashes code."
+- "we do need them to look like things that could credibly be explosions."
+- "plasmatic shotguns are, as energy weapons, not part of this recolor at all in any capacity, no resize no nothing right now."
+- "handling this last mile as special cases rather than perfecting the algorithm"
+
+## What to build
+
+Port `tools/flash_layers/ammo_fx.py` as it stands, including every tag on a single gun. The looks and the tags are listed in
+`work/notes/20261213-ammo-types-proposal.md`, "Flash". Leave out the unused sparks, speckles and `TRIED` entries.
+
+Done when:
+- Firing any shell or bullet gun shows the loaded ammo's flash, on any gun material, identical to the Python reference.
+- The flash follows the ammo the shot was fired with, including right after a reload to another ammo.
+- Changing ammo causes no visible hitch. The notes give the measured time.
+- Regular ammo, and every gun that takes no ammo types, look exactly as before.
+- The owner has a short list of guns and ammos to try in the game.
+
+If some part of this card can't be done as written, make the fixes you can, and say in the notes what couldn't be done
+and what remains.

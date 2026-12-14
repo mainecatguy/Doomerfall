@@ -109,7 +109,8 @@ All guns, before the coverage and vivid-flame changes: 1218 frames, 19 flagged (
   same shift; guns run in parallel (`sprites.parallel`). Not optimized further, since the C++ port will be.
 
 - **Per firing frame, once.** Pre-shot choice and whole shift: 25×25 shifts × the frame's pixels, a few ms in C++. Plus the layer
-  split, which is one pass. Do it when the gun is first equipped; the owner said no disk cache.
+  split, which is one pass. Do it when the gun is first equipped. It can be cached
+  on disk like the material tint's (owner, 2026-12-08, materialtint 06).
 - **Per ammo change.** `resize_map` gives a lookup (destination pixel ← source pixel) that depends only on the gun outline and the
   size. Building it is a nearest-outline search per flash-box pixel (a distance transform in C++, well under 1 ms per frame).
   Applying it is a gather. Cache the map per (frame, size) in memory, because ammo types have fixed sizes.
