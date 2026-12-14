@@ -9,8 +9,10 @@
 //   Black Powder     one bullet, 340%, and the gun pauses between shots: it plays its firing animation for one shot, then
 //                    shows its idle frame for at least as long as that took, then may fire again (DoomerfallPowderPause).
 //
-// A shot fired as a projectile (DDShot.Projectile) keeps its count and damage: a projectile's damage is its own actor's.
-// Black Powder still pauses such a gun.
+// A shot fired as a projectile (DDShot.Projectile) keeps its count and damage: a projectile's damage is its own actor's,
+// and the hook cannot add projectiles. A rail (A_RailAttack) never reaches the hook. Hits the hook did not make (a
+// projectile, its explosion, a rail) keep the tier's old damage bonus instead (OldBonus, DoomerfallPowderPause.AddHit),
+// since Daggerfall no longer adds it for these three. Black Powder still pauses such a gun.
 //
 // Flat skill bonuses are not multiplied by the extra bullets (owner): the Pistols pool is taken by the first hit of a
 // shot (DoomerfallPistols.zs already), and the Automatics band's flat damage is taken by one hit of each round fired
@@ -20,6 +22,18 @@ class DoomerfallAmmoBullet : DoomerfallAmmoEffect
 {
 	override int AmmoType() { return 0; } // bullets
 	override int Tier() { return -1; }
+
+	// The tier's bonus from before this card (DoomerfallAmmoTiers.cs table: Moonstone +35%, Orichalcum +70%, Ebony
+	// +100%), for hits the shot hook does not reach.
+	virtual double OldBonus() { return 0; }
+
+	// A hitscan shot of the held gun went through the hook this tic: its hits carry the ammo's own damage.
+	static void MarkHitscan(DDShot shot)
+	{
+		if (shot.kind == DDShot.Projectile) return;
+		let r = Record(shot.weap);
+		if (r) r.hookTic = level.maptime;
+	}
 
 	// The player's round and pause record, given on first use.
 	static DoomerfallPowderPause Record(Weapon w)
@@ -65,9 +79,11 @@ class DoomerfallGeminiRounds : DoomerfallAmmoBullet
 	const AddZ = 0.75;
 
 	override int Tier() { return 3; }
+	override double OldBonus() { return 0.35; }
 
 	override void Shoot(DDShot shot)
 	{
+		MarkHitscan(shot);
 		if (shot.kind == DDShot.Projectile) return;
 		shot.damage *= Each;
 		shot.extra = shot.pellets; // each bullet the gun fires gets its twin
@@ -89,9 +105,11 @@ class DoomerfallSmallGauge : DoomerfallAmmoBullet
 	const SpreadZ = 3.0;
 
 	override int Tier() { return 6; }
+	override double OldBonus() { return 0.70; }
 
 	override void Shoot(DDShot shot)
 	{
+		MarkHitscan(shot);
 		if (shot.kind == DDShot.Projectile) return;
 		shot.damage *= Each;
 		if (shot.kind == DDShot.Explicit)
@@ -118,9 +136,11 @@ class DoomerfallBlackPowder : DoomerfallAmmoBullet
 	const Damage = 3.40;
 
 	override int Tier() { return 8; }
+	override double OldBonus() { return 1.00; }
 
 	override void Shoot(DDShot shot)
 	{
+		MarkHitscan(shot);
 		if (shot.kind == DDShot.Projectile)
 		{
 			// A modpack DRLA drops (DroppedRL...Mod) is fired as a projectile but is no shot.
@@ -153,8 +173,24 @@ class DoomerfallBlackPowder : DoomerfallAmmoBullet
 // there: that later shot fires nothing, its round is given back, and the gun goes to its idle frame.
 // The pause ends early when the gun changes, the owner dies, the gun reloads (its magazine grows) or it has lasted 5
 // seconds. The gun's own speed, which perks read, is unchanged.
-class DoomerfallPowderPause : Inventory
+class DoomerfallPowderPause : DoomerfallHitPart
 {
+	int hookTic;     // the last tic a hitscan shot of the held gun went through the hook (MarkHitscan)
+
+	// A hit from the player (directly, or by a projectile it fired, or a puff the hook did not make this tic, such as a
+	// rail's) while one of these three bullets is loaded in the held gun: the tier's old bonus, as a multiplier like
+	// Daggerfall's ammo bonus. Given with the shot item (DoomerfallAmmoShots.WorldTick), so it is there before any shot.
+	override void AddHit(DoomerfallDamagePool pool, int damage, Actor inflictor, Actor victim, int flags)
+	{
+		if (!owner || !owner.player || !inflictor) return;
+		// The pool asks only for the owner's own hits; a rail's puff does not carry the owner as its target.
+		if (inflictor.bIsPuff && hookTic == level.maptime) return; // the hook's own bullets: the ammo's damage is in them
+		let b = DoomerfallAmmoBullet(DoomerfallAmmoShots.Loaded(owner.player.ReadyWeapon));
+		if (!b || b.OldBonus() == 0) return;
+		pool.AddMore(1 + b.OldBonus());
+		DDLog.Debug(String.Format("AMMOBULLET old bonus x%.2f on a hit by %s", 1 + b.OldBonus(), inflictor.GetClassName()));
+	}
+
 	const MaxTics = 5 * TICRATE;
 	const MaxAnim = 3 * TICRATE;
 	enum EPhase { Idle, Playing, Pausing }

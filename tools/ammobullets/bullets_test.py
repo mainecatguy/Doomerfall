@@ -73,6 +73,9 @@ class E2Bullets : EventHandler
 			mo.GiveInventory("DoomerfallPowderPause", 1);
 			mo.GiveInventory("E2Presser", 1); // last, so first in the list: it presses before the pause hides
 			mo.GiveInventory("E2Gun", 1);
+			mo.GiveInventory("E2ProjGun", 1);
+			mo.GiveInventory("E2RailGun", 1);
+			mo.GiveInventory("DoomerfallDamagePool", 1); // as with a Daggerfall character: hit parts add their bonuses
 			mo.GiveInventory("Clip", 400);
 			p.PendingWeapon = Weapon(mo.FindInventory("E2Gun"));
 			near = Actor.Spawn("E2Target", mo.Vec3Angle(64, mo.angle), NO_REPLACE);
@@ -117,7 +120,25 @@ class E2Bullets : EventHandler
 			return;
 		}
 		// Part 4: hold the trigger on each gun, Regular then Black Powder.
-		if (step == 33) { if (thin) thin.Destroy(); if (wide) wide.Destroy(); step = 100; phase = 0; phaseTic = level.maptime; }
+		if (step == 33) { if (thin) thin.Destroy(); if (wide) wide.Destroy(); near = Actor.Spawn("E2Target", mo.Vec3Angle(96, mo.angle), NO_REPLACE); step = 40; phaseTic = level.maptime; return; }
+		// Part 5: guns the hook cannot change (a projectile, a rail) keep the tier's old bonus.
+		static const String Old[] = { "E2ProjGun", "E2RailGun" };
+		static const int OldTier[] = { 3, 6, 8 };
+		if (step < 46)
+		{
+			int k = step - 40;
+			let w = Weapon(mo.FindInventory(Old[k / 3]));
+			if (p.ReadyWeapon != w) { if (p.PendingWeapon != w) p.PendingWeapon = w; return; }
+			if (ready && level.maptime - phaseTic > 35)
+			{
+				Load(OldTier[k % 3]);
+				mo.angle = mo.AngleTo(near); mo.pitch = mo.PitchTo(near, mo.player.viewz - mo.pos.z, near.height / 2);
+				Fire(mo, "old" .. OldTier[k % 3] .. Old[k / 3]);
+				step++; phaseTic = level.maptime;
+			}
+			return;
+		}
+		if (step == 46) { if (level.maptime - phaseTic < 35) return; if (near) near.Destroy(); step = 100; phase = 0; phaseTic = level.maptime; }
 		int g = (step - 100) / 2;
 		static const String Guns[] = { %GUNS% };
 		if (g >= Guns.Size())
@@ -180,6 +201,33 @@ class E2Target : Actor
 }
 class E2Thin : E2Target { Default { Radius 2; Height 56; } }
 class E2Wide : E2Target { Default { Radius 40; Height 100; } }
+
+// A projectile of exactly 100 and a rail of 100: shots the hook cannot change.
+class E2Bolt : Actor
+{
+	Default { Projectile; Radius 4; Height 4; Speed 40; DamageFunction 100; }
+	States { Spawn: BAL1 A -1; Stop; Death: BAL1 C 2; Stop; }
+}
+class E2ProjGun : Pistol
+{
+	States
+	{
+	Fire:
+		PISG B 6 A_FireProjectile("E2Bolt");
+		PISG C 4;
+		Goto Ready;
+	}
+}
+class E2RailGun : Pistol
+{
+	States
+	{
+	Fire:
+		PISG B 6 A_RailAttack(100, 0, true, 0, 0, RGF_SILENT | RGF_NOPIERCING);
+		PISG C 4;
+		Goto Ready;
+	}
+}
 
 // One bullet of 100, no random roll; an accurate first shot.
 class E2Gun : Pistol
@@ -304,6 +352,12 @@ def main():
     r_used = [used[n] for n, w in fires.items() if w == "twinreg" and n in used]
     print(f"    ammo per round: Gemini {g_used}, Regular {r_used}")
     check(g_used and r_used and set(g_used) == set(r_used) == {1}, "Gemini uses one round a shot, as Regular does")
+
+    # 5. Guns the hook cannot change keep the tier's old bonus.
+    for gun, label in (("E2ProjGun", "projectile"), ("E2RailGun", "rail")):
+        for tier, want in ((3, 135), (6, 170), (8, 200)):
+            got = [sum(d for _, d in dmg.get(n, [])) for n, w in fires.items() if w == f"old{tier}{gun}"]
+            check(len(got) == 1 and want <= got[0] <= want + 1, f"{label} gun, tier {tier}: old bonus kept, 100 -> {got} (want {want})")
 
     # 4. Black Powder speed.
     hold, cur, mags = {}, None, {}

@@ -78,6 +78,7 @@ class DoomerfallAmmoShots : StaticEventHandler
 		{
 			let mo = playeringame[i] ? players[i].mo : null;
 			if (mo && mo.health > 0 && !mo.FindInventory("DoomerfallAmmoShot")) mo.GiveInventory("DoomerfallAmmoShot", 1);
+			if (mo && mo.health > 0 && !mo.FindInventory("DoomerfallPowderPause")) mo.GiveInventory("DoomerfallPowderPause", 1); // DoomerfallAmmoBullets.zs
 		}
 	}
 }
