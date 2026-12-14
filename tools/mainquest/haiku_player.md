@@ -14,6 +14,9 @@ Each command prints one JSON line. Useful commands:
 - `pos` — where you are. `actors 3000 20 <kind>` — things near you (kind: npc, item, monster, mook); `targets` — nearest monsters.
 - `reach <target> [seconds]` — walk there honestly: target is a foe's 16-hex id, an actors `ref`, a kind (`npc`, `item`,
   `monster`), `npc:<name part>`, or `exit`. Doors on the way are opened. Use 300 seconds for far targets.
+  Quest items lie in Daggerfall loot piles: kind `pile` (`actors 9000 40 pile`). Walk to one (`reach <ref>`), `face`
+  it, `use`; a loot `window` opens; `choose <item name part>` takes an item, then `check`; close with `press escape`.
+  People: `npc:<name>` often does not match; list `actors 5000 20 npc` and `reach` the `ref` instead.
 - `use` — press Use (talk to a person, pick up, open a door). `face x y` — turn to a spot.
 - `kill <ref or id>` — kill a monster outright (allowed). `window` / `choose <n|label>` / `press enter` — Daggerfall boxes.
 - `goto x y z [seconds]` — walk to a spot by the walk graph (flies with Levitate where needed).

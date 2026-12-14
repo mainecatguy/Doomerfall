@@ -14,7 +14,7 @@ closes the stage's message boxes, sends `power`, and Doom's console `save` write
 format). Saves land in <out>/saves/<id>.zds with <out>/saves/<id>.json (stage, dungeon, goal, foe ids) beside them, and
 <out>/saves/report.txt lists every result. A failed dungeon does not stop the others.
 
-Environment (defaults in brackets): DDQA_PLAY [review/questbotb-session, the joined quest bot build; any scripts/play/install.py folder works], DDQA_BUILD [questbotb UZDoom Release],
+Environment (defaults in brackets): DDQA_PLAY [review/questbotb-session, the joined quest bot build; any scripts/play/install.py folder works], DDQA_BUILD [DoomDaggerfall-build/questbot UZDoom Release, built from this checkout],
 DDQA_DFU_BUILD [this checkout's daggerfall-unity-master/Builds/Windows64], output --out [review/questbot-mq].
 """
 import argparse
@@ -148,7 +148,7 @@ def main():
     saves.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
     env.setdefault("DDQA_PLAY", str(LOOP / "review" / "questbotb-session"))
-    env.setdefault("DDQA_BUILD", r"D:\dev\DoomDaggerfall-build\questbotb\uzdoom\Release")
+    env.setdefault("DDQA_BUILD", r"D:\dev\DoomDaggerfall-build\questbot\uzdoom\Release")
     env.setdefault("DDQA_DFU_BUILD", str(REPO / "daggerfall-unity-master" / "Builds" / "Windows64"))
     env["DDQA_SESSION"] = str(session)
     env.setdefault("DDQA_SECONDS", "900")

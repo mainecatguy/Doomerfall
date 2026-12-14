@@ -25,7 +25,7 @@ OUT = Path(os.environ.get("DDQA_MQ_OUT", r"D:\dev\DoomDaggerfall-loop\review\que
 def env_for(slot):
     env = dict(os.environ)
     env.setdefault("DDQA_PLAY", r"D:\dev\DoomDaggerfall-loop\review\questbotb-session")
-    env.setdefault("DDQA_BUILD", r"D:\dev\DoomDaggerfall-build\questbotb\uzdoom\Release")
+    env.setdefault("DDQA_BUILD", r"D:\dev\DoomDaggerfall-build\questbot\uzdoom\Release")
     env["DDQA_SESSION"] = str(OUT / ("session" if slot == "1" else f"session{slot}"))
     env.setdefault("DDQA_SECONDS", "2400")
     return env
