@@ -273,6 +273,38 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             bridge.LogLine(string.Format("town: sweep over 2 days: {0} step boundaries, {1} jumps over a cell (worst {2:F0}: {3}); {4} shows and {5} hides, {6} and {7} more than a cell from the door point (worst {8:F0}: {9}); {10} at places with no street door; fastest walk {11:F1} units/game s ({12}); no-path walks {13}{14}",
                 boundaries, jumps, worstJump, jumpAt, shows, hides, badShows, badHides, worstDoor, doorAt, noDoor, fastest, fastAt, roster.NoPaths().Count, ""));
             NoPaths(bridge, roster);
+            Places(bridge, roster);
+        }
+
+        // Each person's own places: how many differ, by habit, and how many homes, workplaces or stops have no street door.
+        static void Places(DoomerfallBridge bridge, TownRoster roster)
+        {
+            int[] people = new int[6], full = new int[6], minimum = { 9, 9, 9, 9, 9, 9 };
+            int doorless = 0;
+            string doorlessAt = "";
+            foreach (TownPerson p in roster.People)
+            {
+                int h = (int)p.habit, distinct = new HashSet<int>(p.haunts).Count;
+                people[h]++;
+                if (distinct == p.haunts.Length) full[h]++;
+                minimum[h] = Math.Min(minimum[h], distinct);
+                List<int> own = new List<int>(p.haunts) { p.home };
+                foreach (int s in own)
+                    if (!roster.Sites[s].door)
+                    {
+                        doorless++;
+                        doorlessAt = string.Format(" (last person {0} {1} building {2} {3})", p.index, p.habit, roster.Sites[s].key, roster.Sites[s].type);
+                    }
+            }
+            StringBuilder line = new StringBuilder();
+            for (int h = 0; h < 6; h++)
+                if (people[h] > 0)
+                    line.AppendFormat(" {0} {1}/{2} (fewest {3})", (TownPerson.Habit)h, full[h], people[h], minimum[h]);
+            int doorSites = 0;
+            foreach (TownRoster.Site s in roster.Sites)
+                if (s.door) doorSites++;
+            bridge.LogLine(string.Format("town: places: all own places different:{0}; homes, workplaces and stops with no street door {1}{2}; {3} of {4} places have a street door",
+                line, doorless, doorlessAt, doorSites, roster.Sites.Count));
         }
 
         // Each no-path walk with why: the walkable area (8-connected, as the path search) around each end cell. Ends in

@@ -115,7 +115,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         readonly byte[] weight;
         readonly Dictionary<long, Vector2[]> paths = new Dictionary<long, Vector2[]>();
         readonly Dictionary<long, Place> places = new Dictionary<long, Place>();
-        readonly List<int> homes = new List<int>(), work = new List<int>(), taverns = new List<int>();
+        readonly List<int> homes = new List<int>(), work = new List<int>(), taverns = new List<int>(), doorSites = new List<int>();
         // Hangouts: every building with a street door that people visit, drawn with weights hangoutSum (cumulative).
         readonly List<int> hangouts = new List<int>();
         readonly List<double> hangoutSum = new List<double>();
@@ -183,8 +183,13 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 BuildingDirectory.ReverseBuildingKey(Sites[s].key, out bx, out by, out r);
                 Sites[s] = PlaceDoor(Sites[s], blocks[by * width + bx], bx, by, r, doors);
             }
+            // Only places with a street door: people go in and come out there (research B2; a cemetery's wall pieces
+            // are House5 records with no door). A town with none falls back to every place.
             for (int s = 0; s < Sites.Count; s++)
             {
+                if (!Sites[s].door)
+                    continue;
+                doorSites.Add(s);
                 DFLocation.BuildingTypes t = Sites[s].type;
                 if (t >= DFLocation.BuildingTypes.House1 && t <= DFLocation.BuildingTypes.House6)
                     homes.Add(s);
@@ -193,9 +198,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 if (t <= DFLocation.BuildingTypes.Palace && t != DFLocation.BuildingTypes.HouseForSale && t != DFLocation.BuildingTypes.Town4 && t >= 0)
                     work.Add(s);
             }
-            if (homes.Count == 0)
+            if (doorSites.Count == 0)
                 for (int s = 0; s < Sites.Count; s++)
-                    homes.Add(s);
+                    doorSites.Add(s);
+            if (homes.Count == 0)
+                homes.AddRange(doorSites);
             if (work.Count == 0)
                 work.AddRange(homes);
             double sum = 0;
@@ -346,7 +353,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             {
                 // A watch patrol: a loop of four stops, by day or by night.
                 p.habit = TownPerson.Habit.Guard;
-                p.haunts = new[] { Near(r, p.home, work), Near(r, p.home, work), Near(r, p.home, Sites), Near(r, p.home, work) };
+                p.haunts = new int[4];
+                for (int k = 0; k < 4; k++)
+                    p.haunts[k] = Near(ref r, p.home, k == 2 ? doorSites : work, p.haunts, k);
                 bool night = r.Next(3) == 0;
                 p.wake = night ? 18 + r.Range(-0.5, 0.5) : 6 + r.Range(-0.5, 0.5);
                 p.sleep = p.wake + 12;
@@ -380,7 +389,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 p.habit = TownPerson.Habit.NightOwl;
                 p.wake = r.Normal(15, 1.2, 12, 18);
                 p.sleep = p.wake + r.Range(10, 13);
-                p.haunts = new[] { taverns.Count > 0 ? Near(r, p.home, taverns) : Near(r, p.home, work), Hangout(ref r, p.home) };
+                int tavern = Near(ref r, p.home, taverns.Count > 0 ? taverns : work, null, 0);
+                p.haunts = new[] { tavern, Hangout(ref r, p.home, tavern) };
             }
             else
             {
@@ -396,36 +406,30 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         // The nearest of three random candidates: people keep to their own part of town without being bound to it.
-        // (The generator is a copy here, so every call draws the same candidates: research bug B1, left for the owner.)
-        int Near(Rng r, int from, List<int> pool)
+        // Never the person's home or one of the first `count` places already named in `taken`. The generator is passed
+        // by ref, so each call draws new candidates (research bug B1). When all three are taken, more draws look for a
+        // free one; a town with too few places gives a repeat.
+        int Near(ref Rng r, int from, List<int> pool, int[] taken, int count)
         {
-            int best = pool[r.Next(pool.Count)];
-            for (int k = 0; k < 2; k++)
+            int best = -1;
+            for (int k = 0; k < 3 + ExtraDraws && (k < 3 || best < 0); k++)
             {
                 int c = pool[r.Next(pool.Count)];
-                if (SiteDistance(from, c) < SiteDistance(from, best))
+                if (c == from || (taken != null && Array.IndexOf(taken, c, 0, count) >= 0))
+                    continue;
+                if (best < 0 || SiteDistance(from, c) < SiteDistance(from, best))
                     best = c;
             }
-            return best;
+            return best >= 0 ? best : pool[r.Next(pool.Count)];
         }
 
-        int Near(Rng r, int from, List<Site> all)
-        {
-            int best = r.Next(all.Count);
-            for (int k = 0; k < 2; k++)
-            {
-                int c = r.Next(all.Count);
-                if (SiteDistance(from, c) < SiteDistance(from, best))
-                    best = c;
-            }
-            return best;
-        }
+        const int ExtraDraws = 32;
 
         // The nearest of three hangouts drawn by weight, never the person's home or the places already named.
         int Hangout(ref Rng r, int from, int skipA = -1, int skipB = -1)
         {
             int best = -1;
-            for (int k = 0; k < 3; k++)
+            for (int k = 0; k < 3 + ExtraDraws && (k < 3 || best < 0); k++)
             {
                 int c = DrawHangout(ref r);
                 if (c == from || c == skipA || c == skipB)
