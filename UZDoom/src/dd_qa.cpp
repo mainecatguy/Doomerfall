@@ -170,6 +170,8 @@ void CmdActors(FLevelLocals *Level, const std::string &id, AActor *pmo, double r
 	{
 		if (mo == pmo || (mo->renderflags & RF_INVISIBLE)) continue;
 		const char *kind = Kind(mo);
+		// The links of converted dungeons' door leaves, only when asked for: qa.py stands clear of a door's swing.
+		if (!kind && !stricmp(only, "doorlink") && mo->GetClass()->TypeName == FName("DFDoorBlocker")) kind = "doorlink";
 		if (!kind) continue;
 		if (mo->health <= 0 && strcmp(kind, "item")) continue;
 		if (*only && stricmp(only, kind)) continue;
@@ -472,6 +474,22 @@ void Run(FLevelLocals *Level, const std::string &line)
 			list.AppendFormat("%s{\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"nx\":%.3f,\"ny\":%.3f,\"dist\":%.0f}", i ? "," : "", e[5 * i], e[5 * i + 1], e[5 * i + 2], e[5 * i + 3], e[5 * i + 4],
 				(DVector2(e[5 * i], e[5 * i + 1]) - pmo->Pos().XY()).Length());
 		Reply(id, FStringf("\"ok\":true,\"exits\":%s]", list.GetChars()).GetChars());
+	}
+	else if (!stricmp(cmd, "doors"))	// The town map's building doors and dungeon entrances, nearest first.
+	{
+		static double d[7 * 512];
+		const int n = DDTreadmill_TownDoors(d, 512);
+		std::vector<int> order(n);
+		for (int i = 0; i < n; i++) order[i] = i;
+		auto dist = [&](int i) { return (DVector2(d[7 * i], d[7 * i + 1]) - pmo->Pos().XY()).Length(); };
+		std::sort(order.begin(), order.end(), [&](int a, int b) { return dist(a) < dist(b); });
+		FString list = "[";
+		for (int k = 0; k < n && k < 40; k++)
+		{
+			const double *e = d + 7 * order[k];
+			list.AppendFormat("%s{\"kind\":%d,\"target\":%d,\"x\":%.1f,\"y\":%.1f,\"z\":%.1f,\"nx\":%.3f,\"ny\":%.3f,\"dist\":%.0f}", k ? "," : "", int(e[5]), int(e[6]), e[0], e[1], e[2], e[3], e[4], dist(order[k]));
+		}
+		Reply(id, FStringf("\"ok\":true,\"total\":%d,\"doors\":%s]", n, list.GetChars()).GetChars());
 	}
 	else if (!stricmp(cmd, "autokill"))	// Setup: kill hostiles the player is about to bump into (TickAutokill).
 	{

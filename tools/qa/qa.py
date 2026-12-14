@@ -293,11 +293,16 @@ def goto(x, y, z, seconds, quiet=False):
         # Stuck for good: block the door nodes near where the walk stopped and the waypoint it wanted, and plan again.
         near = [n for n, (nx, ny, nf, _c, door) in graph.nodes.items() if door and abs(nf - failed.get("z", 0)) < 32 and
                 min(math.hypot(nx - failed.get("x", 0), ny - failed.get("y", 0)), math.hypot(nx - out["at"][0], ny - out["at"][1])) < 64]
-        if not near:
+        kind = "blocked_door"
+        if not near:  # Not a door: something the walk graph does not know of. Go round the waypoint it could not reach.
+            kind = "blocked_spot"
+            near = [n for n, (nx, ny, nf, _c, _d) in graph.nodes.items() if abs(nf - out["at"][2]) < 32 and
+                    math.hypot(nx - out["at"][0], ny - out["at"][1]) < 40]
+        if not near or set(near) <= graph.blocked:
             break
         graph.blocked |= set(near)
         saved.write_text(json.dumps(sorted(graph.blocked)))
-        note("blocked_door", at=out["at"], nodes=len(near))
+        note(kind, at=out["at"], nodes=len(near))
         replans += 1
         here = command(["pos"])
     out["replans"] = replans
@@ -353,7 +358,7 @@ def step(x, y, tolerance, end, out):
     """Walks to one spot. When stuck: press Use (a closed door), then go round the obstacle: a short walk 64 units to
     each side of the line to the spot, then try again. Every stuck walk is noted for the run summary."""
     done = None
-    for attempt in range(5):
+    for attempt in range(6):
         done = move(x, y, tolerance, end - time.time())
         if not done or done.get("result") != "stuck" or time.time() >= end:
             return done
@@ -361,17 +366,94 @@ def step(x, y, tolerance, end, out):
         note("stuck", at=at, goal=[round(x), round(y)], attempt=attempt)
         out["stuck"] = out.get("stuck", 0) + 1
         if attempt == 0:
-            command(["use"])
+            open_door(done, x, y)
             out["uses"] = out.get("uses", 0) + 1
-            time.sleep(1.0)  # Doors take about a second to open.
             continue
-        # Go round: sidestep left, right, then further back-left and back-right of the line to the goal.
         dx, dy = x - done["x"], y - done["y"]
         n = max(1e-6, math.hypot(dx, dy))
+        if attempt in (1, 2):
+            # Line up: the walk graph's points can sit a few units off the middle of a gap barely wider than the
+            # player (a 37.5-unit gap in Privateer's Hold, 11 units off). Walk the same line shifted a little sideways.
+            # The second time crouched, with the crouch control held: a gap too low for a standing player (Doom's square
+            # body stands on the highest floor under it, so on a ramp down into a low doorway it rides too high:
+            # Privateer's Hold at (768, 480)).
+            crouch = attempt == 2
+            if crouch:
+                command(["con", "+crouch"])
+                time.sleep(0.5)
+            px, py = -dy / n, dx / n
+            passed = None
+            for k in (0, 6, -6, 11, -11, 16, -16):
+                if k:
+                    move(done["x"] + px * k, done["y"] + py * k, 3, min(2, end - time.time()))
+                shifted = move(x + px * k, y + py * k, tolerance, min(4, end - time.time()))
+                if shifted and shifted.get("result") == "arrived":
+                    passed = shifted
+                    note("crouched" if crouch else "lined_up", at=at, goal=[round(x), round(y)], shift=k)
+                    break
+            if crouch:
+                command(["con", "-crouch"])
+            if passed:
+                return passed
+            continue
+        # Go round: sidestep left, right, then further back-left and back-right of the line to the goal.
         side = [(-dy / n, dx / n), (dy / n, -dx / n)][attempt % 2]
-        back = 0 if attempt < 3 else -48
+        back = 0 if attempt < 4 else -48
         move(done["x"] + side[0] * 64 + dx / n * back, done["y"] + side[1] * 64 + dy / n * back, 16, min(3, end - time.time()))
     return done
+
+
+def door_leaf(px, py, pz):
+    """The converted-dungeon door leaf nearest the player, as its two ends, from the leaf's collision links (engine
+    `actors ... doorlink`), or None. Links next to each other stand 2.25 units apart, so a chain of them is one leaf."""
+    got = [a for a in command(["actors", "120", "300", "doorlink"]).get("actors", []) if abs(a["z"] - pz) < 64]
+    if not got:
+        return None
+    leaf, rest, grew = [got[0]], got[1:], True
+    while grew:
+        grew = False
+        for a in list(rest):
+            if any(math.hypot(a["x"] - b["x"], a["y"] - b["y"]) <= 4.5 for b in leaf):
+                leaf.append(a)
+                rest.remove(a)
+                grew = True
+    a, b = max(((p, q) for p in leaf for q in leaf), key=lambda pq: math.hypot(pq[0]["x"] - pq[1]["x"], pq[0]["y"] - pq[1]["y"]))
+    return (a["x"], a["y"]), (b["x"], b["y"])
+
+
+def crosses(p, q, a, b):
+    """True when segment p-q crosses segment a-b."""
+    def side(o, s, t):
+        return (s[0] - o[0]) * (t[1] - o[1]) - (s[1] - o[1]) * (t[0] - o[0])
+    return side(p, q, a) * side(p, q, b) < 0 and side(a, b, p) * side(a, b, q) < 0
+
+
+def open_door(here, x, y):
+    """Stuck on the way to (x, y): if a door leaf lies across the way, open it as a player would. A Daggerfall door swings
+    on a hinge at one end and waits, without pushing, while a body stands where it swings (door_objects.zs DFDoor.Tick),
+    so the bot first steps back out of reach of the leaf from either end, then faces the leaf, presses Use and gives the
+    door its 1.5 s to open. Anything else: one plain Use (a Doom door or switch)."""
+    me = (here["x"], here["y"])
+    leaf = door_leaf(here["x"], here["y"], here.get("z", 0))
+    if not leaf or not crosses(me, (x, y), *leaf):
+        command(["use"])
+        time.sleep(1.0)
+        return
+    (ax, ay), (bx, by) = leaf
+    length = max(1.0, math.hypot(bx - ax, by - ay))
+    cx, cy = (ax + bx) / 2, (ay + by) / 2
+    nx, ny = -(by - ay) / length, (bx - ax) / length
+    if (me[0] - cx) * nx + (me[1] - cy) * ny < 0:
+        nx, ny = -nx, -ny
+    # Out of the circle the leaf sweeps round either end (the hinge is one of them): the leaf's full length past the end
+    # links (3), plus the corner of Doom's square body (16 x 1.42) and 2 to spare, but within Use's 64-unit reach.
+    d = min(60.0, math.sqrt(max(0.0, (length + 3 + 22.7 + 2) ** 2 - (length / 2) ** 2)))
+    move(cx + nx * d, cy + ny * d, 6, 4)
+    job = command(["face", f"{cx:.1f}", f"{cy:.1f}"])
+    await_line(lambda o: o.get("id") == job.get("id") and o.get("done"), 4)
+    command(["use"])
+    note("door", leaf=[round(cx), round(cy)], stood=round(d))
+    time.sleep(2.0)
 
 
 def walk(x, y, tolerance, seconds):
@@ -604,7 +686,7 @@ def hunt(seconds=60.0, per=10.0):
 def summary():
     """Setup commands used and every flight, from the session's own logs (inbox and outbox)."""
     setup = [l.split(" ", 1)[1] for l in INBOX.read_text().splitlines() if len(l.split()) > 1 and l.split()[1] in ("teleport", "god", "kill", "con", "autokill")
-             and "df_cast" not in l] \
+             and "df_cast" not in l and "crouch" not in l] \
         if INBOX.exists() else []
     events = lines()
     flights = [{k: o.get(k) for k in ("tic", "result", "from", "to")} for o in events if o.get("event") == "flew"]
@@ -622,6 +704,16 @@ def summary():
     text += [f"  {s}" for s in teleports]
     text.append(f"stuck (each place a walk stopped and the bot pressed Use or went round): {len(stuck)}")
     text += [f"  at {s['at']} walking to {s['goal']} (try {s['attempt'] + 1})" for s in stuck]
+    doors = [t for t in trouble if t["kind"] == "door"]
+    text.append(f"doors opened by stepping clear of the swing and pressing Use: {len(doors)}")
+    text += [f"  leaf at {d['leaf']}, stood {d['stood']} out" for d in doors]
+    for kind, label in (("crouched", "low gaps crouched through"), ("lined_up", "narrow gaps passed by lining up")):
+        got = [t for t in trouble if t["kind"] == kind]
+        text.append(f"{label}: {len(got)}")
+        text += [f"  at {g['at']} walking to {g['goal']}" for g in got]
+    gave_up = [t for t in trouble if t["kind"] in ("blocked_door", "blocked_spot")]
+    text.append(f"places given up on and planned round: {len(gave_up)}")
+    text += [f"  {g['kind'][8:]} at {g['at']} ({g['nodes']} walk nodes)" for g in gave_up]
     text.append(f"fly command (QA bot flight in place of Levitate): {len(flights)}")
     text += [f"  tic {f['tic']}: {f['result']}, from {f['from']} to {f['to']}" for f in flights]
     text.append(f"Levitate casts: {len(casts)} ({sum(1 for c in casts if c['ok'])} took effect); flights on Levitate: {len(levitated)}")
