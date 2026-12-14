@@ -9,3 +9,5 @@ then deletes it.
   `weapon-heat-shimmer`, `weapon-smoke-plume` and `world-gun-smoke`. The drafts will clash too: keep `integration`'s
   versions of those and of `work/notes/20261213-ammo-*.md`. The branch's worktree has two uncommitted edits that session says are not its own
   (`tools/material_tint/material_tint_F14.py`, `work/notes/20261206-material-tint-runtime.md`).
+  The first one is the owner's final Ebony and Daedric colours, the same as `tools/material_tint/final/material_tint_F14.py` on `integration`,
+  so nothing is lost if it isn't merged. `gunflash` 01 uses the `final/` file.
