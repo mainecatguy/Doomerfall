@@ -30,7 +30,9 @@ Draft, not approved. Model: opus. Lane: `ammotypes` 03.
 
 - Each shot uses the same ammo as today. Gemini's two bullets come from one round, with one flash and one sound.
 - A gun firing Small Gauge keeps its own skill: a pistol still counts as a pistol.
-- Black Powder slows only firing, not reloading.
+- **Black Powder pauses between shots.** The gun plays its firing animation at normal speed for one shot, then shows its idle frame for at
+  least as long as that animation took, then fires again. That halves the firing speed. Reloading isn't slowed.
+- If the pause looks wrong on some guns, such as the Minigun, keep going and list them in the notes. It must never crash the game.
 - Perks that depend on a gun's speed use its normal speed with Black Powder.
 - Flat skill bonuses aren't multiplied by extra hits. The Pistols bonus counts once per shot and is always exactly 100. The Automatics +25
   and +7 count once per round fired: Gemini's two bullets share one bonus, and so do Small Gauge's five pellets.
@@ -48,12 +50,16 @@ applies as it does now.
 
 > Ebony Black Powder, if this proves very problematic to do, especially to do cleanly, report back and we can take a separate task to refinement.
 
+> I think what we need to do is instead of halving the animation insert idle frames equal to the length of the animation as a minimum between shots. So, for example, if you're using the ChainGun it goes whirr, shoots one shot, stops for a moment, then goes whirr again. This may be broken on some guns (especially Minigun). If it is press forward with it anyway although it should not CTD even f it looks stupid.
+
 > Silver Bullets we do need to note graphically we're replacing the bullet hit effect but maybe this comes later as separate task.
 
 ## Done when
 
 - On one enemy with everything hitting, each bullet does its total damage per shot.
-- Black Powder halves the firing speed of a pistol, a rifle and a chaingun. The notes give the measured speeds.
+- With Black Powder, a pistol, a rifle and the Chaingun each fire one shot, pause on the idle frame, and fire again, at half their normal
+  speed or a little less. The notes give the measured speeds.
+- Every gun that takes bullets fires Black Powder with the trigger held, without a crash.
 - Gemini Rounds fire two bullets that can hit two different enemies, and use no more ammo than Regular Bullets.
 
 Links: `work/notes/20261213-ammo-types-proposal.md` (the full proposal), `work/notes/20261213-ammo-types-owner-words.md` (what the owner said).
