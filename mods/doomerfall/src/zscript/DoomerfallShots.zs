@@ -15,6 +15,11 @@ class DoomerfallShotTag : ProjectileTag
 	bool autoBurst;         // Automatics: the shot was one of a burst's first shots (DoomerfallAutomatics)
 	bool burstSet;          // Automatics has decided autoBurst (at the spawn event, or at a point-blank hit before it)
 	int autoBand;           // Automatics: the gun's fire-rate band as it fired (DoomerfallAutomaticBands), set with autoBurst
+	// Daggerfall's damage bonus (dfb_df_state.damage_bonus_bp, in 1/10000ths) for the gun and loaded ammo that fired the
+	// shot, as Daggerfall published it at that moment. The engine applies this one, not the live bonus, to the shot's
+	// hits and to everything it spawns (DD_BridgeDamageBonus, dd_bridge.cpp, reads both fields by name), so switching
+	// guns or ammo while it flies changes nothing. Ints, not a bool: the engine reads them with IntVar.
+	int bonusBp, bonusKept;
 
 	clearscope static DoomerfallShotTag Of(Actor a)
 	{
@@ -32,6 +37,8 @@ class DoomerfallShotTag : ProjectileTag
 		autoBurst = d.autoBurst;
 		burstSet = d.burstSet;
 		autoBand = d.autoBand;
+		bonusBp = d.bonusBp;
+		bonusKept = d.bonusKept;
 	}
 }
 
@@ -69,6 +76,8 @@ class DoomerfallShotRules : ProjectileTagRules
 		d.category = first;
 		d.second = second;
 		d.skill = DoomerfallWeaponCategory.SkillSlotOf(w);
+		d.bonusBp = Actor.DD_DamageBonusBp(); // the held gun's and its loaded ammo's, as the shot leaves
+		d.bonusKept = 1;
 	}
 
 	override void Tagged(Actor m, ProjectileTag tag, String how)
@@ -77,8 +86,8 @@ class DoomerfallShotRules : ProjectileTagRules
 		DoomerfallShots.Log(String.Format("tag %s gun %s skill %d gen %d tic %d by %s%s", m.GetClassName(),
 			tag.gun ? tag.gun.GetClassName() : 'None', d ? d.skill : -1, tag.generation, level.maptime, how, tag.carrier ? " carrier" : ""));
 		if (!tag.carrier && tag.generation == 0)
-			DoomerfallShots.Log(String.Format("fired %s gunmat %s ammo %s ammomat %s", m.GetClassName(), tag.gunMaterial,
-				tag.ammoType ? tag.ammoType.GetClassName() : 'None', tag.ammoMaterial));
+			DoomerfallShots.Log(String.Format("fired %s gunmat %s ammo %s ammomat %s bonus %d bp", m.GetClassName(), tag.gunMaterial,
+				tag.ammoType ? tag.ammoType.GetClassName() : 'None', tag.ammoMaterial, d ? d.bonusBp : 0));
 	}
 }
 
@@ -109,6 +118,14 @@ class DoomerfallShots play
 		if (tag) skill = tag.skill;
 		else if (!t) skill = DoomerfallWeaponCategory.SkillSlotOf(player.player.ReadyWeapon);
 		return true;
+	}
+
+	// Daggerfall's damage bonus on a hit through this inflictor, in 1/10000ths: the one its shot kept when it was fired
+	// (DoomerfallShotTag.bonusBp), or the live one for an untagged inflictor. The engine's DD_BridgeDamageBonus does the same.
+	clearscope static int BonusBp(Actor inflictor)
+	{
+		let t = DoomerfallShotTag.Of(inflictor);
+		return t && t.bonusKept ? max(t.bonusBp, -10000) : Actor.DD_DamageBonusBp();
 	}
 
 	static bool Active()

@@ -521,10 +521,10 @@ class DoomerfallAutomaticsPerks : DoomerfallHitPart
 	}
 
 	// The player's damage multipliers that come before ModifyDamage (P_DamageMobj: DamageMultiply, then Daggerfall's
-	// damage bonus), so a flat bonus added to the pool scales as if it were base damage.
-	double EarlyFactor()
+	// damage bonus, the one the shot kept when it was fired), so a flat bonus added to the pool scales as if it were base damage.
+	double EarlyFactor(Actor inflictor)
 	{
-		return owner.DamageMultiply * (1 + Actor.DD_DamageBonusBp() / 10000.);
+		return owner.DamageMultiply * (1 + DoomerfallShots.BonusBp(inflictor) / 10000.);
 	}
 
 	// The hit being dealt (DoomerfallDamagePool): its gun, whether a burst shot, the band's flat damage and the
@@ -550,7 +550,7 @@ class DoomerfallAutomaticsPerks : DoomerfallHitPart
 		hitBy = inflictor;
 		hitFlat = DoomerfallAutomatics.BandDamage(band, pen);
 		hitBp = DoomerfallAutomatics.Rule(DoomerfallAutomatics.AutoDamageBp) + (burst ? DoomerfallAutomatics.Rule(DoomerfallAutomatics.AutoBurstBp) : 0);
-		pool.AddFlat(hitFlat * EarlyFactor());
+		pool.AddFlat(hitFlat * EarlyFactor(inflictor));
 		pool.AddIncreased(hitBp);
 	}
 
