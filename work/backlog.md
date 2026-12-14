@@ -12,22 +12,11 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 
 ## Waiting for your approval
 
-- [Monster hits use Daggerfall's resistances by damage type](refinement/armor-01-damage-types.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 01. (**high**)
-- [Armor reduces physical damage](refinement/armor-02-armor-and-physical-resistance.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 02, after `armor` 01. (**high**)
-- [Invisible walls in dungeons where Daggerfall has open air](refinement/invisible-walls-open-air.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `dungeonair` 01. (**high**)
-- [Fire damage and resistance are called Thermal](refinement/armor-03-thermal-label.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `armor` 03, after `armor` 01. (**medium**)
-- [Taking armor off by hotkey stops its enchantment](refinement/hotkey-armor-enchantment-stays-on.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `hotkeyarmor` 01. (**medium**)
-- [Proposal: the player launcher behaves like UZDoom](refinement/launcher-behaves-like-uzdoom.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `launcher` 02. Report only: change nothing. (**medium**)
-- [Spells on monsters survive saving and loading](refinement/spells-on-monsters-survive-loading.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `magic` 10. (**medium**)
-- [Townspeople live and stop at real buildings, in as many places as intended](refinement/townspeople-05-real-homes-and-places.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 05. (**medium**)
-- [Townspeople find their way on the real map](refinement/townspeople-06-paths-on-the-real-map.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 06, after 05. (**medium**)
 - [Energy weapons and rockets get a drawback](refinement/energy-and-rocket-ammo-penalties.md): Draft, not approved. Waiting on the owner: what the drawbacks are, and whether they belong to the guns or only to the better ammo. **Model:** opus.
 - [Heat 02: a heat personality for every gun (proposal)](refinement/heat-02-per-gun-heat-values.md): **Status:** proposal for the owner (2026-12-10), fourth revision. Nothing is built. Every value is Claude's proposal unless it is marked "owner". Follows `work/backlog/weapon-heat-shimmer.md` and the 2026-12-09 build ...
 - [Muzzle sparks from flash attach points (prototype)](refinement/muzzle-sparks.md): **Priority:** not approved; refine very soon (owner, 2026-12-09). **Model:** opus. Build goes back to the flash-layers session (branch `material-tint-f14`).
 - [Player collision that fits Daggerfall maps, on Daggerfall maps only](refinement/playercollision-01.daggerfall-map-player-collision.md): > **Sent back** by the manager, 2026-12-04. Branch `agent/playercollision-20261204-200853` (commit a94241bb + notes), notes `work/notes/20261204-200853.md`, demo ...
 - [Silver ammo hits some enemies much harder](refinement/silver-ammo-enemy-bonus.md): Draft, not approved. Waiting on the owner: which enemies, and how big the bonus is. The size needs a number before this goes to todo. **Model:** opus.
-- [Townspeople climb or open a door when there's no other way](refinement/townspeople-07-climb-and-open-doors.md): Draft, not approved. Priority: medium-low (proposed). Model: opus. Lane: `townspeople` 07, after 06. (**medium-low**)
-- [Cell bars in Privateer's Hold don't stop you](refinement/privateers-hold-bars-no-collision.md): Draft, not approved. Priority: low (owner, 2026-12-06). Model: opus. Lane: `dungeonair` 02. (**low**)
 - [Test rooms for every monster and boss](refinement/test-saves-monster-rooms.md): Draft, on hold, not approved. Model: opus. (on hold: until more of the game is finished, because the saves could go out of date (owner, 2026-12-13))
 - [Test saves for each quest type and main quest stage](refinement/test-saves-quests.md): Draft, on hold, not approved. Model: opus. (on hold: until more of the game is finished, because the saves could go out of date (owner, 2026-12-13))
 

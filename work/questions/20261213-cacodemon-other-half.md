@@ -7,6 +7,6 @@ You said Cacodemon damage should be half fire, which is now Thermal. What type i
 ---
 
 Feature: Damage numbers and damage types
-Holds up: refinement/armor-01-damage-types.md
+Holds up: queue/armor/held/01.opus.damage-types.md
 
 **Looked in.** The owner's 2026-11-26 answers, quoted in the card.

@@ -136,7 +136,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: Dungeon walls, ramps, ceilings and building walls follow Daggerfall's shapes; the exact-shape converter is now the dungeon default.
 - Missing: Some invisible walls and false openings remain, and exact-shape towns are still behind a switch.
-- Open work: backlog/remaining-collision-mismatches.md, backlog/collision-45-degree-refit.md, backlog/collision-improvement-ideas.md, backlog/exact-collision-gameplay-effects.md, refinement/invisible-walls-open-air.md, refinement/privateers-hold-bars-no-collision.md
+- Open work: backlog/remaining-collision-mismatches.md, backlog/collision-45-degree-refit.md, backlog/collision-improvement-ideas.md, backlog/exact-collision-gameplay-effects.md, queue/dungeonair/01.opus.invisible-walls-open-air.md, queue/dungeonair/02.opus.privateers-hold-bars.md
 - Lanes: collisionshape, collisionmetric, flatcollision, exteriorcollision, playercollision, doorsolid
 - Checked: 2026-12-13
 - Test save: none
@@ -274,7 +274,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: Optional damage numbers show; Daggerfall calculates the bonus once and splash, burn and penetration follow the rules.
 - Missing: Thermal, Shock, Poison and Magic damage types and resistances are not mapped yet.
-- Open work: refinement/armor-01-damage-types.md, backlog/revisit-damage-and-resistances.md, questions/20261213-cacodemon-other-half.md
+- Open work: backlog/revisit-damage-and-resistances.md, questions/20261213-cacodemon-other-half.md, queue/armor/held/01.opus.damage-types.md
 - Lanes: damagetypes, dmgnumbers, energysplash, heat
 - Checked: 2026-12-13
 - Test save: none
@@ -310,7 +310,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: planned
 - Works: Daggerfall's resistances multiply damage the player takes.
 - Missing: Armor as damage reduction, Frost as physical resistance and shields are all unbuilt; shields are removed.
-- Open work: refinement/armor-02-armor-and-physical-resistance.md, backlog/shield-support.md, backlog/drla-armor-role.md, refinement/armor-01-damage-types.md, refinement/armor-03-thermal-label.md
+- Open work: backlog/shield-support.md, backlog/drla-armor-role.md, queue/armor/held/01.opus.damage-types.md, queue/armor/held/02.opus.armor-and-physical-resistance.md, queue/armor/held/03.opus.thermal-label.md
 - Lanes: none
 - Checked: 2026-12-13
 - Test save: none
@@ -451,7 +451,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: People walk by day schedules, stand in pairs and circles, appear and vanish at real doors and stay dead when killed.
 - Missing: People with no street path to their goal do not walk.
-- Open work: questions/20261206-no-path-walks.md, refinement/townspeople-05-real-homes-and-places.md, refinement/townspeople-06-paths-on-the-real-map.md, refinement/townspeople-07-climb-and-open-doors.md
+- Open work: questions/20261206-no-path-walks.md, queue/townspeople/05.opus.real-homes-and-places.md, queue/townspeople/06.opus.paths-on-the-real-map.md, queue/townspeople/07.opus.climb-and-open-doors.md
 - Lanes: townspeople, npcs, npcwander, townhomes, townlookback, townscorpse, npckill
 - Checked: 2026-12-13
 - Test save: none
@@ -718,7 +718,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: Paralyze, Silence, Pacify and Charm work on Doom monsters.
 - Missing: Detect, Dispel and ranged-attack effects on monsters.
-- Open work: backlog/magic-effects-on-enemies.md, backlog/magic-vs-monster-attacks.md, refinement/spells-on-monsters-survive-loading.md
+- Open work: backlog/magic-effects-on-enemies.md, backlog/magic-vs-monster-attacks.md, queue/magic/10.opus.spells-on-monsters-survive-loading.md
 - Lanes: magic
 - Checked: 2026-12-13
 - Test save: Magic Test
@@ -832,7 +832,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Number keys draw guns held in Daggerfall's hotkey table and a HUD row shows them.
 - Missing: Spells and items on hotkeys, and clothing.
-- Open work: backlog/doom-weapon-equipping-and-hotkeys.md, backlog/hotkey-clothing.md, refinement/hotkey-armor-enchantment-stays-on.md
+- Open work: backlog/doom-weapon-equipping-and-hotkeys.md, backlog/hotkey-clothing.md, queue/hotkeyarmor/01.opus.hotkey-armor-enchantment.md
 - Lanes: hotkeys, hotkeyunique, hotkeylook
 - Checked: 2026-12-13
 - Test save: none
@@ -1132,7 +1132,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: One installer assembles a playable folder and one launcher starts both games.
 - Missing: The installer can leave an older build, and Unity licensing needs the owner.
-- Open work: oversights/20261212-play-install-old-build.md, backlog/player-install-guide.md, refinement/launcher-behaves-like-uzdoom.md
+- Open work: oversights/20261212-play-install-old-build.md, backlog/player-install-guide.md, queue/launcher/02.opus.launcher-behaves-like-uzdoom.md
 - Lanes: launcher, cleanlaunch, quietlaunch
 - Checked: 2026-12-13
 - Test save: none
