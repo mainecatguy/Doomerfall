@@ -943,7 +943,7 @@ static void PrepRows(Prep &p)
 
 ddtint::Key PrepVersion()
 {
-	static const char stamp[] = "ddflash Prep 1; built " __DATE__ " " __TIME__;
+	static const char stamp[] = "ddflash Prep 1";	// VersionKey covers this file's code (DD_GUNDRAW_SOURCES)
 	static const ddtint::Key k = ddtint::HashBytes(stamp, sizeof stamp, ddtint::VersionKey());
 	return k;
 }

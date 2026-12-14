@@ -1296,6 +1296,14 @@ add_executable( zdoom MACOSX_BUNDLE ${GAME_SOURCES} )
 set( DOOMERFALL_BRIDGE_SOURCES dd_bridge.cpp dd_bridge_test.cpp dd_arrival_test.cpp dd_items.cpp dd_info.cpp dd_look.cpp dd_lookreg.cpp dd_look_test.cpp dd_findnpc.cpp dd_defaultkeys.cpp dd_defaultkeys_test.cpp dd_monsters.cpp dd_facing.cpp dd_calm.cpp dd_spellrank.cpp dd_locations.cpp dd_encounter_placer.cpp dd_encounter_test.cpp dd_npcs.cpp dd_townsfolk.cpp dd_resync.cpp dd_climb.cpp dd_backstab.cpp dd_skillxp.cpp dd_fistfatigue.cpp dd_doors.cpp dd_setup.cpp dd_loading.cpp dd_loading_test.cpp dd_guards.cpp dd_creatures.cpp dd_faces.cpp dd_facetest.cpp dd_qa.cpp dd_lootrng.cpp ../../bridge/doomerfall_bridge.cpp dd_running.cpp dd_questmove.cpp dd_questmove_test.cpp dd_corpsedecay.cpp dd_tint.cpp dd_tint_core.cpp dd_flash.cpp dd_tint_png.cpp dd_tint_test.cpp dd_flash_test.cpp dd_flash_time.cpp dd_localevents.cpp )
 target_sources( zdoom PRIVATE ${DOOMERFALL_BRIDGE_SOURCES} )
 set_source_files_properties( ${DOOMERFALL_BRIDGE_SOURCES} PROPERTIES SKIP_PRECOMPILE_HEADERS TRUE )
+# [Doomerfall] The saved gun drawing data is stamped with a hash of the code that makes it (dd_gundraw_hash.cmake).
+set( DD_GUNDRAW_FILES dd_tint.cpp dd_tint_core.cpp dd_tint_core.h dd_flash.cpp dd_flash.h dd_tint_png.cpp )
+string( REPLACE ";" "+" DD_GUNDRAW_LIST "${DD_GUNDRAW_FILES}" )
+add_custom_command( OUTPUT ${CMAKE_BINARY_DIR}/dd_gundraw_version.h
+	COMMAND ${CMAKE_COMMAND} -DOUT=${CMAKE_BINARY_DIR}/dd_gundraw_version.h -DSRC=${CMAKE_CURRENT_SOURCE_DIR} -DFILES=${DD_GUNDRAW_LIST} -P ${CMAKE_CURRENT_SOURCE_DIR}/dd_gundraw_hash.cmake
+	DEPENDS ${DD_GUNDRAW_FILES} dd_gundraw_hash.cmake VERBATIM )
+target_sources( zdoom PRIVATE ${CMAKE_BINARY_DIR}/dd_gundraw_version.h )
+set_source_files_properties( dd_tint_core.cpp PROPERTIES COMPILE_DEFINITIONS DD_GUNDRAW_HEADER OBJECT_DEPENDS ${CMAKE_BINARY_DIR}/dd_gundraw_version.h )
 include( ../../bridge/BridgeBindings.cmake )
 dfb_require_fresh_bindings( zdoom )
 

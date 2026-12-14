@@ -85,7 +85,7 @@ void Unpack(const Packed &k, Prep &p);
 
 void WritePrep(const Prep &p, std::vector<uint8_t> &out);
 bool ReadPrep(const uint8_t *data, size_t n, Prep &p);	// false: damaged (p is then unusable)
-ddtint::Key PrepVersion();	// changes with this file's build, so stored Preps of another build are not read
+ddtint::Key PrepVersion();	// changes with this file's code (ddtint::VersionKey), so stored Preps of other code are not read
 
 // One ammo's flash layers on one frame (ammo_fx.apply up to the metal): the same in every metal.
 struct Shot

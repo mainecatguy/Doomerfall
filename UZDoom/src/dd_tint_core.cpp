@@ -1370,9 +1370,16 @@ bool TintFiring(const uint8_t *F, const uint8_t *P, int mat, const GunColours &g
 }
 
 // ================================================================ cache keys and values (materialtint 07)
-// The method version names the Python method this ports; the build stamp changes whenever this file is compiled, so a
-// changed converter never reads entries an older one wrote.
-static const char MethodVersion[] = "F14 final 2026-12-07; port materialtint 07; built " __DATE__ " " __TIME__;
+// The method version names the Python method this ports. DD_GUNDRAW_SOURCES is a hash of the gun drawing's source files
+// (dd_gundraw_hash.cmake), so a build that changes them never reads entries an older one wrote, and any other build keeps
+// them. Raise "picture reading 1" when something outside those files changes the pictures they are given (UZDoom's
+// ReadBitmap for non-PNG sprites, for example). Standalone tools that include this file have no hash.
+#ifdef DD_GUNDRAW_HEADER
+#include "dd_gundraw_version.h"
+#else
+#define DD_GUNDRAW_SOURCES "standalone"
+#endif
+static const char MethodVersion[] = "F14 final 2026-12-07; port materialtint 07; picture reading 1; sources " DD_GUNDRAW_SOURCES;
 static uint64_t Rotl(uint64_t x, int r) { return (x << r) | (x >> (64 - r)); }
 static uint64_t Fmix(uint64_t h) { h ^= h >> 33; h *= 0xFF51AFD7ED558CCDull; h ^= h >> 33; h *= 0xC4CEB9FE1A85EC53ull; return h ^ (h >> 33); }
 Key HashBytes(const void *p, size_t n, Key s)

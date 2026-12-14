@@ -25,6 +25,7 @@
 #include <string>
 #include <memory>
 #include <mutex>
+#include <random>
 #include <thread>
 #include <tuple>
 #include <unordered_map>
@@ -171,43 +172,76 @@ void PlaceOnCanvas(const Entry *e, std::vector<uint8_t> &c)
 
 // The material-independent part of each frame (materialtint 07), per gun, worker thread only. A frame's analysis and
 // alignment are kept in a file per gun in the local cache folder (cacheDir), so a gun seen before skips them; the file
-// is thrown away whole when the converter build differs, and each entry is keyed by a hash of its pixels. Prepared
-// frames stay in memory, keyed by a hash of their input, so the gun's other materials only colour; above PrepCap the
-// least recently used guns are dropped.
+// is thrown away whole when the gun drawing code differs (VersionKey), and each entry is keyed by a hash of its pixels.
+// Prepared frames stay in memory, keyed by a hash of their input, so the gun's other materials only colour; above
+// PrepCap the least recently used guns are dropped.
 constexpr size_t PrepCap = size_t(256) << 20;
+constexpr uint32_t StaleDays = 30;	// an entry no session has used for this long is left out when its file is next saved
 std::string cacheDir;	// set in Start (game thread); empty: no file cache
+uint32_t Today() { return uint32_t(std::chrono::duration_cast<std::chrono::hours>(std::chrono::system_clock::now().time_since_epoch()).count() / 24); }
+// A cache file: the version key, then per entry its head (key, length, the day it was last used), a check, and its bytes.
+// The check is HashBytes over the head and the bytes, so every stored byte is covered: a damaged entry is noticed when
+// the file is loaded and left out, so it is worked out again as if it were missing, and the file is saved without it.
+// Each save writes a temporary file of its own and renames it over the file, so games sharing the folder never mix
+// their writes; the last save wins.
 struct FileCache : ddtint::Cache
 {
 	struct KH { size_t operator()(const ddtint::Key &k) const { return size_t(k.a ^ k.b); } };
-	std::unordered_map<ddtint::Key, std::vector<uint8_t>, KH> m;
+	struct Head { ddtint::Key k; uint32_t n, day; };
+	static_assert(sizeof(Head) == 24, "Head is stored as is");
+	struct Value { std::vector<uint8_t> v; uint32_t day; };
+	std::unordered_map<ddtint::Key, Value, KH> m;
 	std::string path; bool dirty = false;
 	ddtint::Key version = ddtint::VersionKey();	// a file written under another version is discarded whole
+	static ddtint::Key Check(const Head &h, const uint8_t *v) { return ddtint::HashBytes(v, h.n, ddtint::HashBytes(&h, sizeof h, ddtint::Key{})); }
 	bool Has(const ddtint::Key &k) const { return m.count(k) != 0; }
-	bool Get(const ddtint::Key &k, std::vector<uint8_t> &v) override { auto it = m.find(k); if (it == m.end()) return false; v = it->second; return true; }
-	void Put(const ddtint::Key &k, std::vector<uint8_t> &&v) override { m[k] = std::move(v); dirty = true; }
+	bool Get(const ddtint::Key &k, std::vector<uint8_t> &v) override { auto it = m.find(k); if (it == m.end()) return false; it->second.day = Today(); v = it->second.v; return true; }
+	void Put(const ddtint::Key &k, std::vector<uint8_t> &&v) override { m[k] = {std::move(v), Today()}; dirty = true; }
 	void Load()
 	{
 		FILE *f = path.empty() ? nullptr : fopen(path.c_str(), "rb");
 		if (!f) return;
-		ddtint::Key ver, k; uint32_t n;
+		const auto t0 = std::chrono::steady_clock::now();
+		ddtint::Key ver; size_t bytes = 0; int damaged = 0;
 		if (fread(&ver, sizeof ver, 1, f) == 1 && ver == version)
-			while (fread(&k, sizeof k, 1, f) == 1 && fread(&n, 4, 1, f) == 1 && n < (64u << 20))
+			for (;;)
 			{
-				std::vector<uint8_t> v(n);
-				if (n && fread(v.data(), n, 1, f) != 1) break;
-				m[k] = std::move(v);
+				Head h; ddtint::Key c;
+				const size_t got = fread(&h, 1, sizeof h, f);
+				if (got == 0 && feof(f)) break;	// the end
+				std::vector<uint8_t> v;
+				if (got != sizeof h || h.n >= (64u << 20) || fread(&c, sizeof c, 1, f) != 1 || (v.resize(h.n), h.n && fread(v.data(), h.n, 1, f) != 1))
+				{
+					damaged++; break;	// cut short, or a length no entry has: the rest cannot be found
+				}
+				if (!(Check(h, v.data()) == c)) { damaged++; continue; }
+				bytes += h.n;
+				m[h.k] = {std::move(v), h.day};
 			}
 		fclose(f);
+		if (damaged) dirty = true;	// saved again without the damaged entries
+		DD_DebugPrintf("tint: loaded %s: %d entries, %zu kB, read and checked in %.2f ms, %d damaged left out\n", path.c_str(), int(m.size()),
+			bytes >> 10, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(), damaged);
 	}
 	void Save()
 	{
 		if (!dirty || path.empty()) return;
 		dirty = false;
-		const std::string tmp = path + ".tmp";
+		// This game's own temporary name: a random start per process, counted up per save.
+		static std::atomic<uint64_t> saves{(uint64_t(std::random_device{}()) << 32) ^ uint64_t(std::chrono::steady_clock::now().time_since_epoch().count())};
+		char own[32]; snprintf(own, sizeof own, ".%016llx.tmp", (unsigned long long)saves++);
+		const std::string tmp = path + own;
 		FILE *f = fopen(tmp.c_str(), "wb");
 		if (!f) return;
+		const uint32_t today = Today();
 		bool ok = fwrite(&version, sizeof version, 1, f) == 1;
-		for (auto &kv : m) { const uint32_t n = uint32_t(kv.second.size()); ok = ok && fwrite(&kv.first, sizeof kv.first, 1, f) == 1 && fwrite(&n, 4, 1, f) == 1 && (!n || fwrite(kv.second.data(), n, 1, f) == 1); }
+		for (auto &kv : m)
+		{
+			if (today > kv.second.day + StaleDays) continue;	// not used for a month: a changed sprite's old entry, most likely
+			const Head h{kv.first, uint32_t(kv.second.v.size()), kv.second.day};
+			const ddtint::Key c = Check(h, kv.second.v.data());
+			ok = ok && fwrite(&h, sizeof h, 1, f) == 1 && fwrite(&c, sizeof c, 1, f) == 1 && (!h.n || fwrite(kv.second.v.data(), h.n, 1, f) == 1);
+		}
 		ok = fclose(f) == 0 && ok;
 		std::error_code ec;
 		if (ok) std::filesystem::rename(tmp, path, ec);
@@ -237,14 +271,48 @@ size_t prepBytes;
 // Each gun's firing-frame Preps (ddflash::Prep in WritePrep's form, a few hundred kB each), kept in memory and in
 // <gun>.ddfl beside the tint cache, so a firing frame's layers, metal mask and lookups are worked out once, ever. Keyed by
 // FlashKey, which hashes the frame's sprite file and those of its pre-shot and normal frames, so a changed sprite misses;
-// a file from another build of the converter is discarded whole. The game thread loads a gun's file when its first ammo
-// set is queued; the worker adds to it and saves it. Under mtx.
+// a file from other gun drawing code is discarded whole. The game thread loads a gun's file when its first ammo set is
+// queued; the worker adds to it and saves it. Under mtx.
 std::map<std::string, FileCache> flashFiles;
 ddtint::Key FlashVersion()	// the Prep's own code, and the planning here that picks a firing frame's pre-shot and candidate frames
 {
-	static const char stamp[] = "dd_tint flash plan; built " __DATE__ " " __TIME__;
+	static const char stamp[] = "dd_tint flash plan 2";	// PrepVersion covers this file's code (DD_GUNDRAW_SOURCES)
 	static const ddtint::Key k = ddtint::HashBytes(stamp, sizeof stamp, ddflash::PrepVersion());
 	return k;
+}
+
+// Deletes the cache files this game cannot read (written by other gun drawing code, or not cache files at all) and
+// temporary files a day old (left by a game that stopped while saving). Run by the worker before its first set, so no
+// save of this game races it. Another game on the same folder with other code has its files deleted here and writes
+// them again; nothing is mixed.
+void CleanCacheDir()
+{
+	if (cacheDir.empty()) return;
+	int gone = 0, kept = 0;
+	try
+	{
+		const auto now = std::filesystem::file_time_type::clock::now();
+		for (const auto &f : std::filesystem::directory_iterator(cacheDir))
+		{
+			std::error_code ec;
+			const std::string ext = f.path().extension().string(), path = cacheDir + "/" + f.path().filename().string();
+			bool drop = false;
+			if (ext == ".tmp") drop = now - f.last_write_time(ec) > std::chrono::hours(24) && !ec;
+			else if (ext == ".ddtc" || ext == ".ddfl")
+			{
+				ddtint::Key have{};
+				if (FILE *h = fopen(path.c_str(), "rb"))
+				{
+					drop = fread(&have, sizeof have, 1, h) != 1 || !(have == (ext == ".ddtc" ? ddtint::VersionKey() : FlashVersion()));
+					fclose(h);
+				}
+				kept += !drop;
+			}
+			if (drop && std::filesystem::remove(f.path(), ec)) gone++;
+		}
+	}
+	catch (const std::exception &) {}	// a folder that cannot be listed: nothing to clean
+	DD_DebugPrintf("tint: cache folder %s: %d files kept, %d old ones deleted\n", cacheDir.c_str(), kept, gone);
 }
 
 // A frame's fingerprint: its sprite file's bytes, size and offsets, hashed without decoding the picture (game thread).
@@ -394,19 +462,23 @@ const ddflash::Packed &FlashPrep(Set *s, Entry *e)
 		std::lock_guard<std::mutex> lock(mtx);
 		have = flashFiles[s->name.GetChars()].Get(e->key, bytes);
 	}
-	if (have && !ddflash::ReadPrep(bytes.data(), bytes.size(), *p))
+	if (have && !ddflash::ReadPrep(bytes.data(), bytes.size(), *p)) have = false;
+	if (!have && e->full.empty())
 	{
-		have = false;
-		DD_DebugPrintf("tint: stored flash layers of %s damaged, worked out again\n", e->src->GetName().GetChars());
-	}
-	if (!have && e->full.empty())	// stored, so its source was not read, but unreadable: an empty frame until the next build
-	{
+		// Stored, so its source was not read, yet unreadable though its check passed: only a fault in the code that wrote it
+		// can do that (a damaged entry is left out when the file is loaded, and worked out as missing). This set shows the
+		// frame empty; it is not kept, and the entry is dropped from the file, so the next set of the gun and the next
+		// session read the sources and work it out.
+		DD_DebugPrintf("tint: stored flash layers of %s unreadable, dropped; empty in this set\n", e->src->GetName().GetChars());
 		ddflash::Decomp none;
 		none.gun.assign(size_t(ddtint::CanvasW) * ddtint::CanvasH * 4, 0); none.flash = none.halo = none.gun;
 		none.light.assign(size_t(ddtint::CanvasW) * ddtint::CanvasH, 0); none.change.assign(none.light.size() * 3, 0.0);
-		*p = ddflash::MakePrep(std::move(none), s->name.GetChars());
+		thread_local ddflash::Packed empty;
+		empty = ddflash::Pack(ddflash::MakePrep(std::move(none), s->name.GetChars()));
 		std::lock_guard<std::mutex> lock(mtx);
-		flashFiles[s->name.GetChars()].m.erase(e->key);
+		FileCache &f = flashFiles[s->name.GetChars()];
+		f.m.erase(e->key); f.dirty = true;
+		return empty;
 	}
 	else if (!have)
 	{
@@ -631,6 +703,7 @@ void FreeScratch()
 
 void Work()
 {
+	CleanCacheDir();
 	bool scratchHeld = false;
 	for (;;)
 	{
