@@ -12,7 +12,6 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 
 ## Waiting for your approval
 
-- [Draw the guns on the graphics card](refinement/gunflash-04-gpu.md): move the work to the GPU as far as possible, aiming for under 20 ms, and check every pixel against the Python. (**urgent**, sent back)
 - [Monster hits use Daggerfall's resistances by damage type](refinement/armor-01-damage-types.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 01. (**high**)
 - [Armor reduces physical damage](refinement/armor-02-armor-and-physical-resistance.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 02, after `armor` 01. (**high**)
 - [Enemies without blood don't bleed](refinement/ammotypes-10-enemies-without-blood.md): skeletons, machines and the like take no bleeding damage. (**medium**)
@@ -234,4 +233,6 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 
 ## Other
 
+- [Gun drawing box format](backlog/gun-drawing-box-format.md): store the flash layers and textures cut to the gun's box instead of whole 640x480 canvases.
 - [Loud ammo plays louder than normal](backlog/loud-ammo-over-100-volume.md): some ammos play louder than a gun's normal volume. Holds the owner's numbers.
+- [Release the monster viewer as a public tool](backlog/monster-viewer-public-tool.md): a clean, separate download that reads monster data straight from PK3 files or folders.

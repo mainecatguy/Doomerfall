@@ -4,6 +4,7 @@ Priority: urgent
 Feature: Gun materials
 Order: 4
 Sent back: 2026-12-14, Waits on the owner: is the remaining time acceptable, or should drawing move to the graphics card? All guns match pixel for pixel and the rare wrong frame is fixed. Median 15 ms from disk and 6 ms after an ammo change, but the slowest gun (Widowmaker SMG) takes 89 and 40 ms. Moving its layers to the card and back alone takes 67-71 ms from disk; cutting layers to the gun's box on the CPU is untried. Also: the drawing threads keep about 5 MB each (70 MB at 14 threads). Branch agent/gunflash-20261214-025804, notes work/notes/20261214-025804.md, demo review/gunflash-04b/play.bat. Not merged.
+Closed: 2026-12-14, Owner, 2026-12-14: "Merge up gun drawing including the widowmaker, 80ms is going to be good enough." The faster drawing on the processor is merged (29127f9c); no graphics card version is needed.
 Summary: move the work to the GPU as far as possible, aiming for under 20 ms, and check every pixel against the Python.
 
 Approved by the owner, 2026-12-13. Model: opus. Lane: `gunflash` 04 of 5, on the same branch, after 03. If 03 already

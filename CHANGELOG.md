@@ -5,9 +5,13 @@ What is done on the project, newest first. Agents do not need to read this unles
 ## Current state
 
 - **Current game:** run `D:\dev\DoomDaggerfall-loop\play\play.bat`, then choose New Game. It is built from `integration` at `f0e1ed9f` (2026-12-13). Rebuild it with `python scripts/play/install.py` (copying a newer build there needs the owner's OK).
-- **Integration:** `7c88f9af` (2026-12-14). The sections below say what each merge added.
+- **Integration:** `753c1269` (2026-12-14). The sections below say what each merge added.
 
 ## 2026-12-14
+
+- The loaded ammo now changes a gun's muzzle flash in hand (for example Daedric's dark red against Regular's orange) on 97 DRLA bullet and shell guns, matching the reference pictures pixel for pixel in every ammo and material. Gun drawing moved into the engine and runs on many processor threads: with 14 threads, from the disk cache, the median gun is ready in 15 ms and an ammo change takes 6 ms, but the slowest (Widowmaker SMG) takes 89 ms and 40 ms; a first equip with nothing cached has a median of 44 ms, with 9 of 105 guns under 20 ms and the Widowmaker SMG at 380 ms. It stays on the processor; no graphics card version is needed (owner, 2026-12-14: "80ms is going to be good enough"). Changing ammo by reloading in a real Daggerfall session was not checked, and nothing was played by hand. ([notes](work/notes/20261213-222034.md), [speed-ups](work/notes/20261214-000934.md), [precalculation](work/notes/20261214-012916.md), [threads](work/notes/20261214-025804.md))
+
+- The gun material test now matches the new log lines that name the ammo and skips guns whose hotkey was full (test tool only).
 
 - Review only, with a new test tool: every bullet gun (8 in Doom, 79 in DRLA with every mod pack) was fired with Black Powder in the real game, and none crashed. Most guns pause correctly, but Doom's own Pistol and Chaingun ignore Black Powder entirely, the two kinds of Minigun behave in opposite ways, the dual Uzis stutter, a few guns fire faster than with Regular Bullets, quick taps are dropped, and one DRLA gun stops after one shot; suspected bugs and two questions were filed. ([notes](work/notes/20261214-034834.md))
 
