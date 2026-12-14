@@ -1197,6 +1197,9 @@ class Inventory : Actor
 	virtual double ModifySpread(Weapon weap, double factor) { return factor; }
 	// Doomerfall: lets an item on the player (the loaded ammo) change one shot after the two above (StateProvider.DD_Shot).
 	virtual void ModifyShot(DDShot shot) {}
+	// Doomerfall: tells an item on the player that the held gun fired: a bullet or projectile call (after ModifyShot,
+	// missile is the projectile or null) or a rail (missile null). For the loaded ammo's shot sound.
+	virtual void GunFired(Weapon weap, class<Actor> missile) {}
 
 	virtual Vector3, Vector3 ModifyBob3D(Vector3 Translation, Vector3 Rotation, double ticfrac) {return Translation, Rotation;}
 

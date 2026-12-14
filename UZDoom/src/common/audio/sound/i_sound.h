@@ -114,6 +114,11 @@ public:
 	// Changes a channel's pitch.
 	virtual void ChannelPitch(FISoundChannel *chan, float volume) = 0;
 
+	// Doomerfall: bass and treble of a channel (its DD_Bass, DD_Treble), for the loaded ammo's shot (dd_shotsound.cpp).
+	// A sound started while DD_NextBass or DD_NextTreble is set gets that tone before it plays.
+	virtual void DD_ChannelTone(FISoundChannel *chan) {}
+	float DD_NextBass = 0.f, DD_NextTreble = 0.f;
+
 	// Marks a channel's start time without actually playing it.
 	virtual void MarkStartTime (FISoundChannel *chan, float startTime = 0.f) = 0;
 
