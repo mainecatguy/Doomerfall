@@ -63,19 +63,25 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // The shells card (ammotypes/02, owner 2026-12-13) gives each shell that changes what a barrel fires its total
         // damage as its bonus; Doom's effect for it (DoomerfallAmmoShells.zs) only shares that damage out among its slugs,
         // pellets or grains, and Ebony Sand's falls off with distance there. Regular, Silver and Mithril shells keep the
-        // table's bonus; Orichalcum and Daedric keep it until ammotypes/04.
+        // table's bonus. The ammo whose effect is on the hit (ammotypes/04, DoomerfallAmmoHits.zs) gets its hit as its bonus;
+        // the bleeding, burning, fragments and second enemy come on top in Doom.
         static readonly double[][] Own =
         {
             new double[] { Shells, 1, 0.20 }, // Steel Slugs, 120%
             new double[] { Shells, 3, 0.30 }, // Fine Buckshot (Moonstone), 130%
             new double[] { Shells, 4, 0.35 }, // Dwemer Centurion Slugs, 135%
             new double[] { Shells, 5, 0.20 }, // Adamantium Penetrators, 120%
+            new double[] { Shells, 6, 0.00 }, // Orichalcum Razor Buckshot: 100% hit, 100% bleeding
             new double[] { Shells, 8, 3.00 }, // Ebony Sand, 400% up close
+            new double[] { Shells, 9, 0.50 }, // Daedric Shells: 150% hit, 150% burn
             // Bullets: Gemini Rounds, Small Gauge and Black Powder deal their damage through Doom's shot (140%, 185% and
             // 340% of a Regular bullet, DoomerfallAmmoBullets.zs), which replaces the tier's bonus (ammotypes bullets card).
             new double[] { Bullets, 3, 0.00 },
             new double[] { Bullets, 6, 0.00 },
             new double[] { Bullets, 8, 0.00 },
+            new double[] { Bullets, 4, 0.35 }, // Dwemer Frag Rounds: 135% hit, fragments on top
+            new double[] { Bullets, 5, 0.20 }, // Adamantium Bullets: 120% hit, passes into 1 more enemy
+            new double[] { Bullets, 9, 0.50 }, // Daedric Bullets: 150% hit, 150% burn, passes into 1 more enemy
         };
 
         static DoomerfallAmmoTiers()
@@ -146,12 +152,25 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // Ammo whose shot itself changes (DoomerfallAmmoBullets.zs) says what it does instead of a bonus.
         static string ShotText(int type, int tier)
         {
+            if (type == Shells)
+            {
+                switch (tier)
+                {
+                    case 5: return "+20% damage, and each hit passes into one more enemy";
+                    case 6: return "no damage bonus, but each hit makes the enemy bleed for as much again over 3 seconds";
+                    case 9: return "+50% damage, each hit passes into one more enemy and sets it burning for as much again";
+                    default: return null;
+                }
+            }
             if (type != Bullets) return null;
             switch (tier)
             {
                 case 3: return "two bullets from every round, each 70% damage (140%)";
+                case 4: return "+35% damage, and each hit throws three fragments behind the enemy, each a third of the hit";
+                case 5: return "+20% damage, and each hit passes into one more enemy";
                 case 6: return "a small shell of five pellets, each 37% damage (185%), spread like a shotgun";
-                case 8: return "340% damage, but the gun pauses between shots (half the firing speed)";
+                case 8: return "340% damage and passes into one more enemy, but the gun pauses between shots (half the firing speed)";
+                case 9: return "+50% damage, each hit passes into one more enemy and sets it burning for as much again";
                 default: return null;
             }
         }

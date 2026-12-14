@@ -766,9 +766,25 @@ puts its material first, such as Silver Bullets.
 - **Orichalcum (Small Gauge):** every round is a small shell of five pellets at 37% damage each (185% in all), spread
   like a shotgun's. The gun still counts as its own kind: a pistol is still a pistol.
 - **Ebony (Black Powder):** one bullet at 340% damage, but the gun rests on its idle frame between shots, so it fires at
-  half its normal speed. Reloading is not slowed.
+  half its normal speed. Reloading is not slowed. Each bullet also passes into one more enemy.
 
 Flat skill bonuses count once per shot: Gemini's two bullets and Small Gauge's five pellets share one.
+
+**Ammo that pierces, bleeds, burns and fragments.** Some tiers do something extra where they hit:
+
+- **Adamantium bullets and shells:** each bullet or slug passes through its enemy into one more behind it, which takes
+  full damage. Bullets +20%, shells +20% (half the pellets, each far heavier).
+- **Dwemer bullets (Frag Rounds):** +35% damage, and each hit throws three fragments behind the enemy, each worth a
+  third of the hit. With Pistols 100 on a pistol, that makes six fragments.
+- **Orichalcum shells (Razor Buckshot):** normal damage, and every pellet that hits makes the enemy bleed for as much
+  again over 3 seconds. Bleeding stacks without limit.
+- **Daedric bullets and shells:** +50% damage, each hit passes into one more enemy, and every enemy hit burns for as
+  much again over 3 seconds, stacking without limit. It is the same burn plasma sets, so plasma at Energy Weapons 50 or
+  more can set it off.
+
+Passing through adds to the skills: with Automatics 50 or Rifles 50, an Adamantium bullet goes through two enemies
+instead of one. These effects come only from guns that fire bullets or pellets; a gun that fires projectiles or a
+rail keeps the tier's ordinary damage bonus instead.
 
 **Changing ammo.** The **Change Ammo** control (**V**; Options, Customize Controls, Doomerfall Controls) loads the next tier
 you carry for the gun in your hands. The gun reloads with it, and a notice such as "Loading Silver Bullets." shows at

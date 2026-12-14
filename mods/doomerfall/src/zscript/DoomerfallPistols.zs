@@ -204,7 +204,9 @@ class DoomerfallPistols : StaticEventHandler
 	Array<double> qX, qY, qZ, qDX, qDY, qDZ;
 	Array<int> qDamage;
 	Array<Name> qType;
-	int dealing;            // EDeal while this handler's own damage is being dealt
+	Array<int> qN;                // a burst's own fragments (Pistols 100), counted as it was queued
+	Array<int> qXn, qXbp, qXturn; // fragments the loaded ammo adds to it (AddFragments), their share and lock-on
+	int dealing;           // EDeal while this handler's own damage is being dealt
 	int carried;            // the damage the carry-through being dealt carries
 	DoomerfallPistolTracer tracer;
 
@@ -253,6 +255,35 @@ class DoomerfallPistols : StaticEventHandler
 		qDX.Push(dir.X); qDY.Push(dir.Y); qDZ.Push(dir.Z);
 		qDamage.Push(damage);
 		qType.Push(type);
+		qN.Push(kind == DealFragment ? Rule(Fragments) : 0);
+		qXn.Push(0); qXbp.Push(0); qXturn.Push(0);
+	}
+
+	// The loaded ammo's fragments (DoomerfallAmmoHits.zs, Dwemer Frag Rounds): n more fragments of this hit, each bp of
+	// its damage, locking on within turnCdeg. On a pistol hit that already bursts (Pistols 100) they join its V, so the
+	// two add up; otherwise they burst on their own, from the shot's line as a pistol hit's would.
+	static void AddFragments(Actor victim, Actor src, Actor inf, int hit, Name type, int n, int bp, int turnCdeg)
+	{
+		let h = DoomerfallPistols(StaticEventHandler.Find("DoomerfallPistols"));
+		if (!h || !victim || !src || !src.player || n <= 0 || h.dealing != DealNone) return;
+		int last = h.qKind.Size() - 1;
+		// This hit's own pistol burst, queued just before in this same damage event (the same conditions as there).
+		bool joined = FromGun(src, inf) && Rule(Fragments) > 0 && Rule(FragmentBp) > 0 && last >= 0
+			&& h.qKind[last] == DealFragment && h.qFrom[last] == victim && h.qShooter[last] == src;
+		if (!joined)
+		{
+			Vector3 at = victim.pos + (0, 0, victim.height / 2);
+			Vector3 eye = src.pos + (0, 0, src.player.viewz - src.pos.z);
+			Vector3 dir = inf ? inf.pos - eye : at - eye;
+			if (inf) at.Z = clamp(inf.pos.Z, victim.pos.Z, victim.pos.Z + victim.height);
+			if (dir.XY.Length() <= 0) return;
+			h.Queue(DealFragment, victim, src, at, (dir.XY.Unit(), 0), hit, type);
+			last = h.qKind.Size() - 1;
+			h.qN[last] = 0;
+		}
+		h.qXn[last] += n;
+		h.qXbp[last] = bp;
+		h.qXturn[last] = turnCdeg;
 	}
 
 	override void WorldTick()
@@ -264,11 +295,11 @@ class DoomerfallPistols : StaticEventHandler
 			if (!shooter || shooter.health <= 0) continue;
 			Vector3 at = (qX[i], qY[i], qZ[i]), dir = (qDX[i], qDY[i], qDZ[i]);
 			if (qKind[i] == DealCarry) CarryOn(qFrom[i], shooter, at, dir, qDamage[i], qType[i]);
-			else Burst(qFrom[i], shooter, at, dir, qDamage[i], qType[i]);
+			else Burst(qFrom[i], shooter, at, dir, qDamage[i], qType[i], qN[i], qXn[i], qXbp[i], qXturn[i]);
 		}
 		qKind.Clear(); qFrom.Clear(); qShooter.Clear();
 		qX.Clear(); qY.Clear(); qZ.Clear(); qDX.Clear(); qDY.Clear(); qDZ.Clear();
-		qDamage.Clear(); qType.Clear();
+		qDamage.Clear(); qType.Clear(); qN.Clear(); qXn.Clear(); qXbp.Clear(); qXturn.Clear();
 
 		if (!DoomerfallRules.HasCharacter()) return; // Rules come from Daggerfall's character only.
 		for (int i = 0; i < MAXPLAYERS; i++)
@@ -282,7 +313,7 @@ class DoomerfallPistols : StaticEventHandler
 	{
 		qKind.Clear(); qFrom.Clear(); qShooter.Clear();
 		qX.Clear(); qY.Clear(); qZ.Clear(); qDX.Clear(); qDY.Clear(); qDZ.Clear();
-		qDamage.Clear(); qType.Clear();
+		qDamage.Clear(); qType.Clear(); qN.Clear(); qXn.Clear(); qXbp.Clear(); qXturn.Clear();
 	}
 
 	// The first thing this line hits that a bullet would: a live shootable actor (not the player, not skip) or a wall.
@@ -331,11 +362,13 @@ class DoomerfallPistols : StaticEventHandler
 	}
 
 	// The fragments of one hit: a V of straight lines behind the enemy, each turning to an enemy close to its path.
-	void Burst(Actor from, Actor shooter, Vector3 at, Vector3 dir, int hit, Name type)
+	// own: Pistols 100's fragments; xn more from the loaded ammo (AddFragments), each xbp of the hit.
+	void Burst(Actor from, Actor shooter, Vector3 at, Vector3 dir, int hit, Name type, int own, int xn, int xbp, int xturn)
 	{
-		int n = Rule(Fragments);
-		int damage = max(1, int(round(hit * Rule(FragmentBp) / 10000.)));
-		double turn = Rule(FragmentTurnCdeg) / 100.;
+		int n = own + xn;
+		int ownDamage = max(1, int(round(hit * Rule(FragmentBp) / 10000.)));
+		int xDamage = max(1, int(round(hit * xbp / 10000.)));
+		double turn = max(own > 0 ? Rule(FragmentTurnCdeg) : 0, xn > 0 ? xturn : 0) / 100.;
 		if (from && dir.XY.Length() > 0) at += (dir.XY.Unit() * from.radius, 0); // out of the far side of the enemy
 		double yaw = atan2(dir.Y, dir.X), pitch = -asin(clamp(dir.Z, -1., 1.));
 
@@ -357,6 +390,7 @@ class DoomerfallPistols : StaticEventHandler
 
 		for (int k = 0; k < n; k++)
 		{
+			int damage = k < own ? ownDamage : xDamage;
 			double a = n > 1 ? yaw - half + k * FragmentV / (n - 1) : yaw;
 			Vector3 fdir = (cos(a) * cos(pitch), sin(a) * cos(pitch), -sin(pitch));
 			let victim = TraceFrom(from, shooter, at, fdir, FragmentRange);

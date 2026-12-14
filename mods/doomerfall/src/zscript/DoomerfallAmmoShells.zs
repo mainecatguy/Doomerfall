@@ -76,6 +76,7 @@ class DoomerfallAdamantiumPenetrators : DoomerfallShellEffect
 	override double OwnBonus() { return 0.20; }
 	override int Projectiles(int pellets, int barrels) { return max(barrels, (pellets + 1) / 2); }
 	override double Spread(double s) { return Tighter(s, 2, 0.6); }
+	override int Pierce() { return 1; } // passes into 1 more enemy, at full damage (DoomerfallAmmoHits.zs)
 }
 
 // 400% total up close: 10 grains for each pellet, fired as at most HITS real hits a pull, each worth several grains (the

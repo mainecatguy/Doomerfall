@@ -23,6 +23,13 @@ class DoomerfallAmmoEffect abstract play
 	// The factor on a hit this effect could not change (a projectile, its explosion, a rail, a fixed-pattern shot), which
 	// does not fire as this ammo: it puts back the material's general bonus in place of the ammo's own total.
 	virtual double Unreached() { return 1; }
+
+	// What its bullets do when they hit (DoomerfallAmmoHits.zs, card ammotypes/04): enemies passed into, burn and bleed as
+	// a share of the hit's damage, and fragments.
+	virtual int Pierce() { return 0; }
+	virtual double BurnShare() { return 0; }
+	virtual double BleedShare() { return 0; }
+	virtual int Fragments() { return 0; }
 }
 
 class DoomerfallAmmoShots : StaticEventHandler
@@ -71,6 +78,13 @@ class DoomerfallAmmoShots : StaticEventHandler
 		return h.effects[type * DoomerfallAmmoTiers.TIERCOUNT + tiers.loadedTier];
 	}
 
+	// The effect firing from this gun: the loaded ammo's, or the test hook's (dd_ammoshot_test).
+	static DoomerfallAmmoEffect Active(Weapon w)
+	{
+		let e = Loaded(w);
+		return e ? e : DoomerfallAmmoShotTest.Effect();
+	}
+
 	// Unreached of the ammo loaded in this gun, 1 without an effect.
 	static double UnreachedBy(Weapon w)
 	{
@@ -90,6 +104,7 @@ class DoomerfallAmmoShots : StaticEventHandler
 			let mo = playeringame[i] ? players[i].mo : null;
 			if (mo && mo.health > 0 && !mo.FindInventory("DoomerfallAmmoShot")) mo.GiveInventory("DoomerfallAmmoShot", 1);
 			if (mo && mo.health > 0 && !mo.FindInventory("DoomerfallPowderPause")) mo.GiveInventory("DoomerfallPowderPause", 1); // DoomerfallAmmoBullets.zs
+			if (mo && mo.health > 0 && !mo.FindInventory("DoomerfallAmmoHitRecord")) mo.GiveInventory("DoomerfallAmmoHitRecord", 1); // DoomerfallAmmoHits.zs
 		}
 	}
 }
@@ -107,8 +122,7 @@ class DoomerfallAmmoShot : Inventory
 
 	override void ModifyShot(DDShot shot)
 	{
-		let e = DoomerfallAmmoShots.Loaded(shot.weap);
-		if (!e) e = DoomerfallAmmoShotTest.Effect(); // test hook: dd_ammoshot_test (DoomerfallAmmoShotTest.zs)
+		let e = DoomerfallAmmoShots.Active(shot.weap); // or the test hook's: dd_ammoshot_test (DoomerfallAmmoShotTest.zs)
 		if (e) e.Shoot(shot);
 	}
 }

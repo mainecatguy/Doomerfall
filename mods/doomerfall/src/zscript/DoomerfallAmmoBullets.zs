@@ -138,6 +138,7 @@ class DoomerfallBlackPowder : DoomerfallAmmoBullet
 
 	override int Tier() { return 8; }
 	override double OldBonus() { return 1.00; }
+	override int Pierce() { return 1; } // passes into 1 more enemy (DoomerfallAmmoHits.zs)
 
 	override void Shoot(DDShot shot)
 	{
