@@ -1,5 +1,8 @@
 # Research: which rifles are in DRLA and DRLAX
 
+Feature: unknown
+Closed: 2026-12-13, finished: skillresearch 01, notes work/notes/20261126-003658.md
+
 **Waiting on:** owner moving it to todo. Research only.
 
 Owner (2026-11-25): rifles probably can't share the pistol skill group ("Rifles and Pistols"), because some rifles are

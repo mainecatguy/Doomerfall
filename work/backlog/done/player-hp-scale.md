@@ -1,5 +1,8 @@
 # Player HP on Doom's scale
 
+Feature: unknown
+Closed: 2026-12-13, finished: hpformula 01 and 02
+
 **Moved to todo** (owner, 2026-11-25): the decided formula is in `gamedesign/hp.md`, card `work/queue/hpformula`. The
 notes below are the history of the discussion.
 

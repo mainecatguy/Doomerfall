@@ -1,5 +1,8 @@
 # Dungeon actions: show text and riddles (types 11, 12)
 
+Feature: unknown
+Closed: 2026-12-13, finished: mainquest 01
+
 **In todo (owner approved 2026-12-02):** `mainquest 01`. Kept as reference for that card and for the other dungeon action items, which share its trigger route.
 
 Source: the record survey, `work/notes/20261124-104520-record-types.md` (branch `overnight/records`), and its proposed

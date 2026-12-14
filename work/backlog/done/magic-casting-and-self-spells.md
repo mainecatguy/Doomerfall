@@ -1,5 +1,8 @@
 # Magic: casting and self spells
 
+Feature: unknown
+Closed: 2026-12-13, finished: magic 01
+
 **In todo (owner approved 2026-12-02):** `magic 01`. Kept as reference for that card.
 
 Doom has no spell casting today. Daggerfall runs effects on its own entities; self-delivered effects therefore run in Daggerfall unchanged, and Doom only mirrors what changes play.
