@@ -361,7 +361,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour. A shot keeps the bonus of the gun and ammo that fired it, even after a gun switch (tested only with a stand-in for Daggerfall).
 - Missing: Daggerfall's material hit bonus is not yet a damage bonus.
-- Open work: backlog/tint-prefetch.md, queue/gunflash/ran/01.opus.port-to-engine.md, queue/gunflash/ran/02.opus.audit-and-simple-speedups.md, queue/gunflash/03.opus.precalculate.md, queue/gunflash/held/04.opus.gpu.md, backlog/ammo-and-materials-mod.md, queue/gunflash/held/05.opus.review-the-precalculations.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md
+- Open work: backlog/tint-prefetch.md, queue/gunflash/ran/01.opus.port-to-engine.md, queue/gunflash/ran/02.opus.audit-and-simple-speedups.md, queue/gunflash/ran/03.opus.precalculate.md, queue/gunflash/04.opus.gpu.md, backlog/ammo-and-materials-mod.md, queue/gunflash/held/05.opus.review-the-precalculations.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md
 - Lanes: weaponmaterials, materials, doommaterial, materialtint, droplabel
 - Checked: 2026-12-14
 - Test save: Gun Test
