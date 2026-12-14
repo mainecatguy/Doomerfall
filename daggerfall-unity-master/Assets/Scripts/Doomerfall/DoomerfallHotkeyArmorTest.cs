@@ -16,6 +16,7 @@ using DaggerfallWorkshop.Game.MagicAndEffects;
 using DaggerfallWorkshop.Game.MagicAndEffects.MagicEffects;
 using DaggerfallWorkshop.Game.Serialization;
 using DaggerfallConnect;
+using DaggerfallConnect.FallExe;
 using UnityEngine;
 
 namespace DaggerfallWorkshop.Game.Doomerfall
