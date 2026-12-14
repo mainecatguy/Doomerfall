@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-UZDOOM = r"D:\dev\DoomDaggerfall-build\uzdoom\Release\uzdoom.exe"
+UZDOOM = os.environ.get("DD_PARITY_UZDOOM", r"D:\dev\DoomDaggerfall-build\uzdoom\Release\uzdoom.exe")  # a newer build
 IWAD = r"D:\dev\DoomDaggerfall\GameResources\wads\DOOM2.WAD"
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 DEFAULT = ["Privateer's Hold", "Scourg Barrow", "#1001", "#630439035", "#6634853", "#19021260", "#83032363"]
@@ -79,7 +79,7 @@ def main():
             f.write("[GlobalSettings]\nqueryiwad=false\nvid_fullscreen=false\nwin_maximized=false\n")
         with open(os.path.join(par, "run.cfg"), "w", newline="\n") as f:
             f.write(f"wait {tics}; quit\n")
-        cmd = [sys.executable, QUIET, "--timeout", str(max(45, tics // 35 + 40)), "--cwd", par, "--", UZDOOM, "-iwad", IWAD,
+        cmd = [sys.executable, QUIET, "--timeout", str(max(45, tics // 35 * 3 + 60)), "--cwd", par, "--", UZDOOM, "-iwad", IWAD,
                "-file", wad, os.path.join(HERE, "exact_parity"), os.path.join(par, "lumps"),
                "-config", os.path.join(par, "doom.ini"), "-nomonsters", "-skill", "3",
                "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0",
