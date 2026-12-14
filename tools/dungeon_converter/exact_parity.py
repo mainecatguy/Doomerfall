@@ -1,6 +1,6 @@
 """Point collision parity regression test: Daggerfall's colliders against UZDoom's real collision on a converted map.
 
-Usage: python exact_parity.py <DungeonConverter.dll> <out dir> [dungeon ...] [--grid] [--pitch 8] [--reach]
+Usage: python exact_parity.py <DungeonConverter.dll> <out dir> [dungeon ...] [--grid] [--pitch 8] [--reach] [--exe uzdoom.exe]
 For each dungeon: converts it (--exact-shape, or today's grid with --grid), lists sample points with the Daggerfall
 side (ExactParity.cs), asks UZDoom (through quiet_run, private desktop) whether a standing body fits at each, and
 reports invisible walls (blocked in Doom, free in Daggerfall), missing geometry (free in Doom, blocked in Daggerfall)
@@ -26,6 +26,10 @@ def main():
     if "--pitch" in args:
         pitch = args[args.index("--pitch") + 1]
         del args[args.index("--pitch"):args.index("--pitch") + 2]
+    global UZDOOM
+    if "--exe" in args:  # another engine build
+        UZDOOM = args[args.index("--exe") + 1]
+        del args[args.index("--exe"):args.index("--exe") + 2]
     reach = "--reach" in args  # exteriors: sample only where Daggerfall's capsule flood gets (ExactReachCheck.cs)
     args = [a for a in args if a not in ("--grid", "--reach")]
     dll, out = args[0], os.path.abspath(args[1])

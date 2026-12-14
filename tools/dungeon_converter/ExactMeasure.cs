@@ -28,7 +28,9 @@ static partial class Program
         }
         if (wad.StartsWith("columns:")) // the same at many points, "x,y;x,y;...": one line per point, "COL x y lo-hi lo-hi ..."
         {
-            foreach (var p in wad.Substring(8).Split(';', StringSplitOptions.RemoveEmptyEntries))
+            string pts = wad.Substring(8);
+            if (pts.StartsWith("@")) pts = File.ReadAllText(pts.Substring(1)).Replace("\r", "").Replace('\n', ';'); // "columns:@file", one x,y per line
+            foreach (var p in pts.Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
                 var at = p.Split(',').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();
                 Console.WriteLine(FormattableString.Invariant($"COL {at[0]} {at[1]}") + string.Concat(XColumn(at[0], at[1]).Select(v => FormattableString.Invariant($" {v.Lo:F1}:{v.Hi:F1}"))));
