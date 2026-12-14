@@ -12,4 +12,5 @@ then deletes it.
   2. `ammotypes` 02 and 03 once `ammotypes` 01 is merged, and `projectiletag` 02 once both 01s are merged. All three can run together.
   3. `ammotypes` 04 after 02 and 03, and `ammotypes` 06 after 02
   4. `ammotypes` 07, after 04
+  5. `ammotypes` 08 at any point after 03
   - `ammotypes` 05 and `burstreset` 01 can run at any point.

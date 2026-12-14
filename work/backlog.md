@@ -20,6 +20,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Review when gun drawing is precalculated, where it's stored, and how it stays correct](refinement/gunflash-05-review-the-precalculations.md): a report for the owner on when the precalculations are made, where they are kept, and how they are maintained and invalidated. (**critical**)
 - [Ammo hits look different](refinement/ammotypes-06-hit-effects.md): Silver, Moonstone and Ebony Sand hit effects, with Silver's copied into our mod. (**critical**)
 - [The new ammos have names and descriptions](refinement/ammotypes-07-names-and-text.md): names such as Steel Slugs and Ebony Black Powder, item text, and the manual. (**critical**)
+- [Review Black Powder on every bullet gun](refinement/ammotypes-08-review-black-powder-on-every-bullet-gun.md): try every bullet gun in DRLA and base Doom with Black Powder and report which ones behave oddly. (**critical**)
 - [Monster hits use Daggerfall's resistances by damage type](refinement/armor-01-damage-types.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 01. (**high**)
 - [Armor reduces physical damage](refinement/armor-02-armor-and-physical-resistance.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 02, after `armor` 01. (**high**)
 - [Invisible walls in dungeons where Daggerfall has open air](refinement/invisible-walls-open-air.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `dungeonair` 01. (**high**)
