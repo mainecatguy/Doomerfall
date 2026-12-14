@@ -49,14 +49,14 @@ class E1Ammo : EventHandler
 		if (level.maptime == 15)
 		{
 			%SETUP%
-			imp = Actor.Spawn("DoomImp", mo.Vec3Angle(160, mo.angle), NO_REPLACE);
-			imp.health = 1000000; imp.bNoPain = true; imp.Speed = 0; imp.bDormant = true;
+			imp = Actor.Spawn("E1Target", mo.Vec3Angle(160, mo.angle), NO_REPLACE);
 		}
-		static const String Guns[] = { "RLPistol", "RLShotgun", "RLPlasmaRifle" };
-		static const String Stock[] = { "Pistol", "Shotgun", "PlasmaRifle" };
-		static const String Ammo[] = { "Clip", "Shell", "Cell" };
+		static const String Guns[] = { "RLPistol", "RLShotgun", "RLPlasmaRifle", "E1AccurateGun" };
+		static const String Stock[] = { "Pistol", "Shotgun", "PlasmaRifle", "E1AccurateGun" };
+		static const String Ammo[] = { "Clip", "Shell", "Cell", "Clip" };
 		p.attackdown = false;
-		if (step >= 3) return;
+		if (level.maptime == 16) Console.Printf("E1AMMO imp %s at %.0f %.0f %.0f, player %.0f %.0f %.0f", imp ? "yes" : "no", imp ? imp.pos.X : 0, imp ? imp.pos.Y : 0, imp ? imp.pos.Z : 0, mo.pos.X, mo.pos.Y, mo.pos.Z);
+		if (step >= 4) return;
 		if (shots == 0 && fireTic == 0)
 		{
 			class<Weapon> k = Guns[step];
@@ -67,7 +67,7 @@ class E1Ammo : EventHandler
 		}
 		if (shots >= 3)
 		{
-			if (level.maptime - fireTic > 40) { step++; shots = 0; fireTic = 0; if (step == 3) Console.Printf("E1AMMO done"); }
+			if (level.maptime - fireTic > 40) { step++; shots = 0; fireTic = 0; if (step == 4) Console.Printf("E1AMMO done"); }
 			return;
 		}
 		if ((p.WeaponState & WF_WEAPONREADY) && p.PendingWeapon == WP_NOCHANGE && p.ReadyWeapon && level.maptime - fireTic > 25)
@@ -79,6 +79,25 @@ class E1Ammo : EventHandler
 			Console.Printf("E1AMMO fire %d %s", shotNo, w.GetClassName());
 			mo.FireWeapon(null);
 		}
+	}
+}
+
+// A target that only takes hits: not a monster, so -nomonsters keeps it, and it bleeds, so a hit draws no puff.
+class E1Target : Actor
+{
+	Default { Health 1000000; Radius 24; Height 56; Mass 100000; +SHOOTABLE +SOLID +NODAMAGETHRUST }
+	States { Spawn: TROO A -1; Stop; }
+}
+
+// A gun whose every shot is A_FireBullets' accurate single bullet (a first shot with no refire).
+class E1AccurateGun : Pistol
+{
+	States
+	{
+	Fire:
+		PISG B 6 A_FireBullets(5.6, 0, 1, 5, "BulletPuff");
+		PISG C 4;
+		Goto Ready;
 	}
 }
 """
@@ -202,10 +221,13 @@ def main():
           "shotgun: every pellet on the imp does 7 x Doom's 1-3 roll")
     check(sgLog and all(re.search(r"\| ammo pellets 7 damage 7\.00 spread (\S+) x 2\.000", l) for l in sgLog),
           "shotgun: spread height set to 2 degrees")
-    pLog = [l for l in logged if "RLPistol kind 0" in l]
-    check(pLog and all("ammo pellets 1 damage 7.00 spread 1.000 x 2.000" in l for l in pLog),
-          "pistol: an accurate bullet (no spread) gets the test ammo's 1 degree wide and 2 high")
+    pLog = [l for l in logged if "RLPistol kind 1" in l]
+    check(pLog and all("spread 4.000 x 0.000 | ammo pellets 1 damage 7.00 spread 5.000 x 2.000" in l for l in pLog),
+          "DRLA pistol (a spread shot of 1): its 4 degrees widened by 1, height set to 2")
     check(ps and all(len([s for s in v[1] if "Puff" in s]) + len(v[2]) == 1 for v in ps), "pistol: 1 bullet a shot")
+    aLog = [l for l in logged if "E1AccurateGun kind 0" in l]
+    check(aLog and all("gun pellets 1 damage 5.00 spread 5.600 x 0.000 | skill pellets 1 damage 5.00 spread 0.000 x 0.000 | ammo pellets 1 damage 7.00 spread 1.000 x 2.000" in l for l in aLog),
+          "accurate bullet: starts with no spread, gets the test ammo's 1 degree wide and 2 high")
     plLog = [l for l in logged if "RLPlasmaRifle kind 3" in l]
     check(bool(plLog), "plasma rifle: its projectile shots reach the hook")
     print(f"RESULT {'FAIL' if fails else 'PASS'}")
