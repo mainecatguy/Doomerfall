@@ -172,6 +172,7 @@ public:
 	void DeleteAll();
 
 	void ReplaceTexture (FTextureID texid, FGameTexture *newtexture, bool free);
+	void ReuseSlot(FTextureID texid, FGameTexture *newtexture);	// [Doomerfall] dd_tint.cpp: deletes the slot's old texture
 
 	int NumTextures () const { return (int)Textures.Size(); }
 

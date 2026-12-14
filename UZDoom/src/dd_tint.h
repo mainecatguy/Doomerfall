@@ -27,10 +27,13 @@ bool DD_TintPickupArt(AActor *pickupDefaults, int material, FTextureID frame, st
 // firing frame's pixels are its whole flash canvas (ddtint::CanvasW x CanvasH).
 double DD_TintTestConvert(const char *cls, int material, int &frames, int ammo = -1);
 const uint32_t *DD_TintTestPixels(const char *cls, int material, FTextureID src, int &w, int &h, int ammo = -1);
-// Frees a converted set (as eviction does). Whether the gun in hand would show the loaded ammo's flash.
+// Deletes a converted set (as eviction does). Whether the gun in hand would show the loaded ammo's flash.
 void DD_TintTestFree(const char *cls, int material, int ammo = -1);
 bool DD_TintTestTakesFlashes(const char *cls);
-// Frees every set of this gun class and drops its prepared frames and layers (-ddflashtime). The class must exist.
+// Deletes every set of this gun class and unloads its prepared frames, layers and files (-ddflashtime). The class must exist.
 void DD_TintTestForget(const char *cls);
+// -ddflashtime: the parts of what the gun drawing holds (dd_tint.cpp, Held), and a converted set's textures.
+void DD_TintTestMemory(size_t (&parts)[6]);
+void DD_TintTestTextures(const char *cls, int material, int ammo, std::vector<FTextureID> &ids);
 // The pre-shot frame the set pairs with this firing frame (invalid for a normal frame).
 FTextureID DD_TintTestPre(const char *cls, int material, FTextureID src);

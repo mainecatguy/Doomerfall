@@ -97,6 +97,8 @@ struct Shot
 void ApplyAmmo(const Prep &p, int ammo, const char *gun, Shot &s);	// s: reused, its canvases' memory kept
 // Frees the canvases this thread keeps between frames (ApplyAmmo, Compose); they are made again on the next frame.
 void FreeScratch();
+size_t ScratchBytes();			// what this thread's canvases hold now
+size_t PrepBytes(const Prep &p);	// what a whole-canvas Prep holds (a drawing thread's unpacked one)
 
 // The frame with the shot drawn on it: the gun in metal (ddtint material index) or its own (-1). out: a whole canvas.
 // analyses: where the lit gun's F14 analysis is kept (it changes with the ammo's light, so it is keyed by the pixels).

@@ -42,35 +42,75 @@ StageClock::~StageClock() { stageNs[stage] += NowNs() - t0; }
 }
 
 const char *DD_TintTestCacheDir();	// dd_tint_test.cpp (-ddtintcache)
-void DD_TintTestMemory(size_t &pictures, size_t &kept);	// dd_tint.cpp
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
 #include <psapi.h>
+#include <dxgi1_4.h>
 #pragma comment(lib, "psapi.lib")
 #endif
+#include "hw_material.h"
+#include "texturemanager.h"
+#include "v_video.h"
 
 namespace
 {
-// "mem: ..." for a DDTIME line: the gun drawing's own counts (finished pictures in sets; kept layers and analysis; cache
-// files on disk, all guns) and the process's private memory, in MB.
-std::string Memory()
+// This process's graphics card memory in MB, as Windows counts it (DXGI, the first adapter; any graphics API), or -1.
+double CardMB()
 {
-	size_t pictures, kept, files = 0;
-	DD_TintTestMemory(pictures, kept);
-	std::error_code ec;	// the cache files on disk: what the game holds of them in memory
-	if (DD_TintTestCacheDir())
-		for (const auto &f : std::filesystem::directory_iterator(DD_TintTestCacheDir(), ec)) files += f.is_regular_file() ? size_t(f.file_size()) : 0;
-	double priv = 0;
+#ifdef _WIN32
+	static IDXGIAdapter3 *adapter = [] {
+		IDXGIAdapter3 *a = nullptr;
+		using Create = HRESULT(WINAPI *)(REFIID, void **);
+		HMODULE dll = LoadLibraryA("dxgi.dll");
+		auto create = dll ? reinterpret_cast<Create>(GetProcAddress(dll, "CreateDXGIFactory1")) : nullptr;
+		IDXGIFactory1 *f = nullptr;
+		IDXGIAdapter1 *a1 = nullptr;
+		if (create && SUCCEEDED(create(__uuidof(IDXGIFactory1), (void **)&f)) && SUCCEEDED(f->EnumAdapters1(0, &a1)))
+		{
+			a1->QueryInterface(__uuidof(IDXGIAdapter3), (void **)&a);
+			a1->Release();
+		}
+		if (f) f->Release();
+		return a;
+	}();
+	DXGI_QUERY_VIDEO_MEMORY_INFO info{};
+	if (adapter && SUCCEEDED(adapter->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info))) return info.CurrentUsage / 1048576.0;
+#endif
+	return -1;
+}
+
+double PrivateMB()
+{
 #ifdef _WIN32
 	PROCESS_MEMORY_COUNTERS_EX pmc{};
-	if (GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&pmc, sizeof pmc)) priv = pmc.PrivateUsage / 1048576.0;
+	if (GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&pmc, sizeof pmc)) return pmc.PrivateUsage / 1048576.0;
 #endif
-	char s[160];
-	snprintf(s, sizeof s, "pictures=%.1fMB kept=%.1fMB files=%.1fMB private=%.0fMB", pictures / 1048576.0, kept / 1048576.0, files / 1048576.0, priv);
+	return 0;
+}
+
+// The gun drawing's own counts (dd_tint.cpp, Held: pictures, records, what the card holds of them, analysis and
+// layers, cache files' contents, threads' scratch, and their total), then the process's private and card memory, in MB.
+std::string Memory()
+{
+	size_t p[6];
+	DD_TintTestMemory(p);
+	const double mb = 1048576.0;
+	char s[256];
+	snprintf(s, sizeof s, "pictures=%.1fMB records=%.1fMB card=%.1fMB kept=%.1fMB files=%.1fMB scratch=%.1fMB held=%.1fMB private=%.0fMB gpu=%.0fMB",
+		p[0] / mb, p[1] / mb, p[2] / mb, p[3] / mb, p[4] / mb, p[5] / mb, (p[0] + p[1] + p[2] + p[3] + p[4] + p[5]) / mb, PrivateMB(), CardMB());
 	return s;
+}
+
+// Puts a converted set's frames on the graphics card as drawing them does (the renderer's own upload).
+void Upload(const std::string &gun, int material, int ammo)
+{
+	std::vector<FTextureID> ids;
+	DD_TintTestTextures(gun.c_str(), material, ammo, ids);
+	for (FTextureID id : ids)
+		if (FMaterial *m = FMaterial::ValidateTexture(TexMan.GetGameTexture(id), 0)) screen->PrecacheMaterial(m, 0);
 }
 
 const int Daedric = 7 + 2;	// Daggerfall material number (ddtint index + 2)
@@ -103,20 +143,27 @@ double Time(const std::string &gun, const char *what, int material, int ammo)
 }
 
 // "switch=A,B": as a player who only switches guns, metals and ammo: each gun in every look with every ammo, one after
-// another, nothing forgotten. Logs the memory after each, then the most the finished pictures held.
-void Switch(const std::vector<std::string> &guns)
+// another, nothing forgotten, each set's frames put on the graphics card. One set per tic, so frames are drawn between
+// them as in play: the renderer finishes uploads and frees deleted textures only when it draws a frame. Logs the memory
+// after each set and at the end of each look, then the most the gun drawing held in all. Returns true when done.
+bool SwitchStep(const std::vector<std::string> &guns)
 {
-	size_t most = 0;
-	for (int material = 1; material <= Daedric; material++)
-		for (int a = 0; a < ddflash::NAMMO; a++)
-			for (const std::string &gun : guns)
-			{
-				Time(gun, "switch", material, a);
-				size_t pictures, kept;
-				DD_TintTestMemory(pictures, kept);
-				most = std::max(most, pictures);
-			}
-	DD_DebugPrintf("DDTIME switch: pictures at most %.1f MB; now %s\n", most / 1048576.0, Memory().c_str());
+	static size_t step, most;
+	const size_t per = guns.size() * ddflash::NAMMO, all = per * Daedric;
+	if (step == all)
+	{
+		DD_DebugPrintf("DDTIME switch: held at most %.1f MB; now %s\n", most / 1048576.0, Memory().c_str());
+		return true;
+	}
+	const int material = 1 + int(step / per), a = int(step % per / guns.size());
+	const std::string &gun = guns[step % guns.size()];
+	Time(gun, "switch", material, a);
+	Upload(gun, material, a);
+	size_t p[6];
+	DD_TintTestMemory(p);
+	most = std::max(most, p[0] + p[1] + p[2] + p[3] + p[4] + p[5]);
+	if (++step % per == 0) DD_DebugPrintf("DDTIME look %d end: %s\n", material, Memory().c_str());
+	return false;
 }
 
 void Sweep(const std::string &gun)
@@ -157,10 +204,20 @@ void Detail(const std::string &gun)
 void DD_FlashTimeTick(FLevelLocals *Level)
 {
 	static bool done;
+	static std::vector<std::string> switching;
+	static auto t0 = std::chrono::steady_clock::now();
 	const char *arg = Args->CheckValue(FArg_ddflashtime);
 	if (done || !arg || Level->maptime < 5) return;
+	if (!switching.empty())
+	{
+		if (!SwitchStep(switching)) return;
+		done = true;
+		DD_DebugPrintf("DDTIME DONE in %.0f s\n", Ms(t0) / 1000);
+		AddCommandString("wait 5; quit");
+		return;
+	}
 	done = true;
-	const auto t0 = std::chrono::steady_clock::now();
+	t0 = std::chrono::steady_clock::now();
 	if (!strcmp(arg, "all"))
 	{
 		int guns = 0;
@@ -175,7 +232,7 @@ void DD_FlashTimeTick(FLevelLocals *Level)
 		std::string gun;
 		std::vector<std::string> guns;
 		while (std::getline(list, gun, ',')) if (!gun.empty()) { if (sweep) Sweep(gun); else if (swap) guns.push_back(gun); else Detail(gun); }
-		if (swap) Switch(guns);
+		if (swap && !guns.empty()) { switching = guns; done = false; return; }	// one set per tic from the next
 	}
 	DD_DebugPrintf("DDTIME DONE in %.0f s\n", Ms(t0) / 1000);
 	AddCommandString("wait 5; quit");

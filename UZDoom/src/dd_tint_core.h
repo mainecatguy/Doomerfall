@@ -69,6 +69,9 @@ bool Convert(const uint8_t *in, const uint8_t *P, int W, int H, int mat, const G
 // (dd_tint.cpp's pool: runs part(0) .. part(n - 1), returns when all are done); without one the loops run in order here.
 using PartRunner = void (*)(int n, const std::function<void(int)> &part);
 void SetPartRunner(PartRunner r);
+// The last few decisions this thread remembers (DecideCached): what they hold, and freeing them (when drawing is idle).
+size_t ScratchBytes();
+void FreeScratch();
 // fn(begin, end) over [0, n) in ranges of at least minPer (all of it in one range when n is small).
 void ForRanges(int n, int minPer, const std::function<void(int begin, int end)> &fn);
 
