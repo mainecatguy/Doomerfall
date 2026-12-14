@@ -1105,7 +1105,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Daggerfall Unity and UZDoom share position, HP, time and state through a bridge, started by a launcher that closes both together.
 - Missing: A paused game can still run in the other, and some network commands misparse.
-- Open work: queue/pausesync/01.opus.pause-sync.md, oversights/20261212-net-command-misparse.md, backlog/turn-off-daggerfalls-3d-simulation.md
+- Open work: queue/pausesync/ran/01.opus.pause-sync.md, oversights/20261212-net-command-misparse.md, backlog/turn-off-daggerfalls-3d-simulation.md
 - Lanes: bridge, bridgeversion, netcommand, netevents, busyheartbeat, launcher, sync, harness
 - Checked: 2026-12-13
 - Test save: none

@@ -21,7 +21,6 @@ to `work/refinement/`.
 ## High
 
 - [Kick with any weapon out](queue/keybinds/02.opus.kick-with-any-weapon.md): DRLA's kick pulled into our mod, usable with any weapon out while firing. After `keybinds` 01. (**high**, lane `keybinds`, approved 2026-12-13)
-- [Pauses in sync between Doom and Daggerfall](queue/pausesync/01.opus.pause-sync.md): pauses stay in sync between Doom and Daggerfall. Builds what is clearly needed; anything debatable, such as how damage is passed, is reported for the owner to review. (**high**, lane `pausesync`, approved 2026-12-13)
 - [Doom's close key must not skip windows that need an answer](queue/answerwindows/01.sonnet.forced-answer-windows.md): Doom's close key can't skip a Daggerfall question that must be answered. (**high**, lane `answerwindows`, approved 2026-12-13)
 
 ## Held until a condition is met
@@ -33,3 +32,4 @@ to `work/refinement/`.
 
 - [heat 02: per-gun heat values, thermal pulse and BFG burst, as a play-test batch](queue/heat/ran/02.opus.per-gun-heat-test-batch.md): (**high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`. (**high**, lane `heat`, approved 2026-12-10)
 - [Default keys](queue/keybinds/ran/01.opus.default-keys.md): the owner's default key layout. (**high**, lane `keybinds`, approved 2026-12-13)
+- [Pauses in sync between Doom and Daggerfall](queue/pausesync/ran/01.opus.pause-sync.md): pauses stay in sync between Doom and Daggerfall. Builds what is clearly needed; anything debatable, such as how damage is passed, is reported for the owner to review. (**high**, lane `pausesync`, approved 2026-12-13)
