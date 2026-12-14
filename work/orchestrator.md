@@ -23,12 +23,12 @@ python scripts/tracking/tracking.py check                              finds dea
 ```
 
 - A lane moves a finished card to `work/queue/<lane>/ran/`, where it waits for your merge.
-- **After each group of merges, run `finish` once** (owner, 2026-12-13). It closes the cards and everything on their `Closes:` lines, then starts the note taker, which works from what was merged: it writes the changelog, corrects `work/features.md`, files leftover questions and concerns, and fixes statements the merge made stale. Do not do that yourself. Run it in the background (it can take several minutes), then read its changes with `git diff`, act on its lines in `work/secretary-to-manager.md`, and commit. The first run needs `--since <the integration commit before the group>`; later ones start where the last ended.
+- **After each group of merges, run `finish` once** (owner, 2026-12-13). It closes the cards and everything on their `Closes:` lines, then starts the note taker, which works from what was merged: it writes the changelog, corrects `work/features.md`, files leftover questions and concerns, and fixes statements the merge made stale. Do not do that yourself. Run it in the background (it can take several minutes), then read its changes with `git diff` (if its output says NOT CHECKED or NOT CORRECTED, compare them with the notes yourself), act on its lines in `work/secretary-to-manager.md`, and commit. The first run needs `--since <the integration commit before the group>`; later ones start where the last ended.
 - Every command and every lane run ends with the check, written to `work/tracking-check.md`. Fix what it lists at each lane end and after each merge.
 
 ## Triaging agent reports
 
-The note taker (Sonnet; it runs after each card in a lane and once after each group of merges) files report items: design questions to `work/questions-unchecked.md` (the Product Owner runs them through the game designer before anything reaches the owner's sheet), potentially major oversights to `work/oversights/`, and blocked cards, merge checks and harness notes to `work/secretary-to-manager.md`. It never decides on blocked cards; you do (owner, 2026-11-27).
+The note taker (it runs after each card in a lane, and once after each group of merges, when two checkers go over what it wrote and another agent corrects it) files report items: design questions to `work/questions-unchecked.md` (the Product Owner runs them through the game designer before anything reaches the owner's sheet), potentially major oversights to `work/oversights/`, and blocked cards, merge checks and harness notes to `work/secretary-to-manager.md`. It never decides on blocked cards; you do (owner, 2026-11-27).
 
 At every lane end, read `work/secretary-to-manager.md` (the note taker's lines for you: blocked cards, merge checks, harness notes) and act on it (owner, 2026-11-27). It is an inbox: delete each line once you have acted on it, so the file stays short (owner, 2026-12-03).
 
