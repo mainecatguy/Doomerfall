@@ -11,3 +11,11 @@ Memory is limited and no longer grows without end, but four parts of it are not 
 - The Shredder Shotgun's first draw is about 7% slower than before (148 to 159 ms, once per gun); its reload is unchanged.
 
 From the code and the run's measurements. Confidence: high.
+
+**After the second run (`work/notes/20261214-134426.md`, not merged yet), still open:**
+- **The graphics card holds much more than the count says.** With all 97 guns in every look drawn, the card held 634 to 826 MB for the whole game, about 500 to 670 MB
+  over start-up, though the gun drawing counts 135 to 230 MB. It levels off. Most of it is that each firing picture is still uploaded as a whole 640x480 texture;
+  giving the texture only its box is the next step, and needs checking on screen.
+- **The drawing threads' working memory is 154 MB of the 384 MB limit** (14 threads, about 11 MB each, freed after 2 s idle). It grows with the number of processor
+  cores, and above about 40 threads could pass 500 MB alone.
+- **Process memory rose 31 MB from look 4 to look 9 in one of two runs,** while everything counted stayed flat. Cause not found.
