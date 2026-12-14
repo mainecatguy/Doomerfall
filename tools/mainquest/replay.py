@@ -38,7 +38,7 @@ def steps_of(path):
 
 
 def haiku_seconds(path):
-    m = re.search(r"^# haiku: (\d+) s", path.read_text(), re.M)
+    m = re.search(r"^# player[^:]*: (\d+) s", path.read_text(), re.M)
     return int(m.group(1)) if m else None
 
 

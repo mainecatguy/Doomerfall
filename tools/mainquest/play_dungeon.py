@@ -8,6 +8,8 @@
 
 Options before <id>: --slot N (session folder slot, so two players can run at once; default 1).
 Files: <out>/saves/<id>.zds and .json, sessions in <out>/session<N>, results in <out>/results/<id>-*.txt.
+Every acting command that worked is kept in results/<id>-commands.txt; when `end` finds the goal met, that becomes the
+dungeon's replay, tools/mainquest/replays/<id>.txt (tools/mainquest/replay.py plays it back with no model).
 """
 import json
 import os
@@ -147,7 +149,7 @@ def save_replay(ident, meta, results, started):
         took = int(time.time() - time.mktime(time.strptime(started, "%Y-%m-%d %H:%M:%S")))
     except ValueError:
         pass
-    head = (f"# {ident} {meta['dungeon']}: {meta['goal']}\n# haiku: {took} s (recorded {time.strftime('%Y-%m-%d')})\n"
+    head = (f"# {ident} {meta['dungeon']}: {meta['goal']}\n# player: {took} s (recorded {time.strftime('%Y-%m-%d')})\n"
             "# Recorded from the player's commands by play_dungeon.py; reads left out. kind@x,y,z is the nearest actor of\n"
             "# that kind to the spot.\n")
     (REPO / "tools" / "mainquest" / "replays" / f"{ident}.txt").write_text(head + log.read_text())

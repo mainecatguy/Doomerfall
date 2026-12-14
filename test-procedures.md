@@ -64,6 +64,21 @@ Brisienna, the backbone's gate that starts `S0000001`, and `S0000001` into its c
 It does **not** test how the player reaches a step: walking to a person, finding an item or killing a foe in Doom
 (the quest cards' runs cover those), nor the walk out of Privateer's Hold and travel between towns.
 
+**Main quest dungeon replays (questbot 04).** Also weekly: replay every main quest dungeon a Haiku player finished, with no
+model, unseen (private desktop, minimized), Doom at 4x speed:
+
+```
+python tools/mainquest/replay.py --break mq05     # every dungeon in tools/mainquest/replays/, plus mq05 broken on purpose
+```
+
+About 1 minute in all (2026-12-14: mq05 and mq10, about 18 and 21 s each, about 9 s of that the load; the broken mq05
+about 18 s). It needs the dungeon saves (`tools/mainquest/dungeon_saves.py`, about 1 minute each; remake them when the
+save format or a dungeon conversion changes) and the questbot UZDoom build (`DDQA_BUILD`). It prints each dungeon as
+passed or FAILED with where it stopped (a step that failed, or all steps ran and the goal was not met), and the
+broken mq05 must say "FAILED as it should"; it exits 1 otherwise. Report: `review/questbot-mq/replay/report.txt`. It
+checks what happened (the quest step was set, the item is carried), not timing. A new dungeon joins when a player
+finishes it through `play_dungeon.py` (its `end` writes `tools/mainquest/replays/<id>.txt`).
+
 ## On a failure
 
 The merge agent reports it. The Manager decides whether it came from the batch (fix before landing) or was already
