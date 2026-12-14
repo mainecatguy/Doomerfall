@@ -29,7 +29,6 @@ This is a one-line-per-item index. Open an item's file only when you need its de
 - [Guard behavior and pathfinding (delayed indefinitely)](backlog/guard-behavior-and-pathfinding.md): Do not raise. Owner, 2026-11-24.
 - [Moonstone and Mithril ammo are quiet](backlog/elven-ammo-quiet.md): Silent on one-shot kills, and `reduced_noise` halves aggro and gun volume.
 - [Revisit languages](backlog/revisit-languages.md): The nine monster languages are removed for now (their slots hold the gun skills). Maybe re-add them later.
-- [Silver ammo bonus against certain enemy types](backlog/silver-ammo-enemy-bonus.md): Also on Daedric. Needs the enemy types and bonus size.
 - [Check the magic rework against potions (before release)](backlog/magic-rework-potions.md): Waits on the magic rework; potion and healing HP restoration must end up 3x.
 - [Perks screen with perk toggles](backlog/perks-screen.md): Players open a perks screen and can turn their perks off if they wish.
 - [Megasphere gives max HP plus 100](backlog/megasphere-max-plus-100.md): Daggerfall max + 100 instead of 200. Future.
@@ -88,10 +87,6 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 - [Ammunition system](backlog/ammunition-system.md): Add material-tiered ammo as real inventory items.
 - [Auriel's Shield as a ring](backlog/auriels-shield-ring.md): Quest reward without shields; very low priority.
 - [Shield support](backlog/shield-support.md): Shields are removed for now; plan how they work in Doom.
-- [Armor as damage reduction](backlog/armor-damage-reduction.md): Card ready; approved formula and table (owner, 2026-11-27).
-- [Physical resistance from Frost](backlog/physical-resistance.md): Card ready; Frost sources at 1/5, cap 25%.
-- [Damage types and resistances](backlog/damage-types-and-resistances.md): Card ready; Thermal, Shock, Poison, Magic, Physical mapping.
-- [Relabel Fire as Thermal](backlog/thermal-relabel.md): Card ready; player-facing Fire damage and resistance become Thermal.
 - [Revisit area-level armor](backlog/area-level-armor-revisit.md): Monsters ideally deal the same damage at any level; later.
 - [What DRLA armor does](backlog/drla-armor-role.md): Decide its role beside Daggerfall armor.
 - [Energy cells are hard to find](backlog/energy-cell-scarcity.md): Cell pickups become other ammo outside jackpots, 20% kept (owner, 2026-11-26).
@@ -178,6 +173,7 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 - [Should open doors block monster sight?](backlog/should-open-doors-block-monster-sight.md): Decide whether to match DF's door sight rule.
 - [Texture pack sharing](backlog/texture-pack-sharing.md): Daggerfall unpacks .dfmod textures to PNGs Doom reads (owner, 2026-11-27).
 - [Support texture packs and lighting mods](backlog/support-texture-packs-and-lighting-mods.md): Carry DF visual mods into the converter.
+- [Consider moving to Markplane](backlog/markplane-port.md): A free tool for tracking work in markdown files; needs our files converted.
 
 ## Late development polish
 
@@ -191,7 +187,6 @@ The initial scope is stationary and passive NPCs, including wanderers, that foll
 - [HUD powerup timers](backlog/hud-powerup-timers.md): revisit showing powerup timers after the HUD rework
 - [Quests: what is still owed](backlog/quests-full-version.md): everything the bare-bones quest pass stubs or skips.
 - [Outdoor mook packs](backlog/outdoor-mook-packs.md): exterior encounters and quest ambushes use real packs; not built (one-Imp stand-in for quests). (owner, 2026-11-28)
-- [Remove the Agitating Revenant from spawns](backlog/remove-agitating-revenant.md): medium priority, Sonnet (owner, 2026-11-28).
 - [Bug: sleeping enemies](backlog/sleeping-enemies-bug.md): medium priority; save backed up (owner, 2026-11-28).
 - [Every door leaves the dungeon or building](backlog/every-door-exits.md): medium priority; Sonnet investigates and fixes, Opus reviews the code (owner, 2026-11-28).
 - [Exact collision: player and monster effects](backlog/exact-collision-gameplay-effects.md): slopes and limits once collision matches the models; separate from the converter. (owner, 2026-12-02)

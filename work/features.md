@@ -213,7 +213,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: Optional damage numbers show; Daggerfall calculates the bonus once and splash, burn and penetration follow the rules.
 - Missing: Thermal, Shock, Poison and Magic damage types and resistances are not mapped yet.
-- Open work: backlog/damage-types-and-resistances.md, backlog/thermal-relabel.md, backlog/revisit-damage-and-resistances.md
+- Open work: refinement/armor-01-damage-types.md, refinement/armor-03-thermal-label.md, backlog/revisit-damage-and-resistances.md
 - Lanes: damagetypes, dmgnumbers, energysplash, heat
 - Checked: 2026-12-13
 
@@ -240,7 +240,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: planned
 - Works: Daggerfall's resistances multiply damage the player takes.
 - Missing: Armor as damage reduction, Frost as physical resistance and shields are all unbuilt; shields are removed.
-- Open work: backlog/armor-damage-reduction.md, backlog/physical-resistance.md, backlog/shield-support.md, backlog/drla-armor-role.md
+- Open work: refinement/armor-02-armor-and-physical-resistance.md, backlog/shield-support.md, backlog/drla-armor-role.md
 - Lanes: none
 - Checked: 2026-12-13
 
@@ -270,7 +270,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Ammo is Daggerfall inventory stacks in material tiers, with its own icons, names and prices, and sold in shops.
 - Missing: Silver and elven ammo bonuses are undecided, and energy cells are still easy to find.
-- Open work: backlog/silver-ammo-enemy-bonus.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md
+- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md
 - Lanes: ammo, ammotiers, ammoinv, ammoicon, ammoname, ammopile, ammoprices, ammosize, ammosizefix, autoreload, storeammo
 - Checked: 2026-12-13
 

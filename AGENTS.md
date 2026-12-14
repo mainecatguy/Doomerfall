@@ -45,6 +45,7 @@ These pillars must survive every decision:
 
 - If you are a manager or orchestrator, read `work/orchestrator.md`.
 - If you are the product owner, read `work/product-owner.md`.
+- If you create or change a card, whatever your role, read `work/product-owner.md` first and follow it (owner, 2026-12-13).
 - **Todo** is ready: approved by the owner, needing no owner input, and depending only on finished work or earlier todo items. Automated loops take work only from `work/todo.md`.
 
 ## Engine ownership
