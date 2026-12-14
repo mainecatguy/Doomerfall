@@ -26,9 +26,9 @@ CRASH = re.compile(r"\bFatal error|VM execution aborted|Unhandled exception|EXCE
 HARNESS = r"""version "4.10"
 class E3Review : EventHandler
 {
-	Array<String> guns;
+	Array<String> guns, mods;
 	int g, btn, ph, step, tic0, taps, waitTic;
-	bool started;
+	bool started, everReady;
 	String frames; int lastLetter, run; bool lastReady;
 
 	static void Load(int tier) { let t = DoomerfallAmmoTiers.Get(); t.loadedType = 0; t.loadedTier = tier; }
@@ -46,14 +46,22 @@ class E3Review : EventHandler
 			int k = DoomerfallAmmoTiers.KindOf(d.AmmoType2);
 			if (k < 0) k = DoomerfallAmmoTiers.KindOf(d.AmmoType1);
 			if (k != 0) continue;
-			if (Actor.GetReplacement(c) != c) continue; // replaced (Doom's Pistol under DRLA): never seen in play
-			guns.Push(n);
+			if (Actor.GetReplacement(c) != c) continue; // replaced (Doom's Chaingun under DRLA): never seen in play
+			guns.Push(n); mods.Push("");
+			// DRLA mod packs on an advanced or exotic gun are a token on the player (<gun><Pack>Mod); on a basic gun
+			// they turn it into another class (RLHighPowerPistol...), which is listed on its own.
+			static const String Packs[] = { "PowerMod", "BulkMod", "AgilityMod", "TechnicalMod", "FirestormMod", "SniperMod", "NanoMod" };
+			for (int j = 0; j < Packs.Size(); j++)
+			{
+				class<Inventory> t = n .. Packs[j];
+				if (t) { guns.Push(n); mods.Push(n .. Packs[j]); }
+			}
 		}
 		Console.Printf("E3 count %d", guns.Size());
 		for (int i = 0; i < guns.Size(); i++)
 		{
 			let d = GetDefaultByType((class<Weapon>)(guns[i]));
-			Console.Printf("E3 list %d %s alt %d ammo1 %s ammo2 %s powered %d", i, guns[i], d.FindState("AltFire") != null,
+			Console.Printf("E3 list %d %s%s alt %d ammo1 %s ammo2 %s powered %d", i, guns[i], mods[i] == "" ? "" : "+" .. mods[i], d.FindState("AltFire") != null,
 				d.AmmoType1 ? d.AmmoType1.GetClassName() : 'None', d.AmmoType2 ? d.AmmoType2.GetClassName() : 'None', d.bPOWERED_UP);
 		}
 	}
@@ -99,6 +107,9 @@ class E3Review : EventHandler
 			mo.GiveInventory("DoomerfallPowderPause", 1);
 			mo.GiveInventory("E3Presser", 1);
 			mo.GiveInventory("DoomerfallDamagePool", 1);
+			String have = "";
+			for (let it = mo.Inv; it; it = it.Inv) if (it is "Weapon") have = have .. " " .. it.GetClassName();
+			Console.Printf("E3 startweapons%s", have); // what a player of this set actually starts with
 			ListGuns();
 			g = CVar.FindCVar("e3_start").GetInt();
 			ph = 0; step = 0; tic0 = level.maptime;
@@ -121,9 +132,20 @@ class E3Review : EventHandler
 			if (p.ReadyWeapon != w && p.PendingWeapon != w) p.PendingWeapon = w;
 			Fill(mo, w);
 			Load(Tier[ph]);
-			if (ready && level.maptime - tic0 > 35)
+			if (level.maptime - tic0 == 1)
 			{
-				Console.Printf("E3 begin %d %s %s %s tic %d ammo %d", g, guns[g], btn == 0 ? "fire" : "alt", Name[ph], level.maptime, Ammo(mo, w));
+				// Only this config's mod pack token.
+				for (int j = 0; j < mods.Size(); j++) if (mods[j] != "" && mods[j] != mods[g]) mo.TakeInventory(mods[j], 999);
+				if (mods[g] != "") mo.GiveInventory(mods[g], 1);
+				everReady = false;
+			}
+			if (ready) everReady = true;
+			// DRLA's dual-wield guns fire from an overlay and never show the engine's ready flag: start them once selected.
+			bool selected = p.ReadyWeapon == w && p.PendingWeapon == WP_NOCHANGE && level.maptime - tic0 > 70;
+			if ((ready || (selected && !everReady)) && level.maptime - tic0 > 35)
+			{
+				if (!ready) Console.Printf("E3 noreadyflag %d", g);
+				Console.Printf("E3 begin %d %s%s %s %s tic %d ammo %d", g, guns[g], mods[g] == "" ? "" : "+" .. mods[g], btn == 0 ? "fire" : "alt", Name[ph], level.maptime, Ammo(mo, w));
 				step = 1; tic0 = level.maptime; taps = 0; waitTic = 0;
 				frames = ""; lastLetter = -2; run = 0;
 			}
@@ -148,7 +170,7 @@ class E3Review : EventHandler
 			else
 			{
 				presser.buttons = 0;
-				bool r = (p.WeaponState & WF_WEAPONREADY) != 0;
+				bool r = (p.WeaponState & WF_WEAPONREADY) != 0 || (!everReady && level.maptime - waitTic > 35);
 				if ((r && level.maptime - waitTic > 10 && level.maptime > waitTic + 1) || level.maptime - waitTic > 105)
 				{
 					if (!r) Console.Printf("E3 tapnotready %d tap %d", g, taps);
@@ -181,7 +203,19 @@ class E3Presser : Inventory
 	int buttons;
 	override void DD_AroundWeapon(bool after)
 	{
-		if (!after && buttons && owner && owner.player) owner.player.cmd.buttons |= buttons;
+		if (after || !owner || !owner.player) return;
+		if (buttons) owner.player.cmd.buttons |= buttons;
+		// DRLA's dual-wield guns read the buttons from ACS (DRLALIB_Player.acs) as these tokens, outside the weapon's
+		// tick, so Black Powder's pause does not hide them there either.
+		Synth("RLSynthFireLeft", buttons & BT_ATTACK);
+		Synth("RLSynthFireRight", buttons & BT_ALTATTACK);
+	}
+	void Synth(String token, bool on)
+	{
+		class<Inventory> t = token;
+		if (!t) return;
+		if (on) owner.SetInventory(t, 1);
+		else if (owner.CountInv(t) && buttons == 0) owner.SetInventory(t, 0);
 	}
 }
 
@@ -236,9 +270,11 @@ def run(exe, files, work, name, start, stall=60):
 
 
 def review(exe, files, work, setname):
-    start, n, allLines, events = 0, 0, [], []
+    # --start=N resumes a long set at config N
+    start = next((int(a.split("=")[1]) for a in sys.argv if a.startswith("--start=")), 0)
+    n, allLines, events = 0, [], []
     while True:
-        why, lines = run(exe, files, work, f"{setname}-{n}", start)
+        why, lines = run(exe, files, work, f"{setname}-{start}-{n}", start)
         allLines += lines
         begun = [int(m[1]) for l in lines for m in [re.search(r"E3 begin (\d+)", l)] if m]
         if why == "done":
@@ -249,7 +285,7 @@ def review(exe, files, work, setname):
         print("CRASH/STALL", events[-1], flush=True)
         start = max(at, start) + 1
         n += 1
-        if n > 40:
+        if n > 60:
             break
     return allLines, events
 
@@ -298,7 +334,7 @@ def main():
     work.mkdir(parents=True, exist_ok=True)
     h = harness(work)
     report = []
-    only = sys.argv[3:]  # optional set names: doom, drla
+    only = [a for a in sys.argv[3:] if not a.startswith("--")]  # optional set names: doom, drla
     for setname, files in (("doom", [MOD, h]), ("drla", [MODS / n for n in DRLA] + [MOD, h])):
         if only and setname not in only:
             continue
