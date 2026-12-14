@@ -12,8 +12,6 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 
 ## Waiting for your approval
 
-- [Groundwork for the new ammo types](refinement/ammotypes-01-groundwork.md): each kind of ammo can have its own bonus for a material, one shared way for ammo to change a shot, and a list of the guns and their barrels. (**critical**)
-- [A projectile keeps the damage bonus of the gun and ammo that fired it](refinement/projectiletag-02-damage-from-the-tag.md): switching guns or ammo no longer changes the damage of a projectile already in the air. (**critical**)
 - [Ammo that pierces, bleeds, burns and bursts](refinement/ammotypes-04-effects.md): penetration, bleeding, burning, and fragments, for shells and bullets. (**critical**)
 - [Each ammo sounds different, and Dwemer kicks](refinement/ammotypes-05-sounds-and-recoil.md): each ammo changes the gun's own shot: volume, pitch and bass. Dwemer adds recoil. (**critical**)
 - [Review when gun drawing is precalculated, where it's stored, and how it stays correct](refinement/gunflash-05-review-the-precalculations.md): a report for the owner on when the precalculations are made, where they are kept, and how they are maintained and invalidated. (**critical**)

@@ -24,6 +24,7 @@ to `work/refinement/`.
 
 ## Critical
 
+- [Groundwork for the new ammo types](queue/ammotypes/01.opus.groundwork.md): each kind of ammo can have its own bonus for a material, one shared way for ammo to change a shot, and a list of the guns and their barrels. (**critical**, lane `ammotypes`, approved 2026-12-13)
 - [Make projectile tagging its own reusable system](queue/projectiletag/01.opus.own-system.md): a projectile tagging class with a small, clean engine extension, separate from the rest of Doomerfall so another mod can use it. (**critical**, lane `projectiletag`, approved 2026-12-13)
 
 ## Held until a condition is met
@@ -32,6 +33,7 @@ to `work/refinement/`.
 - [Work out the slow parts of gun drawing ahead of time](queue/gunflash/held/03.opus.precalculate.md): precalculate metal, wood, barrel alignment and heat glow, with fast data structures and very clean code. 20 ms is not expected yet. (**urgent**, lane `gunflash`, approved 2026-12-13, held: waits on gunflash 02)
 - [Draw the guns on the graphics card](queue/gunflash/held/04.opus.gpu.md): move the work to the GPU as far as possible, aiming for under 20 ms, and check every pixel against the Python. (**urgent**, lane `gunflash`, approved 2026-12-13, held: waits on gunflash 03)
 - [Shells: slugs, fine buck and sand](queue/ammotypes/held/02.opus.shells.md): Steel Slugs, Dwemer Centurion Slugs, Fine Buckshot (Moonstone), Adamantium Penetrators and Ebony Sand. (**critical**, lane `ammotypes`, approved 2026-12-13, held: ammotypes 01 must be merged into integration first)
+- [A projectile keeps the damage bonus of the gun and ammo that fired it](queue/projectiletag/held/02.opus.damage-from-the-tag.md): switching guns or ammo no longer changes the damage of a projectile already in the air. (**critical**, lane `projectiletag`, approved 2026-12-13, held: projectiletag 01 and ammotypes 01 must be merged into integration first. Nothing waits for this card)
 - [Bullets: Gemini Rounds, Small Gauge and Black Powder](queue/ammotypes/held/03.opus.bullets.md): Gemini Rounds (Moonstone), Orichalcum Small Gauge and Ebony Black Powder. (**critical**, lane `ammotypes`, approved 2026-12-13, held: ammotypes 01 must be merged into integration first)
 - [Review Black Powder on every bullet gun](queue/ammotypes/held/08.opus.review-black-powder-guns.md): try every bullet gun in DRLA and base Doom with Black Powder and report which ones behave oddly. (**critical**, lane `ammotypes`, approved 2026-12-13, held: ammotypes 03 must be merged into integration first)
 - [Town overhangs: solid 3D floors so a levitating player can stand on them](queue/townoverhangs/held/01.opus.town-overhang-3d-floors.md): solid tops for town overhangs. Held until the owner reads the `mapgen` 01 proposal, which may solve it another way. May also be overtaken by `dungeonshape` 02. (lane `townoverhangs`)
