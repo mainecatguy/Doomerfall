@@ -189,6 +189,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 
 ## After initial release
 
+- [Ammo types and gun materials as a separate Doom mod](backlog/ammo-and-materials-mod.md): take the ammo types and gun materials out of Doomerfall as a Doom mod that works without Daggerfall.
 - [Artifacts that spawn friendly monsters](backlog/friendly-monster-artifacts.md): Sanguine Rose and Skull of Corruption; no friendly monster system exists. Not soon (owner, 2026-12-04).
 - [Greater NPC bot variety](backlog/greater-npc-bot-variety.md): Add bot types for guards and classes.
 - [Magic: effects on enemies](backlog/magic-effects-on-enemies.md): Pacify and Charm, Paralyze, Soul Trap, Ranged Attack Suppression, Detect; not an initial release target (owner, 2026-12-04).

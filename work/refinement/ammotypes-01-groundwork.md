@@ -17,14 +17,26 @@ two things are in the way. Both were found by reading the code, not by testing.
 2. **Each material has one damage bonus for all four kinds of ammo** (`Tiers` in `DoomerfallAmmoTiers.cs`). Ebony shells and Ebony bullets
    are about to need different ones.
 
+**This will become its own Doom mod later** (`work/backlog/ammo-and-materials-mod.md`), so build the tagging so it can be lifted out. Keep the
+ammo and material code in its own files, with Daggerfall only telling it which gun material and ammo are loaded. Today's
+gun tag (`DoomerfallShots.zs`) can't be lifted out as it is: it tags nothing unless there is a Daggerfall character, stores
+Doomerfall's gun skills, and uses functions from our own engine changes (`DD_SpawnedBy`, `DD_SpawnSerial`).
+
 The later cards also need a list of the guns. Shells will set how many projectiles each barrel fires, and DRLA fires all of a gun's
 barrels in one call, so its code doesn't show how many there are.
 
-Owner's words (2026-12-13): "Implement the custom ammo types and damages we discussed."
+Owner's words (2026-12-13):
+- "Implement the custom ammo types and damages we discussed."
+- "One thing I am concerned about is I do eventually want to extract this ammo and material type code to work bug free as a
+  separate doom mod from the rest of doomerfall. So I would like us to make sure we're doing this tagging in a way that is something that
+  when we go make that mod we can pick up. Also take a backlog for that."
 
 Done when:
 - In the game, a rocket fired with Ebony does Ebony damage even if the player changes ammo or guns before it lands.
 - Shells, bullets, rockets and cells can each have their own bonus for a material, and every ammo still does the damage it does today.
+- With Daggerfall not running, a test can set a gun's material and ammo, and its projectiles carry them until they hit. Normal play without
+  Daggerfall is unchanged.
+- The notes list whatever the ammo and material code still needs from Daggerfall, the rest of our mod or our engine changes, and why.
 - The notes list every DRLA gun that takes shells or bullets, with its number of barrels, whether it fires bullets or projectiles, and
   anything unusual about it.
 
