@@ -69,8 +69,8 @@ From: <the card it came out of, if any>
 <Where you looked.>
 ```
 
-- **When the owner asks what needs unblocking or resolving,** bring every open question and suspected oversight, those holding up
-  a card first.
+- **When the owner asks what needs unblocking or resolving,** bring every open question, those holding up a card first,
+  then the oversights ("Suspected oversights" below).
 - **A question left over from merged work** gets its own file with a `From:` line. The card still closes.
 - **Once answered,** record the decision, then `close` the file with the decision file's path in `--why`. "Fine as it is" needs
   nothing more. A change needs a new small card.
