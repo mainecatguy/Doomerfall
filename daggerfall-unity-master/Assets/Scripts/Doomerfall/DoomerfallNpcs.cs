@@ -196,7 +196,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     continue;
                 if (interior && npc.Data.context == StaticNPC.Context.Building && npc.Data.buildingKey == building)
                     present.Add(IdOf(npc));
-                else if (site && npc.transform.IsChildOf(site))
+                else if (site && InSite(npc, site))
                     AddPlaced(npc, space);
             }
             present.Sort();
@@ -214,6 +214,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Publish(ref peer);
         }
 
+        // Daggerfall's distance culling moves an NPC far from the player under its own holder (CulledGameObjectManager),
+        // out of the site's hierarchy. Doom draws the whole map, so such an NPC still belongs to the site it came from.
+        static bool InSite(StaticNPC npc, Transform site)
+        {
+            if (npc.transform.IsChildOf(site))
+                return true;
+            Transform home = CulledGameObjectManager.Instance ? CulledGameObjectManager.Instance.CulledOriginalParent(npc.gameObject) : null;
+            return home && home.IsChildOf(site);
+        }
+
         // A quest Person at a marker in the current site, with its billboard and where it stands in Doom units.
         void AddPlaced(StaticNPC npc, Transform space)
         {
@@ -222,7 +232,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (!billboard)
                 return;
             float units = DoomPerDaggerfall / MeshReader.GlobalScale;
-            Vector3 local = space.InverseTransformPoint(npc.transform.position);
+            // A culled NPC's own position does not follow the world's floating origin; where it stands does.
+            Vector3 world = CulledGameObjectManager.Instance ? CulledGameObjectManager.Instance.HomePosition(npc.gameObject) : npc.transform.position;
+            Vector3 local = space.InverseTransformPoint(world);
             Vector2 size = billboard.Summary.Size * units;
             placed.Add(new Placed
             {

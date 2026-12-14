@@ -199,7 +199,7 @@ namespace DaggerfallWorkshop.Game
         // [Doomerfall] Where an object is in the world. A culled object waits under culledObjectsParent, which
         // FloatingOrigin does not move, so after a map pixel change its own position is off by the shift and it was
         // never unculled (witches at a coven stayed hidden). Its original parent moves with the world, so measure from there.
-        private Vector3 HomePosition(GameObject obj)
+        public Vector3 HomePosition(GameObject obj)
         {
             CulledGameObject culled;
             if (culledObjects.TryGetValue(obj.GetInstanceID(), out culled) && culled.originalParent)
