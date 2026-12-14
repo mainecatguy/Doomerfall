@@ -352,10 +352,34 @@ def graph_for(here):
     interiors have none), else None."""
     sys.path.insert(0, str(HERE))
     import nav
-    if str(here.get("map", "")).upper().startswith("DDT") or not POINTS.exists():
+    points = runtime_points(str(here.get("map", "")).upper()) or POINTS
+    if str(here.get("map", "")).upper().startswith("DDT") or not points.exists():
         return None
-    graph = nav.Graph(POINTS)
+    graph = nav.Graph(points)
     return graph if graph.near(here["x"], here["y"], here["z"], reach=48) is not None else None
+
+
+def runtime_points(name):
+    """The walk graph of a dungeon the game converted while playing (a quest's or travel's dungeon, map DDSxxxxx): the
+    same converter run again on the same group writes the same map with its points file (about 12 s, once per session;
+    kept in qa/graphs). None for any other map."""
+    if not re.fullmatch(r"DDS[0-9A-Z]{5}", name):
+        return None
+    group = 1000000 + int(name[3:], 36)  # SiteExport.cs SpaceMapName: SpaceBase + base 36
+    if group < 30000000:  # RuntimeDungeon.cs DungeonGroupBase: below it are building interiors
+        return None
+    keep = QA / "graphs" / f"{group}.points.txt"
+    if not keep.exists():
+        work = QA / "graphs" / f"work{group}"
+        shutil.rmtree(work, ignore_errors=True)
+        subprocess.run([str(SESSION / "data" / "converter" / "DungeonConverter.exe"), "--group", str(group), "--ddt", str(work / "map.ddt"),
+                        "--out", str(work), "--arena2", str(GAME / "DAGGER" / "ARENA2")], capture_output=True, timeout=300)
+        found = list(work.glob("*.points.txt"))
+        if not found:
+            return None
+        found[0].replace(keep)
+        shutil.rmtree(work, ignore_errors=True)
+    return keep
 
 
 def goto(x, y, z, seconds, quiet=False):
@@ -368,8 +392,9 @@ def goto(x, y, z, seconds, quiet=False):
     if graph is None:  # No walk graph here: walk straight, going round what blocks the way.
         out = walk(x, y, 24, seconds)
         return out if quiet else say(out)
-    # Door nodes this session could not get through (a locked door): every plan goes round them.
-    saved = QA / "blocked.json"
+    # Door nodes this session could not get through (a locked door): every plan goes round them. Node ids belong to one
+    # map's graph, so each map keeps its own list (a shared list blocked Wayrest's start with Privateer's Hold's ids).
+    saved = QA / f"blocked-{here.get('map', 'map')}.json"
     graph.blocked = set(json.loads(saved.read_text())) if saved.exists() else set()
     end, replans = time.time() + seconds, 0
     while True:
@@ -554,7 +579,7 @@ def walk(x, y, tolerance, seconds):
 def find_actor(target):
     """The nearest actor matching target: an actors ref, a 16-digit Daggerfall record id, a kind (npc, item, monster,
     mook, guard), a piece of a class name, or kind:piece (npc:Smith)."""
-    got = command(["actors", "100000", "400"]).get("actors", [])
+    got = command(["actors", "100000", "4000"]).get("actors", [])  # Big dungeons hold over 1500 (Wayrest: 1535).
     kind, _, piece = target.partition(":") if ":" in target else ("", "", target)
     for a in got:  # Sorted nearest first.
         if target.lower() in (a["ref"].lower(), a["df"].lower()):

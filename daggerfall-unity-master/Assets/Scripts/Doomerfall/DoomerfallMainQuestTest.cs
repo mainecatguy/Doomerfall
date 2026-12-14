@@ -9,6 +9,9 @@
 // back, so the stages do not feed each other. -dfmainquestset STAGE:_task_+_task_;... sets those tasks of a stage one by
 // one after its start (the runner's --steps lists the tasks world events set) and logs what each step did. Lines go to the bridge log as "mainquesttest:", then
 // "mainquesttest: done".
+// -dfmainquestkeep (with -dfmainquestenter, for the QA bot, tools/qa/qa.py): one pass only; each stage starts, sets its
+// -dfmainquestset tasks, moves into its dungeon and is left running (not tombstoned), so the bot can play it there.
+// Its quest state is logged again every few seconds while it changes ("mainquesttest: <stage> kept ...").
 
 using System;
 using System.Collections;
@@ -28,7 +31,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         DoomerfallBridge bridge;
         string[] stages = new string[0];
-        bool enter;
+        bool enter, keep;
         readonly Dictionary<string, string[]> sets = new Dictionary<string, string[]>();
         float hudSince = -1;
         bool started;
@@ -42,6 +45,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             var test = owner.gameObject.AddComponent<DoomerfallMainQuestTest>();
             test.bridge = owner;
             test.enter = Array.IndexOf(args, "-dfmainquestenter") >= 0;
+            test.keep = test.enter && Array.IndexOf(args, "-dfmainquestkeep") >= 0;
             int set = Array.IndexOf(args, "-dfmainquestset");   // STAGE:_task_+_task_;STAGE:... tasks to set after the start
             if (set >= 0 && set + 1 < args.Length)
                 foreach (string part in args[set + 1].Split(';'))
@@ -122,7 +126,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Log("{0} stage(s), enter {1}", stages.Length, enter);
             // Every stage starts from the starting town first (a remote Place picks its site from the player's region),
             // then, with -dfmainquestenter, a second pass moves into each stage's dungeon.
-            foreach (bool move in enter ? new[] { false, true } : new[] { false })
+            foreach (bool move in keep ? new[] { false } : enter ? new[] { false, true } : new[] { false })
                 foreach (string stage in stages)
                 {
                     float t0 = Time.realtimeSinceStartup;
@@ -182,12 +186,18 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (!move && sets.ContainsKey(name))
                 yield return SetTasks(name, quest, sets[name]);
 
-            if (move && !quest.QuestTombstoned)
+            if ((move || keep) && !quest.QuestTombstoned)
             {
                 Place dungeon = quest.GetAllResources(typeof(Place)).Cast<Place>()
                     .FirstOrDefault(p => p.SiteDetails.siteType == SiteTypes.Dungeon && p.SiteDetails.questSpawnMarkers != null && p.SiteDetails.questSpawnMarkers.Length > 0);
                 if (dungeon != null)
                     yield return Enter(name, quest, dungeon);
+            }
+            if (keep)
+            {
+                Report(name, quest);
+                StartCoroutine(Kept(name, quest));
+                yield break;
             }
 
             foreach (ulong uid in QuestMachine.Instance.GetAllQuests().Where(u => !before.Contains(u)))
@@ -197,6 +207,28 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     QuestMachine.Instance.TombstoneQuest(q);
             }
             player.GlobalVars.DeserializeGlobalVars(globals);
+        }
+
+        // -dfmainquestkeep: logs what changes in the kept stage (tasks set, items carried, people hidden, log entries,
+        // the quest ending) while the bot plays it.
+        IEnumerator Kept(string name, Quest quest)
+        {
+            State last = Snapshot(quest);
+            Log("{0} kept running in {1}", name, GameManager.Instance.PlayerGPS.CurrentLocation.Name);
+            // Each foe's pack leader ids, as Doom's monster ids (the bot's `reach <id>`; DoomerfallMonsters.FindFoe).
+            foreach (Foe f in quest.GetAllResources(typeof(Foe)).Cast<Foe>())
+                for (int m = 0; m < Math.Max(1, f.SpawnCount); m++)
+                    Log("{0} kept foe {1} member {2}: leader id {3:x16}", name, f.Symbol.Original, m,
+                        DoomerfallMonsters.MakeId(DoomerfallMonsters.FoeMemberHash(DoomerfallMonsters.FoeHash(quest.UID, f.Symbol.Name), m), 0));
+            while (!quest.QuestTombstoned)
+            {
+                yield return new WaitForSecondsRealtime(2f);
+                string diff = Diff(quest, last);
+                if (!diff.StartsWith("tasks +[] -[], carried +[] -[], hidden +[] -[], log entries " + last.log + "->" + last.log + ","))
+                    Log("{0} kept: {1}", name, diff);
+                last = Snapshot(quest);
+            }
+            Log("{0} kept: quest ended", name);
         }
 
         void Report(string name, Quest quest)

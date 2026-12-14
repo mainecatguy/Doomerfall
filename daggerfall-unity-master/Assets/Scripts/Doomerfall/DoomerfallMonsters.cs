@@ -291,12 +291,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return h;
         }
 
-        static ulong MakeId(ulong hash, int member)
+        internal static ulong MakeId(ulong hash, int member)
         {
             return ((ulong)Dfb.MONSTER_TAG << (int)Dfb.MONSTER_TAG_SHIFT) | ((hash & PlacementMask) << (int)Dfb.MONSTER_MEMBER_BITS) | ((ulong)member & MemberMask);
         }
 
-        static ulong FoeHash(ulong questUid, string symbol)
+        internal static ulong FoeHash(ulong questUid, string symbol)
         {
             ulong h = Mix(14695981039346656037UL, (long)questUid);
             foreach (char c in symbol)
@@ -307,7 +307,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         // One encounter per quest foe member, so a foe with several members has one leader per member.
-        static ulong FoeMemberHash(ulong foeHash, int member)
+        internal static ulong FoeMemberHash(ulong foeHash, int member)
         {
             ulong h = Mix(foeHash, member);
             h ^= h >> 32;
