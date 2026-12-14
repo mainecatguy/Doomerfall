@@ -1,0 +1,13 @@
+DDENC outdoor grid b0001b6556a5c000 enemy 3 at 3593110,11190748: planned, 2 planned, 2 spawned, 0 restored, 0 already here, 2.1 ms
+DDMON died b0001b6556a5c000 target -1
+DDMON died b0001b6556a5c001 target -1
+WB RLLostSoul dead 0 4006,14373,-0 353          (before leaving, player 3653,14373, map DDT07154)
+WB RLFormerHumanPistol dead 0 4276,14376,-0 624
+WB total 0 living, 2 dead; player at 3653,14373,-0 map DDT07154 tic 1468
+WB RLLostSoul dead 0 4006,14373,0 1190          (on return, player 4404,13252, map DDT07154 after DDOVER01)
+WB RLFormerHumanPistol dead 0 4276,14376,-0 1132
+WB total 0 living, 2 dead; player at 4404,13252,-0 map DDT07154 tic 653
+DDENC outdoor grid b0001b6556a5c000 enemy 3 at 3593110,11190748: planned, 2 planned, 0 spawned, 0 restored, 0 already here, all dead, 0.7 ms
+WB RLLostSoul dead 0 4006,14373,0 127              (second screenshot, player 4131,14394)
+WB RLFormerHumanPistol dead 0 4276,14376,-0 146
+WB total 0 living, 2 dead; player at 4131,14394,-0 map DDT07154 tic 2260
