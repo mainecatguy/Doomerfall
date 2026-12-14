@@ -112,7 +112,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Daggerfall dungeons load with their rooms, stairs, lit and dark areas, animated textures, torches and plants.
 - Missing: The first visit to a dungeon is slow, and a few graveyards have no entrance.
-- Open work: backlog/first-dungeon-visit-speed.md, backlog/investigate-sealed-5-block-graveyards.md, backlog/audit-and-fix-dungeons.md
+- Open work: backlog/first-dungeon-visit-speed.md, backlog/investigate-sealed-5-block-graveyards.md, backlog/audit-and-fix-dungeons.md, oversights/20261214-privateers-hold-ramp-passage-needs-crouch.md
 - Lanes: dungeon, dungeonshape, dungeonedges, dungeonsupport, graveyards, badmesh, dais, arrivalspawn
 - Checked: 2026-12-13
 - Test save: none
@@ -274,7 +274,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: Optional damage numbers show; Daggerfall calculates the bonus once and splash, burn and penetration follow the rules.
 - Missing: Thermal, Shock, Poison and Magic damage types and resistances are not mapped yet.
-- Open work: refinement/armor-01-damage-types.md, backlog/revisit-damage-and-resistances.md, questions/20261213-cacodemon-other-half.md
+- Open work: refinement/armor-01-damage-types.md, backlog/revisit-damage-and-resistances.md, questions/20261213-cacodemon-other-half.md, oversights/20261214-drla-bonus-adds-ten-percent.md
 - Lanes: damagetypes, dmgnumbers, energysplash, heat
 - Checked: 2026-12-13
 - Test save: none
@@ -349,7 +349,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Ammo is Daggerfall inventory stacks in material tiers, with its own icons, names and prices, and sold in shops.
 - Missing: Silver and elven ammo bonuses are undecided, and energy cells are still easy to find.
-- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, queue/gunflash/ran/01.opus.port-to-engine.md, backlog/ammo-and-materials-mod.md, queue/ammotypes/02.opus.shells.md, queue/ammobullets/03.opus.bullets.md, queue/ammotypes/held/08.opus.review-black-powder-guns.md, queue/projectiletag/02.opus.damage-from-the-tag.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, queue/ammosounds/05.opus.sounds.md, refinement/ammotypes-10-enemies-without-blood.md, queue/ammotypes/held/04.opus.effects.md, queue/ammotypes/held/07.opus.names-and-text.md, backlog/rail-guns-no-ammo-shot-hook.md
+- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, queue/gunflash/ran/01.opus.port-to-engine.md, backlog/ammo-and-materials-mod.md, queue/ammotypes/02.opus.shells.md, queue/ammobullets/03.opus.bullets.md, queue/ammotypes/held/08.opus.review-black-powder-guns.md, queue/projectiletag/ran/02.opus.damage-from-the-tag.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, queue/ammosounds/05.opus.sounds.md, refinement/ammotypes-10-enemies-without-blood.md, queue/ammotypes/held/04.opus.effects.md, queue/ammotypes/held/07.opus.names-and-text.md, backlog/rail-guns-no-ammo-shot-hook.md
 - Lanes: ammo, ammotiers, ammoinv, ammoicon, ammoname, ammopile, ammoprices, ammosize, ammosizefix, autoreload, storeammo
 - Checked: 2026-12-14
 - Test save: Gun Test
@@ -361,7 +361,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour.
 - Missing: Daggerfall's material hit bonus is not yet a damage bonus.
-- Open work: backlog/tint-prefetch.md, queue/gunflash/ran/01.opus.port-to-engine.md, queue/gunflash/02.opus.audit-and-simple-speedups.md, queue/gunflash/held/03.opus.precalculate.md, queue/gunflash/held/04.opus.gpu.md, backlog/ammo-and-materials-mod.md, queue/projectiletag/02.opus.damage-from-the-tag.md, queue/gunflash/held/05.opus.review-the-precalculations.md, backlog/projectiletag-file-loaded-twice.md
+- Open work: backlog/tint-prefetch.md, queue/gunflash/ran/01.opus.port-to-engine.md, queue/gunflash/02.opus.audit-and-simple-speedups.md, queue/gunflash/held/03.opus.precalculate.md, queue/gunflash/held/04.opus.gpu.md, backlog/ammo-and-materials-mod.md, queue/projectiletag/ran/02.opus.damage-from-the-tag.md, queue/gunflash/held/05.opus.review-the-precalculations.md, backlog/projectiletag-file-loaded-twice.md
 - Lanes: weaponmaterials, materials, doommaterial, materialtint, droplabel
 - Checked: 2026-12-14
 - Test save: Gun Test
@@ -859,7 +859,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Doors swing on hinges, open doors block movement, and every door exits the dungeon or building it should.
 - Missing: Doors do not swing both ways, and big monsters cannot pass some doorways.
-- Open work: backlog/doors-that-swing-in-both-directions.md, backlog/monsters-at-doors.md, backlog/every-door-exits.md, oversights/20261214-privateers-hold-entrance-door-wont-open.md
+- Open work: backlog/doors-that-swing-in-both-directions.md, backlog/monsters-at-doors.md, backlog/every-door-exits.md
 - Lanes: interiordoors, doorsolid
 - Checked: 2026-12-13
 - Test save: none
