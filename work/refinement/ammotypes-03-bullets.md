@@ -33,8 +33,7 @@ Draft, not approved. Model: opus. Lane: `ammotypes` 03.
 - Black Powder slows only firing, not reloading.
 - Perks that depend on a gun's speed use its normal speed with Black Powder.
 - Flat skill bonuses aren't multiplied by extra hits. The Pistols bonus counts once per shot and is always exactly 100. The Automatics +25
-  and +7 count once per bullet, added before the ammo's own damage, so Gemini's two bullets and
-  Small Gauge's five pellets share one bonus.
+  and +7 count once per round fired: Gemini's two bullets share one bonus, and so do Small Gauge's five pellets.
 - The Automatics slow and extra damage taken count on every hit.
 - These totals replace today's ammo bonus. Gun material, skills and attributes still multiply it as they do now.
 - Black Powder passing through enemies is in `ammotypes` 04.
