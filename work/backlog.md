@@ -22,12 +22,13 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Townspeople live and stop at real buildings, in as many places as intended](refinement/townspeople-05-real-homes-and-places.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 05. (**medium**)
 - [Townspeople find their way on the real map](refinement/townspeople-06-paths-on-the-real-map.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 06, after 05. (**medium**)
 - [Every shot knows which ammo it was fired with](refinement/ammotypes-01-groundwork.md): groundwork for the new ammo types. No ammo's damage changes yet.
-- [Gun colours and ammo flashes split a firing frame the same way](refinement/gunflash-01-one-splitter.md): one Python reference draws any gun material with any ammo flash, for the owner to review.
+- [Gun colours and ammo flashes in the engine, on a branch](refinement/gunflash-01-port-to-engine.md): the Python splitter, gun colours and ammo flashes ported to UZDoom, clean and readable, not merged.
 - [Shells: slugs, fine buck and sand](refinement/ammotypes-02-shells.md): Steel Slugs, Dwemer Centurion Slugs, Moonstone Fine Buck, Adamantium Penetrators and Ebony Sand.
-- [The new gun colours run in the game](refinement/gunflash-02-splitter-in-game.md): the reviewed splitter and gun colours in UZDoom, with Regular flashes only.
+- [Audit the new gun drawing code, then make the simple speed-ups](refinement/gunflash-02-audit-and-simple-speedups.md): a readability audit with fixes, simple optimisations, and worst-case times.
 - [Bullets: double hits, small gauge and black powder](refinement/ammotypes-03-bullets.md): Moonstone Gemini Rounds, Orichalcum Small Gauge and Ebony Black Powder.
-- [Each ammo has its own muzzle flash in the game](refinement/gunflash-03-ammo-flashes-in-game.md): the ten ammo flashes from the review page, in the game, for shell and bullet guns.
+- [Work out the slow parts of gun drawing ahead of time](refinement/gunflash-03-precalculate.md): find and cache what does not depend on the material or ammo, the barrel alignment first.
 - [Ammo that pierces, bleeds, burns and bursts](refinement/ammotypes-04-effects.md): penetration, bleeding, burning with a fire trail, and fragments, for shells and bullets.
+- [Move gun drawing to the graphics card, if it is still too slow](refinement/gunflash-04-gpu.md): only if the worst case is still 20 ms or more: run the per-pixel work on the GPU, on every driver type.
 - [Each ammo sounds different, and Dwemer kicks](refinement/ammotypes-05-sounds-and-recoil.md): each ammo changes the gun's own shot: volume, pitch and bass. Dwemer adds recoil.
 - [Ammo hits look different](refinement/ammotypes-06-hit-effects.md): Silver, Moonstone and Ebony Sand hit effects, with Silver's copied into our mod.
 - [The new ammos have names and descriptions](refinement/ammotypes-07-names-and-text.md): names such as Steel Slugs and Ebony Black Powder, item text, and the manual.

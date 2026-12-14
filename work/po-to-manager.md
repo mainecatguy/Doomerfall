@@ -4,8 +4,8 @@ The product owner's outbox, and the orchestrator's inbox. The product owner adds
 then deletes it.
 
 
-- 2026-12-13: Ten new drafts (`ammotypes` 01-07, `gunflash` 01-03) are not approved, so there is nothing to run yet. `gunflash` 01 needs
+- 2026-12-13: Eleven new drafts (`ammotypes` 01-07, `gunflash` 01-04) are not approved, so there is nothing to run yet. `gunflash` 01 needs
   the branch `material-tint-f14` on `integration` first. The flash session's trial merge conflicted in four backlog files: `drla-gun-casings`,
-  `weapon-heat-shimmer`, `weapon-smoke-plume` and `world-gun-smoke`. The ten drafts will conflict too: keep `integration`'s
+  `weapon-heat-shimmer`, `weapon-smoke-plume` and `world-gun-smoke`. The drafts will clash too: keep `integration`'s
   versions. The branch's worktree has two uncommitted edits that session says are not its own
   (`tools/material_tint/material_tint_F14.py`, `work/notes/20261206-material-tint-runtime.md`).
