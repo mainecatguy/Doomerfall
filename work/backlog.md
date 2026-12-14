@@ -27,7 +27,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Audit the new gun drawing code, then make the simple speed-ups](refinement/gunflash-02-audit-and-simple-speedups.md): a readability audit with fixes, simple optimisations, and worst-case times.
 - [Bullets: double hits, small gauge and black powder](refinement/ammotypes-03-bullets.md): Moonstone Gemini Rounds, Orichalcum Small Gauge and Ebony Black Powder.
 - [Work out the slow parts of gun drawing ahead of time](refinement/gunflash-03-precalculate.md): find and cache what does not depend on the material or ammo, the barrel alignment first.
-- [Ammo that pierces, bleeds, burns and bursts](refinement/ammotypes-04-effects.md): penetration, bleeding, burning with a fire trail, and fragments, for shells and bullets.
+- [Ammo that pierces, bleeds, burns and bursts](refinement/ammotypes-04-effects.md): penetration, bleeding, burning, and fragments, for shells and bullets.
 - [Move gun drawing to the graphics card, if it is still too slow](refinement/gunflash-04-gpu.md): only if the worst case is still 20 ms or more: run the per-pixel work on the GPU, on every driver type.
 - [Each ammo sounds different, and Dwemer kicks](refinement/ammotypes-05-sounds-and-recoil.md): each ammo changes the gun's own shot: volume, pitch and bass. Dwemer adds recoil.
 - [Ammo hits look different](refinement/ammotypes-06-hit-effects.md): Silver, Moonstone and Ebony Sand hit effects, with Silver's copied into our mod.

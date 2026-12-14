@@ -3,10 +3,10 @@
 Priority: unknown
 Feature: Ammo and ammo tiers
 Order: 4
-Summary: penetration, bleeding, burning with a fire trail, and fragments, for shells and bullets.
+Summary: penetration, bleeding, burning, and fragments, for shells and bullets.
 
-Draft, not approved. Model: opus. Lane: `ammotypes` 04, after `ammotypes` 02 and 03. **Waiting on:** the owner's answers on
-`20261213-daedric-fire-trail` and `20261213-adamantium-second-enemy`.
+Draft, not approved. Model: opus. Lane: `ammotypes` 04, after `ammotypes` 02 and 03. **Waiting on:** the owner's answer on
+`20261213-adamantium-second-enemy`.
 
 Build one shared version of each effect, used by both shells and bullets. Daedric uses the game's existing burn, so plasma at Energy
 Weapons 50 and up can set it off (`gamedesign/decisions/20261213-ammo-types-triage.md`).
@@ -17,7 +17,7 @@ Weapons 50 and up can set it off (`gamedesign/decisions/20261213-ammo-types-tria
 | Ebony Black Powder | passes into 1 more enemy |
 | Orichalcum Shells | bleeding |
 | Dwemer Bullets | small explosion, 3 fragments |
-| Daedric Shells | passes into 1 more enemy, burning, fire trail |
+| Daedric Shells | passes into 1 more enemy, burning |
 | Daedric Bullets | passes into 1 more enemy, burning, 3 fragments |
 
 The numbers are in `work/notes/20261213-ammo-types-proposal.md`. **(owner)** marks what the owner set in words. The rest is the flash-layers session's
@@ -44,6 +44,10 @@ Further clarification (2026-12-13, in order):
   fire... I do think 150/150 would be good numbers"
 - "also I meant shells and buleltse I'm not saying make daedric shells a slug"
 - "Adamantium take to 120% but it's true +1 pen on both as well."
+- "For now disregard the claim that daedric shells 'leave a fire trail'. They only penetrate and cause burning as a damage over time
+  for 100% of the damage. The damage over time duration will be the same as the Energy Weapons perks. We will do it the same way as they
+  did."
+- "Also burn stacks unlimitedly as Energy weapons"
 
 Done when:
 - Each ammo in the table does its effects, and its damage matches the proposal, measured on one enemy and on two in a line.

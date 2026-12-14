@@ -20,6 +20,8 @@ Sources: the owner's words in `work/notes/20261213-ammo-types-owner-words.md`; t
 
 ## A1. Daedric's fire trail: how long, how much damage
 
+**Answered by the owner the same day: no fire trail for now.** See `20261213-daedric-burn-owner.md`.
+
 - **Verdict:** Not determined. Goes to the owner.
 - **Settled:** Daedric Shells leave "a fire trail". The enemy's own burn is 150% of the hit.
 - **Open:** how long the trail lasts, whether it hurts anyone and how much, whether it hurts the player, and whether Daedric Bullets

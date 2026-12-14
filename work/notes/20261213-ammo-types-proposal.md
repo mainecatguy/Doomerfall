@@ -29,7 +29,7 @@ Cells and rockets keep today's bonuses until then.
 | Orichalcum Razor Buckshot | 170% | 155% | Buckshot that causes bleeding **(owner)**: 116% hit, then 39% over 5 seconds |
 | Mithril Buckshot | 140% | 140% **(owner)** | Normal buckshot. Quiet, a tenth of the weight |
 | Ebony Sand | 200% | 400% to 6 m, half at 18 m, 0% at 36 m | Ten grains per pellet **(owner)**, 40% each, over up to 4 times the normal hit area, capped **(owner)**. By far the shortest range of any shell **(owner)** |
-| Daedric Shells | 200% | 300%: 150% hit, 150% burn **(owner)** | Buckshot that passes into 1 more enemy and sets enemies on fire **(owner)**. Burns over 3 seconds. Leaves a fire trail **(owner)** |
+| Daedric Shells | 200% | 300%: 150% hit, 150% burn **(owner)** | Buckshot that passes into 1 more enemy and sets enemies on fire **(owner)**. Burns over 3 seconds and stacks without limit, the same way as Energy Weapons **(owner)**. No fire trail for now **(owner)** |
 
 **Barrels (owner):** never combine projectiles from several barrels. A Double Shotgun firing both barrels fires 2 Steel Slugs or 4
 Centurion Slugs, and a Quad Shotgun never fires fewer than 4 projectiles. DRLA fires all barrels in one call (14 and 40 pellets), so
@@ -210,7 +210,7 @@ slower) and a simple bass or treble change. The owner judges the result by ear.
 - **Orichalcum Razor Buckshot:** "Bladed shot that leaves its target bleeding for 5 seconds. +55% damage, bleeding included."
 - **Mithril Buckshot:** "Nearly weightless and quiet, and it hits harder than it should. +40% damage."
 - **Ebony Sand:** "A storm of black grit. Devastating up close, spent at long range. +300% damage at arm's length."
-- **Daedric Shells:** "Tears through one enemy, leaves a trail of fire and sets its targets alight. They burn for as much again. +50%
+- **Daedric Shells:** "Tears through one enemy and into the next, and sets its targets alight. They burn for as much again. +50%
   damage before burning."
 
 **Bullets**
@@ -230,7 +230,7 @@ slower) and a simple bass or treble change. The owner judges the result by ear.
 
 - **Ebony Sand:** ten times the pellets from a large shotgun at Shotguns 100 could be hundreds of hits in one shot. Fewer real
   hits, each worth several grains, with the sand drawn as an effect, would look and play the same.
-- **Daedric burn:** if it uses the same burn as Energy Weapons, hitting a burning enemy with plasma at Energy 50+ would set off
+- **Daedric burn:** it is the same burn as Energy Weapons' **(owner)**, so hitting a burning enemy with plasma at Energy 50+ sets off
   that burn as an explosion. That could be a fun combination or too strong.
 - **Unusual guns:** some DRLA guns fire projectiles, or load bullets or shells in an odd way. Which ones need exceptions has not
   been checked.

@@ -11,6 +11,7 @@ to 12 seconds, does small constant damage, and also hurts the shooter.
 Feature: Ammo and ammo tiers
 Holds up: work/refinement/ammotypes-04-effects.md
 From: work/notes/20261213-ammo-and-flash-handover.md
+Closed: 2026-12-13, gamedesign/decisions/20261213-daedric-burn-owner.md
 
 Looked in `gamedesign/`, the energy weapons and burn cards: `gamedesign/decisions/20261213-ammo-types-triage.md` (A1). "This fire doesn't
 damage the player" (owner, 2026-11-26) was said about burning enemies.
