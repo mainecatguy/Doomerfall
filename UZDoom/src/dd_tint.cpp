@@ -574,6 +574,20 @@ void WaitSet(Set *s)
 	DD_DebugPrintf("tint: waited %.1f ms for %s %s\n", (NowNs() - t0) / 1e6, s->name.GetChars(), Label(s));
 }
 
+// Frees a converted set's pixels; it is converted again when next wanted.
+void FreeSet(Set *s)
+{
+	for (Entry *e : s->entries)
+	{
+		e->done = false;
+		std::vector<uint32_t>().swap(e->px);
+		TexMan.GetGameTexture(e->id)->CleanHardwareData();
+	}
+	s->queued = false;
+	bytesTotal -= s->bytes;
+	s->bytes = 0;
+}
+
 // Frees converted sets not drawn lately, least recently drawn first, until under the cap.
 void Evict(int64_t nowMs)
 {
@@ -585,16 +599,8 @@ void Evict(int64_t nowMs)
 	for (Set *s : idle)
 	{
 		if (bytesTotal <= MemoryCap) break;
-		for (Entry *e : s->entries)
-		{
-			e->done = false;
-			std::vector<uint32_t>().swap(e->px);
-			TexMan.GetGameTexture(e->id)->CleanHardwareData();
-		}
-		s->queued = false;
 		DD_DebugPrintf("tint: evicted %s %s (%.1f MB)\n", s->name.GetChars(), Label(s), s->bytes / 1048576.0);
-		bytesTotal -= s->bytes;
-		s->bytes = 0;
+		FreeSet(s);
 	}
 }
 
@@ -869,29 +875,29 @@ bool DD_TintPickupArt(AActor *pickupDefaults, int material, FTextureID frame, st
 	return true;
 }
 
-double DD_TintTestConvert(const char *cls, int material, int &frames)
+double DD_TintTestConvert(const char *cls, int material, int &frames, int ammo)
 {
 	frames = 0;
 	PClassActor *c = PClass::FindActor(cls);
 	const int mat = material - 2;
-	if (!c || mat < 0 || mat >= ddtint::NMAT) return -1;
+	if (!c || mat < (ammo >= 0 ? -1 : 0) || mat >= ddtint::NMAT || ammo >= ddflash::NAMMO) return -1;
 	Start();
 	if (!initOk) return -1;
-	Set *s = SetFor(c, mat);
+	Set *s = SetFor(c, mat, ammo);
 	WaitSet(s);
 	frames = int(s->entries.size());
 	return s->workNs / 1e6;
 }
 
-const uint32_t *DD_TintTestPixels(const char *cls, int material, FTextureID src, int &w, int &h)
+const uint32_t *DD_TintTestPixels(const char *cls, int material, FTextureID src, int &w, int &h, int ammo)
 {
 	PClassActor *c = PClass::FindActor(cls);
 	if (!c) return nullptr;
-	Set *s = SetFor(c, material - 2);
+	Set *s = SetFor(c, material - 2, ammo);
 	auto it = s->bySource.find(src.GetIndex());
 	if (it == s->bySource.end() || !it->second->done) return nullptr;
-	w = it->second->w;
-	h = it->second->h;
+	w = it->second->flashOut ? ddtint::CanvasW : it->second->w;
+	h = it->second->flashOut ? ddtint::CanvasH : it->second->h;
 	return it->second->px.data();
 }
 
@@ -904,4 +910,15 @@ FTextureID DD_TintTestPre(const char *cls, int material, FTextureID src)
 	if (it == s->bySource.end() || !it->second->pre) return FNullTextureID();
 	for (auto &kv : s->bySource) if (kv.second == it->second->pre) { FTextureID id; id.SetIndex(kv.first); return id; }
 	return FNullTextureID();
+}
+
+void DD_TintTestFree(const char *cls, int material, int ammo)
+{
+	if (PClassActor *c = PClass::FindActor(cls)) FreeSet(SetFor(c, material - 2, ammo));
+}
+
+bool DD_TintTestTakesFlashes(const char *cls)
+{
+	PClassActor *c = PClass::FindActor(cls);
+	return c && TakesNewFlashes(c) && IsGun(c);
 }

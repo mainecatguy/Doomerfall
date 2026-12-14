@@ -192,9 +192,12 @@ bool RunSet(const std::filesystem::path &dir)
 }
 }
 
-// From DDTreadmill_Tick, every tic. Does nothing without -ddtinttest.
+void DD_FlashTestTick(FLevelLocals *Level);	// dd_flash_test.cpp
+
+// From DDTreadmill_Tick, every tic. Does nothing without -ddtinttest (or dd_flash_test.cpp's flags).
 void DD_TintTestTick(FLevelLocals *Level)
 {
+	DD_FlashTestTick(Level);
 	static const bool ids = Args->CheckParm(FArg_ddtintids) != 0;
 	if (ids)
 	{

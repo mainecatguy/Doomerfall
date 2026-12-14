@@ -2,9 +2,12 @@
 every shell and bullet gun, with all ten ammos, untinted and in all eight metals. Counts differing pixels.
 
 usage: python flash_check.py WORKDIR [--only A,B] [--keep] [--build]
+       python flash_check.py WORKDIR --page-from-game OUTDIR
   --build  compiles flash_check.exe into WORKDIR first (VS 2026 x64 tools)
   --review OUTDIR  also writes a page of the engine's frames to OUTDIR/index.html (viewer.html): every gun's firing frames
            with all ten ammos, in the gun's own look and all eight metals (frames under 50 flash px are left out, as there)
+  --page-from-game OUTDIR  the same page from the game's own frames: the LUMP.game files uzdoom.exe -ddflashtest WORKDIR
+           wrote after a --keep run (flash_engine_run.py)
 Per gun, WORKDIR/<gun>/ gets the canvases the game would read (normal and firing frames), the gun colour table and the
 reference frames; flash_check.exe recomputes them and prints the differences. Output shows game art: keep WORKDIR outside
 the repo. Without --keep each gun's files are deleted once checked."""
@@ -60,11 +63,12 @@ def write_gun(job):
         return name, 0, repr(e)
 
 
-def review_entry(d, name, out):
-    """The engine's frames of one gun (flash_check.exe's dump) as viewer.html's strips: a row per firing frame and look."""
+def review_entry(d, name, out, ext='.eng'):
+    """The engine's frames of one gun (flash_check.exe's dump, or the game's .game) as viewer.html's strips: a row per
+    firing frame and look."""
     entry = dict(name=name, title=title(name), tags=A.tags(name), frames=[], plain=0)
     for k in open(os.path.join(d, 'shots.txt')).read().split():
-        raw = np.fromfile(os.path.join(d, k + '.eng'), np.uint8)
+        raw = np.fromfile(os.path.join(d, k + ext), np.uint8)
         x0, y0, w, h = (int(v) for v in raw[:16].view(np.int32))
         cells = raw[16:].reshape(len(A.AMMO), len(METALS), h, w, 4)
         entry['h'], entry['w'] = h, w
@@ -83,8 +87,18 @@ def write_page(out, guns):
         f.write(page.replace('/*DATA*/null', json.dumps(data).replace('</', '<\\/')))
 
 
+def page_from_game(root, out):
+    os.makedirs(os.path.join(out, 'img'), exist_ok=True)
+    guns = [review_entry(os.path.join(root, n), n, out, '.game') for n in sorted(os.listdir(root))
+            if os.path.exists(os.path.join(root, n, 'shots.txt'))]
+    write_page(out, guns)
+    print(f'{len(guns)} guns, {sum(len(g["frames"]) for g in guns)} strips from the game\'s frames')
+
+
 def main():
     root = os.path.abspath(sys.argv[1]); os.makedirs(root, exist_ok=True)
+    if '--page-from-game' in sys.argv:
+        return page_from_game(root, os.path.abspath(sys.argv[sys.argv.index('--page-from-game') + 1]))
     review = os.path.abspath(sys.argv[sys.argv.index('--review') + 1]) if '--review' in sys.argv else None
     if review: os.makedirs(os.path.join(review, 'img'), exist_ok=True)
     guns = []
