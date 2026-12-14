@@ -81,6 +81,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         // Gives a Doom item its weight and value from the file. Items without an entry keep what they have.
+        // A gun's value is its plain price (class and material) plus what was added to or taken from it: the
+        // enchantments' share of Daggerfall's price (DoomerfallWeaponLoot.KeepIdentity) or a worn discount. The plain
+        // price it was set against is kept on the gun (PriceBasis), so when the plain price changes (a DRLA assembly
+        // gave it a new class, or WeaponValues.txt changed between save and load) the value moves with it and keeps
+        // the rest: an assembled Daedric Silenced Pistol of Sparks is worth what one found in the world is (owner, 2026-12-13).
         internal static void Apply(DoomerfallDoomItem item)
         {
             DoomerfallGunEnchants.EnsureCondition(item); // a gun's condition, as a longsword of its material
@@ -92,7 +97,23 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             }
             WeaponMaterialTypes material = item.IsGun ? item.Material : WeaponMaterialTypes.Iron;
             item.weightInKg = WeightOf(e, material);
-            item.value = ValueOf(e, material);
+            int plain = ValueOf(e, material);
+            item.value = item.IsGun ? Rebase(item.value, item.PriceBasis, plain) : plain;
+            item.PriceBasis = plain;
+        }
+
+        // A gun's value moved from the plain price basis to the plain price now. An added share (enchantments) stays
+        // as gold, as KeepIdentity adds it; a discount (worn) stays as a share of the price, as KeepIdentity and shop
+        // lots' Worn take it. No basis (a gun saved before bases) keeps its value; no value is the plain price.
+        internal static int Rebase(int value, int basis, int plain)
+        {
+            if (value <= 0)
+                return plain;
+            if (basis <= 0 || basis == plain)
+                return value;
+            if (value >= basis)
+                return (int)Math.Min((long)plain + (value - basis), int.MaxValue);
+            return Math.Max(1, (int)Math.Round((double)plain * value / basis));
         }
 
         // Whether a shop that buys these item groups buys this item: a Doom weapon with a value, or a DRLA weapon mod

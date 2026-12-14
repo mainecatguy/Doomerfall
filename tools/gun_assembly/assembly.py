@@ -25,12 +25,13 @@ argv, sys.argv = sys.argv, sys.argv[:1]
 import paired_buy as base  # noqa: E402  (its staging helpers)
 sys.argv = argv
 
-base.REVIEW = REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\bugfixb9-assembly")
+base.REVIEW = REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\assembledguns-value")
 base.STAGE = STAGE = Path(r"D:\dev\DoomDaggerfall-loop\review\batch41-stage")
 BUILD = Path(r"D:\dev\DoomDaggerfall-build")
-UZ_BUILT = BUILD / "uzdoom-bugfixb" / "Release"
-BRIDGE_BUILT = BUILD / "bridge-bugfixb" / "Release" / "doomerfall_bridge.dll"
-LAUNCHER_BUILT = BUILD / "launcher-bugfixb" / "Release" / "doomerfall-launcher.exe"
+LANE = "assembledguns"  # the build folders of the lane that runs this (bugfix b9 used "bugfixb")
+UZ_BUILT = BUILD / f"uzdoom-{LANE}" / "Release"
+BRIDGE_BUILT = BUILD / f"bridge-{LANE}" / "Release" / "doomerfall_bridge.dll"
+LAUNCHER_BUILT = BUILD / f"launcher-{LANE}" / "Release" / "doomerfall-launcher.exe"
 
 
 def assemble():
@@ -41,10 +42,11 @@ def assemble():
     shutil.copy2(BRIDGE_BUILT, REVIEW / "uzdoom" / "doomerfall_bridge.dll")
     shutil.copy2(LAUNCHER_BUILT, REVIEW / "doomerfall-launcher.exe")  # the bridge schema changed: one build for all
     bat = (REVIEW / "play.bat").read_text().splitlines()
-    rem = ["rem bugfix b9: a DRLA assembly keeps the gun's Daggerfall material.",
-           "rem You start in a city as a test character. After a few seconds you get a Dwarven Pistol on hotkey 7 and a shotgun on 6.",
-           "rem Press 7 to draw the pistol, then assemble it the DRLA way (for example a Silenced Pistol: fit the mod packs it needs).",
-           "rem Open the inventory: there is one assembled gun, still Dwarven, and no pistol. Press 6 then 7: it comes back Dwarven."]
+    rem = ["rem An assembled gun keeps its Daggerfall material and enchantments, and is worth and weighs what the new gun does.",
+           "rem You start in a city as a test character. After a few seconds you get a Dwarven Pistol of Testing (enchanted) on hotkey 7 and a shotgun on 6.",
+           "rem Look at the pistol's weight and its price at a weaponsmith. Press 7 to draw it, then assemble it the DRLA way",
+           "rem (for example a Silenced Pistol: fit the mod packs it needs). Open the inventory: one Dwarven Silenced Pistol of Testing,",
+           "rem with a Silenced Pistol's weight, and a weaponsmith offers more for it. Save, load: the same."]
     lines = [bat[0]] + rem + [l for l in bat[1:] if not l.startswith("rem ")]
     lines = [l.replace("--dfu-arg -dfsynctest", "--dfu-arg -dfassemblytest --dfu-arg demo --dfu-arg -dfsynctest") for l in lines]
     (REVIEW / "play.bat").write_text("\r\n".join(lines) + "\r\n", newline="")
@@ -154,6 +156,38 @@ def check():
              len(mine) == 1 and mine[0][0] == "RLSilencedPistolPickup" and mine[0][1] == "Dwarven" and mine[0][3] == " held"
              and len(e) == len(before) and others_now == others_before)
     need("Daggerfall: the shotgun was put away and the Silenced Pistol drawn back", re.search(r"put away \"Shotgun\"", df) is not None)
+
+    # Value and weight (lane assembledguns 01): the assembled gun is worth and weighs what a Dwarven Silenced Pistol of
+    # Testing found in the world from the same enchanted dagger does, and keeps its enchantments, name, condition and tier.
+    fields = r"value (\d+) kg ([\d.]+) magic (\d+) name \"([^\"]*)\" condition (\d+)/(\d+) tier (\d+)"
+
+    def world(body, cls):
+        m = re.search(r"world " + cls + " " + fields, body)
+        return m.groups() if m else None
+
+    def worth(body, upto=None):
+        body = body if upto is None else body[:upto]
+        lines = re.findall(r"assemblytest: worth (.*)", body)
+        m = re.search(r"\{uid " + str(uid) + r" (\S+) " + fields + r"\}", lines[-1]) if lines and uid else None
+        return m.groups() if m else None
+
+    w_pistol, w_silenced = world(df, "RLPistolPickup"), world(df, "RLSilencedPistolPickup")
+    print("world pistol", w_pistol, "| world silenced pistol", w_silenced)
+    need("Daggerfall: a world-found Silenced Pistol of Testing is worth more than a Pistol of Testing, and carries the enchantment",
+         w_pistol is not None and w_silenced is not None and int(w_silenced[0]) > int(w_pistol[0]) and w_silenced[2] == "1")
+    cut = df.find("hotkeys: assembled:")
+    pre = worth(df, cut) if cut >= 0 else None
+    print("before", pre)
+    need("Daggerfall before the assembly: the pistol is worth and weighs what a world-found Pistol of Testing does",
+         pre is not None and w_pistol is not None and pre[0] == "RLPistolPickup" and pre[1:3] == w_pistol[0:2] and pre[3] == "1")
+    for label, body in (("after the run", df), ("after load", ldf)):
+        now = worth(body)
+        print(label, now)
+        need(f"Daggerfall {label}: the assembled gun's value and weight are a world-found Silenced Pistol of Testing's",
+             now is not None and w_silenced is not None and now[0] == "RLSilencedPistolPickup" and now[1:3] == w_silenced[0:2])
+        need(f"Daggerfall {label}: it keeps its enchantment, name, condition and ammo tier",
+             now is not None and pre is not None and now[3] == "1" and now[4].endswith(" of Testing") and now[4].startswith("Dwarven ")
+             and now[4] != pre[4] and now[5:8] == pre[5:8])
     print("ALL PASS" if all(results) else "SOME FAILED")
 
 
