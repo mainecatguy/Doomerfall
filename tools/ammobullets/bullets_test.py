@@ -24,7 +24,8 @@ import shot_test  # noqa: E402
 
 IWAD, MODS, DRLA, MOD, BAD = shot_test.IWAD, shot_test.MODS, shot_test.DRLA, shot_test.MOD, shot_test.BAD
 CHANGED = ["zscript/actors/inventory/stateprovider.zs", "zscript/actors/inventory/inventory.zs",
-           "zscript/actors/player/player.zs"]
+           "zscript/actors/player/player.zs",
+           "zscript/actors/doom/weaponpistol.zs", "zscript/actors/doom/weaponshotgun.zs", "zscript/actors/doom/weaponssg.zs"]
 BASE = "c72c96d6"  # the scripts before this card's change
 GUNS = ["RLPistol", "RLBattleRifle", "RLChaingun", "RLMinigun"]
 HOLD = 210
@@ -267,12 +268,12 @@ def old_engine(exe, work):
     return olddir / exe.name
 
 
-def run(exe, files, work, name, timeout=300, done="E2B done"):
+def run(exe, files, work, name, timeout=300, done="E2B done", skill=3, iwad=IWAD, level="E1M1"):
     out = work / f"{name}.out"
-    args = [str(exe), "-iwad", str(IWAD), "-file", *map(str, files), "-config", str(work / f"{name}.ini"), "-nosound",
+    args = [str(exe), "-iwad", str(iwad), "-file", *map(str, files), "-config", str(work / f"{name}.ini"), "-nosound",
             "-noautoload", "-noactivate", "-stdout", "-nomonsters", "-rngseed", "777", "+i_pauseinbackground", "0",
             "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+vid_fullscreen", "0", "-width", "320",
-            "-height", "200", "-skill", "3", "+map", "E1M1"]
+            "-height", "200", "-skill", str(skill), "+map", level]
     with open(out, "wb") as f:
         p = subprocess.Popen(args, cwd=work, stdout=f, stderr=subprocess.STDOUT)
         deadline = time.monotonic() + timeout

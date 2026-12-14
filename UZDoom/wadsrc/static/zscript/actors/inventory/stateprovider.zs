@@ -588,7 +588,8 @@ class CustomInventory : StateProvider
 	}
 }
 
-// Doomerfall: one shot of the player's held gun, made by StateProvider.DD_Shot for A_FireBullets and A_FireProjectile.
+// Doomerfall: one shot of the player's held gun, made by StateProvider.DD_Shot for A_FireBullets, A_FireProjectile
+// and Doom's own pistol, chaingun and shotguns (DD_GunShots, weaponpistol.zs), whose shots are Accurate or Spread.
 // The gun* fields are what the gun asked for; the others start as that after the Shotguns skill (its extra pellets and
 // narrower spread) and are what fires once every item's Inventory.ModifyShot has changed them. Spreads are degrees:
 // the half-width of a random spread (Spread), or a fixed offset from the aim (Explicit, and a projectile's angle and
@@ -612,7 +613,7 @@ class DDShot play
 	int pellets;                 // Bullets this call fires
 	double damage;               // Each bullet's damage before Doom's 1-3 roll; a fraction rounds up with its chance
 	double spreadXY, spreadZ;
-	// A_FireBullets only: bullets fired after the ones above, with the same damage, each at a random offset within
+	// Hitscan shots only: bullets fired after the ones above, with the same damage, each at a random offset within
 	// ± extraSpread (on top of the fixed offset for an Explicit shot). 0 unless an ammo adds them (Gemini Rounds).
 	int extra;
 	double extraSpreadXY, extraSpreadZ;
@@ -620,13 +621,19 @@ class DDShot play
 	// One bullet's damage: Doom's roll (unless the gun asked for none) on this shot's damage.
 	int PelletDamage(bool roll)
 	{
-		double d = damage * (roll ? random[cabullet](1, 3) : 1);
+		return RolledDamage(roll ? random[cabullet](1, 3) : 1);
+	}
+
+	// The same for a roll already made (Doom's own guns roll with their own random numbers).
+	int RolledDamage(int roll)
+	{
+		double d = damage * roll;
 		int whole = int(d);
 		if (d > whole && frandom[DDShot](0, 1) < d - whole) whole++;
 		return whole;
 	}
 
-	// Where an A_FireBullets shot goes, for an item that holds its bullets back (pellets 0) and fires its own later in
+	// Where a hitscan shot goes, for an item that holds its bullets back (pellets 0) and fires its own later in
 	// the tic with FireBullet. Unset (shooter null) for projectile shots.
 	Actor shooter;
 	double angle, slope, range; // the aim (after autoaim) and the range

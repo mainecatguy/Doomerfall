@@ -20,7 +20,8 @@ IWAD = Path(r"D:\dev\DoomDaggerfall\GameResources\wads\DOOM.WAD")
 MODS = Path(r"D:\dev\DoomDaggerfall\GameMods")
 DRLA = ["DoomRL_Arsenal_1.1.5.pk3", "DoomRL_Monsters_Beta_7.3.pk3", "drlax_1.2b.pk3"]
 MOD = REPO / "mods" / "doomerfall" / "src"
-CHANGED = ["zscript/actors/inventory/stateprovider.zs", "zscript/actors/inventory/inventory.zs", "zscript/actors/player/player.zs"]
+CHANGED = ["zscript/actors/inventory/stateprovider.zs", "zscript/actors/inventory/inventory.zs", "zscript/actors/player/player.zs",
+           "zscript/actors/doom/weaponpistol.zs", "zscript/actors/doom/weaponshotgun.zs", "zscript/actors/doom/weaponssg.zs"]
 BAD = re.compile(r'Script error, "(e1ammo|uzdoom|src)|(e1ammo|uzdoom)\.pk3:zscript\S*, line \d+|\bFatal error|VM execution aborted', re.I)
 
 HARNESS = """version "4.10"

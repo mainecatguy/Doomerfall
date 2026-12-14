@@ -240,7 +240,7 @@ class DoomerfallPowderPause : DoomerfallHitPart
 		{
 			if (level.maptime == shotTic || !cancel) { mag = min(mag, Magazine(w)); lastAmmo = AmmoLeft(w); return false; }
 			int used = lastAmmo - AmmoLeft(w);
-			if (used > 0) owner.GiveInventory(w.AmmoType1, used);
+			if (used > 0) w.Ammo1.Amount = min(w.Ammo1.MaxAmount, w.Ammo1.Amount + used); // not GiveInventory: skills that double ammo pickups would double it
 			mag = Magazine(w);
 			EndCycle(owner.player, false, "came round to fire again");
 			return true;
