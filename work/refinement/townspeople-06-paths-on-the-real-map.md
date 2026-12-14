@@ -1,10 +1,9 @@
 # Townspeople find their way on the real map
 
 Priority: medium
-Feature: unknown
+Feature: Townspeople
 
 Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 06, after 05.
-Feature: Townspeople
 
 Townspeople plan their walks on Daggerfall's automap, which doesn't match the town you walk in: gates are sealed and some props
 count as open ground. Plan walks on the real converted town instead, and make the search fast enough not to cause hitches. The

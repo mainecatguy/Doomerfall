@@ -33,4 +33,3 @@ to `work/refinement/`.
 
 - [heat 02: per-gun heat values, thermal pulse and BFG burst, as a play-test batch](queue/heat/ran/02.opus.per-gun-heat-test-batch.md): (**high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`. (**high**, lane `heat`, approved 2026-12-10)
 - [Default keys](queue/keybinds/ran/01.opus.default-keys.md): the owner's default key layout. (**high**, lane `keybinds`, approved 2026-12-13)
-- [Exact-shape collision for every map type: towns, town interiors, dungeon exteriors, wilderness](queue/mapshape/ran/01.opus.exact-shape-all-map-types.md): owner 2026-12-03: exact-shape collision for towns (roofs first), dungeon exteriors and wilderness slopes, consolidated into one converter core. Held until `dungeonshape` 04 (no invisible walls) is verified. (lane `mapshape`, approved 2026-12-03)

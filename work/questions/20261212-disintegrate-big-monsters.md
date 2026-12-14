@@ -6,7 +6,7 @@ would simply die on a success. Titans and quest foes would be immune, as with cr
 ---
 
 Feature: Casting spells
-Holds up: unknown
+Holds up: damage-magic-rework.md
 
 **Why it matters.** The same roll could delete a Cyberdemon or a pack leader in one cast.
 

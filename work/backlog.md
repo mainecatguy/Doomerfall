@@ -12,22 +12,22 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 
 ## Waiting for your approval
 
-- [Monster hits use Daggerfall's resistances by damage type](refinement/armor-01-damage-types.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 01. Feature: Armor and resistances in combat; Damage numbers and damage types (**high**)
-- [Armor reduces physical damage](refinement/armor-02-armor-and-physical-resistance.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 02, after `armor` 01. Feature: Armor and resistances in combat (**high**)
-- [Invisible walls in dungeons where Daggerfall has open air](refinement/invisible-walls-open-air.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `dungeonair` 01. Feature: Solid collision that matches Daggerfall Closes: 20261204-converted-dungeon-solid-where-df-air.md (**high**)
-- [Fire damage and resistance are called Thermal](refinement/armor-03-thermal-label.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `armor` 03, after `armor` 01. Feature: Armor and resistances in combat (**medium**)
-- [Taking armor off by hotkey stops its enchantment](refinement/hotkey-armor-enchantment-stays-on.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `hotkeyarmor` 01. Feature: Hotkeys Closes: 20261203-unequip-keeps-enchantments.md (**medium**)
-- [Proposal: the player launcher behaves like UZDoom](refinement/launcher-behaves-like-uzdoom.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `launcher` 02. Report only: change nothing. Feature: Play installer and launcher (**medium**)
-- [Spells on monsters survive saving and loading](refinement/spells-on-monsters-survive-loading.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `magic` 10. Feature: Spells against enemies Closes: 20261212-spell-immunity-lost-on-load.md (**medium**)
-- [Townspeople live and stop at real buildings, in as many places as intended](refinement/townspeople-05-real-homes-and-places.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 05. Feature: Townspeople Closes: 20261212-townsfolk-near-rng-by-value.md; 20261212-homes-patrol-doorless-buildings.md; ... (**medium**)
-- [Townspeople find their way on the real map](refinement/townspeople-06-paths-on-the-real-map.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 06, after 05. Feature: Townspeople (**medium**)
+- [Monster hits use Daggerfall's resistances by damage type](refinement/armor-01-damage-types.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 01. (**high**)
+- [Armor reduces physical damage](refinement/armor-02-armor-and-physical-resistance.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 02, after `armor` 01. (**high**)
+- [Invisible walls in dungeons where Daggerfall has open air](refinement/invisible-walls-open-air.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `dungeonair` 01. (**high**)
+- [Fire damage and resistance are called Thermal](refinement/armor-03-thermal-label.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `armor` 03, after `armor` 01. (**medium**)
+- [Taking armor off by hotkey stops its enchantment](refinement/hotkey-armor-enchantment-stays-on.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `hotkeyarmor` 01. (**medium**)
+- [Proposal: the player launcher behaves like UZDoom](refinement/launcher-behaves-like-uzdoom.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `launcher` 02. Report only: change nothing. (**medium**)
+- [Spells on monsters survive saving and loading](refinement/spells-on-monsters-survive-loading.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `magic` 10. (**medium**)
+- [Townspeople live and stop at real buildings, in as many places as intended](refinement/townspeople-05-real-homes-and-places.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 05. (**medium**)
+- [Townspeople find their way on the real map](refinement/townspeople-06-paths-on-the-real-map.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 06, after 05. (**medium**)
 - [Energy weapons and rockets get a drawback](refinement/energy-and-rocket-ammo-penalties.md): Draft, not approved. Waiting on the owner: what the drawbacks are, and whether they belong to the guns or only to the better ammo. **Model:** opus.
 - [Heat 02: a heat personality for every gun (proposal)](refinement/heat-02-per-gun-heat-values.md): **Status:** proposal for the owner (2026-12-10), fourth revision. Nothing is built. Every value is Claude's proposal unless it is marked "owner". Follows `work/backlog/weapon-heat-shimmer.md` and the 2026-12-09 build ...
 - [Muzzle sparks from flash attach points (prototype)](refinement/muzzle-sparks.md): **Priority:** not approved; refine very soon (owner, 2026-12-09). **Model:** opus. Build goes back to the flash-layers session (branch `material-tint-f14`).
 - [Player collision that fits Daggerfall maps, on Daggerfall maps only](refinement/playercollision-01.daggerfall-map-player-collision.md): > **Sent back** by the manager, 2026-12-04. Branch `agent/playercollision-20261204-200853` (commit a94241bb + notes), notes `work/notes/20261204-200853.md`, demo ...
 - [Silver ammo hits some enemies much harder](refinement/silver-ammo-enemy-bonus.md): Draft, not approved. Waiting on the owner: which enemies, and how big the bonus is. The size needs a number before this goes to todo. **Model:** opus.
-- [Townspeople climb or open a door when there's no other way](refinement/townspeople-07-climb-and-open-doors.md): Draft, not approved. Priority: medium-low (proposed). Model: opus. Lane: `townspeople` 07, after 06. Feature: Townspeople (**medium-low**)
-- [Cell bars in Privateer's Hold don't stop you](refinement/privateers-hold-bars-no-collision.md): Draft, not approved. Priority: low (owner, 2026-12-06). Model: opus. Lane: `dungeonair` 02. Feature: Solid collision that matches Daggerfall (**low**)
+- [Townspeople climb or open a door when there's no other way](refinement/townspeople-07-climb-and-open-doors.md): Draft, not approved. Priority: medium-low (proposed). Model: opus. Lane: `townspeople` 07, after 06. (**medium-low**)
+- [Cell bars in Privateer's Hold don't stop you](refinement/privateers-hold-bars-no-collision.md): Draft, not approved. Priority: low (owner, 2026-12-06). Model: opus. Lane: `dungeonair` 02. (**low**)
 - [Test rooms for every monster and boss](refinement/test-saves-monster-rooms.md): Draft, on hold, not approved. Model: opus. (on hold: until more of the game is finished, because the saves could go out of date (owner, 2026-12-13))
 - [Test saves for each quest type and main quest stage](refinement/test-saves-quests.md): Draft, on hold, not approved. Model: opus. (on hold: until more of the game is finished, because the saves could go out of date (owner, 2026-12-13))
 
@@ -54,7 +54,6 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Rebuild load: a save survives a broken Doom snapshot](backlog/rebuild-load.md): A save survives a broken Doom snapshot by rebuilding from Daggerfall's ledger. Stage 4 of the location state plan.
 - [Revisit languages](backlog/revisit-languages.md): The nine monster languages are removed for now (their slots hold the gun skills). Maybe re-add them later.
 - [Save size and load time at slaughter scale](backlog/save-size-and-load-time.md): Measure load time with many cleared dungeons; segment world facts only if needed.
-- [Turn off Daggerfall's resets and respawns](backlog/turn-off-daggerfall-resets.md): Total persistence, no vanilla resets.
 - [Run the trapdoor checks on every dungeon](backlog/run-all-trapdoors.md): Full run across all dungeons. Not now (owner, 2026-11-24). (**low**)
 - [Make some billboard flats solid](backlog/solid-flats.md): Deferred indefinitely (owner, 2026-12-10). (**low**)
 - [Untaken pickups should not be stored in the place record (low priority)](backlog/untaken-pickups-record.md): Store only taken ones; low priority. (**low**)
@@ -105,7 +104,6 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Area level replaces player level](backlog/area-level-replaces-player-level.md): Scale by area and reroll Daedric results.
 - [Area loot identity](backlog/area-loot-identity.md): Fixed per-dungeon lean on which kinds of gear drop. Never changes tier odds or fixed loot.
 - [Doom weapon equipping and hotkeys](backlog/doom-weapon-equipping-and-hotkeys.md): Assign Doom weapons, items, and spells to hotkeys.
-- [Doom weapons have a Daggerfall material](backlog/doom-weapon-materials.md): Material metadata on Doom weapons, rolled with the approved odds.
 - [What DRLA armor does](backlog/drla-armor-role.md): Decide its role beside Daggerfall armor.
 - [DRLA drops from a fixed Daggerfall seed](backlog/drla-fixed-drop-seed.md): Same drop every rebuild, so drops need no storage. Waits on the lightweight location record.
 - [DRLA rarity tiers for Doom weapon loot](backlog/drla-rarity-tiers.md): Five tiers, rarer per weapon in each tier. Proposal needs the owner's yes.
@@ -122,7 +120,6 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Skyrim-style UI, with SWF support in both engines](backlog/skyrimify-ui.md): Restyle menus after Skyrim; SWF support in both engines (owner, 2026-11-27).
 - [Prepare gun colours when a save loads and when a gun arrives unseen](backlog/tint-prefetch.md): (on hold) On hold while the gun colour system is rebuilt.
 - [Test that every weapon's damage gets the player's bonus (mod compatibility check)](backlog/weapon-damage-bonus-coverage-test.md): Check every weapon's direct and indirect damage gets the bonus. Part of mod compatibility checks.
-- [Weapon material damage bonus](backlog/weapon-material-damage-bonus.md): Daggerfall's hit chance bonus becomes a damage modifier, through the existing damage bonus path.
 - [Auriel's Shield becomes a ring (very low priority)](backlog/auriels-shield-ring.md): Quest reward without shields; very low priority. (**very low**)
 
 ## Collision and combat polish
@@ -139,13 +136,12 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 ## Magic
 
 - [Artifact guns](backlog/artifact-guns.md): Propose thematic daedric gun variants for Daggerfall's artifacts (owner, 2026-12-12).
-- [Damage magic rework](backlog/damage-magic-rework.md): designed (Schism and Walpurgis spells, formula decided); not a high priority. Mapping proposal card: `work/refinement/magic-04-damage-spells-proposal.md` (owner, 2026-12-04).
+- [Damage magic rework](backlog/damage-magic-rework.md): designed (Schism and Walpurgis spells, formula decided); not a high priority. Mapping proposal: `work/notes/20261212-damage-spells-mapping-proposal.md` (owner, 2026-12-04).
 - [Gap analysis of enchantments](backlog/enchantment-gap-analysis.md): Review every enchantment against Doomerfall (owner, 2026-11-27).
 - [Fractional magicka](backlog/fractional-magicka.md): Costs under one point for big packs; fraction carry for now.
 - [Lycanthropy and vampirism](backlog/lycanthropy-and-vampirism.md): Whole conditions and beast forms; needs owner design.
 - [Magic: enchantment drawbacks](backlog/magic-enchantment-drawbacks.md): Item Deteriorates, User Takes Damage, Extra Weight, Weakens Armor; later.
 - [Magic: enemy-class enchantments](backlog/magic-enemy-class-enchantments.md): Potent Vs, Low Damage Vs, Health Leech, Vampiric, Ring of Namira; waits on enemy tagging.
-- [Magic: Mark and Recall](backlog/magic-mark-and-recall.md): Daggerfall's own Mark and Recall for initial release (card in refinement: `work/refinement/magic-02-mark-and-recall.md`); 12 places are a future idea (owner, 2026-12-04).
 - [Magic: Open and Lock](backlog/magic-open-and-lock.md): After the lockpicking work is finished; check first.
 - [Magic: Soul Bound](backlog/magic-soul-bound.md): Bind trapped souls into items; a broken item releases its creature in Doom.
 - [Magic: strike artifacts](backlog/magic-strike-artifacts.md): Mace of Molag Bal, Mehrunes' Razor, Wabbajack; waits on Cast When Strikes.
@@ -208,7 +204,6 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Spell Resistance and Absorption against monster attacks](backlog/magic-vs-monster-attacks.md): not for now; double-counting and magicka restore concerns.
 - [Monsters placed on moving platforms get stuck](backlog/moving-platform-monsters.md): leaders and escorts placed on platforms that move after load; owner doesn't care for now.
 - [Re-review how guns from other Doom mods are tiered](backlog/non-drla-gun-tiers.md): shops tier other mods' guns by WeaponValues.txt's inferred tiers for now; re-review whether a real DPS tier is wanted.
-- [Outdoor mook packs (exterior encounters and ambushes)](backlog/outdoor-mook-packs.md): exterior encounters and quest ambushes use real packs; not built (one-Imp stand-in for quests). (owner, 2026-11-28)
 - [Remove all sources of Doom armor](backlog/remove-doom-armor.md): Doom armor is non-functional; remove pickups, drops, stock and kit.
 - [Rename three materials: Moonstone, Dwemer, Orichalcum](backlog/rename-materials.md): card filled out, ready for todo if the owner decides to do it.
 - [Triage agent reports so questions and oversights are not missed](backlog/report-triage.md): agent-report questions and oversights are not being triaged (93 files, 318 items); triage them and make it routine.
@@ -225,3 +220,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Lingering world gun smoke (world sprites)](backlog/world-gun-smoke.md): fairly high (smoke work), after the weapon plume; faint puffs left in the world that build up with sustained fire.
 - [Convert Daggerfall Save (low priority)](backlog/convert-daggerfall-save.md): Menu entry that loads a plain Daggerfall save, with a pistol and ammo. Low priority. (**low**)
 - [Skills for the Duke 2 Rifle and the Mother-in-Law](backlog/duke2-mother-in-law-skills.md): card complete; extremely low priority. (**extremely low**)
+
+## Left over from finished cards
+
+- [Test tool changes that were never merged](backlog/unmerged-test-tool-changes.md): Commits c215825d and c8f44edf on `overnight/harness` add a `-dftesthp` Daggerfall test hook, `tools/common/unminimized.py` and changes to 9 test scripts. They are from early December and need rechecking before a merge. ... (**low**)

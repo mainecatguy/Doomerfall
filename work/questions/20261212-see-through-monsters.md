@@ -7,7 +7,7 @@ about a quarter of samples. Its abyss lost soul (AbyssLSoul2) can flatten to 20%
 ---
 
 Feature: Doom monster packs in dungeons
-Holds up: unknown
+Holds up: nothing
 
 **Why it matters.** Turning a corner you may be attacked by something you can barely see.
 

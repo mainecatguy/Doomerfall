@@ -1,10 +1,9 @@
 # Townspeople climb or open a door when there's no other way
 
 Priority: medium-low
-Feature: unknown
+Feature: Townspeople
 
 Draft, not approved. Priority: medium-low (proposed). Model: opus. Lane: `townspeople` 07, after 06.
-Feature: Townspeople
 
 When a townsperson has no ordinary path, they climb over what's in the way or open a door. Both cost a lot in the path search,
 so they are a last resort. The player sees them do it.

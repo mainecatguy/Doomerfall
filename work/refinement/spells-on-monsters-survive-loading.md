@@ -1,11 +1,10 @@
 # Spells on monsters survive saving and loading
 
 Priority: medium
-Feature: unknown
-
-Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `magic` 10.
 Feature: Spells against enemies
 Closes: 20261212-spell-immunity-lost-on-load.md
+
+Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `magic` 10.
 
 A monster that is paralyzed, silenced, pacified or charmed should still be so after a save and load, with the same time left.
 Also check that titans and quest enemies are still immune to these spells after loading a save made in a dungeon. If some of

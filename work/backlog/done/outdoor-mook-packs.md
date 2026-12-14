@@ -3,6 +3,7 @@
 Priority: unknown
 Feature: Outdoor packs
 Section: Late development polish
+Closed: 2026-12-13, finished: the outdoor grid packs in lane outdoorredo 02 and 03, also used by quest ambushes
 Summary: exterior encounters and quest ambushes use real packs; not built (one-Imp stand-in for quests). (owner, 2026-11-28)
 
 **Not built (owner, 2026-11-28: "we need to make sure to document what isn't done in our backlog, so specifically

@@ -7,7 +7,7 @@
 ---
 
 Feature: Townspeople
-Holds up: unknown
+Holds up: nothing
 
 **Lean.** (c); confirm against the approved proposal.
 

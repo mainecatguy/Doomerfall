@@ -3,6 +3,7 @@
 Priority: unknown
 Feature: Total persistence of kills, loot and doors
 Section: MVP
+Closed: 2026-12-13, finished: merged in 26aeb04e, lane resets 01
 Summary: Total persistence, no vanilla resets.
 
 **Waiting on:** owner approval to move to todo.

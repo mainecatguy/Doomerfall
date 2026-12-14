@@ -100,7 +100,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Every town, house, shop and tavern is built from Daggerfall's data and can be entered through its real door.
 - Missing: Roof overhangs have no solid tops, and a fresh city takes 5 to 7 seconds to build.
-- Open work: queue/townoverhangs/held/01.opus.town-overhang-3d-floors.md, backlog/revisit-performance-of-generating-fresh-cities.md, queue/mapshape/ran/01.opus.exact-shape-all-map-types.md
+- Open work: queue/townoverhangs/held/01.opus.town-overhang-3d-floors.md, backlog/revisit-performance-of-generating-fresh-cities.md
 - Lanes: mapgen, cityload, interiorload, townoverhangs, mapshape, transitions, towndoor, entryroom, location
 - Checked: 2026-12-13
 - Test save: none
@@ -136,7 +136,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: Dungeon walls, ramps, ceilings and building walls follow Daggerfall's shapes; the exact-shape converter is now the dungeon default.
 - Missing: Some invisible walls and false openings remain, and exact-shape towns are still behind a switch.
-- Open work: backlog/remaining-collision-mismatches.md, backlog/collision-45-degree-refit.md, backlog/collision-improvement-ideas.md, backlog/exact-collision-gameplay-effects.md
+- Open work: backlog/remaining-collision-mismatches.md, backlog/collision-45-degree-refit.md, backlog/collision-improvement-ideas.md, backlog/exact-collision-gameplay-effects.md, refinement/invisible-walls-open-air.md, refinement/privateers-hold-bars-no-collision.md
 - Lanes: collisionshape, collisionmetric, flatcollision, exteriorcollision, playercollision, doorsolid
 - Checked: 2026-12-13
 - Test save: none
@@ -199,7 +199,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Dead monsters, taken pickups, dropped piles, opened locks and corpses stay as you left them, and corpses rot after 3 game days.
 - Missing: The light place record that would shrink saves is not built, and a place record can be lost.
-- Open work: backlog/location-record.md, backlog/place-record-resets.md, backlog/rebuild-load.md, backlog/turn-off-daggerfall-resets.md
+- Open work: backlog/location-record.md, backlog/place-record-resets.md, backlog/rebuild-load.md
 - Lanes: locationstate, locationledger, takenpickups, records, resets, reentry, corpsekeep, corpsedecay, corpses, droppiles
 - Checked: 2026-12-13
 - Test save: none
@@ -274,7 +274,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: Optional damage numbers show; Daggerfall calculates the bonus once and splash, burn and penetration follow the rules.
 - Missing: Thermal, Shock, Poison and Magic damage types and resistances are not mapped yet.
-- Open work: refinement/armor-01-damage-types.md, refinement/armor-03-thermal-label.md, backlog/revisit-damage-and-resistances.md
+- Open work: refinement/armor-01-damage-types.md, backlog/revisit-damage-and-resistances.md, questions/20261213-cacodemon-other-half.md
 - Lanes: damagetypes, dmgnumbers, energysplash, heat
 - Checked: 2026-12-13
 - Test save: none
@@ -310,7 +310,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: planned
 - Works: Daggerfall's resistances multiply damage the player takes.
 - Missing: Armor as damage reduction, Frost as physical resistance and shields are all unbuilt; shields are removed.
-- Open work: refinement/armor-02-armor-and-physical-resistance.md, backlog/shield-support.md, backlog/drla-armor-role.md
+- Open work: refinement/armor-02-armor-and-physical-resistance.md, backlog/shield-support.md, backlog/drla-armor-role.md, refinement/armor-01-damage-types.md, refinement/armor-03-thermal-label.md
 - Lanes: none
 - Checked: 2026-12-13
 - Test save: none
@@ -361,7 +361,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour.
 - Missing: Daggerfall's material hit bonus is not yet a damage bonus.
-- Open work: backlog/weapon-material-damage-bonus.md, backlog/tint-prefetch.md
+- Open work: backlog/tint-prefetch.md
 - Lanes: weaponmaterials, materials, doommaterial, materialtint, droplabel
 - Checked: 2026-12-13
 - Test save: Gun Test
@@ -400,7 +400,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: Seeded packs roam towns at night and the wilderness, and quest ambushes use them.
 - Missing: The pack system was rebuilt recently and the old backlog entry still calls it unbuilt.
-- Open work: backlog/outdoor-mook-packs.md
+- Open work: none
 - Lanes: outdoorpacks, outdoorredo
 - Checked: 2026-12-13
 - Test save: none
@@ -451,7 +451,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: People walk by day schedules, stand in pairs and circles, appear and vanish at real doors and stay dead when killed.
 - Missing: People with no street path to their goal do not walk.
-- Open work: questions/20261206-no-path-walks.md
+- Open work: questions/20261206-no-path-walks.md, refinement/townspeople-05-real-homes-and-places.md, refinement/townspeople-06-paths-on-the-real-map.md, refinement/townspeople-07-climb-and-open-doors.md
 - Lanes: townspeople, npcs, npcwander, townhomes, townlookback, townscorpse, npckill
 - Checked: 2026-12-13
 - Test save: none
@@ -682,7 +682,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Recall returns you to a marked place across maps.
 - Missing: Daggerfall's single anchor only; the 12-slot idea is after release.
-- Open work: backlog/magic-mark-and-recall.md
+- Open work: none
 - Lanes: magic
 - Checked: 2026-12-13
 - Test save: none
@@ -718,7 +718,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: Paralyze, Silence, Pacify and Charm work on Doom monsters.
 - Missing: Detect, Dispel and ranged-attack effects on monsters.
-- Open work: backlog/magic-effects-on-enemies.md, backlog/magic-vs-monster-attacks.md
+- Open work: backlog/magic-effects-on-enemies.md, backlog/magic-vs-monster-attacks.md, refinement/spells-on-monsters-survive-loading.md
 - Lanes: magic
 - Checked: 2026-12-13
 - Test save: Magic Test
@@ -832,7 +832,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Number keys draw guns held in Daggerfall's hotkey table and a HUD row shows them.
 - Missing: Spells and items on hotkeys, and clothing.
-- Open work: backlog/doom-weapon-equipping-and-hotkeys.md, backlog/hotkey-clothing.md
+- Open work: backlog/doom-weapon-equipping-and-hotkeys.md, backlog/hotkey-clothing.md, refinement/hotkey-armor-enchantment-stays-on.md
 - Lanes: hotkeys, hotkeyunique, hotkeylook
 - Checked: 2026-12-13
 - Test save: none
@@ -1132,7 +1132,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: One installer assembles a playable folder and one launcher starts both games.
 - Missing: The installer can leave an older build, and Unity licensing needs the owner.
-- Open work: oversights/20261212-play-install-old-build.md, backlog/player-install-guide.md
+- Open work: oversights/20261212-play-install-old-build.md, backlog/player-install-guide.md, refinement/launcher-behaves-like-uzdoom.md
 - Lanes: launcher, cleanlaunch, quietlaunch
 - Checked: 2026-12-13
 - Test save: none

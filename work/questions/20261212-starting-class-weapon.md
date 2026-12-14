@@ -6,7 +6,7 @@ becomes a common gun, so they start with two.
 ---
 
 Feature: New game and character creation
-Holds up: unknown
+Holds up: nothing
 
 **Why it matters.** Changes how well armed the first dungeon is.
 

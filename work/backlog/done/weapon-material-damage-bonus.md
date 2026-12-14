@@ -3,6 +3,7 @@
 Priority: unknown
 Feature: Gun materials
 Section: Inventory
+Closed: 2026-12-13, finished: merged 2026-11-24, lane doommaterial 01 and 02 (CHANGELOG: Doom guns carry a Daggerfall material that scales damage)
 Summary: Daggerfall's hit chance bonus becomes a damage modifier, through the existing damage bonus path.
 
 **Waiting on:** owner approval to move to todo, and *Doom weapons have a Daggerfall material*.

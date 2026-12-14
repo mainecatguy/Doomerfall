@@ -1,10 +1,9 @@
 # Proposal: the player launcher behaves like UZDoom
 
 Priority: medium
-Feature: unknown
+Feature: Play installer and launcher
 
 Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `launcher` 02. Report only: change nothing.
-Feature: Play installer and launcher
 
 The owner's request, as recorded 2026-12-10 (a summary, not a quote): the launcher should generally behave as if it's UZDoom, so
 UZDoom's settings, sound, keybinds and so on persist. The only exception: the player doesn't pick WADs or anything; they go

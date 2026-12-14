@@ -1,10 +1,9 @@
 # Fire damage and resistance are called Thermal
 
 Priority: medium
-Feature: Damage numbers and damage types
+Feature: Armor and resistances in combat
 
 Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `armor` 03, after `armor` 01.
-Feature: Armor and resistances in combat
 
 Change the name everywhere the player sees it: character sheet, class creation, spell and enchantment names and descriptions,
 potions, item text and the manual. Only the label changes; saves and Daggerfall's internal names stay as they are.

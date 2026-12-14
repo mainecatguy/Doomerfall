@@ -1,10 +1,9 @@
 # Cell bars in Privateer's Hold don't stop you
 
 Priority: low
-Feature: unknown
+Feature: Solid collision that matches Daggerfall
 
 Draft, not approved. Priority: low (owner, 2026-12-06). Model: opus. Lane: `dungeonair` 02.
-Feature: Solid collision that matches Daggerfall
 
 The player walks straight through the iron bars of a cell in Privateer's Hold (the owner's screenshot, 2026-12-06: a wooden beam
 over a row of thin dark posts, in a stone room). Make bars like these solid for the player and monsters, there and wherever else

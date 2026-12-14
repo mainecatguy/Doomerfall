@@ -6,7 +6,7 @@ level 20 Fireball at your feet does about 240 before resistances; a level 20 cha
 ---
 
 Feature: Casting spells
-Holds up: unknown
+Holds up: damage-magic-rework.md
 
 **Why it matters.** Firing at your own feet can kill you outright, like a rocket.
 

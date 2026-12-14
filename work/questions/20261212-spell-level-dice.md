@@ -6,7 +6,7 @@
 ---
 
 Feature: Casting spells
-Holds up: unknown
+Holds up: damage-magic-rework.md
 
 **Why it matters.** Without the per-level dice a Fireball does 15 damage at every level instead of 243 at level 20.
 

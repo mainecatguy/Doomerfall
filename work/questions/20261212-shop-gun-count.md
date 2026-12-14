@@ -6,7 +6,7 @@ shops already had. Shelves hold more guns, and mod packs turn up more often.
 ---
 
 Feature: Shops
-Holds up: unknown
+Holds up: nothing
 
 **Why it matters.** Guns become easier to buy than the approved shop setup meant.
 

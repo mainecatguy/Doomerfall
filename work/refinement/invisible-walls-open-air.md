@@ -1,11 +1,10 @@
 # Invisible walls in dungeons where Daggerfall has open air
 
 Priority: high
-Feature: unknown
-
-Draft, not approved. Priority: high (proposed). Model: opus. Lane: `dungeonair` 01.
 Feature: Solid collision that matches Daggerfall
 Closes: 20261204-converted-dungeon-solid-where-df-air.md
+
+Draft, not approved. Priority: high (proposed). Model: opus. Lane: `dungeonair` 01.
 
 In some dungeon spots Doom's map is solid at body height where Daggerfall has open space, so the player hits a wall that isn't
 there. In the seven test dungeons 302 sampled spots did this on 2026-12-04, some in Privateer's Hold. Count again first, since

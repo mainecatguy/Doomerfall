@@ -7,7 +7,7 @@ that visit. Daggerfall refills every dungeon on every entry. Quest scripts thems
 ---
 
 Feature: Main quest
-Holds up: unknown
+Holds up: nothing
 
 **Why it matters.** If the refill doesn't count, no main quest fighting dungeon relevels and the finale's Shedungent stays level 5.
 

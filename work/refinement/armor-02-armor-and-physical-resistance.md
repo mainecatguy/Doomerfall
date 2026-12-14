@@ -4,7 +4,6 @@ Priority: high
 Feature: Armor and resistances in combat
 
 Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 02, after `armor` 01.
-Feature: Armor and resistances in combat
 
 Daggerfall armor does nothing against Doom monsters today. Make it cut physical damage, and make Frost resistance count as
 physical resistance.
