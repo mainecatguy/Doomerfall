@@ -5,8 +5,9 @@
 // hostile bot in its place. Guards spawned in one frame are one group. When Doom reports a guard's bot dead, its
 // Daggerfall copy is removed. A guard id is tag (3 bits, value 4) | spawn serial (61).
 // Outdoors, guards go to Doom in Daggerfall world units. Guards that did not come through Spawned (a FoeSpawner's, when
-// no townsperson was near to turn into one, or ones a load brought back) are found by a scan of the active city watch
-// while outdoors. Daggerfall keeps its outdoor copies while Doom is on another map, as Daggerfall Unity keeps them while
+// no townsperson was near to turn into one, or ones restored from a save older than the guard list) are found by a scan
+// of the active city watch while outdoors. A save lists each living guard's copy (WriteLedger); after a load the
+// restored copy is joined to the same id again (OnLoaded), and Doom brings back the bot from its own half of the save. Daggerfall keeps its outdoor copies while Doom is on another map, as Daggerfall Unity keeps them while
 // the player is inside: Doom asks for them again on each outdoor map (OnRequest) and reports where each one stood when
 // it left (OnPlace), so it comes back there. Copies Daggerfall destroys (the location unloads) are forgotten.
 
@@ -72,9 +73,24 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public sealed class LedgerData
         {
             public Dictionary<string, int> calledIn = new Dictionary<string, int>();
+            // The guards alive at the save, each with its Daggerfall copy's LoadID. Daggerfall restores the copies (as
+            // enemies) and Doom its bots; OnLoaded joins them again under the same ids. Older saves have none.
+            public List<KeptGuard> guards = new List<KeptGuard>();
+        }
+
+        // The ids as hex text: a guard id has its top bit set, which the serializer's Int64 cannot hold.
+        public sealed class KeptGuard
+        {
+            public string id;
+            public string loadID;
+            public int corpse;
+            public bool outdoor;
+            public float worldX, worldZ;
+            public ushort number;
         }
 
         LedgerData ledger = new LedgerData();
+        List<KeptGuard> relink; // from the save being loaded, until its enemies are restored
 
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync)
         {
@@ -82,12 +98,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             sync = positionSync;
             Spawned = OnSpawned;
             StartGameBehaviour.OnStartGame += OnStartGame;
+            SaveLoadManager.OnLoad += OnLoaded;
         }
 
         void OnDestroy()
         {
             Spawned = null;
             StartGameBehaviour.OnStartGame -= OnStartGame;
+            SaveLoadManager.OnLoad -= OnLoaded;
         }
 
         // A new character's buildings have called no guards. A loaded game replaces the ledger in ReadLedger.
@@ -101,11 +119,75 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal void ForgetWorld()
         {
             ledger = new LedgerData();
+            relink = null;
         }
 
         internal void WriteLedger(string folder)
         {
+            ledger.guards = new List<KeptGuard>();
+            foreach (KeyValuePair<ulong, GameObject> c in copies)
+            {
+                DaggerfallEnemy enemy = c.Value ? c.Value.GetComponent<DaggerfallEnemy>() : null;
+                if (!enemy)
+                    continue;
+                KeptGuard kept = new KeptGuard { id = c.Key.ToString("x16"), loadID = enemy.LoadID.ToString("x16") };
+                corpses.TryGetValue(c.Key, out kept.corpse);
+                Vector2 world;
+                kept.outdoor = outdoorWorld.TryGetValue(c.Key, out world);
+                kept.worldX = world.x;
+                kept.worldZ = world.y;
+                outdoorNumber.TryGetValue(c.Key, out kept.number);
+                ledger.guards.Add(kept);
+            }
             File.WriteAllText(Path.Combine(folder, LedgerFile), SaveLoadManager.Serialize(typeof(LedgerData), ledger, false), new UTF8Encoding(false));
+            bridge.LogLine("guards: saved " + ledger.guards.Count + " living guards' copies");
+        }
+
+        // Daggerfall has restored the save's enemies: each kept guard's copy is found by its LoadID and joined to its id
+        // again, inert, so it is neither sent to Doom as a new guard nor left to act on its own. Doom restores the bots.
+        void OnLoaded(SaveData_v1 data)
+        {
+            List<KeptGuard> kept = relink;
+            relink = null;
+            if (kept == null)
+                return;
+            copies.Clear();
+            corpses.Clear();
+            outdoorWorld.Clear();
+            outdoorNumber.Clear();
+            pending.Clear();
+            known.Clear();
+            int joined = 0;
+            // A restored enemy registers its LoadID with the state manager only in its Start, a frame after OnLoad, so
+            // the copies are found among the enemies themselves (RestoreEnemyData sets each LoadID as it creates it).
+            Dictionary<ulong, DaggerfallEnemy> byLoadID = new Dictionary<ulong, DaggerfallEnemy>();
+            foreach (DaggerfallEnemy e in FindObjectsOfType<DaggerfallEnemy>())
+                byLoadID[e.LoadID] = e;
+            foreach (KeptGuard k in kept)
+            {
+                ulong id, loadID;
+                DaggerfallEnemy restored = null;
+                if (ulong.TryParse(k.id, System.Globalization.NumberStyles.HexNumber, null, out id) &&
+                    ulong.TryParse(k.loadID, System.Globalization.NumberStyles.HexNumber, null, out loadID))
+                    byLoadID.TryGetValue(loadID, out restored);
+                if (!restored)
+                {
+                    bridge.LogLine(string.Format("guards: kept {0} has no restored copy (LoadID {1})", k.id, k.loadID));
+                    continue;
+                }
+                GameObject guard = restored.gameObject;
+                copies[id] = guard;
+                corpses[id] = k.corpse;
+                known.Add(guard);
+                MakeInert(guard);
+                if (k.outdoor)
+                {
+                    outdoorWorld[id] = new Vector2(k.worldX, k.worldZ);
+                    outdoorNumber[id] = k.number;
+                }
+                joined++;
+            }
+            bridge.LogLine("guards: joined " + joined + " of " + kept.Count + " kept guards to their restored copies");
         }
 
         // A save without the file comes from before guards were counted: no building has called any.
@@ -115,6 +197,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             ledger = File.Exists(path) ? (LedgerData)SaveLoadManager.Deserialize(typeof(LedgerData), File.ReadAllText(path)) ?? new LedgerData() : new LedgerData();
             if (ledger.calledIn == null)
                 ledger.calledIn = new Dictionary<string, int>();
+            relink = ledger.guards ?? new List<KeptGuard>();
             bridge.LogLine("guards: ledger restored with " + ledger.calledIn.Count + " buildings");
         }
 
@@ -321,8 +404,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             return default(MobileEnemy);
         }
 
-        // The corpse image of that guard, taken from its Daggerfall copy when it was sent. A guard this session did not
-        // send (none should outlive a load, but in case) lies as the city watch.
+        // The corpse image of that guard, taken from its Daggerfall copy when it was sent (kept through a save, OnLoaded).
+        // A guard with no record lies as the city watch.
         internal void CorpseOf(ulong id, out int archive, out int record)
         {
             int texture;

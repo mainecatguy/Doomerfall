@@ -19,6 +19,10 @@ AActor *DD_PassiveGuardEnemy(AActor *guard, AActor *playerFound);	// the enemy a
 #define DD_IsGuardBot(mo) ((mo) != nullptr && (DD_IsGuardId((mo)->ddRecordId) || DD_IsPassiveGuardBot(mo)))
 
 void DD_GuardsLeaveLevel(FCajunMaster &bots);
+class FLevelLocals;
+class FSerializer;
+// A save keeps each living guard bot (place, health, provoked or not); a load spawns them again (p_saveg.cpp).
+void DD_GuardsSerialize(FLevelLocals *Level, FSerializer &arc);
 // A passive fixed enemy's marker (dd_monsters.cpp): a passive guard bot spawns there at the next frame. markerFlags are
 // the marker's arg3 flags (EnemyRoster.MarkerRecord).
 void DD_QueuePassiveGuard(uint64_t id, double x, double y, int mobile, int markerFlags);
