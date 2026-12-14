@@ -13,7 +13,6 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 ## Waiting for your approval
 
 - [Groundwork for the new ammo types](refinement/ammotypes-01-groundwork.md): shells, bullets, rockets and cells can each have their own bonus for a material, plus a list of the guns and their barrels. (**critical**)
-- [Shells: slugs, fine buck and sand](refinement/ammotypes-02-shells.md): Steel Slugs, Dwemer Centurion Slugs, Moonstone Fine Buck, Adamantium Penetrators and Ebony Sand. (**critical**)
 - [A projectile keeps the damage bonus of the gun and ammo that fired it](refinement/projectiletag-02-damage-from-the-tag.md): switching guns or ammo no longer changes the damage of a projectile already in the air. (**critical**)
 - [Bullets: double hits, small gauge and black powder](refinement/ammotypes-03-bullets.md): Moonstone Gemini Rounds, Orichalcum Small Gauge and Ebony Black Powder. (**critical**)
 - [Ammo that pierces, bleeds, burns and bursts](refinement/ammotypes-04-effects.md): penetration, bleeding, burning, and fragments, for shells and bullets. (**critical**)
