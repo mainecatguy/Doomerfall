@@ -3,9 +3,9 @@
 usage: clean_load.py assemble | run close | run dead | check
 assemble: scripts/play/install.py into the review folder (this worktree's builds, fresh data), plus play-levelup.bat.
 run close: outside Privateer's Hold with DRLA. Daggerfall's -dfcleanloadtest marks the character ready to level up. The
-  driver opens the sheet with Doom's character key (P), so the level-up runs in a Doom menu, then presses P again, which
+  driver opens the sheet with Doom's character key (C), so the level-up runs in a Doom menu, then presses C again, which
   is Doom's close key for that menu. Daggerfall must keep the sheet with its "distribute the points" message, as its own
-  Exit does. Then the points are spent with clicks and P closes it; the stats must be the spent ones.
+  Exit does. Then the points are spent with clicks and C closes it; the stats must be the spent ones.
 run dead: Doom's -dfloadtest death saves, dies, and loads the save from its death screen ("load last"). When Daggerfall's
   player dies the hook raises a level-up as Daggerfall's skill check does; Doom cannot show it, so the sheet stays open
   with its points unspent through the load. After the load the level, stats and max health must be the saved ones, no
@@ -34,7 +34,7 @@ GROUP = 7154
 FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
 TEST_MARK = 0x8000
 SHEET = "DaggerfallCharacterSheetWindow"
-VK_P = 0x50
+VK_C = 0x43
 # Character sheet in Daggerfall's 320x200 native layout (DaggerfallCharacterSheetWindow.Setup, StatsRollout).
 MESSAGE_CLICK = (160, 100)
 STATE = re.compile(r"top (\S+) sheet (?:none|leveling (\w+) pool (-?\d+)(?: working ([\d,]+))?) \| level (\d+) stats ([\d,]+) maxhp (\d+) hp (-?\d+)")
@@ -71,9 +71,9 @@ def write_demo():
     play = (REVIEW / "play.bat").read_text()
     demo = play.replace("--dfu-arg -dfflow", "--dfu-arg -dfcleanloadtest --dfu-arg \"%HERE%run\\cleanload.log\" --dfu-arg close --dfu-arg -dfflow", 1)
     note = ("@echo off\r\nrem Clean loads demo. Choose New Game (or load a save). Half a second into play a test hook marks the character ready\r\n"
-            "rem to level up, once per launch. Press P: the character sheet opens with the level-up's bonus points. Press P again\r\n"
+            "rem to level up, once per launch. press C: the character sheet opens with the level-up's bonus points. press C again\r\n"
             "rem (Doom's close key): the sheet stays and Daggerfall says to distribute the points, as its own Exit does. Spend them\r\n"
-            "rem (click a stat, then its small up arrow) and press P or Exit: the sheet closes with the stats you chose.\r\n")
+            "rem (click a stat, then its small up arrow) and press C or Exit: the sheet closes with the stats you chose.\r\n")
     body = demo.split("\n", 1)[1] if demo.startswith("@echo off") else demo
     (REVIEW / "play-levelup.bat").write_text(note + body, newline="")
 
@@ -186,7 +186,7 @@ class Run:
               "-ddtowncache", str(REVIEW / "data" / "cache"), "-ddconverter", str(REVIEW / "data" / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
               # close: -dfuitest opens the character sheet (menu 11) through Doom's own command, 3 s into play.
               "-dfuitest", "1" if self.mode == "close" else "0", "+dd_ui_test_menu", "11", "+logfile", "cleanload", "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0",
-              "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+bind", "p", "netevent df_character", "+map", f"DDT{GROUP:05d}"]
+              "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+bind", "c", "netevent df_character", "+map", f"DDT{GROUP:05d}"]
         if self.mode == "dead":
             uz += ["-dfloadtest", f"death:{self.dir / 'saves' / 'cleanload.zds'}"]
         df = ["-dfbridgelog", str(self.df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfcleanloadtest", str(self.views), self.mode,
@@ -230,7 +230,7 @@ class Run:
             return
         pool = sheet["pool"]
         closes_before = read(self.df_log).count("ui: closed")
-        doom.press(VK_P)  # Doom's close key for this menu.
+        doom.press(VK_C)  # Doom's close key for this menu.
         kept = self.wait(self.df_log, r"Doom's close key kept the character sheet", 5)
         message = self.wait(self.views, r"top DaggerfallMessageBox sheet leveling True", 3)
         time.sleep(1.0)
@@ -245,7 +245,7 @@ class Run:
             doom.click(spinner_up(stat))
         spent = self.states()[-1]
         self.case(spent["pool"] == 0, f"clicks spent the pool on stat {stat} ({spent['pool']} left)")
-        doom.press(VK_P)
+        doom.press(VK_C)
         closed = self.wait(self.views, r"top DaggerfallHUD sheet leveling False[^\n]*\n?$", 6)
         time.sleep(1.0)
         end = self.states()[-1]

@@ -159,6 +159,11 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             get { return selectedButton; }
         }
 
+        // Doomerfall: Doom's close key leaves open a box that must be answered: a quest's Yes/No or multiple choice (marked
+        // by its creator) or a court's box, none of which Daggerfall's Escape closes.
+        public bool DoomerfallMandatory;
+        public bool DoomerfallNeedsAnswer { get { return buttons.Count > 0 && !AllowCancel && (DoomerfallMandatory || PreviousWindow is DaggerfallCourtWindow); } }
+
         public bool ClickAnywhereToClose
         {
             get { return clickAnywhereToClose; }

@@ -189,7 +189,8 @@ class DoomerfallShots : StaticEventHandler
 	private static bool Firing(PlayerInfo p)
 	{
 		let w = p.ReadyWeapon;
-		return w && (p.attackdown || ((p.cmd.buttons | p.oldbuttons) & (BT_ATTACK | BT_ALTATTACK)) || !(p.WeaponState & WF_WEAPONREADY));
+		return w && (p.attackdown || ((p.cmd.buttons | p.oldbuttons) & (BT_ATTACK | BT_ALTATTACK)) || !(p.WeaponState & WF_WEAPONREADY)
+			|| DoomerfallKicker.Acting(p)); // a kick's hit: the fist stands in as the held weapon (DoomerfallKick.zs)
 	}
 
 	private static bool IsPlayerBody(Actor a)

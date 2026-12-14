@@ -1,6 +1,6 @@
 """Fast travel to a town Doom has never converted, paired, on a private desktop, then checks both engines agree.
 
-usage: run_unconverted.py [--slow GROUP SECONDS] <review folder> <name> <pixel x,y> [timeout s]
+usage: run_unconverted.py [--slow GROUP SECONDS] [--dfu-flag FLAG ...] <review folder> <name> <pixel x,y> [timeout s]
 The review folder has run_travel.py's layout (uzdoom, dfu, ddruntime.pk3, overworld.pk3, doomerfall, converter,
 doomerfall-launcher.exe). Its town-cache folder is emptied first, so the destination converts during the trip (39-57 s
 was seen, longer than Daggerfall's old fixed 30 s wait). Doom opens the travel map through its real command
@@ -33,6 +33,11 @@ def main():
         at = args.index("--slow")
         slow = (int(args[at + 1]), int(args[at + 2]))
         del args[at:at + 3]
+    dfu_extra = []
+    while "--dfu-flag" in args:  # --dfu-flag FLAG: one more Daggerfall argument, such as -dfloadingpausetest
+        at = args.index("--dfu-flag")
+        dfu_extra.append(args[at + 1])
+        del args[at:at + 2]
     review, name, dest = Path(args[0]).resolve(), args[1], args[2]
     timeout = int(args[3]) if len(args) > 3 else 200
     converter = review / "converter" / "DungeonConverter.exe"
@@ -59,7 +64,7 @@ def main():
                "+vid_fullscreen", "0", "+wipetype", "0",
                "+i_pauseinbackground", "0", "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0"]
     dfu_args = ["-dfbridgelog", str(df_log), "-dfsynctest", DAGGER, "-dftraveltest", dest,
-                "-screen-fullscreen", "0", "-screen-width", "1280", "-screen-height", "800"]
+                "-screen-fullscreen", "0", "-screen-width", "1280", "-screen-height", "800"] + dfu_extra
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--", str(review / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                "--uzdoom", str(review / "uzdoom" / "uzdoom.exe"), "--dfu", str(review / "dfu" / "DaggerfallUnity.exe"), "--iwad", IWAD,
                "--mod", str(review / "ddruntime.pk3"), "--mod", str(review / "overworld.pk3"), "--mod", str(review / "doomerfall"),

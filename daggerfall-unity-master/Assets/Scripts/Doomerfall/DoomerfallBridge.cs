@@ -382,6 +382,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // itself ends Daggerfall's pause after 60 s without a Doom state, but a Doom that still reads nothing then shows
         // as a backlog, so the senders stay stopped.
         internal bool DoomLoading { get { return loadingPause != null && loadingPause.Held || backlog; } }
+
+        // A save, a load or a held new character pauses Daggerfall itself and resumes it when done.
+        internal bool OtherPauseHold { get { return save != null && save.Holding || sync != null && sync.LoadRunning || DoomerfallNewGame.HoldingCharacter; } }
         bool backlog;
         long nextBacklogNs;
 
@@ -719,9 +722,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 loadingPause = new DoomerfallLoadingPause(this);
             // Doom does not publish while a hold blocks its main thread (a big dungeon spawn), so a LOADING state stays held
             // well past the 1 s heartbeat limit; only a Doom that is gone releases it without a fresh phase.
-            loadingPause.Tick(loadingPause.DoomLoading(age, peer.uzPhase, faultStats.peerPid));
+            loadingPause.Tick(loadingPause.DoomLoading(age, peer.uzPhase, faultStats.peerPid), alive && peer.uzPhase == Dfb.UZ_PHASE_PAUSED,
+                !alive || peer.uzPhase == Dfb.UZ_PHASE_PLAY);
             CheckBacklog(now);
-            DoomerfallLoadingPauseTest.Tick(this, loadingPause.Held);
+            DoomerfallLoadingPauseTest.Tick(this, loadingPause.Holding);
 
             if (alive && now >= nextPingNs)
             {
