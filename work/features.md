@@ -502,7 +502,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Quest givers, quest people, items and foes appear in Doom, quests repeat the same way each game, and the journal opens on J.
 - Missing: Several quests are stuck or stubbed, and some quest steps wait on dungeon actions.
-- Open work: backlog/quests-full-version.md, backlog/quest-reward-scaling.md, backlog/quest-targets-in-mook-packs.md, oversights/20261212-quest-uid-faces-history.md, refinement/test-saves-quests.md
+- Open work: backlog/quests-full-version.md, backlog/quest-reward-scaling.md, backlog/quest-targets-in-mook-packs.md, oversights/20261212-quest-uid-faces-history.md, refinement/test-saves-quests.md, oversights/20261214-quest-people-in-dungeons-missing.md
 - Lanes: quests, questsbasic, questsfull, questnpcs, questfaces, questfoes, questgold, questrewards
 - Checked: 2026-12-13
 - Test save: none
