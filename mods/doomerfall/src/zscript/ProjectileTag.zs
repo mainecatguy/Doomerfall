@@ -206,6 +206,19 @@ class ProjectileTagger : StaticEventHandler
 		return t && !t.carrier ? t : null;
 	}
 
+	// For a script that fires a shot on a gun's behalf outside any weapon action (an event handler, a deferred
+	// script): tags shot as the shooter's held gun's shot (generation 0), unless it is tagged already. The engine names
+	// no spawn parent for such a shot, so without this call it stays untagged.
+	static ProjectileTag TagFired(Actor shot, Actor shooter)
+	{
+		if (!shot || !shooter || !shooter.player || shot.bIsMonster || shot.player || shot is "Inventory") return null;
+		let have = ProjectileTag.Of(shot);
+		if (have) return have.carrier ? null : have;
+		let h = Get();
+		if (!h || !h.Rules().Enabled()) return null;
+		return h.NewTag(shot, null, false, "fired", 0, shooter);
+	}
+
 	// The body of the player with this spawn serial, or null.
 	private static Actor PlayerBySerial(int serial)
 	{

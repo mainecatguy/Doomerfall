@@ -220,8 +220,19 @@ class ShotTagTest : EventHandler
 				int plus = proj.IndexOf("+");
 				if (plus >= 0) proj = proj.Left(plus);
 				if (proj == "close") proj = "";
-				if (proj != "") { if (t == 0) mo.SpawnPlayerMissile(proj); }
-				else if (p.WeaponState & WF_WEAPONREADY) mo.FireWeapon(null);
+				// A shot the harness fires for the held gun from this event handler, outside any weapon action: it says
+				// so (ProjectileTagger.TagFired), since tags never come from a guess.
+				if (proj != "" && t == 0)
+				{
+					// Tagged before its spawn check, so a point-blank burst already carries the gun.
+					let m = Actor.Spawn(proj, mo.Vec3Offset(0, 0, mo.player.mo.AttackZOffset + mo.height / 2), ALLOW_REPLACE);
+					m.target = mo;
+					m.angle = mo.angle;
+					m.Vel3DFromAngle(m.Speed, mo.angle, mo.pitch);
+					ProjectileTagger.TagFired(m, mo);
+					m.CheckMissileSpawn(mo.radius);
+				}
+				else if (proj == "" && (p.WeaponState & WF_WEAPONREADY)) mo.FireWeapon(null);
 				if (++t > 120) { Console.Printf("SHOTTEST noshot %s", guns[cur]); Release(); phase = 3; t = 0; }
 				break;
 			}

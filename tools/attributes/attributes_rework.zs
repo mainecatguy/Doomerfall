@@ -136,7 +136,7 @@ class AttrRework : StaticEventHandler
 		return s[s.Size() / 2];
 	}
 
-	// A rocket the held launcher fires: spawned by the player with the trigger down, tagged by DoomerfallShots' real
+	// A rocket the held launcher fires: spawned by the player with the trigger down, tagged as fired (ProjectileTagger.TagFired)
 	// rule, then parked out of the way.
 	Actor FireRocket(PlayerInfo p)
 	{
@@ -145,7 +145,7 @@ class AttrRework : StaticEventHandler
 		p.attackdown = true;
 		let r = Actor.Spawn("Rocket", mo.Vec3Angle(mo.radius + 8, mo.Angle, mo.Height / 2), NO_REPLACE);
 		r.target = mo;
-		DoomerfallShots.Tag(r);
+		ProjectileTagger.TagFired(r, mo); // fired from this harness, outside any weapon action: it says so (no guessed tags)
 		p.attackdown = down;
 		r.SetOrigin(mo.Pos + (0, 0, -2000), false);
 		r.bNoInteraction = true;
@@ -314,7 +314,7 @@ class AttrRework : StaticEventHandler
 	}
 
 	// DRLA's napalm ground fire (RLNapalmFire, which A_Explodes from its Spawn loop): NapalmFires fires, one at a time,
-	// spawned by the player holding the Napalm Launcher and tagged by DoomerfallShots' real rule, each on the floor
+	// spawned by the player holding the Napalm Launcher and tagged as fired (ProjectileTagger.TagFired), each on the floor
 	// next to a dummy for NapalmTics; every tic's loss is one sample. Prints, when done:
 	//   ATTRRW napalm luck ticks=<n> crits=<n above 3x the median> base=<median>
 	const NapalmFires = 8;
@@ -364,7 +364,7 @@ class AttrRework : StaticEventHandler
 		if (napFire)
 		{
 			napFire.target = mo;
-			let tg = DoomerfallShots.Tag(napFire);
+			let tg = DoomerfallShotTag(ProjectileTagger.TagFired(napFire, mo)); // as for FireRocket
 			if (tg && tg.shooter == mo) napTagged++;
 		}
 		p.attackdown = down;

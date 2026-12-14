@@ -74,9 +74,11 @@ class DoomerfallShotRules : ProjectileTagRules
 	override void Tagged(Actor m, ProjectileTag tag, String how)
 	{
 		let d = DoomerfallShotTag(tag);
-		DoomerfallShots.Log(String.Format("tag %s gun %s skill %d gen %d tic %d by %s%s gunmat %s ammo %s ammomat %s", m.GetClassName(),
-			tag.gun ? tag.gun.GetClassName() : 'None', d ? d.skill : -1, tag.generation, level.maptime, how,
-			tag.carrier ? " carrier" : "", tag.gunMaterial, tag.ammoType ? tag.ammoType.GetClassName() : 'None', tag.ammoMaterial));
+		DoomerfallShots.Log(String.Format("tag %s gun %s skill %d gen %d tic %d by %s%s", m.GetClassName(),
+			tag.gun ? tag.gun.GetClassName() : 'None', d ? d.skill : -1, tag.generation, level.maptime, how, tag.carrier ? " carrier" : ""));
+		if (!tag.carrier && tag.generation == 0)
+			DoomerfallShots.Log(String.Format("fired %s gunmat %s ammo %s ammomat %s", m.GetClassName(), tag.gunMaterial,
+				tag.ammoType ? tag.ammoType.GetClassName() : 'None', tag.ammoMaterial));
 	}
 }
 
