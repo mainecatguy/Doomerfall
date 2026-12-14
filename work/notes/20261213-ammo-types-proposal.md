@@ -94,9 +94,11 @@ half as much ammo. Only firing slows down, not reloading.
 
 ## Rules these need
 
-1. **Flat bonuses count once per shot.** Examples are the Pistols 100-damage bonus and Automatics' +25. Otherwise Gemini Rounds,
-   Small Gauge and Ebony Sand would multiply them.
-2. **Effects that stack per hit** (Automatics' slow and its extra damage taken) also count once per shot, for the same reason.
+Rules 1 and 2 are the game designer's, from the existing skill rules (`gamedesign/decisions/20261213-ammo-types-triage.md`).
+
+1. **Flat bonuses are not multiplied by extra hits.** The Pistols bonus counts once per shot and is always exactly 100. Automatics' +25
+   and +7 count once per bullet fired, and are added before the ammo splits that bullet into several hits.
+2. **Automatics' slow and extra damage taken** count on every hit, including each pellet and both Gemini hits.
 3. **Speed-based perks use the gun's normal speed** with Black Powder. Pistols 75 rewards slow guns, so it would otherwise pay
    twice.
 4. **Penetration adds up.** Adamantium's +1 goes on top of the +1 from Automatics 50 or Rifles 50.

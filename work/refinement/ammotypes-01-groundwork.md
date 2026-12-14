@@ -1,37 +1,34 @@
-# Every shot knows which ammo it was fired with
+# Groundwork for the new ammo types
 
 Priority: unknown
 Feature: Ammo and ammo tiers
 Order: 1
-Summary: groundwork for the new ammo types. No ammo's damage changes yet.
+Summary: a projectile keeps the damage bonus of the ammo it was fired with, and shells and bullets can have different bonuses. No ammo's bonus changes yet.
 
 Draft, not approved. Model: opus. Lane: `ammotypes` 01.
 
-Each material of shell and bullet is getting its own effect. Today there is one damage bonus per material, shared by all four kinds of
-ammo, and it follows the gun in hand rather than the shot. Build what the next cards need: the ammo travels with the shot, and
-shells and bullets can have different rules. The rules are in `work/notes/20261213-ammo-types-proposal.md`, "How the numbers work" and "Rules these need", except rules 1 and 2. The game
-designer worked those out from the existing skill rules (`gamedesign/decisions/20261213-ammo-types-triage.md`):
-- The Pistols bonus counts once per shot and is always exactly 100.
-- Automatics' +25 and +7 count once per bullet fired, added before the ammo splits the bullet into hits.
-- Automatics' slow and extra damage taken count every hit, including each pellet and both Gemini hits.
+Ammo materials already work: guns load them, use them up, and get their damage bonus. The next cards give every material its own effect, and
+two things are in the way. Both were found by reading the code, not by testing.
 
-No damage total changes here. Steel (120%), Silver (110%) and Mithril (140%) already do what the proposal gives them. Rockets and cells
-keep today's bonuses.
+1. **The damage bonus is looked up when a projectile hits, not when it is fired.** Daggerfall sends Doom one damage bonus, for the gun in
+   the player's hands and the ammo loaded in it right now. Fire an Ebony rocket, switch to a pistol with Regular bullets before it
+   lands, and the rocket hits with the pistol's bonus. A projectile must keep the bonus of the gun and ammo that fired it. Projectiles
+   already carry a tag saying which gun fired them (`DoomerfallShots.zs`), which is a natural place for this.
+2. **Each material has one damage bonus for all four kinds of ammo** (`Tiers` in `DoomerfallAmmoTiers.cs`). Ebony shells and Ebony bullets
+   are about to need different ones.
 
-Owner's words (2026-12-13):
-- "Implement the custom ammo types and damages we discussed."
-- "Mithril take back to 140%"
-- "because the double shotgun fires 2 barrels it still needs to fire 2 slugs when you fire its main thing. Our pellet replacement
-  effect needs to not replace the barrels, for example the quad shotgun never when firing all four barrels should fire less than 4
-  projectiles even if its firing slugs. I'm saying don't accidentally combine projectiles from multiple barrels as a note."
+The later cards also need a list of the guns. Shells will set how many projectiles each barrel fires, and DRLA fires all of a gun's
+barrels in one call, so its code doesn't show how many there are.
+
+Owner's words (2026-12-13): "Implement the custom ammo types and damages we discussed."
 
 Done when:
-- Changing ammo while a projectile is in the air does not change that projectile, and every ammo's damage measures the same as before.
-- The notes list every DRLA gun that takes shells or bullets: how many barrels fire per shot, whether it fires bullets or
-  projectiles, and any gun the later cards must treat specially.
-- Doom without Daggerfall is unchanged.
+- In the game, a rocket fired with Ebony does Ebony damage even if the player changes ammo or guns before it lands.
+- Shells, bullets, rockets and cells can each have their own bonus for a material, and every ammo still does the damage it does today.
+- The notes list every DRLA gun that takes shells or bullets, with its number of barrels, whether it fires bullets or projectiles, and
+  anything unusual about it.
 
-Links: `work/notes/20261213-ammo-types-proposal.md` (numbers), `work/notes/20261213-ammo-types-owner-words.md` (the whole talk, in order).
+Links: `work/notes/20261213-ammo-types-proposal.md` (what the later cards will build).
 
 If some part of this card can't be done as written, make the fixes you can, and say in the notes what couldn't be done
 and what remains.

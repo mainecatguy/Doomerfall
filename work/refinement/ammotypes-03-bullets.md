@@ -7,7 +7,7 @@ Summary: Moonstone Gemini Rounds, Orichalcum Small Gauge and Ebony Black Powder.
 
 Draft, not approved. Model: opus. Lane: `ammotypes` 03, after `ammotypes` 01.
 
-Build the hits, damage, spread and fire rate in `work/notes/20261213-ammo-types-proposal.md`, "Bullets". Black Powder passing through enemies is in `ammotypes` 04.
+Build the hits, damage, spread and fire rate in `work/notes/20261213-ammo-types-proposal.md`, "Bullets", following "Rules these need". Black Powder passing through enemies is in `ammotypes` 04.
 
 Watch for one trap, found by reading the code and not tested: `CountShot` in `DoomerfallAutomatics.zs` restarts the Automatics burst
 after more than 10 tics without a shot, even with the trigger held. At half speed, slower guns would get the burst bonus on every shot.

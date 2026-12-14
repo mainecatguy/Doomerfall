@@ -7,7 +7,7 @@ Summary: Steel Slugs, Dwemer Centurion Slugs, Moonstone Fine Buck, Adamantium Pe
 
 Draft, not approved. Model: opus. Lane: `ammotypes` 02, after `ammotypes` 01.
 
-Build the pellets, damage, spread and falloff in `work/notes/20261213-ammo-types-proposal.md`, "Shells". Adamantium passing through enemies, Orichalcum's bleeding and
+Build the pellets, damage, spread and falloff in `work/notes/20261213-ammo-types-proposal.md`, "Shells", following "Rules these need". Adamantium passing through enemies, Orichalcum's bleeding and
 everything Daedric are in `ammotypes` 04.
 
 The numbers are in `work/notes/20261213-ammo-types-proposal.md`. **(owner)** marks what the owner set in words. The rest is the flash-layers session's
@@ -32,6 +32,9 @@ Further clarification (2026-12-13):
   shotgun as a general rule."
 - On sand's spread: "Make it a lot less accurate. "A lot" being like... I dunno 4x the normal hit area for the sand. (Area, not
   radius)". Then, on never adding more than 4.5 degrees in either direction: "yeah use the cap"
+- "because the double shotgun fires 2 barrels it still needs to fire 2 slugs when you fire its main thing. Our pellet replacement
+  effect needs to not replace the barrels, for example the quad shotgun never when firing all four barrels should fire less than 4
+  projectiles even if its firing slugs. I'm saying don't accidentally combine projectiles from multiple barrels as a note."
 - "Adamantium take to 120%"
 
 Done when:
