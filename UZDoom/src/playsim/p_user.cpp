@@ -29,6 +29,7 @@
 */
 
 #include "a_keys.h"
+#include "dd_predict_alarm.h" // [Doomerfall]
 #include "a_morph.h"
 #include "actorinlines.h" // IWYU pragma: keep
 #include "basics.h"
@@ -1786,6 +1787,7 @@ static void P_RollbackPlayers(FSerializer& arc)
 
 void P_PredictClient()
 {
+	DDPredictScope ddPredictScope; // [Doomerfall] dd_predict_alarm.cpp: what happens here is the engine's own prediction
 	if (gamestate != GS_LEVEL)
 		return;
 
@@ -1908,6 +1910,7 @@ void P_UnPredictClient()
 	if (!NetworkEntityManager::IsPredicting())
 		return;
 
+	DD_PredictAlarmUnpredict(); // [Doomerfall] dd_predict_alarm.cpp: was the player changed since the prediction?
 	NetworkEntityManager::DisablePrediction();
 
 	FDoomSerializer reader = { PredictionData.RollbackLevel };
