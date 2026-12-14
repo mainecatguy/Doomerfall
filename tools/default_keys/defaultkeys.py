@@ -206,8 +206,9 @@ def press():
     pressed = {p.split()[0].lower(): p for p in presses}
     for key, pattern in PRESS:
         if key in WINDOWS or key == "tab":
-            # The bridge's answer to the window request that key sent: opened, or refused (Daggerfall not in play).
-            got = re.search(r"Daggerfall opened menu|ui: open refused[^\n]*", pressed.get(key, ""))
+            # The bridge's answer to the window request that key sent: opened, refused (Daggerfall not in play), or closed at once (the
+            # spellbook, when the character carries none).
+            got = re.search(r"Daggerfall opened menu|ui: open refused[^\n]*|ui: closed \(choice made\), 0 frames", pressed.get(key, ""))
             c.case(got or re.search(pattern or "^$", log) and pattern, f"{key.upper()} -> window request reached the bridge: {got and got.group(0)}")
             continue
         c.case(re.search(pattern, log), f"{key.upper()} -> {pattern}")

@@ -1075,9 +1075,8 @@ quest weapons stay Daggerfall weapons.
   The menu and console still work, so you can quit. A very large dungeon army can also show **Loading...** for a second or two as you enter.
 - Fast travel to a town you have not visited works the same way: **Loading...** shows while the town is built, and
   Daggerfall's clock stays stopped until you arrive.
-- **Pausing stops everything.** While the menu (Escape) or the console is open, the game is paused with the Pause key,
-  or the game window is in the background, Daggerfall's clock stops too: poison, disease and other timed effects do
-  not run, and nothing can hurt you.
+- **Pausing stops everything.** While the menu (Escape) or the console is open, or the game is paused with the Pause
+  key, Daggerfall's clock stops too: poison, disease and other timed effects do not run, and nothing can hurt you.
 - **A dungeon's way in is safe.** Around every entrance of a dungeon, up to about 500 units of walking (seven times
   your height) or the first door, monsters start out much weaker than the rest of the dungeon: at most a small group
   worth under a third of a normal one, and often nobody. The monsters that would have stood there are waiting further

@@ -38,6 +38,7 @@
 
 void DD_BridgeLog(const char *text);
 void DD_DefaultKeys(); // dd_defaultkeys.cpp: Doomerfall's default keys, Find NPC's N among them
+void DD_DefaultKeysTestFrame(); // dd_defaultkeys_test.cpp, -ddkeytest only
 
 namespace
 {
@@ -346,6 +347,7 @@ void DD_FindNpcFrame(dfb_session *session)
 {
 	static int lastTic = -1;
 	lastSession = session;
+	if (session) DD_DefaultKeysTestFrame(); // before the tic check: an open Daggerfall window stops the tics
 	if (!session || gametic == lastTic) return;
 	lastTic = gametic;
 	DD_DefaultKeys();

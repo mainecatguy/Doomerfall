@@ -104,11 +104,8 @@ bool Apply(const Bind &b, bool findNpcSet)
 }
 
 // From DD_FindNpcFrame (bridge frames only). Does nothing after the first call or once the config has the layout.
-void DD_DefaultKeysTestFrame(); // dd_defaultkeys_test.cpp, -ddkeytest only
-
 void DD_DefaultKeys()
 {
-	DD_DefaultKeysTestFrame();
 	static bool checked;
 	if (checked) return;
 	checked = true;

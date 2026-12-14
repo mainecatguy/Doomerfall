@@ -19,7 +19,7 @@ nosave int dd_damagenumbers = -1;
 // Find NPC's old default key (before the default layout): true once N was bound to it, so a player who then cleared it
 // keeps that. Read by UZDoom/src/dd_defaultkeys.cpp; no longer set.
 user bool dd_findnpc_keyset = false;
-// Doomerfall's default key layout (UZDoom/src/dd_defaultkeys.cpp): 1 once applied to this config, the first time
+// Doomerfall's default key layout (UZDoom/src/dd_defaultkeys.cpp): the layout version applied to this config, the first time
 // Daggerfall runs, so a player's later key changes are kept.
 user int dd_keys_layout = 0;
 // Dev launch (the owner's play folder passes +dd_dev 1). Changes the default for this launch only; never saved.

@@ -3,15 +3,15 @@
 usage: answer_windows.py assemble | run answer | run cancel | run plain | check
 assemble: scripts/play/install.py into the review folder (this worktree's builds, fresh data), plus play-answer.bat.
 run answer: outside Privateer's Hold with DRLA. Doom's -dfuitest opens the character sheet; Daggerfall's -dfanswertest
-  puts a Yes/No box (AllowCancel false, as a quest's question) on it. The driver presses P (Doom's close key): the box
-  and sheet must stay. Then Y answers the box (as in Daggerfall), and P closes the menu.
-run plain: the same box with buttons but not marked as a quest or court box: P must close everything.
-run cancel: the same box with AllowCancel true (a question Daggerfall lets you cancel). P must close everything.
+  puts a Yes/No box (AllowCancel false, as a quest's question) on it. The driver presses C (Doom's close key): the box
+  and sheet must stay. Then Y answers the box (as in Daggerfall), and C closes the menu.
+run plain: the same box with buttons but not marked as a quest or court box: C must close everything.
+run cancel: the same box with AllowCancel true (a question Daggerfall lets you cancel). C must close everything.
 run guilty | run verdict | run found: the real court window (a crime set, no gold, so the sentence is prison days) over the sheet.
-  guilty: P on the guilty question (kept), G, P during the prison countdown (kept), then the player is released.
-  found: N, D with the failed-debate branch forced (FoundGuiltyCourt): the "found guilty" text, then prison. P on the text closes it;
+  guilty: C on the guilty question (kept), G, C during the prison countdown (kept), then the player is released.
+  found: N, D with the failed-debate branch forced (FoundGuiltyCourt): the "found guilty" text, then prison. C on the text closes it;
     the court stays (log "kept the court window"), the prison countdown runs, the player is released.
-  verdict: N, D (pleads not guilty and debates), P on the verdict text (closes it; the court stays), then released.
+  verdict: N, D (pleads not guilty and debates), C on the verdict text (closes it; the court stays), then released.
 check: DOOM.WAD E1M1 with no bridge, stock and with the DRLA set, and -norun.
 """
 import argparse
@@ -35,7 +35,7 @@ DATA = ["ddruntime.pk3", "overworld.pk3", "privateershold.wad", "privateershold_
 GROUP = 7154
 FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
 TEST_MARK = 0x8000
-VK_P = 0x50
+VK_C = 0x43
 VK_Y = 0x59
 VK_G, VK_N, VK_D = 0x47, 0x4E, 0x44
 
@@ -48,9 +48,9 @@ def assemble():
     subprocess.check_call([sys.executable, str(REPO / "scripts" / "play" / "install.py"), str(REVIEW), "--build-dir", str(BUILD_DIR)])
     play = (REVIEW / "play.bat").read_text()
     demo = play.replace("--dfu-arg -dfflow", "--dfu-arg -dfanswertest --dfu-arg \"%HERE%run\\answer.log\" --dfu-arg answer --dfu-arg -dfflow", 1)
-    note = ("@echo off\r\nrem Answer windows demo. Choose New Game (or load a save), press P to open the character sheet: a Yes/No box\r\n"
-            "rem opens on it. Press P (Doom's close key): nothing happens, the box needs an answer. Click Yes or No (or press Y/N),\r\n"
-            "rem then P closes the sheet.\r\n")
+    note = ("@echo off\r\nrem Answer windows demo. Choose New Game (or load a save), press C to open the character sheet: a Yes/No box\r\n"
+            "rem opens on it. press C (Doom's close key): nothing happens, the box needs an answer. Click Yes or No (or press Y/N),\r\n"
+            "rem then C closes the sheet.\r\n")
     body = demo.split("\n", 1)[1] if demo.startswith("@echo off") else demo
     (REVIEW / "play-answer.bat").write_text(note + body, newline="")
     print("assembled", REVIEW)
@@ -160,7 +160,7 @@ class Run:
         uz = ["-noactivate", "-config", str(self.dir / "uz.ini"), "-savedir", str(self.dir / "saves"), "-dfbridgelog", str(self.uz_log), "-nosound", "-noautoload", "-skill", "3",
               "-ddtowncache", str(REVIEW / "data" / "cache"), "-ddconverter", str(REVIEW / "data" / "converter" / "DungeonConverter.exe"), "-ddarena2", str(GAME / "DAGGER" / "ARENA2"),
               "-dfuitest", "1", "+dd_ui_test_menu", "11", "+logfile", "answer", "+vid_fullscreen", "0", "+wipetype", "0", "+i_pauseinbackground", "0",
-              "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+bind", "p", "netevent df_character", "+map", f"DDT{GROUP:05d}"]
+              "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+bind", "c", "netevent df_character", "+map", f"DDT{GROUP:05d}"]
         df = ["-dfbridgelog", str(self.df_log), "-dfsynctest", str(GAME / "DAGGER"), "-dfanswertest", str(self.views), {"guilty": "court", "verdict": "court", "found": "courtfound"}.get(self.mode, self.mode),
               "-screen-fullscreen", "0", "-screen-width", "640", "-screen-height", "400"]
         command = [sys.executable, QUIET, "--timeout", "300", "--", str(REVIEW / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
@@ -197,14 +197,14 @@ class Run:
         doom = Doom(self.launcher)
         time.sleep(2.0)
         self.case(self.tops()[-1] == "DaggerfallMessageBox" and "crime=High_Treason" in read(self.views), f"the guilty question is on top ({self.tops()[-1]})")
-        doom.press(VK_P)
+        doom.press(VK_C)
         time.sleep(1.0)
         self.case(self.wait(self.df_log, r"kept a window that needs an answer", 5) and self.tops()[-1] == "DaggerfallMessageBox"
                   and not re.search(r"menu \d+ closed, reason", read(self.df_log)), f"close key left the guilty question open (top {self.tops()[-1]})")
         if self.mode == "guilty":
             doom.press(VK_G)
             self.case(self.wait(self.views, r"top DaggerfallCourtWindow crime=High_Treason prison=True", 10), "Guilty started the prison countdown")
-            doom.press(VK_P)
+            doom.press(VK_C)
             time.sleep(1.0)
             self.case(self.wait(self.df_log, r"kept the court window", 5) and self.tops()[-1] == "DaggerfallCourtWindow" and "prison=True" in read(self.views).splitlines()[-1],
                       f"close key during the countdown kept the court window and the prison (top {self.tops()[-1]})")
@@ -214,7 +214,7 @@ class Run:
             doom.press(VK_D)
             time.sleep(1.5)
             self.case(self.tops()[-1] == "DaggerfallMessageBox" and "crime=High_Treason" in read(self.views), f"the found-guilty text is on top ({self.tops()[-1]})")
-            doom.press(VK_P)
+            doom.press(VK_C)
             time.sleep(1.0)
             self.case(self.wait(self.df_log, r"kept the court window", 5) and self.tops()[-1] == "FoundGuiltyCourt"
                       and not re.search(r"menu \d+ closed, reason", read(self.df_log)), f"close key closed the text, then kept the court window (top {self.tops()[-1]})")
@@ -225,7 +225,7 @@ class Run:
             doom.press(VK_D)
             time.sleep(1.5)
             self.case(self.tops()[-1] == "DaggerfallMessageBox", f"a verdict text is on top ({self.tops()[-1]})")
-            doom.press(VK_P)
+            doom.press(VK_C)
             time.sleep(1.0)
             self.case(self.tops()[-1] != "DaggerfallMessageBox" and not re.search(r"menu \d+ closed, reason", read(self.df_log)),
                       f"close key closed the verdict text only (top {self.tops()[-1]})")
@@ -241,7 +241,7 @@ class Run:
         doom = Doom(self.launcher)
         time.sleep(1.5)
         self.case(self.tops()[-1] == "DaggerfallMessageBox", f"the Yes/No box is on top ({self.tops()[-1]})")
-        doom.press(VK_P)  # Doom's close key for this menu.
+        doom.press(VK_C)  # Doom's close key for this menu.
         time.sleep(1.0)
         if self.mode == "answer":
             kept = self.wait(self.df_log, r"Doom's close key kept a window that needs an answer", 5)
@@ -251,7 +251,7 @@ class Run:
             self.case(self.wait(self.views, r"answered Yes", 5), "Y answered the box as in Daggerfall")
             time.sleep(1.0)
             self.case(self.tops()[-1] == "DaggerfallCharacterSheetWindow", f"after the answer the sheet is on top ({self.tops()[-1]})")
-            doom.press(VK_P)
+            doom.press(VK_C)
             self.case(self.wait(self.df_log, r"menu \d+ closed, reason", 6), "then Doom's close key closed the menu")
         else:
             self.case(self.wait(self.df_log, r"menu \d+ closed, reason", 6) and self.tops()[-1] == "DaggerfallHUD",
