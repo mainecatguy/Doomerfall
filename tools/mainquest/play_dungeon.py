@@ -1,0 +1,117 @@
+"""The Haiku player's tool for one main quest dungeon (questbot 03). Wraps tools/qa/qa.py with the dungeon save.
+
+  python tools/mainquest/play_dungeon.py <id> start     load the save (tools/mainquest/dungeon_saves.py made it), god mode,
+                                                        autokill, Levitate ready; prints the goal and the quest state
+  python tools/mainquest/play_dungeon.py <id> <qa command...>   any bot command, e.g. `quest`, `reach item`, `pos`
+  python tools/mainquest/play_dungeon.py <id> check     is the goal met? (reads the quest and Daggerfall's log)
+  python tools/mainquest/play_dungeon.py <id> end       check, write the run summary, end the session
+
+Options before <id>: --slot N (session folder slot, so two players can run at once; default 1).
+Files: <out>/saves/<id>.zds and .json, sessions in <out>/session<N>, results in <out>/results/<id>-*.txt.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+QA_PY = REPO / "tools" / "qa" / "qa.py"
+OUT = Path(os.environ.get("DDQA_MQ_OUT", r"D:\dev\DoomDaggerfall-loop\review\questbot-mq"))
+
+
+def env_for(slot):
+    env = dict(os.environ)
+    env.setdefault("DDQA_PLAY", r"D:\dev\DoomDaggerfall-loop\review\questbotb-session")
+    env.setdefault("DDQA_BUILD", r"D:\dev\DoomDaggerfall-build\questbot\uzdoom\Release")
+    env["DDQA_SESSION"] = str(OUT / ("session" if slot == "1" else f"session{slot}"))
+    env.setdefault("DDQA_SECONDS", "2400")
+    return env
+
+
+def qa(env, words, t=900):
+    p = subprocess.run([sys.executable, str(QA_PY), *words], env=env, capture_output=True, text=True, timeout=t)
+    return p.stdout.strip()
+
+
+def last_json(text):
+    try:
+        return json.loads(text.splitlines()[-1])
+    except Exception:
+        return {}
+
+
+def check(meta, env):
+    """The goal, judged from Daggerfall's own state: a carried item, a quest foe's death, or tasks set since the load."""
+    state = last_json(qa(env, ["quest", meta["stage"]])).get("running") or []
+    q = state[0] if state else {}
+    kind, sym = meta["done"].split(":", 1)
+    loaded = set()
+    for s in meta.get("quest") or []:
+        loaded |= set(s.get("tasks_set", []))
+    new_tasks = sorted(set(q.get("tasks_set", [])) - loaded)
+    df = Path(env["DDQA_SESSION"]) / "run" / "df.log"
+    text = df.read_text(errors="replace") if df.exists() else ""
+    if kind == "carry":
+        met = any(i.split(" ")[0] == sym and i.endswith("(carried)") for i in q.get("items", []))
+    elif kind == "kill":
+        met = re.search(r"monsters: death .*quest foe " + re.escape(sym.strip("_")) + r"\b", text, re.I) is not None
+    elif kind == "task":
+        met = sym in q.get("tasks_set", [])
+    else:  # click: the person's own task is set by Use on them; any new task is the evidence, judged by the reader.
+        met = bool(new_tasks)
+    return {"goal": meta["goal"], "met": met, "new_tasks": new_tasks, "quest_running": bool(state),
+            "items": q.get("items"), "foes": q.get("foes")}
+
+
+def main():
+    args = sys.argv[1:]
+    slot = "1"
+    if args[:1] == ["--slot"]:
+        slot, args = args[1], args[2:]
+    if len(args) < 2:
+        sys.exit(__doc__)
+    ident, verb, rest = args[0], args[1], args[2:]
+    meta = json.loads((OUT / "saves" / f"{ident}.json").read_text())
+    env = env_for(slot)
+    results = OUT / "results"
+    results.mkdir(exist_ok=True)
+    if verb == "start":
+        session = Path(env["DDQA_SESSION"])
+        if not (session / "uzdoom").exists():
+            env["DDQA_DFU_BUILD"] = env.get("DDQA_DFU_BUILD", str(REPO / "daggerfall-unity-master" / "Builds" / "Windows64"))
+            qa(env, ["assemble"], t=900)
+        (results / f"{ident}-start.txt").write_text(time.strftime("%Y-%m-%d %H:%M:%S"))
+        raw = qa(env, ["start", "--load", str(OUT / "saves" / f"{ident}.zds"), "--levitate", "--seconds", env["DDQA_SECONDS"]], t=240)
+        out = last_json(raw)
+        if not out.get("ok"):
+            print(json.dumps({"ok": False, "start": out or raw[-1500:]}))
+            return
+        for _ in range(6):  # Boxes left open in the save.
+            w = last_json(qa(env, ["window"]))
+            if w.get("window") in (None, "none"):
+                break
+            c = [str(x) for x in w.get("choices", [])]
+            qa(env, ["choose", "close"] if "close" in c else ["choose", "1"] if c else ["press", "enter"])
+        qa(env, ["god", "on"])
+        qa(env, ["autokill", "on"])
+        print(json.dumps({"ok": True, "dungeon": meta["dungeon"], "goal": meta["goal"], "pos": out.get("pos"),
+                          "quest": last_json(qa(env, ["quest", meta["stage"]])).get("running")}))
+    elif verb == "check":
+        print(json.dumps(check(meta, env)))
+    elif verb == "end":
+        c = check(meta, env)
+        summary = qa(env, ["summary"], t=120)
+        started = (results / f"{ident}-start.txt").read_text() if (results / f"{ident}-start.txt").exists() else "?"
+        (results / f"{ident}-result.txt").write_text(f"started {started}, ended {time.strftime('%Y-%m-%d %H:%M:%S')}\n"
+                                                     f"{json.dumps(c)}\n\n{summary}\n")
+        qa(env, ["quit"], t=60)
+        print(json.dumps(c))
+    else:
+        print(qa(env, [verb, *rest]))
+
+
+if __name__ == "__main__":
+    main()

@@ -146,6 +146,7 @@ const char *Kind(AActor *mo)
 	if (!strnicmp(name, "DFTownsperson", 13) || !strnicmp(name, "DFNpc", 5) || !strnicmp(name, "DFDungeonNpc", 12)) return "npc";
 	if (mo->flags3 & MF3_ISMONSTER) return mo->ddRecordId ? "mook" : "monster";
 	if (mo->flags & MF_SPECIAL) return "item";
+	if (!strnicmp(name, "DoomerfallWorld", 15)) return "pile"; // Daggerfall's loot piles and containers (Use to take)
 	return nullptr;
 }
 
