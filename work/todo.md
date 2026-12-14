@@ -22,10 +22,6 @@ to `work/refinement/`.
 
 - [Work out the slow parts of gun drawing ahead of time](queue/gunflash/03.opus.precalculate.md): precalculate metal, wood, barrel alignment and heat glow, with fast data structures and very clean code. 20 ms is not expected yet. (**urgent**, lane `gunflash`, approved 2026-12-13)
 
-## Critical
-
-- [Bullets: Gemini Rounds, Small Gauge and Black Powder](queue/ammobullets/03.opus.bullets.md): Gemini Rounds (Moonstone), Orichalcum Small Gauge and Ebony Black Powder. (**critical**, lane `ammobullets`, approved 2026-12-13)
-
 ## High
 
 - [The test bot finds its way to people, items, enemies and exits](queue/questbotb/02.opus.find-and-reach-things.md): one command takes the bot to a quest person, item, enemy or exit, in dungeons, towns and buildings. (**high**, lane `questbotb`, approved 2026-12-13)
@@ -47,6 +43,7 @@ to `work/refinement/`.
 - [Gun colours and ammo flashes in the engine, on a branch](queue/gunflash/ran/01.opus.port-to-engine.md): the Python splitter, gun colours and ammo flashes ported to UZDoom 1:1, clean and readable, not merged. (**urgent**, lane `gunflash`, approved 2026-12-13)
 - [Audit the new gun drawing code, then make the simple speed-ups](queue/gunflash/ran/02.opus.audit-and-simple-speedups.md): a readability audit with fixes, simple optimisations, and worst-case times. No speed target. (**urgent**, lane `gunflash`, approved 2026-12-13)
 - [Shells: slugs, fine buck and sand](queue/ammotypes/ran/02.opus.shells.md): Steel Slugs, Dwemer Centurion Slugs, Fine Buckshot (Moonstone), Adamantium Penetrators and Ebony Sand. (**critical**, lane `ammotypes`, approved 2026-12-13)
+- [Bullets: Gemini Rounds, Small Gauge and Black Powder](queue/ammobullets/ran/03.opus.bullets.md): Gemini Rounds (Moonstone), Orichalcum Small Gauge and Ebony Black Powder. (**critical**, lane `ammobullets`, approved 2026-12-13)
 - [Each ammo sounds different](queue/ammosounds/ran/05.opus.sounds.md): each ammo changes the gun's own shot: volume, pitch, bass and treble. (**critical**, lane `ammosounds`, approved 2026-12-13)
 - [heat 02: per-gun heat values, thermal pulse and BFG burst, as a play-test batch](queue/heat/ran/02.opus.per-gun-heat-test-batch.md): (**high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`. (**high**, lane `heat`, approved 2026-12-10)
 - [The test bot reads and answers Daggerfall windows](queue/questbot/ran/01.opus.read-and-answer-windows.md): the bot can read any Daggerfall window as text, answer it, and see its active quests. (**high**, lane `questbot`, approved 2026-12-13)
