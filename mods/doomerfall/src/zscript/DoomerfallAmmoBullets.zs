@@ -130,7 +130,11 @@ class DoomerfallBlackPowder : DoomerfallAmmoBullet
 		}
 		else shot.damage *= Damage;
 		let r = Record(shot.weap);
-		if (r) r.Shot(shot.weap);
+		if (r && r.Shot(shot.weap, shot.kind != DDShot.Projectile))
+		{
+			shot.pellets = 0; // the gun came round to fire again inside one animation: no bullet, its round given back
+			shot.extra = 0;
+		}
 		Log(shot, "black powder");
 	}
 }
@@ -145,7 +149,8 @@ class DoomerfallBlackPowder : DoomerfallAmmoBullet
 // for as many tics again, on its idle frame: at that A_ReFire the gun is put on its ready state, skipping what it would
 // play when the trigger is let go (a Chaingun's or Minigun's wind-down, a pistol's recovery frames). So a gun held down
 // fires at half its speed. A gun that never calls A_ReFire counts its animation up to its ready frame instead.
-// DRLA's Chaingun fires two bullets per cycle, so it fires them as a pair.
+// A gun that comes round to fire again before any A_ReFire (DRLA's Chaingun fires two bullets per cycle) ends its cycle
+// there: that later shot fires nothing, its round is given back, and the gun goes to its idle frame.
 // The pause ends early when the gun changes, the owner dies, the gun reloads (its magazine grows) or it has lasted 5
 // seconds. The gun's own speed, which perks read, is unchanged.
 class DoomerfallPowderPause : Inventory
@@ -166,6 +171,7 @@ class DoomerfallPowderPause : Inventory
 	int mag;         // the magazine since the shot: a rise is a reload
 	bool markedRefire; // the shot set player.refire to 1 to see the gun's A_ReFire
 	int shotTic;     // the tic of the last Black Powder shot's first bullet
+	int lastAmmo;    // the gun's first ammo after its last bullet, to give back a held-back shot's round
 	bool hidden, heldDown;
 	int hiddenButtons;
 
@@ -183,9 +189,21 @@ class DoomerfallPowderPause : Inventory
 	}
 
 	// A Black Powder shot of the held gun. Further shots of the same animation keep it going.
-	void Shot(Weapon w)
+	// Returns true when this shot is to fire nothing: the gun's animation came round to fire again in a later tic
+	// without passing A_ReFire (DRLA's Chaingun fires two bullets per cycle). That is where its one shot's cycle ends:
+	// the round it just used is given back and the gun goes to its idle frame. A bullet fired as a projectile cannot be
+	// held back (cancel false), so it fires and the cycle goes on.
+	bool Shot(Weapon w, bool cancel)
 	{
-		if (phase == Playing && gun == w) { mag = min(mag, Magazine(w)); return; }
+		if (phase == Playing && gun == w)
+		{
+			if (level.maptime == shotTic || !cancel) { mag = min(mag, Magazine(w)); lastAmmo = AmmoLeft(w); return false; }
+			int used = lastAmmo - AmmoLeft(w);
+			if (used > 0) owner.GiveInventory(w.AmmoType1, used);
+			mag = Magazine(w);
+			EndCycle(owner.player, false, "came round to fire again");
+			return true;
+		}
 		gun = w;
 		phase = Playing;
 		phaseTic = level.maptime;
@@ -194,10 +212,31 @@ class DoomerfallPowderPause : Inventory
 		startTic = (readyTic > 0 && readyTic >= shotTic) ? clamp(readyTic + 1, level.maptime - MaxAnim, level.maptime) : level.maptime;
 		shotTic = level.maptime;
 		mag = Magazine(w);
+		lastAmmo = AmmoLeft(w);
 		let p = owner.player;
 		markedRefire = p.refire == 0;
 		if (markedRefire) p.refire = 1; // the held gun's own refire count from here; A_ReFire resets it
 		DDLog.Debug(String.Format("POWDER shot %s tic %d animation from %d", w.GetClassName(), level.maptime, startTic));
+		return false;
+	}
+
+	int AmmoLeft(Weapon w)
+	{
+		return (w && w.AmmoType1) ? owner.CountInv(w.AmmoType1) : 0;
+	}
+
+	// The shot's cycle is over: the gun goes on its idle frame (unless it is there already) and the trigger stays hidden
+	// for as long again.
+	void EndCycle(PlayerInfo p, bool ready, String why)
+	{
+		if (ready && markedRefire && p.refire == 1) p.refire = 0; // never refired: give back the 0 it had
+		let idle = ready ? null : gun.GetReadyState();
+		if (idle) p.SetPsprite(PSP_WEAPON, idle); // its idle frame now
+		int anim = level.maptime - startTic;
+		pauseEnd = level.maptime + anim;
+		phase = Pausing;
+		DDLog.Debug(String.Format("POWDER cycle %s tic %d animation %d tics (%s), trigger back at %d", gun.GetClassName(),
+			level.maptime, anim, why, pauseEnd));
 	}
 
 	override void DD_AroundWeapon(bool after)
@@ -234,14 +273,8 @@ class DoomerfallPowderPause : Inventory
 		if (phase == Playing && p.ReadyWeapon == gun && (p.refire == 0 || ready))
 		{
 			// The gun reached A_ReFire (refire reset) or, failing that, its ready frame.
-			if (ready && markedRefire && p.refire == 1) p.refire = 0; // never refired: give back the 0 it had
-			let idle = ready ? null : gun.GetReadyState();
-			if (idle) { p.SetPsprite(PSP_WEAPON, idle); ready = p.WeaponState & WF_WEAPONREADY; } // its idle frame now
-			int anim = level.maptime - startTic;
-			pauseEnd = level.maptime + anim;
-			phase = Pausing;
-			DDLog.Debug(String.Format("POWDER cycle %s tic %d animation %d tics (%s), trigger back at %d", gun.GetClassName(),
-				level.maptime, anim, ready ? "ready" : "refire", pauseEnd));
+			EndCycle(p, ready, ready ? "ready" : "refire");
+			ready = p.WeaponState & WF_WEAPONREADY;
 		}
 		if (ready) readyTic = level.maptime;
 	}

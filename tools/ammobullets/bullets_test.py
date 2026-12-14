@@ -68,9 +68,9 @@ class E2Bullets : EventHandler
 		if (level.maptime == 15)
 		{
 			DoomerfallAmmoShots.Get().FindEffects(); // as a bridge session does on its first tick
+			mo.GiveInventory("E2Spy", 1); // first, so last in the list: it sees the shot after the ammo changed it
 			mo.GiveInventory("DoomerfallAmmoShot", 1);
 			mo.GiveInventory("DoomerfallPowderPause", 1);
-			mo.GiveInventory("E2Spy", 1);
 			mo.GiveInventory("E2Presser", 1); // last, so first in the list: it presses before the pause hides
 			mo.GiveInventory("E2Gun", 1);
 			mo.GiveInventory("Clip", 400);
@@ -138,7 +138,7 @@ class E2Bullets : EventHandler
 			Load(tier);
 			if (ready && p.ReadyWeapon == w && level.maptime - phaseTic > 35)
 			{
-				Console.Printf("E2B hold %s %d start %d", Guns[g], tier, level.maptime);
+				Console.Printf("E2B hold %s %d start %d mag %d", Guns[g], tier, level.maptime, mo.CountInv(w.AmmoType1));
 				shotNo++;
 				presser.holding = true; phase = 1; phaseTic = level.maptime;
 			}
@@ -146,7 +146,8 @@ class E2Bullets : EventHandler
 		}
 		if (level.maptime - phaseTic >= %HOLD%)
 		{
-			Console.Printf("E2B hold %s %d end %d", Guns[g], tier, level.maptime);
+			let hw = p.ReadyWeapon;
+			Console.Printf("E2B hold %s %d end %d mag %d", Guns[g], tier, level.maptime, hw ? mo.CountInv(hw.AmmoType1) : -1);
 			presser.holding = false; phase = 0; phaseTic = level.maptime; step++;
 		}
 	}
@@ -167,6 +168,7 @@ class E2Spy : Inventory
 {
 	override void ModifyShot(DDShot s)
 	{
+		if (s.pellets + s.extra <= 0 && s.kind != DDShot.Projectile) return; // held back: fires nothing
 		Console.Printf("E2B shot %d %s kind %d pellets %d extra %d damage %.2f", level.maptime, s.weap ? s.weap.GetClassName() : 'None', s.kind, s.pellets, s.extra, s.damage);
 	}
 }
@@ -304,13 +306,15 @@ def main():
     check(g_used and r_used and set(g_used) == set(r_used) == {1}, "Gemini uses one round a shot, as Regular does")
 
     # 4. Black Powder speed.
-    hold, cur = {}, None
+    hold, cur, mags = {}, None, {}
     for l in lines:
-        m = re.search(r"E2B hold (\S+) (\d+) start (\d+)", l)
+        m = re.search(r"E2B hold (\S+) (\d+) start (\d+) mag (-?\d+)", l)
         if m:
-            cur = (m[1], int(m[2])); hold[cur] = []
+            cur = (m[1], int(m[2])); hold[cur] = []; mags[cur] = [int(m[4])]
             continue
-        if re.search(r"E2B hold \S+ \d+ end", l):
+        m = re.search(r"E2B hold \S+ \d+ end \d+ mag (-?\d+)", l)
+        if m and cur:
+            mags[cur].append(int(m[1]))
             cur = None
         m = re.search(r"E2B shot (\d+) (\S+) kind", l)
         if m and cur and m[2] == cur[0]:
@@ -320,6 +324,10 @@ def main():
         gap = lambda t: (t[:9][-1] - t[0]) / (len(t[:9]) - 1) if len(t) > 2 else 0  # mean over the first 9 shots
         print(f"    {gun}: Regular {len(reg)} shots, {gap(reg):.2f} tics apart; Black Powder {len(bp)} shots, {gap(bp):.2f} tics apart; "
               f"BP tics {bp[:8]}")
+        used = mags.get((gun, 8), [0, 0])
+        if gun == "RLChaingun":
+            check(len(used) == 2 and used[0] - used[1] == len(bp),
+                  f"{gun}: Black Powder used {used[0] - used[1] if len(used) == 2 else '?'} rounds for {len(bp)} shots (held-back shots give theirs back)")
         if gun == "RLMinigun":
             check((gun, 8) in hold, f"{gun}: Black Powder held for {HOLD} tics without a crash")
             continue
