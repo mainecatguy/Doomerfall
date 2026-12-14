@@ -1,0 +1,9 @@
+# mq05 Shedungent: find Nulfaga and use (talk to) her.
+# haiku: 42 s (run 20261214-034839, results/mq05-result.txt; finished by playing)
+# Recorded from the Haiku player's commands; reads (pos, actors, window, quest, check) left out.
+# An actor is named by kind@x,y,z: the nearest actor of that kind to the spot (refs change every run).
+reach npc@924,504,607 300
+use
+reach npc@924,504,607 300
+face 924 504
+use

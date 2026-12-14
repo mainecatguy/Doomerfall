@@ -1,0 +1,20 @@
+# mq10 Castle Llugwych: find and pick up the reward item.
+# haiku: 56 s (run 20261214-034839, results/mq10-result.txt; finished by playing)
+# Recorded from the Haiku player's commands; reads (pos, actors, window, quest, check) left out.
+# An actor is named by kind@x,y,z: the nearest actor of that kind to the spot (refs change every run).
+reach pile@1279,-2360,1257 300
+face 1279 -2360
+use
+use
+reach pile@1279,-2360,1257 120
+face 1279 -2360
+use
+reach pile@1302,-2402,1258 120
+face 1302 -2402
+use
+press escape
+reach pile@1242,-2448,1284 120
+face 1242 -2448
+use
+reach pile@1320,-2472,1257 120
+use

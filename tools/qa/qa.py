@@ -24,7 +24,8 @@
                                  target: exit (the dungeon's or building's exit: walk, face, Use, and wait for the next
                                  map) | door | door:<building id> (a town building's door from the town cache, then in) |
                                  an actors ref | a 16-digit Daggerfall id | a kind (npc, item, monster, mook, guard) |
-                                 part of a class name | kind:part (npc:Smith). Ends facing the thing.
+                                 part of a class name | kind:part (npc:Smith) | kind@x,y,z (the nearest of that kind
+                                 to the spot, within 24 units; replays use it). Ends facing the thing.
   qa.py exits | face x y         (engine) The current building's or dungeon's exits; turn toward a spot.
   qa.py autokill [on|off]        Setup: any hostile the player is about to bump into dies through the normal damage
                                  (player as source), so quests see the kill. Each one is an autokill event.
@@ -592,6 +593,12 @@ def find_actor(target):
     """The nearest actor matching target: an actors ref, a 16-digit Daggerfall record id, a kind (npc, item, monster,
     mook, guard), a piece of a class name, or kind:piece (npc:Smith)."""
     got = command(["actors", "100000", "4000"]).get("actors", [])  # Big dungeons hold over 1500 (Wayrest: 1535).
+    if "@" in target:  # kind@x,y,z: the nearest actor of that kind to a spot, within 24 units (replays: refs change every run).
+        kind, spot = target.split("@", 1)
+        x, y, z = map(float, spot.split(","))
+        near = [(math.dist((a["x"], a["y"], a["z"]), (x, y, z)), a) for a in got if not kind or a["kind"] == kind]
+        best = min(near, key=lambda d: d[0], default=(None, None))
+        return best[1] if best[0] is not None and best[0] <= 24 else None  # Loot piles can be 48 apart (mq10).
     kind, _, piece = target.partition(":") if ":" in target else ("", "", target)
     for a in got:  # Sorted nearest first.
         if target.lower() in (a["ref"].lower(), a["df"].lower()):
