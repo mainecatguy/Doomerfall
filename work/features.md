@@ -1015,7 +1015,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Daggerfall's windows, in its font, show over the paused Doom view and the mouse works.
 - Missing: Forced answer windows can still be skipped with the close key.
-- Open work: queue/answerwindows/01.sonnet.forced-answer-windows.md
+- Open work: queue/answerwindows/ran/01.sonnet.forced-answer-windows.md
 - Lanes: menus, menufont, menumouse, menures, menubackdrop, tabmenu
 - Checked: 2026-12-13
 - Test save: none
