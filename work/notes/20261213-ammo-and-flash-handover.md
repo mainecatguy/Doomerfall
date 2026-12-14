@@ -14,15 +14,21 @@ Owner (2026-12-13):
 >
 > We generally want this work in individual units
 
+Later the same day, on the first flash card:
+
+> Split one way to split a firing frame into more parts: (1) Port it to the engine in a branch without merging, ensure while doing so it's refactored to be clean and readable. (2) Audit cleanliness and readability of the code. Then, apply relatively simple performance optimizations and measure worst cases, such as the storm pistol or whatever. (3) identify precalculations that need to be made in order for this to be performant. Specifically, we're probably going to have to cache the step that calcuates the way the pre-shot barrel aligns with the barrel during the shot. When we last measured this, this was like a 90% of the performance. (4) If remaining performance problems exist, which lets be real they probably will, meaning it takes less than 20 msec to render the worst case, we need to parallelize this to the GPU unless the agent believes that parallelizing the computations using GPU (it needs to work generically with a general graphics driver btw) isn't going to work at making it this fast. All this work needs to happen in a way where effectively we're quietly redrawing the gun based on equipped ammo and weapon material in a way which quietly intercepts attempts to read data, which is how it currently works in the C++ code.
+
 ## Draft cards
 
-All in `work/refinement/`. None is approved. The two groups don't depend on each other and can run side by side.
+All in `work/refinement/`. None is approved. The two groups don't depend on each other and can run side by side. The owner set the four
+`gunflash` parts on 2026-12-13. They replace the three earlier drafts: one splitter, splitter in game, ammo flashes in game.
 
 | Card | Gives | After |
 |---|---|---|
-| `gunflash-01-one-splitter.md` | Python reference for gun colour plus ammo flash. Ends with an owner review | branch merged |
-| `gunflash-02-splitter-in-game.md` | The new gun colours in the game | gunflash-01 |
-| `gunflash-03-ammo-flashes-in-game.md` | The ten flashes in the game | gunflash-02 |
+| `gunflash-01-port-to-engine.md` | Splitter, gun colours and ammo flashes in the engine, on a branch | branch merged |
+| `gunflash-02-audit-and-simple-speedups.md` | Readability audit, simple speed-ups, worst-case times | gunflash-01 |
+| `gunflash-03-precalculate.md` | Cached alignment and whatever else is worth it | gunflash-02 |
+| `gunflash-04-gpu.md` | Per-pixel work on the GPU, only if still 20 ms or more | gunflash-03 |
 | `ammotypes-01-groundwork.md` | Shots know their ammo. Steel bullets, Silver, Mithril | |
 | `ammotypes-02-shells.md` | Slugs, fine buck, sand | 01 |
 | `ammotypes-03-bullets.md` | Gemini, small gauge, black powder | 01 |
@@ -39,6 +45,28 @@ All in `work/refinement/`. None is approved. The two groups don't depend on each
 - Review page: http://localhost:8793/next/ (files in `D:\dev\DoomDaggerfall-build\ammo-flash\viewer\next`). It contains game art, so it stays
   out of the repo.
 
+## The `gunflash` parts: speed facts and how to read them
+
+- **What 20 ms covers (session's reading):** preparing all of the worst gun's first-person frames when it is equipped or its ammo changes. One frame
+  alone already takes only a few ms.
+- **Merging:** the owner said part 1 is not merged. The session's reading is that all four parts stay on one branch until the speed is settled.
+- **Worst gun today:** the Storm Uzi, 78 frames. The BFG 9000 has 19 and the Pistol 13. Times for one material, one worker, in the engine
+  (`work/notes/20261208-141947.md`):
+
+| Gun | Nothing cached | Disk cache | All in memory |
+|---|---|---|---|
+| Storm Uzi | 590-606 ms | 233-240 ms | 76-171 ms |
+| BFG 9000 | 144-161 ms | 86 ms | 22-35 ms |
+| Pistol | 29-31 ms | 16 ms | 3-5 ms |
+
+- **The alignment is already cached in today's tint.** It was about 21 of 32 ms per firing frame before that (`work/notes/20261208-023638.md`). The
+  new splitter aligns differently, so it needs its own entry, but its search is also far smaller: 625 whole-gun shifts and no blocks.
+- **So the alignment alone won't reach 20 ms.** With it cached, the Storm Uzi still takes 76 to 171 ms. Most of its frames are normal frames, where
+  the time goes into colouring pixels. That part suits the GPU.
+- **Changing ammo touches only the firing frames,** so a reload should cost much less than equipping.
+- **Exactness:** the CPU version can match Python pixel for pixel, and has so far. Different graphics cards round differently, so a GPU version
+  can't promise that. Hence question 6.
+
 ## Why the gun colours need rework
 
 - **Two different splitters.** The game's tint (`UZDoom/src/dd_tint_core.cpp`) decides for itself which pixels are gun and which are flame, by
@@ -49,7 +77,7 @@ All in `work/refinement/`. None is approved. The two groups don't depend on each
 - **Light on the gun.** The ammo changes the light its flash throws on the metal, so the gun colour has to be worked out with that light apart.
 - **One picture per gun and material.** The game keeps frames by gun and material. With ammo there are ten flashes for each.
 - `gun_metal.py` already joins the two in Python, but it uses only the base tint and the owner has seen it only on Ebony.
-- Changing this changes coloured firing frames the owner approved on 2026-12-07. That is why `gunflash-01` ends with a review.
+- Changing this changes coloured firing frames the owner approved on 2026-12-07. That is why `gunflash-01` makes a review page.
 
 ## What the owner has settled, and what is still open
 
@@ -67,6 +95,7 @@ and only asked for the changes now in the tools.
 | 3 | The sound table, and Dwemer's recoil of about 2 degrees: shown or written down, never answered | ammotypes-05 | start with them and let the owner judge by ear |
 | 4 | Black Powder's heavy dark smoke: in or out? | ammotypes-06 | out for now; smoke has its own backlog items |
 | 5 | The item text | ammotypes-07 | as written |
+| 6 | May a GPU picture differ from the CPU one by a rounding step, too little to see? | gunflash-04 | yes, at most 1 of 255 per colour channel |
 
 Two looks are on trial and can be judged in the game: how much brighter Daedric's edge is, and Judge of the Dead's third frame.
 
@@ -81,7 +110,7 @@ Two looks are on trial and can be judged in the game: how much brighter Daedric'
 - **Quiet Moonstone and Mithril** (`work/backlog/elven-ammo-quiet.md`): the item text promises it, and the ammo tiers it waited on are built.
 - **Energy and rocket drawbacks** (`energy-and-rocket-ammo-penalties.md`): cells and rockets keep today's bonuses until it is settled.
 - **Muzzle sparks** (`muzzle-sparks.md`): the owner said "okay so no sparks" on 2026-12-13. Ask whether the card is dropped.
-- **`work/backlog/tint-prefetch.md`** is on hold for this rebuild. It can come back after `gunflash-03`, which adds more to prepare.
+- **`work/backlog/tint-prefetch.md`** is on hold for this rebuild. It can come back after the `gunflash` cards, which add more to prepare.
 - **`gamedesign/damage.md`** says the ammo bonuses "are still being decided". It needs the new rules once the owner approves.
 
 ## Facts that save a worker time
