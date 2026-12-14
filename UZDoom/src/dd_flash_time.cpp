@@ -5,7 +5,8 @@
 // Adamantium loaded, nothing in memory or on disk ("cold"), then a reload to Daedric ammo ("reload": the Adamantium
 // set's prepared frames and layers still in memory, as after a real equip). A comma list of gun classes times those in
 // more detail: in their own look and the Daedric metal, every ammo equipped cold, Adamantium equipped again from the
-// disk cache only ("disk"), and the reload from Regular to every other ammo.
+// disk cache only ("disk"), the reload from Regular to every other ammo, and that ammo's set built again with everything
+// of the gun in memory ("memory").
 //
 // Each line: wall (the game thread's wait), read (wall - worker: reading the sources on the game thread, plus handing
 // over), worker (all the worker's time on the set), and how the worker's time divides: tint (the normal frames' material
@@ -96,6 +97,8 @@ void Detail(const std::string &gun)
 			Forget(gun, true);
 			Time(gun, "equip", material, ddflash::Regular);
 			Time(gun, "reload", material, a);
+			DD_TintTestFree(gun.c_str(), material, a);
+			Time(gun, "memory", material, a);
 		}
 		Forget(gun, false);
 	}

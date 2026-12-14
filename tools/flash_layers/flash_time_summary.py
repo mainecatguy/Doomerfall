@@ -1,6 +1,6 @@
 """Summarises -ddflashtime's DDTIME lines (dd_flash_time.cpp) from one or more run.out files.
 usage: python flash_time_summary.py RUN.OUT [RUN.OUT ...] [--top N]
-For each gun, case (cold / disk / equip / reload) and look: the median and the largest wall time over the ammos, with the
+For each gun, case (cold / disk / equip / reload / memory) and look: the median and the largest wall time over the ammos, with the
 median of each stage. With a sweep (-ddflashtime all), also the N slowest guns by cold wall time."""
 import re, statistics, sys
 from collections import defaultdict
@@ -14,7 +14,7 @@ def main():
     rows = defaultdict(list)
     for f in files:
         for line in open(f, errors='replace'):
-            m = re.match(r'DDTIME (\S+) (cold|disk|equip|reload) (\S+) (\S+) frames=(\d+) (.*)', line)
+            m = re.match(r'DDTIME (\S+) (cold|disk|equip|reload|memory) (\S+) (\S+) frames=(\d+) (.*)', line)
             if not m:
                 continue
             vals = dict(kv.split('=') for kv in m.group(6).split())
