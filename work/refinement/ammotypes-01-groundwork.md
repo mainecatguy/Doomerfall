@@ -12,14 +12,13 @@ two things are in the way. Both were found by reading the code, not by testing.
 
 1. **The damage bonus is looked up when a projectile hits, not when it is fired.** Daggerfall sends Doom one damage bonus, for the gun in
    the player's hands and the ammo loaded in it right now. Fire an Ebony rocket, switch to a pistol with Regular bullets before it
-   lands, and the rocket hits with the pistol's bonus. A projectile must keep the bonus of the gun and ammo that fired it. Projectiles
-   already carry a tag saying which gun fired them (`DoomerfallShots.zs`), which is a natural place for this.
+   lands, and the rocket hits with the pistol's bonus. A projectile must keep the bonus of the gun and ammo that fired it.
 2. **Each material has one damage bonus for all four kinds of ammo** (`Tiers` in `DoomerfallAmmoTiers.cs`). Ebony shells and Ebony bullets
    are about to need different ones.
 
 **This will become its own Doom mod later** (`work/backlog/ammo-and-materials-mod.md`), so build the tagging so it can be lifted out. Keep the
 ammo and material code in its own files, with Daggerfall only telling it which gun material and ammo are loaded. Today's
-gun tag (`DoomerfallShots.zs`) can't be lifted out as it is: it tags nothing unless there is a Daggerfall character, stores
+projectile tag, which says which gun fired it (`DoomerfallShots.zs`), can't be lifted out as it is: it tags nothing unless there is a Daggerfall character, stores
 Doomerfall's gun skills, and uses functions from our own engine changes (`DD_SpawnedBy`, `DD_SpawnSerial`).
 
 The later cards also need a list of the guns. Shells will set how many projectiles each barrel fires, and DRLA fires all of a gun's
