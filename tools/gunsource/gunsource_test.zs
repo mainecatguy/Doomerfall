@@ -1,6 +1,6 @@
 version "4.10"
 
-// Test harness for the exact "which gun fired this" hook (UZDoom/src/dd_shotsource.cpp, used by
+// Test harness for the exact "which gun fired this" hook (UZDoom/src/playsim/p_spawnparent.cpp, used by
 // mods/doomerfall/src/zscript/DoomerfallShots.zs), driven by tools/gunsource/gunsource_test.py. Not part of the game.
 //
 // Each case: gun A fires, its shot is held still in the middle of a pack of targets, right where gun B's bomb will
@@ -209,11 +209,11 @@ class GunSourceTest : EventHandler
 		let tag = DoomerfallShotTag.Of(m);
 		// Ground truth from the engine's spawn chain, not from the mod: the gun held when the player's own action
 		// spawned this actor's first ancestor ("other" when the chain does not reach the player in this case).
-		int from = m.DD_SpawnedBy();
+		int from = m.GetSpawnParentSerial();
 		String root = "other";
-		if (from && from == p.mo.DD_SpawnSerial()) root = Held();
+		if (from && from == p.mo.GetSpawnSerial()) root = Held();
 		else if (from) { int at = serials.Find(from); if (at < serials.Size()) root = roots[at]; }
-		serials.Push(m.DD_SpawnSerial()); roots.Push(root);
+		serials.Push(m.GetSpawnSerial()); roots.Push(root);
 		Console.Printf("GUNSRC spawned %s gun=%s gen=%d carrier=%d missile=%d puff=%d root=%s", m.GetClassName(), tag && tag.gun ? tag.gun.GetClassName() : 'None',
 			tag ? tag.generation : -9, tag ? tag.carrier : 0, m.bMissile || m.default.bMissile, m.bIsPuff, root);
 		if (phase != 1 || !tag || !tag.gun || tag.gun.GetClassName() != gunA[cur]) return;
