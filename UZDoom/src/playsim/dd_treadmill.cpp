@@ -101,6 +101,7 @@ bool DD_BridgeArrivalFrozen();	// dd_bridge.cpp: a map change waits for its setu
 void DD_LoadingHold(const char *name, bool on);	// dd_loading.cpp: freezes the game behind a loading message
 double DD_LoadingAgeMs();
 bool DD_LoadingActive();
+bool DD_LoadingShown();
 bool DD_QuestMoveTestConvertFailed(int group); // Test only: -dfquestmovefail building (dd_questmove_test.cpp)
 bool DD_UsePress(player_t *player);
 void DD_UseWall(player_t *player);
@@ -2039,9 +2040,9 @@ namespace
 	double dungeonRequestStart[4];
 	struct BuildingRequest { bool pending = false, giveUp = false, hasStart = false; double x = 0, y = 0, tolerance = 0, start[4] = {}; } buildingRequest;	// [Doomerfall]
 
-	void BeginTravel(FLevelLocals *Level, AActor *pmo)
+	// The location group a fast travel lands in, or -1 for open country.
+	int TravelGroup()
 	{
-		travel.pending = false;
 		const double tx = travel.x / 256, ty = travel.y / 256;
 		int bestGroup = -1;
 		double bestDist = 1e30;
@@ -2054,8 +2055,16 @@ namespace
 				if (dist < bestDist) { bestDist = dist; bestGroup = n; }
 			}
 		}
+		return bestDist <= REQUEST_TILES ? bestGroup : -1;
+	}
+
+	void BeginTravel(FLevelLocals *Level, AActor *pmo)
+	{
+		travel.pending = false;
+		const double tx = travel.x / 256, ty = travel.y / 256;
+		const int bestGroup = TravelGroup();
 		int town = -1;
-		if (bestGroup >= 0 && bestDist <= REQUEST_TILES)
+		if (bestGroup >= 0)
 		{
 			const int candidate = TownForGroup(bestGroup, DDTownCache::GetBlocking(bestGroup));
 			if (candidate >= 0 && towns[candidate].Near(tx, ty, towns[candidate].EntryMargin())) town = candidate;
@@ -3342,7 +3351,16 @@ void DDTreadmill_Tick(FLevelLocals *Level)
 	if (runtimeTowns) DDTownCache::Poll();
 	if (travel.pending && !handoff.pending)
 	{
+		// A destination not in memory is read or converted with the main thread blocked (20-45 s). The loading message
+		// goes up first, so Doom publishes its loading state and Daggerfall pauses with it (DoomerfallLoadingPause.cs).
+		const int group = runtimeTowns ? TravelGroup() : -1;
+		if (group >= 0 && DDTownCache::Status(group) != DDTownCache::State::Ready && !DD_LoadingShown())
+		{
+			DD_LoadingHold("fast travel", true);
+			return;
+		}
 		BeginTravel(Level, pmo);
+		if (!handoff.pending) DD_LoadingHold("fast travel", false);	// otherwise the new map's load drops it
 		return;
 	}
 	if (dungeonRequest >= 0 && townActive && !handoff.pending)	// Doomerfall New Game: through this town's real door.
