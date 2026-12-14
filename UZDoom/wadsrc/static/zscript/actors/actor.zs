@@ -856,8 +856,8 @@ class Actor : Thinker native
 	native clearscope int DD_LootSeed(); // [Doomerfall] fixed loot seed of a drop (dd_lootrng.cpp), folded to 32 bits; 0 on stock actors
 	native clearscope int DD_GuardSeed(); // [Doomerfall] fixed seed of a guard bot from its building and running number there (dd_guards.cpp); 0 for anything else
 	native void DD_TakeLootId(Actor from); // [Doomerfall] take over another item loot identity (dd_lootrng.cpp)
-	native clearscope int DD_SpawnedBy(); // [Doomerfall] spawn serial of the actor that spawned this one, 0 if unknown (dd_shotsource.cpp)
-	native int DD_SpawnSerial(); // [Doomerfall] this actor's spawn serial, handed out on first ask (dd_shotsource.cpp)
+	native clearscope int GetSpawnParentSerial(); // [spawn parent] the spawn serial of the actor whose action spawned this one, 0 if none (p_spawnparent.cpp)
+	native int GetSpawnSerial(); // [spawn parent] this actor's spawn serial, handed out on first need, never 0 (p_spawnparent.cpp)
 	native double DD_MoveRadius(); // [Doomerfall] narrowest width against level geometry: a monster's squeeze width on Daggerfall maps, otherwise radius
 	native static double DD_MonsterMoveScale(); // [Doomerfall] 10.5 / 16 on Daggerfall maps, otherwise 1
 	native clearscope static bool DD_InRuntimeDungeon(); // [Doomerfall] the current map is a dungeon converted during play (dd_treadmill.cpp)

@@ -32,7 +32,7 @@
 #include "a_dynlight.h"
 #include "dd_lootrng.h" // [Doomerfall]
 #include "dd_lookreg.h" // [Doomerfall]
-#include "dd_shotsource.h" // [Doomerfall]
+#include "p_spawnparent.h" // [spawn parent]
 #include "a_keys.h"
 #include "a_morph.h"
 #include "a_sharedglobal.h"
@@ -5582,7 +5582,7 @@ void ConstructActor(AActor *actor, const DVector3 &pos, bool SpawningMapThing)
 	actor->UpdateWaterLevel (false);
 	DD_LootInherit(actor); // [Doomerfall] no-op unless a fixed loot roll is running
 	DD_SpawnerHandoff(actor); // [Doomerfall] no-op unless a DRLA spawner holding a placed monster's id made it
-	DD_ShotSourceSpawned(actor); // [Doomerfall] which actor spawned it; no-op outside bridge sessions
+	P_RecordSpawnParent(actor); // [spawn parent] which actor spawned it (p_spawnparent.cpp)
 	DD_LookRegister(actor); // [Doomerfall] the look label and use key pick among these
 	if (!SpawningMapThing)
 	{
@@ -5828,7 +5828,7 @@ void AActor::CallPostBeginPlay()
 {
 	if (DD_LootVanish(this)) return; // [Doomerfall] a summoned monster's drop is removed before anyone sees it
 	DDLootScope lootScope(this); // [Doomerfall] fixed loot
-	DDShotScope shotScope(this); // [Doomerfall] shot parent (dd_shotsource.cpp)
+	FSpawnParentScope spawnParent(this); // [spawn parent] what this spawns here names it (p_spawnparent.cpp)
 	Super::CallPostBeginPlay();
 	Level->localEventManager->WorldThingSpawned(this);
 }
@@ -7108,7 +7108,7 @@ DEFINE_ACTION_FUNCTION(AActor, SpawnPuff)
 
 AActor *P_SpawnBlood (const DVector3 &pos1, DAngle dir, int damage, AActor *originator)
 {
-	DDShotScope shotScope(nullptr); // [Doomerfall] no shot parent for spawns here (dd_shotsource.cpp)
+	FSpawnParentScope spawnParent(nullptr); // [spawn parent] spawns here have no parent (p_spawnparent.cpp)
 	AActor *th = nullptr;
 	PClassActor *bloodcls = originator->GetBloodType();
 	DVector3 pos = pos1;
@@ -7223,7 +7223,7 @@ DEFINE_ACTION_FUNCTION(AActor, SpawnBlood)
 
 void P_BloodSplatter (const DVector3 &pos, AActor *originator, DAngle hitangle)
 {
-	DDShotScope shotScope(nullptr); // [Doomerfall] no shot parent for spawns here (dd_shotsource.cpp)
+	FSpawnParentScope spawnParent(nullptr); // [spawn parent] spawns here have no parent (p_spawnparent.cpp)
 	PClassActor *bloodcls = originator->GetBloodType(1);
 
 	int bloodtype = cl_bloodtype;
@@ -7263,7 +7263,7 @@ void P_BloodSplatter (const DVector3 &pos, AActor *originator, DAngle hitangle)
 
 void P_BloodSplatter2 (const DVector3 &pos, AActor *originator, DAngle hitangle)
 {
-	DDShotScope shotScope(nullptr); // [Doomerfall] no shot parent for spawns here (dd_shotsource.cpp)
+	FSpawnParentScope spawnParent(nullptr); // [spawn parent] spawns here have no parent (p_spawnparent.cpp)
 	PClassActor *bloodcls = originator->GetBloodType(2);
 
 	int bloodtype = cl_bloodtype;
@@ -7317,7 +7317,7 @@ DEFINE_ACTION_FUNCTION(AActor, BloodSplatter)
 
 void P_RipperBlood (AActor *mo, AActor *bleeder)
 {
-	DDShotScope shotScope(nullptr); // [Doomerfall] no shot parent for spawns here (dd_shotsource.cpp)
+	FSpawnParentScope spawnParent(nullptr); // [spawn parent] spawns here have no parent (p_spawnparent.cpp)
 	PClassActor *bloodcls = bleeder->GetBloodType();
 
 	double xo = pr_ripperblood.Random2() / 16.;
