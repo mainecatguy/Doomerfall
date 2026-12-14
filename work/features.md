@@ -525,8 +525,8 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Icon: 👑
 - Status: started
 - Works: All 35 main quest stages start and Doom enters their 20 dungeons; the stages have fixed levels. A quest enemy killed in play moves its stage on (checked by the test bot).
-- Missing: The dungeon enemy themes and the story-return refill wait on the owner; several steps are untested by walking; the test bot cannot yet walk to every quest target, and in one test run a quest person placed in a dungeon did not appear in Doom (medium confidence; may not happen in normal play).
-- Open work: questions/20261212-main-quest-dungeon-themes.md, questions/20261212-main-quest-revisit-refill.md, backlog/support-main-quest-dungeon-quest-steps.md, refinement/test-saves-quests.md, queue/questbot/ran/03.opus.haiku-plays-main-quest-dungeons.md, queue/questbot/ran/04.opus.replay-the-main-quest.md, backlog/questbot-town-gate-names-and-locked-doors.md, oversights/20261214-mainquest-dungeon-walk-data-closed.md
+- Missing: The dungeon enemy themes and the story-return refill wait on the owner; several steps are untested by walking; the test bot cannot yet walk to every quest target, and in one test run a quest person placed in a dungeon did not appear in Doom (medium confidence; may not happen in normal play). Loading a save made inside 9 of 18 main quest dungeons (city palaces, Scourg Barrow) crashes Doom (the saves were made with the test flags; a normal game has not been checked); the test bot has finished only 2 dungeons by itself.
+- Open work: questions/20261212-main-quest-dungeon-themes.md, questions/20261212-main-quest-revisit-refill.md, backlog/support-main-quest-dungeon-quest-steps.md, refinement/test-saves-quests.md, backlog/questbot-town-gate-names-and-locked-doors.md, oversights/20261214-mainquest-dungeon-walk-data-closed.md, backlog/questbot-finish-more-main-quest-dungeons.md
 - Lanes: mainquest, mainquestlevels
 - Checked: 2026-12-14
 - Test save: none
