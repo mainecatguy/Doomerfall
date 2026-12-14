@@ -150,7 +150,7 @@ def floor_guns(body):
 
 
 def converting(body):
-    return re.findall(r"tint: converting (\S+) (\S+) \(", body)
+    return re.findall(r"tint: converting (\S+) (.+?) \(", body)
 
 
 SPECIAL = ["RLAntiFreakJackalPickup", "RLTristarBlasterPickup", "RLNanoManufactureAmmoPistolPickup", "RLNanoShrapnelPlasmaShotgunPickup"]
@@ -256,7 +256,7 @@ def run():
             time.sleep(1.5)
         time.sleep(2)
         body = r.log()
-        after_load = re.findall(r"tint: converting (\S+) (\S+) \(", body[mark:])
+        after_load = re.findall(r"tint: converting (\S+) (.+?) \(", body[mark:])
         known = converting(body[:mark])
         report(not [c for c in after_load if c in known], f"no set converts again after the load ({len(after_load)} converting lines after it: {after_load})")
         # Firing (materialtint 04): draw each hotkey and fire; then again with AntiFreakJackal's dual-wield item, firing
@@ -285,7 +285,9 @@ def run():
             seen = hand_frames(text).get(weapon, set())
             shot = sorted(seen & firing_frames(weapon))
             late = re.findall(rf"tint: late frame (\S+) for {weapon} {mat}\b", text)
-            report(f"tint: {weapon} {mat} first drawn in hand" in text or f"tint: {weapon} {mat} first drawn in hand" in r.log()[:fire_mark], f"{label}{weapon} ({mat}) drawn in hand from its {mat} set")
+            # The line names the ammo too: "tint: RLPistol Daedric, Regular ammo first drawn in hand".
+            first = rf"tint: {weapon} {mat}(, [^\n]*)? first drawn in hand"
+            report(bool(re.search(first, text) or re.search(first, r.log()[:fire_mark])), f"{label}{weapon} ({mat}) drawn in hand from its {mat} set")
             report(bool(shot) and not [f for f in shot if f in late], f"{label}{weapon} ({mat}) firing frames drawn tinted: {shot}; late frames {late}")
             if weapon == "RLAntiFreakJackal" and label:
                 report(bool({"AFJ2B0", "AFJ2C0"} & seen), f"{label}AntiFreakJackal dual-wield firing frames drawn: {sorted({'AFJ2B0', 'AFJ2C0'} & seen)}")
@@ -296,12 +298,20 @@ def run():
         time.sleep(1)
         mark2 = len(r.log())
         pass1 = r.log()[fire_mark:mark2]
+        # A key holds one gun: a gun taken while its key was full stays in the bag and no hotkey draws it.
+        drawn = hand_frames(pass1)
+        tinted_drawn = 0
         for g in chosen:
             weapon = g["cls"][:-len("Pickup")] if g["cls"].endswith("Pickup") else g["cls"]
+            if weapon not in drawn:
+                print(f"NOT CHECKED in hand: {weapon} ({NAMES[g['material']]}), no hotkey drew it (its key was full)")
+                continue
+            tinted_drawn += g["material"] >= 2
             if g["material"] < 2:
-                report(not re.search(rf"tint: {weapon} \S+ first drawn in hand", r.log()[:mark2]), f"{weapon} ({NAMES[g['material']]}) in hand: untinted (no tint set drawn)")
+                report(not re.search(rf"tint: {weapon} (?!own look)[^\n]* first drawn in hand", r.log()[:mark2]), f"{weapon} ({NAMES[g['material']]}) in hand: untinted (no tint set drawn)")
             else:
                 check_fired(pass1, g, NAMES[g["material"]], "")
+        report(tinted_drawn > 0, f"{tinted_drawn} gun(s) in Daggerfall's own tinted material drawn by hotkey")
         r.con("give RLAntiFreakJackalDemonArtifacts")
         fire(True)
         time.sleep(1)
