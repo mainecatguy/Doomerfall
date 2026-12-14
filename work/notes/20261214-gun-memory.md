@@ -55,8 +55,8 @@ of that; the rest is heap overhead and freed memory not yet given back.
 
 With the layers already on disk there is almost no extra peak (647 MB live against 645 after).
 
-**The earlier figures:** the review's 1083 MB for the Combat Shotgun was not that gun. The game reaches 1087 MB while loading, before any gun is
-drawn, then falls back (both measured). So the Widowmaker's real cost is about 600 MB, close to the review's 580 by luck. Its 1666 MB peak came from
+**The earlier figures:** the review's 1083 MB for the Combat Shotgun was almost certainly not that gun: in my run the game
+reached 1087 MB while loading, before any gun was drawn, then fell back. So the Widowmaker's real cost is about 600 MB, close to the review's 580 by luck. Its 1666 MB peak came from
 three draws in a row; my repeat on the same engine peaked at 1484. I did not itemise that run.
 
 **Graphics card:** extra to the above. A picture is uploaded only when first shown: about 1.6 MB each with its smaller copies (computed). In the play
@@ -167,7 +167,8 @@ matters. With A, B and D, the Widowmaker should be about 14 MB plus the 53 MB sh
 - **The screen frames carry a whole resting gun,** drawn over the real one. During the spider launch, when the gun moves, the resting gun would cover
   the moving one. Seen by combining Python pictures; not looked at in the game.
 - **Other guns have Bright frames with no flash found in them:** Shredder Shotgun (10), High Power Minigun (6), Judge of the Dead (3), Assault Rifle
-  Battle Rifle (2, scope overlays), Focused Double Shotgun (1), Marksman Rifle (1). I did not check whether any is drawn wrong.
+  Battle Rifle (2, scope overlays), Focused Double Shotgun (1), Marksman Rifle (1).
+  Frames shared by several guns are counted under one gun only. I did not check whether any is drawn wrong.
 
 ## Not verified
 
