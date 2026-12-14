@@ -24,6 +24,7 @@
 
 
 #include "playsim/dd_treadmill.h" // [Doomerfall]
+#include "dd_guards.h" // [Doomerfall]
 #include "p_local.h"
 #include "p_spec.h"
 
@@ -1014,6 +1015,7 @@ void FLevelLocals::Serialize(FSerializer &arc, bool hubload)
 	arc("lineportals", linePortals);
 	arc("sectorportals", sectorPortals);
 	DDTreadmill_Serialize(this, arc); // [Doomerfall] no key unless the overworld is active
+	DD_GuardsSerialize(this, arc); // [Doomerfall] no key unless a guard bot lives
 	if (arc.isReading())
 	{
 		FinalizePortals();

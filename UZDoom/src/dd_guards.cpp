@@ -3,6 +3,7 @@
 // with one random vanilla weapon (never the BFG), drawn with the Daggerfall guard's sprite (archive 399). The guard id
 // lives in the pawn's ddRecordId, so dd_guards.h can tell guard bots apart; the bot code hunts players with them.
 // A guard bot never respawns: its slot is freed and Daggerfall keeps its corpse (dd_townsfolk.cpp). All guard bots leave at a level change.
+// A save keeps the living ones, and a load brings them back as they were (DD_GuardsSerialize).
 // Outdoors a spawn comes in Daggerfall world units. Daggerfall keeps its outdoor guards while Doom is on another map, as
 // Daggerfall Unity does: each outdoor map asks for them once (DFB_KIND_GUARDS_REQUEST), and on leaving a map Doom
 // reports where each outdoor bot stood (DFB_KIND_GUARD_PLACE), so it comes back there.
@@ -36,6 +37,7 @@
 #include "p_maputl.h"
 #include "printf.h"
 #include "r_data/r_translate.h"
+#include "serializer.h"
 #include "texturemanager.h"
 #include "playsim/dd_log.h" // [Doomerfall]
 #include "playsim/dd_dftextures.h"
@@ -54,6 +56,8 @@ constexpr int MoveRecords = 0, AttackRecords = 5, HurtRecords = 10, IdleRecord =
 constexpr double Spread = 40;
 
 struct Pending { uint64_t id; uint32_t context; int32_t target; DVector2 pos; int index; int number = 0; bool passive = false; int mobile = 0, flags = 0; };
+// A living guard bot as a save keeps it, spawned again after the load exactly as it was.
+struct Saved { uint64_t id, loot; DVector3 pos; double yaw; int health, ammo, kind, archive, mobile, outdoor; DVector2 world; };
 struct Arm { const char *weapon, *ammo; int amount; };
 
 // Vanilla Doom's weapons except the BFG and the fist, with enough ammo to keep firing.
@@ -92,6 +96,7 @@ constexpr int RetargetTics = 8;
 constexpr double FoeRange = 2048;
 
 std::vector<Pending> pending;
+std::vector<Saved> restoring;	// read from a save, spawned at the next frame
 constexpr double DoomPerDf = 0.75;
 bool askOutdoors = true;	// Outdoor guards have not been asked for on this map yet.
 DVector2 lastWorld[MAXPLAYERS];	// Each outdoor guard bot's latest Daggerfall world position (x east, y north).
@@ -175,7 +180,17 @@ bool WorldOf(const AActor *mo, DVector2 &world)
 	return true;
 }
 
-void Spawn(FLevelLocals *Level, const Pending &g)
+// A guard's weapon follows from its id (place, in-game time and call number, all fixed; never Doom's time-seeded
+// stream), so the same guard at the same place and time carries the same weapon, and an outdoor guard keeps it
+// after each map change and a load.
+const struct Arm &ArmFor(uint64_t id, bool passive)
+{
+	const unsigned roll = unsigned((id ^ (id >> 29)) * 0x9E3779B97F4A7C15ull >> 40);
+	const unsigned passiveRoll = unsigned(((id ^ 0x70617373ull) ^ ((id ^ 0x70617373ull) >> 29)) * 0x9E3779B97F4A7C15ull >> 40);
+	return passive ? PassiveArms[passiveRoll % (sizeof(PassiveArms) / sizeof(PassiveArms[0]))] : Arms[roll % (sizeof(Arms) / sizeof(Arms[0]))];
+}
+
+void Spawn(FLevelLocals *Level, const Pending &g, const Saved *saved = nullptr)
 {
 	if (!g.passive && g.context == DFB_WORLD_EXTERIOR)	// Daggerfall sends its outdoor guards again on each request.
 		for (int i = 0; i < MAXPLAYERS; i++)
@@ -213,18 +228,24 @@ void Spawn(FLevelLocals *Level, const Pending &g)
 	uint64_t where = 0xcbf29ce484222325ull;
 	for (const char *c = Level->MapName.GetChars(); *c; c++) where = (where ^ uint8_t(tolower(*c))) * 0x100000001b3ull;
 	// A passive guard has no such number; its id is its marker's, so it is the same in every game.
-	mo->ddLootId = DD_LootSeedOf(g.passive ? where ^ g.id : where ^ (uint64_t(g.number) << 48), 0x6775617264736565ull);
+	mo->ddLootId = saved ? saved->loot : DD_LootSeedOf(g.passive ? where ^ g.id : where ^ (uint64_t(g.number) << 48), 0x6775617264736565ull);
 	mo->flags &= ~MF_FRIENDLY;	// Players are teammates only while both are friendly, so the player can hurt guards and they the player.
 	mo->Translation = NO_TRANSLATION;
-	Settle(mo, g.pos, g.index);
-	if (AActor *pmo = Level->Players[consoleplayer]->mo) mo->Angles.Yaw = mo->AngleTo(pmo);
+	if (saved)
+	{
+		// Where the save had it, facing as it did.
+		mo->SetOrigin(saved->pos, false);
+		P_FindFloorCeiling(mo, FFCF_ONLYSPAWNPOS);
+		mo->Angles.Yaw = DAngle::fromDeg(saved->yaw);
+		mo->ClearInterpolation();
+	}
+	else
+	{
+		Settle(mo, g.pos, g.index);
+		if (AActor *pmo = Level->Players[consoleplayer]->mo) mo->Angles.Yaw = mo->AngleTo(pmo);
+	}
 	Level->localEventManager->PlayerEntered(slot, false);
-	// A guard's weapon follows from its id (place, in-game time and call number, all fixed; never Doom's time-seeded
-	// stream), so the same guard at the same place and time carries the same weapon, and an outdoor guard keeps it
-	// after each map change.
-	const unsigned roll = unsigned((g.id ^ (g.id >> 29)) * 0x9E3779B97F4A7C15ull >> 40);
-	const unsigned passiveRoll = unsigned(((g.id ^ 0x70617373ull) ^ ((g.id ^ 0x70617373ull) >> 29)) * 0x9E3779B97F4A7C15ull >> 40);
-	const struct Arm &arm = g.passive ? PassiveArms[passiveRoll % (sizeof(PassiveArms) / sizeof(PassiveArms[0]))] : Arms[roll % (sizeof(Arms) / sizeof(Arms[0]))];
+	const struct Arm &arm = ArmFor(g.id, g.passive);
 	Arm(mo, arm);
 	passiveKind[slot] = g.passive ? Holding : NotPassive;
 	slotArchive[slot] = g.passive ? ArchiveFor(g.mobile, g.flags, g.id) : GuardArchive;
@@ -232,8 +253,21 @@ void Spawn(FLevelLocals *Level, const Pending &g)
 	outdoorSlot[slot] = !g.passive && g.context == DFB_WORLD_EXTERIOR;
 	lastWorld[slot] = DVector2(0, 0);
 	if (outdoorSlot[slot]) WorldOf(mo, lastWorld[slot]);
+	if (saved)
+	{
+		p.health = mo->health = saved->health;
+		passiveKind[slot] = PassiveKind(saved->kind);
+		slotArchive[slot] = saved->archive;
+		outdoorSlot[slot] = saved->outdoor != 0;
+		lastWorld[slot] = saved->world;
+		if (arm.ammo && saved->ammo >= 0)
+			if (AActor *ammo = mo->FindInventory(PClass::FindActor(arm.ammo))) ammo->IntVar(NAME_Amount) = saved->ammo;
+		// A provoked passive guard still hunts the player (ProvokeAll).
+		if (passiveKind[slot] == Provoked) p.Bot->enemy = Level->Players[consoleplayer]->mo;
+	}
 	DD_MobileSprite(mo, slotArchive[slot], g.passive ? IdleRecord : MoveRecords, mo->Angles.Yaw.Degrees(), Level->Players[consoleplayer]->camera);
-	DD_DebugPrintf("DDGUARD spawned %s%016" PRIx64 " in slot %d with %s at %.1f,%.1f, mobile %d archive %d\n", g.passive ? "passive " : "", g.id, slot, arm.weapon, mo->X(), mo->Y(), g.mobile, slotArchive[slot]);
+	DD_DebugPrintf("DDGUARD %s %s%016" PRIx64 " in slot %d with %s at %.1f,%.1f, mobile %d archive %d health %d%s\n", saved ? "restored" : "spawned", g.passive ? "passive " : "", g.id, slot,
+		arm.weapon, mo->X(), mo->Y(), g.mobile, slotArchive[slot], mo->health, passiveKind[slot] == Provoked ? ", provoked" : "");
 }
 
 int RecordsFor(AActor *mo)
@@ -448,7 +482,16 @@ void DD_GuardsFrame(dfb_session *session, uint32_t context, bool inSpace, int32_
 		dfb_send(session, &e);
 		DD_DebugPrintf("DDGUARD asked for outdoor guards\n");
 	}
-	if (!pending.empty() || dead) P_UnPredictClient();
+	if (!pending.empty() || !restoring.empty() || dead) P_UnPredictClient();
+	// The guards a loaded save held belong to this map, whatever Daggerfall's context says yet.
+	for (const Saved &s : restoring)
+	{
+		Pending g{ s.id, s.outdoor ? uint32_t(DFB_WORLD_EXTERIOR) : uint32_t(DFB_WORLD_INTERIOR), -1, s.pos.XY(), 0 };
+		g.passive = s.kind != NotPassive;
+		g.mobile = s.mobile;
+		Spawn(Level, g, &s);
+	}
+	restoring.clear();
 	std::vector<Pending> later;
 	for (Pending g : pending)
 	{
@@ -516,9 +559,61 @@ void DD_GuardDied(dfb_session *session, AActor *mo)
 }
 
 // FCajunMaster::End, before a level change: guard bots belong to the place they were spawned in.
+// A save keeps every living guard bot: its pawn goes with the players, and a load keeps only the real player. Each
+// one comes back at the next frame where it stood, with its health, its ammo and its stance (holding or provoked).
+// A dead one is not kept: its corpse is a plain actor in the save, and Daggerfall has its death.
+void DD_GuardsSerialize(FLevelLocals *Level, FSerializer &arc)
+{
+	if (Level != primaryLevel) return;
+	if (arc.isWriting())
+	{
+		FString out;
+		int count = 0;
+		for (int i = 0; i < MAXPLAYERS; i++)
+		{
+			AActor *mo = playeringame[i] && players[i].Bot ? players[i].mo : nullptr;
+			if (!DD_IsGuardBot(mo) || mo->health <= 0) continue;
+			const bool passive = passiveKind[i] != NotPassive;
+			const struct Arm &arm = ArmFor(mo->ddRecordId, passive);
+			AActor *ammo = arm.ammo ? mo->FindInventory(PClass::FindActor(arm.ammo)) : nullptr;
+			out.AppendFormat("G %" PRIx64 " %" PRIx64 " %.17g %.17g %.17g %.17g %d %d %d %d %d %d %.17g %.17g\n", mo->ddRecordId, mo->ddLootId, mo->X(), mo->Y(), mo->Z(),
+				mo->Angles.Yaw.Degrees(), mo->health, ammo ? ammo->IntVar(NAME_Amount) : -1, int(passiveKind[i]), passive ? slotArchive[i] : GuardArchive, slotMobile[i],
+				int(outdoorSlot[i]), lastWorld[i].X, lastWorld[i].Y);
+			count++;
+		}
+		if (count)
+		{
+			arc("ddguards", out);
+			DD_DebugPrintf("DDGUARD saved %d living guard bots\n", count);
+		}
+		return;
+	}
+	// The game being left: nothing it queued or set carries into the loaded one (its bots are gone, RemoveAllBots).
+	pending.clear();
+	restoring.clear();
+	makeHostile = false;
+	askOutdoors = true;
+	for (int i = 0; i < MAXPLAYERS; i++) { passiveKind[i] = NotPassive; outdoorSlot[i] = false; }
+	if (!arc.HasKey("ddguards")) return;
+	FString text;
+	arc("ddguards", text);
+	for (auto &line : text.Split("\n"))
+	{
+		Saved s{};
+		double x, y, z, wx, wy;
+		if (sscanf(line.GetChars(), "G %" SCNx64 " %" SCNx64 " %lf %lf %lf %lf %d %d %d %d %d %d %lf %lf", &s.id, &s.loot, &x, &y, &z, &s.yaw, &s.health, &s.ammo, &s.kind,
+			&s.archive, &s.mobile, &s.outdoor, &wx, &wy) != 14 || s.health <= 0 || s.kind < NotPassive || s.kind > Provoked) continue;
+		s.pos = DVector3(x, y, z);
+		s.world = DVector2(wx, wy);
+		restoring.push_back(s);
+	}
+	DD_DebugPrintf("DDGUARD the save holds %d living guard bots; they come back at the next frame\n", int(restoring.size()));
+}
+
 void DD_GuardsLeaveLevel(FCajunMaster &bots)
 {
 	pending.clear();
+	restoring.clear();
 	makeHostile = false;
 	askOutdoors = true;
 	for (int i = 0; i < MAXPLAYERS; i++)
