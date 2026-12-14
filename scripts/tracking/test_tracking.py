@@ -374,6 +374,10 @@ def main():
             old_files(root)
             (root / "work/queue").mkdir(exist_ok=True)
             check("the tool refuses files that were not converted", run(root, "tracking.py", "lists")[0] == 2)
+            (root / ".git").write_text("gitdir: elsewhere", encoding="utf-8")
+            code, out = run(root, "tracking.py", "lists")[:2]
+            check("the tool refuses a worktree", code == 2 and "not the main checkout" in out, out)
+            (root / ".git").unlink()
         if "Written by scripts/tracking" not in (root / "work/todo.md").read_text(encoding="utf-8"):
             convert(root, temp, args.viewer)
         if not args.copy_of:

@@ -682,8 +682,8 @@ def main(argv=None):
         stream.reconfigure(encoding="utf-8", errors="replace")
     root = Path(args.root).resolve()
     try:
-        if not (root / "work" / "queue").is_dir():
-            raise Refused(f"{root} has no work/queue folder, so it is not the main checkout. Run the script there")
+        if not (root / "work" / "queue").is_dir() or (root / ".git").is_file():  # .git is a file in a worktree
+            raise Refused(f"{root} is not the main checkout. Run the script there")
         if MARK not in read(root / "work" / "todo.md"):
             raise Refused("the files have not been converted yet (scripts/tracking/cutover.py)")
         if args.command == "finish":

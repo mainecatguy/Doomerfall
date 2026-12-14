@@ -16,7 +16,8 @@
 /work/agent-reports.md
 /work/agent-reports/
 /work/suspectedoversights.md
-/work/queue/
+# Screenshots of someone else's project
+/work/queue/viewer/*.webp
 /work/tracking-check.md
 /work/.tracking.lock
 /work/.check-concerns.lock
