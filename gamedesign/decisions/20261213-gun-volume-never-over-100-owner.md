@@ -18,10 +18,14 @@ On how to do it:
 
 > Well IF we do this we need to be careful that we DON'T touch every sound in the game lol. By default we should have the sound player play every sound at 80% volume unless otherwise specified. That would be the implementation.
 
-**What stands:**
-- The default master volume is 60%, and the sound player plays every sound at 80% unless told otherwise, so the game sounds about as loud as before. No sound is edited one by one.
-- A sound can go up to 120% of normal. Only the loud gun sounds use it.
-- A volume the player has set is never changed, and nothing may distort.
-- Black Powder is 120%, not 160%.
+Last:
 
-Cards: `work/refinement/soundroom-01-room-above-normal-volume.md`, then `work/refinement/ammotypes-05-sounds.md`.
+> Take volume over 100% out of the card and put it in a card in refinement while we wait for the agent
+
+**What stands:**
+- For now no ammo plays louder than 100%. The quiet ammos still play quieter.
+- Louder than 100% is a separate draft the owner has not decided on: a 60% default master volume, with the sound player playing every sound at 80% unless told
+  otherwise, so loud ammo can reach 120% of normal. No sound is edited one by one. Black Powder would be 120%, not 160%.
+- A volume the player has set is never changed, and nothing may distort.
+
+Cards: `work/refinement/ammotypes-05-sounds.md`, then `work/refinement/soundroom-01-room-above-normal-volume.md`.

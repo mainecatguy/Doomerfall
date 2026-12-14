@@ -11,7 +11,7 @@ then deletes it.
   3. `ammotypes` 08 after 03, `ammotypes` 06 after 02, and `ammotypes` 04 after both 02 and 03.
   4. `ammotypes` 07 after 04.
   - `projectiletag` 02 runs once `projectiletag` 01 and `ammotypes` 01 are merged. Nothing waits for it.
-  - `soundroom` 01, then `ammotypes` 05 (sounds). Both are drafts. They can run next to the others once approved.
+  - `ammotypes` 05 (sounds), then `soundroom` 01 (volume over 100%). Both are drafts. 05 can run next to the others once approved.
   - `ammotypes` 09 (Dwemer recoil) is on hold for later (owner).
 - 2026-12-13: run `ammotypes` 08 on Opus at low effort. Owner: "approve bullets Black powder review let's go ahead and do it with Opus Low". The
   lane scripts don't seem to have a setting for effort.
