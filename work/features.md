@@ -248,11 +248,11 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 ### Guns as Daggerfall items
 - Icon: 🏷️
 - Status: playable
-- Works: Every Doom gun is a Daggerfall item with a weight, price, material and picture, can be sold in shops and sits on number hotkeys.
-- Missing: Doom item weights are still defaults.
-- Open work: backlog/doom-item-weights.md, backlog/inventory-translation.md, queue/assembledguns/01.opus.value-of-the-new-gun.md
+- Works: Every Doom gun is a Daggerfall item with a weight, price, material and picture, can be sold in shops and sits on number hotkeys. An assembled gun takes the new gun's value (its weight is set from the new gun's class, not shown by the test), and enchanted or worn guns keep their value through a save and load.
+- Missing: Doom item weights are still defaults. A gun dropped on the floor and picked up comes back at the plain price.
+- Open work: backlog/doom-item-weights.md, backlog/inventory-translation.md, oversights/20261214-gun-value-lost-on-floor-pickup.md
 - Lanes: gunsource, gunicons, weaponloot, weapontypes, startgun, doomitems, gunsfollowup, gunresearch
-- Checked: 2026-12-13
+- Checked: 2026-12-14
 - Test save: Gun Test
 - Playtested: not done
 - Feedback: not done
@@ -359,9 +359,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 ### Gun materials
 - Icon: 🥇
 - Status: playable
-- Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour. A shot keeps the bonus of the gun and ammo that fired it, even after a gun switch (tested only with a stand-in for Daggerfall). The loaded ammo changes the muzzle flash of 97 DRLA bullet and shell guns in the engine (shown with a test flag); a reload in a real Daggerfall session has not been checked. From the disk cache most guns redraw in under 20 ms and the slowest in up to about 90 ms; a first equip with nothing cached takes up to about 380 ms.
-- Missing: Daggerfall's material hit bonus is not yet a damage bonus.
-- Open work: backlog/tint-prefetch.md, backlog/ammo-and-materials-mod.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md, oversights/20261214-gun-drawing-threads-frame-rate.md, backlog/gun-drawing-box-format.md, oversights/20261214-gun-drawing-threads-memory.md, oversights/20261214-damaged-flash-cache-hides-frame.md, oversights/20261214-gun-caches-no-content-check.md, oversights/20261214-gun-pictures-first-equip-freeze.md, oversights/20261214-gun-pictures-memory.md, queue/guncache/01.opus.stays-correct.md, oversights/20261214-widowmaker-screen-recoloured-by-ammo.md, queue/guncache/00.opus.gun-memory.md
+- Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour. A shot keeps the bonus of the gun and ammo that fired it, even after a gun switch (tested only with a stand-in for Daggerfall). The loaded ammo changes the muzzle flash of 97 DRLA bullet and shell guns in the engine (shown with a test flag); a reload in a real Daggerfall session has not been checked. From the disk cache most guns redraw in under 20 ms and the slowest in up to about 90 ms; a first equip with nothing cached takes up to about 380 ms. Gun pictures stay near a 256 MB limit (measured peak 263.6 MB, the limit plus one look).
+- Missing: Daggerfall's material hit bonus is not yet a damage bonus. Some gun drawing memory is never freed (it reaches about 1.9 GB after seeing every gun, metal and ammo, about 1.0 GB of it over start-up); see oversights/20261214-gun-memory-never-freed.md.
+- Open work: backlog/tint-prefetch.md, backlog/ammo-and-materials-mod.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md, oversights/20261214-gun-drawing-threads-frame-rate.md, backlog/gun-drawing-box-format.md, oversights/20261214-gun-drawing-threads-memory.md, oversights/20261214-damaged-flash-cache-hides-frame.md, oversights/20261214-gun-caches-no-content-check.md, oversights/20261214-gun-pictures-first-equip-freeze.md, oversights/20261214-gun-pictures-memory.md, queue/guncache/01.opus.stays-correct.md, oversights/20261214-widowmaker-screen-recoloured-by-ammo.md, oversights/20261214-bright-frames-taken-for-shots-other-guns.md, oversights/20261214-gun-memory-leftovers.md, queue/guncache/02.opus.gun-memory.md, oversights/20261214-gun-memory-never-freed.md
 - Lanes: weaponmaterials, materials, doommaterial, materialtint, droplabel
 - Checked: 2026-12-14
 - Test save: Gun Test
@@ -832,7 +832,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Number keys draw guns held in Daggerfall's hotkey table and a HUD row shows them. Armor on a hotkey goes on and off with its enchantment.
 - Missing: Spells and items on hotkeys, and clothing.
-- Open work: backlog/doom-weapon-equipping-and-hotkeys.md, backlog/hotkey-clothing.md, oversights/20261214-hotkey-test-early-launches-owner-settings.md
+- Open work: backlog/doom-weapon-equipping-and-hotkeys.md, backlog/hotkey-clothing.md
 - Lanes: hotkeys, hotkeyunique, hotkeylook
 - Checked: 2026-12-14
 - Test save: none
@@ -1105,9 +1105,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Daggerfall Unity and UZDoom share position, HP, time and state through a bridge, started by a launcher that closes both together.
 - Missing: Some network commands misparse. Pausing Doom when Daggerfall pauses for any other reason is not built (it would lock both games paused); see work/notes/20261213-162759-pausesync.md.
-- Open work: backlog/turn-off-daggerfalls-3d-simulation.md, oversights/20261203-culled-objects-outdoor-loot.md, oversights/20261203-bridgeframe-prediction-rollback.md, queue/questshield/01.opus.protection-after-returning.md, oversights/20261203-zscript-const-false-if-break-hang.md
+- Open work: backlog/turn-off-daggerfalls-3d-simulation.md, oversights/20261203-culled-objects-outdoor-loot.md, oversights/20261203-zscript-const-false-if-break-hang.md, oversights/20261214-quest-shield-untested-parts.md
 - Lanes: bridge, bridgeversion, netcommand, netevents, busyheartbeat, launcher, sync, harness
-- Checked: 2026-12-13
+- Checked: 2026-12-14
 - Test save: none
 - Playtested: not done
 - Feedback: not done
