@@ -124,7 +124,9 @@ class DoomerfallShellPulls : Inventory
 	// impact blasts, such as the Quad Shotgun's) fire as they are.
 	static void Hold(DDShot shot, DoomerfallShellEffect e)
 	{
-		if (shot.kind == DDShot.Projectile || !shot.shooter || shot.missile || shot.pellets <= 0 || shot.range < PLAYERMISSILERANGE)
+		// Fixed-pattern shots (FBF_EXPLICITANGLE, the Jackhammer) also fire as they are, until the owner decides how
+		// these shells fire from a pattern.
+		if (shot.kind == DDShot.Projectile || shot.kind == DDShot.Explicit || !shot.shooter || shot.missile || shot.pellets <= 0 || shot.range < PLAYERMISSILERANGE)
 			return;
 		let mo = shot.shooter;
 		let me = DoomerfallShellPulls(mo.FindInventory("DoomerfallShellPulls"));
