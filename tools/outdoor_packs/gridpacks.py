@@ -10,6 +10,7 @@ play            writes play.bat (visible windows, no harness, the real grid).
 check           DOOM.WAD E1M1 stock and with the DRLA set (no script errors), and -norun exits 1337.
 """
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -25,7 +26,7 @@ argv, sys.argv = sys.argv, sys.argv[:1]
 import install  # noqa: E402  (only for its registry isolation)
 sys.argv = argv
 
-REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\outdoor-gridpacks")
+REVIEW = Path(os.environ.get("GP_REVIEW", r"D:\dev\DoomDaggerfall-loop\review\outdoor-gridpacks"))  # townnight.py sets it
 FROM = Path(r"D:\dev\DoomDaggerfall-loop\review\batch36-stage")
 BUILD = Path(r"D:\dev\DoomDaggerfall-build")
 UZBUILD = BUILD / "uzdoom-outdoorpacks"
