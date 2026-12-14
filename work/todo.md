@@ -20,7 +20,6 @@ to `work/refinement/`.
 
 ## Critical
 
-- [The new ammos have names and descriptions](queue/ammotypes/07.opus.names-and-text.md): names such as Steel Slugs and Ebony Black Powder, item text, and the manual. (**critical**, lane `ammotypes`, approved 2026-12-14)
 - [Review Black Powder on every bullet gun](queue/ammobullets/08.opus.review-black-powder-guns.md): try every bullet gun in DRLA and base Doom with Black Powder and report which ones behave oddly. (**critical**, lane `ammobullets`, approved 2026-12-13)
 
 ## High
@@ -40,4 +39,5 @@ to `work/refinement/`.
 - [Audit the new gun drawing code, then make the simple speed-ups](queue/gunflash/ran/02.opus.audit-and-simple-speedups.md): a readability audit with fixes, simple optimisations, and worst-case times. No speed target. (**urgent**, lane `gunflash`, approved 2026-12-13)
 - [Work out the slow parts of gun drawing ahead of time](queue/gunflash/ran/03.opus.precalculate.md): precalculate metal, wood, barrel alignment and heat glow, with fast data structures and very clean code. 20 ms is not expected yet. (**urgent**, lane `gunflash`, approved 2026-12-13)
 - [Ammo that pierces, bleeds, burns and fragments](queue/ammotypes/ran/04.opus.effects.md): penetration, bleeding, burning and fragments, for shells and bullets. (**critical**, lane `ammotypes`, approved 2026-12-14)
+- [The new ammos have names and descriptions](queue/ammotypes/ran/07.opus.names-and-text.md): names such as Steel Slugs and Ebony Black Powder, item text, and the manual. (**critical**, lane `ammotypes`, approved 2026-12-14)
 - [heat 02: per-gun heat values, thermal pulse and BFG burst, as a play-test batch](queue/heat/ran/02.opus.per-gun-heat-test-batch.md): (**high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`. (**high**, lane `heat`, approved 2026-12-10)

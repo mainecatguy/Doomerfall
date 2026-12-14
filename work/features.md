@@ -187,7 +187,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Both games save and load together, with autosaves on map changes, and a plain Daggerfall save can load from Doom's title.
 - Missing: Old saves can fail to load after the map converter changes, and saving during a level-up is unsafe.
-- Open work: oversights/20261212-converter-change-breaks-dungeon-saves.md, oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md
+- Open work: oversights/20261212-converter-change-breaks-dungeon-saves.md, oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md, oversights/20261214-doom-crash-loading-mainquest-dungeon-saves.md
 - Lanes: sync, autosaves, plainsaves, loadfreeze, loadspeed, loadprofile, loadscreen, newgameesc
 - Checked: 2026-12-13
 - Test save: none
@@ -349,7 +349,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Ammo is Daggerfall inventory stacks in material tiers, with its own icons, names and prices, and sold in shops. Special shells (slugs, fine buckshot, sand) and bullets (twin rounds, small gauge, black powder) change the shot, and each ammo changes the shot's sound.
 - Missing: Silver and elven ammo bonuses are undecided, and energy cells are still easy to find; projectile, rail and fixed-pattern guns keep the old ammo bonus instead of the new shot effects; Adamantium shells do not pass through enemies yet.
-- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, queue/gunflash/ran/01.opus.port-to-engine.md, backlog/ammo-and-materials-mod.md, queue/ammobullets/08.opus.review-black-powder-guns.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, refinement/ammotypes-10-enemies-without-blood.md, queue/ammotypes/ran/04.opus.effects.md, queue/ammotypes/07.opus.names-and-text.md, backlog/rail-guns-no-ammo-shot-hook.md, oversights/20261214-projectile-bullets-ignore-new-tiers.md, oversights/20261214-projectile-shotguns-ignore-new-shells.md
+- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, queue/gunflash/ran/01.opus.port-to-engine.md, backlog/ammo-and-materials-mod.md, queue/ammobullets/08.opus.review-black-powder-guns.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, refinement/ammotypes-10-enemies-without-blood.md, queue/ammotypes/ran/04.opus.effects.md, queue/ammotypes/ran/07.opus.names-and-text.md, backlog/rail-guns-no-ammo-shot-hook.md, oversights/20261214-projectile-bullets-ignore-new-tiers.md, oversights/20261214-projectile-shotguns-ignore-new-shells.md, oversights/20261214-ammo-hook-missing-pistol-chaingun.md, oversights/20261214-powder-pause-locks-fire-after-altfire.md, oversights/20261214-powder-pause-never-on-autocannon-amr.md
 - Lanes: ammo, ammotiers, ammoinv, ammoicon, ammoname, ammopile, ammoprices, ammosize, ammosizefix, autoreload, storeammo
 - Checked: 2026-12-14
 - Test save: Gun Test
@@ -526,7 +526,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: All 35 main quest stages start and Doom enters their 20 dungeons; the stages have fixed levels. A quest enemy killed in play moves its stage on (checked by the test bot).
 - Missing: The dungeon enemy themes and the story-return refill wait on the owner; several steps are untested by walking; the test bot cannot yet walk to every quest target, and in one test run a quest person placed in a dungeon did not appear in Doom (medium confidence; may not happen in normal play).
-- Open work: questions/20261212-main-quest-dungeon-themes.md, questions/20261212-main-quest-revisit-refill.md, backlog/support-main-quest-dungeon-quest-steps.md, refinement/test-saves-quests.md, queue/questbot/03.opus.haiku-plays-main-quest-dungeons.md, queue/questbot/held/04.opus.replay-the-main-quest.md, backlog/questbot-town-gate-names-and-locked-doors.md
+- Open work: questions/20261212-main-quest-dungeon-themes.md, questions/20261212-main-quest-revisit-refill.md, backlog/support-main-quest-dungeon-quest-steps.md, refinement/test-saves-quests.md, queue/questbot/03.opus.haiku-plays-main-quest-dungeons.md, queue/questbot/held/04.opus.replay-the-main-quest.md, backlog/questbot-town-gate-names-and-locked-doors.md, oversights/20261214-mainquest-dungeon-walk-data-closed.md
 - Lanes: mainquest, mainquestlevels
 - Checked: 2026-12-14
 - Test save: none
