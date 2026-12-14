@@ -513,6 +513,29 @@ void FTextureManager::ReplaceTexture (FTextureID texid, FGameTexture *newtexture
 
 //==========================================================================
 //
+// [Doomerfall] FTextureManager :: ReuseSlot
+//
+// Puts newtexture in a slot whose texture nothing draws any more, under the slot's name (so the name hash is unchanged),
+// and deletes the old texture. The gun tint (dd_tint.cpp) reuses the slots of the tinted frames it frees, so the number
+// of slots stays at the most it ever held at once. ReplaceTexture keeps the old texture registered instead.
+//
+//==========================================================================
+
+void FTextureManager::ReuseSlot(FTextureID texid, FGameTexture *newtexture)
+{
+	const int index = texid.GetIndex();
+	if (unsigned(index) >= Textures.Size()) { delete newtexture; return; }
+	if (newtexture->GetTexture()) calcShouldUpscale(newtexture);
+	FGameTexture *old = Textures[index].Texture;
+	newtexture->SetName(old->GetName().GetChars());
+	newtexture->SetUseType(old->GetUseType());
+	newtexture->SetID(texid);
+	Textures[index].Texture = newtexture;
+	delete old;
+}
+
+//==========================================================================
+//
 // FTextureManager :: AreTexturesCompatible
 //
 // Checks if 2 textures are compatible for a ranged animation

@@ -762,15 +762,24 @@ struct Crop
 // its size and the material, so an identical input gives the identical decision. This removes repeated work: firing
 // frames that share a pre-shot frame (BFG 9000: all four use BFGGA0) decide on the same cropped pre-shot frame, which is
 // also that frame's own normal conversion when the set's frames are cropped the same way.
+struct Decided { int W = 0, H = 0, mat = -1; bool ok = false; vector<uint8_t> px; Decision d; };
+static thread_local Decided cache[4];
+static thread_local int decidedNext = 0;
+size_t ScratchBytes()
+{
+	size_t n = 0;
+	for (const Decided &e : cache) n += e.px.capacity() + (e.d.m.capacity() + e.d.wd.capacity() + e.d.k.capacity()) * sizeof(e.d.m[0]);
+	return n;
+}
+void FreeScratch() { for (Decided &e : cache) e = Decided(); decidedNext = 0; }
 static bool DecideCached(const uint8_t *a, int W, int H, int mat, Decision &d)
 {
-	struct Entry { int W = 0, H = 0, mat = -1; bool ok = false; vector<uint8_t> px; Decision d; };
-	thread_local Entry cache[4]; thread_local int next = 0;
+	using Entry = Decided;
 	const size_t bytes = size_t(W) * H * 4;
 	for (const Entry &e : cache)
 		if (e.mat == mat && e.W == W && e.H == H && !memcmp(e.px.data(), a, bytes)) { if (e.ok) d = e.d; return e.ok; }
 	const bool ok = Decide(a, W, H, mat, d);
-	Entry &e = cache[next]; next = (next + 1) % 4;
+	Entry &e = cache[decidedNext]; decidedNext = (decidedNext + 1) % 4;
 	e.W = W; e.H = H; e.mat = mat; e.ok = ok; e.px.assign(a, a + bytes); e.d = ok ? d : Decision{};
 	return ok;
 }

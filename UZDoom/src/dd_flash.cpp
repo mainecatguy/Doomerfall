@@ -608,6 +608,7 @@ static thread_local int rowsFrom = 0, rowsTo = N;
 struct ThreadScratch { Image resized, base; vector<uint8_t> box, done; };
 static thread_local ThreadScratch mine;
 void FreeScratch() { mine = ThreadScratch(); }
+size_t ScratchBytes() { return mine.resized.capacity() + mine.base.capacity() + mine.box.capacity() + mine.done.capacity(); }
 template <class Fn> static void EachPixel(Image &img, Fn fn)
 {
 	for (int i = rowsFrom; i < rowsTo; i++)
@@ -999,6 +1000,12 @@ void Unpack(const Packed &k, Prep &p)
 		const Packed::Box &b = *boxes[l];
 		for (int y = 0; y < b.h; y++) memcpy(&img[(size_t(b.y0 + y) * W + b.x0) * 4], &b.px[size_t(y) * b.w * 4], size_t(b.w) * 4);
 	}
+}
+
+size_t PrepBytes(const Prep &p)
+{
+	return p.d.gun.capacity() + p.d.flash.capacity() + p.d.halo.capacity() + p.d.light.capacity() + p.d.change.capacity() * sizeof(double)
+		+ p.lit.capacity() * sizeof(int32_t) + p.change.capacity() * sizeof(double) + p.greyMetal.capacity() + p.nearest.capacity() * sizeof(int32_t);
 }
 
 size_t Packed::Bytes() const
