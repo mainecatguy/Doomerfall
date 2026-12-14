@@ -8,6 +8,7 @@
 
 Feature: Townspeople
 Holds up: nothing
+Closed: 2026-12-14, by 05.opus.real-homes-and-places.md in lane townspeople
 
 **Lean.** (c); confirm against the approved proposal.
 

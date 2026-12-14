@@ -2,6 +2,7 @@
 
 Priority: medium
 Feature: unknown
+Closed: 2026-12-14, by 05.opus.real-homes-and-places.md in lane townspeople
 Summary: Verdict: needs a fix card.
 
 Homes and guard patrol stops can be buildings with no street door (research bug B2). New hangouts skip door-less buildings; homes and patrol stops do not.

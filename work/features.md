@@ -73,7 +73,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Real Daggerfall terrain, trees, rocks and plants stand around towns and dungeons, with a distant ring beyond the loaded area.
 - Missing: Towns cannot be seen from outside their own area.
-- Open work: backlog/distant-town-view.md, backlog/hidden-world-radius.md
+- Open work: backlog/distant-town-view.md, backlog/hidden-world-radius.md, backlog/wilderness-trees-same-seed.md
 - Lanes: terrain, terrainflats, foliagepop, distantlod
 - Checked: 2026-12-13
 - Test save: none
@@ -100,7 +100,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Every town, house, shop and tavern is built from Daggerfall's data and can be entered through its real door.
 - Missing: Roof overhangs have no solid tops, and a fresh city takes 5 to 7 seconds to build.
-- Open work: queue/townoverhangs/held/01.opus.town-overhang-3d-floors.md, backlog/revisit-performance-of-generating-fresh-cities.md
+- Open work: queue/townoverhangs/held/01.opus.town-overhang-3d-floors.md, backlog/revisit-performance-of-generating-fresh-cities.md, queue/citydoors/01.opus.unreachable-building-doors.md, oversights/20261212-building-key-zero-mismatch.md
 - Lanes: mapgen, cityload, interiorload, townoverhangs, mapshape, transitions, towndoor, entryroom, location
 - Checked: 2026-12-13
 - Test save: none
@@ -112,7 +112,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Daggerfall dungeons load with their rooms, stairs, lit and dark areas, animated textures, torches and plants.
 - Missing: The first visit to a dungeon is slow, and a few graveyards have no entrance.
-- Open work: backlog/first-dungeon-visit-speed.md, backlog/investigate-sealed-5-block-graveyards.md, backlog/audit-and-fix-dungeons.md, oversights/20261214-privateers-hold-ramp-passage-needs-crouch.md, oversights/20261214-wayrest-floor-where-route-has-a-pit.md
+- Open work: backlog/first-dungeon-visit-speed.md, backlog/investigate-sealed-5-block-graveyards.md, backlog/audit-and-fix-dungeons.md, oversights/20261214-privateers-hold-ramp-passage-needs-crouch.md, oversights/20261214-wayrest-floor-where-route-has-a-pit.md, queue/dungeonpits/01.opus.floor-where-there-should-be-a-pit.md
 - Lanes: dungeon, dungeonshape, dungeonedges, dungeonsupport, graveyards, badmesh, dais, arrivalspawn
 - Checked: 2026-12-13
 - Test save: none
@@ -124,7 +124,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Trapdoors drop you through, sinking floors, secret doors and moving walls work, and dungeon actions can set quest flags and ask riddles.
 - Missing: Damage and poison traps, casting traps and talking flats only write to the log.
-- Open work: backlog/dungeon-action-traps.md, backlog/dungeon-action-cast-spell.md, backlog/dungeon-action-drain-magicka.md, backlog/dungeon-action-dialogue.md, backlog/axis10-trapdoors.md
+- Open work: backlog/dungeon-action-traps.md, backlog/dungeon-action-cast-spell.md, backlog/dungeon-action-drain-magicka.md, backlog/dungeon-action-dialogue.md, backlog/axis10-trapdoors.md, queue/sinkingfloors/01.opus.sinking-floor-traps.md
 - Lanes: trapdoors, trapfloor, gizmos
 - Checked: 2026-12-13
 - Test save: none
@@ -187,7 +187,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Both games save and load together, with autosaves on map changes, and a plain Daggerfall save can load from Doom's title.
 - Missing: Old saves can fail to load after the map converter changes, and saving during a level-up is unsafe.
-- Open work: oversights/20261212-converter-change-breaks-dungeon-saves.md, oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md, oversights/20261214-castle-guards-gone-after-loading.md, oversights/20261214-town-save-with-city-watch-untested.md
+- Open work: oversights/20261212-converter-change-breaks-dungeon-saves.md, oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md, oversights/20261214-castle-guards-gone-after-loading.md, oversights/20261214-town-save-with-city-watch-untested.md, queue/guardsload/01.opus.guards-after-loading.md, oversights/20261203-held-autosave-dropped-silently.md, oversights/20261204-autosave-untiered-map-ammo.md, refinement/savefallback-01-load-daggerfall-save-alone.md
 - Lanes: sync, autosaves, plainsaves, loadfreeze, loadspeed, loadprofile, loadscreen, newgameesc
 - Checked: 2026-12-13
 - Test save: none
@@ -250,7 +250,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Every Doom gun is a Daggerfall item with a weight, price, material and picture, can be sold in shops and sits on number hotkeys.
 - Missing: Doom item weights are still defaults.
-- Open work: backlog/doom-item-weights.md, backlog/inventory-translation.md, refinement/assembledguns-01-value-of-the-new-gun.md
+- Open work: backlog/doom-item-weights.md, backlog/inventory-translation.md, queue/assembledguns/01.sonnet.value-of-the-new-gun.md
 - Lanes: gunsource, gunicons, weaponloot, weapontypes, startgun, doomitems, gunsfollowup, gunresearch
 - Checked: 2026-12-13
 - Test save: Gun Test
@@ -310,7 +310,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: planned
 - Works: Daggerfall's resistances multiply damage the player takes.
 - Missing: Armor as damage reduction, Frost as physical resistance and shields are all unbuilt; shields are removed.
-- Open work: refinement/armor-02-armor-and-physical-resistance.md, backlog/shield-support.md, backlog/drla-armor-role.md, refinement/armor-01-damage-types.md, refinement/armor-03-thermal-label.md
+- Open work: backlog/shield-support.md, backlog/drla-armor-role.md, refinement/armor-01-damage-types.md, queue/armor/held/02.opus.armor-and-physical-resistance.md, queue/armor/held/03.opus.thermal-label.md
 - Lanes: none
 - Checked: 2026-12-13
 - Test save: none
@@ -348,8 +348,8 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Icon: 🧨
 - Status: playable
 - Works: Ammo is Daggerfall inventory stacks in material tiers, with its own icons, names and prices, and sold in shops. Special shells (slugs, fine buckshot, sand) and bullets (twin rounds, small gauge, black powder) change the shot, and each ammo changes the shot's sound. Adamantium and Black Powder pass through to a second enemy, Daedric ammo sets enemies burning, Orichalcum shells make them bleed, and Dwemer bullets throw fragments. Every shell and bullet has its own name, and each has its item text except Silver's, which is missing its enemy-bonus line.
-- Missing: Silver's enemy bonus is undecided, and energy cells are still easy to find; projectile, rail and fixed-pattern guns keep the old ammo bonus instead of the new shot effects; enemies without blood still bleed; Dwemer's small blast is not built; Black Powder does nothing on Doom's own Pistol and Chaingun and misbehaves on some DRLA guns (the Minigun, High-Power Minigun and Demolition Ammo Minigun, the dual Uzis, the Burst Cannon Chaingun, and the Gatling Gun's uneven rests).
-- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, backlog/ammo-and-materials-mod.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, refinement/ammotypes-10-enemies-without-blood.md, backlog/rail-guns-no-ammo-shot-hook.md, oversights/20261214-projectile-bullets-ignore-new-tiers.md, oversights/20261214-projectile-shotguns-ignore-new-shells.md, oversights/20261214-powder-pause-locks-fire-after-altfire.md, oversights/20261214-powder-pause-never-on-autocannon-amr.md, oversights/20261214-powder-pause-dual-wield-uzi.md, oversights/20261214-powder-more-guns-fire-faster.md, oversights/20261214-powder-nanomachic-stops-after-one-shot.md, oversights/20261214-powder-pause-drops-quick-taps.md, oversights/20261214-powder-gatling-alternating-rests.md, refinement/ammotypes-11-projectile-shotguns.md, oversights/20261214-doom-guns-ammo-untested-with-daggerfall.md, oversights/20261214-mbf21-guns-ignore-special-ammo.md, oversights/20261214-powder-chaingun-flash-without-shot.md
+- Missing: Silver's enemy bonus is undecided, and energy cells are still easy to find; projectile, rail and fixed-pattern guns keep the old ammo bonus instead of the new shot effects; enemies without blood still bleed; Dwemer's small blast is not built; Doom's own guns use the ammo effects but are untested with Daggerfall running; Black Powder misbehaves on some DRLA guns (the Minigun, High-Power Minigun and Demolition Ammo Minigun, the dual Uzis, the Burst Cannon Chaingun, and the Gatling Gun's uneven rests).
+- Open work: refinement/silver-ammo-enemy-bonus.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, backlog/ammo-and-materials-mod.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, refinement/ammotypes-10-enemies-without-blood.md, backlog/rail-guns-no-ammo-shot-hook.md, oversights/20261214-projectile-bullets-ignore-new-tiers.md, oversights/20261214-projectile-shotguns-ignore-new-shells.md, oversights/20261214-powder-pause-locks-fire-after-altfire.md, oversights/20261214-powder-pause-never-on-autocannon-amr.md, oversights/20261214-powder-pause-dual-wield-uzi.md, oversights/20261214-powder-more-guns-fire-faster.md, oversights/20261214-powder-nanomachic-stops-after-one-shot.md, oversights/20261214-powder-pause-drops-quick-taps.md, oversights/20261214-powder-gatling-alternating-rests.md, refinement/ammotypes-11-projectile-shotguns.md, oversights/20261214-doom-guns-ammo-untested-with-daggerfall.md, oversights/20261214-mbf21-guns-ignore-special-ammo.md, oversights/20261214-powder-chaingun-flash-without-shot.md, queue/dungeonammo/01.opus.types-after-loading.md, oversights/20261214-powder-longhorn-nano-rest-leaks.md, oversights/20261214-powder-right-hand-refund.md
 - Lanes: ammo, ammotiers, ammoinv, ammoicon, ammoname, ammopile, ammoprices, ammosize, ammosizefix, autoreload, storeammo
 - Checked: 2026-12-14
 - Test save: Gun Test
@@ -361,7 +361,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour. A shot keeps the bonus of the gun and ammo that fired it, even after a gun switch (tested only with a stand-in for Daggerfall). The loaded ammo changes the muzzle flash of 97 DRLA bullet and shell guns in the engine (shown with a test flag); a reload in a real Daggerfall session has not been checked. From the disk cache most guns redraw in under 20 ms and the slowest in up to about 90 ms; a first equip with nothing cached takes up to about 380 ms.
 - Missing: Daggerfall's material hit bonus is not yet a damage bonus.
-- Open work: backlog/tint-prefetch.md, backlog/ammo-and-materials-mod.md, queue/gunflash/ran/05.opus.review-the-precalculations.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md, oversights/20261214-gun-drawing-threads-frame-rate.md, backlog/gun-drawing-box-format.md, oversights/20261214-gun-drawing-threads-memory.md, oversights/20261214-damaged-flash-cache-hides-frame.md, oversights/20261214-gun-caches-no-content-check.md, refinement/guncache-01-stays-correct.md, oversights/20261214-gun-pictures-first-equip-freeze.md, oversights/20261214-gun-pictures-memory.md
+- Open work: backlog/tint-prefetch.md, backlog/ammo-and-materials-mod.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md, oversights/20261214-gun-drawing-threads-frame-rate.md, backlog/gun-drawing-box-format.md, oversights/20261214-gun-drawing-threads-memory.md, oversights/20261214-damaged-flash-cache-hides-frame.md, oversights/20261214-gun-caches-no-content-check.md, oversights/20261214-gun-pictures-first-equip-freeze.md, oversights/20261214-gun-pictures-memory.md, queue/guncache/01.opus.stays-correct.md
 - Lanes: weaponmaterials, materials, doommaterial, materialtint, droplabel
 - Checked: 2026-12-14
 - Test save: Gun Test
@@ -398,11 +398,11 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 ### Outdoor packs
 - Icon: 🦇
 - Status: started
-- Works: Seeded packs roam towns at night and the wilderness, and quest ambushes use them.
-- Missing: The pack system was rebuilt recently and the old backlog entry still calls it unbuilt.
-- Open work: queue/outdoorpacks/ran/03.sonnet.dead-pack-still-there-after-walking-back.md, oversights/20261205-treadmill-placeholder-overworld-packs.md
+- Works: Seeded packs roam towns at night and the wilderness, and quest ambushes use them. A killed pack's bodies stay where they fell after walking 2 km away and back, and no found member of the pack came back to life.
+- Missing: Old placeholder monster packs still appear in the countryside; one pack member was once never found in Doom.
+- Open work: oversights/20261205-treadmill-placeholder-overworld-packs.md, queue/outdoorpacks/04.opus.remove-old-placeholder-packs.md, queue/outdoorpacks/05.opus.town-packs-at-night.md, oversights/20261214-pack-member-vanishes-in-countryside.md
 - Lanes: outdoorpacks, outdoorredo
-- Checked: 2026-12-13
+- Checked: 2026-12-14
 - Test save: none
 - Playtested: not done
 - Feedback: not done
@@ -449,11 +449,11 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 ### Townspeople
 - Icon: 🚶
 - Status: playable
-- Works: People walk by day schedules, stand in pairs and circles, appear and vanish at real doors and stay dead when killed.
-- Missing: People with no street path to their goal do not walk.
-- Open work: questions/20261206-no-path-walks.md, refinement/townspeople-06-paths-on-the-real-map.md, refinement/townspeople-07-climb-and-open-doors.md, queue/townspeople/ran/05.opus.real-homes-and-places.md
+- Works: People walk by day schedules, stand in pairs and circles, appear and vanish at real doors and stay dead when killed. Homes, work and stops are only buildings with a street door, and each person's places are all different (guards walk four stops).
+- Missing: People cannot walk through Gothway Garden's cemetery.
+- Open work: refinement/townspeople-06-paths-on-the-real-map.md, refinement/townspeople-07-climb-and-open-doors.md
 - Lanes: townspeople, npcs, npcwander, townhomes, townlookback, townscorpse, npckill
-- Checked: 2026-12-13
+- Checked: 2026-12-14
 - Test save: none
 - Playtested: not done
 - Feedback: not done
@@ -718,7 +718,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: Paralyze, Silence, Pacify and Charm work on Doom monsters.
 - Missing: Detect, Dispel and ranged-attack effects on monsters.
-- Open work: backlog/magic-effects-on-enemies.md, backlog/magic-vs-monster-attacks.md, refinement/spells-on-monsters-survive-loading.md
+- Open work: backlog/magic-effects-on-enemies.md, backlog/magic-vs-monster-attacks.md
 - Lanes: magic
 - Checked: 2026-12-13
 - Test save: Magic Test
@@ -1105,7 +1105,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Daggerfall Unity and UZDoom share position, HP, time and state through a bridge, started by a launcher that closes both together.
 - Missing: Some network commands misparse. Pausing Doom when Daggerfall pauses for any other reason is not built (it would lock both games paused); see work/notes/20261213-162759-pausesync.md.
-- Open work: oversights/20261212-net-command-misparse.md, backlog/turn-off-daggerfalls-3d-simulation.md
+- Open work: backlog/turn-off-daggerfalls-3d-simulation.md, oversights/20261203-culled-objects-outdoor-loot.md, oversights/20261203-bridgeframe-prediction-rollback.md, queue/questshield/01.opus.protection-after-returning.md, oversights/20261203-zscript-const-false-if-break-hang.md
 - Lanes: bridge, bridgeversion, netcommand, netevents, busyheartbeat, launcher, sync, harness
 - Checked: 2026-12-13
 - Test save: none
@@ -1117,7 +1117,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: A hidden Daggerfall world uses little memory and towns load much faster.
 - Missing: Returning to the City of Daggerfall freezes about 1.2 seconds.
-- Open work: backlog/city-return-freeze.md, backlog/first-dungeon-visit-speed.md
+- Open work: backlog/city-return-freeze.md, backlog/first-dungeon-visit-speed.md, refinement/town-cache-version-key.md
 - Lanes: loadspeed, loadprofile, cityload
 - Checked: 2026-12-13
 - Test save: none
@@ -1132,7 +1132,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: One installer assembles a playable folder and one launcher starts both games.
 - Missing: The installer can leave an older build, and Unity licensing needs the owner.
-- Open work: oversights/20261212-play-install-old-build.md, backlog/player-install-guide.md, refinement/launcher-behaves-like-uzdoom.md
+- Open work: oversights/20261212-play-install-old-build.md, backlog/player-install-guide.md, queue/opengl/01.opus.start-with-drla.md, queue/installkeep/01.sonnet.keep-players-settings.md, queue/launcher/02.opus.behaves-like-uzdoom.md
 - Lanes: launcher, cleanlaunch, quietlaunch
 - Checked: 2026-12-13
 - Test save: none
