@@ -2,6 +2,7 @@
 
 Priority: high
 Feature: unknown
+Closed: 2026-12-13, fixed: merged in 89d31c31 (oversightfix 06)
 Summary: Verdict: clean before any merge; needs a fix card.
 
 Source: 20261204-233432-r2-questrewards (card 02.opus.doom-weapon-rewards.md).

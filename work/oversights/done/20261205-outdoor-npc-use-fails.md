@@ -2,6 +2,7 @@
 
 Priority: high
 Feature: unknown
+Closed: 2026-12-13, fixed: oversightfix 04, work/notes/20261212-124212-oversightfix.md
 Summary: Verdict: needs a fix card.
 
 Sources: 20261205-004426-r1-bugfix, 20261205-120643-r1-bugfix. Card: 14.opus.coven-doors.md.

@@ -2,6 +2,7 @@
 
 Priority: high
 Feature: unknown
+Closed: 2026-12-13, the same bug as 20261212-net-command-misparse.md, which stays open
 Summary: Verdict: fatal error on load; needs a fix card.
 
 - [20261128-061011] [oversight] Doom's net command stream misparses after a load that follows a long frozen save. I_Error('Unknown net command: N') at UZDoom/src/d_net.cpp:3177, N = 102 and 3 in different runs, drops Doom to its full console in the first tics after 'load 2: both games resumed'. Evidence: review/busy-wait/test/slow-0 (first series), slow-5 and slowsave-5 log-console.txt. It happens only when the preceding save froze Doom (pauseext in PumpSave) for about 2.8 s: 3/16 runs, versus 0/19 with freezes of 1.2 s or less, and long load freezes alone (9-10 s, 9 runs) never caused it. It could break any long save followed by a load once saves are allowed to take over 1 s, and possibly other long pauseext freezes. Confidence medium-high that a long save freeze triggers it; root cause in d_net.cpp's Streams/BACKUPTICS handling not identified.

@@ -4,7 +4,7 @@ You are the orchestrator session for Doomerfall. You run approved work: dispatch
 
 ## Start of a session
 
-1. Run `python scripts/tracking/tracking.py check`. Read `AGENTS.md`, this file, `work/goal.md`, `work/todo.md`, the `work/backlog.md` index, the top of `CHANGELOG.md`, and `work/secretary-to-manager.md`. Open files in `work/backlog/` only when an item is relevant.
+1. Run `python scripts/tracking/tracking.py check`. Read `AGENTS.md`, this file, `work/goal.md`, `work/todo.md`, the `work/backlog.md` index, the top of `CHANGELOG.md`, `work/secretary-to-manager.md` and `work/po-to-manager.md`. Open files in `work/backlog/` only when an item is relevant.
 2. Check `git status`, `git worktree list`, the `integration` and `agent/*` branches, running agents, and plan usage.
 3. Fix what the check found, and give the owner a short status.
 
@@ -31,6 +31,7 @@ python scripts/tracking/tracking.py check                              finds dea
 The note taker runs after each card in a lane and once after each group of merges. It files design questions in `work/questions-unchecked.md` and suspected bugs in `work/oversights/` (both for the product owner), unfinished pieces of merged cards in the backlog, and lines for you in `work/secretary-to-manager.md`. It never decides on blocked cards; you do (owner, 2026-11-27).
 
 - **At every lane end, read `work/secretary-to-manager.md` and act on it** (owner, 2026-11-27): blocked cards, merge checks, review flags, harness notes, stale text. It is an inbox: delete each line once you have acted on it, so the file stays short (owner, 2026-12-03).
+- **Do the same with `work/po-to-manager.md`, the product owner's notes to you** (owner, 2026-12-13): read it at session start and at every lane end, act on each line, then delete it.
 - **The product owner handles questions and suspected bugs.** Ask the owner yourself only when the answer is blocking work right now; the open questions are listed in `work/questions.md`. Record the answer in `gamedesign/decisions.md` the same day, as `work/product-owner.md` describes under "Questions".
 - **Cards blocked on missing information go back to refinement (owner, 2026-11-27).** When a card stops because
   information it needs cannot be determined (it needs an owner answer or design the card does not give), `move` it to

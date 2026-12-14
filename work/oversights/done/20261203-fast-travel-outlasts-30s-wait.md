@@ -2,6 +2,7 @@
 
 Priority: medium
 Feature: unknown
+Closed: 2026-12-13, fixed: merged in 0d247fc8 (oversightfix 05)
 Summary: Verdict: seen at 39 s and 57 s.
 
 Severity: medium. Verdict: backlog (unverified).

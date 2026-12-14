@@ -2,6 +2,7 @@
 
 Priority: medium
 Feature: unknown
+Closed: 2026-12-13, fixed and proven in a paired run: levelup 03, work/notes/20261212-092935.md
 Summary: Verdict: never run; low-medium confidence.
 
 Source: 20261204-230234-r3-magic (card 02.opus.mark-and-recall.md).

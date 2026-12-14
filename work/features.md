@@ -883,7 +883,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: Closed shops and locked houses stay shut by Daggerfall's hours and lock rules.
 - Missing: Town gates do not follow day and night.
-- Open work: backlog/town-gates-follow-day-and-night.md, oversights/20261206-doom-does-not-lock-building-doors.md
+- Open work: backlog/town-gates-follow-day-and-night.md
 - Lanes: towndoor
 - Checked: 2026-12-13
 - Test save: none

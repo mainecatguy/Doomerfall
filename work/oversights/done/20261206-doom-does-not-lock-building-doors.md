@@ -2,6 +2,7 @@
 
 Priority: high
 Feature: Opening hours and town gates
+Closed: 2026-12-13, fixed: oversightfix 02, work/notes/20261212-093945.md
 Summary: Verdict: breaks Daggerfall-owns-locks; unverified.
 
 What is wrong: DoomerfallTransition comment says Doom does not lock building doors yet, so entering one Daggerfall holds locked counts as breaking in. At night the player can walk into closed shops and houses that Daggerfall would keep locked. Daggerfall then switches off everyone inside (DaggerfallInterior.AddPeople).

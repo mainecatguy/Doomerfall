@@ -2,6 +2,7 @@
 
 Priority: unknown
 Feature: unknown
+Closed: 2026-12-13, no fix needed, from reading the code and not run: levelup 03, work/notes/20261212-092935.md
 
 From `playercollision` 01 (run 20261204-192912), 2026-12-04.
 

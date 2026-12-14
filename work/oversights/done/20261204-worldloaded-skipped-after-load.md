@@ -2,6 +2,7 @@
 
 Priority: medium
 Feature: unknown
+Closed: 2026-12-13, no fix needed, from reading the code and not run: levelup 03, work/notes/20261212-092935.md
 Summary: Verdict: the old player radius is fixed; other handlers not audited.
 
 Source: 20261204-192912 playercollision reports, rounds 1-6, 8 and 9 (card 01.opus.daggerfall-map-player-collision.md).

@@ -2,6 +2,7 @@
 
 Priority: medium
 Feature: unknown
+Closed: 2026-12-13, fixed: oversightfix 01, work/notes/20261212-084905.md
 Summary: Verdict: GunSet set only in OnStarter; unverified.
 
 Severity: medium. Verdict: backlog (unverified).

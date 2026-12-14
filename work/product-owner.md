@@ -8,6 +8,9 @@ work; you prepare it. You do not dispatch agents, run lanes or merge.
 files (a "Continue" note for a card in flight); the orchestrator leaves things for you in `work/refinement/`. Both of
 you are notified when those change, so messaging the orchestrator should be rare. `work/todo.md` is sorted by priority.
 
+**Anything else for the orchestrator goes in `work/po-to-manager.md`** (owner, 2026-12-13), one dated line each. They delete a line once
+they have acted on it. Check the file after each compaction and whenever you add to it. If old lines are still there, find out why.
+
 ## Flow
 
 1. **Backlog** (`work/backlog/`): things to do in the future. Not being worked on.

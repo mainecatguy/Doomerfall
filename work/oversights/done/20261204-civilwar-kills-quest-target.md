@@ -2,6 +2,7 @@
 
 Priority: high
 Feature: unknown
+Closed: 2026-12-13, fixed: oversightfix 03, work/notes/20261212-101516.md
 Summary: Verdict: quest completes without the player; unverified.
 
 - [20261204-220300-r2-questsfull] [oversight] A kill quest's target can die without the player in a Civil War dungeon, and Daggerfall still credits the kill.
