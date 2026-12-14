@@ -1,5 +1,10 @@
 # Quests: what is still owed after the bare-bones pass
 
+Priority: unknown
+Feature: Daggerfall quests
+Section: NPCs
+Summary: What the basic quest stand-ins left out, and the quests still stuck. Also listed under Late development polish: everything the bare-bones quest pass stubs or skips.
+
 Keep this list until every line is done. The bare-bones pass is `questsbasic` 01-04 (01-04). The
 detailed cards for the proper versions are in `work/queue/quests/proposed/`; reuse them when grooming.
 

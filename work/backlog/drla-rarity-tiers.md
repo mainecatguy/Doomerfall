@@ -1,5 +1,10 @@
 # DRLA rarity tiers for Doom weapon loot
 
+Priority: unknown
+Feature: unknown
+Section: Inventory
+Summary: Five tiers, rarer per weapon in each tier. Proposal needs the owner's yes.
+
 **Waiting on:** owner approval of the tier mapping and odds below. Needed by *Doom items replace most weapon loot*.
 
 Owner direction (2026-11-24): DRLA weapons get at least five rarity tiers, each progressively rarer, independent of

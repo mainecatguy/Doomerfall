@@ -1,5 +1,8 @@
 # Guards alive at a save are probably not restored into Doom after load
 
+Priority: medium
+Feature: unknown
+
 Severity: medium. Verdict: backlog (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 80 of the old index, repeats: 0):

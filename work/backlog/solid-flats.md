@@ -1,5 +1,10 @@
 # Make some billboard flats solid
 
+Priority: low
+Feature: unknown
+Section: MVP
+Summary: Deferred indefinitely (owner, 2026-12-10).
+
 Waiting on: nothing; deferred indefinitely, low priority (owner, 2026-12-10).
 
 Today braziers, statues, barrels, wells and the like can be walked through, as in Daggerfall. The idea: large

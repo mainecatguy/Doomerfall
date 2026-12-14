@@ -1,5 +1,8 @@
 # Loading a save inside a building leaves fade stuck and quest machine stopped
 
+Priority: high
+Feature: unknown
+
 Severity: high. Verdict: needs a fix card (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 112 of the old index, repeats: 1):

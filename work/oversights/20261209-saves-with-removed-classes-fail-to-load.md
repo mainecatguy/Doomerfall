@@ -1,5 +1,9 @@
 # Saves holding removed Doomerfall classes fail to load
 
+Priority: medium
+Feature: unknown
+Summary: Verdict: unverified for player saves.
+
 Source: 20261209-174109-r1-questsfull through r12, card 02.opus.quest-leaders-and-packs.
 
 **What is wrong:** UZDoom cannot load a save that refers to Doomerfall classes the current pk3s no longer have. The paired quest test save D:\dev\DoomDaggerfall-loop\review\findnpc-stage\run\saves\save18.zds, from 2026-11-27, stops with Unknown object class DoomerfallLightCarbineClip, DoomerfallLightCarbineDrops and DoomerfallItems in savegame, then Failed to restore all objects in savegame, and Doom sits in the menu at tic 0.

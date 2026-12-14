@@ -1,6 +1,11 @@
 # Damage magic rework
 
-**Designed; not a high priority (owner, 2026-12-04).** Mapping proposal card (Schism and Walpurgis spells): `work/refinement/magic-04-damage-spells-proposal.md`. Formerly waiting on owner design. The owner set this apart from non-damage magic on 2026-11-25. Direction (owner,
+Priority: unknown
+Feature: Casting spells
+Section: Magic
+Summary: designed (Schism and Walpurgis spells, formula decided); not a high priority. Mapping proposal: `work/notes/20261212-damage-spells-mapping-proposal.md` (owner, 2026-12-04).
+
+**Designed; not a high priority (owner, 2026-12-04).** Mapping proposal card (Schism and Walpurgis spells): `work/notes/20261212-damage-spells-mapping-proposal.md`. Formerly waiting on owner design. The owner set this apart from non-damage magic on 2026-11-25. Direction (owner,
 2026-12-02): damage magic uses the elemental spells of Schism's spellcasters; Schism is required, otherwise damage magic
 is deactivated. Proposal: `work/notes/20261202-schism-damage-magic-proposal.md`; formula decided 2026-12-03 (cost 1/500,
 about 3x damage; `gamedesign/decisions/20261203-damage-magic-formula-owner.md`). Waits on the mod compatibility

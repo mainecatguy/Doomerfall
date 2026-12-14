@@ -1,5 +1,10 @@
 # Make a release: package everything
 
+Priority: unknown
+Feature: Release packaging
+Section: Before initial release
+Summary: One command builds and packages a release, pk3s included. For initial release; card ready.
+
 Waiting on: the initial release (owner, 2026-11-27: "let's backlog it for initial release along with installation
 guide"). Card ready; goes with `player-install-guide`.
 

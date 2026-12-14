@@ -1,5 +1,10 @@
 # Random or deterministic options for loot and encounter theming
 
+Priority: unknown
+Feature: Same world every game
+Section: Before initial release
+Summary: Checkboxes for random loot and random encounter theming. Deterministic is the default.
+
 **Waiting on:** fixed loot seeds (in `work/todo.md`) and the encounter genome being built.
 
 Owner decision (2026-11-23): the game is deterministic by default. See "Fixed seeds, not per-save randomness" in `gamedesign.md`. Add two player options:

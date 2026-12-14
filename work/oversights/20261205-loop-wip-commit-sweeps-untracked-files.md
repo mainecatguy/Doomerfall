@@ -1,4 +1,8 @@
-﻿# Overnight loop WIP commit sweeps untracked files into merge branches
+# Overnight loop WIP commit sweeps untracked files into merge branches
+
+Priority: high
+Feature: unknown
+Summary: Verdict: clean before any merge; needs a fix card.
 
 Source: 20261204-233432-r2-questrewards (card 02.opus.doom-weapon-rewards.md).
 

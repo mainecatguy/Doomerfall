@@ -1,5 +1,8 @@
 # Covens seem to have no dungeon door
 
+Priority: unknown
+Feature: unknown
+
 Source: 20261203-193341 round 1 (card 01.opus.wrong-dungeon-recheck.md).
 
 ## What is wrong

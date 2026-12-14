@@ -1,5 +1,9 @@
 # Some DRLA guns damage monsters without the player as damage source
 
+Priority: medium
+Feature: unknown
+Summary: Verdict: skill XP and kill credit may be lost.
+
 Sources: 20261204-020211-r1-qabot, r2-qabot, r4-qabot (card 02.opus.god-mode-gun-tester.md).
 
 **What is wrong:** some DRLA guns damage monsters with no hits whose source is the player.

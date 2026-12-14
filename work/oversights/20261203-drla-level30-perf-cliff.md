@@ -1,5 +1,9 @@
 # DRLA at area level 30 (2020 mooks) leaves UZDoom at about 0.5 tics per second
 
+Priority: medium
+Feature: unknown
+Summary: Verdict: threatens the pack pillar; check if normal play reaches it.
+
 Severity: medium. Verdict: backlog (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 168 of the old index, repeats: 0):

@@ -1,5 +1,10 @@
 # Rethink the inventory window
 
+Priority: unknown
+Feature: Inventory
+Section: Inventory
+Summary: Daggerfall's tabs fit Doom gear poorly. Design chat with the owner first.
+
 Owner (2026-11-24 play test): rethink the whole inventory system. Daggerfall's tab split (Weapons & Armor, Magic,
 Clothing & Misc, Ingredients) hid Doom ammo on a different tab from the guns, and the owner finds the tabs a poor fit.
 Needs a design chat with the owner before any card.

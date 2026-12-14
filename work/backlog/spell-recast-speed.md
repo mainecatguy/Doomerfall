@@ -1,5 +1,10 @@
 # How fast damage spells can be cast
 
+Priority: low
+Feature: Casting spells
+Section: Magic
+Summary: Only the cast animation limits casting today.
+
 **Low priority.** Owner (2026-12-13): "Disregard this question for now. [...] Backlog, low priority." Do not ask the owner
 about this unless they bring it up.
 

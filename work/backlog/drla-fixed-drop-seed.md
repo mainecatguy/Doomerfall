@@ -1,5 +1,10 @@
 # DRLA drops from a fixed Daggerfall seed
 
+Priority: unknown
+Feature: unknown
+Section: Inventory
+Summary: Same drop every rebuild, so drops need no storage. Waits on the lightweight location record.
+
 **Not needed by the location record any more (owner, 2026-11-24):** the record stores monster drops in each place's
 loose item list (about 8 bytes per item left on the ground) instead of rerolling them. This item stays only in case
 seeded drops are wanted for another reason. Not started.

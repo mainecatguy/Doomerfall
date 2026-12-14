@@ -1,5 +1,10 @@
 # Exact collision: effects on the player and monsters
 
+Priority: unknown
+Feature: Solid collision that matches Daggerfall
+Section: Late development polish
+Summary: slopes and limits once collision matches the models; separate from the converter. (owner, 2026-12-02)
+
 Owner (2026-12-02): treat this as a separate problem from making collision match Daggerfall's models
 (`dungeonshape` 02). Not started; do not mix it into the converter work.
 

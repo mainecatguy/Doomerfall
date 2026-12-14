@@ -1,3 +1,9 @@
+# A kill quest target can die in a Civil War fight and Daggerfall credits the kill
+
+Priority: high
+Feature: unknown
+Summary: Verdict: quest completes without the player; unverified.
+
 - [20261204-220300-r2-questsfull] [oversight] A kill quest's target can die without the player in a Civil War dungeon, and Daggerfall still credits the kill.
 
 What is wrong: a Civil War fight appears able to kill a quest target, and the quest counts it.

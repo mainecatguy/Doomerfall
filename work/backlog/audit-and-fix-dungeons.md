@@ -1,5 +1,10 @@
 # Audit and fix dungeons
 
+Priority: unknown
+Feature: Dungeons
+Section: Dungeons
+Summary: Convert main quest and sample dungeons, fix breakage.
+
 **Waiting on:** the owner being satisfied that all travel methods are implemented correctly. Do this last, or earlier only if we are low on other tasks.
 
 Run the converter on all non-random mainquest dungeons as well as some random dungeons (say 5) and report what breaks, map size, load time, frame rate, and how often each feature appears, such as teleporters, water, lifts, climbing shafts, and special markers. Use the results to recommend priorities for the dungeon work.

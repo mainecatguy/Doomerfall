@@ -1,5 +1,10 @@
 # Guard behavior and pathfinding
 
+Priority: unknown
+Feature: Guards turn hostile
+Section: MVP
+Summary: (delayed indefinitely) Do not raise. Owner, 2026-11-24.
+
 **Delayed indefinitely by the owner (2026-11-24). Do not raise or start this until the owner brings it up.**
 
 Two related items:

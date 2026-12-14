@@ -1,5 +1,10 @@
 # Talk to stationary NPCs
 
+Priority: unknown
+Feature: unknown
+Section: NPCs
+Summary: Interact opens Daggerfall's real talk window.
+
 **Waiting on:** owner approval to move to todo, "Show stationary NPCs in Doom", and the inventory menu's input path.
 
 Owner decision (2026-11-23): Use opens Daggerfall's real UI, and each kind of NPC interaction is scoped as its own task because this is not trivial.

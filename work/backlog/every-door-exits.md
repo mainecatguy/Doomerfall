@@ -1,5 +1,10 @@
 # Every door leaves the dungeon or building
 
+Priority: medium
+Feature: Doors
+Section: Late development polish
+Summary: medium priority; Sonnet investigates and fixes, Opus reviews the code (owner, 2026-11-28).
+
 Medium priority. Not to be started now (owner, 2026-11-28: "take a ticket to do this at medium priority don't do it
 now").
 

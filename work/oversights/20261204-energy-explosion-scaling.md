@@ -1,5 +1,8 @@
 # Energy Weapons explosions may hitch with slaughter-sized packs
 
+Priority: unknown
+Feature: unknown
+
 From the reviewer of `skillperks` 13 (run 20261204-060240, verified), 2026-12-04.
 
 **What is wrong:** `DoomerfallEnergyBlaster.Explode` (`mods/doomerfall/src/zscript/DoomerfallEnergyBurn.zs`, about lines 118-189) checks every monster in a group box against every explosion, with CheckSight per in-range pair, then damages and burns each caught monster. Burn records are scanned linearly (`DoomerfallBurn.zs:48-59`), so cost grows with caught times burning monsters. It now runs from Energy Weapons 50 on every converting direct hit, including every BFG ray and plasma shot.

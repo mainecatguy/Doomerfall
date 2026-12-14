@@ -1,5 +1,10 @@
 # Prepare gun colours when a save loads and when a gun arrives unseen
 
+Priority: unknown
+Feature: Gun materials
+Section: Inventory
+Summary: (on hold) On hold while the gun colour system is rebuilt.
+
 **On hold.** Owner (2026-12-13): "Gun colors, this isn't done. We're rebuilding this whole system. This needs to be put on
 hold."
 

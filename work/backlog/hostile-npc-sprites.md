@@ -1,5 +1,10 @@
 # Hostile NPC sprites
 
+Priority: unknown
+Feature: Fighting townspeople
+Section: NPCs
+Summary: Choose visuals for NPCs that fight.
+
 **Waiting on:** owner decision on the approach.
 
 Owner concern (2026-11-23): Daggerfall NPCs may have no self defense or angry sprites.

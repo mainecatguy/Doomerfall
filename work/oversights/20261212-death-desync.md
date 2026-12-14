@@ -1,5 +1,9 @@
 # Death desync: Daggerfall alive while Doom is dead
 
+Priority: medium
+Feature: Death
+Summary: Verdict: unverified.
+
 Source: 20261212-092935-r2-levelup.
 
 What: After Daggerfall's death, a Daggerfall-side heal (regeneration effect or a potion used through a window) can raise HP above 0. DoomerfallHp.Fill then clears its dead flag, while Doom stays dead on its death screen. Daggerfall runs alive in the background until a load.

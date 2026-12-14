@@ -1,5 +1,10 @@
 # Convert Daggerfall Save (low priority)
 
+Priority: low
+Feature: Convert a Daggerfall save
+Section: Late development polish
+Summary: Menu entry that loads a plain Daggerfall save, with a pistol and ammo. Low priority.
+
 Waiting on: the owner; blocked as low priority.
 
 Owner (2026-11-27): a "Convert Daggerfall Save" menu entry. It only loads the Daggerfall save without a Doom save; it is

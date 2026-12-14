@@ -1,5 +1,10 @@
 # Show Doomerfall's true attribute bonuses on character creation
 
+Priority: low
+Feature: New game and character creation
+Section: Before initial release
+Summary: Show Doomerfall's real bonuses; undo the temporary hiding. Low priority.
+
 Waiting on: the owner moving it to todo; low priority. Note: the panel is temporarily hidden (`creationstats` 01) by
 the time this is worked on; undo that hiding.
 

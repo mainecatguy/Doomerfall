@@ -1,5 +1,10 @@
 # Oblivion Portals
 
+Priority: unknown
+Feature: Oblivion portals and custom maps
+Section: Before initial release
+Summary: Portals that lead to Doom and custom WAD maps.
+
 **Waiting on:** MVP, including HP sync, synchronized saving and loading, and item drops.
 
 Owner design (2026-11-22):
