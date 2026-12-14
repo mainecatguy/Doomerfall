@@ -29,11 +29,14 @@ Change the gun's own firing sound with the loaded ammo. The numbers are the same
 The owner set these by ear in F14's sound tool. Bass and treble are F14's starting numbers, which the owner heard and left alone. Bass is
 everything below 200 Hz, treble everything above 3000 Hz, and lower pitch also plays slower.
 
-**Known problems, from F14:**
-- The engine doesn't play a sound above 100% volume, and most guns already play at 100%.
-- It has no bass or treble control for a single sound. F14's untried idea is to make changed copies of the sounds when the game loads.
-- Nearly all the firing sounds are recorded close to maximum, so a louder or bassier copy distorts unless it gets spare room. Black Powder is
-  the worst case.
+**Volume rules:**
+- Every gun's sounds start at 85% of today's volume, with any ammo, so there is room to go up.
+- The table multiplies that volume, up to 100% and never past it. A sound already at 100% gets no louder.
+- Never change the player's volume settings, and never cut off or distort a sound to make it louder.
+
+**Bass and treble:** the engine has no control for these on a single sound. F14's untried idea is to make changed copies of the sounds when the
+game loads. Nearly all the firing sounds are recorded close to maximum, so a copy with more bass needs to be made quieter to fit, or it
+distorts. If this can't be done cleanly, use volume and pitch only and say so in the notes.
 
 Dwemer's recoil is its own card, `ammotypes` 09.
 
@@ -49,10 +52,15 @@ On hold (owner, 2026-12-13): "Sound actually needs to be sounds I can listen to 
 
 The sounds, as F14 passed it on (owner, 2026-12-13): "Here are numbers I was satisfied with. That being said this was great. Go ahead and write these numbers up for sounds and send them back to PO"
 
+On volume (owner, 2026-12-13):
+
+> as for volume like yeah do it without truncating sound if sound would get truncated over the top of the range or something would get messed up I guess maybe just instead hit 100% it's not a huge deal if you can't go over 100% especially if that has undesirable side effects. The one thing I don't want to happen is to find out we're overriding the user's sound settings or breaking something fundamental to make sounds louder than 100%. So the rule on sounds over 100% is like doon't change the users volume don't fuck something up don't do anything crazy if it can't be done without actually fucking something up that being said I think many sounds ARE under 100% volume where we actually would make them louder without them breaking the sound effect max... so we only make things louder proportional to their current max... any sounds that are already topping out the loudest volume the SFX channel can play on DO NOT get any more loud anywhere... so we scale up sound linearly up to the natural max of their settings if we have such slack to do that for overmax sound but we DO NOT go over 100%. Additionally we might by default reduce all gun sounds by say 15% so we have room to move up. So if we don't already initially guns start at 85% or so.
+
 Done when:
-- Every shell and bullet gun's shot changes with the loaded ammo, on every shot, and matches the table. Regular ammo, reloads and other gun sounds are
-  unchanged.
-- The louder ammos really are louder than Regular, and none of them distorts. The notes give the measurements.
+- Every shell and bullet gun's shot changes with the loaded ammo, on every shot, and follows the table and the volume rules. Regular ammo, reloads and other gun sounds
+  change only by the 85%.
+- No sound plays above 100% or distorts, and the player's volume settings are never changed.
+- A louder ammo is louder than Regular wherever the gun has room. The notes list the guns where it isn't.
 - The notes give the owner a short list of guns and ammos to listen to.
 
 Links: `work/notes/20261213-ammo-sounds-owner-numbers.md` (F14's write-up) and the sound tool in `tools/ammo_sounds`, both on branch `material-tint-f14` at
