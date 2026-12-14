@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-UZDOOM = r"D:\dev\DoomDaggerfall-build\uzdoom\Release\uzdoom.exe"
+UZDOOM = os.environ.get("DD_PARITY_UZDOOM", r"D:\dev\DoomDaggerfall-build\uzdoom\Release\uzdoom.exe")  # a newer build
 IWAD = r"D:\dev\DoomDaggerfall\GameResources\wads\DOOM2.WAD"
 QUIET = r"D:\dev\DoomDaggerfall\scripts\overnight\quiet_run.py"
 DEFAULT = ["Privateer's Hold", "Scourg Barrow", "#1001", "#630439035", "#6634853", "#19021260", "#83032363"]
