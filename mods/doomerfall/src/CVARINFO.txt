@@ -47,6 +47,8 @@ server noarchive int dd_rifles_test = 0;
 server noarchive bool dd_perklog = false;
 // Test only (+set dd_ruletest 1): lets a tools/ harness hand DoomerfallRules a hand-picked perk rule set.
 server noarchive bool dd_ruletest = false;
+// Test only: a test ammo that changes every shot (zscript/DoomerfallAmmoShotTest.zs, tools/ammotypes/shot_test.py).
+server noarchive string dd_ammoshot_test = "";
 // Weapon heat and heat shimmer (zscript/DoomerfallHeat.zs, work/backlog/weapon-heat-shimmer.md). The model options are
 // the owner's open choices; the review .bat presets set them. Values here are the card's suggested model, not a pick.
 server noarchive bool dd_heat = true;            // heat and its shimmer on
