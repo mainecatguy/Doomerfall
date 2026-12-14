@@ -1,0 +1,3 @@
+version "4.0"
+#include "zscript/OffgasTest.zs"
+#include "zscript/WorldSmokeTest.zs"
