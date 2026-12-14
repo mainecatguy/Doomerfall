@@ -31,10 +31,9 @@ lists what they left out. Table of every quest command and its status: `work/not
 
 ### Still stuck (quests that can stop)
 
-- **Main quest globals set by dungeon action 31** (Mantellan Crux, Lysandus' Tomb): Doom only logs the action.
-  Blocks S0000009, S0000016, S0000988 (and with them the main quest's end). See `dungeon-action-set-quest-global.md`.
-- **Main quest permanent places not run**: castles and main quest dungeons were never entered in a quest run
-  (`Place permanent`, 26 quests). See `support-main-quest-dungeon-quest-steps.md`.
+- ~~Main quest globals set by dungeon action 31~~: work since `mainquest` 01 (`work/notes/20261203-135152.md`).
+- ~~Main quest permanent places not run~~: Doom enters every main quest stage's dungeon or castle since `mainquest` 02
+  (`work/notes/20261212-154909.md`). Nobody has walked the steps inside them yet; `questbot` 03 (refinement) does.
 
 ### Stand-ins to replace
 
