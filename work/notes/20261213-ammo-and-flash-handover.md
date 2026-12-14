@@ -47,8 +47,11 @@ All in `work/refinement/`. None is approved. The two groups don't depend on each
 
 ## The `gunflash` parts: speed facts and how to read them
 
-- **What 20 ms covers (session's reading):** preparing all of the worst gun's first-person frames when it is equipped or its ammo changes. One frame
-  alone already takes only a few ms.
+- **What 20 ms covers (owner, 2026-12-13):** "yes, 20ms for everything, the idea is really that we should be able to change ammo and get the gun
+  redrawn accordingly without it in memory without stuttering". So it is all of the worst gun's frames, with nothing of that gun in memory. The
+  disk cache is allowed, since the owner asked for precalculation.
+- **Reading the pictures counts, and is over 20 ms by itself.** The Storm Uzi's took about 70 ms on the game thread
+  (`work/notes/20261206-191052.md`). A faster colouring step doesn't help that, so `gunflash-03` covers it.
 - **Merging:** the owner said part 1 is not merged. The session's reading is that all four parts stay on one branch until the speed is settled.
 - **Worst gun today:** the Storm Uzi, 78 frames. The BFG 9000 has 19 and the Pistol 13. Times for one material, one worker, in the engine
   (`work/notes/20261208-141947.md`):
