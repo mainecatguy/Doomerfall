@@ -1197,6 +1197,10 @@ class Inventory : Actor
 	virtual double ModifySpread(Weapon weap, double factor) { return factor; }
 	// Doomerfall: lets an item on the player (the loaded ammo) change one shot after the two above (StateProvider.DD_Shot).
 	virtual void ModifyShot(DDShot shot) {}
+	// Doomerfall: called on each of the player's items just before (after = false) and just after (true) the player's
+	// weapon frames tick and the trigger is checked (PlayerPawn.PlayerThink), so an item (Black Powder's pause) can hide
+	// the trigger from the gun for that moment only.
+	virtual void DD_AroundWeapon(bool after) {}
 
 	virtual Vector3, Vector3 ModifyBob3D(Vector3 Translation, Vector3 Rotation, double ticfrac) {return Translation, Rotation;}
 

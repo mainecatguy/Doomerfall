@@ -1737,7 +1737,9 @@ class PlayerPawn : Actor
 			player.mo.CheckUse();
 			player.mo.CheckUndoMorph();
 			// Cycle psprites.
+			if (player.mo) for (let item = player.mo.Inv; item; item = item.Inv) item.DD_AroundWeapon(false); // Doomerfall
 			player.mo.TickPSprites();
+			if (player.mo) for (let item = player.mo.Inv; item; item = item.Inv) item.DD_AroundWeapon(true); // Doomerfall
 			// Other Counters
 			if (player.damagecount)	player.damagecount--;
 			if (player.bonuscount) player.bonuscount--;

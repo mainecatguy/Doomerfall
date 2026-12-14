@@ -64,6 +64,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         // example { Shells, 8, 3.00 } for Ebony shells at +300%.
         static readonly double[][] Own =
         {
+            // Bullets: Gemini Rounds, Small Gauge and Black Powder deal their damage through Doom's shot (140%, 185% and
+            // 340% of a Regular bullet, DoomerfallAmmoBullets.zs), which replaces the tier's bonus (ammotypes bullets card).
+            new double[] { Bullets, 3, 0.00 },
+            new double[] { Bullets, 6, 0.00 },
+            new double[] { Bullets, 8, 0.00 },
         };
 
         static DoomerfallAmmoTiers()
@@ -131,8 +136,23 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         static readonly string[] NoTags = new string[0];
         internal static string[] Tags(int type, int tier) { return NoTags; }
 
+        // Ammo whose shot itself changes (DoomerfallAmmoBullets.zs) says what it does instead of a bonus.
+        static string ShotText(int type, int tier)
+        {
+            if (type != Bullets) return null;
+            switch (tier)
+            {
+                case 3: return "two bullets from every round, each 70% damage (140%)";
+                case 6: return "a small shell of five pellets, each 37% damage (185%), spread like a shotgun";
+                case 8: return "340% damage, but the gun pauses between shots (half the firing speed)";
+                default: return null;
+            }
+        }
+
         internal static string BonusText(int type, int tier)
         {
+            string shot = ShotText(type, tier);
+            if (shot != null) return shot;
             double b = Bonus(type, tier);
             return b <= 0 ? "no damage bonus" : string.Format("+{0:0}% damage", b * 100);
         }
