@@ -1,5 +1,9 @@
 # Fast travel to an unconverted town can outlast Daggerfall's 30 s arrival wait
 
+Priority: medium
+Feature: unknown
+Summary: Verdict: seen at 39 s and 57 s.
+
 Severity: medium. Verdict: backlog (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 69 of the old index, repeats: 0):

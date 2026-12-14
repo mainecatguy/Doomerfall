@@ -1,5 +1,10 @@
 # Skills for the Duke 2 Rifle and the Mother-in-Law
 
+Priority: extremely low
+Feature: unknown
+Section: Late development polish
+Summary: card complete; extremely low priority.
+
 **Status:** backlog, extremely low priority (owner, 2026-12-09). Card complete. **Model:** opus.
 
 Two DRLA guns have no weapon skill today (`mods/doomerfall/src/zscript/DoomerfallWeaponCategory.zs`). Research:

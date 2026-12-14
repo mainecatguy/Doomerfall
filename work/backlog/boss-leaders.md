@@ -1,5 +1,10 @@
 # Strong boss leaders, and titans below area level 20 as rare surprises
 
+Priority: unknown
+Feature: Doom monster packs in dungeons
+Section: Before initial release
+Summary: Weak leaders with huge escorts; titans below area level 20 as rare surprises. Card ready.
+
 Waiting on: the owner moving it to todo (owner, 2026-11-26: "Boss card let's put it in the backlog"). The card is ready below.
 
 

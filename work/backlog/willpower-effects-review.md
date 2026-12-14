@@ -1,5 +1,10 @@
 # Review Willpower's Daggerfall effects
 
+Priority: unknown
+Feature: Hit points and damage taken
+Section: Before initial release
+Summary: Magic resist saving throws and others still work (owner, 2026-11-26).
+
 Waiting on: the owner moving it to todo; best after `attributes` 01 (Willpower's Doom damage modifier).
 
 Owner (2026-11-26): "take a backlog item to review the other effects of willpower and ensure they continue to work."

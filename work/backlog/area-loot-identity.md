@@ -1,5 +1,10 @@
 # Area loot identity
 
+Priority: unknown
+Feature: Dungeon and building loot
+Section: Inventory
+Summary: Fixed per-dungeon lean on which kinds of gear drop. Never changes tier odds or fixed loot.
+
 **Waiting on:** "Inventory translation", which must have rules for weapons, ammo, and consumables, and the "Ammunition system". Both are in the backlog. Also needs "Fixed loot seeds for Daggerfall's random loot" in `work/todo.md`.
 
 Owner decision (2026-11-23): convert the proposed area loot system into a task. Full design: `work/notes/20261123-215220-area-loot-variety.md`.

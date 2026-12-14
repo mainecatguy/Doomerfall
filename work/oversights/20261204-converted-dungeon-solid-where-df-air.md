@@ -1,4 +1,8 @@
-﻿# Converted dungeons have solid space where Daggerfall has air
+# Converted dungeons have solid space where Daggerfall has air
+
+Priority: high
+Feature: unknown
+Summary: Verdict: needs a fix card.
 
 Source: 20261204-200853-r1-playercollision (card 01.opus.daggerfall-map-player-collision.md).
 

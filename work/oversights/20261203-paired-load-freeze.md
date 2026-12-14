@@ -1,5 +1,8 @@
 # Loading a save can leave paired games frozen (Doom maptime stuck)
 
+Priority: critical
+Feature: unknown
+
 Severity: critical. Verdict: needs a fix card (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 8 of the old index, repeats: 5):

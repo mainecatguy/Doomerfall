@@ -91,13 +91,13 @@ function Write-Morning {
     foreach ($l in $Lanes) {
         $branch = "overnight/$($l.Name)"
         $commits = & git -C $Repo rev-list --count "integration..$branch" 2>$null
-        $done = @(Get-ChildItem -LiteralPath (Join-Path $l.GoalDir 'done') -File -ErrorAction SilentlyContinue | ForEach-Object Name)
+        $ran = @(Get-ChildItem -LiteralPath (Join-Path $l.GoalDir 'ran') -File -ErrorAction SilentlyContinue | ForEach-Object Name)
         $left = @(Get-ChildItem -LiteralPath $l.GoalDir -File -Filter '*.md' -ErrorAction SilentlyContinue | ForEach-Object Name)
         $o += "## $($l.Name) lane: $($l.State)", '',
             "- Branch: ``$branch`` ($commits commits ahead of integration)",
             "- Estimated spend: `$$((Get-Spend $l).ToString('0.00', $Culture))",
             "- Restarts after a crash: $($l.Restarts)",
-            "- Goals finished: $(if ($done.Count) { $done -join ', ' } else { 'none' })",
+            "- Goals finished, waiting to be merged: $(if ($ran.Count) { $ran -join ', ' } else { 'none' })",
             "- Goals not finished: $(if ($left.Count) { $left -join ', ' } else { 'none' })",
             "- Run details: ``$(Join-Path $l.RunDir 'report.md')``", '',
             '| Run | Model | Result | Cost | Minutes |', '|---|---|---|---:|---:|'

@@ -1,5 +1,8 @@
 # Sinking-floor traps may never fire (coarse 16-unit collision grid)
 
+Priority: medium
+Feature: unknown
+
 Severity: medium. Verdict: backlog (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 14 of the old index, repeats: 0):

@@ -1,5 +1,8 @@
 # Exact-shape wall lookup misses walls on 64-unit bucket edges
 
+Priority: unknown
+Feature: unknown
+
 What is wrong: `ExactShape.cs` `XWallSide` and `XBlockingWall` look up walls only in the 64-unit bucket of the sample point. A sample at x = 1151.9999 misses a wall at x = 1152.0 stored in the next bucket.
 
 Evidence: on Gothworth Commons a house's west wall at x=1152 was invisible to the lookup until `XOpening` (`ExactExterior.cs`) searched every bucket within reach. The town headline then went from 0.143 to 0.053.

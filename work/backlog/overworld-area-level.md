@@ -1,5 +1,10 @@
 # Overworld area level
 
+Priority: unknown
+Feature: Area level and danger
+Section: Overworld and towns
+Summary: Whether the wilderness inherits a level bonus from its area or nearby places. Needs a chat.
+
 **Waiting on:** an owner design chat.
 
 Owner (2026-11-24): the overworld may inherit a level bonus from its area or nearby location. Needs discussion.

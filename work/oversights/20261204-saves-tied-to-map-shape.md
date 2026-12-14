@@ -1,5 +1,8 @@
 # Saves are tied to the outdoor map shape (grid or exact)
 
+Priority: unknown
+Feature: unknown
+
 Source: `20261204-053642-r3-mapshape` (card `02.opus.wire-exact-exteriors.md`). Unverified.
 
 **What is wrong:** nothing records or handles which map shape a save used. `UZDoom/src/p_saveg.cpp:915-930` raises I_Error "Savegame is from a different level" when the map checksum or the line, side or sector counts differ. `UZDoom/src/playsim/dd_towncache.cpp:108` picks a grid or exact map for the same map name (such as DDT07154) from `DD_EXACT_SHAPE` alone.

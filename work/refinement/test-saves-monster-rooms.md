@@ -1,0 +1,18 @@
+# Test rooms for every monster and boss
+
+Priority: unknown
+Feature: Doom monster packs in dungeons
+Held: until more of the game is finished, because the saves could go out of date (owner, 2026-12-13)
+
+Draft, on hold, not approved. Model: opus.
+
+Saves the owner can load to fight every monster and boss in DRLA Monsters and Colourful Hell, and see that nothing is broken.
+
+Owner's words:
+- Asked whether to draft a card for four saves (a dungeon entrance, outside a town gate, a town at midday, active quests). Owner (2026-12-13): "No I do not want a card for saves those are not helpful test saves we can I guess revisit test saves I actually need but they'd mainly be like: testing the different monsters bosses and stuff work (so like a test room for every monster in the DRLA monsters and colorful hell modpack) basically to make sure niothings broken and maybe like a test save for every type of quest maybe put me in front of an NPC that has that quest type and starts it so we can run generic quests and lastly test saves at various stages of the main quest so we can debug main quest stages. However I want us to wrap up more first as our saaves could go out of date so maybe put them in refinemnet but on hold for now"
+
+Done when:
+- Every monster and boss in both packs can be met from one of the saves, and a list says which save has which.
+- Every save loads in the owner's play folder.
+
+If some part of this card can't be done as written, make the fixes you can, and say in the notes what couldn't be done and what remains.

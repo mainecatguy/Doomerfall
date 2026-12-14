@@ -1,5 +1,10 @@
 # Daggerfall skills in Doom
 
+Priority: unknown
+Feature: unknown
+Section: Before initial release
+Summary: Owner decisions: new gun skills, perks at 25/50/75/100, Jumping. In discussion.
+
 **Waiting on:** owner design (in discussion, 2026-11-25).
 
 Proposal (undecided where this file does not say otherwise): `work/notes/20261125-skills-armor-proposal.md`.

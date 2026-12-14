@@ -1,5 +1,10 @@
 # Lingering world gun smoke (world sprites)
 
+Priority: unknown
+Feature: unknown
+Section: Late development polish
+Summary: fairly high (smoke work), after the weapon plume; faint puffs left in the world that build up with sustained fire.
+
 **Priority:** fairly high among the smoke work (owner, 2026-12-08). Comes after the weapon plume, which is being done now.
 
 ## What

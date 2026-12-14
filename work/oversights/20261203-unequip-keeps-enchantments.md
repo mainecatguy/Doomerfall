@@ -1,5 +1,9 @@
 # Hotkey unequip leaves a gun's held enchantments running
 
+Priority: medium
+Feature: unknown
+Summary: Verdict: trivial fix; needs a fix card.
+
 Severity: medium. Verdict: needs a fix card (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 74 of the old index, repeats: 1):

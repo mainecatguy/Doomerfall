@@ -1,5 +1,8 @@
 # Doom armor may not protect Daggerfall HP (AbsorbDamage runs before the HP hit)
 
+Priority: high
+Feature: unknown
+
 Severity: high. Verdict: needs a fix card or owner check (unverified).
 
 What is wrong, evidence, what it could break, confidence (original report, line 24 of the old index, repeats: 0):

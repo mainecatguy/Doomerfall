@@ -1,5 +1,10 @@
 # Dungeon actions: drain magicka (type 28)
 
+Priority: unknown
+Feature: Dungeon traps, trapdoors and moving parts
+Section: Dungeons
+Summary: Type 28 only logs today.
+
 **Waiting on:** owner approval to move to todo. Uses the shared trigger route (see `dungeon-action-text-and-riddles.md`).
 
 Source: the record survey, `work/notes/20261124-104520-record-types.md` (branch `overnight/records`).

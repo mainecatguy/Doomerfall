@@ -1,5 +1,8 @@
 # install.py on the play folder may delete dfu\PortableAppdata (settings and binds)
 
+Priority: medium
+Feature: unknown
+
 Severity: medium. Verdict: needs a fix card (from code reading, not run).
 
 What is wrong, evidence, what it could break, confidence (original report, line 146 of the old index, repeats: 0):

@@ -1,5 +1,10 @@
 # Horseback riding in Doom
 
+Priority: unknown
+Feature: Horses, carts and levitation
+Section: Late development polish
+Summary: riding a horse or cart changes Doom movement; effects, speeds and mounted combat open.
+
 Waiting on: the owner picking this up.
 
 Owner (2026-11-27): "Horseback riding goes in the backlog".

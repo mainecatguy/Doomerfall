@@ -1,5 +1,10 @@
 # Quest reward scaling
 
+Priority: unknown
+Feature: Daggerfall quests
+Section: MVP
+Summary: Future design for how quest rewards scale.
+
 **Waiting on:** owner answer for quests no giver offers. Decided (owner, 2026-11-27): "Quest Gold: Agree, use Area
 Level now." Quests a giver offers roll their gold and magic items at the level of the giver's place (a town's town
 level, at least 5/10/15/20 by class; otherwise the place's area level), never the player's level; guild quest gold

@@ -1,5 +1,8 @@
 # Unity Editor license missing on the dev machine
 
+Priority: unknown
+Feature: unknown
+
 Sources: 20261203-203417-r1-bugfix, 20261203-203417-r2-bugfix (card 03.opus.enchanted-gun-drop.md).
 
 ## What is wrong

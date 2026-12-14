@@ -1,5 +1,10 @@
 # Rising weapon smoke plume (screen effect)
 
+Priority: unknown
+Feature: unknown
+Section: Late development polish
+Summary: later; screen-space smoke from each barrel that trails when barrels spin or the player turns/moves.
+
 **For later** (owner, 2026-12-08). Rendering only; game rules such as heat, materials and smoke looks are separate work.
 
 ## What

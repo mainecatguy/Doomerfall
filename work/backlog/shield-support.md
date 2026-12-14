@@ -1,5 +1,10 @@
 # Shield support
 
+Priority: unknown
+Feature: Armor and resistances in combat
+Section: Inventory
+Summary: Shields are removed for now; plan how they work in Doom.
+
 Waiting on: an owner plan. Shields are removed from the game for now (`noshields` 01).
 
 Owner (2026-11-26): "until we come up with some plan (future backlog item) for support". Decide how shields work in

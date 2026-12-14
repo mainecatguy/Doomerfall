@@ -17,6 +17,9 @@ The status is a judgement about how the feature plays, not a count of finished c
 - Open work: backlog/magic-open-and-lock.md
 - Lanes: lockpick, lockpickshops
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 ```
 
 - **Icon** is one emoji. Each area has one too, on an `- Icon:` line right under its `##` heading.
@@ -27,9 +30,13 @@ The status is a judgement about how the feature plays, not a count of finished c
   - `done (agent)`: an agent believes nothing is left to do.
   - `done (owner)`: the owner confirmed it is done. Agents set this only when the owner says so.
 - **Works** and **Missing**: one line each, in words a player would use. `Missing: nothing known` is fine.
-- **Open work**: files in `work/` (todo cards, drafts, backlog, questions), separated by commas, or `none`.
+- **Open work**: files in `work/` (todo cards, drafts, backlog, questions, concerns), separated by commas, or `none`. Written by
+  `scripts/tracking/tracking.py` from each file's `Feature:` line; only entries that are not such items are kept by hand.
 - **Lanes**: folders in `work/queue/` that built it, or `none`.
 - **Checked**: the date someone last compared this entry with the game or the code.
+- **Test save**: the save made for the owner to play-test it, or `none`.
+- **Playtested** and **Feedback**: `done` or `not done`: whether the owner has played it, and whether their feedback is dealt with.
+  Only the owner's word makes either one `done`. They say so in chat, and whoever hears it updates the line.
 
 A feature is something a player would name ("lockpicking", "fast travel", "townspeople"), not a fix or a single card. Expect 50 or
 more. Each feature is listed once, under the area that fits best. Areas can be added, split or renamed.
@@ -45,6 +52,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: none
 - Lanes: daynight, night, winterground, lights, lightparity, distantlod
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Weather and fog
 - Icon: 🌧️
@@ -54,6 +64,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/weather-fixed-seed.md
 - Lanes: weatherseam, loopingaudio
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Overworld terrain and trees
 - Icon: 🏞️
@@ -63,6 +76,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/distant-town-view.md, backlog/hidden-world-radius.md
 - Lanes: terrain, terrainflats, foliagepop, distantlod
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Outdoor water and swimming
 - Icon: 🏊
@@ -72,6 +88,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/ship-boarding.md
 - Lanes: outdoorwater
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Maps, dungeons and terrain
 - Icon: 🗺️
@@ -81,9 +100,12 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Every town, house, shop and tavern is built from Daggerfall's data and can be entered through its real door.
 - Missing: Roof overhangs have no solid tops, and a fresh city takes 5 to 7 seconds to build.
-- Open work: queue/townoverhangs/01.opus.town-overhang-3d-floors.md, backlog/revisit-performance-of-generating-fresh-cities.md
+- Open work: queue/townoverhangs/held/01.opus.town-overhang-3d-floors.md, backlog/revisit-performance-of-generating-fresh-cities.md
 - Lanes: mapgen, cityload, interiorload, townoverhangs, mapshape, transitions, towndoor, entryroom, location
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Dungeons
 - Icon: 🏰
@@ -93,6 +115,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/first-dungeon-visit-speed.md, backlog/investigate-sealed-5-block-graveyards.md, backlog/audit-and-fix-dungeons.md
 - Lanes: dungeon, dungeonshape, dungeonedges, dungeonsupport, graveyards, badmesh, dais, arrivalspawn
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Dungeon traps, trapdoors and moving parts
 - Icon: 🕳️
@@ -102,15 +127,21 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/dungeon-action-traps.md, backlog/dungeon-action-cast-spell.md, backlog/dungeon-action-drain-magicka.md, backlog/dungeon-action-dialogue.md, backlog/axis10-trapdoors.md
 - Lanes: trapdoors, trapfloor, gizmos
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Solid collision that matches Daggerfall
 - Icon: 🧱
 - Status: started
 - Works: Dungeon walls, ramps, ceilings and building walls follow Daggerfall's shapes; the exact-shape converter is now the dungeon default.
 - Missing: Some invisible walls and false openings remain, and exact-shape towns are still behind a switch.
-- Open work: backlog/remaining-collision-mismatches.md, backlog/collision-45-degree-refit.md, backlog/collision-improvement-ideas.md, backlog/exact-collision-gameplay-effects.md
+- Open work: backlog/remaining-collision-mismatches.md, backlog/collision-45-degree-refit.md, backlog/collision-improvement-ideas.md, backlog/exact-collision-gameplay-effects.md, refinement/invisible-walls-open-air.md, refinement/privateers-hold-bars-no-collision.md
 - Lanes: collisionshape, collisionmetric, flatcollision, exteriorcollision, playercollision, doorsolid
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Town map, automap and travel map
 - Icon: 🧭
@@ -120,6 +151,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: none
 - Lanes: map, mapkeys, maptextinput
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Area level and danger
 - Icon: 📈
@@ -129,6 +163,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/overworld-area-level.md, backlog/area-level-replaces-player-level.md
 - Lanes: arealevel, arealevel-runtime, arealevelall, towndanger, dangerhint
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Oblivion portals and custom maps
 - Icon: 🌀
@@ -138,6 +175,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/oblivion-portals.md, future-ideas.md
 - Lanes: none
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## World persistence and saves
 - Icon: 💾
@@ -150,15 +190,21 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: oversights/20261212-converter-change-breaks-dungeon-saves.md, oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md
 - Lanes: sync, autosaves, plainsaves, loadfreeze, loadspeed, loadprofile, loadscreen, newgameesc
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Total persistence of kills, loot and doors
 - Icon: 🪦
 - Status: playable
 - Works: Dead monsters, taken pickups, dropped piles, opened locks and corpses stay as you left them, and corpses rot after 3 game days.
 - Missing: The light place record that would shrink saves is not built, and a place record can be lost.
-- Open work: backlog/location-record.md, backlog/place-record-resets.md, backlog/rebuild-load.md, backlog/turn-off-daggerfall-resets.md
+- Open work: backlog/location-record.md, backlog/place-record-resets.md, backlog/rebuild-load.md
 - Lanes: locationstate, locationledger, takenpickups, records, resets, reentry, corpsekeep, corpsedecay, corpses, droppiles
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Same world every game
 - Icon: 🎲
@@ -168,6 +214,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/weather-fixed-seed.md, backlog/random-or-deterministic-options.md
 - Lanes: seeds, lootseeds, fixeddrops, oddseverywhere
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Convert a Daggerfall save
 - Icon: 📥
@@ -177,6 +226,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/convert-daggerfall-save.md
 - Lanes: none
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Combat and weapons
 - Icon: ⚔️
@@ -189,6 +241,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/weapon-damage-bonus-coverage-test.md, backlog/mod-compatibility-research.md
 - Lanes: weapontypes, shotsource, weaponvalues, damagestacking, reflex, monsterdps
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Guns as Daggerfall items
 - Icon: 🏷️
@@ -198,6 +253,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/doom-item-weights.md, backlog/inventory-translation.md
 - Lanes: gunsource, gunicons, weaponloot, weapontypes, startgun, doomitems, gunsfollowup, gunresearch
 - Checked: 2026-12-13
+- Test save: Gun Test
+- Playtested: not done
+- Feedback: not done
 
 ### Gun mod packs
 - Icon: 🔩
@@ -207,24 +265,33 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: future-ideas.md
 - Lanes: weaponmods, modpackuse
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Damage numbers and damage types
 - Icon: 💥
 - Status: started
 - Works: Optional damage numbers show; Daggerfall calculates the bonus once and splash, burn and penetration follow the rules.
 - Missing: Thermal, Shock, Poison and Magic damage types and resistances are not mapped yet.
-- Open work: backlog/damage-types-and-resistances.md, backlog/thermal-relabel.md, backlog/revisit-damage-and-resistances.md
+- Open work: refinement/armor-01-damage-types.md, backlog/revisit-damage-and-resistances.md, questions/20261213-cacodemon-other-half.md
 - Lanes: damagetypes, dmgnumbers, energysplash, heat
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Weapon heat
 - Icon: 🌡️
 - Status: started
 - Works: Guns heat up and shimmer as they fire, with launch-setting presets.
 - Missing: Per-gun values and the big weapon pulses are still being tuned and drawn.
-- Open work: refinement/heat-02-per-gun-heat-values.md, queue/heat/done/02.opus.per-gun-heat-test-batch.md
+- Open work: refinement/heat-02-per-gun-heat-values.md, queue/heat/ran/02.opus.per-gun-heat-test-batch.md
 - Lanes: heat
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Melee, punch and kick
 - Icon: 👊
@@ -234,15 +301,21 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: queue/keybinds/02.opus.kick-with-any-weapon.md
 - Lanes: drlafatigue
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Armor and resistances in combat
 - Icon: 🛡️
 - Status: planned
 - Works: Daggerfall's resistances multiply damage the player takes.
 - Missing: Armor as damage reduction, Frost as physical resistance and shields are all unbuilt; shields are removed.
-- Open work: backlog/armor-damage-reduction.md, backlog/physical-resistance.md, backlog/shield-support.md, backlog/drla-armor-role.md
+- Open work: refinement/armor-02-armor-and-physical-resistance.md, backlog/shield-support.md, backlog/drla-armor-role.md, refinement/armor-01-damage-types.md, refinement/armor-03-thermal-label.md
 - Lanes: none
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Support for other weapon mods
 - Icon: 🧩
@@ -252,6 +325,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/walpurgis-schism-weapons.md, backlog/aeons-of-death-support.md, backlog/brutal-melee-mods.md
 - Lanes: modcompat
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Artifact guns and new gun styles
 - Icon: 🌟
@@ -261,6 +337,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/artifact-guns.md, backlog/triad-cannon-style-guns.md
 - Lanes: none
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Ammo, materials and gun enchantments
 - Icon: 💎
@@ -270,18 +349,24 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Ammo is Daggerfall inventory stacks in material tiers, with its own icons, names and prices, and sold in shops.
 - Missing: Silver and elven ammo bonuses are undecided, and energy cells are still easy to find.
-- Open work: backlog/silver-ammo-enemy-bonus.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md
+- Open work: refinement/silver-ammo-enemy-bonus.md, refinement/energy-and-rocket-ammo-penalties.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md
 - Lanes: ammo, ammotiers, ammoinv, ammoicon, ammoname, ammopile, ammoprices, ammosize, ammosizefix, autoreload, storeammo
 - Checked: 2026-12-13
+- Test save: Gun Test
+- Playtested: not done
+- Feedback: not done
 
 ### Gun materials
 - Icon: 🥇
 - Status: playable
 - Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour.
 - Missing: Daggerfall's material hit bonus is not yet a damage bonus.
-- Open work: backlog/weapon-material-damage-bonus.md, backlog/tint-prefetch.md
+- Open work: backlog/tint-prefetch.md
 - Lanes: weaponmaterials, materials, doommaterial, materialtint, droplabel
 - Checked: 2026-12-13
+- Test save: Gun Test
+- Playtested: not done
+- Feedback: not done
 
 ### Gun enchantments
 - Icon: ✨
@@ -291,6 +376,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/enchantment-gap-analysis.md, backlog/magic-enemy-class-enchantments.md, backlog/soulbound-gun-forced-enchantments.md
 - Lanes: gunenchantments, enchantedguns, enchantgunskills
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Monsters and encounters
 - Icon: 👹
@@ -300,18 +388,24 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Daggerfall's monsters are replaced by seeded Doom packs sized to the dungeon, and entrances are kept safe.
 - Missing: Pack variety and the roster are still plain.
-- Open work: backlog/improve-the-random-enemy-roster.md, backlog/boss-leaders.md, backlog/underwater-markers.md, questions/20261212-see-through-monsters.md
+- Open work: backlog/improve-the-random-enemy-roster.md, backlog/boss-leaders.md, backlog/underwater-markers.md, questions/20261212-see-through-monsters.md, refinement/test-saves-monster-rooms.md
 - Lanes: encounters, dungeonpickups, entryroom, invisible, hitboxcheck, nodraw
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Outdoor packs
 - Icon: 🦇
 - Status: started
 - Works: Seeded packs roam towns at night and the wilderness, and quest ambushes use them.
 - Missing: The pack system was rebuilt recently and the old backlog entry still calls it unbuilt.
-- Open work: backlog/outdoor-mook-packs.md
+- Open work: none
 - Lanes: outdoorpacks, outdoorredo
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Ambushes while resting
 - Icon: 🌙
@@ -321,6 +415,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: none
 - Lanes: randomencounters, restenemies
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Civil War armies
 - Icon: 🚩
@@ -330,6 +427,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/decorative-corpses.md
 - Lanes: civilwar
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Sleeping and unaware monsters
 - Icon: 😴
@@ -339,6 +439,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/sleeping-enemies-bug.md, backlog/should-open-doors-block-monster-sight.md
 - Lanes: facing, passiveguards
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Townspeople and dialogue
 - Icon: 🧑‍🤝‍🧑
@@ -348,9 +451,12 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: People walk by day schedules, stand in pairs and circles, appear and vanish at real doors and stay dead when killed.
 - Missing: People with no street path to their goal do not walk.
-- Open work: questions/20261206-no-path-walks.md, queue/townspeople/held/02.opus.finish-townspeople.md
+- Open work: questions/20261206-no-path-walks.md, refinement/townspeople-05-real-homes-and-places.md, refinement/townspeople-06-paths-on-the-real-map.md, refinement/townspeople-07-climb-and-open-doors.md
 - Lanes: townspeople, npcs, npcwander, townhomes, townlookback, townscorpse, npckill
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Talking to people
 - Icon: 💬
@@ -360,6 +466,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: none
 - Lanes: dialogue, outdoortalk, npcs
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Find NPC
 - Icon: 📍
@@ -369,6 +478,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: none
 - Lanes: findnpc, findnpccontrol
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Fighting townspeople
 - Icon: 🗡️
@@ -378,6 +490,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/hostile-npc-sprites.md, backlog/npc-self-defense-doom-bot.md, backlog/greater-npc-bot-variety.md
 - Lanes: none
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Quests
 - Icon: 📜
@@ -387,9 +502,12 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Quest givers, quest people, items and foes appear in Doom, quests repeat the same way each game, and the journal opens on J.
 - Missing: Several quests are stuck or stubbed, and some quest steps wait on dungeon actions.
-- Open work: backlog/quests-full-version.md, backlog/quest-reward-scaling.md, backlog/quest-targets-in-mook-packs.md, oversights/20261212-quest-uid-faces-history.md
+- Open work: backlog/quests-full-version.md, backlog/quest-reward-scaling.md, backlog/quest-targets-in-mook-packs.md, oversights/20261212-quest-uid-faces-history.md, refinement/test-saves-quests.md
 - Lanes: quests, questsbasic, questsfull, questnpcs, questfaces, questfoes, questgold, questrewards
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Quest travel and teleports
 - Icon: 🌠
@@ -399,15 +517,21 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: none
 - Lanes: questsfull
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Main quest
 - Icon: 👑
 - Status: started
 - Works: All 35 main quest stages start and Doom enters their 20 dungeons; the stages have fixed levels.
 - Missing: The dungeon enemy themes and the story-return refill wait on the owner, and several steps are untested by walking.
-- Open work: questions/20261212-main-quest-dungeon-themes.md, questions/20261212-main-quest-revisit-refill.md, backlog/support-main-quest-dungeon-quest-steps.md
+- Open work: questions/20261212-main-quest-dungeon-themes.md, questions/20261212-main-quest-revisit-refill.md, backlog/support-main-quest-dungeon-quest-steps.md, refinement/test-saves-quests.md
 - Lanes: mainquest, mainquestlevels
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Crime and guards
 - Icon: 🚨
@@ -420,6 +544,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/guard-variety.md, backlog/guard-behavior-and-pathfinding.md
 - Lanes: guards, guardsbetter, outdoorguards, passiveguards
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Bounties, jail and surrender
 - Icon: ⛓️
@@ -429,6 +556,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: none
 - Lanes: none
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Player health, death and status effects
 - Icon: ❤️
@@ -441,6 +571,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/megasphere-max-plus-100.md, backlog/agility-dodge-rethink.md, backlog/willpower-effects-review.md
 - Lanes: hpformula, maxhp, attributes
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Death
 - Icon: 💀
@@ -450,6 +583,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: oversights/20261212-death-desync.md
 - Lanes: deaths
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Poison, burn and status boxes
 - Icon: ☠️
@@ -459,6 +595,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/status-effects-on-mooks.md, future-ideas.md
 - Lanes: poisonrules, statuskey
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Lycanthropy and vampirism
 - Icon: 🐺
@@ -468,6 +607,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/lycanthropy-and-vampirism.md
 - Lanes: none
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Exhaustion
 - Icon: 😮‍💨
@@ -477,6 +619,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/exhaustion-rework.md
 - Lanes: none
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Movement
 - Icon: 🏃
@@ -489,6 +634,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/footsteps-riding-and-dirt.md
 - Lanes: jumpfollowup, collisionmetric
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Climbing
 - Icon: 🧗
@@ -498,6 +646,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/advanced-climbing.md, backlog/climbing-levitation-and-steep-surfaces.md
 - Lanes: climb
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Horses, carts and levitation
 - Icon: 🐴
@@ -507,6 +658,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/horseback-riding.md, backlog/climbing-levitation-and-steep-surfaces.md
 - Lanes: none
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Magic
 - Icon: 🪄
@@ -519,15 +673,21 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/damage-magic-rework.md, backlog/spell-recast-speed.md, questions/20261212-spell-level-dice.md, questions/20261212-own-area-spell-damage.md, questions/20261212-disintegrate-big-monsters.md
 - Lanes: magic, magicka, magicmenu, damagespells
 - Checked: 2026-12-13
+- Test save: Magic Test
+- Playtested: not done
+- Feedback: not done
 
 ### Mark and Recall
 - Icon: 📌
 - Status: playable
 - Works: Recall returns you to a marked place across maps.
 - Missing: Daggerfall's single anchor only; the 12-slot idea is after release.
-- Open work: backlog/magic-mark-and-recall.md
+- Open work: none
 - Lanes: magic
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Soul Trap and soul gems
 - Icon: 🔷
@@ -537,6 +697,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/magic-soul-bound.md
 - Lanes: magic
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Open and Lock spells
 - Icon: 🗝️
@@ -546,15 +709,21 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/magic-open-and-lock.md
 - Lanes: none
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Spells against enemies
 - Icon: 🧙
 - Status: started
 - Works: Paralyze, Silence, Pacify and Charm work on Doom monsters.
 - Missing: Detect, Dispel and ranged-attack effects on monsters.
-- Open work: backlog/magic-effects-on-enemies.md, backlog/magic-vs-monster-attacks.md
+- Open work: backlog/magic-effects-on-enemies.md, backlog/magic-vs-monster-attacks.md, refinement/spells-on-monsters-survive-loading.md
 - Lanes: magic
 - Checked: 2026-12-13
+- Test save: Magic Test
+- Playtested: not done
+- Feedback: not done
 
 ### Artifacts and strike enchantments
 - Icon: 🏺
@@ -564,6 +733,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/magic-strike-artifacts.md, backlog/friendly-monster-artifacts.md, backlog/magic-enchantment-drawbacks.md
 - Lanes: none
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Potions
 - Icon: 🧪
@@ -573,6 +745,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/magic-rework-potions.md
 - Lanes: magic
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Loot, shops and economy
 - Icon: 💰
@@ -585,6 +760,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/review-native-doom-monster-drops.md
 - Lanes: drops, killdrops, luckdrops, fixeddrops
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Dungeon and building loot
 - Icon: 🪙
@@ -594,6 +772,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/floor-gun-label.md, backlog/area-loot-identity.md, oversights/20261212-culling-quest-items-indoor.md
 - Lanes: groundloot, droppiles, maploot, containers, housepickups, weaponloot
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Shops
 - Icon: 🏪
@@ -603,6 +784,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: questions/20261212-shop-gun-count.md, backlog/shop-salvage-lots.md, queue/bugfix/held/28.sonnet.drop-duplicate-shop-shelves.md
 - Lanes: shoplevels, shopmenu, storeammo, ammoprices
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Pickups
 - Icon: 🧲
@@ -612,6 +796,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/hotkeys-plain-squares.md
 - Lanes: pickups, pickuplean, autopickup, takenpickups
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Banks, houses and wagons
 - Icon: 🏦
@@ -621,6 +808,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: none
 - Lanes: none
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Inventory and items
 - Icon: 👜
@@ -633,15 +823,21 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/rethink-inventory.md, backlog/grid-inventory.md, backlog/skyrimify-ui.md
 - Lanes: expandedinv, items
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Hotkeys
 - Icon: ⌨️
 - Status: playable
 - Works: Number keys draw guns held in Daggerfall's hotkey table and a HUD row shows them.
 - Missing: Spells and items on hotkeys, and clothing.
-- Open work: backlog/doom-weapon-equipping-and-hotkeys.md, backlog/hotkey-clothing.md
+- Open work: backlog/doom-weapon-equipping-and-hotkeys.md, backlog/hotkey-clothing.md, refinement/hotkey-armor-enchantment-stays-on.md
 - Lanes: hotkeys, hotkeyunique, hotkeylook
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Item maker and enchanting
 - Icon: ⚗️
@@ -651,6 +847,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/auriels-shield-ring.md, backlog/spellbreaker-ring.md
 - Lanes: enchantgunskills
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Doors and locks
 - Icon: 🔒
@@ -663,6 +862,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/doors-that-swing-in-both-directions.md, backlog/monsters-at-doors.md, backlog/every-door-exits.md
 - Lanes: interiordoors, doorsolid
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Lockpicking
 - Icon: 🔐
@@ -672,6 +874,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/magic-open-and-lock.md, backlog/locked-doors-with-daggerfalls-requirements.md
 - Lanes: lockpick, lockpickshops
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Opening hours and town gates
 - Icon: 🕘
@@ -681,6 +886,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/town-gates-follow-day-and-night.md, oversights/20261206-doom-does-not-lock-building-doors.md
 - Lanes: towndoor
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Stealth
 - Icon: 🥷
@@ -693,6 +901,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: none
 - Lanes: stealmode
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Rest and travel
 - Icon: 🛏️
@@ -705,6 +916,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: none
 - Lanes: rest, restsync, restenemies
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Fast travel
 - Icon: 🚀
@@ -714,6 +928,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: oversights/20261212-fast-travel-ends-in-overworld.md, oversights/20261212-fast-travel-no-loading-pause.md, backlog/doom-monsters-block-fast-travel.md
 - Lanes: fasttravel, travelhint, traveloptions, devtravel, teleport, sheettravel
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Character, skills and perks
 - Icon: 🎓
@@ -726,6 +943,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/full-daggerfall-new-game-flow.md, backlog/creation-attribute-bonuses.md, questions/20261212-starting-class-weapon.md
 - Lanes: newgame, newgamedriver, newstart, noclass, startstuck
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Attributes
 - Icon: 💪
@@ -735,6 +955,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/agility-dodge-rethink.md
 - Lanes: attributes, sheetattributes, governingattr
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Skills and skill XP
 - Icon: 📚
@@ -744,6 +967,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/dodging-skill.md, backlog/original-weapon-skills.md, backlog/revisit-languages.md, backlog/drlax-classes-skill-tree.md
 - Lanes: skills, skillcore, skillbasics, skillconverter, skillxpcheck, skillsnow, skillresearch, skillmenu
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Gun skill perks
 - Icon: 🎯
@@ -753,6 +979,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/perks-screen.md, backlog/projectile-shotgun-pellets.md, backlog/nanomachic-rifle-mode.md
 - Lanes: skillperks, perknumbers, perkpopups
 - Checked: 2026-12-13
+- Test save: Gun Test
+- Playtested: not done
+- Feedback: not done
 
 ### Levelling up
 - Icon: ⬆️
@@ -762,6 +991,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: oversights/20261212-save-during-levelup.md
 - Lanes: levelup
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## HUD and menus
 - Icon: 🖥️
@@ -774,6 +1006,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/hud-powerup-timers.md, backlog/persistent-info-toggle.md
 - Lanes: hud, hudmessages
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Daggerfall windows in Doom
 - Icon: 🪟
@@ -783,15 +1018,21 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: queue/answerwindows/01.sonnet.forced-answer-windows.md
 - Lanes: menus, menufont, menumouse, menures, menubackdrop, tabmenu
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Controls and key layout
 - Icon: 🎮
 - Status: started
 - Works: Use is the single interact key, Tab opens the menu, P the sheet and Backspace the spellbook.
 - Missing: The owner's default key layout is not built.
-- Open work: queue/keybinds/01.opus.default-keys.md
+- Open work: queue/keybinds/ran/01.opus.default-keys.md
 - Lanes: keybinds, usekey, statuskey
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Looking at things
 - Icon: 👁️
@@ -801,6 +1042,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/floor-gun-label.md
 - Lanes: looklabel, uselabels, infomode, infotoggle, infovanilla
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Loading screen
 - Icon: ⏳
@@ -810,6 +1054,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: none
 - Lanes: loadscreen
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Player manual
 - Icon: 📘
@@ -819,6 +1066,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/player-manual.md
 - Lanes: none
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Look, sound and music
 - Icon: 🎨
@@ -831,6 +1081,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/support-texture-packs-and-lighting-mods.md, backlog/texture-pack-sharing.md
 - Lanes: visualparity, lights, lightparity, materialtint
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Sound and music
 - Icon: 🔊
@@ -840,6 +1093,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: none
 - Lanes: loopingaudio
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Engine link, loading and performance
 - Icon: 🔗
@@ -852,6 +1108,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: queue/pausesync/01.opus.pause-sync.md, oversights/20261212-net-command-misparse.md, backlog/turn-off-daggerfalls-3d-simulation.md
 - Lanes: bridge, bridgeversion, netcommand, netevents, busyheartbeat, launcher, sync, harness
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Load times and performance
 - Icon: ⚡
@@ -861,6 +1120,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/city-return-freeze.md, backlog/first-dungeon-visit-speed.md
 - Lanes: loadspeed, loadprofile, cityload
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ## Install and launcher
 - Icon: 🛠️
@@ -870,9 +1132,12 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: One installer assembles a playable folder and one launcher starts both games.
 - Missing: The installer can leave an older build, and Unity licensing needs the owner.
-- Open work: oversights/20261212-play-install-old-build.md, backlog/player-install-guide.md
+- Open work: oversights/20261212-play-install-old-build.md, backlog/player-install-guide.md, refinement/launcher-behaves-like-uzdoom.md
 - Lanes: launcher, cleanlaunch, quietlaunch
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done
 
 ### Release packaging
 - Icon: 🚢
@@ -882,3 +1147,6 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Open work: backlog/release-packaging.md
 - Lanes: none
 - Checked: 2026-12-13
+- Test save: none
+- Playtested: not done
+- Feedback: not done

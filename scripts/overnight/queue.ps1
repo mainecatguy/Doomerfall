@@ -25,7 +25,7 @@ if (-not $PSBoundParameters.ContainsKey('Until')) {
 $Repo = (& git -C $PSScriptRoot rev-parse --show-toplevel)
 $Target = "overnight/$Lane"
 $GoalDir = (Resolve-Path $GoalDir).Path
-New-Item -ItemType Directory -Force $RunDir, (Join-Path $GoalDir 'done') | Out-Null
+New-Item -ItemType Directory -Force $RunDir, (Join-Path $GoalDir 'ran') | Out-Null
 $Log = Join-Path $RunDir "queue-$Lane.log"
 $Metrics = Join-Path $RunDir 'metrics.csv'
 . (Join-Path $PSScriptRoot 'lane_job.ps1')
@@ -57,6 +57,9 @@ while ($true) {
 
     $parts = $file.Name.Split('.')
     if ($parts.Count -lt 4) { Write-Queue "Skipping $($file.Name): expected NN.model.name.md."; continue }
+    if (-not (Select-String -LiteralPath $file.FullName -Pattern '^Approved:\s*\d{4}-\d\d-\d\d' -Quiet)) {
+        Write-Queue "Skipping $($file.Name): no Approved line (tracking.py move ... todo adds it)."; continue
+    }
     $model = $parts[1]
     $budget = [Math]::Min($left, $MaxUsdPerGoal)
     Write-Queue "Starting $($file.Name) on $model with `$$($budget.ToString('0.00', $Culture))."
@@ -97,11 +100,15 @@ while ($true) {
 
     if ($result -eq 'verified') {
         $misses = 0
-        Move-Item -LiteralPath $file.FullName -Destination (Join-Path $GoalDir 'done') -Force
+        Move-Item -LiteralPath $file.FullName -Destination (Join-Path $GoalDir 'ran') -Force   # waits there for the merge
     }
-    else {
-        $misses++
-        if ($misses -ge 2) { Write-Queue 'Stopping: two runs in a row without verified work.'; break }
+    else { $misses++ }
+    # Remake the lists and look for problems (work/tracking-check.md). Never fails the lane.
+    try {
+        $tracking = Join-Path $Repo 'scripts\tracking\tracking.py'
+        Write-Queue "tracking: $(@(& python $tracking lists)[-1]); $(@(& python $tracking check)[-1])"
     }
+    catch { Write-Queue "tracking: failed: $($_.Exception.Message)" }
+    if ($misses -ge 2) { Write-Queue 'Stopping: two runs in a row without verified work.'; break }
 }
 Write-Queue 'Lane finished.'

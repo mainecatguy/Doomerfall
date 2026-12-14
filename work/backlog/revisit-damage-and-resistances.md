@@ -1,5 +1,10 @@
 # Revisit damage and resistances
 
+Priority: unknown
+Feature: Damage numbers and damage types
+Section: After initial release
+Summary: Rework how DRLA, Schism and DF damage rules combine; map damage types (Schism freeze, lightning) to DF elements; generic freezing.
+
 **Waiting on:** initial release.
 
 The initial release design in `gamedesign.md` is not final. Revisit how DRLA resistances, Daggerfall's damage rules, and armor work together.

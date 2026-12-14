@@ -1,5 +1,10 @@
 # Test that every weapon's damage gets the player's bonus (mod compatibility check)
 
+Priority: unknown
+Feature: Doom gunplay
+Section: Inventory
+Summary: Check every weapon's direct and indirect damage gets the bonus. Part of mod compatibility checks.
+
 **Waiting on:** owner approval to move to todo. Useful as soon as any damage bonus element is non-zero, and part of every mod compatibility check after that.
 
 Owner request (2026-11-24): verify that gun attacks inherit Daggerfall's bonuses (material, ammo, and later skills),

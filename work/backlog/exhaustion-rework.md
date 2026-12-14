@@ -1,5 +1,10 @@
 # Exhaustion rework
 
+Priority: unknown
+Feature: Exhaustion
+Section: Dungeons
+Summary: Slow and collapse instead of passing out or dying.
+
 **Waiting on:** priority. Backlogged by the owner (2026-11-23).
 
 Owner design (2026-11-23):
