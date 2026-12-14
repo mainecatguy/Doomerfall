@@ -39,7 +39,7 @@ struct GunColours
 // data. Values are opaque bytes. MemCache keeps them in memory; the engine's file cache derives from it.
 struct Key { uint64_t a = 0, b = 0; bool operator==(const Key &o) const { return a == o.a && b == o.b; } };
 Key HashBytes(const void *p, size_t n, Key seed);
-Key VersionKey();	// the method version and converter build (a cache file written by another build is discarded)
+Key VersionKey();	// the method version and a hash of the gun drawing code (a cache file written by other code is discarded)
 struct Cache
 {
 	virtual ~Cache() {}
