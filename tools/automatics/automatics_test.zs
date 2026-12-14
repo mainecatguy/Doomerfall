@@ -57,14 +57,38 @@ class AutoPerkTest : EventHandler
 		return d == 6000 && b == 3 && a == 4 && s == 100; // full: skill 100
 	}
 
-	// Trigger pattern: true while the trigger is held at tic t of the case.
+	// Trigger pattern: true while the trigger is held at tic t of the case. Burst: a long release (40-59), a release of
+	// one tic (100), and one more (125) before a held stretch in which the stock Chaingun fires only every 20 tics.
 	bool Held(String c, int tt)
 	{
-		if (c == "burst") return tt < 40 || (tt >= 60 && tt < 100) || (tt >= 103 && tt < 123);
+		if (c == "burst") return tt < 40 || (tt >= 60 && tt < 100) || (tt >= 101 && tt < 125) || (tt >= 126 && tt < SlowEnd);
 		return tt < 70;
 	}
+	const SlowStart = 126;
+	const SlowEnd = 215;
+	const SlowEvery = 20;
 
-	int CaseLength(String c) { return c == "burst" ? 130 : 75; }
+	// Whether the harness pulls the gun's fire this tic while the trigger is held: in the slow stretch, only the stock
+	// Chaingun and only every SlowEvery tics (a slow gun with the trigger held); the other guns stop at SlowStart.
+	bool Pull(String c, int tt)
+	{
+		if (c != "burst" || tt < SlowStart) return true;
+		return guns[gun] == "Chaingun" && (tt - SlowStart) % SlowEvery == 0;
+	}
+
+	int CaseLength(String c) { return c == "burst" ? SlowEnd + 5 : 75; }
+
+	// The trigger as the perks read it: attackdown, and this tic's button (DoomerfallAutomaticsPerks.TriggerPressed).
+	// WorldTick runs after the player's think, so the button lasts for the rest of the tic, where the perks' DoEffect
+	// sees it; the first shot after a press starts a new burst ("AUTOTEST burststart" is the press).
+	bool wasHeld;
+	void Trigger(PlayerInfo p, bool down)
+	{
+		p.attackdown = down;
+		if (down) p.cmd.buttons |= BT_ATTACK;
+		if (down && !wasHeld && phase == 4) Console.Printf("AUTOTEST burststart tic=%d", level.maptime);
+		wasHeld = down;
+	}
 
 	int AmmoNow(PlayerInfo p, Weapon w = null)
 	{
@@ -196,7 +220,7 @@ class AutoPerkTest : EventHandler
 		}
 		String n = names[src];
 		bool down = n == "earlier" ? t >= 3 : n == "own" ? t < 3 : true;
-		p.attackdown = down;
+		Trigger(p, down);
 		if (t == 0)
 		{
 			if (n == "earlier") mo.SpawnPlayerMissile("PlasmaBall");
@@ -227,7 +251,7 @@ class AutoPerkTest : EventHandler
 		if (n == "own" && t == 3) { mo.GiveInventory("Fist", 1); p.PendingWeapon = Weapon(mo.FindInventory("Fist")); }
 		if (++t >= 60)
 		{
-			p.attackdown = false;
+			Trigger(p, false);
 			Console.Printf("AUTOTEST src %s end hits=%d lost=%d held=%s", n, targetHits, targetLost, p.ReadyWeapon ? p.ReadyWeapon.GetClassName() : 'None');
 			target.Destroy(); target = null;
 			src++; phase = 90;
@@ -299,24 +323,24 @@ class AutoPerkTest : EventHandler
 		case 4: // fire
 		{
 			let w = p.ReadyWeapon;
-			if (Held(c, t))
+			bool held = Held(c, t);
+			Trigger(p, held);
+			if (held)
 			{
-				p.attackdown = true;
-				if (p.WeaponState & WF_WEAPONREADY)
+				if ((p.WeaponState & WF_WEAPONREADY) && Pull(c, t))
 				{
 					int before = AmmoNow(p), hp = target.health;
+					if (t == 0 || !Held(c, t - 1)) burstIndex = 0;
 					Console.Printf("AUTOTEST fire");
 					mo.FireWeapon(null);
 					int after = AmmoNow(p);
 					if (after < before || hp != target.health)
 					{
-						if (level.maptime - lastShotTic > 10) burstIndex = 0; // 0.3 s
 						burstIndex++; shots++; lastShotTic = level.maptime;
 					}
 					Console.Printf("AUTOTEST shot %s %s n=%d burst=%d tic=%d ammo=%d->%d lost=%d", c, guns[gun], shots, burstIndex, level.maptime, before, after, hp - target.health);
 				}
 			}
-			else p.attackdown = false;
 			if (++t >= CaseLength(c)) phase = 5;
 			break;
 		}
