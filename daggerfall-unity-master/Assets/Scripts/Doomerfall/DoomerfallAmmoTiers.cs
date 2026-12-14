@@ -60,10 +60,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         }
 
         // Bonuses one ammo type has of its own for a tier, replacing the tier's bonus for that type: { type, tier, bonus }.
-        // Empty: every ammo still does what it did before the split. The shells and bullets cards add theirs here, for
-        // example { Shells, 8, 3.00 } for Ebony shells at +300%.
+        // The shells card (ammotypes/02, owner 2026-12-13) gives each shell that changes what a barrel fires its total
+        // damage as its bonus; Doom's effect for it (DoomerfallAmmoShells.zs) only shares that damage out among its slugs,
+        // pellets or grains, and Ebony Sand's falls off with distance there. Regular, Silver and Mithril shells keep the
+        // table's bonus; Orichalcum and Daedric keep it until ammotypes/04.
         static readonly double[][] Own =
         {
+            new double[] { Shells, 1, 0.20 }, // Steel Slugs, 120%
+            new double[] { Shells, 3, 0.30 }, // Fine Buckshot (Moonstone), 130%
+            new double[] { Shells, 4, 0.35 }, // Dwemer Centurion Slugs, 135%
+            new double[] { Shells, 5, 0.20 }, // Adamantium Penetrators, 120%
+            new double[] { Shells, 8, 3.00 }, // Ebony Sand, 400% up close
         };
 
         static DoomerfallAmmoTiers()

@@ -14,9 +14,16 @@ class DoomerfallAmmoShotTest : DoomerfallAmmoEffect
 		return c && c.GetString() != "";
 	}
 
+	// "load <type> <tier>" instead loads that real ammo's effect (card ammotypes/02's shells test), with no Daggerfall.
 	static DoomerfallAmmoEffect Effect()
 	{
-		return On() ? new("DoomerfallAmmoShotTest") : null;
+		if (!On()) return null;
+		Array<String> f;
+		CVar.FindCVar("dd_ammoshot_test").GetString().Split(f, " ", TOK_SKIPEMPTY);
+		if (f.Size() < 3 || f[0] != "load") return new("DoomerfallAmmoShotTest");
+		let h = DoomerfallAmmoShots.Get();
+		int k = f[1].ToInt() * DoomerfallAmmoTiers.TIERCOUNT + f[2].ToInt();
+		return (h && k >= 0 && k < h.effects.Size()) ? h.effects[k] : null;
 	}
 
 	static double Apply(String op, double v)
