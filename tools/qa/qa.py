@@ -281,6 +281,31 @@ def goto(x, y, z, seconds, quiet=False):
     if graph is None:  # No walk graph here: walk straight, going round what blocks the way.
         out = walk(x, y, 24, seconds)
         return out if quiet else say(out)
+    # Door nodes this session could not get through (a locked door): every plan goes round them.
+    saved = QA / "blocked.json"
+    graph.blocked = set(json.loads(saved.read_text())) if saved.exists() else set()
+    end, replans = time.time() + seconds, 0
+    while True:
+        out = run_plan(graph, here, x, y, z, end)
+        failed = out.get("last") or {}
+        if out.get("ok") or out.get("flying") or failed.get("result") != "stuck" or replans >= 4 or time.time() >= end:
+            break
+        # Stuck for good: block the door nodes near where the walk stopped and the waypoint it wanted, and plan again.
+        near = [n for n, (nx, ny, nf, _c, door) in graph.nodes.items() if door and abs(nf - failed.get("z", 0)) < 32 and
+                min(math.hypot(nx - failed.get("x", 0), ny - failed.get("y", 0)), math.hypot(nx - out["at"][0], ny - out["at"][1])) < 64]
+        if not near:
+            break
+        graph.blocked |= set(near)
+        saved.write_text(json.dumps(sorted(graph.blocked)))
+        note("blocked_door", at=out["at"], nodes=len(near))
+        replans += 1
+        here = command(["pos"])
+    out["replans"] = replans
+    return out if quiet else say(out)
+
+
+def run_plan(graph, here, x, y, z, end):
+    """Plans from here to (x, y, z) and walks (and flies) the plan. Returns the outcome."""
     plan = graph.plan(here["x"], here["y"], here["z"], x, y, z)
     if not plan["ok"] and "no walking route" in plan.get("error", ""):
         # Only a spot that walking cannot reach may use the bot's flight in place of Levitate.
@@ -289,11 +314,11 @@ def goto(x, y, z, seconds, quiet=False):
         if plan["ok"]:
             plan["needs_levitation"] = True
     if not plan["ok"]:
-        return plan if quiet else say(plan)
+        return plan
     out = {k: v for k, v in plan.items() if k not in ("waypoints", "segments")}
     out["waypoint_count"] = len(plan["waypoints"])
     out["flights"] = []
-    end, tics, travelled, i, takeoff = time.time() + seconds, 0, 0.0, -1, None
+    tics, travelled, i, takeoff = 0, 0.0, -1, None
     for segment in plan["segments"]:
         for (wx, wy, wz) in segment["waypoints"]:
             i += 1
@@ -308,12 +333,12 @@ def goto(x, y, z, seconds, quiet=False):
             takeoff = (wx, wy, wz)
             if not done or done.get("result") != "arrived":
                 out.update(ok=False, failed_at=i, at=[wx, wy, wz], flying=segment["fly"], last=done)
-                return out if quiet else say(out)
+                return out
             tics += done.get("tics", 0)
             travelled += done.get("travelled", 0)
     out.update(ok=True, result="arrived", honest=True, tics=tics, seconds_game=round(tics / 35, 1), travelled=round(travelled),
                final=command(["pos"]))
-    return out if quiet else say(out)
+    return out
 
 
 def move(x, y, tolerance, seconds):

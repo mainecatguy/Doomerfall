@@ -26,6 +26,7 @@ class Graph:
         self.links = defaultdict(list)  # id -> [(id, door)]
         self.start = None
         self.lev = set()  # (from, to) links that need levitation
+        self.blocked = set()  # nodes a run found it cannot pass (a door that will not open): plans go round them
         for line in open(path):
             f = line.split()
             if not f:
@@ -93,6 +94,8 @@ class Graph:
                 break
             x, y, f, *_ = self.nodes[n]
             for m, _door in self.links[n]:
+                if m in self.blocked:
+                    continue
                 mx, my, mf, *_ = self.nodes[m]
                 ng = g + math.hypot(mx - x, my - y) + abs(mf - f) * 0.5 + (LEV_COST if (n, m) in self.lev else 0)
                 if ng < cost.get(m, 1e18):
