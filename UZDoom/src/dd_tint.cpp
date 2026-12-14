@@ -282,7 +282,7 @@ struct GunPrep
 	std::string name;
 	bool loaded = false, flashLoaded = false;	// file and flashFile hold the files' contents
 	std::atomic<int> inFlight{0};	// its sets queued and not finished: their plans read the flash file, so it stays
-	FileCache flashFile;			// <gun>.ddfl, the firing frames' Preps (see FlashFile)
+	FileCache flashFile;			// <gun>.ddfl, the firing frames' Preps (see LoadFlashFile)
 	FileCache file;					// <gun>.ddtc, the frames' analysis
 	struct Shared : ddtint::Cache
 	{
@@ -317,7 +317,7 @@ GunPrep *GunFor(const char *name)	// any thread
 // <gun>.ddfl beside the tint cache, so a firing frame's layers, metal mask and lookups are worked out once, ever. Keyed by
 // FlashKey, which hashes the frame's sprite file and those of its pre-shot and normal frames, so a changed sprite misses;
 // a file from other gun drawing code is discarded whole. The game thread loads a gun's file when an ammo set is queued
-// (FlashFile); the worker adds to it and saves it. GunPrep::flashFile, under prepMtx.
+// (LoadFlashFile); the worker adds to it and saves it. GunPrep::flashFile, under prepMtx.
 ddtint::Key FlashVersion()	// the Prep's own code, and the planning here that picks a firing frame's pre-shot and candidate frames
 {
 	static const char stamp[] = "dd_tint flash plan 2";	// PrepVersion covers this file's code (DD_GUNDRAW_SOURCES)
@@ -408,17 +408,21 @@ GunPrep &PrepFor(Set *s)
 	return g;
 }
 
-// The gun's flash file, loaded on first use (game thread, while one of the gun's sets is in flight). Under prepMtx.
-FileCache &FlashFile(GunPrep &g)
+// Loads the gun's flash file if it is not in memory (game thread, while one of the gun's sets is in flight, so the worker
+// does not unload it). Read outside prepMtx, so the worker is not held up meanwhile.
+void LoadFlashFile(GunPrep &g)
 {
-	if (!g.flashLoaded)
 	{
-		g.flashLoaded = true;
-		g.flashFile.version = FlashVersion();
-		if (!cacheDir.empty()) g.flashFile.path = cacheDir + "/" + g.name + ".ddfl";
-		g.flashFile.Load();
+		std::lock_guard<std::mutex> lock(prepMtx);
+		if (g.flashLoaded) return;
 	}
-	return g.flashFile;
+	FileCache f;
+	f.version = FlashVersion();
+	if (!cacheDir.empty()) f.path = cacheDir + "/" + g.name + ".ddfl";
+	f.Load();
+	std::lock_guard<std::mutex> lock(prepMtx);
+	g.flashFile = std::move(f);
+	g.flashLoaded = true;
 }
 
 // The prepared frame for this entry's source (and pre-shot source), made on first use. Keyed by the source textures,
@@ -1070,6 +1074,7 @@ const Entry *Converted(const Set *s, const Entry *e)
 // another ammo changes only the firing frames), unless the layers to work out need its source.
 void PlanReads(Set *s)
 {
+	LoadFlashFile(*s->gun);
 	bool layers = false;
 	for (Entry *e : s->entries) e->onCanvas = false;
 	for (Entry *e : s->entries)
@@ -1078,7 +1083,7 @@ void PlanReads(Set *s)
 		e->keyed = FlashKey(s, e, e->key);
 		{
 			std::lock_guard<std::mutex> lock(prepMtx);
-			e->cached = e->keyed && FlashFile(*s->gun).Has(e->key);
+			e->cached = e->keyed && s->gun->flashFile.Has(e->key);
 		}
 		if (e->cached) continue;
 		layers = true;
