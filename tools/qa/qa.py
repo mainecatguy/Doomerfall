@@ -152,6 +152,14 @@ def await_line(match, seconds, path=None):
 def command(words, seconds=10):
     cid = send(" ".join(words))
     got = await_line(lambda o: o.get("id") == cid and "done" not in o, seconds)
+    if got is None and DF_INBOX.exists():
+        # A Daggerfall box that only closes (a perk or level-up notice mid-walk) pauses Doom: close it as a player would
+        # and wait for the same command again (it is still queued, so it is not sent twice).
+        w = df_command(["window"], 5)
+        if w.get("window") == "DaggerfallMessageBox" and w.get("choices") == ["close"]:
+            df_command(["choose", "close"], 5)
+            note("closed_box", text=str(w.get("text", ""))[:80])
+            got = await_line(lambda o: o.get("id") == cid and "done" not in o, seconds)
     if got is None:
         paused = [o for o in lines() if o.get("event") in ("paused", "resumed")]
         got = {"id": cid, "ok": False, "error": "no reply (game paused or not in a level?)",

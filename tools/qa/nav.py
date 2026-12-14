@@ -140,7 +140,9 @@ class Graph:
             if k < steps and len(self.links[n]) < 4:
                 return False
             last, prev = fl, n
-        return True
+        # The walk must end on b itself: a drop's lower node lies under the ledge, so every sample stays on the upper
+        # floor and the shortcut would skip the drop. (Found in play: Wayrest's pit at (-650, 1850), 288 units deep.)
+        return prev == b
 
     def smooth(self, path):
         """Greedy string pulling: keeps a waypoint only where a straight walk would leave the graph. Door nodes stay."""
