@@ -193,7 +193,24 @@ class DoomerfallAmmoTiers : StaticEventHandler
 	// A player's ammo is spawned and given in the same tic, so a pickup is judged a tic later, once it has no owner.
 	override void WorldThingSpawned(WorldEvent e)
 	{
-		let inv = Inventory(e.Thing);
+		Queue(Inventory(e.Thing));
+	}
+
+	// A save keeps its pickups but not this static handler's queue, and a loaded pickup is not spawned again. So a
+	// pickup still waiting for its roll when the save was written stays plain unless it is queued again here. The
+	// arrival autosave into a dungeon always holds every map pickup that way: it is written before the first tick that
+	// rolls them. The saved loot seed, spot and velocity give each pickup the roll it would have had without the load.
+	override void WorldLoaded(WorldEvent e)
+	{
+		if (!e.IsSaveGame) return;
+		let it = ThinkerIterator.Create("Inventory");
+		Inventory inv;
+		while (inv = Inventory(it.Next()))
+			if (inv.Owner == null) Queue(inv);
+	}
+
+	void Queue(Inventory inv)
+	{
 		if (inv == null || PlainType(inv) < 0) return;
 		pending.Push(inv);
 		pendingTic.Push(level.maptime);

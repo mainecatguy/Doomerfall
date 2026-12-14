@@ -1,11 +1,13 @@
 """Does the map-change autosave keep a dungeon's map ammo untiered? Both real games, minimized, with DRLA.
 
-usage: autosave_ammo.py save|load|inspect [--stage DIR]
+usage: autosave_ammo.py save|load|inspect|compare [--stage DIR] [--pk3 FILE] [--root DIR] [--name RUN]
 save:    starts outdoors in the test town and enters Privateer's Hold by its town door, so the arrival autosave is made;
          logs the ammo handler's state on each tic, and the bridge's save lines.
 inspect: counts the loose ammo classes stored in that autosave's map (plain Doom/DRLA ammo against DFAmmo_ tiers).
 load:    loads that autosave in fresh copies of both games, logs plain and tiered pickups for ten seconds, then puts the
          player on one plain pickup and logs what it gave.
+compare: the tier rolls of the save run's fresh arrival against a load run's (--name, default "load"); SAME means
+         the loaded dungeon got the tiers it would have had without loading.
 STAGE is a built staging folder (uzdoom, dfu, data, launcher, mods). Logs: D:\\dev\\DoomDaggerfall-build\\autosave-ammo.
 """
 import argparse
@@ -75,9 +77,26 @@ def inspect():
             print("  (plain counts include any carried by the player: Doom reserve ammo is the same class)")
 
 
+def compare(name):
+    """The tier rolls the save run made on its fresh arrival, against those a load run made: the same rolls (type, tier,
+    spot, level, size) mean the load gave each pickup the tier it would have had without loading."""
+    def rolls(folder):
+        lines = read(ROOT / folder / "log-console.txt").splitlines()
+        return sorted(l.strip() for l in lines if re.match(r"DFAMMO (drop|jackpot|size) ", l))
+    fresh, loaded = rolls("save"), rolls(name)
+    print(f"fresh arrival: {len(fresh)} roll lines; after load ({name}): {len(loaded)}")
+    only_fresh = [l for l in fresh if l not in loaded]
+    only_loaded = [l for l in loaded if l not in fresh]
+    for l in only_fresh:
+        print("  only fresh: ", l)
+    for l in only_loaded:
+        print("  only loaded:", l)
+    print("SAME" if fresh == loaded and fresh else "DIFFERENT")
+
+
 def run(mode, stage):
     data = stage / "data"
-    runs = ROOT / mode
+    runs = ROOT / (args.name or mode)
     shutil.rmtree(runs, ignore_errors=True)
     runs.mkdir(parents=True)
     saves = ROOT / "saves"
@@ -110,7 +129,8 @@ def run(mode, stage):
     command = [sys.executable, QUIET, "--timeout", str(timeout), "--", str(stage / "doomerfall-launcher.exe"), "--minimized", "--nodraw",
                "--uzdoom", str(stage / "uzdoom" / "uzdoom.exe"), "--dfu", str(stage / "dfu" / "DaggerfallUnity.exe"),
                "--iwad", str(GAME / "wads" / "DOOM2.WAD"), "--uzdoom-cwd", str(runs), "--log", str(launcher)]
-    mods = [MODS / n for n in DRLA] + [data / n for n in DATA] + [stage / "dfitems.pk3", stage / "doomerfall.pk3", stage / "doomerfall-drla.pk3", harness]
+    main = Path(args.pk3) if args.pk3 else stage / "doomerfall.pk3"
+    mods = [MODS / n for n in DRLA] + [data / n for n in DATA] + [stage / "dfitems.pk3", main, stage / "doomerfall-drla.pk3", harness]
     for mod in mods:
         command += ["--mod", str(mod)]
     for arg in uz:
@@ -152,10 +172,17 @@ def run(mode, stage):
 
 
 ap = argparse.ArgumentParser()
-ap.add_argument("mode", choices=("save", "load", "inspect"))
-ap.add_argument("--stage", default=r"D:\dev\DoomDaggerfall-loop\review\batch29-stage")
+ap.add_argument("mode", choices=("save", "load", "inspect", "compare"))
+ap.add_argument("--stage", default=r"D:\dev\DoomDaggerfall-loop\review\batch41-stage")
+ap.add_argument("--pk3", help="a doomerfall.pk3 to use instead of the stage's (a build of the current mods/doomerfall/src)")
+ap.add_argument("--name", help="the run's log folder under the root (default: the mode)")
+ap.add_argument("--root",help="log and save folder (default D:\\dev\\DoomDaggerfall-build\\autosave-ammo)")
 args = ap.parse_args()
+if args.root:
+    ROOT = Path(args.root)
 if args.mode == "inspect":
     inspect()
+elif args.mode == "compare":
+    compare(args.name or "load")
 else:
     run(args.mode, Path(args.stage))
