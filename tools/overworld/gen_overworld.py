@@ -102,9 +102,10 @@ def main():
     ap.add_argument("--ground-from", help="town mesh package: its grass tile becomes the overworld floor")
     ap.add_argument("--world-dir", help="DDWORLD and DDLOCS from the converter's --world mode. Defaults to DEFAULT_WORLD_DIR.")
     ap.add_argument("--raw-world", action="store_true", help="use unsmoothed WOODS.WLD heights with no location flattening. Town meshes will not match.")
-    ap.add_argument("--packchance", type=float, default=0.2)
-    ap.add_argument("--packsize", type=int, default=12)
-    ap.add_argument("--classes", default="ZombieMan,ShotgunGuy,DoomImp,Demon")
+    # The placeholder packs are gone (outdoorpacks 04); these are accepted and ignored so older test scripts still run.
+    ap.add_argument("--packchance", help=argparse.SUPPRESS)
+    ap.add_argument("--packsize", help=argparse.SUPPRESS)
+    ap.add_argument("--classes", help=argparse.SUPPRESS)
     ap.add_argument("--harness", help="test ZScript file to include")
     ap.add_argument("--mode", default="compass", help="harness mode")
     args = ap.parse_args()
@@ -114,8 +115,7 @@ def main():
     start_y = (H - 1 - my) * 128 - CELLS // 2 + 64
     if args.start_tile:
         start_x, start_y = map(int, args.start_tile.split(","))
-    config = (f"starttilex {start_x}\nstarttiley {start_y}\nstartangle {args.start_angle}\npackchance {args.packchance}\n"
-              f"packsize {args.packsize}\nclasses {args.classes}\n")
+    config = f"starttilex {start_x}\nstarttiley {start_y}\nstartangle {args.start_angle}\n"
 
     handlers = ["DDOverworldSize"]
     zscript = PLAYER_ZS

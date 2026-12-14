@@ -134,6 +134,8 @@ namespace
 	constexpr float BASE_SCALE = 8, NOISE_SCALE = 4, EXTRA_SCALE = 10, OCEAN = 3.4f * BASE_SCALE, MAX_HEIGHT = 1539;
 	constexpr double UNITS_PER_SAMPLE = 1.5 * 40.0;	// Daggerfall Unity's vertical terrain scale, in Daggerfall units.
 
+	// Tag 2 (bit 62 alone) was the removed DDWLDCFG placeholder packs (outdoorpacks 04). Rows and actors with it in
+	// older saves, Daggerfall's ledger or an old overworld.pk3's play are dropped, never stored or restored.
 	constexpr uint64_t SEED_BIT = 1ull << 62, DYNAMIC_BIT = 1ull << 63;
 	// Doom's own ids for this session (drops, replacement items) are tag 4 with bit 60 set. Daggerfall's guard ids are
 	// tag 4 too (a spawn serial, far below bit 60), so the mark keeps the two apart.
@@ -145,6 +147,7 @@ namespace
 	constexpr int MAP_ITEM_INDEX_BITS = 20;
 	constexpr uint64_t MAP_ITEM_PLACE_MASK = (1ull << (61 - MAP_ITEM_INDEX_BITS)) - 1;
 	bool IsMapItemId(uint64_t id) { return (id & TAG_MASK) == MAP_ITEM_TAG; }
+	bool IsPlaceholderPackId(uint64_t id) { return (id & TAG_MASK) == SEED_BIT; }
 	// Rebuilt on every visit by the encounter plan (5) or by Daggerfall's lists (6 stationary NPCs, 7 townspeople).
 	bool IsRebuiltId(uint64_t id) { const uint64_t tag = id >> 61; return tag == DFB_MONSTER_TAG || tag == DFB_NPC_TAG || tag == DFB_TOWNSPERSON_TAG; }
 	// An id whose vanishing leaves a tombstone: a seed or map id, or a Daggerfall monster (tag 5, which has the dynamic
@@ -172,14 +175,12 @@ namespace
 	constexpr int TABLE_FORMAT = 2;	// Rows carry a death label. Format 1 (a state index) is not read.
 	constexpr const char *REVIVED_LABEL = "Revived";	// A living monster's death label: it died once and was revived.
 
-	struct SeedSpawn { uint64_t id; FName cls; double x, y; };	// Global Doom XY.
 	struct PendingChunk
 	{
 		int cx, cy;
 		bool prepared = false;
-		std::vector<SeedSpawn> seeds;
 		std::vector<uint64_t> recs;
-		size_t seedPos = 0, recPos = 0;
+		size_t recPos = 0;
 	};
 	struct Tri { sector_t *sec; int v[3]; };
 
@@ -283,18 +284,13 @@ namespace
 
 	std::unordered_map<uint64_t, Record> table;
 	std::unordered_map<int64_t, std::vector<uint64_t>> buckets;
-	std::unordered_set<uint64_t> expected;	// Records and seeds that currently have a live actor.
+	std::unordered_set<uint64_t> expected;	// Records that currently have a live actor.
 	std::unordered_map<uint64_t, DVector3> itemSpots;	// Where each map item stood (world units), so a take's tombstone belongs to its place.
 	std::unordered_map<uint64_t, DVector3> deathSpots;	// Where each Daggerfall monster last died (world units), likewise for a destroyed corpse.
 	bool resumedSnapshot;	// The current space came back from a save's snapshot; its record only refills the cache.
 	std::deque<PendingChunk> pending;
 	uint64_t nextDynamic;
 	bool resumePending;
-
-	// Placeholder encounter settings from the DDWLDCFG lump. Encounter design belongs to the owner.
-	double packChance = 0.2;
-	int packSize = 12;
-	std::vector<FName> packClasses;
 
 	bool verify;
 	FILE *frameLog, *shiftLog;
@@ -623,6 +619,7 @@ namespace
 
 	void Store(const Record &r)
 	{
+		if (IsPlaceholderPackId(r.id)) return;
 		auto it = table.find(r.id);
 		if (it != table.end() && it->second.kind != KGone) Unbucket(it->second);
 		if (it != table.end()) MarkDirty(it->second);
@@ -762,7 +759,7 @@ namespace
 		const uint64_t tag = id >> 61;
 		if (tag == DFB_NPC_TAG || tag == DFB_TOWNSPERSON_TAG)	// Daggerfall decides where they are, so walking is no change.
 			return mo->health >= mo->SpawnHealth();
-		return ((id & SEED_BIT) && !(id & DYNAMIC_BIT)) || tag == DFB_MONSTER_TAG ? !IsTouched(mo) : false;
+		return tag == DFB_MONSTER_TAG ? !IsTouched(mo) : false;
 	}
 
 	// Where a death sequence settles, following each state's own next link: a frame with infinite tics, or the loop a
@@ -1007,6 +1004,7 @@ namespace
 
 	void Restore(FLevelLocals *Level, const Record &r)
 	{
+		if (IsPlaceholderPackId(r.id)) return;
 		if (r.kind == KMonster && DD_OutdoorRowHeld(r.id)) return;	// [Doomerfall] a town pack by day (dd_monsters.cpp)
 		if (Decay(r)) return;	// [Doomerfall] corpse decay
 		PClassActor *cls = PClass::FindActor(r.cls);
@@ -1106,42 +1104,6 @@ namespace
 		}
 	}
 
-	// Deterministic placeholder pack for one chunk.
-	void BuildSeeds(int cx, int cy, std::vector<SeedSpawn> &out)
-	{
-		out.clear();
-		if (packClasses.empty() || packSize <= 0) return;
-		uint64_t h = (uint64_t(uint32_t(cx)) << 32 | uint32_t(cy)) * 0x9E3779B97F4A7C15ull;
-		auto next = [&h]() { h ^= h >> 29; h *= 0xBF58476D1CE4E5B9ull; h ^= h >> 32; h *= 0x94D049BB133111EBull; h ^= h >> 29; return h; };
-		auto unit = [&next]() { return (next() >> 11) / double(1ull << 53); };
-		if (unit() >= packChance) return;
-
-		const double chunkDoom = CHUNK_TILES * double(SPACING), margin = 1024;
-		const double cxDoom = cx * chunkDoom + margin + unit() * (chunkDoom - 2 * margin);
-		const double cyDoom = cy * chunkDoom + margin + unit() * (chunkDoom - 2 * margin);
-		const double start[2] = { (startTileX + CELLS / 2) * double(SPACING), (startTileY + CELLS / 2) * double(SPACING) };
-		if (hypot(cxDoom - start[0], cyDoom - start[1]) < 1600) return;	// Keep the arrival point clear.
-		for (const Town &t : towns)	// Placeholder packs stay out of generated towns.
-			if (t.group < 0 && t.Near(cxDoom / SPACING, cyDoom / SPACING, t.margin)) return;
-		// From the index, so a chunk's pack does not depend on which locations happen to be converted.
-		for (const RuntimeGroup &g : groups)
-		{
-			const double tx = cxDoom / SPACING, ty = cyDoom / SPACING;
-			if (tx < g.box.x0 - 24 || tx >= g.box.x1 + 24 || ty < g.box.y0 - 24 || ty >= g.box.y1 + 24) continue;
-			for (const TileRect &r : g.rects)
-				if (tx >= r.x0 - 24 && tx < r.x1 + 24 && ty >= r.y0 - 24 && ty < r.y1 + 24) return;
-		}
-		if (SampleVertex(int(cxDoom / SPACING), int(cyDoom / SPACING)) <= OCEAN * UNITS_PER_SAMPLE * DOOM_PER_DF - Z_BASE + 0.5) return;
-
-		const int side = int(ceil(sqrt(double(packSize))));
-		for (int n = 0; n < packSize; n++)
-		{
-			const double px = cxDoom + (n % side - (side - 1) / 2.0) * 80 + (unit() - 0.5) * 16;
-			const double py = cyDoom + (n / side - (side - 1) / 2.0) * 80 + (unit() - 0.5) * 16;
-			out.push_back({ SEED_BIT | (uint64_t(uint32_t(cy)) << 40) | (uint64_t(uint32_t(cx)) << 16) | uint64_t(n), packClasses[next() % packClasses.size()], px, py });
-		}
-	}
-
 	bool ChunkInWindow(int cx, int cy)
 	{
 		const int x = cx * CHUNK_TILES, y = cy * CHUNK_TILES;
@@ -1165,31 +1127,11 @@ namespace
 			if (!ChunkInWindow(p.cx, p.cy)) { pending.pop_front(); continue; }
 			if (!p.prepared)
 			{
-				BuildSeeds(p.cx, p.cy, p.seeds);
 				SpawnFlats(Level, p.cx, p.cy);
 				SpawnNatureChunk(Level, p.cx, p.cy);
 				auto b = buckets.find(ChunkKey(p.cx, p.cy));
 				if (b != buckets.end()) p.recs = b->second;
 				p.prepared = true;
-			}
-			for (; p.seedPos < p.seeds.size() && budget > 0; p.seedPos++)
-			{
-				const SeedSpawn &s = p.seeds[p.seedPos];
-				if (table.count(s.id) || expected.count(s.id)) continue;
-				PClassActor *cls = PClass::FindActor(s.cls);
-				if (!cls) continue;
-				const DVector3 pos(s.x - originX * double(SPACING) - HALF, s.y - originY * double(SPACING) - HALF, ONFLOORZ);
-				uint64_t variant = DD_LootSeedOf(s.id, 0x7370776eull);	// A mod's spawner picks the same variant every time.
-				DDLootScope scope(&variant);
-				if (AActor *mo = Spawn(Level, cls, pos, ALLOW_REPLACE))
-				{
-					// [Doomerfall] A mod's spawner (DRLA's RandomSpawners) hands the id to the monster it makes (DD_SpawnerHandoff).
-					if (DD_IsDrlaSpawner(mo) || !(mo->flags3 & MF3_ISMONSTER)) mo->ddHandoffId = s.id;
-					else mo->ddRecordId = s.id;
-					mo->SpawnPoint = mo->Pos();	// Spawn() leaves it at zero, which made every seeded monster look moved.
-					expected.insert(s.id);
-				}
-				budget--;
 			}
 			for (; p.recPos < p.recs.size() && budget > 0; p.recPos++)
 			{
@@ -1198,7 +1140,7 @@ namespace
 				Restore(Level, it->second);
 				budget--;
 			}
-			if (p.seedPos >= p.seeds.size() && p.recPos >= p.recs.size()) pending.pop_front();
+			if (p.recPos >= p.recs.size()) pending.pop_front();
 		}
 	}
 
@@ -1854,7 +1796,6 @@ namespace
 		startTileX = 862 * PIXEL_TILES;
 		startTileY = (WORLD_H - 1 - 442) * PIXEL_TILES;
 		startAngle = 0;
-		packClasses.clear();
 		const int lump = fileSystem.CheckNumForName("DDWLDCFG");
 		if (lump < 0) return;
 		auto data = fileSystem.ReadFile(lump);
@@ -1866,10 +1807,7 @@ namespace
 			if (!stricmp(key, "starttilex")) startTileX = atoi(value);
 			else if (!stricmp(key, "starttiley")) startTileY = atoi(value);
 			else if (!stricmp(key, "startangle")) startAngle = atoi(value);
-			else if (!stricmp(key, "packchance")) packChance = atof(value);
-			else if (!stricmp(key, "packsize")) packSize = atoi(value);
-			else if (!stricmp(key, "classes"))
-				for (auto &name : FString(value).Split(",")) packClasses.push_back(FName(name.GetChars()));
+			// An older overworld.pk3 also lists packchance, packsize and classes, the removed placeholder packs: ignored.
 		}
 		startTileX = std::clamp(startTileX & ~(CHUNK_TILES - 1), 0, WORLD_W * PIXEL_TILES - CELLS);
 		startTileY = std::clamp(startTileY & ~(CHUNK_TILES - 1), 0, WORLD_H * PIXEL_TILES - CELLS);
@@ -2497,7 +2435,7 @@ namespace
 			ProcessFlatQueue(Level, std::numeric_limits<int>::max());
 		}
 		DDTreadmill_Active = true;
-		DD_DebugPrintf("DDTM active origin=%d,%d spacing=%d sectors=%d packs=%.2f/%d\n", originX, originY, SPACING, int(tris.size()), packChance, packSize);
+		DD_DebugPrintf("DDTM active origin=%d,%d spacing=%d sectors=%d\n", originX, originY, SPACING, int(tris.size()));
 	}
 
 	void Resume(FLevelLocals *Level)
@@ -2534,9 +2472,13 @@ namespace
 		lodTown = -2;	// The next scan replaces the billboards the save restored.
 		lodEntry = nullptr;
 		expected.clear();
+		std::vector<AActor *> placeholders;	// an older save's live placeholder pack monsters
 		auto it = Level->GetThinkerIterator<AActor>();
 		while (AActor *mo = it.Next())
-			if (mo->ddRecordId && !IsOwned(mo)) ExpectLoaded(mo);
+			if (IsPlaceholderPackId(mo->ddRecordId) || IsPlaceholderPackId(mo->ddHandoffId)) placeholders.push_back(mo);
+			else if (mo->ddRecordId && !IsOwned(mo)) ExpectLoaded(mo);
+		for (AActor *mo : placeholders) mo->Destroy();
+		if (!placeholders.empty()) DD_DebugPrintf("DDTM resume: removed %d placeholder pack actors from the save\n", int(placeholders.size()));
 		SettleActors(Level, false);
 		for (int cy = originY / CHUNK_TILES; cy < (originY + CELLS) / CHUNK_TILES; cy++)	// nature is never saved
 			for (int cx = originX / CHUNK_TILES; cx < (originX + CELLS) / CHUNK_TILES; cx++) SpawnNatureChunk(Level, cx, cy);
