@@ -3679,6 +3679,16 @@ bool DDTreadmill_PlayerSpace(double &x, double &y, double &z, double &yawDegrees
 	return true;
 }
 
+// [Doomerfall] For the QA bot (dd_qa.cpp exits): the exits of the building or dungeon the player is in, 5 doubles each.
+int DDTreadmill_SpaceExits(double *xyznxny, int max)
+{
+	if (!primaryLevel || !townActive || handoff.pending || !towns[currentTown].space) return 0;
+	int n = 0;
+	for (const SpaceExit &e : towns[currentTown].exits)
+		if (n < max) { const double v[5] = { e.x, e.y, e.z, e.nx, e.ny }; memcpy(xyznxny + 5 * n++, v, sizeof v); }
+	return n;
+}
+
 void DDTreadmill_UploadBegin() { uploadStart = Clock::now(); }
 void DDTreadmill_UploadEnd() { uploadNs += NsSince(uploadStart); uploadCount++; }
 

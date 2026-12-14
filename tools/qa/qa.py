@@ -14,6 +14,18 @@
                                  route exists, it plans again with levitation links (fewest flights first) and flies
                                  those links with fly_to: the QA bot's own flight, standing in for Levitate until
                                  Doomerfall has it. Every flight is listed in the reply and in the run summary.
+  qa.py start --dungeon --levitate  Also has Daggerfall ready its own Levitate spell (test flag -dfqalevitate), so goto's
+                                 flights cast it with Doom's cast key and fly on it ("fly_to ... lev"), not the bot's flight.
+  qa.py reach <target> [seconds] One command to a thing, by the walk graph in dungeons and by straight walks that go round
+                                 what blocks them in towns and buildings; closed doors on the way are opened with Use.
+                                 target: exit (the dungeon's or building's exit: walk, face, Use, and wait for the next
+                                 map) | door | door:<building id> (a town building's door from the town cache, then in) |
+                                 an actors ref | a 16-digit Daggerfall id | a kind (npc, item, monster, mook, guard) |
+                                 part of a class name | kind:part (npc:Smith). Ends facing the thing.
+  qa.py exits | face x y         (engine) The current building's or dungeon's exits; turn toward a spot.
+  qa.py autokill [on|off]        Setup: any hostile the player is about to bump into dies through the normal damage
+                                 (player as source), so quests see the kill. Each one is an autokill event.
+  Every stuck walk, Levitate cast, flight and autokill goes into the summary (qa/trouble.jsonl and the events).
   Fight (god mode is setup: send `god` first; see work/notes/20261204-020211.md):
   qa.py guns [filter|held] [limit] [offset]   Loaded gun classes (DRLA's start with RL), or the ones held.
   qa.py equip <gun>              Setup: give the gun with full ammo and switch to it (pos shows gun and ammo).
@@ -34,6 +46,7 @@
 Every command and reply is kept in the session's inbox.txt and outbox.jsonl, so a run can be replayed.
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -167,7 +180,7 @@ def start_solo(files):
     say({"ok": True, "solo": True, "seconds": round(time.time() - t0, 1), "pos": command(["pos"])})
 
 
-def start(dungeon, solo=None):
+def start(dungeon, solo=None, levitate_setup=False):
     run = SESSION / "run"
     (run / "saves").mkdir(parents=True, exist_ok=True)
     QA.mkdir(exist_ok=True)
@@ -177,6 +190,8 @@ def start(dungeon, solo=None):
     for old in QA.iterdir():  # Empty the folder rather than remove it: a shell may be sitting in it.
         shutil.rmtree(old) if old.is_dir() else old.unlink()
     INBOX.write_text("")
+    if levitate_setup:  # Daggerfall readies its own Levitate spell for the cast key (DoomerfallQaLevitateTest).
+        (QA / "levitate").write_text("1")
     for name in ("uz.log", "df.log", "launcher.log") + CONSOLE_LOGS:
         (run / name).unlink(missing_ok=True)
     if solo:
@@ -196,7 +211,7 @@ def start(dungeon, solo=None):
         cmd += ["--mod", str(mod)]
     for a in uz:
         cmd += ["--uzdoom-arg", a]
-    for a in df + DFU_EXTRA:
+    for a in df + DFU_EXTRA + (["-dfqalevitate", str(run / "levitate.log")] if levitate_setup else []):
         cmd += ["--dfu-arg", a]
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                             creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
@@ -229,6 +244,7 @@ def start(dungeon, solo=None):
         out["inside"] = inside
         out["ok"] = inside is not None
     (QA / "errors_at_start").write_text(json.dumps(new_errors({})[1]))  # Per log: {name: problem lines so far}.
+    (QA / "start_seq").write_text((QA / "seq").read_text())
     say(out)
 
 
@@ -237,13 +253,34 @@ def wait(job, seconds):
     say(got or {"id": job, "done": False, "error": f"still running after {seconds} s"})
 
 
-def goto(x, y, z, seconds):
+def note(kind, **fields):
+    """One line in the session's qa/trouble.jsonl: every stuck walk, flight, Levitate cast, teleport and autokill the run
+    summary lists."""
+    with open(QA / "trouble.jsonl", "a", newline="\n") as f:
+        f.write(json.dumps({"kind": kind, **fields}, separators=(",", ":")) + "\n")
+
+
+def graph_for(here):
+    """The walk graph for the map the player is in, when the player stands on it (dungeons only: towns and building
+    interiors have none), else None."""
     sys.path.insert(0, str(HERE))
     import nav
+    if str(here.get("map", "")).upper().startswith("DDT") or not POINTS.exists():
+        return None
     graph = nav.Graph(POINTS)
+    return graph if graph.near(here["x"], here["y"], here["z"], reach=48) is not None else None
+
+
+def goto(x, y, z, seconds, quiet=False):
+    sys.path.insert(0, str(HERE))
+    import nav
     here = command(["pos"])
     if not here.get("ok"):
-        return say(here)
+        return here if quiet else say(here)
+    graph = graph_for(here)
+    if graph is None:  # No walk graph here: walk straight, going round what blocks the way.
+        out = walk(x, y, 24, seconds)
+        return out if quiet else say(out)
     plan = graph.plan(here["x"], here["y"], here["z"], x, y, z)
     if not plan["ok"] and "no walking route" in plan.get("error", ""):
         # Only a spot that walking cannot reach may use the bot's flight in place of Levitate.
@@ -252,7 +289,7 @@ def goto(x, y, z, seconds):
         if plan["ok"]:
             plan["needs_levitation"] = True
     if not plan["ok"]:
-        return say(plan)
+        return plan if quiet else say(plan)
     out = {k: v for k, v in plan.items() if k not in ("waypoints", "segments")}
     out["waypoint_count"] = len(plan["waypoints"])
     out["flights"] = []
@@ -261,30 +298,143 @@ def goto(x, y, z, seconds):
         for (wx, wy, wz) in segment["waypoints"]:
             i += 1
             last = i == len(plan["waypoints"]) - 1
-            left = str(max(1, int(end - time.time())))
             if segment["fly"]:
                 done = fly(wx, wy, wz, end, out, takeoff)
-            takeoff = (wx, wy, wz)
-            for attempt in range(0 if segment["fly"] else 2):  # Stuck once: press Use (a closed door on the route), retry.
-                # The walk up to a flight ends close beside the ledge.
-                job = command(["move_to", str(wx), str(wy), "12" if plan.get("needs_levitation") else ("24" if last else "20"), left])
-                done = await_line(lambda o: o.get("id") == job.get("id") and o.get("done"), max(1, end - time.time()) + 2) if job.get("ok") else job
-                if attempt or not done or done.get("result") != "stuck":
-                    break
-                command(["use"])
-                out["uses"] = out.get("uses", 0) + 1
-                time.sleep(1.0)  # Doors take about a second to open.
-            if segment["fly"]:
                 out["flights"].append({"from": (done or {}).get("fly_from"), "to": [wx, wy, wz], "result": (done or {}).get("result"),
-                                       "landed": [(done or {}).get(k) for k in ("x", "y", "z")]})
+                                       "levitate": bool((done or {}).get("lev")), "landed": [(done or {}).get(k) for k in ("x", "y", "z")]})
+            else:
+                # The walk up to a flight ends close beside the ledge.
+                done = step(wx, wy, 12 if plan.get("needs_levitation") else (24 if last else 20), end, out)
+            takeoff = (wx, wy, wz)
             if not done or done.get("result") != "arrived":
                 out.update(ok=False, failed_at=i, at=[wx, wy, wz], flying=segment["fly"], last=done)
-                return say(out)
-            tics += done["tics"]
-            travelled += done["travelled"]
+                return out if quiet else say(out)
+            tics += done.get("tics", 0)
+            travelled += done.get("travelled", 0)
     out.update(ok=True, result="arrived", honest=True, tics=tics, seconds_game=round(tics / 35, 1), travelled=round(travelled),
                final=command(["pos"]))
-    say(out)
+    return out if quiet else say(out)
+
+
+def move(x, y, tolerance, seconds):
+    """One move_to job, waited for. Returns its done line (or the refusal)."""
+    job = command(["move_to", f"{x:.1f}", f"{y:.1f}", str(tolerance), str(max(1, int(seconds)))])
+    if not job.get("ok"):
+        return job
+    return await_line(lambda o: o.get("id") == job.get("id") and o.get("done"), max(1, seconds) + 3) or {"result": "no reply"}
+
+
+def step(x, y, tolerance, end, out):
+    """Walks to one spot. When stuck: press Use (a closed door), then go round the obstacle: a short walk 64 units to
+    each side of the line to the spot, then try again. Every stuck walk is noted for the run summary."""
+    done = None
+    for attempt in range(5):
+        done = move(x, y, tolerance, end - time.time())
+        if not done or done.get("result") != "stuck" or time.time() >= end:
+            return done
+        at = [done.get("x"), done.get("y"), done.get("z")]
+        note("stuck", at=at, goal=[round(x), round(y)], attempt=attempt)
+        out["stuck"] = out.get("stuck", 0) + 1
+        if attempt == 0:
+            command(["use"])
+            out["uses"] = out.get("uses", 0) + 1
+            time.sleep(1.0)  # Doors take about a second to open.
+            continue
+        # Go round: sidestep left, right, then further back-left and back-right of the line to the goal.
+        dx, dy = x - done["x"], y - done["y"]
+        n = max(1e-6, math.hypot(dx, dy))
+        side = [(-dy / n, dx / n), (dy / n, -dx / n)][attempt % 2]
+        back = 0 if attempt < 3 else -48
+        move(done["x"] + side[0] * 64 + dx / n * back, done["y"] + side[1] * 64 + dy / n * back, 16, min(3, end - time.time()))
+    return done
+
+
+def walk(x, y, tolerance, seconds):
+    """Straight walk with stuck recovery, for maps with no walk graph (towns, building interiors)."""
+    out = {"graph": False}
+    done = step(x, y, tolerance, time.time() + seconds, out)
+    out.update(ok=bool(done) and done.get("result") == "arrived", result=(done or {}).get("result"), last=done)
+    return out
+
+
+def find_actor(target):
+    """The nearest actor matching target: an actors ref, a 16-digit Daggerfall record id, a kind (npc, item, monster,
+    mook, guard), a piece of a class name, or kind:piece (npc:Smith)."""
+    got = command(["actors", "100000", "400"]).get("actors", [])
+    kind, _, piece = target.partition(":") if ":" in target else ("", "", target)
+    for a in got:  # Sorted nearest first.
+        if target.lower() in (a["ref"].lower(), a["df"].lower()):
+            return a
+    for a in got:
+        if kind and a["kind"] != kind:
+            continue
+        if (not kind and a["kind"] == piece.lower()) or piece.lower() in a["class"].lower():
+            return a
+    return None
+
+
+def use_door(x, y, z, nx, ny, seconds):
+    """Walks to the front of a door (40 units out along its normal), faces it, presses Use and waits for the map to
+    change. Returns the outcome."""
+    before = command(["pos"])
+    walked = goto(x + nx * 40, y + ny * 40, z, seconds, quiet=True)
+    if not walked.get("ok"):
+        return {"ok": False, "error": "could not walk to the door", "door": [x, y, z], "walk": walked}
+    for _ in range(3):
+        job = command(["face", f"{x:.1f}", f"{y:.1f}"])
+        await_line(lambda o: o.get("id") == job.get("id") and o.get("done"), 4)
+        command(["use"])
+        for _ in range(60):
+            time.sleep(0.25)
+            p = command(["pos"])
+            if p.get("ok") and p.get("map") != before.get("map"):
+                time.sleep(1.0)
+                return {"ok": True, "result": "through", "from_map": before.get("map"), "map": p["map"], "pos": command(["pos"]), "walk": walked}
+        walked = goto(x + nx * 28, y + ny * 28, z, 5, quiet=True)  # Closer, and try again.
+    return {"ok": False, "error": "Use at the door did not change the map", "door": [x, y, z], "pos": command(["pos"])}
+
+
+def reach(target, seconds=120):
+    """One command to a quest person, item, enemy, exit or town door. See the module docstring."""
+    t0 = time.time()
+    here = command(["pos"])
+    if not here.get("ok"):
+        return here
+    if target == "exit":
+        exits = command(["exits"]).get("exits", [])
+        if not exits:
+            return {"ok": False, "error": "no exit here (only buildings and dungeons have exits; in a town use: reach door)"}
+        e = min(exits, key=lambda e: e["dist"])
+        out = use_door(e["x"], e["y"], e["z"], e["nx"], e["ny"], seconds)
+    elif target == "door" or target.startswith("door:"):
+        if not str(here.get("map", "")).upper().startswith("DDT"):
+            return {"ok": False, "error": "town doors are only on a town map"}
+        rows = [r.split() for r in lumps(SESSION / "data" / "cache" / f"T{int(here['map'][3:]):05d}.ddt")["DDDOORS"].decode().splitlines() if r.strip()]
+        rows = [r for r in rows if r[0] == "0" and (target == "door" or r[1] == target[5:])]
+        if not rows:
+            return {"ok": False, "error": "no such building door in the town cache"}
+        r = min(rows, key=lambda r: math.hypot(float(r[3]) - here["x"], float(r[4]) - here["y"]))
+        x, y, z, nx, ny = map(float, r[3:8])
+        out = use_door(x, y, z, nx, ny, seconds)
+        out["building"] = r[1]
+    else:
+        a = find_actor(target)
+        if not a:
+            return {"ok": False, "error": f"nothing called {target} here"}
+        near = {"item": 16, "npc": 56, "guard": 56}.get(a["kind"], 64)
+        out = goto(a["x"], a["y"], a["z"], seconds, quiet=True)
+        p = command(["pos"])
+        dist = math.hypot(a["x"] - p["x"], a["y"] - p["y"]) if p.get("ok") else None
+        if dist is not None and dist > near:  # The graph's node can be a little off: the last stretch straight.
+            walk(a["x"], a["y"], near, 8)
+            p = command(["pos"])
+            dist = math.hypot(a["x"] - p["x"], a["y"] - p["y"])
+        job = command(["face", str(a["x"]), str(a["y"])])
+        await_line(lambda o: o.get("id") == job.get("id") and o.get("done"), 4)
+        out = {"ok": dist is not None and dist <= near + 24, "target": {k: a[k] for k in ("ref", "kind", "class", "df", "x", "y", "z")},
+               "dist": round(dist or 0), "walk": {k: out.get(k) for k in ("ok", "result", "graph", "stuck", "uses", "flights", "failed_at", "error") if k in out}}
+    out["seconds"] = round(time.time() - t0, 1)
+    return out
 
 
 def settle():
@@ -312,6 +462,23 @@ def walk_to_spot(x, y):
     return settle()
 
 
+def levitate():
+    """Casts Daggerfall's Levitate with Doom's cast key (the same netevent the key sends) when the session was started
+    with --levitate (Daggerfall then has the spell ready as its last spell). True once the player is flying by it."""
+    if not (QA / "levitate").exists():
+        return False
+    if command(["pos"]).get("flying"):
+        return True
+    command(["con", "netevent", "df_cast"])
+    for _ in range(40):
+        time.sleep(0.1)
+        if command(["pos"]).get("flying"):
+            note("cast", spell="Levitate", ok=True)
+            return True
+    note("cast", spell="Levitate", ok=False)
+    return False
+
+
 def fly(wx, wy, wz, end, out, takeoff=None):
     """One levitation link by flight, from the take-off node (the walk's last waypoint, which the walk graph says is
     clear overhead). The graph is a 24-unit lattice and the body is 32 wide, so rising right beside a ledge can bump its
@@ -328,8 +495,12 @@ def fly(wx, wy, wz, end, out, takeoff=None):
             return {"done": True, "result": "wrong_floor", "flew": False, "takeoff": list(takeoff), "x": p["x"], "y": p["y"], "z": p["z"]}
         if back:
             out["flight_retries"] = out.get("flight_retries", 0) + 1
-        job = command(["fly_to", str(wx), str(wy), str(wz), "12", str(max(1, int(end - time.time())))])
+        lev = levitate()
+        job = command(["fly_to", str(wx), str(wy), str(wz), "12", str(max(1, int(end - time.time())))] + (["lev"] if lev else []))
         done = await_line(lambda o: o.get("id") == job.get("id") and o.get("done"), max(1, end - time.time()) + 2) if job.get("ok") else job
+        if done is not None:
+            done["lev"] = lev
+        note("levitated" if lev else "flew", to=[wx, wy, wz], result=(done or {}).get("result"))
         if not done or done.get("result") != "stuck" or done.get("z", 0) >= wz:
             break
     return done
@@ -407,14 +578,34 @@ def hunt(seconds=60.0, per=10.0):
 
 def summary():
     """Setup commands used and every flight, from the session's own logs (inbox and outbox)."""
-    setup = [l.split(" ", 1)[1] for l in INBOX.read_text().splitlines() if len(l.split()) > 1 and l.split()[1] in ("teleport", "god", "kill", "con")] \
+    setup = [l.split(" ", 1)[1] for l in INBOX.read_text().splitlines() if len(l.split()) > 1 and l.split()[1] in ("teleport", "god", "kill", "con", "autokill")
+             and "df_cast" not in l] \
         if INBOX.exists() else []
-    flights = [{k: o.get(k) for k in ("tic", "result", "from", "to")} for o in lines() if o.get("event") == "flew"]
+    events = lines()
+    flights = [{k: o.get(k) for k in ("tic", "result", "from", "to")} for o in events if o.get("event") == "flew"]
+    levitated = [{k: o.get(k) for k in ("tic", "result", "from", "to")} for o in events if o.get("event") == "levitated"]
+    kills = [{k: o.get(k) for k in ("tic", "class", "df", "at")} for o in events if o.get("event") == "autokill"]
+    trouble = [json.loads(l) for l in (QA / "trouble.jsonl").read_text().splitlines() if l.strip()] if (QA / "trouble.jsonl").exists() else []
+    stuck = [t for t in trouble if t["kind"] == "stuck"]
+    casts = [t for t in trouble if t["kind"] == "cast"]
+    # start places the player at Privateer's Hold's door with one teleport: listed, but apart from the run's own.
+    first = int((QA / "start_seq").read_text()) if (QA / "start_seq").exists() else 0
+    teleports = [l.split(" ", 1)[1] + ("  (start: placing the player at the door)" if int(l.split()[0][1:]) <= first else "")
+                 for l in INBOX.read_text().splitlines() if len(l.split()) > 1 and l.split()[1] == "teleport"] if INBOX.exists() else []
     text = ["QA run summary", f"setup commands: {len(setup)}"] + [f"  {s}" for s in setup]
-    text.append(f"flights (QA bot flight in place of Levitate): {len(flights)}")
+    text.append(f"teleports: {len(teleports)}")
+    text += [f"  {s}" for s in teleports]
+    text.append(f"stuck (each place a walk stopped and the bot pressed Use or went round): {len(stuck)}")
+    text += [f"  at {s['at']} walking to {s['goal']} (try {s['attempt'] + 1})" for s in stuck]
+    text.append(f"fly command (QA bot flight in place of Levitate): {len(flights)}")
     text += [f"  tic {f['tic']}: {f['result']}, from {f['from']} to {f['to']}" for f in flights]
+    text.append(f"Levitate casts: {len(casts)} ({sum(1 for c in casts if c['ok'])} took effect); flights on Levitate: {len(levitated)}")
+    text += [f"  tic {f['tic']}: {f['result']}, from {f['from']} to {f['to']}" for f in levitated]
+    text.append(f"autokills: {len(kills)}")
+    text += [f"  tic {k['tic']}: {k['class']} df {k['df']} at {k['at']}" for k in kills]
     (QA / "summary.txt").write_text("\n".join(text) + "\n")
-    say({"ok": True, "setup": setup, "flights": flights, "file": str(QA / "summary.txt")})
+    say({"ok": True, "setup": setup, "teleports": teleports, "stuck": stuck, "flights": flights, "casts": casts, "levitated": levitated,
+         "autokills": len(kills), "file": str(QA / "summary.txt")})
 
 
 def session_pids():
@@ -458,7 +649,9 @@ def main():
         global SESSION_SECONDS
         if "--seconds" in args:  # quiet_run's hard limit on this session (default DDQA_SECONDS or 240).
             SESSION_SECONDS = int(args[args.index("--seconds") + 1])
-        start("--dungeon" in args, args[args.index("--solo") + 1:] if "--solo" in args else None)
+        start("--dungeon" in args, args[args.index("--solo") + 1:] if "--solo" in args else None, "--levitate" in args)
+    elif verb == "reach":
+        say(reach(args[1], float(args[2]) if len(args) > 2 else 120))
     elif verb == "wait":
         wait(args[1], float(args[2]) if len(args) > 2 else 30)
     elif verb == "goto":
