@@ -43,7 +43,7 @@ Further clarification (2026-12-13):
 - "look we don't care about small changes to the adamantium lance"
 
 Done when:
-- A test compares every covered gun, firing frame, ammo and material with the Python, and all are within the limits above, apart from small
+- A test compares every firing frame of `gunflash` 01's 97 guns, in every ammo and material, with the Python, and all are within the limits above, apart from small
   differences in Adamantium's lance. The notes give the
   largest and average difference.
 - The notes give the worst-case time and the longest frame while changing ammo. If the time is 20 ms or more, they say why, step by step.
@@ -51,6 +51,3 @@ Done when:
   where the GPU version can't run still shows the right picture.
 
 Links: `work/notes/20261213-ammo-and-flash-handover.md` ("The `gunflash` parts", with earlier times). The reference: `gunflash` 01.
-
-If some part of this card can't be done as written, make the fixes you can, and say in the notes what couldn't be done
-and what remains.

@@ -44,6 +44,3 @@ Done when:
   time that is left.
 
 Links: `work/notes/20261213-ammo-and-flash-handover.md` ("The `gunflash` parts", with earlier times). The reference: `gunflash` 01.
-
-If some part of this card can't be done as written, make the fixes you can, and say in the notes what couldn't be done
-and what remains.
