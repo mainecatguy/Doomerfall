@@ -659,7 +659,9 @@ void PlanFiring(Set *s, PClassActor *cls)
 		auto it = sf.Texture[0].isValid() ? s->bySource.find(sf.Texture[0].GetIndex()) : s->bySource.end();
 		// as drla.frame_sequence, which knows only sprite files: a TEXTURES composite (Longhorn's LONGO0) takes no part
 		if (it != s->bySource.end() && fileSystem.CheckNumForName(it->second->src->GetName().GetChars(), FileSys::ns_sprites) < 0) continue;
-		if (it != s->bySource.end()) seq.push_back({ it->second, st.sprite, (st.StateFlags & STF_FULLBRIGHT) != 0 });
+		// a flash set also takes the firing frames DRLA does not mark Bright (sprites.UNMARKED_SHOTS); material sets keep run.py's rule
+		if (it != s->bySource.end()) seq.push_back({ it->second, st.sprite, (st.StateFlags & STF_FULLBRIGHT) != 0 ||
+			(s->ammo >= 0 && ddflash::IsUnmarkedShot(it->second->src->GetName().GetChars())) });
 	}
 	std::unordered_map<Entry *, bool> firing;
 	for (auto &q : seq) if (q.bright) firing[q.e] = true;

@@ -54,4 +54,6 @@ const char *SwapFrame(const char *frame, int &down);
 void SwapShift(const Decomp &other, int down, uint8_t *canvas);
 
 bool IsHaloGun(const char *gun);
+// sprites.UNMARKED_SHOTS: a firing frame DRLA does not mark Bright (the Stealth Rifle's second flash frame).
+bool IsUnmarkedShot(const char *frame);
 }

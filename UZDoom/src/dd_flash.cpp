@@ -100,6 +100,7 @@ template <size_t n> static bool Listed(const char *const (&list)[n], const std::
 }
 
 bool IsHaloGun(const char *gun) { return gun && !strcmp(gun, "RLShotgun"); }	// decompose.Settings.halo_guns
+bool IsUnmarkedShot(const char *frame) { return frame && !stricmp(frame, "STELC0"); }	// sprites.UNMARKED_SHOTS
 
 const char *SwapFrame(const char *frame, int &down)	// ammo_fx.SWAP_FRAME
 {
