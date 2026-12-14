@@ -114,7 +114,13 @@ Two lanes started at the same second can write the same `work/notes/<stamp>.md`.
 
 ## Usage limits
 
-The owner has a Pro plan with extra usage off. Check usage before dispatching and when an agent finishes. Do not start new work if weekly usage is at or above 95% unless the owner says to. Warn before a run is likely to hit the 5-hour limit.
+The owner has a Pro plan with extra usage off. Check usage before dispatching and when an agent finishes. Warn before a run is likely to hit the 5-hour limit.
+
+**Pace the week (owner, 2026-12-13).** Keep weekly usage about level with how much of the week has passed, counted from the last reset.
+
+- **Over pace** (50% used on day 3, when about 43% of the week has passed): hold back new work until the week catches up. Let running work finish.
+- **Under pace:** keep the lanes full.
+- **Last day before the reset:** ignore the pace and use what is left, the last 5% included.
 
 ## Overnight loop
 

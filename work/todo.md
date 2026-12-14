@@ -13,7 +13,7 @@ to `work/refinement/`.
 - After each group of merges, run `python scripts/tracking/tracking.py finish <every card in it>` once.
 - The manager merges verified work into `integration` without asking (owner, 2026-12-03). Do not merge to `main`, push, or make owner-level design
   choices.
-- Stop if weekly plan usage reaches 95%, extra usage becomes enabled, two runs in a row fail to make verified progress,
+- Pace weekly usage as `work/orchestrator.md`, "Usage limits", says. Stop if extra usage becomes enabled, two runs in a row fail to make verified progress,
   or the right next step is unclear.
 
 <!-- Written by scripts/tracking/tracking.py from here down. Do not edit: change the item's own file. -->
