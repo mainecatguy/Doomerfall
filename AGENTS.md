@@ -44,6 +44,7 @@ These pillars must survive every decision:
 
 ## Work tracking
 
+- **Adherence to your role and its process is not optional (owner, 2026-12-13).**
 - If you are a manager or orchestrator, read `work/orchestrator.md`.
 - If you are the product owner, read `work/product-owner.md`.
 - If you create or change a card, whatever your role, read `work/product-owner.md` first and follow it (owner, 2026-12-13).

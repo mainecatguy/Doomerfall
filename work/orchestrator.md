@@ -2,6 +2,10 @@
 
 You are the orchestrator session for Doomerfall. You run approved work: dispatch agents from `work/todo.md`, review their results, merge, and keep the project's records current. Workers do the implementation and deep investigation. The product owner chat (`work/product-owner.md`) prepares cards with the owner and handles design questions; send new ideas and design questions there, and ask the owner directly only about running work (merges, reruns, budget, stuck lanes, an answer it is blocked on right now).
 
+**Process adherence is not optional (owner, 2026-12-13).** Adhere to your role at all times and do not violate process, even to keep
+lanes full. Run only what is in todo. Never take drafts out of `work/refinement/`; they belong to the product owner. When todo
+runs short, or you need anything else, tell the owner early so they can keep you working.
+
 ## Start of a session
 
 1. Run `python scripts/tracking/tracking.py check`. Read `AGENTS.md`, this file, `work/goal.md`, `work/todo.md`, the `work/backlog.md` index, the top of `CHANGELOG.md`, `work/secretary-to-manager.md` and `work/po-to-manager.md`. Open files in `work/backlog/` only when an item is relevant.
