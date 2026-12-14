@@ -449,6 +449,7 @@ def run_plan(graph, here, x, y, z, end):
     out["waypoint_count"] = len(plan["waypoints"])
     out["flights"] = []
     tics, travelled, i, takeoff = 0, 0.0, -1, None
+    prev = (here["x"], here["y"], here["z"])
     for segment in plan["segments"]:
         for (wx, wy, wz) in segment["waypoints"]:
             i += 1
@@ -457,10 +458,12 @@ def run_plan(graph, here, x, y, z, end):
                 done = fly(wx, wy, wz, end, out, takeoff)
                 out["flights"].append({"from": (done or {}).get("fly_from"), "to": [wx, wy, wz], "result": (done or {}).get("result"),
                                        "levitate": bool((done or {}).get("lev")), "landed": [(done or {}).get(k) for k in ("x", "y", "z")]})
+            elif wz < prev[2] - DROP:
+                done = drop(prev, (wx, wy, wz), end, out)
             else:
                 # The walk up to a flight ends close beside the ledge.
                 done = step(wx, wy, 12 if plan.get("needs_levitation") else (24 if last else 20), end, out)
-            takeoff = (wx, wy, wz)
+            takeoff = prev = (wx, wy, wz)
             if not done or done.get("result") != "arrived":
                 out.update(ok=False, failed_at=i, at=[wx, wy, wz], flying=segment["fly"], last=done)
                 return out
@@ -469,6 +472,62 @@ def run_plan(graph, here, x, y, z, end):
     out.update(ok=True, result="arrived", honest=True, tics=tics, seconds_game=round(tics / 35, 1), travelled=round(travelled),
                final=command(["pos"]))
     return out
+
+
+DROP = 24  # Doom's step height: a waypoint lower than the last by more than this is a drop off a ledge.
+DROP_PUSH = (0, 4, 8, 12, 16, 24, 32, 40, 48)  # how far past a drop's node the bot walks on, at most, until it falls
+DROP_SIDE = (12, -12, 20, -20)  # then how far to either side of the way (tools/dungeon_converter/DropCensus.cs)
+
+
+def drop(frm, to, end, out):
+    """Walks off a ledge to the node below it. Arriving near the node is not enough: Doom's square body stays on the
+    ledge while any part of it is over the ledge, and a drop's lower node can lie within a body width of the edge
+    (Wayrest's pit at (-637, 1859), 13 units in; Woodborne Hall's shaft at (1332, 1200), on the edge). With the plain
+    walk's 20-unit arrival the bot stopped on the ledge and walked the low floor's waypoints along the upper floor
+    (work/notes/20261214-104327.md). So: walk onto the node exactly, then on in the same direction a few units at a
+    time until the body has fallen, up to 48 units past it. Still up after that (a ramp or stairs going on down past
+    the node: tools/dungeon_converter/drop_census.py counts such links): noted as drop_held, and the walk goes on from
+    there as before."""
+    (fx, fy, fz), (wx, wy, wz) = frm, to
+    # A plain move first: the body can fall before it reaches the node and then meet the wall under the ledge, which
+    # is not a stuck walk. Only a walk that stays up there gets the stuck recovery.
+    done = move(wx, wy, 4, min(10, max(1, end - time.time())))
+    if not done or done.get("result") not in ("arrived", "stuck"):
+        return done
+    if done.get("result") == "stuck" and settle().get("z", fz) > wz + DROP:
+        done = step(wx, wy, 4, end, out)
+        if not done or done.get("result") != "arrived":
+            return done
+    done = {**done, "result": "arrived"}
+    dx, dy = wx - fx, wy - fy
+    n = math.hypot(dx, dy) or 1.0
+    here = done
+    # On past the node, then (a ledge running on beside the way: Daggerfall's (-1092, 108)) a little to either side.
+    tries = [(extra, 0) for extra in DROP_PUSH] + [(along, side) for side in DROP_SIDE for along in (0, 12, 24)]
+    for extra, side in tries:
+        if extra or side:
+            move(wx + (dx * extra - dy * side) / n, wy + (dy * extra + dx * side) / n, 3, min(2, max(1, end - time.time())))
+        here = settle()
+        if here.get("z", fz) <= wz + DROP:
+            if extra:
+                note("drop_walked_on", at=[wx, wy, wz], extra=extra)
+            return {**done, **{k: here[k] for k in ("x", "y", "z") if k in here}}
+    note("drop_held", at=[here.get("x"), here.get("y"), here.get("z")], goal=[wx, wy, wz])
+    out["drop_held"] = out.get("drop_held", 0) + 1
+    return {**done, **{k: here[k] for k in ("x", "y", "z") if k in here}}
+
+
+def settle(seconds=2.0):
+    """The player's position once a fall (if any) has ended: two readings 0.2 s apart at the same height."""
+    last = command(["pos"])
+    stop = time.time() + seconds
+    while time.time() < stop:
+        time.sleep(0.2)
+        now = command(["pos"])
+        if abs(now.get("z", 0) - last.get("z", 0)) < 0.5:
+            return now
+        last = now
+    return last
 
 
 def move(x, y, tolerance, seconds):

@@ -889,6 +889,7 @@ static partial class Program
         string built = gridLattice ? points : XBuildNodes(points, start, faceLoops, faceArea, faceSig, faceZone, hFrom, hTo, px, py);
         string nudged = XNudgeNodes(built, outLines, px, py, sectorSigs, out int nodesMoved, out int nodesStuck);
         nudged = XRefloorNodes(nudged, faceLoops, faceArea, faceSig, hFrom, hTo, px, py, out int nodesRefloored, out int nodesVoid);
+        if (dropCensus) XDropCensus(nudged, slug); // DropCensus.cs, diagnostic only
         if (!string.IsNullOrEmpty(points))
             Console.WriteLine($"route nodes ({(gridLattice ? "grid lattice" : "built from the exact map")}): {nodesMoved} pushed clear of exact walls, {nodesStuck} could not be cleared; {nodesRefloored} floors moved to the exact map's layer, {nodesVoid} over no standable layer");
         var (ctrlCount, lineCount, vertexCount, doorsUsed) = XWriteMap(wadPath, outLines, sectorSigs, sectorZones, px, py, start, gridNodes, gridEdges, gridStart, nudged);
