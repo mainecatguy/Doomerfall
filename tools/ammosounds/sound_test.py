@@ -1,8 +1,8 @@
 """Card "Each ammo sounds different": the loaded ammo changes the gun's own shot sound (Actor.DD_ShotSound,
 dd_shotsound.cpp, DoomerfallAmmoSounds.zs).
 
-DOOM.WAD E1M1 with play_drlax.bat's DRLA set and the Doomerfall mod, sound on through OpenAL Soft's null output (the
-ALSOFT_DRIVERS=null environment variable: the engine mixes as usual and nothing reaches a speaker), with
+DOOM.WAD E1M1 with play_drlax.bat's DRLA set and the Doomerfall mod, sound on at sound-effect volume 0 (the engine mixes
+as usual and nothing is heard; OpenAL Soft's null output gave no voices), with
 +set dd_ammosound_test <tier>. The player fires a few DRLA shell and bullet guns three times each, then reloads.
 The engine logs every sound it gives an ammo's change to ("ammo sound: ..."). For each tier:
   - Regular (0): no sound is changed.
@@ -38,6 +38,7 @@ class E1Sound : EventHandler
 		PlayerInfo p = players[consoleplayer];
 		let mo = p.mo;
 		if (!mo || level.maptime < 15) return;
+		if (level.maptime == 15) S_ResumeSound(false); // a window that never has focus starts with sound paused
 		static const String Guns[] = { %GUNS% };
 		p.attackdown = false;
 		if (step >= Guns.Size()) return;
@@ -84,13 +85,13 @@ class E1Sound : EventHandler
 
 def run(exe, files, work, name, extra):
     out = work / f"{name}.out"
-    env = dict(os.environ, ALSOFT_DRIVERS="null")
+    env = dict(os.environ)
     # Sound keeps playing in a window that never gets focus (a private desktop): set before the first pause.
     (work / f"{name}.ini").write_text("[GlobalSettings]\ni_soundinbackground=true\ni_pauseinbackground=false\n")
     args = [str(exe), "-iwad", str(IWAD), "-file", *map(str, files), "-config", str(work / f"{name}.ini"),
             "-noautoload", "-noactivate", "-stdout", "-nomonsters", "+i_pauseinbackground", "0",
             "+vid_activeinbackground", "1", "+vid_lowerinbackground", "0", "+vid_fullscreen", "0", "-width", "320",
-            "-height", "200", "-skill", "3", "+snd_backend", "openal", "+i_soundinbackground", "1", *extra, "+map", "E1M1"]
+            "-height", "200", "-skill", "3", "+snd_backend", "openal", "+snd_sfxvolume", "0", "+snd_musicvolume", "0", "-nomusic", "+i_soundinbackground", "1", *extra, "+map", "E1M1"]
     with open(out, "wb") as f:
         p = subprocess.Popen(args, cwd=work, stdout=f, stderr=subprocess.STDOUT, env=env)
         deadline = time.monotonic() + 120
