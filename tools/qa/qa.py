@@ -506,7 +506,18 @@ def use_door(x, y, z, nx, ny, seconds):
             p = command(["pos"])
             if p.get("ok") and p.get("map") != before.get("map"):
                 time.sleep(1.0)
-                return {"ok": True, "result": "through", "from_map": before.get("map"), "map": p["map"], "pos": command(["pos"]), "walk": walked}
+                # A building can greet the player with a Daggerfall box that holds Doom paused until dismissed (a
+                # player presses a key): close it with the test console command, and wait out the building's conversion.
+                after = command(["pos"])
+                for i in range(40):
+                    if after.get("ok"):
+                        break
+                    if i % 4 == 0:
+                        command(["con", "dd_qa_closeui"])
+                        note("closed_box", map=p["map"])
+                    time.sleep(1.0)
+                    after = command(["pos"])
+                return {"ok": True, "result": "through", "from_map": before.get("map"), "map": p["map"], "pos": after, "walk": walked}
         walked = goto(x + nx * 28, y + ny * 28, z, 5, quiet=True)  # Closer, and try again.
     return {"ok": False, "error": "Use at the door did not change the map", "door": [x, y, z], "pos": command(["pos"])}
 
