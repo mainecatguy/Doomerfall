@@ -148,6 +148,8 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     case "inventory": Write(Reply(id, "\"items\":" + Inventory())); break;
                     case "stats": Write(Reply(id, Stats())); break;
                     case "riddle": Riddle(id, rest); break;
+                    case "power": Write(Reply(id, Power())); break;
+                    case "quest": Write(Reply(id, QuestState(rest))); break;
                     default: Write(Fail(id, "unknown Daggerfall command " + verb)); break;
                 }
             }
@@ -536,6 +538,60 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 rows.Add(Q(it.LongName + (it.stackCount > 1 ? " x" + it.stackCount : "") + (it.IsEquipped ? " (equipped)" : "")));
             }
             return "[" + string.Join(",", rows.ToArray()) + "]";
+        }
+
+        // Read-only: each running quest whose name contains `part` (all when empty): tasks set, people (placed at, hidden),
+        // foes with each member's pack leader id as Doom's monster id (the bot's `reach <id>`), items (carried or not).
+        static string QuestState(string part)
+        {
+            var rows = new List<string>();
+            foreach (ulong uid in QuestMachine.Instance.GetAllActiveQuests())
+            {
+                Quest q = QuestMachine.Instance.GetQuest(uid);
+                if (q == null || q.QuestTombstoned || q.QuestName.IndexOf(part, StringComparison.OrdinalIgnoreCase) < 0)
+                    continue;
+                var tasks = new List<string>();
+                foreach (Quest.TaskState t in q.GetTaskStates())
+                    if (t.set)
+                        tasks.Add(Q(t.symbol.Name));
+                var people = new List<string>();
+                foreach (Person p in q.GetAllResources(typeof(Person)))
+                {
+                    Symbol at = p.GetAssignedPlaceSymbol();
+                    people.Add(Q(p.Symbol.Original + " " + p.DisplayName + (at == null ? "" : " at " + at.Original) + (p.IsHidden ? " (hidden)" : "")));
+                }
+                var foes = new List<string>();
+                foreach (Foe f in q.GetAllResources(typeof(Foe)))
+                    for (int m = 0; m < Math.Max(1, f.SpawnCount); m++)
+                        foes.Add(Q(string.Format("{0} {1} {2:x16}", f.Symbol.Original, f.FoeType,
+                            DoomerfallMonsters.MakeId(DoomerfallMonsters.FoeMemberHash(DoomerfallMonsters.FoeHash(q.UID, f.Symbol.Name), m), 0))));
+                var items = new List<string>();
+                foreach (Item i in q.GetAllResources(typeof(Item)))
+                    items.Add(Q(i.Symbol.Original + " " + (i.DaggerfallUnityItem != null ? i.DaggerfallUnityItem.LongName : "-") +
+                        (i.DaggerfallUnityItem != null && GameManager.Instance.PlayerEntity.Items.Contains(i.DaggerfallUnityItem) ? " (carried)" : "")));
+                rows.Add("{\"quest\":" + Q(q.QuestName) + ",\"title\":" + Q(q.DisplayName) + ",\"tasks_set\":[" + string.Join(",", tasks.ToArray()) +
+                    "],\"people\":[" + string.Join(",", people.ToArray()) + "],\"foes\":[" + string.Join(",", foes.ToArray()) +
+                    "],\"items\":[" + string.Join(",", items.ToArray()) + "]}");
+            }
+            return "\"running\":[" + string.Join(",", rows.ToArray()) + "]";
+        }
+
+        // Setup for the main quest dungeon saves (tools/mainquest/dungeon_saves.py): a very powerful character with
+        // tools. Every attribute and skill 100, health, fatigue and magicka full, 50 lockpicks and 100,000 gold.
+        static string Power()
+        {
+            var p = GameManager.Instance.PlayerEntity;
+            for (int i = 0; i < Entity.DaggerfallStats.Count; i++)
+                p.Stats.SetPermanentStatValue(i, 100);
+            for (int i = 0; i < Entity.DaggerfallSkills.Count; i++)
+                p.Skills.SetPermanentSkillValue(i, (short)100);
+            if (DoomerfallLockpick.Count(p.Items) < 50)
+                p.Items.AddItem(new DoomerfallLockpickItem(50 - DoomerfallLockpick.Count(p.Items)));
+            p.GoldPieces = Math.Max(p.GoldPieces, 100000);
+            p.CurrentHealth = p.MaxHealth;
+            p.CurrentFatigue = p.MaxFatigue;
+            p.CurrentMagicka = p.MaxMagicka;
+            return Stats() + ",\"lockpicks\":" + DoomerfallLockpick.Count(p.Items);
         }
 
         static string Stats()

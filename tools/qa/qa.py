@@ -54,6 +54,10 @@
   qa.py open <what>              Press the player's key for a Daggerfall screen: travel, rest, inventory, journal,
                                  character, map, spellbook, status, transport, skills (Doom's netevent bindings).
   qa.py quests | journal | inventory | stats   Active quests; journal entries; carried items; hp, gold, place, time.
+  qa.py quest [name part]        Running quests: tasks set, people (where placed, hidden), foes with Doom ids for
+                                 `reach <id>`, quest items (carried or not).
+  qa.py power                    Setup: every attribute and skill 100, 50 lockpicks, 100,000 gold, full health
+                                 (the main quest dungeon saves, tools/mainquest/dungeon_saves.py).
   qa.py riddle [index]           Setup: Daggerfall's riddle box for action text 5400+index (default 6, answer "one").
   qa.py doors [kind]             Town building doors here (Gothway Garden): n, kind (Temple, GuildHall, Tavern...).
   qa.py door <n|kind>            Setup: teleport to the front of that building door, facing it. Then `use` enters.
@@ -95,7 +99,7 @@ POINTS = next((p for p in map(Path, [os.environ.get("DDQA_POINTS", ""), str(PLAY
 QA = SESSION / "qa"
 INBOX, OUTBOX = QA / "inbox.txt", QA / "outbox.jsonl"
 DF_INBOX, DF_OUTBOX = QA / "df_inbox.txt", QA / "df_outbox.jsonl"  # Daggerfall's own reader (DoomerfallQaTest.cs)
-DF_VERBS = ("window", "choose", "type", "press", "quests", "journal", "inventory", "stats", "riddle")
+DF_VERBS = ("window", "choose", "type", "press", "quests", "journal", "inventory", "stats", "riddle", "power", "quest")
 OPEN = {"travel": "df_fast_travel", "rest": "df_rest", "inventory": "df_inventory", "journal": "df_journal", "character": "df_character",
         "map": "df_map", "spellbook": "df_spellbook", "status": "df_status", "transport": "df_transport", "skills": "df_skills"}
 FATAL = ("DIED WITH FATAL", "VM execution aborted", "Execution could not continue", "Unable to open map")
@@ -819,7 +823,7 @@ def summary():
     setup = [l.split(" ", 1)[1] for l in INBOX.read_text().splitlines() if len(l.split()) > 1 and l.split()[1] in ("teleport", "god", "kill", "con", "autokill")
              and "df_cast" not in l and "crouch" not in l
              and not l.split(" ", 1)[1].startswith("con netevent df_")] if INBOX.exists() else []  # `open`: the player's own key binding, not setup
-    setup += [l.split(" ", 1)[1] for l in DF_INBOX.read_text().splitlines() if len(l.split()) > 1 and l.split()[1] == "riddle"] if DF_INBOX.exists() else []
+    setup += [l.split(" ", 1)[1] for l in DF_INBOX.read_text().splitlines() if len(l.split()) > 1 and l.split()[1] in ("riddle", "power")] if DF_INBOX.exists() else []
     events = lines()
     flights = [{k: o.get(k) for k in ("tic", "result", "from", "to")} for o in events if o.get("event") == "flew"]
     levitated = [{k: o.get(k) for k in ("tic", "result", "from", "to")} for o in events if o.get("event") == "levitated"]
