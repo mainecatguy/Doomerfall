@@ -340,7 +340,7 @@ class DoomerfallRiflesPerks : DoomerfallHitPart
 		DoomerfallShotTag tag;
 		if (!DoomerfallShots.Find(owner, inflictor, gun, skill, tag) || skill != DoomerfallRifles.RiflesSkill) return;
 		// DamageMultiply and Daggerfall's damage bonus came before this, so the flat damage is raised by them here.
-		double early = owner.DamageMultiply * (1 + Actor.DD_DamageBonusBp() / 10000.);
+		double early = owner.DamageMultiply * (1 + DoomerfallShots.BonusBp(inflictor) / 10000.);
 		int fired = tag ? tag.fireTic : level.maptime;
 		let c = DoomerfallCripple.Ensure(source);
 		double flat = 0;
