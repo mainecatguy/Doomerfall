@@ -22,11 +22,6 @@ to `work/refinement/`.
 
 - [Review when gun drawing is precalculated, where it's stored, and how it stays correct](queue/gunflash/05.opus.review-the-precalculations.md): a report for the owner on when the precalculations are made, where they are kept, and how they are maintained and invalidated. (**critical**, lane `gunflash`, approved 2026-12-14)
 
-## High
-
-- [Check Doom's collision against Daggerfall's models, castles and other exteriors first](queue/collisioncheck/01.opus.collision-against-daggerfall-meshes.md): a report on holes, invisible walls and missing collision at castles, dungeon exteriors, towns and interiors, and on which converter each uses. (**high**, lane `collisioncheck`, approved 2026-12-14)
-- [Invisible walls in dungeons where Daggerfall has open air](queue/dungeonair/01.opus.invisible-walls-open-air.md): Approved by the owner to investigate, 2026-12-14. Model: opus. Lane: `dungeonair` 01. (**high**, lane `dungeonair`, approved 2026-12-14)
-
 ## Medium
 
 - [Taking armor off by hotkey stops its enchantment](queue/hotkeyarmor/01.opus.hotkey-armor-enchantment-stays-on.md): Approved by the owner, 2026-12-14. Model: opus. Lane: `hotkeyarmor` 01. (**medium**, lane `hotkeyarmor`, approved 2026-12-14)

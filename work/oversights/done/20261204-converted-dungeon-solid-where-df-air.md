@@ -2,6 +2,7 @@
 
 Priority: high
 Feature: unknown
+Closed: 2026-12-14, by 01.opus.invisible-walls-open-air.md in lane dungeonair
 Summary: Verdict: needs a fix card.
 
 Source: 20261204-200853-r1-playercollision (card 01.opus.daggerfall-map-player-collision.md).

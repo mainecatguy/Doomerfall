@@ -134,11 +134,11 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 ### Solid collision that matches Daggerfall
 - Icon: 🧱
 - Status: started
-- Works: Dungeon walls, ramps, ceilings and building walls follow Daggerfall's shapes; the exact-shape converter is now the dungeon default.
-- Missing: Some invisible walls and false openings remain, and exact-shape towns are still behind a switch.
-- Open work: backlog/remaining-collision-mismatches.md, backlog/collision-45-degree-refit.md, backlog/collision-improvement-ideas.md, backlog/exact-collision-gameplay-effects.md, refinement/privateers-hold-bars-no-collision.md, queue/collisioncheck/01.opus.collision-against-daggerfall-meshes.md, queue/dungeonair/01.opus.invisible-walls-open-air.md
+- Works: Dungeon walls, ramps, ceilings and building walls follow Daggerfall's shapes; exact-shape maps are the default for dungeons, towns, castles and building interiors; countryside keeps and building interiors match Daggerfall closely.
+- Missing: Castle Daggerfall's and Castle Wayrest's palace walls and one L-shaped town house can be walked through, Castle Daggerfall's east and south wall walks have no top, and dungeons still have invisible walls where Daggerfall has open air.
+- Open work: backlog/remaining-collision-mismatches.md, backlog/collision-45-degree-refit.md, backlog/collision-improvement-ideas.md, backlog/exact-collision-gameplay-effects.md, refinement/privateers-hold-bars-no-collision.md, backlog/dungeon-open-air-converter-causes.md, backlog/walk-through-palaces-and-town-house.md
 - Lanes: collisionshape, collisionmetric, flatcollision, exteriorcollision, playercollision, doorsolid
-- Checked: 2026-12-13
+- Checked: 2026-12-14
 - Test save: none
 - Playtested: not done
 - Feedback: not done
@@ -187,7 +187,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Both games save and load together, with autosaves on map changes, and a plain Daggerfall save can load from Doom's title.
 - Missing: Old saves can fail to load after the map converter changes, and saving during a level-up is unsafe.
-- Open work: oversights/20261212-converter-change-breaks-dungeon-saves.md, oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md, oversights/20261214-doom-crash-loading-mainquest-dungeon-saves.md
+- Open work: oversights/20261212-converter-change-breaks-dungeon-saves.md, oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md, oversights/20261214-doom-crash-loading-mainquest-dungeon-saves.md, oversights/20261214-castle-guards-gone-after-loading.md
 - Lanes: sync, autosaves, plainsaves, loadfreeze, loadspeed, loadprofile, loadscreen, newgameesc
 - Checked: 2026-12-13
 - Test save: none
@@ -925,7 +925,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Daggerfall's travel map moves both games to the same place, with a danger word, logbook travel and a transport menu on T.
 - Missing: Travel can end in the overworld, has no loading pause, and Doom monsters do not block it.
-- Open work: oversights/20261212-fast-travel-ends-in-overworld.md, oversights/20261212-fast-travel-no-loading-pause.md, backlog/doom-monsters-block-fast-travel.md
+- Open work: oversights/20261212-fast-travel-ends-in-overworld.md, backlog/doom-monsters-block-fast-travel.md
 - Lanes: fasttravel, travelhint, traveloptions, devtravel, teleport, sheettravel
 - Checked: 2026-12-13
 - Test save: none
