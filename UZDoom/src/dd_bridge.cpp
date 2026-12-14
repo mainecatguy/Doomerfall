@@ -3034,7 +3034,7 @@ static void BridgeFrame();
 void DD_BridgeFrame()
 {
 	DD_PredictAlarmTestFrame();
-	const bool predicted = gamestate == GS_LEVEL && NetworkEntityManager::IsPredicting();
+	const bool predicted = session && gamestate == GS_LEVEL && NetworkEntityManager::IsPredicting();	// stock play: untouched
 	if (predicted) P_UnPredictClient();
 	BridgeFrame();
 	if (predicted && gamestate == GS_LEVEL && players[consoleplayer].mo) P_PredictClient();
