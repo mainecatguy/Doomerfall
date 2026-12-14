@@ -130,6 +130,15 @@ if inbox:  # the note taker
         features = reports.parent / "features.md"
         features.write_text(re.sub(r"(?m)^- Status: started$", "- Status: playable", features.read_text(encoding="utf-8")), encoding="utf-8", newline="\\n")
         batch.rename(reports / "triaged" / batch.name)
+elif "## Checker 1" in text:  # corrects what the checkers found
+    changelog = Path(re.search(r"The paths are under `([^`]+)`", text).group(1)) / "CHANGELOG.md"
+    changelog.write_text(changelog.read_text(encoding="utf-8").replace("Fake line", "Corrected line"), encoding="utf-8", newline="\\n")
+    out["result"] = "FIXED: " + str(text.count("WRONG: fake")) + " reports"
+elif "You are checking records" in text:  # a checker. The second one fails when the test asks for it
+    if "high" in sys.argv and Path(__file__).with_name("fail_checker").exists():
+        sys.exit(1)
+    written = Path(re.search(r"What was written: `([^`]+)`", text).group(1)).read_text(encoding="utf-8")
+    out["result"] = "- WRONG: fake" if "+- Fake line" in written else "No mistakes found."
 else:  # the concern checker
     out["structured_output"] = {"verdicts": [{"file": f, "verdict": "not real", "evidence": 'Fake "check".'}
                                              for f in re.findall(r"(?m)^- (oversights/\\S+)", text)]}
@@ -187,6 +196,7 @@ def flow(root, git):
     batch = batches[-1].read_text(encoding="utf-8") if batches else ""
     check("the note taker ran once, on what was merged", len(batches) == 1 and all(x in batch for x in (
         "done/01.opus.test-lantern-card.md", "done/02.opus.test-second-card.md", "Merge testlane 01 and 02", "work/notes/29990101-lanterns.md")), out + batch)
+    check("two checkers read what was written and their findings were corrected", "FIXED: 2 reports" in out, out)
     check("finish reports a changed status", "started -> playable" in out or "Status: started" not in text("features.md"), out)
     code, out = tool("finish", *fake)
     check("the next group starts where the last one ended", code == 2 and "nothing was merged" in out, out)
@@ -194,7 +204,16 @@ def flow(root, git):
         check(f"closed: {rel}", (work / rel).is_file() and f"Closed: {TODAY}" in text(rel))
     check("no list names them any more", not any("test-lantern-card" in text(n) or "test-lanterns" in text(n) or "lantern-crash" in text(n)
                                                  for n in ("todo.md", "backlog.md", "suspectedoversights.md", "features.md")))
-    check("the note taker could write the changelog", "Fake line for 01.opus.test-lantern-card.md, 02.opus" in (root / "CHANGELOG.md").read_text(encoding="utf-8"))
+    check("the note taker could write the changelog", "Corrected line for 01.opus.test-lantern-card.md, 02.opus" in (root / "CHANGELOG.md").read_text(encoding="utf-8"))
+    put(root, "fail_checker", "")
+    put(work, "agent-reports/merged-29990101-000000.md", "# Merged work\n\n- `work/queue/testlane/done/03.opus.test-third-card.md`\n")
+    done = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(root / "scripts/overnight/take_notes.ps1"),
+                           "-Lane", "merge", "-RunDir", str(fake[1]), "-ClaudeExe", sys.executable, "-ClaudePrefix", fake[5]],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+    check("a failed checker is reported and the other one still counts", "NOT CHECKED by 1 of 2" in done.stdout
+          and "FIXED: 1 reports" in done.stdout, done.stdout + done.stderr)
+    check("the note taker leaves no lock or copies behind", not (work / ".take-notes.lock").exists()
+          and not list(fake[1].glob("take-notes/*-records")))
     check("the leftover question stays listed", "Test lantern color (no card waiting)" in text("questions.md"))
     code, out = tool("close", "20260102-test-lantern-color.md", "--why", "yellow")
     check("an answer must be recorded as a decision first", code == 2 and "decisions" in out, out)

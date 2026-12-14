@@ -561,7 +561,7 @@ def take_notes(root, args):
     statuses = lambda: {name: values.get("Status") for name, values in Work(root).features.items()}
     before = statuses()
     command = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(root / "scripts/overnight/take_notes.ps1"),
-               "-Lane", "merge", "-RunDir", str(args.run_dir or root.with_name(root.name + "-loop")), "-TimeoutMinutes", "18"]
+               "-Lane", "merge", "-RunDir", str(args.run_dir or root.with_name(root.name + "-loop")), "-TimeoutMinutes", "18", "-MaxUsd", "3"]
     for flag, value in (("-ClaudeExe", args.claude_exe), ("-ClaudePrefix", args.claude_prefix)):
         command += [flag, value] if value else []
     print("starting the note taker", flush=True)
