@@ -30,5 +30,9 @@ const uint32_t *DD_TintTestPixels(const char *cls, int material, FTextureID src,
 // Frees a converted set (as eviction does). Whether the gun in hand would show the loaded ammo's flash.
 void DD_TintTestFree(const char *cls, int material, int ammo = -1);
 bool DD_TintTestTakesFlashes(const char *cls);
+// Forgets everything of this gun (-ddflashtime): frees its sets and drops its prepared frames and layers and, unless
+// keepFile, its disk cache file. ReadMs: the time the set's last queueing spent reading sources at once (game thread).
+void DD_TintTestForget(const char *cls, bool keepFile);
+double DD_TintTestReadMs(const char *cls, int material, int ammo = -1);
 // The pre-shot frame the set pairs with this firing frame (invalid for a normal frame).
 FTextureID DD_TintTestPre(const char *cls, int material, FTextureID src);

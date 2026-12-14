@@ -3,6 +3,7 @@
 // Exactness follows dd_tint_core.cpp's notes: numpy's FMA chain for OKLab, pairwise sums, linear percentiles, x ** .5 as
 // sqrt, x ** 2 as x * x, np.rint and round() as round-half-even.
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -18,6 +19,12 @@ static constexpr int W = CanvasW, H = CanvasH, N = W * H;
 static const double PI = 3.141592653589793238462643383279502884, R2D = 180.0 / PI, D2R = PI / 180.0;
 
 const char *const AmmoNames[NAMMO] = {"Regular", "Steel", "Silver", "Moonstone", "Dwemer", "Adamantium", "Orichalcum", "Mithril", "Ebony", "Daedric"};
+
+const char *const StageNames[NSTAGE] = {"tint", "pick", "split", "ammo", "compose", "metal"};
+std::atomic<int64_t> stageNs[NSTAGE];
+static int64_t NowNs() { return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+StageClock::StageClock(Stage s) : stage(s), t0(NowNs()) {}
+StageClock::~StageClock() { stageNs[stage] += NowNs() - t0; }
 
 // ================================================================ the owner's tables (decompose.py, ammo_fx.py)
 
@@ -268,53 +275,69 @@ static const double MIN_COVERAGE = .5, MATCH_DL = .06, EDGE_MAX_L = .45, OVERLAY
 	HALO_HUE0 = 15, HALO_HUE1 = 65, HALO_MIN_SAT = .3, HALO_MAX_SHARE = .2;
 static const int LIGHT_MIN8 = 6, EDGE_REACH = 2, FLAME_MIN8 = 150;
 
-// decompose.align_whole: the one shift of P that makes the most pixels identical to F.
-static void AlignWhole(const uint8_t *F, const uint8_t *P, int &by, int &bx)
+// decompose.align_whole: the one shift of P that makes the most pixels identical to F (the first in (sy, sx) order on a
+// tie). Returns that count: pixels drawn in both, with the same colour.
+int AlignWhole(const uint8_t *F, const uint8_t *P, int &by, int &bx)
 {
 	const int reach = ALIGN_REACH;
 	int ymin = H, ymax = -1, xmin = W, xmax = -1;
 	for (int i = 0; i < N; i++)
 		if (On(F, i) || On(P, i)) { const int y = i / W, x = i % W; ymin = std::min(ymin, y); ymax = std::max(ymax, y); xmin = std::min(xmin, x); xmax = std::max(xmax, x); }
 	by = bx = 0;
-	if (ymax < 0) return;
+	if (ymax < 0) return 0;
 	const int y0 = std::max(ymin - reach, 0), x0 = std::max(xmin - reach, 0);
 	const int bh = std::min(ymax + reach + 1, H) - y0, bw = std::min(xmax + reach + 1, W) - x0;
-	vector<int32_t> f(size_t(bh) * bw), p(size_t(bh) * bw);	// packed colours, with fillers that never match
+	const int32_t NoF = 1 << 24, NoP = 1 << 25;	// fillers for empty pixels: they never match
+	vector<int32_t> f(size_t(bh) * bw), p(size_t(bh) * bw);	// packed colours
 	for (int y = 0; y < bh; y++)
 		for (int x = 0; x < bw; x++)
 		{
 			const int i = (y0 + y) * W + x0 + x;
 			const uint8_t *a = F + i * 4, *b = P + i * 4;
-			f[y * bw + x] = a[3] ? (a[0] << 16 | a[1] << 8 | a[2]) : 1 << 24;
-			p[y * bw + x] = b[3] ? (b[0] << 16 | b[1] << 8 | b[2]) : 1 << 25;
+			f[y * bw + x] = a[3] ? (a[0] << 16 | a[1] << 8 | a[2]) : NoF;
+			p[y * bw + x] = b[3] ? (b[0] << 16 | b[1] << 8 | b[2]) : NoP;
 		}
+	// Only F's drawn pixels can match, so each shift compares only F's runs of drawn pixels, row by row.
+	struct Run { int y, x0, x1; };
+	vector<Run> runs;
+	for (int y = 0; y < bh; y++)
+		for (int x = 0; x < bw; x++)
+			if (f[y * bw + x] != NoF)
+			{
+				const int start = x;
+				while (x < bw && f[y * bw + x] != NoF) x++;
+				runs.push_back({y, start, x});
+			}
 	int best = -1;
 	for (int sy = -reach; sy <= reach; sy++)
 		for (int sx = -reach; sx <= reach; sx++)
 		{
 			int n = 0;
-			for (int y = std::max(0, sy); y < std::min(bh, bh + sy); y++)
+			for (const Run &r : runs)
 			{
-				const int32_t *fr = &f[y * bw], *pr = &p[(y - sy) * bw - sx];
-				for (int x = std::max(0, sx); x < std::min(bw, bw + sx); x++) n += fr[x] == pr[x];
+				if (r.y - sy < 0 || r.y - sy >= bh) continue;
+				const int32_t *fr = &f[r.y * bw], *pr = &p[(r.y - sy) * bw - sx];
+				for (int x = std::max(r.x0, sx), end = std::min(r.x1, bw + sx); x < end; x++) n += fr[x] == pr[x];
 			}
 			if (n > best) { best = n; by = sy; bx = sx; }
 		}
+	return best;
 }
 
-int PickPre(const uint8_t *F, const vector<const uint8_t *> &candidates)	// decompose.pick_pre
+Pick PickPre(const uint8_t *F, const vector<const uint8_t *> &candidates)	// decompose.pick_pre
 {
-	int best = -1, bestI = -1, drawn = 0;
+	const StageClock clock(StagePick);
+	int drawn = 0, best = -1;
 	for (int i = 0; i < N; i++) drawn += On(F, i);
+	Pick pick;
 	for (size_t c = 0; c < candidates.size(); c++)
 	{
-		int sy, sx; AlignWhole(F, candidates[c], sy, sx);
-		const Image Q = Shift(candidates[c], sy, sx);
-		int n = 0;
-		for (int i = 0; i < N; i++) n += On(F, i) && On(Q, i) && !Differs(F + i * 4, &Q[i * 4], 1);
-		if (n > best) { best = n; bestI = int(c); }
+		int sy, sx;
+		const int n = AlignWhole(F, candidates[c], sy, sx);	// the pixels the shifted candidate draws identically
+		if (n > best) { best = n; pick = {int(c), sy, sx}; }
 	}
-	return best >= .3 * drawn ? bestI : -1;
+	if (best < .3 * drawn) pick.index = -1;
+	return pick;
 }
 
 // decompose.unlit: F's `own` pixels with the colour (OKLab a, b) of P; where P draws nothing, its nearest.
@@ -393,8 +416,9 @@ static Mask NotFlashArea(const char *frame)	// decompose.not_flash_area, or empt
 	return {};
 }
 
-Decomp Decompose(const uint8_t *F, const uint8_t *P, const ddtint::GunColours &gc, const char *frame, bool haloGun)
+Decomp Decompose(const uint8_t *F, const uint8_t *P, int sy, int sx, const ddtint::GunColours &gc, const char *frame, bool haloGun)
 {
+	const StageClock clock(StageSplit);
 	Mask drawn(N), gunColour(N);
 	VD LF(N, 0), satF(N, 0);
 	for (int i = 0; i < N; i++)
@@ -403,7 +427,6 @@ Decomp Decompose(const uint8_t *F, const uint8_t *P, const ddtint::GunColours &g
 		gunColour[i] = gc.t[ColourKey(F + i * 4)];
 		if (drawn[i]) { LF[i] = Lightness(F + i * 4); satF[i] = Saturation(F + i * 4); }
 	}
-	int sy, sx; AlignWhole(F, P, sy, sx);
 	const Image Pa = Shift(P, sy, sx);
 
 	const Mask notFlash = NotFlashArea(frame);
@@ -712,6 +735,7 @@ static Image Lance(const Image &flash, const Mask &gun)
 
 Shot ApplyAmmo(const Decomp &d, int ammo, const char *gunName)	// ammo_fx.apply, up to the metal
 {
+	const StageClock clock(StageAmmo);
 	const std::string gun = gunName ? gunName : "";
 	Shot s; s.flash = d.flash; s.halo = d.halo; s.change = d.change;
 	const Rim rim(d.flash);
@@ -795,11 +819,13 @@ static Image LitGun(const Decomp &d, const VD &change, int metal)
 
 void Compose(const Decomp &d, const Shot &s, int metal, uint8_t *out)	// the end of ammo_fx.apply, and recolour.rebuild
 {
+	const StageClock clock(StageCompose);
 	const double scale = std::min(s.kept, 1.0);
 	const Image *gun = &d.gun; Image metalGun;
 	const VD *change = &s.change; VD none;
 	if (metal >= 0)
 	{
+		const StageClock metalClock(StageMetal);
 		VD lit(s.change.size());
 		for (size_t k = 0; k < lit.size(); k++) lit[k] = scale * s.change[k];
 		metalGun = LitGun(d, lit, metal); gun = &metalGun;

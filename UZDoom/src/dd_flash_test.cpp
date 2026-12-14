@@ -120,6 +120,8 @@ int CheckChoice(const std::filesystem::path &file, int &takes)
 }
 }
 
+void DD_FlashTimeTick(FLevelLocals *Level);
+
 // From DD_TintTestTick, every tic. Does nothing without -ddflashtest or -ddflashammo.
 void DD_FlashTestTick(FLevelLocals *Level)
 {
@@ -138,6 +140,7 @@ void DD_FlashTestTick(FLevelLocals *Level)
 			while (std::getline(f, line)) if (!line.empty()) all += line + "; ";
 			AddCommandString(all.c_str());
 		}
+	DD_FlashTimeTick(Level);	// dd_flash_time.cpp: -ddflashtime
 	if (state != 0 || Level->maptime < 5) return;
 	state = 1;
 	const std::filesystem::path root = Args->CheckValue(FArg_ddflashtest);

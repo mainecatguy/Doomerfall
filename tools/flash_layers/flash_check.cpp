@@ -46,9 +46,10 @@ int main(int argc, char **argv)
 		if (names.empty()) names = normal;
 		std::vector<const uint8_t *> cands;
 		for (auto &m : names) cands.push_back(frame(m).data());
-		const int pick = ddflash::PickPre(frame(k).data(), cands);
-		const std::string &P = pick >= 0 ? names[pick] : pre;
-		decomps[k] = ddflash::Decompose(frame(k).data(), frame(P).data(), gc, k.c_str(), ddflash::IsHaloGun(gun.c_str()));
+		ddflash::Pick pick = ddflash::PickPre(frame(k).data(), cands);
+		const std::string &P = pick.index >= 0 ? names[pick.index] : pre;
+		if (pick.index < 0) ddflash::AlignWhole(frame(k).data(), frame(P).data(), pick.sy, pick.sx);
+		decomps[k] = ddflash::Decompose(frame(k).data(), frame(P).data(), pick.sy, pick.sx, gc, k.c_str(), ddflash::IsHaloGun(gun.c_str()));
 	}
 	long long total = 0;
 	std::vector<uint8_t> out(bytes);

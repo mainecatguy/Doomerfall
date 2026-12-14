@@ -91,7 +91,7 @@ struct Set
 	std::atomic<int> left{0}, pickupLeft{0};
 	bool queued = false;			// game thread only: sources read and frames handed to the worker
 	bool inHand = false;			// drawn as the gun in hand at least once (for the log)
-	int64_t lastDrawMs = 0, queuedNs = 0;
+	int64_t lastDrawMs = 0, queuedNs = 0, readNs = 0;	// readNs: reading the sources Queue read at once
 	std::atomic<int64_t> workNs{0}, doneNs{0};
 	size_t bytes = 0;
 };
@@ -235,8 +235,17 @@ void BuildGunColours(Set *s)
 	for (Entry *g : s->gcFrames) s->gc->Add(g->in.data(), g->cw, g->ch);
 }
 
+// The normal frames a firing frame may be split against (decompose.decompose_gun): those of its own sprite set (the
+// same four letters), or all of them when it has none.
+std::vector<Entry *> PreCandidates(const Set *s, const Entry *firing)
+{
+	std::vector<Entry *> same;
+	for (Entry *n : s->gcFrames) if (!strnicmp(n->src->GetName().GetChars(), firing->src->GetName().GetChars(), 4)) same.push_back(n);
+	return same.empty() ? s->gcFrames : same;
+}
+
 // A firing frame's layers (decompose.decompose_gun), made on first use and shared by every set of the gun: the frame
-// with the normal frame of its sprite set that matches best, or else its planned pre-shot frame.
+// with the candidate normal frame that matches best, or else its planned pre-shot frame.
 const ddflash::Decomp &FlashLayers(Set *s, Entry *e)
 {
 	GunPrep &g = PrepFor(s);
@@ -246,17 +255,15 @@ const ddflash::Decomp &FlashLayers(Set *s, Entry *e)
 	std::vector<uint8_t> F, P;
 	PlaceOnCanvas(e, F);
 	const FString name = e->src->GetName().MakeUpper();
-	std::vector<Entry *> same;
-	for (Entry *n : s->gcFrames) if (!strnicmp(n->src->GetName().GetChars(), name.GetChars(), 4)) same.push_back(n);
-	if (same.empty()) same = s->gcFrames;
+	const std::vector<Entry *> same = PreCandidates(s, e);
 	std::vector<std::vector<uint8_t>> canvases(same.size());
 	std::vector<const uint8_t *> candidates;
 	for (size_t i = 0; i < same.size(); i++) { PlaceOnCanvas(same[i], canvases[i]); candidates.push_back(canvases[i].data()); }
-	const int pick = ddflash::PickPre(F.data(), candidates);
-	if (pick >= 0) P.swap(canvases[pick]);
-	else PlaceOnCanvas(e->pre, P);
-	d = std::make_unique<ddflash::Decomp>(ddflash::Decompose(F.data(), P.data(), *s->gc, name.GetChars(), ddflash::IsHaloGun(s->name.GetChars())));
-	const size_t bytes = d->gun.size() * 4 + d->change.size() * sizeof(double) + d->light.size();
+	ddflash::Pick pick = ddflash::PickPre(F.data(), candidates);
+	if (pick.index >= 0) P.swap(canvases[pick.index]);
+	else { PlaceOnCanvas(e->pre, P); ddflash::AlignWhole(F.data(), P.data(), pick.sy, pick.sx); }
+	d = std::make_unique<ddflash::Decomp>(ddflash::Decompose(F.data(), P.data(), pick.sy, pick.sx, *s->gc, name.GetChars(), ddflash::IsHaloGun(s->name.GetChars())));
+	const size_t bytes = d->gun.size() + d->flash.size() + d->halo.size() + d->change.size() * sizeof(double) + d->light.size();
 	g.bytes += bytes; prepBytes += bytes;
 	return *d;
 }
@@ -282,11 +289,11 @@ void FlashFrame(Entry *e)
 	}
 }
 
-// Converts one frame on the worker: a firing frame on the canvas with its pre-shot frame, any other frame on its crop.
+// Converts one frame on the worker (not a flash frame): a firing frame on the canvas with its pre-shot frame, any other
+// frame on its crop.
 void Convert(Entry *e, std::vector<uint8_t> &out)
 {
 	Set *s = e->set;
-	if (e->flashOut) { FlashFrame(e); return; }
 	if (s->mat < 0)	// the gun's own look: only its firing frames change
 	{
 		for (int y = 0; y < e->ch; y++)
@@ -340,7 +347,8 @@ void Work()
 		}
 		const int64_t t0 = NowNs();
 		e->px.assign(PixelCount(e), 0);
-		if (e->cw > 0) Convert(e, out);
+		if (e->cw > 0 && e->flashOut) FlashFrame(e);
+		else if (e->cw > 0) { const ddflash::StageClock clock(ddflash::StageTint); Convert(e, out); }
 		if (!e->keepIn) { std::vector<uint8_t>().swap(e->in); std::vector<uint8_t>().swap(e->full); }
 		const int64_t t1 = NowNs();
 		bool last;
@@ -505,6 +513,7 @@ void Queue(Set *s, bool front)
 		else s->unread.push_back(e);
 	}
 	const int64_t t1 = NowNs();
+	s->readNs = t1 - t0;
 	s->queued = true;
 	s->workNs = 0;
 	s->queuedNs = t1;
@@ -548,8 +557,8 @@ Entry *AddLate(Set *s, FTextureID srcId, bool pickup, bool front)
 	Entry *e = AddEntry(s, srcId, pickup);
 	if (!e || !s->queued) return e;
 	ReadSource(e);
-	s->bytes += size_t(e->w) * e->h * 4;
-	bytesTotal += size_t(e->w) * e->h * 4;
+	s->bytes += PixelCount(e) * 4;
+	bytesTotal += PixelCount(e) * 4;
 	{
 		std::lock_guard<std::mutex> lock(mtx);
 		s->left++;
@@ -621,18 +630,14 @@ FName BaseName(const PClass *cls)
 	return baseOf[cls] = FName(n.GetChars());
 }
 
-// run.firing_pairs on the gun class's own states, in order: a frame shown in a Bright state is a firing frame; its
-// pre-shot frame is the nearest non-firing frame of the same sprite (earlier first, then later), else the nearest earlier
-// non-firing frame, else the first non-firing frame. A frame with two pre-shot frames keeps the first. The non-firing
-// frames give the gun colour table.
 // A set with a loaded ammo: its firing frames are redrawn whole on the Python's canvas, so a bigger flash is not cut off at
-// the sprite's edge. The normal frames are read whole too, to pick each firing frame's pre-shot frame (decompose.pick_pre).
-void PlanFlashes(Set *s, const std::vector<Entry *> &normal)
+// the sprite's edge. Their candidate normal frames are read whole too, to pick each one's pre-shot frame (decompose.pick_pre).
+void PlanFlashes(Set *s)
 {
-	for (Entry *e : normal) e->onCanvas = true;
 	for (Entry *e : s->entries)
 	{
 		if (!e->pre) continue;
+		for (Entry *n : PreCandidates(s, e)) n->onCanvas = true;
 		e->flashOut = e->keepIn = true;	// kept: another firing frame may be drawn from it (ammo_fx.SWAP_FRAME)
 		auto *tex = MakeGameTexture(new DDTintTexture(e, ddtint::CanvasW, ddtint::CanvasH),
 			FStringf("DDFLASH%d_%d_%d", e->src->GetID().GetIndex(), s->mat, s->ammo).GetChars(), ETextureType::Special);
@@ -643,6 +648,10 @@ void PlanFlashes(Set *s, const std::vector<Entry *> &normal)
 	}
 }
 
+// run.firing_pairs on the gun class's own states, in order: a frame shown in a Bright state is a firing frame; its
+// pre-shot frame is the nearest non-firing frame of the same sprite (earlier first, then later), else the nearest earlier
+// non-firing frame, else the first non-firing frame. A frame with two pre-shot frames keeps the first. The non-firing
+// frames give the gun colour table.
 void PlanFiring(Set *s, PClassActor *cls)
 {
 	if (!cls->ActorInfo()) return;
@@ -680,10 +689,10 @@ void PlanFiring(Set *s, PClassActor *cls)
 	}
 	s->gcFrames = normal;
 	for (Entry *e : normal) e->keepIn = true;
-	if (s->ammo >= 0) PlanFlashes(s, normal);
+	if (s->ammo >= 0) PlanFlashes(s);
 }
 
-// The set of this gun in this material, built (but not queued) on first use.
+// The set of this gun in this material with this loaded ammo, built (but not queued) on first use.
 Set *SetFor(const PClass *cls, int mat, int ammo = -1)
 {
 	const FName base = BaseName(cls);
@@ -741,8 +750,6 @@ int AskedMaterial(AActor *thing)
 	return sent ? -2 : -1;
 }
 
-// A gun Daggerfall holds: a weapon with a world pickup class or a world sprite (DoomerfallGuns.PickupFor). The fists
-// are not, so they stay untinted while the player's material token waits for the next gun.
 // viewer.takes_ammo_types: a gun fed by shells or bullets gets the ammo flashes. Owner: no rockets, energy or nano
 // weapons, and the plasmatic shrapnel shotguns count as energy (their flashes stay as drawn; materials still colour them).
 bool TakesNewFlashes(const PClass *cls)
@@ -759,6 +766,8 @@ bool TakesNewFlashes(const PClass *cls)
 	return known[cls] = fed;
 }
 
+// A gun Daggerfall holds: a weapon with a world pickup class or a world sprite (DoomerfallGuns.PickupFor). The fists
+// are not, so they stay untinted while the player's material token waits for the next gun.
 bool IsGun(const PClass *cls)
 {
 	static std::unordered_map<const PClass *, bool> known;
@@ -923,4 +932,25 @@ bool DD_TintTestTakesFlashes(const char *cls)
 {
 	PClassActor *c = PClass::FindActor(cls);
 	return c && TakesNewFlashes(c) && IsGun(c);
+}
+
+void DD_TintTestForget(const char *cls, bool keepFile)
+{
+	PClassActor *c = PClass::FindActor(cls);
+	if (!c) return;
+	const FName base = BaseName(c);
+	for (auto &kv : sets)
+		if (std::get<0>(kv.first) == base) { FreeSet(kv.second); kv.second->gc.reset(); }
+	auto it = preps.find(base.GetChars());
+	if (it == preps.end()) return;
+	prepBytes -= it->second->bytes;
+	std::error_code ec;
+	if (!keepFile && !it->second->file.path.empty()) std::filesystem::remove(it->second->file.path, ec);
+	preps.erase(it);
+}
+
+double DD_TintTestReadMs(const char *cls, int material, int ammo)
+{
+	PClassActor *c = PClass::FindActor(cls);
+	return c ? SetFor(c, material - 2, ammo)->readNs / 1e6 : -1;
 }
