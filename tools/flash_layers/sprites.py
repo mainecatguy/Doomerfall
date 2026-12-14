@@ -79,12 +79,16 @@ def frame(name):
 
 STATE = re.compile(r'^\s*"?([A-Z0-9_#\-]{4})"?\s+"?([A-Z\[\]\\^#]+)"?\s+-?\d+(.*)$', re.I)
 UNMARKED_SHOTS = {'STELC0'}      # firing frames DRLA doesn't mark Bright: the Stealth Rifle's second flash frame
+# Sprites DRLA marks Bright that are not shots: the Widowmaker's little screen (its Flash state shows the alt-fire mode,
+# lit because it glows). Not firing frames and not normal frames either: they keep no part in the flash work and are
+# coloured as plain frames (owner, 2026-12-14: "treat its little screen as a screen"). dd_flash.cpp IsNotShot matches it.
+NOT_SHOTS = {'WSMX', 'WSMS', 'WSMF', 'WSMN', 'WSMQ'}
 def frame_sequence(body):
-    """First-person frames in file order: (lump, is_bright). UNMARKED_SHOTS count as bright."""
+    """First-person frames in file order: (lump, is_bright). UNMARKED_SHOTS count as bright; NOT_SHOTS are left out."""
     st = re.search(r'States\s*\{(.*)', body, re.S | re.I); out = []
     for line in (st.group(1).splitlines() if st else []):
         m = STATE.match(line)
-        if not m or m[1].upper() in ('TNT1', '####', '----'): continue
+        if not m or m[1].upper() in ('TNT1', '####', '----') or m[1].upper() in NOT_SHOTS: continue
         bright = bool(re.search(r'\bbright\b', m[3], re.I))
         for c in m[2].upper():
             k = next((m[1].upper() + c + s for s in '018' if m[1].upper() + c + s in png), None)
