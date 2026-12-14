@@ -18,6 +18,17 @@ to `work/refinement/`.
 
 <!-- Written by scripts/tracking/tracking.py from here down. Do not edit: change the item's own file. -->
 
+## High
+
+- [Check Doom's collision against Daggerfall's models, castles and other exteriors first](queue/collisioncheck/01.opus.collision-against-daggerfall-meshes.md): a report on holes, invisible walls and missing collision at castles, dungeon exteriors, towns and interiors, and on which converter each uses. (**high**, lane `collisioncheck`, approved 2026-12-14)
+- [Invisible walls in dungeons where Daggerfall has open air](queue/dungeonair/01.opus.invisible-walls-open-air.md): Approved by the owner to investigate, 2026-12-14. Model: opus. Lane: `dungeonair` 01. (**high**, lane `dungeonair`, approved 2026-12-14)
+
+## Medium
+
+- [Taking armor off by hotkey stops its enchantment](queue/hotkeyarmor/01.opus.hotkey-armor-enchantment-stays-on.md): Approved by the owner, 2026-12-14. Model: opus. Lane: `hotkeyarmor` 01. (**medium**, lane `hotkeyarmor`, approved 2026-12-14)
+- [Check that a killed overworld pack is still dead when you walk back](queue/outdoorpacks/03.sonnet.dead-pack-still-there-after-walking-back.md): kill a pack outdoors, walk a couple of kilometres away, walk back, and see the bodies. (**medium**, lane `outdoorpacks`, approved 2026-12-14)
+- [Townspeople live and stop at real buildings, in as many places as intended](queue/townspeople/05.opus.real-homes-and-places.md): Approved by the owner, 2026-12-14. Model: opus. Lane: `townspeople` 05. (**medium**, lane `townspeople`, approved 2026-12-14)
+
 ## Held until a condition is met
 
 - [Review when gun drawing is precalculated, where it's stored, and how it stays correct](queue/gunflash/held/05.opus.review-the-precalculations.md): a report for the owner on when the precalculations are made, where they are kept, and how they are maintained and invalidated. (**critical**, lane `gunflash`, approved 2026-12-14, held: gunflash 01 to 04 must be merged first)

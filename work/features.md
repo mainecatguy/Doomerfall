@@ -136,7 +136,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: Dungeon walls, ramps, ceilings and building walls follow Daggerfall's shapes; the exact-shape converter is now the dungeon default.
 - Missing: Some invisible walls and false openings remain, and exact-shape towns are still behind a switch.
-- Open work: backlog/remaining-collision-mismatches.md, backlog/collision-45-degree-refit.md, backlog/collision-improvement-ideas.md, backlog/exact-collision-gameplay-effects.md, refinement/invisible-walls-open-air.md, refinement/privateers-hold-bars-no-collision.md
+- Open work: backlog/remaining-collision-mismatches.md, backlog/collision-45-degree-refit.md, backlog/collision-improvement-ideas.md, backlog/exact-collision-gameplay-effects.md, refinement/privateers-hold-bars-no-collision.md, queue/collisioncheck/01.opus.collision-against-daggerfall-meshes.md, queue/dungeonair/01.opus.invisible-walls-open-air.md
 - Lanes: collisionshape, collisionmetric, flatcollision, exteriorcollision, playercollision, doorsolid
 - Checked: 2026-12-13
 - Test save: none
@@ -400,7 +400,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: Seeded packs roam towns at night and the wilderness, and quest ambushes use them.
 - Missing: The pack system was rebuilt recently and the old backlog entry still calls it unbuilt.
-- Open work: none
+- Open work: queue/outdoorpacks/03.sonnet.dead-pack-still-there-after-walking-back.md
 - Lanes: outdoorpacks, outdoorredo
 - Checked: 2026-12-13
 - Test save: none
@@ -451,7 +451,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: People walk by day schedules, stand in pairs and circles, appear and vanish at real doors and stay dead when killed.
 - Missing: People with no street path to their goal do not walk.
-- Open work: questions/20261206-no-path-walks.md, refinement/townspeople-05-real-homes-and-places.md, refinement/townspeople-06-paths-on-the-real-map.md, refinement/townspeople-07-climb-and-open-doors.md
+- Open work: questions/20261206-no-path-walks.md, refinement/townspeople-06-paths-on-the-real-map.md, refinement/townspeople-07-climb-and-open-doors.md, queue/townspeople/05.opus.real-homes-and-places.md
 - Lanes: townspeople, npcs, npcwander, townhomes, townlookback, townscorpse, npckill
 - Checked: 2026-12-13
 - Test save: none
@@ -832,7 +832,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Number keys draw guns held in Daggerfall's hotkey table and a HUD row shows them.
 - Missing: Spells and items on hotkeys, and clothing.
-- Open work: backlog/doom-weapon-equipping-and-hotkeys.md, backlog/hotkey-clothing.md, refinement/hotkey-armor-enchantment-stays-on.md
+- Open work: backlog/doom-weapon-equipping-and-hotkeys.md, backlog/hotkey-clothing.md, queue/hotkeyarmor/01.opus.hotkey-armor-enchantment-stays-on.md
 - Lanes: hotkeys, hotkeyunique, hotkeylook
 - Checked: 2026-12-13
 - Test save: none
