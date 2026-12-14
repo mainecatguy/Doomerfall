@@ -14,7 +14,7 @@ static partial class Program
         public int Id, Block, FilePosition, NextPosition = -1, Next = -1;
         public long LoadId; // Daggerfall Unity's LoadID for this object (RDBLayout: block file position + record position)
         public string BlockName, Description = "FLT";
-        public bool IsFlat, IsDoor, TrapdoorTile;
+        public bool IsFlat, IsDoor, TrapdoorTile, SlidingTile;
         public uint Model, Trigger;
         public int Flag, Axis, Duration, Magnitude, Sound;
         public V3 Position;
@@ -62,6 +62,10 @@ static partial class Program
             // Flags 2-7 are +X, -X, +Y, -Y, +Z, -Z. The axis enum is -X, +X, -Y, +Y, -Z, +Z.
             if (flag > 1) { duration = 50; magnitude = axis * 8; axis = flag % 2 == 0 ? flag : flag - 2; }
             if (r.Axis == 11 && r.Description == "C0X") { axis = 3; forwardOnly = true; }
+            // The sinking floor tiles (TRP, action 1, axis 11, one per N0000007 block). Daggerfall Unity has no axis 11 and
+            // leaves them still. Read as down and one way, as Daggerfall Unity reads axis 11 on the C0X portcullis above.
+            // Axis 11's low bits are 3, down, as well. Their 1,782 units take the tile from its ledge to the block's floor.
+            if (IsSinkingTile(r)) { axis = 3; forwardOnly = true; }
             var unity = axis switch
             {
                 1 => new V3(magnitude, 0, 0), 2 => new V3(-magnitude, 0, 0), 3 => new V3(0, -magnitude, 0),
@@ -125,6 +129,10 @@ static partial class Program
     static bool IsFloorTile(DoorModel m) => m.Z1 - m.Z0 < Math.Min(m.X1 - m.X0, m.Y1 - m.Y0) / 4;
     // Every flat TRP model that turns on a hinge: action 8, or the special door actions 18 and 20.
     static bool IsTrapdoorTile(ActionRecord r, DoorModel m) => r.Description == "TRP" && r.Flag is 8 or 18 or 20 && IsFloorTile(m);
+    static bool IsSinkingTile(ActionRecord r) => r.Description == "TRP" && r.Flag == 1 && r.Axis == 11;
+    // Any other flat TRP mover, such as a sinking tile, also gets the tile's real shape, so it is walked on at its real height.
+    // It carries a body, like any action 1 to 7 mover.
+    static bool IsSlidingFloorTile(ActionRecord r, DoorModel m) => r.Description == "TRP" && r.Flag is >= 1 and <= 7 && IsFloorTile(m);
 
     // One layer of cells that covers the tile exactly and has its real thickness.
     static List<V3> FloorTileCells(DoorModel m)
@@ -288,7 +296,8 @@ static partial class Program
             // The same model can also be an ordinary mover elsewhere in the dungeon, so special doors keep their own cells.
             // A trapdoor tile uses its real shape on either action. The 16-unit grid puts its walking surface 16 units too high.
             r.TrapdoorTile = IsTrapdoorTile(r, model);
-            if ((IsSpecialDoorFlag(r.Flag) || r.TrapdoorTile) && !package.SpecialCells.ContainsKey(r.Model))
+            r.SlidingTile = IsSlidingFloorTile(r, model);
+            if ((IsSpecialDoorFlag(r.Flag) || r.TrapdoorTile || r.SlidingTile) && !package.SpecialCells.ContainsKey(r.Model))
             {
                 if (IsFloorTile(model))
                 {
@@ -359,7 +368,7 @@ static partial class Program
                 $"A {r.Id} {r.Kind} {r.Flag} {trigger} {r.Next} {r.Door} {r.VisualToken ?? r.Visual.ToString()} {r.Position.X:F3} {r.Position.Y:F3} {r.Position.Z:F3} {r.Yaw:F3} {move.X:F3} {move.Y:F3} {move.Z:F3} {spin.X:F3} {spin.Y:F3} {spin.Z:F3} {tics} {(forwardOnly ? 1 : 0)} {cx:F3} {cy:F3} 0 {r.X0:F3} {r.X1:F3} {r.Y0:F3} {r.Y1:F3} {r.Z0:F3} {r.Z1:F3} {r.Sound} {r.Axis} {r.Magnitude} {r.LockValue} {(r.TrapdoorTile ? 1 : 0)} {r.LoadId}\n"));
             if (r.Kind == 1)
             {
-                bool special = package.SpecialCells.ContainsKey(r.Model) && (IsSpecialDoorFlag(r.Flag) || r.TrapdoorTile);
+                bool special = package.SpecialCells.ContainsKey(r.Model) && (IsSpecialDoorFlag(r.Flag) || r.TrapdoorTile || r.SlidingTile);
                 string half = special && package.CellHalf.TryGetValue(r.Model, out var h) ? FormattableString.Invariant($" {h:F2}") : "";
                 if (special && package.CellHeight.TryGetValue(r.Model, out var tall)) half += FormattableString.Invariant($" {tall:F2}");
                 foreach (var c in special ? package.SpecialCells[r.Model] : package.Cells[r.Model])
