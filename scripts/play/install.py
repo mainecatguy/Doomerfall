@@ -76,6 +76,21 @@ def replace_tree(source, destination):
     return destination
 
 
+def replace_dfu(source, destination):
+    """replace_tree for the Daggerfall Unity folder, keeping PortableAppdata (its settings, keys and own saves). It is
+    moved aside to a sibling folder first, so an interrupted install still leaves it; the next install restores it."""
+    live, aside = destination / "PortableAppdata", destination.parent / "dfu-PortableAppdata-keep"
+    if live.exists():
+        if aside.exists():
+            shutil.rmtree(aside)
+        live.rename(aside)
+    replace_tree(source, destination)
+    if aside.exists():
+        shutil.rmtree(destination / "PortableAppdata", ignore_errors=True)  # One shipped in the build is not the player's.
+        aside.rename(destination / "PortableAppdata")
+    return destination
+
+
 def isolate_registry(dfu):
     # Unity picks its registry key from the product name, so this copy must not share the owner's Daggerfall settings.
     managers = dfu / "DaggerfallUnity_Data" / "globalgamemanagers"
@@ -207,7 +222,7 @@ def main():
     for dll in ("sndfile.dll", "soft_oal.dll"):
         shutil.copy2(SOUND_DLLS / dll, uzdoom / dll)
 
-    dfu = replace_tree(REPO / "daggerfall-unity-master" / "Builds" / "Windows64", target / "dfu")
+    dfu = replace_dfu(REPO / "daggerfall-unity-master" / "Builds" / "Windows64", target / "dfu")
     plugins = dfu / "DaggerfallUnity_Data" / "Plugins" / "x86_64"
     plugins.mkdir(parents=True, exist_ok=True)
     shutil.copy2(bridge / "doomerfall_bridge.dll", plugins / "doomerfall_bridge.dll")
