@@ -70,6 +70,9 @@ struct Entry
 	bool keepIn = false;			// a pre-shot or gun-colour frame: its source stays until the set is done
 	bool onCanvas = false;			// a firing or pre-shot frame: also read whole, into full
 	bool flashOut = false;			// a firing frame redrawn with the loaded ammo's flash: its texture is a whole canvas
+	bool keyed = false;				// flashOut frames: key is its Prep's key in the gun's flash file (FlashKey)
+	bool cached = false;			// flashOut frames: that Prep is stored, so the frame's source is not read (PlanReads)
+	ddtint::Key key;
 	std::vector<uint8_t> in;		// cropped RGBA source, freed once converted
 	std::vector<uint8_t> full;		// onCanvas frames: the whole RGBA source, transparent pixels with the PNG's own colour
 	std::vector<uint32_t> px;		// tinted canvas, BGRA
@@ -148,6 +151,8 @@ struct FileCache : ddtint::Cache
 	struct KH { size_t operator()(const ddtint::Key &k) const { return size_t(k.a ^ k.b); } };
 	std::unordered_map<ddtint::Key, std::vector<uint8_t>, KH> m;
 	std::string path; bool dirty = false;
+	ddtint::Key version = ddtint::VersionKey();	// a file written under another version is discarded whole
+	bool Has(const ddtint::Key &k) const { return m.count(k) != 0; }
 	bool Get(const ddtint::Key &k, std::vector<uint8_t> &v) override { auto it = m.find(k); if (it == m.end()) return false; v = it->second; return true; }
 	void Put(const ddtint::Key &k, std::vector<uint8_t> &&v) override { m[k] = std::move(v); dirty = true; }
 	void Load()
@@ -155,7 +160,7 @@ struct FileCache : ddtint::Cache
 		FILE *f = path.empty() ? nullptr : fopen(path.c_str(), "rb");
 		if (!f) return;
 		ddtint::Key ver, k; uint32_t n;
-		if (fread(&ver, sizeof ver, 1, f) == 1 && ver == ddtint::VersionKey())
+		if (fread(&ver, sizeof ver, 1, f) == 1 && ver == version)
 			while (fread(&k, sizeof k, 1, f) == 1 && fread(&n, 4, 1, f) == 1 && n < (64u << 20))
 			{
 				std::vector<uint8_t> v(n);
@@ -171,8 +176,7 @@ struct FileCache : ddtint::Cache
 		const std::string tmp = path + ".tmp";
 		FILE *f = fopen(tmp.c_str(), "wb");
 		if (!f) return;
-		const ddtint::Key ver = ddtint::VersionKey();
-		bool ok = fwrite(&ver, sizeof ver, 1, f) == 1;
+		bool ok = fwrite(&version, sizeof version, 1, f) == 1;
 		for (auto &kv : m) { const uint32_t n = uint32_t(kv.second.size()); ok = ok && fwrite(&kv.first, sizeof kv.first, 1, f) == 1 && fwrite(&n, 4, 1, f) == 1 && (!n || fwrite(kv.second.data(), n, 1, f) == 1); }
 		ok = fclose(f) == 0 && ok;
 		std::error_code ec;
@@ -184,11 +188,45 @@ struct GunPrep
 {
 	FileCache file;
 	std::unordered_map<ddtint::Key, ddtint::PreparedPtr, FileCache::KH> frames;
-	std::unordered_map<const FGameTexture *, std::unique_ptr<ddflash::Decomp>> flash;	// firing frame -> its layers
+	std::unordered_map<const FGameTexture *, std::unique_ptr<ddflash::Prep>> flash;	// firing frame -> its Prep
 	size_t bytes = 0; int64_t used = 0;
 };
 std::map<std::string, std::unique_ptr<GunPrep>> preps;
 size_t prepBytes;
+
+// Each gun's firing-frame Preps (ddflash::Prep in WritePrep's form, a few hundred kB each), kept in memory and in
+// <gun>.ddfl beside the tint cache, so a firing frame's layers, metal mask and lookups are worked out once, ever. Keyed by
+// FlashKey, which hashes the frame's sprite file and those of its pre-shot and normal frames, so a changed sprite misses;
+// a file from another build of the converter is discarded whole. The game thread loads a gun's file when its first ammo
+// set is queued; the worker adds to it and saves it. Under mtx.
+std::map<std::string, FileCache> flashFiles;
+ddtint::Key FlashVersion()	// the Prep's own code, and the planning here that picks a firing frame's pre-shot and candidate frames
+{
+	static const char stamp[] = "dd_tint flash plan; built " __DATE__ " " __TIME__;
+	static const ddtint::Key k = ddtint::HashBytes(stamp, sizeof stamp, ddflash::PrepVersion());
+	return k;
+}
+
+// A frame's fingerprint: its sprite file's bytes, size and offsets, hashed without decoding the picture (game thread).
+// None for a frame not drawn from one file (a TEXTURES composite).
+std::unordered_map<const FGameTexture *, std::pair<bool, ddtint::Key>> prints;
+bool Print(const Entry *e, ddtint::Key &k)
+{
+	auto it = prints.find(e->src);
+	if (it == prints.end())
+	{
+		std::pair<bool, ddtint::Key> p{false, {}};
+		if (const int lump = e->src->GetSourceLump(); lump >= 0)
+		{
+			const auto data = fileSystem.ReadFile(lump);
+			const int where[4] = {int(e->src->GetTexelWidth()), int(e->src->GetTexelHeight()), e->src->GetTexelLeftOffset(0), e->src->GetTexelTopOffset(0)};
+			p = {true, ddtint::HashBytes(data.data(), data.size(), ddtint::HashBytes(where, sizeof where, ddtint::Key{}))};
+		}
+		it = prints.emplace(e->src, p).first;
+	}
+	k = it->second.second;
+	return it->second.first;
+}
 
 GunPrep &PrepFor(Set *s)
 {
@@ -244,14 +282,28 @@ std::vector<Entry *> PreCandidates(const Set *s, const Entry *firing)
 	return same.empty() ? s->gcFrames : same;
 }
 
-// A firing frame's layers (decompose.decompose_gun), made on first use and shared by every set of the gun: the frame
-// with the candidate normal frame that matches best, or else its planned pre-shot frame.
-const ddflash::Decomp &FlashLayers(Set *s, Entry *e)
+// The key of a firing frame's Prep in its gun's flash file: everything the Prep is worked out from (the frame, its planned
+// pre-shot frame, and the normal frames that give the candidates and the gun colour table, in order). Game thread.
+bool FlashKey(const Set *s, const Entry *e, ddtint::Key &key)
 {
-	const ddflash::StageClock clock(ddflash::StageLayers);
-	GunPrep &g = PrepFor(s);
-	auto &d = g.flash[e->src];
-	if (d) return *d;
+	key = ddtint::HashBytes(s->name.GetChars(), s->name.Len(), FlashVersion());
+	const FString frame = e->src->GetName();
+	key = ddtint::HashBytes(frame.GetChars(), frame.Len(), key);
+	std::vector<const Entry *> from{e, e->pre};
+	from.insert(from.end(), s->gcFrames.begin(), s->gcFrames.end());
+	for (const Entry *f : from)
+	{
+		ddtint::Key k;
+		if (!f || !Print(f, k)) return false;
+		key = ddtint::HashBytes(&k, sizeof k, key);
+	}
+	return true;
+}
+
+// Works out a firing frame's layers (decompose.decompose_gun: the frame split against the candidate normal frame that
+// matches it best, or else its planned pre-shot frame) and the rest of its Prep, from the sources read whole.
+ddflash::Prep MakeFlashPrep(Set *s, Entry *e)
+{
 	BuildGunColours(s);
 	std::vector<uint8_t> F, P;
 	PlaceOnCanvas(e, F);
@@ -263,10 +315,68 @@ const ddflash::Decomp &FlashLayers(Set *s, Entry *e)
 	ddflash::Pick pick = ddflash::PickPre(F.data(), candidates);
 	if (pick.index >= 0) P.swap(canvases[pick.index]);
 	else { PlaceOnCanvas(e->pre, P); ddflash::AlignWhole(F.data(), P.data(), pick.sy, pick.sx); }
-	d = std::make_unique<ddflash::Decomp>(ddflash::Decompose(F.data(), P.data(), pick.sy, pick.sx, *s->gc, name.GetChars(), ddflash::IsHaloGun(s->name.GetChars())));
-	const size_t bytes = d->gun.size() + d->flash.size() + d->halo.size() + d->change.size() * sizeof(double) + d->light.size();
-	g.bytes += bytes; prepBytes += bytes;
-	return *d;
+	return ddflash::MakePrep(ddflash::Decompose(F.data(), P.data(), pick.sy, pick.sx, *s->gc, name.GetChars(), ddflash::IsHaloGun(s->name.GetChars())), s->name.GetChars());
+}
+
+// A firing frame's Prep, shared by every set of the gun: from memory, else from the gun's flash file, else worked out and
+// stored there.
+const ddflash::Prep &FlashPrep(Set *s, Entry *e)
+{
+	const ddflash::StageClock clock(ddflash::StageLayers);
+	GunPrep &g = PrepFor(s);
+	auto &p = g.flash[e->src];
+	if (p) return *p;
+	p = std::make_unique<ddflash::Prep>();
+	std::vector<uint8_t> bytes;
+	bool have = false;
+	if (e->keyed)
+	{
+		std::lock_guard<std::mutex> lock(mtx);
+		have = flashFiles[s->name.GetChars()].Get(e->key, bytes);
+	}
+	if (have && !ddflash::ReadPrep(bytes.data(), bytes.size(), *p))
+	{
+		have = false;
+		DD_DebugPrintf("tint: stored flash layers of %s damaged, worked out again\n", e->src->GetName().GetChars());
+	}
+	if (!have && e->full.empty())	// stored, so its source was not read, but unreadable: an empty frame until the next build
+	{
+		ddflash::Decomp none;
+		none.gun.assign(size_t(ddtint::CanvasW) * ddtint::CanvasH * 4, 0); none.flash = none.halo = none.gun;
+		none.light.assign(size_t(ddtint::CanvasW) * ddtint::CanvasH, 0); none.change.assign(none.light.size() * 3, 0.0);
+		*p = ddflash::MakePrep(std::move(none), s->name.GetChars());
+		std::lock_guard<std::mutex> lock(mtx);
+		flashFiles[s->name.GetChars()].m.erase(e->key);
+	}
+	else if (!have)
+	{
+		*p = MakeFlashPrep(s, e);
+		if (e->keyed)
+		{
+			ddflash::WritePrep(*p, bytes);
+			std::lock_guard<std::mutex> lock(mtx);
+			flashFiles[s->name.GetChars()].Put(e->key, std::move(bytes));
+		}
+	}
+	const ddflash::Decomp &d = p->d;
+	const size_t b = d.gun.size() + d.flash.size() + d.halo.size() + d.change.size() * sizeof(double) + d.light.size() + p->greyMetal.size() + p->nearest.size() * 4;
+	g.bytes += b; prepBytes += b;
+	return *p;
+}
+
+// Saves the gun's flash file if the worker added to it (worker; written from a copy, outside the lock).
+void SaveFlashFile(const Set *s)
+{
+	FileCache copy;
+	{
+		std::lock_guard<std::mutex> lock(mtx);
+		auto it = flashFiles.find(s->name.GetChars());
+		if (it == flashFiles.end() || !it->second.dirty) return;
+		it->second.dirty = false;
+		copy = it->second;
+	}
+	copy.dirty = true;
+	copy.Save();
 }
 
 // A firing frame of a shell or bullet gun (ammo_fx.draw): the loaded ammo's flash, on the gun in the set's metal or its own look.
@@ -279,11 +389,11 @@ void FlashFrame(Entry *e)
 	Entry *drawn = e;
 	if (swap) for (Entry *o : s->entries) if (o->flashOut && !o->src->GetName().CompareNoCase(swap)) drawn = o;
 	if (drawn == e) swap = nullptr;
-	const ddflash::Decomp &d = FlashLayers(s, drawn);
+	const ddflash::Prep &p = FlashPrep(s, drawn);
 	static thread_local std::vector<uint8_t> R;
 	R.resize(size_t(ddtint::CanvasW) * ddtint::CanvasH * 4);
-	ddflash::Compose(d, ddflash::ApplyAmmo(d, s->ammo, s->name.GetChars()), s->mat, R.data());
-	if (swap) ddflash::SwapShift(d, down, R.data());
+	ddflash::Compose(p, ddflash::ApplyAmmo(p, s->ammo, s->name.GetChars()), s->mat, &PrepFor(s).file, R.data());
+	if (swap) ddflash::SwapShift(p.d, down, R.data());
 	for (size_t i = 0; i < e->px.size(); i++)
 	{
 		const uint8_t *p = &R[i * 4];
@@ -349,7 +459,7 @@ void Work()
 		}
 		const int64_t t0 = NowNs();
 		e->px.assign(PixelCount(e), 0);
-		if (e->cw > 0 && e->flashOut) FlashFrame(e);
+		if (e->flashOut) { if (e->cached || e->cw > 0) FlashFrame(e); }
 		else if (e->cw > 0) Convert(e, out);
 		if (!e->keepIn) { std::vector<uint8_t>().swap(e->in); std::vector<uint8_t>().swap(e->full); }
 		const int64_t t1 = NowNs();
@@ -367,6 +477,7 @@ void Work()
 		{
 			for (Entry *k : e->set->entries) if (k->keepIn && k->done) { std::vector<uint8_t>().swap(k->in); std::vector<uint8_t>().swap(k->full); }
 			PrepFor(e->set).file.Save();
+			SaveFlashFile(e->set);
 		}
 		doneCv.notify_all();
 	}
@@ -389,6 +500,7 @@ void Start()
 // Reads one entry's source frame (game thread) and crops it to its opaque box.
 void ReadSource(Entry *e)
 {
+	if (e->cached) return;	// a firing frame drawn from its stored Prep alone
 	FBitmap bmp = e->src->GetTexture()->GetBgraBitmap(nullptr, nullptr);
 	const int w = bmp.GetWidth(), h = bmp.GetHeight();
 	const uint8_t *p = bmp.GetPixels();
@@ -483,6 +595,62 @@ std::vector<Entry *> ReadRest(Set *s)
 	return read;
 }
 
+// A normal frame of the set as another set of the same gun and metal (another ammo, or none) has converted it, or null.
+const Entry *Converted(const Set *s, const Entry *e)
+{
+	for (int a = -1; a < ddflash::NAMMO; a++)
+	{
+		auto it = a == s->ammo ? sets.end() : sets.find({FName(s->name.GetChars()), s->mat, a});
+		if (it == sets.end()) continue;
+		auto o = it->second->bySource.find(e->src->GetID().GetIndex());
+		if (o != it->second->bySource.end() && o->second->done && !o->second->pre && !o->second->flashOut && o->second->px.size() == PixelCount(e)) return o->second;
+	}
+	return nullptr;
+}
+
+// What an ammo set must read (game thread, before Queue reads its sources). A firing frame whose Prep is in the gun's
+// flash file needs no source; one without needs its own, its pre-shot frame's and its candidates' whole sources, and the
+// gun-colour frames. A normal frame another set of the same gun and metal has converted is copied from it (a reload with
+// another ammo changes only the firing frames), unless the layers to work out need its source.
+void PlanReads(Set *s)
+{
+	const std::string name = s->name.GetChars();
+	bool loaded;
+	{
+		std::lock_guard<std::mutex> lock(mtx);
+		loaded = flashFiles.count(name) != 0;
+	}
+	if (!loaded)
+	{
+		FileCache f;
+		f.version = FlashVersion();
+		if (!cacheDir.empty()) f.path = cacheDir + "/" + name + ".ddfl";
+		f.Load();
+		std::lock_guard<std::mutex> lock(mtx);
+		flashFiles.emplace(name, std::move(f));
+	}
+	bool layers = false;
+	for (Entry *e : s->entries) e->onCanvas = false;
+	for (Entry *e : s->entries)
+	{
+		if (!e->flashOut) continue;
+		e->keyed = FlashKey(s, e, e->key);
+		{
+			std::lock_guard<std::mutex> lock(mtx);
+			e->cached = e->keyed && flashFiles[name].Has(e->key);
+		}
+		if (e->cached) continue;
+		layers = true;
+		e->onCanvas = e->pre->onCanvas = true;
+		for (Entry *n : PreCandidates(s, e)) n->onCanvas = true;
+	}
+	for (Entry *e : s->entries)
+	{
+		if (e->flashOut || e->pre || e->done || (layers && e->keepIn)) continue;
+		if (const Entry *o = Converted(s, e)) { e->px = o->px; e->done = true; }
+	}
+}
+
 // Hands every unconverted frame of the set to the worker; front puts them ahead of everything queued. Decoding a big
 // set's source frames takes tens of ms (Storm Uzi: about 75), so unless the set is wanted now (front), only its pickup
 // frames are read at once and the rest are read a little per frame by Feed.
@@ -501,6 +669,7 @@ void Queue(Set *s, bool front)
 		return;
 	}
 	const int64_t t0 = NowNs();
+	if (s->ammo >= 0) PlanReads(s);
 	std::vector<Entry *> now;
 	int todo = 0, pick = 0;
 	s->unread.clear();
@@ -632,13 +801,12 @@ FName BaseName(const PClass *cls)
 }
 
 // A set with a loaded ammo: its firing frames are redrawn whole on the Python's canvas, so a bigger flash is not cut off at
-// the sprite's edge. Their candidate normal frames are read whole too, to pick each one's pre-shot frame (decompose.pick_pre).
+// the sprite's edge. Which sources are read whole for their layers is decided when the set is queued (PlanReads).
 void PlanFlashes(Set *s)
 {
 	for (Entry *e : s->entries)
 	{
 		if (!e->pre) continue;
-		for (Entry *n : PreCandidates(s, e)) n->onCanvas = true;
 		e->flashOut = e->keepIn = true;	// kept: another firing frame may be drawn from it (ammo_fx.SWAP_FRAME)
 		auto *tex = MakeGameTexture(new DDTintTexture(e, ddtint::CanvasW, ddtint::CanvasH),
 			FStringf("DDFLASH%d_%d_%d", e->src->GetID().GetIndex(), s->mat, s->ammo).GetChars(), ETextureType::Special);
@@ -940,4 +1108,6 @@ void DD_TintTestForget(const char *cls)
 	const FName base = BaseName(PClass::FindActor(cls));
 	for (auto &kv : sets) if (std::get<0>(kv.first) == base) FreeSet(kv.second);
 	preps.erase(base.GetChars());
+	std::lock_guard<std::mutex> lock(mtx);
+	flashFiles.erase(base.GetChars());
 }

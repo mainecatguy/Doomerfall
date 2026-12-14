@@ -53,7 +53,7 @@ void Forget(const std::string &gun, bool keepFile)
 	if (!DD_TintTestTakesFlashes(gun.c_str())) return;	// not a gun with flashes (or no such class): Time logs it
 	DD_TintTestForget(gun.c_str());
 	std::error_code ec;
-	if (!keepFile && DD_TintTestCacheDir()) std::filesystem::remove(std::filesystem::path(DD_TintTestCacheDir()) / (gun + ".ddtc"), ec);
+	if (!keepFile && DD_TintTestCacheDir()) for (const char *ext : {".ddtc", ".ddfl"}) std::filesystem::remove(std::filesystem::path(DD_TintTestCacheDir()) / (gun + ext), ec);
 }
 
 // Converts the gun's in-hand set and logs its times. material: Daggerfall's number, or 1 for the gun's own look.

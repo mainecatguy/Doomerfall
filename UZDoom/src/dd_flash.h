@@ -2,9 +2,9 @@
 // [Doomerfall] Ammo flashes on firing frames (dd_flash.cpp): a 1:1 port of tools/flash_layers (decompose.py, resize.py,
 // recolour.py, ammo_fx.py, gun_metal.py), the owner's reference. No engine types, so it runs on the tint worker thread.
 //
-// A firing frame is split once into layers (Decompose): the gun, the shot's light on it, the flash and the halo. An ammo's
-// recipe then redraws the flash (ApplyAmmo: size, lance, colour), and Compose puts the gun back under it, in a
-// Daggerfall metal or its own look. Images are CanvasW x CanvasH RGBA canvases (ddtint::CanvasW, the Python's canvas).
+// A firing frame is split once into layers (Decompose): the gun, the shot's light on it, the flash and the halo; MakePrep
+// adds what the ammo steps read from them. An ammo's recipe then redraws the flash (ApplyAmmo: size, lance, colour), and
+// Compose puts the gun back under it, in a Daggerfall metal or its own look. Images are CanvasW x CanvasH RGBA canvases (ddtint::CanvasW, the Python's canvas).
 #include <atomic>
 #include <cstdint>
 #include <vector>
@@ -41,6 +41,28 @@ Pick PickPre(const uint8_t *F, const std::vector<const uint8_t *> &candidates);
 // (NOT_FLASH, LIT_GUN); halo: the gun is in Settings.halo_guns.
 Decomp Decompose(const uint8_t *F, const uint8_t *P, int sy, int sx, const ddtint::GunColours &gc, const char *frame, bool halo);
 
+// Everything about one firing frame that neither the ammo nor the metal changes, worked out once (MakePrep) and kept in
+// memory and on disk (WritePrep, ReadPrep). The layers hold the barrel alignment (the gun is the pre-shot frame moved onto
+// the firing frame) and the heat glow (light, change: where the shot lights the gun, and how). The rest are the figures
+// the ammo steps read from the layers alone.
+struct Prep
+{
+	Decomp d;
+	Mask greyMetal;						// lit pixels on metal (gun_metal.lit_gun: light and analyse(gun)['m'] > .5)
+	bool anyLight = false, anyGun = false;
+	int flashPx = 0, fy0 = 0, fy1 = -1, fx0 = 0, fx1 = -1;	// the flash's pixel count and box (fy1 < 0: no flash)
+	bool rimOk = false; double rimLo = 0, rimHi = 0;	// ammo_fx.rim_weight's percentiles of the flash
+	bool hasHue = false; double hue = 0;	// recolour.main_hue of the flash and halo, degrees
+	// resize.resize_map's lookup: for each pixel of the box (ry0, rx0, rh x rw) the gun's biggest flash can reach, its
+	// nearest gun-outline pixel (y * W + x), or -1 for a gun pixel or none
+	int ry0 = 0, rx0 = 0, rh = 0, rw = 0;
+	std::vector<int32_t> nearest;
+};
+Prep MakePrep(Decomp d, const char *gun);
+void WritePrep(const Prep &p, std::vector<uint8_t> &out);
+bool ReadPrep(const uint8_t *data, size_t n, Prep &p);	// false: damaged (p is then unusable)
+ddtint::Key PrepVersion();	// changes with this file's build, so stored Preps of another build are not read
+
 // One ammo's flash layers on one frame (ammo_fx.apply up to the metal): the same in every metal.
 struct Shot
 {
@@ -48,10 +70,11 @@ struct Shot
 	std::vector<double> change;
 	double kept = 1;					// new flash area / old (resize_flash)
 };
-Shot ApplyAmmo(const Decomp &d, int ammo, const char *gun);
+Shot ApplyAmmo(const Prep &p, int ammo, const char *gun);
 
 // The frame with the shot drawn on it: the gun in metal (ddtint material index) or its own (-1). out: a whole canvas.
-void Compose(const Decomp &d, const Shot &s, int metal, uint8_t *out);
+// analyses: where the lit gun's F14 analysis is kept (it changes with the ammo's light, so it is keyed by the pixels).
+void Compose(const Prep &p, const Shot &s, int metal, ddtint::Cache *analyses, uint8_t *out);
 
 // ammo_fx.SWAP_FRAME: a firing frame drawn as another frame of the same gun, moved down, for every ammo but Regular.
 // Returns the other frame's name and sets down, or null.

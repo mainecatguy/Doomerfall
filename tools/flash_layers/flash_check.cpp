@@ -38,7 +38,7 @@ int main(int argc, char **argv)
 		if (t == "N") normal.push_back(a); else if (t == "F") firing.push_back({a, b});
 	}
 	// decompose.decompose_gun: each firing frame with the best-matching normal frame of its sprite set
-	std::map<std::string, ddflash::Decomp> decomps;
+	std::map<std::string, ddflash::Prep> decomps;
 	for (auto &[k, pre] : firing)
 	{
 		std::vector<std::string> names;
@@ -49,7 +49,7 @@ int main(int argc, char **argv)
 		ddflash::Pick pick = ddflash::PickPre(frame(k).data(), cands);
 		const std::string &P = pick.index >= 0 ? names[pick.index] : pre;
 		if (pick.index < 0) ddflash::AlignWhole(frame(k).data(), frame(P).data(), pick.sy, pick.sx);
-		decomps[k] = ddflash::Decompose(frame(k).data(), frame(P).data(), pick.sy, pick.sx, gc, k.c_str(), ddflash::IsHaloGun(gun.c_str()));
+		decomps[k] = ddflash::MakePrep(ddflash::Decompose(frame(k).data(), frame(P).data(), pick.sy, pick.sx, gc, k.c_str(), ddflash::IsHaloGun(gun.c_str())), gun.c_str());
 	}
 	long long total = 0;
 	std::vector<uint8_t> out(bytes);
@@ -66,12 +66,12 @@ int main(int argc, char **argv)
 		{
 			int down = 0;
 			const char *swap = a == ddflash::Regular ? nullptr : ddflash::SwapFrame(k.c_str(), down);
-			const ddflash::Decomp &d = decomps.at(swap ? std::string(swap) : k);
+			const ddflash::Prep &d = decomps.at(swap ? std::string(swap) : k);
 			const ddflash::Shot shot = ddflash::ApplyAmmo(d, a, gun.c_str());
 			for (int metal = -1; metal < ddtint::NMAT; metal++, at += size_t(w) * h * 4)
 			{
-				ddflash::Compose(d, shot, metal, out.data());
-				if (swap) ddflash::SwapShift(d, down, out.data());
+				ddflash::Compose(d, shot, metal, nullptr, out.data());
+				if (swap) ddflash::SwapShift(d.d, down, out.data());
 				long long n = 0;
 				for (int y = 0; y < ddtint::CanvasH; y++)
 					for (int x = 0; x < ddtint::CanvasW; x++)
