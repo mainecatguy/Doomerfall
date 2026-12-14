@@ -1,6 +1,6 @@
 # What the gun memory fix leaves in memory
 
-Priority: low
+Priority: medium-high
 Feature: Gun materials
 From: notes/20261214-115605.md
 
