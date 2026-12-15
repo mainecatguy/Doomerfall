@@ -26,7 +26,7 @@ python scripts/tracking/tracking.py check                              finds dea
 ```
 
 - A lane moves a finished card to `work/queue/<lane>/ran/`, where it waits for your merge.
-- **Planning items** (marked **planning** in `work/todo.md`) run the same way, from their own folder: `queue.ps1 -GoalDir work\planning\<lane>`. Their worker writes a proposal and a card, not code (`work/planner.md`). Merge and `finish` them like cards; finish leaves their `Closes:` items open, because the card they wrote carries them.
+- **Planning items** (marked **planning** in `work/todo.md`) run the same way, from their own folder: `queue.ps1 -GoalDir work\planning\<lane>`. Their worker writes a proposal and a card, not code (`work/planning-worker.md`). Merge and `finish` them like cards; finish leaves their `Closes:` items open, because the card they wrote carries them.
 - **After each group of merges, run `finish` once** (owner, 2026-12-13). It closes the cards and everything on their `Closes:` lines, then starts the note taker, which works from what was merged: it writes the changelog, corrects `work/features.md`, files leftover work, questions and suspected bugs, and fixes statements the merge made stale. Do not do that yourself. Run it in the background (it can take several minutes), then read its changes with `git diff` (if its output says NOT CHECKED or NOT CORRECTED, compare them with the notes yourself), act on its lines in `work/secretary-to-manager.md`, and commit.
 - Every command and every lane run ends with the check, written to `work/tracking-check.md`. Fix what it lists at each lane end and after each merge.
 - When the owner says they play-tested a feature or gives feedback on it, update its lines in `work/features.md`.

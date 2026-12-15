@@ -21,7 +21,7 @@ they have acted on it. Check the file after each compaction and whenever you add
 3. **Planning** (`work/planning/<lane>/`): items the owner sent to be planned instead of straight to todo (owner, 2026-12-14:
    "Refinement can go to planning or todo my choice"). A worker takes each one the way it takes a todo card, writes a proposal
    with the implementation details and architecture (`work/proposals/`), then writes the card from it in `work/refinement/`
-   (`work/planner.md`). The card comes back to the owner for review, with a `Proposal:` line.
+   (`work/planning-worker.md`). The card comes back to the owner for review, with a `Proposal:` line.
 4. **Todo** (for the orchestrator) (`work/queue/<lane>/`): full cards the owner has approved, ready to run.
 
 An item moves from backlog to refinement when the owner picks it or brings a new idea. It moves refinement to planning or to

@@ -10,7 +10,7 @@
 
 ITEM is a path in work/, or just the file name. The header lines are described in work/product-owner.md, "Writing cards".
 Planning (work/planning/<lane>/) runs like todo, but its worker writes a proposal and a card instead of building the item
-(work/planner.md).
+(work/planning-worker.md).
 Standard library only. Works on the checkout it is in, one command at a time (work/.tracking.lock).
 """
 import argparse
@@ -44,12 +44,12 @@ TODAY = date.today().isoformat()
 PLAN_START, PLAN_END = "## Planning task", "<!-- End of the planning task. tracking.py adds and removes it. -->"
 PLAN = PLAN_START + """
 
-The owner sent this item to planning on {approved}. Do not build it. Follow `work/planner.md`: research the code, write a
+The owner sent this item to planning on {approved}. Do not build it. Follow `work/planning-worker.md`: research the code, write a
 proposal with the implementation details and architecture in `work/proposals/{slug}.md`, then write the card from it in
 `work/refinement/{slug}.md` for the owner's review. Everything after this section describes the item to plan; its "Done
 when", if it has one, is for the card you write, not for this task.
 
-Done when (planning): `work/proposals/{slug}.md` and `work/refinement/{slug}.md` exist and follow `work/planner.md`, the
+Done when (planning): `work/proposals/{slug}.md` and `work/refinement/{slug}.md` exist and follow `work/planning-worker.md`, the
 card names the proposal on its `Proposal:` line, and nothing outside `work/` changed.
 """ + PLAN_END
 
