@@ -1,0 +1,19 @@
+{
+  "title": "Doomerfall cards",
+  "states": [
+    {"name": "backlog", "label": "Backlog"},
+    {"name": "refinement", "label": "Refinement"},
+    {"name": "planning", "label": "Planning"},
+    {"name": "todo", "label": "Todo"},
+    {"name": "done", "label": "Done"},
+    {"name": "rejected", "label": "Rejected"}
+  ],
+  "list_command": ["{python}", "{project}/scripts/flowcards/list_cards.py"],
+  "move_command": ["{python}", "{project}/scripts/flowcards/move_card.py", "{card}", "{state}"],
+  "question_label": "Questions:",
+  "reject_state": "rejected",
+  "undo_seconds": 15,
+  "send_buttons_below": 5,
+  "poll_seconds": 4,
+  "port": 8765
+}
