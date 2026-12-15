@@ -2583,6 +2583,7 @@ static void ReturnToTitle()
 
 void M_DDOpenSkillMenu();
 void M_DDConfirmAbandon(bool plain);
+bool DD_BridgeAtTitle() { return atTitle; } // dd_extraction.cpp: the title's background level is not a game
 
 namespace
 {

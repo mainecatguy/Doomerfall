@@ -37,6 +37,7 @@ FString DD_BridgeSlotName(const char *slot);
 bool DD_BridgeExtractionSave(const char *filename, const char *description); // dd_bridge.cpp
 bool DD_BridgeSaveQueued();
 bool DD_BridgeSaveCommitted();
+bool DD_BridgeAtTitle();
 
 namespace
 {
@@ -59,9 +60,15 @@ bool FlagSet()
 	return flag != 0;
 }
 
+// A running game: a level that is not the title's background level (-dfflow keeps a level behind Doom's title).
+bool InRun()
+{
+	return gamestate == GS_LEVEL && !DD_BridgeAtTitle();
+}
+
 bool InGame()
 {
-	return gamestate == GS_LEVEL && players[consoleplayer].mo && players[consoleplayer].playerstate == PST_LIVE && players[consoleplayer].health > 0;
+	return InRun() && players[consoleplayer].mo && players[consoleplayer].playerstate == PST_LIVE && players[consoleplayer].health > 0;
 }
 
 // One of the two saves the mode allows, from the Extraction menu.
@@ -111,7 +118,7 @@ int DD_ExtractionAutosaveCount(int count, int &next)
 // G_SaveGame (menu, quicksave and the save command): refused in a game.
 bool DD_ExtractionRefusesSave()
 {
-	if (!DD_ExtractionActive() || gamestate != GS_LEVEL) return false;
+	if (!DD_ExtractionActive() || !InRun()) return false;
 	Printf(PRINT_HIGH, "Saving is off in Extraction Playtest. Use Save and Exit from the Save Game menu.\n");
 	Log("extraction: refused a save");
 	return true;
@@ -120,7 +127,7 @@ bool DD_ExtractionRefusesSave()
 // G_LoadGame (menu and quickload): refused in a game. At the title a save loads as usual.
 bool DD_ExtractionRefusesLoad()
 {
-	if (!DD_ExtractionActive() || gamestate != GS_LEVEL) return false;
+	if (!DD_ExtractionActive() || !InRun()) return false;
 	Printf(PRINT_HIGH, "Loading is off in Extraction Playtest.\n");
 	Log("extraction: refused a load");
 	return true;
@@ -129,7 +136,7 @@ bool DD_ExtractionRefusesLoad()
 // M_SetSpecialMenu: true when the menu is refused. In a game, Save Game opens the Extraction menu instead.
 bool DD_ExtractionSpecialMenu(FName &menu)
 {
-	if (!DD_ExtractionActive() || gamestate != GS_LEVEL) return false;
+	if (!DD_ExtractionActive() || !InRun()) return false;
 	if (menu == FName("SaveGameMenu")) menu = FName("DoomerfallExtractionMenu");
 	else if (menu == FName("LoadGameMenu")) return DD_ExtractionRefusesLoad();
 	return false;
@@ -180,7 +187,7 @@ CCMD(dd_extraction_forcesave)
 
 CCMD(dd_sethomebase)
 {
-	if (!DD_ExtractionActive() || gamestate != GS_LEVEL) return;
+	if (!DD_ExtractionActive() || !InRun()) return;
 	dfb_event e{};
 	e.kind = DFB_KIND_EXTRACTION_HOMEBASE;
 	e.tic = gametic;

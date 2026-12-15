@@ -493,6 +493,10 @@ int Run(Options options)
 	if (options.extraction)
 	{
 		options.uzdoomArgs.push_back(L"-dfextraction");
+		// The mod's dungeon start (DoomerfallExtractionStart.zs, card extraction 02) reads this CVar.
+		options.uzdoomArgs.push_back(L"+set");
+		options.uzdoomArgs.push_back(L"dd_extraction_playtest");
+		options.uzdoomArgs.push_back(L"1");
 		options.dfuArgs.push_back(L"-dfextraction");
 		Log(L"Extraction Playtest on");
 	}
