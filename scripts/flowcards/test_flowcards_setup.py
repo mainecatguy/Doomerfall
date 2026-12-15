@@ -132,7 +132,7 @@ def main():
         board = Board(Path(args.flowcards), root)
         states = board.states()
         check("FlowCards lists every state in the config",
-              list(states) == ["backlog", "refinement", "planning", "todo", "done", "rejected"], list(states))
+              list(states) == ["backlog", "refinement", "planning", "todo", "least", "done", "rejected"], list(states))
         for name, cards in states.items():
             print(f"  {name}: {len(cards)} cards")
         check("backlog, refinement, todo and done have cards",
@@ -191,6 +191,30 @@ def main():
             for to in ("rejected", "backlog"):
                 _, r = board.send(cid, to)
                 after(f"backlog card -> {to}", cid, to, r)
+        cid, path = pick(board, root, "backlog", baseline, lambda text: True)
+        if cid:
+            print(f"backlog card to Least Concern: {path}")
+            listing = (root / "work/least-priority.md").read_text(encoding="utf-8")
+            _, r = board.send(cid, "least")
+            least = after("backlog card -> least", cid, "least", r)
+            check("least: listed in least-priority.md", least and f"]({least[5:]})" in
+                  (root / "work/least-priority.md").read_text(encoding="utf-8"), least)
+            _, r = board.send(cid, "backlog")
+            after("least card -> backlog", cid, "backlog", r)
+            check("least: its line is gone again", (root / "work/least-priority.md").read_text(encoding="utf-8").strip()
+                  == listing.strip())
+        old = next(iter(board.states()["least"].items()), None)
+        if old:
+            cid, path = old
+            print(f"Least Concern card: {path}")
+            _, r = board.send(cid, "refinement")
+            if r.get("ok"):
+                after("least card -> refinement", cid, "refinement", r)
+                _, r = board.send(cid, "least")
+                after("refinement card -> least", cid, "least", r)
+            else:
+                check("least -> refinement refused only with tracking.py's reason, and the card stays",
+                      "tracking.py check" in (r.get("error") or "") and board.states()["least"].get(cid) == path, r)
         cid, path = pick(board, root, "refinement", baseline, lambda text: True, waiting=True)
         if cid:
             print(f"card a question holds up: {path}")

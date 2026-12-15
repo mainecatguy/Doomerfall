@@ -15,6 +15,9 @@ code is not 0, so FlowCards shows the reason and leaves the card where it is. St
   says which. Between done and rejected only that line changes. Refused while an open question names the card on its
   `Holds up:` line, since tracking.py check would then report the question.
 - Reopening a closed card takes its Closed line out.
+- least (Least Concern, owner 2026-12-15): `work/least-priority/` is not a tracking.py folder. A send there moves the
+  file into it and adds its line to `work/least-priority.md`; a send out moves it to refinement first (then on through
+  tracking.py) and takes the line out. Either is undone if tracking.py check then reports a new problem.
 
 Standard library only. Works on the checkout FLOWCARDS_PROJECT (or the current folder) names.
 """
@@ -23,7 +26,7 @@ import subprocess
 import sys
 from datetime import date
 
-from list_cards import ROOT, STATES, state_of, tracking
+from list_cards import LEAST, ROOT, STATES, state_of, tracking
 
 WHY = {"done": "closed by the owner in FlowCards", "rejected": "rejected by the owner in FlowCards"}
 BACK = "the owner moved it back with FlowCards"
@@ -68,9 +71,66 @@ def set_closed(rel, value):
         return w.write_lists()
 
 
+LIST = ROOT / "work" / "least-priority.md"
+
+
+def problems():
+    code, out, err = run_tracking("check")
+    return {line for line in out.splitlines() if line.startswith("`")}  # one line per problem
+
+
+def subject(path):
+    title = re.search(r"(?m)^#\s+(.+)$", path.read_text(encoding="utf-8"))
+    return title.group(1).strip() if title else path.stem
+
+
+def shift(src, dst, line_in):
+    """Moves a file between work/least-priority/ and another work folder, keeping work/least-priority.md in step and
+    undoing it all if tracking.py check reports a problem it did not have before."""
+    if dst.exists():
+        raise tracking.Refused(f"work/{dst.relative_to(ROOT / 'work').as_posix()} already exists")
+    before = problems()  # not under tracking.py's lock: check takes it
+    listing = LIST.read_text(encoding="utf-8")
+    name = (dst if line_in else src).name
+    line = f"- [{subject(src)}]({LEAST}/{name})"
+    if line_in:
+        text = listing.rstrip("\n") + "\n" + line + "\n"
+    else:
+        text = "".join(l for l in listing.splitlines(True) if f"]({LEAST}/{name})" not in l)
+    src.rename(dst)
+    LIST.write_text(text, encoding="utf-8")
+    run_tracking("lists")  # backlog.md, features.md and the rest link the card where it was
+    new = problems() - before
+    if new:
+        dst.rename(src)
+        LIST.write_text(listing, encoding="utf-8")
+        run_tracking("lists")
+        raise tracking.Refused("tracking.py check would report: " + "; ".join(sorted(new)))
+
+
 def move(card, state):
     if state not in STATES:
         raise tracking.Refused(f"FlowCards has no state called {state} in this project")
+    rel = re.sub(r"^(\./)?work/", "", card.replace("\\", "/"))
+    if rel.startswith(f"{LEAST}/"):
+        src = ROOT / "work" / rel
+        if not src.is_file():
+            raise tracking.Refused(f"{card} is not a card FlowCards shows here")
+        if state == "least":
+            return f"work/{rel}"
+        shift(src, ROOT / "work" / "refinement" / src.name, False)
+        out = f"work/{rel} -> work/refinement/{src.name}"
+        return out if state == "refinement" else out + "\n" + move(f"work/refinement/{src.name}", state)
+    if state == "least":
+        w = tracking.Work(ROOT)
+        item = w.by_rel.get(rel)
+        if not item or not state_of(item):
+            raise tracking.Refused(f"{card} is not a card FlowCards shows here")
+        if item.place == "done":
+            raise tracking.Refused("reopen the card first (send it to backlog or refinement)")
+        src = ROOT / "work" / rel
+        shift(src, ROOT / "work" / LEAST / src.name, True)
+        return f"work/{rel} -> work/{LEAST}/{src.name}\nwork/{LEAST}/{src.name}"
     w = tracking.Work(ROOT)
     item = w.by_rel.get(re.sub(r"^(\./)?work/", "", card.replace("\\", "/")))
     if not item or not state_of(item):

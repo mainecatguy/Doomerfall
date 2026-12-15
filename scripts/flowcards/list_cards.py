@@ -23,7 +23,8 @@ ROOT = Path(os.environ.get("FLOWCARDS_PROJECT") or ".").resolve()
 sys.path.insert(0, str(ROOT / "scripts" / "tracking"))
 import tracking  # noqa: E402
 
-STATES = ["backlog", "refinement", "planning", "todo", "done", "rejected"]
+STATES = ["backlog", "refinement", "planning", "todo", "least", "done", "rejected"]
+LEAST = "least-priority"  # work/least-priority/: not tracking.py items, one file each, listed in work/least-priority.md
 
 
 def is_rejected(item):
@@ -47,6 +48,7 @@ def main():
         state = state_of(item)
         if state:
             states[state].append(f"work/{item.rel}")
+    states["least"] = sorted(f"work/{LEAST}/{p.name}" for p in (ROOT / "work" / LEAST).glob("*.md"))
     print(json.dumps({"states": [{"name": n, "cards": c} for n, c in states.items()]}, indent=1))
     return 0
 

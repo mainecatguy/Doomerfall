@@ -5,6 +5,7 @@
     {"name": "refinement", "label": "Refinement"},
     {"name": "planning", "label": "Planning"},
     {"name": "todo", "label": "Todo"},
+    {"name": "least", "label": "Least Concern"},
     {"name": "done", "label": "Done"},
     {"name": "rejected", "label": "Rejected"}
   ],
