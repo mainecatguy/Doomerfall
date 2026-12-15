@@ -15,5 +15,5 @@
   "undo_seconds": 15,
   "send_buttons_below": 5,
   "poll_seconds": 4,
-  "port": 8765
+  "port": 8780
 }
