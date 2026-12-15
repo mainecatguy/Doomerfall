@@ -1,34 +1,30 @@
 # Setting up FlowCards
 
-Draft of the setup guide for the FlowCards repo (`SETUP.md`, or the setup section of its README), from the owner's
-wording, 2026-12-14. The FlowCards build card puts it in the repo.
+Draft of the setup guide for the FlowCards repo (`SETUP.md`, or the setup section of its README), in the owner's wording,
+2026-12-14. The FlowCards build card puts it in the repo.
 
 ---
 
 ## Setup
 
-1. Clone FlowCards.
-2. Tell your coding agent (for example Opus 5.5): **"Set up FlowCards for me and give me a link."**
+Clone FlowCards. Then tell your coding agent, such as Opus 5.5: "Set up FlowCards for me and give me a link."
 
-That's it. Your agent does the rest and gives you a link to open FlowCards in your browser.
+## What you need
 
-## What FlowCards needs from your project
+In order to work well, you need to have a separate folder for each state your cards can be in. A card changes state when
+its file is moved from one folder to another. You also need to have your cards be MD files, and any questions in a card
+need to be listed under "Questions:" so FlowCards can give you a box to answer each one.
 
-To work well, FlowCards needs:
+Your agent connects FlowCards to your project with a JSON settings file, a script that moves cards between states, and a
+script that lists the cards in each state.
 
-- **Each card is a Markdown (`.md`) file.**
-- **Each state is a folder.** A card's state is the folder it is in, and a card changes state by moving its file to
-  another folder.
-- **Questions in a card are under a `Questions:` label,** so FlowCards can give each one an answer box.
+## Getting started
 
-Your agent connects FlowCards to your project with a small JSON settings file, a script that moves a card between
-states, and a script that lists the cards in each state.
+If you already have lanes and agents and a similar setup, you only need to tell your main agent to set up FlowCards for
+you and map it to your existing system.
 
-## Which setup is yours?
+If your setup does not match, ask a worker to trial a migration to the system for you on a branch so you can try it out.
+This needs your project to be in git.
 
-- **You already have lanes, agents and a similar setup:** tell your main agent to set up FlowCards and map it to your
-  existing system.
-- **You have a setup, but it doesn't match:** ask a worker to try a migration to this system for you on a branch, so you
-  can try it out before you keep it.
-- **You don't have lanes or agents:** ask your agent to set up FlowCards for you. It will ask which states you want to
-  track and where, to get you going.
+If you do not have lanes or agents, ask your agent to set up FlowCards for you. It will ask which states you want to track
+and where to get you going.
