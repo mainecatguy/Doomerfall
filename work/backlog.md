@@ -13,7 +13,6 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 ## Waiting for your approval
 
 - [Monster hits use Daggerfall's resistances by damage type](refinement/armor-01-damage-types.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 01. (**high**)
-- [FlowCards: batch review of agent-written cards](refinement/flowcards-01-batch-review-plan.md): a separate, reusable tool where the owner reads cards, marks what is read, annotates, answers questions and approves, in big batches. (**high**, sent back)
 - [Towns and dungeons you've already visited get converter fixes](refinement/town-cache-version-key.md): rebuild saved town and dungeon maps when the converter that made them has changed. (**high**)
 - [Enemies without blood don't bleed](refinement/ammotypes-10-enemies-without-blood.md): skeletons, machines and the like take no bleeding damage. (**medium**)
 - [Doomerfall's starting settings apply once, then the player's own choice persists](refinement/launcher-first-run-settings.md): Draft, not approved. Model: opus. Lane: `launcher` 03. Depends on nothing. (**medium**)
@@ -240,3 +239,4 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Gun drawing box format](backlog/gun-drawing-box-format.md): store the flash layers and textures cut to the gun's box instead of whole 640x480 canvases.
 - [Loud ammo plays louder than normal](backlog/loud-ammo-over-100-volume.md): some ammos play louder than a gun's normal volume. Holds the owner's numbers.
 - [Release the monster viewer as a public tool](backlog/monster-viewer-public-tool.md): a clean, separate download that reads monster data straight from PK3 files or folders.
+- [FlowCards: message a lane's agent when a card is sent to it](backlog/flowcards-lane-hook.md): Waits on: the owner choosing to want it ("optionally"). Not built by the FlowCards setup run (`work/notes/20261214-215642.md`). (**low**)
