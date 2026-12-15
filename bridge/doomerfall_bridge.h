@@ -251,6 +251,7 @@ extern "C" {
    Daggerfall answers DFB_KIND_NEWGAME_GO and gives the starting weapon (the owner's rules, 2026-11-24). */
 #define DFB_KIND_PLAIN_LOAD    220  /* DF to UZ; payload: dfb_plain_load */
 #define DFB_KIND_QUEST_MOVE    222  /* DF to UZ; a quest moved the player ('teleport pc', 'transfer pc'); Doom goes to that place as a plain load does, and Daggerfall holds its position sync until Doom reports it; payload: dfb_plain_load */
+#define DFB_KIND_EXTRACTION_HOMEBASE 290 /* UZ to DF; Extraction Playtest (-dfextraction): the player pressed Set Homebase; no payload */
 #define DFB_KIND_QUEST_MOVE_END 223 /* UZ to DF; Doom finished following a QUEST_MOVE: it arrived, or it gave up (stuck), and Daggerfall ends its hold at once; payload: dfb_quest_move_end */
 #define DFB_QUEST_MOVE_ARRIVED  0u  /* dfb_quest_move_end.outcome */
 #define DFB_QUEST_MOVE_FAILED   1u

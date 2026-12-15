@@ -163,6 +163,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             hp = new DoomerfallHp(this, sync, Environment.GetCommandLineArgs());
             gameObject.AddComponent<DoomerfallEndurance>().Init(this, sync);  // max HP from Endurance and level
             DoomerfallDevTravel.Attach(this); // dev only: -dfdevtravel reveals half the dungeons on the travel map
+            DoomerfallExtraction.Attach(this); // -dfextraction: Extraction Playtest
             DoomerfallHpFormulaTest.Attach(this, sync); // test only: -dfhpformulatest
             DoomerfallAttributesTest.Attach(this, sync); // test only: -dfattrtest
             DoomerfallMagickaSaveTest.Attach(this, sync); // test only: -dfmagickasavetest
@@ -574,6 +575,9 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                         break;
                     case Dfb.KIND_GUARD_DEATH:
                         guards.OnDeath(ev.guardDeath.id, ev.guardDeath.byPlayer != 0);
+                        break;
+                    case Dfb.KIND_EXTRACTION_HOMEBASE:
+                        DoomerfallExtraction.OnSetHomebase();
                         break;
                     case Dfb.KIND_GUARDS_REQUEST:
                         guards.OnRequest();

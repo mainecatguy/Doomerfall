@@ -7,6 +7,10 @@
 #define NOMINMAX
 #include <windows.h>
 #include <shellapi.h>
+#include <commctrl.h>
+
+// Common Controls 6, for the startup flags menu (TaskDialogIndirect).
+#pragma comment(linker, "\"/manifestdependency:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 #include <dxgi.h>
 #include <algorithm>
 
@@ -42,7 +46,9 @@ const wchar_t Usage[] =
 	L"--show-dfu           For debugging: show Daggerfall Unity's window. By default it runs on a private\n"
 	L"                     desktop, because Doom shows Daggerfall's UI and reads all input\n"
 	L"--no-bridge          Do not create a bridge session\n"
-	L"--nodraw             Daggerfall keeps its world loaded but does not draw it in 3D\n";
+	L"--nodraw             Daggerfall keeps its world loaded but does not draw it in 3D\n"
+	L"--extraction         Start in Extraction Playtest mode, without the startup flags menu\n"
+	L"--no-flags-menu      Do not show the startup flags menu (no special flags)\n";
 
 struct Options
 {
@@ -52,6 +58,8 @@ struct Options
 	bool minimized = false;
 	bool showDfu = false;
 	bool bridge = true;
+	bool extraction = false;
+	bool flagsMenu = true;
 };
 
 struct Game
@@ -209,6 +217,12 @@ bool ParseArgs(int argc, wchar_t **argv, Options &options, std::wstring &error)
 		if (arg == L"--no-bridge")
 		{
 			options.bridge = false;
+			continue;
+		}
+		if (arg == L"--extraction" || arg == L"--no-flags-menu")
+		{
+			options.extraction = options.extraction || arg == L"--extraction";
+			options.flagsMenu = false;
 			continue;
 		}
 		if (arg == L"--nodraw")
@@ -442,8 +456,47 @@ void ShutDown(HANDLE job, Game &survivor, HDESK desktop, DWORD graceMs)
 	Log(std::wstring(survivor.name) + (clean ? L" closed on request" : L" was force-ended"));
 }
 
+// The startup menu of special flags (owner, 2026-12-15). Only Extraction Playtest so far. False means the player quit.
+bool AskFlags(Options &options)
+{
+	const TASKDIALOG_BUTTON buttons[] = { { IDOK, L"Start" }, { IDCANCEL, L"Quit" } };
+	TASKDIALOGCONFIG config{};
+	config.cbSize = sizeof(config);
+	config.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION;
+	config.pszWindowTitle = L"Doomerfall";
+	config.pszMainInstruction = L"Special flags";
+	config.pszContent = L"Extraction Playtest: dying sends you back to the City of Daggerfall, or to your homebase, and destroys "
+		L"every item you carry except quest items. Saving and loading are off; use Save and Exit to stop playing.";
+	config.pszVerificationText = L"Extraction Playtest";
+	config.pButtons = buttons;
+	config.cButtons = ARRAYSIZE(buttons);
+	config.nDefaultButton = IDOK;
+	int button = IDCANCEL;
+	BOOL extraction = FALSE;
+	if (FAILED(TaskDialogIndirect(&config, &button, nullptr, &extraction)))
+	{
+		Log(L"flags menu: could not be shown, starting with no special flags");
+		return true;
+	}
+	if (button != IDOK) return false;
+	options.extraction = extraction != FALSE;
+	return true;
+}
+
 int Run(Options options)
 {
+	if (options.flagsMenu && !options.minimized && !AskFlags(options))
+	{
+		Log(L"flags menu: the player quit");
+		return 0;
+	}
+	if (options.extraction)
+	{
+		options.uzdoomArgs.push_back(L"-dfextraction");
+		options.dfuArgs.push_back(L"-dfextraction");
+		Log(L"Extraction Playtest on");
+	}
+
 	// The launcher holds the session open for the games' whole lifetime.
 	dfb_session *bridge = nullptr;
 	if (options.bridge)

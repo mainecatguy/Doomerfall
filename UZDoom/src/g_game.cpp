@@ -132,6 +132,9 @@ FString DD_BridgeSaveWritePath(const FString &filename);
 bool DD_BridgeSaveAddFiles(TArray<FCompressedBuffer> &content, TArray<FString> &names);
 bool DD_BridgeSaveCommit(const FString &written, const FString &filename);
 bool DD_BridgeLoadBegin(const char *filename);
+bool DD_ExtractionRefusesSave(); // Doomerfall: dd_extraction.cpp
+bool DD_ExtractionRefusesLoad();
+int DD_ExtractionAutosaveCount(int count, int &next);
 bool DD_BridgeDeathHold(int playernum);
 FString DD_BridgeSlotName(const char *slot);
 bool DD_BridgeHasSession();
@@ -1958,6 +1961,7 @@ void G_LoadGame (const char* name, bool hidecon)
 {
 	if (name != NULL)
 	{
+		if (DD_ExtractionRefusesLoad()) return; // Doomerfall: Extraction Playtest, no loading in a game
 		if (DD_BridgeLoadBegin(name)) return; // Doomerfall: a bundle restores both games
 		savename = name;
 		gameaction = !hidecon ? ga_loadgame : ga_loadgamehidecon;
@@ -2318,6 +2322,9 @@ void G_SaveGame (const char *filename, const char *description, bool quick)
 	{
 		Printf(PRINT_HIGH, "Cannot save while loading.\n");
 	}
+	else if (DD_ExtractionRefusesSave()) // Doomerfall: Extraction Playtest, no saving in a game
+	{
+	}
 	else if (!quick && DD_BridgeSaveBegin(filename, description)) // Doomerfall: quick keys stay as they are for now
 	{
 	}
@@ -2361,6 +2368,7 @@ void G_DoAutoSave ()
 	UCVarValue num;
 	const char *readableTime;
 	int count = autosavecount != 0 ? autosavecount : 1;
+	count = DD_ExtractionAutosaveCount(count, nextautosave); // Doomerfall: Extraction Playtest keeps two
 
 	if (nextautosave == -1)
 	{

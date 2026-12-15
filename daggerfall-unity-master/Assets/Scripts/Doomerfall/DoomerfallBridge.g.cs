@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0xb00357b467eeb72fUL;
+        public const ulong SchemaHash = 0x77cbcb871deea15eUL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -154,6 +154,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint DOOR_PICK = 2;  // start the minigame with chance, targets and retries; picks is the count held
         public const ushort KIND_PLAIN_LOAD = 220;  // DF to UZ; payload: dfb_plain_load
         public const ushort KIND_QUEST_MOVE = 222;  // DF to UZ; a quest moved the player ('teleport pc', 'transfer pc'); Doom goes to that place as a plain load does, and Daggerfall holds its position sync until Doom reports it; payload: dfb_plain_load
+        public const ushort KIND_EXTRACTION_HOMEBASE = 290;  // UZ to DF; Extraction Playtest (-dfextraction): the player pressed Set Homebase; no payload
         public const ushort KIND_QUEST_MOVE_END = 223;  // UZ to DF; Doom finished following a QUEST_MOVE: it arrived, or it gave up (stuck), and Daggerfall ends its hold at once; payload: dfb_quest_move_end
         public const uint QUEST_MOVE_ARRIVED = 0;  // dfb_quest_move_end.outcome
         public const uint QUEST_MOVE_FAILED = 1;

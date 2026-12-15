@@ -153,6 +153,7 @@ bool DD_BridgeNewGameMenu(); // Doomerfall
 bool DD_BridgeEndGame(); // Doomerfall
 bool DD_BridgeBlocksMainMenu(); // Doomerfall
 void DD_BridgeAbandonCharacter(); // Doomerfall
+bool DD_ExtractionSpecialMenu(FName &menu); // Doomerfall: dd_extraction.cpp
 
 // Doomerfall: the difficulty prompt after character creation, with the first class (DoomerfallPlayer with DRLA).
 void M_DDOpenSkillMenu()
@@ -198,6 +199,7 @@ bool M_SetSpecialMenu(FName& menu, int param)
 	// Doomerfall: New Game goes to Daggerfall's character creation, past any class menu. No effect without -dfflow.
 	if ((menu.GetIndex() == NAME_PlayerclassMenu || menu.GetIndex() == NAME_EpisodeMenu || M_DDLeadsToEpisodeMenu(menu)) && DD_BridgeNewGameMenu()) return false;
 	if (menu.GetIndex() == NAME_MainMenu && DD_BridgeBlocksMainMenu()) { M_ClearMenus(); return false; } // Doomerfall
+	if (DD_ExtractionSpecialMenu(menu)) return false; // Doomerfall: Extraction Playtest's Save Game menu, no Load Game in a game
 
 	// some menus need some special treatment
 	switch (menu.GetIndex())

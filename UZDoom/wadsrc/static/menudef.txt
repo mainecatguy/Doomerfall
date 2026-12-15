@@ -3090,3 +3090,13 @@ OptionMenu "DoomerfallDeathMenu" protected
 	Submenu "Load Game", "LoadGameMenu"
 	Command "Main Menu", "dd_death_mainmenu"
 }
+
+// Doomerfall: Save Game in an Extraction Playtest game (-dfextraction) opens this instead (dd_extraction.cpp).
+OptionMenu "DoomerfallExtractionMenu" protected
+{
+	Title "EXTRACTION PLAYTEST"
+	StaticText "Saving and loading are off in this mode."
+	StaticText ""
+	Command "Save and Exit", "dd_extraction_saveexit"
+	Command "DEV: FORCE SAVE", "dd_extraction_forcesave"
+}
