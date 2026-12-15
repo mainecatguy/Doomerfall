@@ -5,7 +5,11 @@ What is done on the project, newest first. Agents do not need to read this unles
 ## Current state
 
 - **Current game:** run `D:\dev\DoomDaggerfall-loop\play\play.bat`, then choose New Game. It is built from `integration` at `8c493d1c` (2026-12-14); the version before it is in `D:\dev\DoomDaggerfall-loop\play-backup-20261214`. Rebuild it with `python scripts/play/install.py` (copying a newer build there needs the owner's OK).
-- **Integration:** `5e86f9de` (2026-12-14). The sections below say what each merge added.
+- **Integration:** `2c477f7c` (2026-12-15). The sections below say what each merge added.
+
+## 2026-12-15
+
+- Process tool only: FlowCards cards now carry a conversation thread the agent can reply to, and a new "Unread responses" tab lists cards with new replies or lines changed by someone else after you read them (19 tool tests pass). The tool code is still uncommitted in its review clone, so that run is blocked until it is committed. FlowCards also got its own port and a Least Concern state. Nothing in the game changed. ([notes](work/notes/20261215-163514.md))
 
 ## 2026-12-14
 
