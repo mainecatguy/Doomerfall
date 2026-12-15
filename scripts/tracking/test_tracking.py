@@ -236,6 +236,72 @@ def flow(root, git):
     tool("close", "testlane-04-test-stuck.md", "--why", "test over")
 
 
+def planning(root, git):
+    """A refinement item goes to planning, its worker writes a proposal and a card, and the card comes back for review."""
+    tool = lambda *args: run(root, "tracking.py", *args)
+    work = root / "work"
+    text = lambda rel: (work / rel).read_text(encoding="utf-8")
+    head = "Priority: high\nFeature: none\n"
+    put(work, "backlog/test-plan-wish.md", f"# Test plan wish\n\n{head}Section: MVP\n\nSomeday.\n")
+    put(work, "refinement/test-plan-bridges.md", f"# Test plan bridges\n\n{head}Closes: backlog/test-plan-wish.md\n\n"
+        "Bridges over rivers.\n\nOwner's words: \"bridges\"\n")
+    name = "testplan/01.opus.test-plan-bridges.md"
+    code, out = tool("move", "test-plan-bridges.md", "planning", "--as", name)
+    check("planning needs the owner's approval", code == 2 and "only the owner" in out, out)
+    code, out = tool("move", "test-plan-bridges.md", "planning", "--as", name, "--approved", TODAY)
+    plan = work / "planning" / name
+    check("an item without a Done when can go to planning", code == 0 and plan.is_file(), out)
+    body = plan.read_text(encoding="utf-8")
+    check("its file starts with the planning task, then the item", body.index("Approved:") < body.index("## Planning task")
+          < body.index("Bridges over rivers") and "work/proposals/test-plan-bridges.md" in body, body)
+    check("it is on the todo list, marked as planning", f"planning/{name}" in text("todo.md") and "**planning**" in text("todo.md"), text("todo.md"))
+    check("a fresh planning item makes no problems", "test-plan" not in tool("check")[1], tool("check")[1])
+    code, out = tool("move", plan.name, "held", "--why", "waits")
+    held = work / "planning/testplan/held/01.opus.test-plan-bridges.md"
+    check("a held planning item stays in planning", code == 0 and held.is_file() and "## Planning task" in held.read_text(encoding="utf-8"), out)
+    tool("move", held.name, "planning")
+    ran = work / "planning/testplan/ran/01.opus.test-plan-bridges.md"
+    ran.parent.mkdir(parents=True)
+    plan.rename(ran)  # what queue.ps1 does after a verified run
+    # What the planning worker writes.
+    put(work, "proposals/test-plan-bridges.md", "# Proposal: bridges\n\nBuild them in the bridge code.\n")
+    put(work, "refinement/test-plan-bridges.md", f"# Test plan bridges\n\n{head}Closes: backlog/test-plan-wish.md\n"
+        "Proposal: work/proposals/test-plan-bridges.md\n\nBridges over rivers.\n\nOwner's words: \"bridges\"\n\nDone when: a bridge.\n")
+    tool("lists")
+    check("the plan and the card it wrote are not one item in two places", "test-plan-bridges.md`: is in two places" not in tool("check")[1], tool("check")[1])
+    git("add", "-A", "work")
+    git("commit", "-q", "-m", "Merge testplan 01")
+    fake = ("--run-dir", root.with_name("rundir"), "--claude-exe", sys.executable, "--claude-prefix", (root / "fake_claude.py").as_posix())
+    code, out = tool("finish", ran.name, *fake)
+    check("finish closes the planning item", code == 0 and (work / "planning/testplan/done" / ran.name).is_file(), out)
+    check("but not what it closes: the card it wrote does that", (work / "backlog/test-plan-wish.md").is_file(), out)
+    drafts = text("backlog.md").split("## Waiting for your approval")[-1].split("\n## ")[0]
+    check("the card is back with the owner, with its proposal", "refinement/test-plan-bridges.md" in drafts
+          and "[proposal](proposals/test-plan-bridges.md)" in drafts, drafts)
+    check("nothing is wrong after the finish", "test-plan" not in tool("check")[1], tool("check")[1])
+    (work / "proposals/test-plan-bridges.md").unlink()
+    check("check finds: a dead Proposal line", "Proposal names" in tool("check")[1])
+    put(work, "proposals/test-plan-bridges.md", "# Proposal\n")
+
+    code, out = tool("move", "test-plan-bridges.md", "todo", "--as", "testplan/02.opus.test-plan-bridges.md", "--approved", TODAY)
+    check("the planned card can then go to todo", code == 0 and (work / "queue/testplan/02.opus.test-plan-bridges.md").is_file(), out)
+    put(work, "refinement/test-plan-stuck.md", f"# Test plan stuck\n\n{head}\nText.\n")
+    tool("move", "test-plan-stuck.md", "planning", "--as", "testplan/03.opus.test-plan-stuck.md", "--approved", TODAY)
+    code, out = tool("move", "03.opus.test-plan-stuck.md", "refinement", "--why", "needs the owner")
+    back = work / "refinement/testplan-03-test-plan-stuck.md"
+    check("a planning item sent back loses its planning task", code == 0 and back.is_file()
+          and "Planning task" not in back.read_text(encoding="utf-8") and "Sent back:" in back.read_text(encoding="utf-8"), out)
+    tool("move", back.name, "planning", "--as", "testplan/04.opus.test-plan-stuck.md", "--approved", TODAY)
+    code, out = tool("move", "04.opus.test-plan-stuck.md", "todo", "--as", "testplan/05.opus.test-plan-stuck.md")
+    check("a planning item without a Done when cannot skip to todo", code == 2 and "Done when" in out, out)
+    put(work, "backlog/test-plan-early.md", f"# Early\n\n{head}\nText.\n")
+    code, out = tool("move", "test-plan-early.md", "planning", "--as", "testplan/06.opus.test-plan-early.md", "--approved", TODAY)
+    check("only refinement items go to planning", code == 2 and "refinement" in out, out)
+    for item in ("04.opus.test-plan-stuck.md", "02.opus.test-plan-bridges.md", "test-plan-early.md", "test-plan-wish.md"):
+        tool("close", item, "--why", "test over")
+    check("the planning test leaves no problems", "test-plan" not in tool("check")[1], tool("check")[1])
+
+
 def merges(root, git):
     """A merge nobody finished, a lane that is not merged, and a finish that was cut short."""
     work, head = root / "work", f"Priority: low\nFeature: none\nApproved: {TODAY}\n"
@@ -353,6 +419,14 @@ def lane(root):
           and "queue/testq/ran/01.opus.test-lane.md" in (work / "todo.md").read_text(encoding="utf-8"), out[-1500:])
     check("a lane skips a card without approval", (work / "queue/testq/02.opus.test-unapproved.md").is_file() and "no Approved line" in out, out[-1500:])
     check("the lane ends with the check", "tracking: lists remade" in out and "check: " in out and "Lane finished" in out, out[-1500:])
+    put(work, "refinement/test-lane-plan.md", "# Test lane plan\n\nPriority: high\nFeature: none\n\nPlan it.\n")
+    run(root, "tracking.py", "move", "test-lane-plan.md", "planning", "--as", "testqp/01.opus.test-lane-plan.md", "--approved", TODAY)
+    done = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(scripts / "overnight/queue.ps1"), "-Lane", "testqp",
+                           "-GoalDir", str(work / "planning/testqp"), "-RunDir", str(root / "rundir"), "-ClaudeExe", sys.executable,
+                           "-ClaudePrefix", str(root / "fake_claude.py").replace("\\", "/")], capture_output=True, text=True, timeout=300)
+    out = done.stdout + done.stderr
+    check("a lane takes a planning item the way it takes a todo card", (work / "planning/testqp/ran/01.opus.test-lane-plan.md").is_file()
+          and "planning/testqp/ran/01.opus.test-lane-plan.md" in (work / "todo.md").read_text(encoding="utf-8"), out[-1500:])
 
 
 def main():
@@ -395,6 +469,7 @@ def main():
                 "- Checked: 2026-01-01\n- Test save: none\n- Playtested: not done\n- Feedback: not done\n") == 2, read("features.md"))
         git = checkout(root)
         flow(root, git)
+        planning(root, git)
         merges(root, git)
         planted(root)
         together(root)

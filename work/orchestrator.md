@@ -26,6 +26,7 @@ python scripts/tracking/tracking.py check                              finds dea
 ```
 
 - A lane moves a finished card to `work/queue/<lane>/ran/`, where it waits for your merge.
+- **Planning items** (marked **planning** in `work/todo.md`) run the same way, from their own folder: `queue.ps1 -GoalDir work\planning\<lane>`. Their worker writes a proposal and a card, not code (`work/planning-worker.md`). Merge and `finish` them like cards; finish leaves their `Closes:` items open, because the card they wrote carries them.
 - **After each group of merges, run `finish` once** (owner, 2026-12-13). It closes the cards and everything on their `Closes:` lines, then starts the note taker, which works from what was merged: it writes the changelog, corrects `work/features.md`, files leftover work, questions and suspected bugs, and fixes statements the merge made stale. Do not do that yourself. Run it in the background (it can take several minutes), then read its changes with `git diff` (if its output says NOT CHECKED or NOT CORRECTED, compare them with the notes yourself), act on its lines in `work/secretary-to-manager.md`, and commit.
 - Every command and every lane run ends with the check, written to `work/tracking-check.md`. Fix what it lists at each lane end and after each merge.
 - When the owner says they play-tested a feature or gives feedback on it, update its lines in `work/features.md`.
@@ -64,7 +65,9 @@ Do not read every file in `work/notes/`. Read a note only when the current task 
 | `work/goal.md` | What is happening now. |
 | `work/backlog/` | Work that needs owner input or depends on unfinished work. |
 | `work/refinement/` | Draft cards, listed at the top of `work/backlog.md`. |
-| `work/queue/<lane>/` | Todo: approved cards, ready to run. `held/` waits on something, `ran/` waits for the merge, `done/` is merged. Automated work comes only from here. |
+| `work/queue/<lane>/` | Todo: approved cards, ready to run. `held/` waits on something, `ran/` waits for the merge, `done/` is merged. Automated work comes only from here and from `work/planning/`. |
+| `work/planning/<lane>/` | Planning: items the owner sent to be planned. Same folders as `work/queue/`. |
+| `work/proposals/` | Proposals written in planning, linked from the cards' `Proposal:` lines. |
 | `work/questions/` | Decisions waiting on the owner. |
 | `work/oversights/` | Suspected bugs nobody has checked. |
 | `CHANGELOG.md` | What is done. The note taker writes it after each group of merges. |

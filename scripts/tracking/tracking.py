@@ -3,12 +3,14 @@
   lists                        remake todo.md, backlog.md, questions.md, suspectedoversights.md and the
                                "Open work" lines in features.md
   check                        report problems (also written to work/tracking-check.md). Exit 1 if there are any
-  move ITEM PLACE              PLACE: backlog, refinement, todo, held
+  move ITEM PLACE              PLACE: backlog, refinement, planning, todo, held
   finish CARD...               once after each group of merges: close the cards and everything they close, then start the
                                note taker on what was merged since the last time
   close ITEM... --why TEXT     close an item without a merge
 
 ITEM is a path in work/, or just the file name. The header lines are described in work/product-owner.md, "Writing cards".
+Planning (work/planning/<lane>/) runs like todo, but its worker writes a proposal and a card instead of building the item
+(work/planning-worker.md).
 Standard library only. Works on the checkout it is in, one command at a time (work/.tracking.lock).
 """
 import argparse
@@ -24,9 +26,10 @@ LEVELS = ["urgent", "critical", "very high", "high", "medium-high", "medium", "u
           "very low", "extremely low"]  # the project viewer reads the same words
 STATUSES = ["planned", "started", "playable", "done (agent)", "done (owner)"]
 KEYS = ["Priority", "Feature", "Section", "Order", "Approved", "Held", "Sent back", "Closes", "Holds up", "From",
-        "Closed", "Summary"]
+        "Proposal", "Closed", "Summary"]
 REFS = ["Closes", "Holds up", "From"]  # header lines that name other items
-CARDS = ["refinement", "todo", "held", "ran"]
+LANES = ("queue", "planning")  # work/<this>/<lane>/[held|ran|done/]NN.model.name.md
+CARDS = ["refinement", "planning", "todo", "held", "ran"]
 OPEN = CARDS + ["backlog", "question", "concern"]
 FOLDERS = {"backlog": "backlog", "refinement": "refinement", "questions": "question", "oversights": "concern"}
 PARTS = ["Why I'm asking"]
@@ -37,6 +40,18 @@ BACKLOG_SECTIONS = ["Engine bridge", "MVP", "NPCs", "Overworld and towns", "Dung
 PLAYTEST = {"Test save": "none", "Playtested": "not done", "Feedback": "not done"}  # in each feature, after "Checked"
 DOCS = [":!work", ":!gamedesign", ":!*.md"]  # changing only these needs no finish
 TODAY = date.today().isoformat()
+# Put at the top of an item when it moves to planning, and taken out when it leaves. The worker gets the item's file as its goal.
+PLAN_START, PLAN_END = "## Planning task", "<!-- End of the planning task. tracking.py adds and removes it. -->"
+PLAN = PLAN_START + """
+
+The owner sent this item to planning on {approved}. Do not build it. Follow `work/planning-worker.md`: research the code, write a
+proposal with the implementation details and architecture in `work/proposals/{slug}.md`, then write the card from it in
+`work/refinement/{slug}.md` for the owner's review. Everything after this section describes the item to plan; its "Done
+when", if it has one, is for the card you write, not for this task.
+
+Done when (planning): `work/proposals/{slug}.md` and `work/refinement/{slug}.md` exist and follow `work/planning-worker.md`, the
+card names the proposal on its `Proposal:` line, and nothing outside `work/` changed.
+""" + PLAN_END
 
 
 class Refused(Exception):
@@ -122,9 +137,9 @@ def header_span(lines, question):
 def place_of(rel):
     """Where an item stands, from its path in work/."""
     parts = rel.split("/")
-    if parts[0] == "queue":  # queue/<lane>/[<folder>/]<file>
+    if parts[0] in LANES:  # queue/<lane>/[<folder>/]<file>, and the same in planning/
         if len(parts) == 3:
-            return "todo"
+            return "todo" if parts[0] == "queue" else "planning"
         return parts[2] if parts[2] in ("held", "ran", "done") else "unsorted"
     if len(parts) == 2:
         return FOLDERS[parts[0]]
@@ -135,8 +150,10 @@ class Item:
     def __init__(self, work, path):
         self.path, self.rel = path, path.relative_to(work).as_posix()
         self.place = place_of(self.rel)
-        self.kind = FOLDERS.get(self.rel.split("/")[0], "card").replace("refinement", "card").replace("backlog", "card")
-        self.lane = self.rel.split("/")[1] if self.rel.startswith("queue/") else ""
+        top = self.rel.split("/")[0]
+        # A planning item and the card it is turned into share a name, but are not the same item in two places.
+        self.kind = "plan" if top == "planning" else FOLDERS.get(top, "card").replace("refinement", "card").replace("backlog", "card")
+        self.lane = self.rel.split("/")[1] if top in LANES else ""
         self.slug = re.sub(r"^(\w+\.\w+\.|\d{8}-)", "", path.stem)
         self._text = None
 
@@ -198,6 +215,21 @@ class Item:
         self._text = "\n".join(before + [""] * bool(before) + new + [""] * bool(after) + after) + "\n"
         write(self.path, self._text, keep_time)
 
+    @property
+    def planned(self):
+        return PLAN_START in self.text and PLAN_END in self.text
+
+    def set_plan(self, approved=None):
+        """With a date, puts the planning task under the header lines. Without one, takes it out."""
+        self._text = without_plan(self.text)
+        if approved:
+            before, header, after = self.parts()
+            while after and not after[0].strip():
+                after.pop(0)
+            plan = PLAN.format(approved=approved, slug=self.slug).split("\n")
+            self._text = "\n".join(before + header + [""] + plan + [""] * bool(after) + after) + "\n"
+        write(self.path, self._text)
+
 
 class Work:
     def __init__(self, root):
@@ -207,10 +239,10 @@ class Work:
 
     def load(self):
         self.items = []
-        for folder, depth in [*((name, 3) for name in FOLDERS), ("queue", 4)]:
+        for folder, depth in [*((name, 3) for name in FOLDERS), *((name, 4) for name in LANES)]:
             for path in sorted((self.work / folder).rglob("*.md")):
                 rel = path.relative_to(self.work).as_posix()
-                if (3 if folder == "queue" else 2) <= len(rel.split("/")) <= depth and rel != "oversights/archive.md":
+                if (3 if folder in LANES else 2) <= len(rel.split("/")) <= depth and rel != "oversights/archive.md":
                     self.items.append(Item(self.work, path))
         self.by_rel = {item.rel: item for item in self.items}
         self.by_name = {}
@@ -236,7 +268,7 @@ class Work:
             return self.by_rel[text]
         parts = text.split("/")
         found = self.by_name.get(parts[-1], [])
-        if parts[0] == "queue" and len(parts) > 2:
+        if parts[0] in LANES and len(parts) > 2:
             found = [item for item in found if item.lane == parts[1]] or found
         return min(found, key=lambda item: item.place not in OPEN, default=None)
 
@@ -268,7 +300,8 @@ class Work:
             return f"- [{title}]({item.rel}): {item.summary}" + (f" ({facts})" if facts else "")
 
         def card_line(item):
-            return line(item, f"lane `{item.lane}`", f"approved {item.get('Approved')}" if item.get("Approved") else "",
+            return line(item, "**planning**: the worker writes a proposal and a card" if item.kind == "plan" else "",
+                        f"lane `{item.lane}`", f"approved {item.get('Approved')}" if item.get("Approved") else "",
                         f"held: {item.get('Held')}" if item.get("Held") else "")
 
         def group(heading, items, make=line):
@@ -278,7 +311,7 @@ class Work:
             return sorted(self.at(*places), key=lambda item: item.rank)
 
         lists = {}
-        ready = [item for item in ranked("todo") if item.get("Approved")]
+        ready = [item for item in ranked("todo", "planning") if item.get("Approved")]
         lists["todo.md"] = sum((group(level.capitalize(), [i for i in ready if i.get("Priority").lower() == level], card_line)
                                 for level in LEVELS), []) \
             + group("Held until a condition is met", ranked("held"), card_line) \
@@ -291,7 +324,8 @@ class Work:
             sections.setdefault(name, []).append(item)
         order = BACKLOG_SECTIONS + sorted(set(sections) - set(BACKLOG_SECTIONS))
         lists["backlog.md"] = group("Waiting for your approval", drafts, lambda item: line(
-            item, "sent back" if item.get("Sent back") else "", f"on hold: {item.get('Held')}" if item.get("Held") else "")) \
+            item, f"planned: [proposal]({re.sub(r'^`?(work/)?|`$', '', item.get('Proposal'))})" if item.get("Proposal") else "",
+            "sent back" if item.get("Sent back") else "", f"on hold: {item.get('Held')}" if item.get("Held") else "")) \
             + sum((group(name, sections.get(name, [])) for name in order), [])
 
         # The viewer shows a question's own text only when its line says little more than the title, so the card is not named.
@@ -385,7 +419,7 @@ class Work:
                 bad(f"has no {key.lower()}")
             elif not set(values) <= set(allowed):
                 bad(f"its {key.lower()} \"{value}\" is not " + ("in work/features.md" if key == "Feature" else "a priority"))
-            elif item.place == "todo" and "unknown" in values:
+            elif item.place in ("todo", "planning") and "unknown" in values:
                 bad(f"is in a lane folder but its {key.lower()} is unknown")
         for key in REFS:
             for ref in item.many(key):
@@ -394,9 +428,16 @@ class Work:
                     bad(f"dead link: {key} names {ref}, which does not exist")
                 elif key == "Holds up" and target and target.place == "done":
                     bad(f"says it holds up {target.rel}, which is finished")
-        for ref in links(item.text):
+        for ref in links(without_plan(item.text)):  # the planning task names files its worker has yet to write
             if not self.exists(ref, item.path):
                 bad(f"dead link: {ref}")
+        proposal = fields.get("Proposal", "").strip("`")
+        if proposal and not any((base / proposal).is_file() for base in (item.path.parent, self.work, self.root, self.links_also_in)):
+            bad(f"dead link: Proposal names {fields['Proposal']}, which does not exist")
+        if item.kind == "plan" and item.place in ("planning", "held") and not item.planned:
+            bad("is in planning without its planning task, so its worker would build it. Move it with tracking.py")
+        elif item.kind != "plan" and item.planned:
+            bad("still has the planning task but is not in planning. Move it with tracking.py, which takes the task out")
         if item.place == "question":
             top = item.text.split("\n---\n")[0]
             missing = [part for part in PARTS if not re.search(rf"\*\*{part}[.:]?\*\*", top)]
@@ -406,7 +447,7 @@ class Work:
                 bad("has file names or run numbers above the line; move them below it")
             if not fields.get("Holds up"):
                 bad("does not say whether a card is waiting on it (Holds up: <card>, or nothing)")
-        elif item.place == "todo":
+        elif item.place in ("todo", "planning"):
             if not fields.get("Approved"):
                 bad("is in a lane folder without the owner's approval date, so it is not on the todo list and lanes skip it")
             if not re.match(r"\w+\.\w+\..+\.md$", item.path.name):
@@ -513,8 +554,12 @@ class Work:
         if item.place == "done":
             return f"{item.rel} was already closed"
         item.set({"Feature": item.get("Feature") or "unknown", "Closed": f"{TODAY}, {how}"})
-        folder = f"queue/{item.lane}/done" if item.lane else item.rel.split("/")[0] + ("/archive" if item.place == "refinement" else "/done")
+        folder = f"{item.rel.split('/')[0]}/{item.lane}/done" if item.lane else item.rel.split("/")[0] + ("/archive" if item.place == "refinement" else "/done")
         return self.relocate(item, f"{folder}/{item.path.name}")
+
+
+def without_plan(text):
+    return re.sub(rf"\n*{re.escape(PLAN_START)}\n.*?{re.escape(PLAN_END)}\n*", "\n\n", text, flags=re.S).rstrip("\n") + "\n"
 
 
 def outside_code(text):
@@ -527,14 +572,14 @@ def outside_code(text):
 
 
 def is_item_path(ref):
-    return "/" in ref and ref.strip().strip("`").split("/")[0] in (*FOLDERS, "queue")
+    return "/" in ref and ref.strip().strip("`").split("/")[0] in (*FOLDERS, *LANES)
 
 
 def links(text):
     """Links to local files: [text](path), and `work/....md` in backticks."""
     text = "\n".join(outside_code(text))
     found = re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(
-        r"`(work/(?:backlog|refinement|questions|oversights|queue)/[^`\s*<{]+\.md)`", text)
+        r"`(work/(?:backlog|refinement|questions|oversights|queue|planning)/[^`\s*<{]+\.md)`", text)
     return [ref for ref in dict.fromkeys(found) if not re.match(r"[a-zA-Z][\w+.-]+:|#", ref)]
 
 
@@ -547,13 +592,14 @@ def finish(w, args):
     out = [f"{card.rel} was already finished, so it was skipped" for card in named if card.place == "done"]
     for card in cards:
         if not card.lane:
-            raise Refused(f"{card.rel} is not a card in work/queue/, so it was not merged")
+            raise Refused(f"{card.rel} is not a card in work/queue/ or work/planning/, so it was not merged")
     ahead = sorted({card.lane for card in cards if not w.is_merged(card.lane, unknown=True)})
     if ahead and not args.force:
         raise Refused(f"integration does not have everything on overnight/{', overnight/'.join(ahead)}. Make sure the cards named are "
                       "merged (a squash, or a newer card on the branch, also looks like this), then add --force")
+    closes = lambda card: [] if card.kind == "plan" else card.many("Closes")  # the card a plan wrote carries them on
     for card in cards:
-        for ref in card.many("Closes"):
+        for ref in closes(card):
             target = w.find(ref)
             if not target or target.place in CARDS:
                 raise Refused(f"{card.rel}: its Closes line names {ref}, which "
@@ -571,7 +617,8 @@ def finish(w, args):
     unfiled = "".join(map(read, reports.glob("merged-*.md")))  # an earlier finish that was cut short
     if not cards and not log and not unfiled:
         raise Refused("nothing was merged since the last group")
-    listed = [f"- `work/queue/{card.lane}/done/{card.path.name}`. Feature: {card.get('Feature') or 'unknown'}" for card in cards]
+    listed = [f"- `work/{card.rel.split('/')[0]}/{card.lane}/done/{card.path.name}`. Feature: {card.get('Feature') or 'unknown'}"
+              + (". A planning item: it wrote a proposal and a card, nothing was built" if card.kind == "plan" else "") for card in cards]
     notes = git("diff", "--name-only", "--diff-filter=AM", span, "--", "work/notes").stdout.split()
     files = git("diff", "--stat=160", "--stat-count=150", span, "--", ":!work/notes").stdout
     # Written first: if this is cut short, the note taker still gets it, and the command can be run again.
@@ -581,7 +628,7 @@ def finish(w, args):
               + f"\n\n## Merges and commits\n\n{log or 'None.'}\n## Notes added or changed\n\n"
               + ("\n".join(f"- `{name}`" for name in notes) or "None.") + f"\n\n## Files changed\n\n```\n{files}```\n")
     for card in cards:
-        out += [w.close_item(w.find(ref), f"by {card.path.name} in lane {card.lane}") for ref in card.many("Closes")]
+        out += [w.close_item(w.find(ref), f"by {card.path.name} in lane {card.lane}") for ref in closes(card)]
         out.append(w.close_item(w.find(card.rel), "merged"))
     return out
 
@@ -605,11 +652,16 @@ def take_notes(root, args):
 
 def move(w, args):
     item, changes = w.need(args.item), {}
-    if args.place in ("todo", "held"):
+    # A planning item that is held stays in planning. Anything else that is held waits in work/queue/.
+    plan = args.place == "planning" or (args.place == "held" and item.kind == "plan")
+    if args.place in ("todo", "held", "planning"):
+        if args.place == "planning" and not (item.place == "refinement" or item.kind == "plan"):
+            raise Refused("only an item in refinement goes to planning")
         target = args.name or (f"{item.lane}/{item.path.name}" if item.lane else "")
         if not re.fullmatch(r"[\w-]+/\w+\.\w+\.[^/]+\.md", target):
             raise Refused("give the lane and file name: --as <lane>/<NN>.<model>.<name>.md")
-        rel = f"queue/{target}" if args.place == "todo" else f"queue/{target.replace('/', '/held/')}"
+        top = "planning" if plan else "queue"
+        rel = f"{top}/{target.replace('/', '/held/')}" if args.place == "held" else f"{top}/{target}"
         changes = {"Held": None, **({"Approved": args.approved} if args.approved else {})}
         if args.place == "held":
             if not args.why:
@@ -617,12 +669,12 @@ def move(w, args):
             changes["Held"] = args.why
         else:
             if not re.fullmatch(r"\d{4}-\d\d-\d\d", args.approved or item.get("Approved")):
-                raise Refused("only the owner moves a card to todo. Give the date they approved it: --approved YYYY-MM-DD")
+                raise Refused(f"only the owner moves an item to {args.place}. Give the date they approved it: --approved YYYY-MM-DD")
             if item.get("Priority").lower() not in LEVELS or item.get("Priority").lower() == "unknown":
                 raise Refused("the card has no known priority")
             if item.get("Feature") != "none" and not (item.many("Feature") and set(item.many("Feature")) <= set(w.features)):
                 raise Refused("the card's Feature line must be a ### name in work/features.md, or none")
-            if not re.search(r"(?i)done when", item.text):
+            if args.place == "todo" and not re.search(r"(?i)done when", without_plan(item.text)):
                 raise Refused("the card has no \"Done when\"")
     else:
         rel = f"{args.place}/{item.path.name}"
@@ -636,7 +688,12 @@ def move(w, args):
         raise Refused(f"{rel} already exists")
     if changes:
         item.set({"Priority": item.get("Priority") or "unknown", "Feature": item.get("Feature") or "unknown", **changes})
-    return [w.relocate(item, rel) if rel != item.rel else f"{rel}: header updated"]
+    out = [w.relocate(item, rel) if rel != item.rel else f"{rel}: header updated"]
+    moved = w.by_rel[rel]
+    if plan or moved.planned:
+        moved.set_plan(moved.get("Approved") if plan else None)
+        out.append(f"{rel}: planning task {'added' if plan else 'taken out'}")
+    return out
 
 
 def close(w, args):
@@ -663,7 +720,7 @@ def main(argv=None):
     commands.add_parser("check")
     p = commands.add_parser("move")
     p.add_argument("item")
-    p.add_argument("place", choices=["backlog", "refinement", "todo", "held"])
+    p.add_argument("place", choices=["backlog", "refinement", "planning", "todo", "held"])
     p.add_argument("--as", dest="name", help="<lane>/<NN>.<model>.<name>.md")
     p.add_argument("--approved", help="the date the owner approved the card")
     p.add_argument("--why", help="why it is held or sent back")

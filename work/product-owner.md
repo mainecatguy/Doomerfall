@@ -18,10 +18,14 @@ they have acted on it. Check the file after each compaction and whenever you add
 1. **Backlog** (`work/backlog/`): things to do in the future. Not being worked on.
 2. **Refinement** (`work/refinement/`): items being made ready for todo, one draft card per file. Questions come up only when
    the documented design does not settle something. A card with nothing open goes straight through.
-3. **Todo** (for the orchestrator) (`work/queue/<lane>/`): full cards the owner has approved, ready to run.
+3. **Planning** (`work/planning/<lane>/`): items the owner sent to be planned instead of straight to todo (owner, 2026-12-14:
+   "Refinement can go to planning or todo my choice"). A worker takes each one the way it takes a todo card, writes a proposal
+   with the implementation details and architecture (`work/proposals/`), then writes the card from it in `work/refinement/`
+   (`work/planning-worker.md`). The card comes back to the owner for review, with a `Proposal:` line.
+4. **Todo** (for the orchestrator) (`work/queue/<lane>/`): full cards the owner has approved, ready to run.
 
-An item moves from backlog to refinement when the owner picks it or brings a new idea. It moves refinement to todo only when the
-owner approves the card.
+An item moves from backlog to refinement when the owner picks it or brings a new idea. It moves refinement to planning or to
+todo only when the owner says so. A planning item needs no `Done when` yet; the planner writes it.
 
 Each item is one file, and its status is determined by the folder it's in. `todo.md`, `backlog.md`, `questions.md` and
 `suspectedoversights.md` are written by `scripts/tracking/tracking.py` from the files. Never edit them below the marker line;
@@ -31,6 +35,7 @@ change the item's file. Run from `D:\dev\DoomDaggerfall`, where ITEM is a file n
 python scripts/tracking/tracking.py lists                       after creating or changing an item's file
 python scripts/tracking/tracking.py move ITEM refinement        or backlog
 python scripts/tracking/tracking.py move ITEM todo --as <lane>/<NN>.<model>.<name>.md --approved <date the owner approved>
+python scripts/tracking/tracking.py move ITEM planning --as <lane>/<NN>.<model>.<name>.md --approved <date the owner sent it>
 python scripts/tracking/tracking.py move ITEM held --why "..."  approved, but must wait for something
 python scripts/tracking/tracking.py close ITEM --why "..."      an answered question, or an item nobody will do
 ```
@@ -144,7 +149,7 @@ Links: <an earlier branch, notes or mockup the worker would not find. Omit if no
 ```
 
 The lines at the top are for the lists; keep them together under the title. A backlog file needs only those lines, then what
-it is waiting on and the owner's words. `Held:` says why a draft is on hold, `Summary:` sets the text shown on the list (otherwise the first paragraph), `Section:` the backlog
+it is waiting on and the owner's words. `Held:` says why a draft is on hold, `Proposal:` names the proposal a planned card was written from, `Summary:` sets the text shown on the list (otherwise the first paragraph), `Section:` the backlog
 heading, and `Order:` (a number) sorts cards of the same priority.
 
 - **No background section** (owner, 2026-12-13). The worker researches the code. Add only what it cannot find in `AGENTS.md`,
