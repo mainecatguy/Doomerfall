@@ -1313,8 +1313,10 @@ typedef struct dfb_load_request
 typedef struct dfb_save_done
 {
 	uint32_t txn;
-	uint32_t committed;   /* 1 if the bundle replaced the save file */
+	uint32_t committed;   /* 1 if the bundle replaced the save file; DFB_KIND_LOAD_DONE: 1 Doom restored its half, DFB_LOAD_DOOM_LEFT_OUT it was left out */
 } dfb_save_done;
+
+#define DFB_LOAD_DOOM_LEFT_OUT 2  /* DFB_KIND_LOAD_DONE: Doom's half does not fit this game, so Daggerfall's half goes on alone as a plain load (DFB_KIND_PLAIN_LOAD) */
 
 typedef struct dfb_hello
 {

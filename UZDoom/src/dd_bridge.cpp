@@ -33,6 +33,7 @@
 #include "engineerrors.h"
 #include "fs_decompress.h"
 #include "g_game.h"
+#include "g_level.h"
 #include "g_levellocals.h"
 #include "gamestate.h"
 #include "i_interface.h"
@@ -47,6 +48,7 @@
 #include "printf.h"
 #include "resourcefile.h"
 #include "savegamemanager.h"
+#include "serializer.h"
 #include "texturemanager.h"
 #include "textures.h"
 #include "v_draw.h"
@@ -59,6 +61,7 @@ bool DD_BridgeOutdoorSwimming(); // [Doomerfall] below
 bool DD_BridgeOnOpenGround(AActor *pmo); // [Doomerfall] below
 void G_DoAutoSave();
 extern FString savename;
+EXTERN_CVAR(Int, gameskill)
 
 // World items: see dd_items.cpp.
 bool DD_ItemsEvent(const dfb_event &e);
@@ -290,6 +293,9 @@ NewGameState ngState = NgIdle;
 dfb_new_game ngWorld;
 // A plain Daggerfall save (no Doom half) runs the same chain from Daggerfall's Load window (DFB_KIND_PLAIN_LOAD).
 bool ngPlain;
+// A bundled save whose Doom half no longer fits runs the plain chain too, without the prompt, on the save's skill (LoadLeaveOutDoom).
+bool ngFallback;
+int ngFallbackSkill;
 dfb_plain_load plainWorld;
 int64_t ngDeadline, ngTravelAt;
 constexpr double NgLoadingMaxMs = 180000.0; // the longest a New Game or plain load waits for a dungeon conversion (seen: 90 s on a loaded PC)
@@ -2023,7 +2029,7 @@ bool atTitle;
 bool FlowHoldWillClear() { return loadState != LoadIdle || ngState != NgIdle; }
 uint32_t loadTxn;
 int64_t loadStartNs, deathAtNs;
-FString loadFile, loadStage;
+FString loadFile, loadStage, loadDoomUnfit;
 dfb_save_reply loadReply;
 
 struct BundleInfo
@@ -2031,6 +2037,7 @@ struct BundleInfo
 	int hp = 0, hpMax = 0, x = 0, z = 0;
 	uint32_t files = 0;
 	FString map, campaign;
+	FString doomUnfit; // Why Doom's half cannot be restored in this game, or empty. The save then loads Daggerfall's half alone.
 };
 
 bool ManifestInt(const std::string &text, const char *key, int &out)
@@ -2127,8 +2134,8 @@ bool BundleCheck(const char *file, BundleInfo &info, FString &why, const fs::pat
 		std::sort(listed.begin(), listed.end());
 		if (names.empty() || names != listed) { why = "the Daggerfall files do not match the manifest"; return false; }
 		info.files = uint32_t(names.size());
-		if (!G_DDCheckSave(res.get(), info.map)) { why = "Doom's half does not fit this game or its mods"; return false; }
-		if (info.map.CompareNoCase(manifestMap.c_str())) { why = "Doom's half and the manifest name different maps"; return false; }
+		if (!G_DDCheckSave(res.get(), info.map)) info.doomUnfit = "Doom's half was made by another version of Doom or with other mods";
+		else if (info.map.CompareNoCase(manifestMap.c_str())) { why = "Doom's half and the manifest name different maps"; return false; }
 		return true;
 	}
 	catch (const std::exception &error)
@@ -2136,6 +2143,64 @@ bool BundleCheck(const char *file, BundleInfo &info, FString &why, const fs::pat
 		why.Format("the file is damaged (%s)", error.what());
 		return false;
 	}
+}
+
+// Whether Doom's half fits the maps this game builds now: each level snapshot in the save must carry its map's current
+// checksum, which the restore itself demands (FLevelLocals::Serialize). A rebuilt dungeon or town fails here. Runs once
+// Daggerfall has restored its half, so a map opens in the save's season as the restore would open it. Never changes the save.
+bool DoomMapsFit(const char *file, FString &why)
+{
+	try
+	{
+		std::unique_ptr<FResourceFile> res(FResourceFile::OpenResourceFile(file, true));
+		if (!res) { why = "the file cannot be read"; return false; }
+		int maps = 0;
+		for (uint32_t i = 0; i < res->EntryCountU(); i++)
+		{
+			const char *name = res->getName(i), *end = strstr(name, ".map.json");
+			if (!end) continue;
+			FString map(name, size_t(end - name));
+			map.ToUpper();
+			auto data = res->Read(i);
+			FSerializer arc;
+			uint8_t saved[16] = {}, now[16] = {};
+			if (!arc.OpenReader(data.string(), data.size())) { why.Format("the snapshot of %s cannot be read", map.GetChars()); return false; }
+			arc.Array("checksum", saved, 16);
+			arc.Close();
+			if (!DDTreadmill_MapChecksum(map.GetChars(), now)) { why.Format("map %s cannot be built in this game", map.GetChars()); return false; }
+			if (memcmp(saved, now, 16)) { why.Format("map %s has changed since the save was made", map.GetChars()); return false; }
+			maps++;
+		}
+		if (!maps) { why = "it holds no level"; return false; }
+		return true;
+	}
+	catch (const CRecoverableError &error) { why.Format("a map could not be opened (%s)", error.GetMessage()); }
+	catch (const std::exception &error) { why.Format("the file is damaged (%s)", error.what()); }
+	return false;
+}
+
+// The save's own Doom difficulty, for a save whose Doom half is left out. -1 if it cannot be read or this game lacks it.
+int SavedSkill(const char *file)
+{
+	try
+	{
+		std::unique_ptr<FResourceFile> res(FResourceFile::OpenResourceFile(file, true));
+		const int entry = res ? res->FindEntry("globals.json") : -1;
+		if (entry < 0) return -1;
+		auto data = res->Read(entry);
+		FSerializer arc;
+		FString skill;
+		if (!arc.OpenReader(data.string(), data.size())) return -1;
+		if (arc.BeginObject("servercvars"))
+		{
+			arc("skill", skill);
+			arc.EndObject();
+		}
+		char *rest = nullptr;
+		const long value = strtol(skill.GetChars(), &rest, 10);
+		return !skill.IsEmpty() && rest && !*rest && value >= 0 && value < long(AllSkills.Size()) ? int(value) : -1;
+	}
+	catch (const std::exception &) { return -1; }
 }
 
 void LoadRemoveStage()
@@ -2189,6 +2254,7 @@ void LoadStart()
 	if (error) { LoadRefuse("could not prepare the staging folder"); return; }
 	if (!BundleCheck(loadFile.GetChars(), info, why, &stage)) { LoadRefuse(why.GetChars()); return; }
 	loadCampaign = info.campaign;
+	loadDoomUnfit = info.doomUnfit;
 	uint32_t version;
 	if (dfb_bulk_write(session, DFB_SAVE_PATH_SLOT, loadStage.GetChars(), uint32_t(loadStage.Len() + 1), &version) != DFB_OK)
 	{
@@ -2209,12 +2275,12 @@ void LoadStart()
 	Log("load %u: bundle checked (%u Daggerfall files, hp %d/%d, map %s), Doom frozen", loadTxn, info.files, info.hp, info.hpMax, info.map.GetChars());
 }
 
-void SendLoadDone(bool ok)
+void SendLoadDone(bool ok, uint32_t result = 1)
 {
 	dfb_event e{};
 	e.kind = DFB_KIND_LOAD_DONE;
 	e.tic = gametic;
-	const dfb_save_done body{ loadTxn, ok ? 1u : 0u };
+	const dfb_save_done body{ loadTxn, ok ? result : 0u };
 	memcpy(e.payload, &body, sizeof(body));
 	dfb_send(session, &e);
 	dfb_flush(session);
@@ -2253,6 +2319,32 @@ void LoadRestoreDoom()
 	Log("load %u: Doom restored map %s at tic %d, hp %d", loadTxn, primaryLevel->MapName.GetChars(), gametic, player.health);
 }
 
+// Doom's half does not fit this game (owner, 2026-12-14): it is left out, never repaired. Daggerfall has restored its half,
+// with its records of what was killed and taken, and the game goes on from it as a plain Daggerfall save does: Doom starts
+// its default class on the save's difficulty and walks to the saved place, converting the maps afresh. The file is unchanged.
+void LoadLeaveOutDoom(const char *why)
+{
+	Log("load %u: Doom's half left out, %s; going on from Daggerfall's half alone", loadTxn, why);
+	LoadRemoveStage();
+	hpMirroredPawn = nullptr;
+	DD_QuestMoveDropForLoad();
+	questMoveSaveOwed = false;
+	if (gamestate == GS_LEVEL) P_UnPredictClient();
+	loadState = LoadIdle;
+	loadBroken = false;
+	deathState = DeathNone;
+	flowHold = true; // Until the plain chain arrives (HandleNewGameGo).
+	pauseext = true; // The old level stays frozen until the new game starts (PumpNewGame).
+	M_ClearMenus();
+	C_HideConsole();
+	ngPlain = ngFallback = true;
+	ngHaveWorld = ngResult = ngAskedAbandon = false;
+	ngFallbackSkill = SavedSkill(loadFile.GetChars());
+	ngState = NgCreating; // Waits for Daggerfall's DFB_KIND_PLAIN_LOAD, then starts without the difficulty prompt.
+	ngDeadline = dfb_now_ns() + 30000000000LL;
+	SendLoadDone(true, DFB_LOAD_DOOM_LEFT_OUT);
+}
+
 void HandleLoadReady(const dfb_event &e)
 {
 	dfb_save_reply body;
@@ -2261,7 +2353,10 @@ void HandleLoadReady(const dfb_event &e)
 	if (body.status == DFB_SAVE_REFUSED) { LoadRefuse("Daggerfall rejected its half of the save"); return; }
 	if (body.status != DFB_SAVE_OK) { SendLoadDone(false); LoadBreak("Daggerfall could not restore its half"); return; }
 	loadReply = body;
-	LoadRestoreDoom();
+	FString unfit = loadDoomUnfit;
+	if (unfit.IsEmpty()) DoomMapsFit(loadFile.GetChars(), unfit); // Says why only when a map does not fit.
+	if (unfit.IsNotEmpty()) LoadLeaveOutDoom(unfit.GetChars());
+	else LoadRestoreDoom();
 }
 
 void HandleLoadResume(const dfb_event &e)
@@ -2314,7 +2409,7 @@ bool NewestBundle(FString &out)
 
 void PumpDeath(int64_t now)
 {
-	if (loadState != LoadIdle) return;
+	if (loadState != LoadIdle || ngFallback) return; // A left-out Doom half leaves the old level, perhaps a dead player's, for a new one.
 	if (loadBroken && gamestate == GS_LEVEL) pauseext = true;
 	if (atTitle && !loadBroken) return;
 	const player_t &player = players[consoleplayer];
@@ -2360,7 +2455,7 @@ void PumpLoad(int64_t now)
 
 bool DD_BridgeBlocksNewGame()
 {
-	if (!session || !atTitle) return false;
+	if (!session || !atTitle || (ngFallback && ngState == NgLoading)) return false; // A left-out Doom half's new game (NgStartFallback).
 	if (ngState == NgDifficulty)
 	{
 		ngState = NgLoading;
@@ -2506,12 +2601,13 @@ void NgFail(const char *why)
 {
 	Log("new game: FAILED, %s", why);
 	Printf(PRINT_HIGH, "Could not start the game: %s.\n", why);
-	const bool started = ngState >= NgDifficulty || ngHaveWorld || ngResult;
-	const bool inLevel = ngState >= NgLoading && gamestate == GS_LEVEL;
+	const bool started = ngState >= NgDifficulty || ngHaveWorld || ngResult || ngFallback;
+	const bool inLevel = (ngState >= NgLoading || ngFallback) && gamestate == GS_LEVEL;
 	if (inLevel) NgFreeze(false);
 	if (started) NgSendArrived(false);
+	if (ngFallback) pauseext = false;
 	ngState = NgIdle;
-	ngHaveWorld = ngResult = ngPlain = false;
+	ngHaveWorld = ngResult = ngPlain = ngFallback = false;
 	atTitle = flowHold = true;
 	M_ClearMenus();
 	if (inLevel) D_StartTitle();
@@ -2559,9 +2655,21 @@ void PlainArrived()
 	ngState = NgWaitGo;
 }
 
+// A save whose Doom half was left out: Daggerfall sent the saved place, so the new game starts at once, as the save's
+// difficulty (the current one if the save's cannot be read), with no prompt.
+void NgStartFallback(int64_t now)
+{
+	const int skill = ngFallbackSkill >= 0 ? ngFallbackSkill : *gameskill;
+	ngState = NgLoading;
+	ngDeadline = now + 60000000000LL;
+	pauseext = false;
+	Log("plain load: Doom's half left out, starting Doom's default class on skill %d%s", skill, ngFallbackSkill >= 0 ? " (the save's)" : " (the save's is unreadable, kept the current one)");
+	G_DeferedInitNew("DDOVER01", skill);
+}
+
 void PumpNewGame(int64_t now)
 {
-	if (!flowMode) return;
+	if (!flowMode && !ngFallback) return;
 	if (ngState == NgIdle) return;
 	if (ngState != NgWaitDf && peerStale)
 	{
@@ -2588,6 +2696,12 @@ void PumpNewGame(int64_t now)
 		return;
 	case NgCreating:
 		if (uiState != UiClosed) return;
+		if (ngFallback)
+		{
+			if (ngHaveWorld) NgStartFallback(now);
+			else if (now > ngDeadline) NgFail("Daggerfall did not send the saved place");
+			return;
+		}
 		if (ngHaveWorld)
 		{
 			ngState = NgDifficulty;
@@ -2712,8 +2826,23 @@ void HandleNewGameGo()
 	NgFreeze(false);
 	ngState = NgIdle;
 	if (ngPlain) Log("plain load: Daggerfall resumed the loaded save, Doom starts with its default class");
-	ngHaveWorld = ngResult = ngPlain = false;
+	const bool fallback = ngFallback;
+	ngHaveWorld = ngResult = ngPlain = ngFallback = false;
 	atTitle = flowHold = false;
+	if (fallback)
+	{
+		// The loaded save's character keeps its own save slots. Doom's world tables are new, so Daggerfall's records from
+		// the save are asked for again, as after any load.
+		campaignId = loadCampaign;
+		DD_ItemsResync();
+		DD_MonstersResync();
+		DD_LocationsResync();
+		DD_NpcsResync();
+		DD_TownsfolkResync();
+		Log("load %u: both games running from Daggerfall's half, campaign %s, hp %d/%d", loadTxn, campaignId.IsEmpty() ? "-" : campaignId.GetChars(),
+			peerState.hp_current, peerState.hp_max);
+		return;
+	}
 	campaignId.Format("%016llx", (unsigned long long)dfb_now_ns() ^ (unsigned long long)(uintptr_t)&ngWorld);
 	Log("new game: both games running, campaign %s, hp %d/%d", campaignId.GetChars(), peerState.hp_current, peerState.hp_max);
 	ngSave = NgsWaiting;

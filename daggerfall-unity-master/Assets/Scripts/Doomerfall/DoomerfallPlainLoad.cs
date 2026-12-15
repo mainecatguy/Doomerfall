@@ -23,7 +23,10 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 
         DoomerfallBridge bridge;
         DoomerfallPositionSync sync;
-        bool armed, holding;
+        bool armed, holding, fallback;
+
+        // Shown when a save's Doom half was left out (the owner's words, 2026-12-14).
+        internal const string OutOfDateMessage = "Your save is out of date. Quests, items and stats should be intact, but world state may be lost or changed.";
         string starterClass = "";
         int starterSlot = -1, starterAmmoType = -1, starterAmmo;
 
@@ -87,6 +90,23 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (!armed)
                 return;
             armed = false;
+            fallback = false;
+            Hold();
+        }
+
+        // DoomerfallSave: a bundled save whose Doom half was left out (it no longer fits this game). Daggerfall's half is
+        // already restored with its ledgers, which are kept: the records of what was killed and taken get their chance to
+        // persist on the freshly converted maps (owner, 2026-12-14). The rest is a plain load.
+        internal void BeginFallback()
+        {
+            armed = false;
+            fallback = true;
+            bridge.LogLine("plain load: going on from a bundled save's Daggerfall half, its records kept");
+            Hold();
+        }
+
+        void Hold()
+        {
             holding = true;
             starterClass = "";
             starterSlot = starterAmmoType = -1;
@@ -195,6 +215,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             holding = false;
             if (!ok)
             {
+                fallback = false;
                 sync.LoadRunning = false;
                 bridge.LogLine("plain load: Doom could not reach the saved place; Daggerfall stays held behind Doom's title");
                 return true;
@@ -206,6 +227,12 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             bridge.LogLine("plain load: both games running, paused " + GameManager.IsGamePaused + ", Doom items " + DoomerfallHotkeys.DoomItemList(GameManager.Instance.PlayerEntity.Items));
             var e = new DfbEvent { kind = Dfb.KIND_NEWGAME_GO, tic = (uint)Time.frameCount };
             bridge.Send(ref e);
+            if (fallback)
+            {
+                fallback = false;
+                DaggerfallUI.MessageBox(OutOfDateMessage);
+                bridge.LogLine("plain load: told the player the save is out of date");
+            }
             return true;
         }
     }

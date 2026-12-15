@@ -8,7 +8,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
 {
     static class Dfb
     {
-        public const ulong SchemaHash = 0x31f162b0e9178539UL;
+        public const ulong SchemaHash = 0xb00357b467eeb72fUL;
 
         public const uint MAGIC = 0x42464444;  // "DDFB"
         public const uint PROTOCOL_VERSION = 7;
@@ -478,6 +478,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         public const uint TOWNSFOLK_STREETS = 0;
         public const uint TOWNSFOLK_INTERIOR = 1;
         public const uint TOWNSFOLK_UPDATE = 2;
+        public const int LOAD_DOOM_LEFT_OUT = 2;  // DFB_KIND_LOAD_DONE: Doom's half does not fit this game, so Daggerfall's half goes on alone as a plain load (DFB_KIND_PLAIN_LOAD)
 
         // Native size of every generated struct, for the attach check.
         public static readonly Type[] StructTypes = { typeof(DfbHudArt), typeof(DfbHudPicture), typeof(DfbFaces), typeof(DfbFace), typeof(DfbHotkeyRow), typeof(DfbHotkeyEntry), typeof(DfbEvent), typeof(DfbPing), typeof(DfbArea), typeof(DfbUiCommand), typeof(DfbUiInput), typeof(DfbUiState), typeof(DfbUiResult), typeof(DfbTravel), typeof(DfbNewGame), typeof(DfbPlainLoad), typeof(DfbQuestMoveEnd), typeof(DfbTransition), typeof(DfbWorldItems), typeof(DfbWorldItem), typeof(DfbWorldContainer), typeof(DfbItemTake), typeof(DfbItemResult), typeof(DfbInfoRequest), typeof(DfbInfoText), typeof(DfbDoomItem), typeof(DfbDoor), typeof(DfbItemArt), typeof(DfbClimbUses), typeof(DfbSkillXp), typeof(DfbFistStamina), typeof(DfbRunTime), typeof(DfbSneakHits), typeof(DfbNpcUse), typeof(DfbNpcUseResult), typeof(DfbMonsterDeath), typeof(DfbMonster), typeof(DfbMonstersDead), typeof(DfbFoeCalm), typeof(DfbEncounterArea), typeof(DfbEncounterText), typeof(DfbPlace), typeof(DfbPlaceName), typeof(DfbPlaceFact), typeof(DfbPlacePlan), typeof(DfbNpc), typeof(DfbTownsfolk), typeof(DfbTownsperson), typeof(DfbCorpse), typeof(DfbCorpsePlace), typeof(DfbTownspersonDeath), typeof(DfbGuardSpawn), typeof(DfbGuardDeath), typeof(DfbDoorWarning), typeof(DfbDungeonAction), typeof(DfbSurfaceFrame), typeof(DfbHpEvent), typeof(DfbSaveRequest), typeof(DfbSaveReply), typeof(DfbLoadRequest), typeof(DfbSaveDone), typeof(DfbHello), typeof(DfbDfState), typeof(DfbUzState), typeof(DfbStats) };
@@ -1668,7 +1669,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
     struct DfbSaveDone
     {
         [FieldOffset(0)] public uint txn;
-        [FieldOffset(4)] public uint committed;  // 1 if the bundle replaced the save file
+        [FieldOffset(4)] public uint committed;  // 1 if the bundle replaced the save file; DFB_KIND_LOAD_DONE: 1 Doom restored its half, DFB_LOAD_DOOM_LEFT_OUT it was left out
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 16)]

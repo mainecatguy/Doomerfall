@@ -56,6 +56,7 @@
 #include "m_argv.h"
 #include "p_effect.h"
 #include "p_local.h"
+#include "p_setup.h"
 #include "printf.h"
 #include "r_utility.h"
 #include "s_sound.h"
@@ -3101,6 +3102,17 @@ bool DDTreadmill_OpenTownMap(const char *mapname, FileSys::FileReader &reader)
 	if (!wad) return false;
 	mapEntry = entry;
 	return reader.OpenMemory(wad->data(), wad->size());
+}
+
+// [Doomerfall] The checksum mapname would have if it were entered now, as a save's level snapshot records it (a load's
+// fit check, dd_bridge.cpp DoomMapsFit). The running map keeps its own cache entry. False if the map cannot be opened.
+bool DDTreadmill_MapChecksum(const char *mapname, uint8_t md5[16])
+{
+	struct Keep { DDTownCache::EntryPtr entry = mapEntry; ~Keep() { mapEntry = entry; } } keep;
+	std::unique_ptr<MapData> map(P_OpenMapData(mapname, true));
+	if (!map) return false;
+	map->GetChecksum(md5);
+	return true;
 }
 
 // [Doomerfall] With name null: whether mapname is a dungeon converted during play and its cache file is loaded. Otherwise

@@ -31,6 +31,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         internal DoomerfallTownspeople Townspeople { get; set; }
         internal DoomerfallDoors Doors { get; set; }
         internal DoomerfallGuards Guards { get; set; }
+        internal DoomerfallPlainLoad PlainLoad { get; set; }
 
         internal void Init(DoomerfallBridge owner, DoomerfallPositionSync positionSync, DoomerfallHp playerHp, string[] args)
         {
@@ -169,6 +170,17 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             e.saveDone.txn = txn;
             e.saveDone.committed = 1;
             bridge.Send(ref e);
+        }
+
+        // DFB_LOAD_DOOM_LEFT_OUT: Doom's half of this save no longer fits the game (owner, 2026-12-14). This half stays as
+        // restored, with the records of what was killed and taken, and goes on alone as a plain Daggerfall save does.
+        public void OnDoomLeftOut(uint txn)
+        {
+            if (!loading || txn != activeTxn)
+                return;
+            loading = false;
+            bridge.LogLine("load " + txn + ": Doom's half was left out, Daggerfall's half goes on alone");
+            PlainLoad.BeginFallback();
         }
 
         // Doom's title screen: nothing in Daggerfall may advance until a save is loaded.
