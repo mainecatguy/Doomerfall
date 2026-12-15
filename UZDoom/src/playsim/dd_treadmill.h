@@ -59,6 +59,7 @@ void DD_BridgeTransition(int action, double x, double y, int target);	// Tells D
 // Generated locations. All of these return false or null unless the map name is DDT<5 digits> and the runtime package is loaded.
 level_info_t *DDTreadmill_FindLevelInfo(const char *mapname);
 bool DDTreadmill_OpenTownMap(const char *mapname, FileSys::FileReader &reader);
+bool DDTreadmill_MapChecksum(const char *mapname, uint8_t md5[16]);	// The checksum a save made on mapname now would record. False if it cannot be opened.
 bool DDTreadmill_MapMesh(const char *mapname, const uint8_t *&data, size_t &size, int &key);
 bool DDTreadmill_LodMesh(const uint8_t *&data, size_t &size, int &key);
 bool DDTreadmill_RuntimeTowns();

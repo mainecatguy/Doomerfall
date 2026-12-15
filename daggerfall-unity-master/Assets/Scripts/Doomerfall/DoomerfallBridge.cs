@@ -309,6 +309,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             plainLoad.Doors = doors;
             plainLoad.Hotkeys = hotkeys;
             plainLoad.Ammo = ammo;
+            save.PlainLoad = plainLoad;
             ui.PlainLoad = plainLoad;
             gameObject.AddComponent<DoomerfallQuestStandIns>().Init(this, sync);
             gameObject.AddComponent<DoomerfallQuestRewards>().Init(); // quest weapons become Doom guns
@@ -491,8 +492,11 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                     case Dfb.KIND_LOAD_REQUEST:
                         save.OnLoadRequest(ev.loadRequest.txn, ev.loadRequest.hp, ev.loadRequest.hpMax, ev.loadRequest.worldX, ev.loadRequest.worldZ);
                         break;
-                    case Dfb.KIND_LOAD_DONE: // committed means Doom restored its half
-                        save.OnLoadDone(ev.saveDone.txn, ev.saveDone.committed != 0);
+                    case Dfb.KIND_LOAD_DONE: // committed: 1 Doom restored its half, LOAD_DOOM_LEFT_OUT it was left out
+                        if (ev.saveDone.committed == Dfb.LOAD_DOOM_LEFT_OUT)
+                            save.OnDoomLeftOut(ev.saveDone.txn);
+                        else
+                            save.OnLoadDone(ev.saveDone.txn, ev.saveDone.committed != 0);
                         break;
                     case Dfb.KIND_HOLD:
                         save.OnHold(ev.payload0 != 0);
