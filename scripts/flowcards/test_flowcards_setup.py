@@ -147,7 +147,22 @@ def main():
 
         ready = lambda text: re.search(r"(?i)done when", text) and re.search(r"(?m)^Priority: (?!unknown)", text) \
             and re.search(r"(?m)^Feature: ", text) and "Feature: unknown" not in text
-        cid, path = pick(board, root, "refinement", baseline, ready)
+        named_lane = lambda path, text: re.search(r"(?im)(?:^|[.!]\s+)\W{0,2}lane\W{0,2}:", text) or \
+            (re.match(r"([a-z0-9][\w-]*?)-\d\d-", Path(path).name) and
+             (root / "work/queue" / re.match(r"([a-z0-9][\w-]*?)-\d\d-", Path(path).name).group(1)).is_dir())
+        lanes = {p: named_lane(p, (root / p).read_text(encoding="utf-8")) for p in board.states()["refinement"].values()}
+        cid, path = pick(board, root, "refinement", baseline, lambda text: ready(text) and not any(
+            lanes[p] for p in lanes if (root / p).read_text(encoding="utf-8") == text))
+        if cid:
+            print(f"refinement card that names no lane: {path}")
+            _, r = board.send(cid, "todo")
+            check("a card that names no lane is refused, not given a made-up lane",
+                  not r.get("ok") and "names no lane" in (r.get("error") or "")
+                  and board.states()["refinement"].get(cid) == path
+                  and not (root / "work/queue/unassigned").exists(), r)
+        cid, path = pick(board, root, "refinement", baseline, lambda text: ready(text) and any(
+            lanes[p] for p in lanes if (root / p).read_text(encoding="utf-8") == text)
+            and re.search(r"(?i)\bmodel\W{0,4}:", text))
         check("found a refinement card ready for todo", cid, "none without problems")
         if cid:
             print(f"refinement card: {path}")
@@ -169,8 +184,10 @@ def main():
         if cid:
             print(f"backlog card: {path}")
             _, r = board.send(cid, "planning")
-            check("backlog -> planning is refused with tracking.py's reason",
-                  not r.get("ok") and "refinement" in (r.get("error") or "") and board.states()["backlog"].get(cid) == path, r)
+            # Refused by tracking.py (only refinement goes to planning), or first because the card names no lane
+            check("backlog -> planning is refused with the reason, and no lane is made up",
+                  not r.get("ok") and re.search(r"refinement|names no lane", r.get("error") or "")
+                  and board.states()["backlog"].get(cid) == path and not (root / "work/planning/unassigned").exists(), r)
             for to in ("rejected", "backlog"):
                 _, r = board.send(cid, to)
                 after(f"backlog card -> {to}", cid, to, r)

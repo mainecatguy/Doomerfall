@@ -8,9 +8,9 @@ code is not 0, so FlowCards shows the reason and leaves the card where it is. St
 - backlog, refinement: `tracking.py move`. A card that was in a lane needs a reason; it gets "the owner moved it back
   with FlowCards".
 - todo, planning: `tracking.py move --as <lane>/<NN>.<model>.<name>.md --approved <today>`. Lanes are someone else's job
-  (owner, 2026-12-14: "it just gets moved"), so the card keeps a lane it already names ("Lane: x", or the lane in a
-  sent-back card's file name) and otherwise goes to lane `unassigned` for the orchestrator to place. NN is the lane's
-  next number; the model is the one the card names, or opus.
+  (owner, 2026-12-14: "it just gets moved"), so the card must already name them: its lane ("Lane: x", or the lane in a
+  sent-back card's file name) and its model ("Model: opus"). Without them the send is refused with that reason. NN is
+  the lane's next number. The approval date is the day of the send (open question for the owner).
 - done, rejected: `tracking.py close --why "closed|rejected by the owner in FlowCards"`. A closed card's Closed line
   says which. Between done and rejected only that line changes. Refused while an open question names the card on its
   `Holds up:` line, since tracking.py check would then report the question.
@@ -25,7 +25,6 @@ from datetime import date
 
 from list_cards import ROOT, STATES, state_of, tracking
 
-UNASSIGNED = "unassigned"
 WHY = {"done": "closed by the owner in FlowCards", "rejected": "rejected by the owner in FlowCards"}
 BACK = "the owner moved it back with FlowCards"
 
@@ -39,11 +38,16 @@ def lane_name(w, item, top):
         lane, slug = sent_back.group(1), sent_back.group(3)
     if not lane:
         named = re.search(r"(?im)(?:^|[.!]\s+)\W{0,2}lane\W{0,2}:\W{0,2}`?([a-z0-9][\w-]*)", item.text)
-        lane = named.group(1).lower() if named else UNASSIGNED
+        if not named:
+            raise tracking.Refused("the card names no lane. Add a line \"Lane: <lane>\" to it, or move it with tracking.py --as")
+        lane = named.group(1).lower()
     if item.lane and item.rel.split("/")[0] == top:
         return f"{lane}/{item.path.name}"  # already a card of that folder (held, ran or done): keep its name
     model = re.search(r"(?i)\bmodel\W{0,4}:\W{0,4}`?(opus|sonnet|haiku|fable)\b", item.text)
-    model = model.group(1).lower() if model else "opus"
+    if not model and not item.lane:
+        raise tracking.Refused("the card names no model. Add a line \"Model: opus\" (or sonnet, haiku) to it, or move it with tracking.py --as")
+    # A lane card going to the other lane folder keeps the model in its name
+    model = model.group(1).lower() if model else item.path.name.split(".")[1]
     numbers = [int(p.name.split(".")[0]) for folder in tracking.LANES for p in (w.work / folder / lane).rglob("*.md")
                if re.match(r"\d+\.", p.name)]
     return f"{lane}/{max(numbers, default=0) + 1:02d}.{model}.{slug}.md"
