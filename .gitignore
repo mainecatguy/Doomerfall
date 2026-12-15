@@ -29,3 +29,7 @@ play_walpurgis.bat
 
 # Crash dumps from the game (game-derived, never commit)
 CrashReport.zip
+
+# FlowCards working data (read marks, feedback); only its config is shared
+.flowcards/*
+!.flowcards/config.json
