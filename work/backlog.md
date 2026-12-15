@@ -13,19 +13,17 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 ## Waiting for your approval
 
 - [Monster hits use Daggerfall's resistances by damage type](refinement/armor-01-damage-types.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 01. (**high**)
-- [Armor reduces physical damage](refinement/armor-02-armor-and-physical-resistance.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 02, after `armor` 01. (**high**)
+- [FlowCards: batch review of agent-written cards](refinement/flowcards-01-batch-review-plan.md): a separate, reusable tool where the owner reads cards, marks what is read, annotates, answers questions and approves, in big batches. (**high**, sent back)
+- [Towns and dungeons you've already visited get converter fixes](refinement/town-cache-version-key.md): rebuild saved town and dungeon maps when the converter that made them has changed. (**high**)
 - [Enemies without blood don't bleed](refinement/ammotypes-10-enemies-without-blood.md): skeletons, machines and the like take no bleeding damage. (**medium**)
-- [Fire damage and resistance are called Thermal](refinement/armor-03-thermal-label.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `armor` 03, after `armor` 01. (**medium**)
-- [Proposal: the player launcher behaves like UZDoom](refinement/launcher-behaves-like-uzdoom.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `launcher` 02. Report only: change nothing. (**medium**)
-- [Spells on monsters survive saving and loading](refinement/spells-on-monsters-survive-loading.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `magic` 10. (**medium**)
+- [Doomerfall's starting settings apply once, then the player's own choice persists](refinement/launcher-first-run-settings.md): Draft, not approved. Model: opus. Lane: `launcher` 03. Depends on nothing. (**medium**)
+- [Doom pauses when the player alt-tabs, as UZDoom does](refinement/launcher-pause-in-background.md): Draft, not approved. Model: opus. Lane: `launcher` 04. Depends on nothing; can run after or beside `launcher` 03. (**medium**)
 - [Townspeople find their way on the real map](refinement/townspeople-06-paths-on-the-real-map.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 06, after 05. (**medium**)
-- [An assembled gun is worth what the new gun is worth](refinement/assembledguns-01-value-of-the-new-gun.md): after a DRLA assembly, the gun's gold value is the new gun's, with its material and enchantments.
-- [Energy weapons and rockets get a drawback](refinement/energy-and-rocket-ammo-penalties.md): Draft, not approved. Waiting on the owner: what the drawbacks are, and whether they belong to the guns or only to the better ammo. **Model:** opus.
-- [The saved gun pictures repair themselves and stay correct](refinement/guncache-01-stays-correct.md): fixes from the cache review: damaged data repairs itself, updates don't throw everything away, and old data is cleaned up.
 - [Heat 02: a heat personality for every gun (proposal)](refinement/heat-02-per-gun-heat-values.md): **Status:** proposal for the owner (2026-12-10), fourth revision. Nothing is built. Every value is Claude's proposal unless it is marked "owner". Follows `work/backlog/weapon-heat-shimmer.md` and the 2026-12-09 build ...
 - [Muzzle sparks from flash attach points (prototype)](refinement/muzzle-sparks.md): **Priority:** not approved; refine very soon (owner, 2026-12-09). **Model:** opus. Build goes back to the flash-layers session (branch `material-tint-f14`).
 - [Player collision that fits Daggerfall maps, on Daggerfall maps only](refinement/playercollision-01.daggerfall-map-player-collision.md): > **Sent back** by the manager, 2026-12-04. Branch `agent/playercollision-20261204-200853` (commit a94241bb + notes), notes `work/notes/20261204-200853.md`, demo ...
 - [Silver ammo hits some enemies much harder](refinement/silver-ammo-enemy-bonus.md): Draft, not approved. Waiting on the owner: which enemies, and how big the bonus is. The size needs a number before this goes to todo. **Model:** opus.
+- [Character creation's sound follows Doom's volume settings](refinement/creation-sound-follows-doom-volume.md): Draft, not approved. Model: opus. Lane: `launcher` 05. Depends on nothing. (**medium-low**)
 - [Townspeople climb or open a door when there's no other way](refinement/townspeople-07-climb-and-open-doors.md): Draft, not approved. Priority: medium-low (proposed). Model: opus. Lane: `townspeople` 07, after 06. (**medium-low**)
 - [Cell bars in Privateer's Hold don't stop you](refinement/privateers-hold-bars-no-collision.md): Draft, not approved. Priority: low (owner, 2026-12-06). Model: opus. Lane: `dungeonair` 02. (**low**)
 - [Ammo hits look different](refinement/ammotypes-06-hit-effects.md): each ammo's hit looks like its material. F14 proposes the effects first. (**critical**, on hold: F14 is working on proposals for the owner to look at)
@@ -33,6 +31,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [The new shells work in shotguns that fire projectiles](refinement/ammotypes-11-projectile-shotguns.md): the Marathon Shotguns and others ignore the new shells and only get a plain damage bonus. (on hold: the owner will look at it later (2026-12-14))
 - [Test rooms for every monster and boss](refinement/test-saves-monster-rooms.md): Draft, on hold, not approved. Model: opus. (on hold: until more of the game is finished, because the saves could go out of date (owner, 2026-12-13))
 - [Test saves for each quest type and main quest stage](refinement/test-saves-quests.md): Draft, on hold, not approved. Model: opus. (on hold: until more of the game is finished, because the saves could go out of date (owner, 2026-12-13))
+- [Old kill and pickup records never break the game](refinement/savefallback-02-stale-records-safe.md): after an update, records of what the player killed and took may point at monsters and items that changed or no longer exist; make sure that never breaks the game. (**very low**, on hold: as worded, this card is dangerous: its goal is too broad and underspecified, and agents given goals like that break things (owner, 2026-12-14). On hold for now.)
 
 ## Engine bridge
 
@@ -214,21 +213,21 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [Triage agent reports so questions and oversights are not missed](backlog/report-triage.md): agent-report questions and oversights are not being triaged (93 files, 318 items); triage them and make it routine.
 - [Review native Doom monster drops](backlog/review-native-doom-monster-drops.md): Doom monsters keep native drops for now. Decide later whether to keep them.
 - [Schism and Walpurgis monsters in the encounter armies](backlog/schism-walpurgis-monsters.md): later; armies keep today's monsters for now.
-- [Sinking-floor traps: recheck with the exact-shape converter](backlog/sinking-floor-traps.md): check with the exact-shape converter.
 - [Soul Bound forces powers that do nothing on guns](backlog/soulbound-forced-gun-powers.md): some souls force a power that does nothing on a gun; leave, drop it, or don't offer those souls.
 - [Spell Breaker becomes a ring](backlog/spellbreaker-ring.md): the quest artifact shield turns into a ring while shields are out.
-- [Town and dungeon cache: converter version key (pre-release)](backlog/town-cache-version-key.md): pre-release; rebuild cached places when the converter changes.
 - [Support all Walpurgis and Schism weapons](backlog/walpurgis-schism-weapons.md): every weapon from both mods, later; Schism wins where graphics are shared.
 - [Weapon cook-off](backlog/weapon-cook-off.md): magazine-fed guns fire off their magazine at about 200 heat; needs the heat model; threshold and behaviour open.
 - [Weapon heat and heat shimmer](backlog/weapon-heat-shimmer.md): test build with presets made (2026-12-09); waiting on the owner's picks (cap, cooling, max heat), then metal-mask heat sources.
 - [Rising weapon smoke plume (screen effect)](backlog/weapon-smoke-plume.md): later; screen-space smoke from each barrel that trails when barrels spin or the player turns/moves.
 - [Lingering world gun smoke (world sprites)](backlog/world-gun-smoke.md): fairly high (smoke work), after the weapon plume; faint puffs left in the world that build up with sustained fire.
 - [Convert Daggerfall Save (low priority)](backlog/convert-daggerfall-save.md): Menu entry that loads a plain Daggerfall save, with a pistol and ammo. Low priority. (**low**)
+- [Daggerfall Unity places wilderness trees where Doom does](backlog/wilderness-trees-same-seed.md): very low priority; give our Daggerfall Unity the same random seed for wilderness objects as Doom, so the two can be compared by eye. (**low**)
 - [Skills for the Duke 2 Rifle and the Mother-in-Law](backlog/duke2-mother-in-law-skills.md): card complete; extremely low priority. (**extremely low**)
 
 ## Left over from finished cards
 
 - [Fix the converter causes of dungeon invisible walls in open air](backlog/dungeon-open-air-converter-causes.md): 377 of 873 dungeon invisible walls are map differences with four converter causes (46 more map differences, headroom under the box, have no cause yet): A, a face voting over two layouts (177); B, the sliver pass ...
+- [Overnight supervisor does not start planning lanes](backlog/overnight-supervisor-planning-lanes.md): Planning items in `work/planning/<lane>/` run when a lane is started with `queue.ps1`, but the unattended supervisor `scripts/overnight/overnight.ps1` only starts lanes from `work\queue`, so it never picks them up. The ...
 - [ProjectileTag.zs would be defined twice by two mods](backlog/projectiletag-file-loaded-twice.md): Two mods that both include `mods/doomerfall/src/zscript/ProjectileTag.zs` in one load order would define its classes twice, a ZScript error. When the ammo and materials mod (`work/backlog/ammo-and-materials-mod.md`) is ...
 - [Test bot - more main quest dungeons finished by Haiku](backlog/questbot-finish-more-main-quest-dungeons.md): Haiku has finished only 2 of the 19 main quest dungeon stages, so the weekly replay covers only those. Waiting on the two suspected bugs `20261214-doom-crash-loading-mainquest-dungeon-saves.md` (9 stages) and ...
 - [Test bot - town gate start, people by name, locked doors](backlog/questbot-town-gate-names-and-locked-doors.md): The bot reaches a town person only from a setup start at a building door, because the town has no gate list. It cannot pick a person by their Daggerfall name, since its actor list has no names. Locked dungeon doors ...

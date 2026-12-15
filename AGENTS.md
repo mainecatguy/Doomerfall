@@ -30,6 +30,8 @@ These pillars must survive every decision:
 | `work/todo.md` | Owner-approved work that is ready to do automatically. The cards are in `work/queue/<lane>/`. |
 | `work/backlog.md` | Work that needs owner input or depends on unfinished work, one line per file in `work/backlog/`. Open only the items you need. |
 | `work/refinement/` | Draft cards the owner has not approved. |
+| `work/planning/` | Items the owner sent to be planned: a worker writes a proposal and a card instead of building (`work/planning-worker.md`). The Planner chat's role is `work/planner.md`. |
+| `work/proposals/` | Proposals written in planning, linked from cards' `Proposal:` lines. |
 | `work/future-ideas.md` | Unplanned ideas for after the initial release. Never start these unless the owner asks. |
 | `work/least-priority.md` | Known issues the owner says will almost certainly never be done, one file each in `work/least-priority/`. Never start these unless the owner asks. |
 | `work/notes/` | Plans, findings, and play-test lists, one file per run. |

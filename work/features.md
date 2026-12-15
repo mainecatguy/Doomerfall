@@ -187,7 +187,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Both games save and load together, with autosaves on map changes, and a plain Daggerfall save can load from Doom's title. Guards and the city watch come back after a load, where they stood.
 - Missing: Old saves can fail to load after the map converter changes, saves made before the guard fix lose their guards, and saving during a level-up is unsafe.
-- Open work: oversights/20261212-converter-change-breaks-dungeon-saves.md, oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md, oversights/20261214-town-save-with-city-watch-untested.md, oversights/20261203-held-autosave-dropped-silently.md, refinement/savefallback-01-load-daggerfall-save-alone.md
+- Open work: oversights/20261212-converter-change-breaks-dungeon-saves.md, oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md, oversights/20261214-town-save-with-city-watch-untested.md, oversights/20261203-held-autosave-dropped-silently.md, refinement/savefallback-02-stale-records-safe.md, queue/savefallback/01.opus.load-daggerfall-save-alone.md
 - Lanes: sync, autosaves, plainsaves, loadfreeze, loadspeed, loadprofile, loadscreen, newgameesc
 - Checked: 2026-12-14
 - Test save: none
