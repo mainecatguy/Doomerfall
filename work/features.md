@@ -578,9 +578,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 ### Death
 - Icon: 💀
 - Status: playable
-- Works: Death shows Daggerfall's screen with Load Last Save, Load Game and Main Menu. In an Extraction Playtest game, death is a 3-second blackout and you wake in the City of Daggerfall or your homebase with only quest items, no gold, and the same skills.
-- Missing: A death can leave the two games out of step. Keeping quest items on death was never tested in the game. As built, that death also destroys bank gold, houses, ship and wagon, which the owner has since rejected. With no gold after a death, fast travel is refused.
-- Open work: oversights/20261212-death-desync.md, backlog/extraction-remove-test-saves.md, oversights/20261215-quest-items-kept-on-death-untested.md, queue/extractioninv/01.opus.death-takes-inventory-only.md, oversights/20261215-extraction-no-fast-travel-after-death.md
+- Works: Death shows Daggerfall's screen with Load Last Save, Load Game and Main Menu. In an Extraction Playtest game, death is a 3-second blackout and you wake in the City of Daggerfall or your homebase with the same skills, losing carried items and gold (gold loss is the card's reading of the owner's rule, not confirmed) but keeping horse, wagon and its load, bank gold, houses and ship (houses tested only as a fake record) and, in the code, quest items (not tested in the game).
+- Missing: A death can leave the two games out of step. Keeping quest items on death was never tested in the game. With no gold after a death, fast travel is refused.
+- Open work: oversights/20261212-death-desync.md, backlog/extraction-remove-test-saves.md, oversights/20261215-quest-items-kept-on-death-untested.md, oversights/20261215-extraction-no-fast-travel-after-death.md
 - Lanes: deaths
 - Checked: 2026-12-15
 - Test save: none
