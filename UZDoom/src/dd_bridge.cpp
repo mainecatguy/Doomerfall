@@ -118,6 +118,7 @@ void DD_DoorsFrame(uint32_t context, bool inSpace, int32_t target);
 void DD_SetupLevelLoaded(bool fromSave);
 bool DD_SetupNetEvent(const char *name);
 bool DD_SetupReady(int64_t now);
+bool DD_SetupOnlyExtractionStartHolds(); // dd_setup.cpp
 double DD_SetupAgeMs(int64_t now);
 double DD_SetupReadyMs();
 void DD_LoadingLevelLoaded();	// dd_loading.cpp: a long operation holds the game
@@ -1837,7 +1838,7 @@ void DD_BridgeArrivalAutosave(bool save)
 bool DD_BridgeArrivalFrozen()
 {
 	return session && arrivalPending && primaryLevel && primaryLevel->maptime >= 1 && !DDTreadmill_HandoffPending()
-		&& dfb_now_ns() - arrivalAtNs <= ArrivalHoldNs;
+		&& dfb_now_ns() - arrivalAtNs <= ArrivalHoldNs && !DD_SetupOnlyExtractionStartHolds();	// [Doomerfall] the Extraction Playtest start moves the player first
 }
 
 bool DD_BridgeArrivalFreeze(FLevelLocals *Level)

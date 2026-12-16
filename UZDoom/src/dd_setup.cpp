@@ -26,6 +26,7 @@ namespace
 {
 constexpr int64_t SetupTimeoutNs = 5000000000LL;
 constexpr const char *SettledEvent = "dd_setup_settled";
+constexpr const char *ExtractionStartHold = "extraction start";
 
 bool active, settled, timedOut;
 int64_t loadedNs, readyNs;
@@ -81,7 +82,9 @@ bool DD_SetupReady(int64_t now)
 		if (!readyNs) readyNs = now;
 		return true;
 	}
-	if (now - loadedNs <= SetupTimeoutNs) return false;
+	// The Extraction Playtest start's hold has no wall-clock timeout: it ends within 210 game tics of the map starting
+	// (DoomerfallExtractionStart.zs), and while the game is paused (a message on entering) it has not moved the player yet.
+	if (now - loadedNs <= SetupTimeoutNs || waiting.count(ExtractionStartHold)) return false;
 	if (!timedOut)
 	{
 		timedOut = true;
@@ -91,6 +94,29 @@ bool DD_SetupReady(int64_t now)
 			SetupTimeoutNs / 1e9, int(settled), who.IsEmpty() ? " none" : who.GetChars()).GetChars());
 	}
 	return true;
+}
+
+// The Extraction Playtest start spot (DoomerfallExtractionStart.zs, card extractionstart 01): it holds the gate while it
+// waits for the dungeon's monsters, so the arrival autosave is taken after the player is moved. op 1 holds, op 2
+// releases, op 0 asks whether every other system is ready (true without a bridge session or after the timeout).
+static bool OthersReady()
+{
+	if (!active || dfb_now_ns() - loadedNs > SetupTimeoutNs) return true;
+	return settled && (waiting.empty() || (waiting.size() == 1 && waiting.count(ExtractionStartHold)));
+}
+
+bool DD_SetupExtractionStart(int op)
+{
+	if (op == 1) DD_SetupWait(ExtractionStartHold);
+	else if (op == 2) DD_SetupDone(ExtractionStartHold);
+	return OthersReady();
+}
+
+// dd_bridge.cpp DD_BridgeArrivalFrozen: only the start's hold is left, so the map's tics run again for the start handler
+// to move the player; the arrival autosave still waits for it (DD_SetupReady). Never true without that hold.
+bool DD_SetupOnlyExtractionStartHolds()
+{
+	return active && waiting.count(ExtractionStartHold) && OthersReady();
 }
 
 // For the save log: how long ago the map loaded, and when its setup was first seen done (-1: not seen, or no gate).

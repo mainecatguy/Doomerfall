@@ -936,6 +936,15 @@ DEFINE_ACTION_FUNCTION(AActor, DD_OutdoorSwimming)
 	ACTION_RETURN_BOOL(DD_BridgeOutdoorSwimming());
 }
 
+bool DD_SetupExtractionStart(int op); // [Doomerfall] dd_setup.cpp
+
+DEFINE_ACTION_FUNCTION(AActor, DD_ExtractionStartSetup)
+{
+	PARAM_PROLOGUE;
+	PARAM_INT(op);
+	ACTION_RETURN_BOOL(DD_SetupExtractionStart(op));
+}
+
 int DD_BridgeDamageBonusBp(); // [Doomerfall] dd_bridge.cpp
 
 DEFINE_ACTION_FUNCTION(AActor, DD_DamageBonusBp)
