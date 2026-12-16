@@ -12,6 +12,8 @@ Steps of "run" (one paired session started in the City of Daggerfall with --extr
            player in the City of Daggerfall; DEV: FORCE SAVE ("after"); skills, stats and spells match "before".
   home     fast travel to another town, Set Homebase, move away, die: the player wakes at the homebase's x,z.
   hostile  kill a townsperson (a crime) and Set Homebase: refused.
+  inv      (with -dfextractioninvtest) before the death Daggerfall gives the player bank gold, a house, a ship, a
+           horse and wagon with a load, a sword and gold; after it, only the carried things are gone (extractioninv 01).
   exit     Save and Exit: the exit save is written and both games quit. A second session loads it at the title.
 Autosaves are counted at the end (at most two).
 
@@ -25,6 +27,7 @@ Doom's -ddqa channel (dd_qa.cpp) sends console commands. Logs: <review>\\run-che
 """
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -38,7 +41,14 @@ REPO = HERE.parents[1]
 sys.path[:0] = [str(REPO / "tools" / "quiet_console"), str(REPO / "tools" / "new_game"), str(REPO / "tools" / "qa")]
 import quiet_console as qc  # noqa: E402
 
-REVIEW = Path(r"D:\dev\DoomDaggerfall-loop\review\extraction-playtest")
+REVIEW = Path(os.environ.get("DD_EXTRACTION_REVIEW", r"D:\dev\DoomDaggerfall-loop\review\extraction-playtest"))
+LANE = "extraction"  # builds come from <BUILD>\uzdoom-<LANE>, bridge-<LANE>, launcher-<LANE>
+while sys.argv[1:2] in (["--review"], ["--lane"]):  # extraction_paired.py [--review <folder>] [--lane <name>] <mode> ...
+    if sys.argv[1] == "--review":
+        REVIEW = Path(sys.argv[2])
+    else:
+        LANE = sys.argv[2]
+    del sys.argv[1:3]
 SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\play-20261214b")
 BUILD = Path(r"D:\dev\DoomDaggerfall-build")
 qc.REVIEW = REVIEW
@@ -60,14 +70,14 @@ def assemble():
         shutil.copy2(SOURCE / name, REVIEW / name)
     shutil.rmtree(REVIEW / "uzdoom", ignore_errors=True)
     shutil.copytree(SOURCE / "uzdoom", REVIEW / "uzdoom")  # sound dlls
-    shutil.copytree(BUILD / "uzdoom-extraction" / "Release", REVIEW / "uzdoom", dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.pdb", "*.ini"))
+    shutil.copytree(BUILD / ("uzdoom-" + LANE) / "Release", REVIEW / "uzdoom", dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.pdb", "*.ini"))
     shutil.rmtree(REVIEW / "dfu", ignore_errors=True)
     shutil.copytree(REPO / "daggerfall-unity-master" / "Builds" / "Windows64", REVIEW / "dfu")
     shutil.copy2(SOURCE / "dfu" / "Portable.txt", REVIEW / "dfu" / "Portable.txt")  # -dfsynctest and -dfflow need it
     shutil.copytree(SOURCE / "dfu" / "PortableAppdata", REVIEW / "dfu" / "PortableAppdata", ignore=shutil.ignore_patterns("Saves", "*.log"))
-    shutil.copy2(BUILD / "bridge-extraction" / "Release" / "doomerfall_bridge.dll",
+    shutil.copy2(BUILD / ("bridge-" + LANE) / "Release" / "doomerfall_bridge.dll",
                  REVIEW / "dfu" / "DaggerfallUnity_Data" / "Plugins" / "x86_64" / "doomerfall_bridge.dll")
-    shutil.copy2(BUILD / "launcher-extraction" / "Release" / "doomerfall-launcher.exe", REVIEW / "doomerfall-launcher.exe")
+    shutil.copy2(BUILD / ("launcher-" + LANE) / "Release" / "doomerfall-launcher.exe", REVIEW / "doomerfall-launcher.exe")
     build = [sys.executable, str(REPO / "scripts" / "doomerfall" / "build_pk3.py")]
     subprocess.check_call(build + [str(REVIEW / "doomerfall.pk3")])
     subprocess.check_call(build + ["--drla", str(REVIEW / "doomerfall-drla.pk3")])
@@ -188,9 +198,10 @@ def compare_saves(s):
     sa, sb = a["playerData"].get("playerEntity", {}).get("spellbook"), b["playerData"].get("playerEntity", {}).get("spellbook")
     check("kept after death: spellbook", sa == sb, f"{len(sa or [])} spells")
     items_a, items_b = pa.get("items") or [], pb.get("items") or []
-    quest_b = [i for i in items_b if i.get("questItemSymbol") and i["questItemSymbol"].get("name")]
+    kept_b = [i for i in items_b if (i.get("questItemSymbol") and i["questItemSymbol"].get("name"))
+              or str(i.get("itemGroup")) in ("Transportation", "Deeds", "23", "24")]
     check("items before death", len(items_a) > 0, f"{len(items_a)} items")
-    check("only quest items after death", len(items_b) == len(quest_b), f"{len(items_b)} items, {len(quest_b)} quest items")
+    check("only quest items, horse, wagon and deeds after death", len(items_b) == len(kept_b), f"{len(items_b)} items, {len(kept_b)} kept")
     check("gold after death is 0", pb.get("goldPieces", 0) == 0, f"before {pa.get('goldPieces')}")
 
 
@@ -216,9 +227,11 @@ def use_door(s, door, seconds):
 
 
 def run(steps, name="run"):
-    s = Session(name, True, ["+map", "DDT07154"], ["-dfsynctest", qc.DAGGER])
+    s = Session(name, True, ["+map", "DDT07154"], ["-dfsynctest", qc.DAGGER, *(["-dfextractioninvtest"] if "inv" in steps else [])])
     try:
         if not s.wait(lambda: s.ask("pos", 2).get("df_phase") == 3, 90, "sync phase 3"):
+            return
+        if "inv" in steps and not check("possessions staged", s.wait(lambda: "extractioninv test: staged" in s.df(), 30, "staged")):
             return
         check("Daggerfall sees the flag", "extraction: Extraction Playtest on" in s.df())
         s.con("dd_extraction_playtest")
@@ -259,6 +272,8 @@ def run(steps, name="run"):
             check("Doom is in the town", str(pos.get("map", "")).startswith("DDT"), str(pos.get("map")))
             check("DEV: FORCE SAVE (after)", s.force_save("after"))
             compare_saves(s)
+            if "inv" in steps:
+                inventory(s)
         if "home" in steps:
             qc.travel(s)
             time.sleep(3.0)
@@ -295,6 +310,30 @@ def run(steps, name="run"):
         s.report()
     if "exit" in steps:
         resume(s.run)
+
+
+INV = re.compile(r"extractioninv test: (staged|after wake), bank (\d+), house (-?\d+), ship (\w+), wagon (\d+), gold (\d+), items (\d+) \[(.*)\]")
+
+
+def inventory(s):
+    """extractioninv 01: the death took what the player carried, not what they own."""
+    ok = s.wait(lambda: "extractioninv test: after wake" in s.df(), 20, "after-wake state")
+    states = {m.group(1): m for m in INV.finditer(s.df())}
+    for m in states.values():
+        print(m.group(0))
+    if not check("staged and after-wake states logged", ok and len(states) == 2):
+        return
+    a, b = states["staged"], states["after wake"]
+    check("bank gold kept", a.group(2) == b.group(2) and int(a.group(2)) >= 12345, f"{a.group(2)} -> {b.group(2)}")
+    check("house kept", a.group(3) == b.group(3) == "424242", f"{a.group(3)} -> {b.group(3)}")
+    check("ship kept", a.group(4) == b.group(4) == "Small", f"{a.group(4)} -> {b.group(4)}")
+    check("wagon load kept", a.group(5) == b.group(5) and int(a.group(5)) >= 2, f"{a.group(5)} -> {b.group(5)}")
+    check("carried gold lost", int(a.group(6)) > 0 and b.group(6) == "0", f"{a.group(6)} -> {b.group(6)}")
+    after = [i for i in b.group(8).split(";") if i]
+    carried = [i for i in after if not (i.endswith(":quest") or i.startswith(("Transportation:", "Deeds:")))]
+    check("no carried items but quest items, horse, wagon, deeds", not carried, b.group(8))
+    check("horse and wagon kept", "Transportation:94" in after and "Transportation:93" in after, b.group(8))
+    check("carried items lost", int(a.group(7)) > len(after), f"{a.group(7)} -> {len(after)}")
 
 
 def hostile(s):
@@ -483,7 +522,9 @@ if __name__ == "__main__":
     if mode == "assemble":
         assemble()
     elif mode == "run":
-        if sys.argv[2:]:
+        if sys.argv[2:] == ["inv"]:  # extractioninv 01: the death in the dungeon, with possessions staged
+            run(["rules", "dungeon", "death", "inv"], "run-inv")
+        elif sys.argv[2:]:
             run(sys.argv[2:])
         else:  # after a death the player has no gold for fast travel, so the homebase steps get their own session
             run(["rules", "dungeon", "death", "exit"], "run-a")

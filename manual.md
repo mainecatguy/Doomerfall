@@ -98,8 +98,8 @@ next character you create: that character keeps them for good, in every save. Lo
 flags, whatever you ticked at startup. With Extraction Playtest on:
 
 - Dying is a **blackout**. You wake up in the City of Daggerfall, or at your homebase, and every item you carried is
-  destroyed for good: your gear, gold, wagon, bank gold, houses and ship. Quest items stay with you. Your skills,
-  attributes and spells stay too. Monsters you killed stay dead.
+  destroyed for good: your gear and the gold you carry. Quest items stay with you. What you own but don't carry stays
+  too: your bank gold, houses, ship, horse and wagon, and what's in the wagon. So do your skills, attributes and spells. Monsters you killed stay dead.
 - **Set Homebase** (U by default) makes the spot you stand on your homebase. It only works outdoors in a town that is
   not hostile to you. If the town turns hostile later, it is still your homebase.
 - You **cannot save or load** during play. Save Game opens a menu with **Save and Exit**, which saves and quits; load
