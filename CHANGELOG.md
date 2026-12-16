@@ -5,7 +5,7 @@ What is done on the project, newest first. Agents do not need to read this unles
 ## Current state
 
 - **Current game:** run `D:\dev\DoomDaggerfall-loop\play\play.bat`, then choose New Game. It is built from `integration` at `8c493d1c` (2026-12-14); the version before it is in `D:\dev\DoomDaggerfall-loop\play-backup-20261214`. Rebuild it with `python scripts/play/install.py` (copying a newer build there needs the owner's OK).
-- **Integration:** `718b3857` (2026-12-15). The sections below say what each merge added.
+- **Integration:** `efd6d02b` (2026-12-15). The sections below say what each merge added.
 
 ## 2026-12-15
 
@@ -14,6 +14,9 @@ What is done on the project, newest first. Agents do not need to read this unles
 - The Extraction Playtest flag now belongs to each game: a character made with it keeps the mode when loaded from a launch without the flag, and a game made without it stays normal when loaded with the flag on; a plain Daggerfall save loads without it (not tested in the game). Saves from the earlier mode's separate folder no longer show in the Load menu. Checked by paired tests (11 of 11, 12 of 12, 39 of 39), not played by hand. The bridge changed. ([notes](work/notes/20261215-175618.md))
 
 - Process tool only: FlowCards cards now carry a conversation thread the agent can reply to, and a new "Unread responses" tab lists cards with new replies or lines changed by someone else after you read them (19 tool tests pass). The tool code is still uncommitted in its review clone, so that run is blocked until it is committed. Cards for FlowCards' own window, moves into Least Concern and sort by priority are queued, not built. Nothing in the game changed. ([notes](work/notes/20261215-163514.md))
+- Process tool only: FlowCards can open as its own app window (Edge app mode, no console, picks a free port, server stops when the window closes), with a desktop shortcut maker and `flowcards.bat` starting the same window (it flashes a console for a moment; the shortcut does not; 15 window checks pass). The tool code is uncommitted in its review clone, so the shortcut shows a message until it is copied to the FlowCards folder. Nothing in the game changed. ([notes](work/notes/20261215-182342.md))
+- Process tool only: sending a card to Least Concern from FlowCards now moves the links other open cards have to it, so a send from backlog no longer fails on those dead links (it is still undone if check reports some other new problem). The setup tests pass in a copy of work/, but one fails on the main checkout (a send from Least Concern to refinement returns the wrong path), so card 06 stays open. The owner's own move has not been made yet. Nothing in the game changed. ([notes](work/notes/20261215-183414.md))
+- Process tool only: FlowCards sorts each column by priority, using Doomerfall's 11 priority words, with cards that have no priority last (22 tool tests pass). The tool code is uncommitted in its review clone. Nothing in the game changed. ([notes](work/notes/20261215-183807.md))
 
 ## 2026-12-14
 

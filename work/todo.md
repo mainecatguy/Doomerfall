@@ -20,15 +20,12 @@ to `work/refinement/`.
 
 ## High
 
-- [FlowCards opens as its own window, not a web page](queue/flowcards/05.opus.own-window.md): FlowCards starts from a shortcut and opens in its own app window; its server runs only while that window is open, so there is no address to remember and no old copies left running. (**high**, lane `flowcards`, approved 2026-12-15)
 - [FlowCards: sending a card that others link to into Least Concern works](queue/flowcards/06.opus.least-concern-links.md): moving a backlog card into Least Concern in FlowCards is refused when another card links to it; the move should go through. (**high**, lane `flowcards`, approved 2026-12-15)
 
 ## Medium
 
-- [Special flags are saved with each game](queue/extraction/03.opus.flags-saved-per-game.md): the special flags (for now only Extraction Playtest) belong to the game they were chosen for: a new game keeps the flags it started with, and loading any of its saves turns them back on. (**medium**, lane `extraction`, approved 2026-12-15)
 - [Extraction Playtest: death takes what you carry, not what you own](queue/extractioninv/01.opus.death-takes-inventory-only.md): in Extraction Playtest, dying destroys the player's inventory (what they carry and wear) but not their possessions: bank, houses, ship and wagon stay. (**medium**, lane `extractioninv`, approved 2026-12-15)
 - [Extraction Playtest: the dungeon start spot is clear of enemies](queue/extractionstart/01.opus.start-clear-of-enemies.md): the Extraction Playtest start spot in a dungeon has no enemy near it; if no such spot exists, enemies within 10 feet of the spot are killed before the player is dropped there. (**medium**, lane `extractionstart`, approved 2026-12-15)
-- [FlowCards sorts cards by priority](queue/flowcards/07.opus.sort-by-priority.md): FlowCards lists cards by priority when cards have one. (**medium**, lane `flowcards`, approved 2026-12-15)
 
 ## Held until a condition is met
 
@@ -40,5 +37,3 @@ to `work/refinement/`.
 ## Finished running, waiting to be merged
 
 - [heat 02: per-gun heat values, thermal pulse and BFG burst, as a play-test batch](queue/heat/ran/02.opus.per-gun-heat-test-batch.md): (**high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`. (**high**, lane `heat`, approved 2026-12-10)
-- [Extraction Playtest: death sends you home and takes your items](queue/extraction/ran/01.opus.playtest-mode.md): a startup flag where death doesn't end the game: the player blacks out, loses every item except quest items, and wakes in Daggerfall or their homebase. No saving or loading. (**medium**, lane `extraction`, approved 2026-12-15)
-- [Extraction Playtest: start somewhere in the dungeon with a way out](queue/extraction/ran/02.opus.dungeon-start.md): with the Extraction Playtest flag, entering a dungeon puts the player at a fixed spot in it that has been checked to have a path to the entrance. (**medium**, lane `extraction`, approved 2026-12-15)
