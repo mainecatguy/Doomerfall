@@ -122,7 +122,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             Townspeople.ReadLedger(folder);
             if (Guards != null)
                 Guards.ReadLedger(folder);
-            DoomerfallExtraction.ReadFile(folder); // nothing without -dfextraction
+            DoomerfallExtraction.ReadFile(folder); // the save's special flags (Extraction Playtest)
             Doors.ForgetWorld(); // door locks come back in the location record and Doom's snapshot
             DoomerfallBusy.Begin(Dfb.BUSY_LOAD, 10f); // the restore's scene build blocks for seconds at a time
             bool started = saves.LoadFromFolder(folder);
@@ -271,7 +271,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Townspeople.WriteLedger(folder);
                 if (Guards != null)
                     Guards.WriteLedger(folder);
-                DoomerfallExtraction.WriteFile(folder); // nothing without -dfextraction
+                DoomerfallExtraction.WriteFile(folder); // nothing unless the game has Extraction Playtest
                 if (testFail)
                     throw new IOException("test failure after writing the files");
                 foreach (string file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))

@@ -618,8 +618,6 @@ DEFINE_FIELD_X(SavegameManager, FSavegameManagerBase, SaveCommentString);
 //
 //=============================================================================
 
-const char *DD_ExtractionSaveSubfolder(); // Doomerfall: dd_extraction.cpp
-
 FString G_GetSavegamesFolder()
 {
 	FString name;
@@ -654,7 +652,6 @@ FString G_GetSavegamesFolder()
 
 	if (usefilter && SavegameFolder.IsNotEmpty())
 		name << SavegameFolder << '/';
-	name << DD_ExtractionSaveSubfolder(); // Doomerfall: Extraction Playtest keeps its own saves (dd_extraction.cpp)
 
 	name = NicePath(name.GetChars());
 	CreatePath(name.GetChars());

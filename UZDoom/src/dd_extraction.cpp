@@ -6,17 +6,22 @@
 // - No saving or loading in a running game. Save Game opens the Extraction menu (Save and Exit, DEV: FORCE SAVE); the
 //   Load Game menu, quickload, quicksave and the save command are refused. Loading still works at the title, so the
 //   exit save continues the run. Autosaves are made as normal.
-// - Its saves go to an "extraction" folder inside Doom's save folder, where autosaves rotate through two slots, so at
-//   most two are kept and the normal game's saves are never touched.
+// - Autosaves rotate through two slots. Saves are per character already (DD_BridgeSlotName), so other games' saves are
+//   never touched.
 // - Set Homebase (dd_sethomebase; U by default when nothing holds it) asks Daggerfall to make this spot home.
-// Without -dfextraction and a bridge session none of this runs, so plain Doom and normal Doomerfall play are unchanged.
+// - The flag belongs to each game (card extraction 03): Daggerfall keeps it with the game and sends it for a new
+//   character (the startup menu's choice) and for every load (the save's own), DFB_KIND_GAME_FLAGS. Until then
+//   -dfextraction stands for it. The mod's dd_extraction_playtest (the dungeon start) is kept the same.
+// Without a bridge session and the flag none of this runs, so plain Doom and normal Doomerfall play are unchanged.
 
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 
 #include "../../bridge/doomerfall_bridge.h"
 #include "c_bind.h"
+#include "c_cvars.h"
 #include "c_dispatch.h"
 #include "d_player.h"
 #include "doomstat.h"
@@ -71,6 +76,17 @@ bool InGame()
 	return InRun() && players[consoleplayer].mo && players[consoleplayer].playerstate == PST_LIVE && players[consoleplayer].health > 0;
 }
 
+// The mod's dungeon start reads dd_extraction_playtest. A load restores it from the save, so it is set again from the flag.
+void SyncCVar()
+{
+	static FBaseCVar *cvar = FindCVar("dd_extraction_playtest", nullptr);
+	if (!cvar || cvar->GetRealType() != CVAR_Bool || cvar->GetGenericRep(CVAR_Bool).Bool == FlagSet()) return;
+	UCVarValue value;
+	value.Bool = FlagSet();
+	cvar->SetGenericRep(value, CVAR_Bool);
+	Log("extraction: dd_extraction_playtest set to %d, the game's flag", int(value.Bool));
+}
+
 // One of the two saves the mode allows, from the Extraction menu.
 bool Save(const char *slot, const char *description, const char *what)
 {
@@ -103,8 +119,17 @@ void DefaultKey()
 
 bool DD_ExtractionActive() { return FlagSet() && DD_BridgeHasSession(); }
 
-// G_GetSavegamesFolder: the mode's own folder, by the flag alone, so it is the same before the session attaches.
-const char *DD_ExtractionSaveSubfolder() { return FlagSet() ? "extraction/" : ""; }
+// DFB_KIND_GAME_FLAGS: the special flags of the game in play, from Daggerfall.
+bool DD_ExtractionEvent(const dfb_event &e)
+{
+	if (e.kind != DFB_KIND_GAME_FLAGS) return false;
+	dfb_game_flags body;
+	memcpy(&body, e.payload, sizeof(body));
+	flag = (body.flags & DFB_GAME_FLAG_EXTRACTION) != 0;
+	exitPending = false;
+	Log("extraction: game flags from Daggerfall (%s): Extraction Playtest %s", body.why == 1 ? "new character" : body.why == 2 ? "loaded save" : "startup", flag ? "on" : "off");
+	return true;
+}
 
 // G_DoAutoSave: at most two autosave slots in the mode.
 int DD_ExtractionAutosaveCount(int count, int &next)
@@ -159,6 +184,7 @@ int DD_ExtractionDeath(uint32_t hpFlags, int hpCurrent)
 // Each bridge frame: the default key, and the exit once the exit save is written.
 void DD_ExtractionPump()
 {
+	if (DD_BridgeHasSession()) SyncCVar();
 	if (!DD_ExtractionActive()) return;
 	DefaultKey();
 	if (!exitPending || DD_BridgeSaveQueued()) return;

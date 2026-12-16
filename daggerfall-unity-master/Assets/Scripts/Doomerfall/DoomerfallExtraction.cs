@@ -11,7 +11,10 @@
 //   A town that turns hostile later stays home (owner, 2026-12-15).
 // - The homebase is part of the game: written into the bundled save (WriteFile), read back on load (ReadFile), and
 //   cleared for a new character.
-// Without -dfextraction and a bridge session nothing here runs.
+// - The flag belongs to each game (card extraction 03, owner 2026-12-15). A new character takes the startup menu's
+//   choice (-dfextraction); a bundled save of a game with the flag holds DoomerfallExtraction.json, and loading it turns
+//   the mode on, whatever the startup menu said; loading any other save turns it off. Doom follows DFB_KIND_GAME_FLAGS.
+// Nothing here runs without a bridge session, or while the game in play does not have the flag.
 
 using System;
 using System.IO;
@@ -49,23 +52,50 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         static DoomerfallExtraction instance;
         DoomerfallBridge bridge;
         Data data = new Data();
+        bool startupOn, on; // the startup menu's choice (for the next new character); the game in play's flag
         float wakeAt = -1;
         bool moving;
 
         internal static void Attach(DoomerfallBridge owner)
         {
-            if (instance != null || Array.IndexOf(Environment.GetCommandLineArgs(), Flag) < 0)
+            if (instance != null)
                 return;
             instance = owner.gameObject.AddComponent<DoomerfallExtraction>();
             instance.bridge = owner;
-            StartGameBehaviour.OnNewGame += () => instance.data = new Data();
-            owner.LogLine("extraction: Extraction Playtest on");
+            instance.startupOn = Array.IndexOf(Environment.GetCommandLineArgs(), Flag) >= 0;
+            StartGameBehaviour.OnNewGame += () => instance.SetGame(instance.startupOn, new Data(), 1, "a new character");
+            if (instance.startupOn)
+                owner.LogLine("extraction: Extraction Playtest on");
+            instance.SetGame(instance.startupOn, new Data(), 0, "the startup menu");
         }
 
-        // DoomerfallSave: the homebase goes into the bundled save, and comes back from it.
-        internal static void WriteFile(string folder)
+        // The game in play's flag, and its homebase. Doom follows (DFB_KIND_GAME_FLAGS, dd_extraction.cpp).
+        void SetGame(bool flag, Data home, uint why, string source)
+        {
+            on = flag;
+            data = home;
+            wakeAt = -1;
+            bridge.LogLine("extraction: game flags from " + source + ": Extraction Playtest " + (on ? "on" : "off"));
+            DfbEvent e = default(DfbEvent);
+            e.kind = Dfb.KIND_GAME_FLAGS;
+            e.tic = (uint)Time.frameCount;
+            e.gameFlags.flags = on ? Dfb.GAME_FLAG_EXTRACTION : 0;
+            e.gameFlags.why = why;
+            bridge.Send(ref e);
+        }
+
+        // DoomerfallPlainLoad: a plain Daggerfall save has no Doom half and no flags.
+        internal static void PlainLoad()
         {
             if (instance != null)
+                instance.SetGame(false, new Data(), 2, "a plain Daggerfall save");
+        }
+
+        // DoomerfallSave: the flag and the homebase go into the bundled save, and come back from it. The file is the flag:
+        // only a game with Extraction Playtest writes it.
+        internal static void WriteFile(string folder)
+        {
+            if (instance != null && instance.on)
                 File.WriteAllText(Path.Combine(folder, FileName), SaveLoadManager.Serialize(typeof(Data), instance.data, false), new UTF8Encoding(false));
         }
 
@@ -74,15 +104,16 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             if (instance == null)
                 return;
             string path = Path.Combine(folder, FileName);
-            instance.data = File.Exists(path) ? (Data)SaveLoadManager.Deserialize(typeof(Data), File.ReadAllText(path)) ?? new Data() : new Data();
-            instance.wakeAt = -1;
-            instance.bridge.LogLine(instance.data.hasHome ? string.Format("extraction: homebase restored, {0} at {1},{2}", instance.data.homeName, instance.data.homeX, instance.data.homeZ) : "extraction: no homebase in this save");
+            bool flag = File.Exists(path);
+            instance.SetGame(flag, flag ? (Data)SaveLoadManager.Deserialize(typeof(Data), File.ReadAllText(path)) ?? new Data() : new Data(), 2, "the loaded save");
+            if (flag)
+                instance.bridge.LogLine(instance.data.hasHome ? string.Format("extraction: homebase restored, {0} at {1},{2}", instance.data.homeName, instance.data.homeX, instance.data.homeZ) : "extraction: no homebase in this save");
         }
 
         // DFB_KIND_EXTRACTION_HOMEBASE.
         internal static void OnSetHomebase()
         {
-            if (instance != null)
+            if (instance != null && instance.on)
                 instance.SetHomebase();
         }
 
@@ -124,7 +155,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
         void Update()
         {
             PlayerEntity player = GameManager.HasInstance ? GameManager.Instance.PlayerEntity : null;
-            if (player == null || moving)
+            if (!on || player == null || moving)
                 return;
             if (wakeAt < 0)
             {

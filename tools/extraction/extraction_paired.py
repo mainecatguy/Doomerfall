@@ -13,7 +13,14 @@ Steps of "run" (one paired session started in the City of Daggerfall with --extr
   home     fast travel to another town, Set Homebase, move away, die: the player wakes at the homebase's x,z.
   hostile  kill a townsperson (a crime) and Set Homebase: refused.
   exit     Save and Exit: the exit save is written and both games quit. A second session loads it at the title.
-Autosaves in the extraction folder are counted at the end (at most two).
+Autosaves are counted at the end (at most two).
+
+Card extraction 03, the flag kept with each game:
+  quiet_run.py --timeout 900 -- python extraction_paired.py pergame
+    1. A new character made through the real New Game flow (tools/new_game/run_new_game.py) with the flag picked: both
+       games log the new character's flag, and its first save holds DoomerfallExtraction.json.
+    2. A session without the flag loads that save at Doom's title: the mode runs (save refused, a death is a blackout).
+    3. A game without the flag (noflag's save) loaded in a session with the flag: the mode stays off.
 Doom's -ddqa channel (dd_qa.cpp) sends console commands. Logs: <review>\\run-checks\\<name>\\.
 """
 import json
@@ -282,8 +289,8 @@ def run(steps, name="run"):
             check("Save and Exit wrote the save and quit", "exit save written, quitting" in s.uz(umark) and quit_ok)
     finally:
         s.close()
-        autos = sorted(p.name for p in (s.run / "saves" / "extraction").glob("auto*")) if (s.run / "saves" / "extraction").exists() else []
-        print("extraction save folder:", sorted(p.name for p in (s.run / "saves").rglob("*") if p.parent.name == "extraction"))
+        autos = sorted(p.name for p in (s.run / "saves").glob("*auto*.zds"))  # saves are per character (card 03: no extraction folder)
+        print("save folder:", sorted(p.name for p in (s.run / "saves").rglob("*.zds")))
         check("at most two autosaves", len(autos) <= 2, str(autos))
         s.report()
     if "exit" in steps:
@@ -319,12 +326,13 @@ def resume(first_run):
         s.wait(lambda: "hello from UZDoom" in s.df(), 60, "both games up")
         time.sleep(8.0)
         s.shot("title")
-        exits = sorted((s.run / "saves" / "extraction").glob("*exitsave*"))
+        exits = sorted((s.run / "saves").glob("*exitsave*.zds"))
         print("exit save:", [p.name for p in exits])
         if not check("exit save exists", exits):
             return
+        check("the exit save holds the game's flag", flag_file(exits[0]))
         mark = len(qc.read(s.console))
-        s.con(f"load {exits[0].stem}")  # the mode's save folder is already extraction/
+        s.con(f"load {exits[0].stem}")
         ok = s.wait(lambda: "both games resumed" in qc.read(s.console)[mark:], 60, "loaded")
         time.sleep(3.0)
         s.dismiss("resume")
@@ -335,16 +343,108 @@ def resume(first_run):
         s.report()
 
 
+def mode_lines(text):
+    """The mode's own log lines; the game flags lines (card 03) are logged in every session."""
+    return [l for l in text.splitlines() if "extraction:" in l and "game flags" not in l and "dd_extraction_playtest set to 0" not in l]
+
+
+def flag_file(zds):
+    """Card 03: a game with Extraction Playtest writes DoomerfallExtraction.json into each of its bundled saves."""
+    try:
+        with zipfile.ZipFile(zds) as z:
+            return any(n.endswith("DoomerfallExtraction.json") for n in z.namelist())
+    except (zipfile.BadZipFile, OSError):
+        return False
+
+
+def new_character():
+    """Card 03, step 1: the real New Game flow with the flag picked at startup (Daggerfall's -dfextraction)."""
+    run = REVIEW / "test-run"
+    shutil.rmtree(run / "saves", ignore_errors=True)
+    out = subprocess.run([sys.executable, str(REPO / "tools" / "new_game" / "run_new_game.py"), "create", "--review", str(REVIEW),
+                          "--inside-quiet", "--dfu-flag", "-dfextraction", "--wait-df", "Doom committed the bundle"],
+                         capture_output=True, text=True, timeout=400)
+    print(out.stdout[-3000:])
+    df, uz = qc.read(run / "create-df.log"), qc.read(run / "create-uz.log")
+    check("new character: Daggerfall gives it the startup flag", "game flags from a new character: Extraction Playtest on" in df)
+    check("new character: Doom follows", "game flags from Daggerfall (new character): Extraction Playtest on" in uz)
+    saves = sorted((run / "saves").glob("*.zds"), key=lambda p: p.stat().st_mtime)
+    print("new character's saves:", [p.name for p in saves])
+    check("new character's save holds the flag", saves and all(flag_file(p) for p in saves), str([(p.name, flag_file(p)) for p in saves]))
+    return saves[-1] if saves else None
+
+
+def load_other(name, save, flag, expect):
+    """Card 03: load a save at Doom's title in a session started with (flag) or without the startup flag; the game's own
+    flag (expect) decides the mode."""
+    run = REVIEW / "run-checks" / name
+    shutil.rmtree(run, ignore_errors=True)
+    (run / "saves").mkdir(parents=True)
+    shutil.copy2(save, run / "saves" / save.name)
+    Session.keep = True
+    s = Session(name, flag, ["-dfflow"], ["-dfflow", qc.DAGGER])
+    word = "on" if expect else "off"
+    try:
+        s.wait(lambda: "hello from UZDoom" in s.df(), 60, "both games up")
+        time.sleep(8.0)
+        mark = len(qc.read(s.console))
+        s.con(f"load {save.stem}")
+        ok = s.wait(lambda: "both games resumed" in qc.read(s.console)[mark:], 90, "loaded")
+        time.sleep(3.0)
+        s.dismiss(name)
+        s.shot(name + "-loaded")
+        if not check(f"{name}: the save loads", ok, str(s.ask("pos").get("map"))):
+            return
+        check(f"{name}: Daggerfall takes the save's flag ({word})", f"game flags from the loaded save: Extraction Playtest {word}" in s.df())
+        check(f"{name}: Doom follows ({word})", f"game flags from Daggerfall (loaded save): Extraction Playtest {word}" in s.uz())
+        s.con("dd_extraction_playtest")
+        time.sleep(1.0)
+        check(f"{name}: dd_extraction_playtest is {int(expect)}", re.search(r'"dd_extraction_playtest" is "(%s)"' % ("1|true" if expect else "0|false"), qc.read(s.console)[mark:]))
+        umark = len(s.uz())
+        before = qc.read(s.console).count("Game saved")
+        s.con("save pergame")
+        time.sleep(4.0)
+        refused = "extraction: refused a save" in s.uz(umark)
+        check(f"{name}: in-game save {'refused' if expect else 'works'}", refused if expect else (not refused and qc.read(s.console).count("Game saved") > before))
+        if expect:
+            die(s, name + "-death")
+        else:
+            dmark, umark = len(s.df()), len(s.uz())
+            s.ask("god off")
+            s.ask("con kill")
+            s.wait(lambda: "death: showing the death menu" in s.uz(umark), 20, "death menu")
+            s.shot(name + "-dead")
+            check(f"{name}: a death is a death (death menu, no blackout)", "death: showing the death menu" in s.uz(umark) and "blacked out" not in s.df(dmark))
+    finally:
+        Session.keep = False
+        s.close()
+        s.report()
+
+
+def pergame():
+    save = new_character()
+    if save:
+        load_other("pergame-on", save, False, True)
+    noflag()
+    plain = sorted((REVIEW / "run-checks" / "noflag" / "saves").glob("*nfgame*.zds"))
+    if check("noflag made a save", plain):
+        load_other("pergame-off", plain[0], True, False)
+
+
 def noflag():
     """Without the flag: the save command works, and a death is a death (no wake)."""
     s = Session("noflag", False, ["+map", "DDT07154"], ["-dfsynctest", qc.DAGGER])
     try:
         if not s.wait(lambda: s.ask("pos", 2).get("df_phase") == 3, 90, "sync phase 3"):
             return
-        check("no extraction without the flag", "extraction:" not in s.df() and "extraction:" not in s.uz())
+        check("no extraction without the flag", not mode_lines(s.df()) and not mode_lines(s.uz()), str(mode_lines(s.df() + s.uz())[:3]))
+        check("the game's flag is off", "game flags from the startup menu: Extraction Playtest off" in s.df())
         before = qc.read(s.console).count("Game saved")
-        s.con("save nf check")
+        s.con("save nfgame")
         check("save works without the flag", s.wait(lambda: qc.read(s.console).count("Game saved") > before, 30, "Game saved"))
+        time.sleep(3.0)
+        saved = sorted((s.run / "saves").glob("*nfgame*.zds"))
+        check("the save holds no flag", saved and not flag_file(saved[0]), str([p.name for p in saved]))
         dmark, umark = len(s.df()), len(s.uz())
         s.ask("con kill")
         s.wait(lambda: "death: showing the death menu" in s.uz(umark), 20, "death menu")
@@ -370,6 +470,8 @@ if __name__ == "__main__":
         resume(REVIEW / "run-checks" / "run-a")
     elif mode == "noflag":
         noflag()
+    elif mode == "pergame":
+        pergame()
     else:
         sys.exit(__doc__)
     if results:

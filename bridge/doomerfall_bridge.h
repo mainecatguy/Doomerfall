@@ -252,6 +252,8 @@ extern "C" {
 #define DFB_KIND_PLAIN_LOAD    220  /* DF to UZ; payload: dfb_plain_load */
 #define DFB_KIND_QUEST_MOVE    222  /* DF to UZ; a quest moved the player ('teleport pc', 'transfer pc'); Doom goes to that place as a plain load does, and Daggerfall holds its position sync until Doom reports it; payload: dfb_plain_load */
 #define DFB_KIND_EXTRACTION_HOMEBASE 290 /* UZ to DF; Extraction Playtest (-dfextraction): the player pressed Set Homebase; no payload */
+#define DFB_KIND_GAME_FLAGS 291 /* DF to UZ; the special flags of the game in play, which Daggerfall keeps with each game: a new character's are the startup menu's, a loaded save's are its own; payload: dfb_game_flags */
+#define DFB_GAME_FLAG_EXTRACTION 1u /* dfb_game_flags.flags: Extraction Playtest */
 #define DFB_KIND_QUEST_MOVE_END 223 /* UZ to DF; Doom finished following a QUEST_MOVE: it arrived, or it gave up (stuck), and Daggerfall ends its hold at once; payload: dfb_quest_move_end */
 #define DFB_QUEST_MOVE_ARRIVED  0u  /* dfb_quest_move_end.outcome */
 #define DFB_QUEST_MOVE_FAILED   1u
@@ -818,6 +820,13 @@ typedef struct dfb_quest_move_end
 	uint32_t outcome;     /* DFB_QUEST_MOVE_* */
 	uint32_t stage;
 } dfb_quest_move_end;
+
+/* DFB_KIND_GAME_FLAGS. why is what set them, for logs: 0 the launch, 1 a new character, 2 a loaded save. */
+typedef struct dfb_game_flags
+{
+	uint32_t flags;       /* DFB_GAME_FLAG_* */
+	uint32_t why;
+} dfb_game_flags;
 
 /* The outside door used, in Daggerfall world units. target is Doom's interior space or dungeon map id, for logs. */
 typedef struct dfb_transition

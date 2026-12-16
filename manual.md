@@ -93,7 +93,9 @@ Endurance can go (past 100 for tough classes). A Barbarian gets +17, a Warrior +
 
 ### Extraction Playtest (special flag)
 
-When the game starts, a **Special flags** window lets you tick **Extraction Playtest**. With it on:
+When the game starts, a **Special flags** window lets you tick **Extraction Playtest**. The flags you tick belong to the
+next character you create: that character keeps them for good, in every save. Loading a save always uses that game's own
+flags, whatever you ticked at startup. With Extraction Playtest on:
 
 - Dying is a **blackout**. You wake up in the City of Daggerfall, or at your homebase, and every item you carried is
   destroyed for good: your gear, gold, wagon, bank gold, houses and ship. Quest items stay with you. Your skills,

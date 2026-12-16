@@ -466,7 +466,8 @@ bool AskFlags(Options &options)
 	config.pszWindowTitle = L"Doomerfall";
 	config.pszMainInstruction = L"Special flags";
 	config.pszContent = L"Extraction Playtest: dying sends you back to the City of Daggerfall, or to your homebase, and destroys "
-		L"every item you carry except quest items. Saving and loading are off; use Save and Exit to stop playing.";
+		L"every item you carry except quest items. Saving and loading are off; use Save and Exit to stop playing.\n\n"
+		L"The flags belong to the next character you create, for good. A loaded save keeps its own game's flags.";
 	config.pszVerificationText = L"Extraction Playtest";
 	config.pButtons = buttons;
 	config.cButtons = ARRAYSIZE(buttons);

@@ -82,6 +82,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 Doors.ForgetWorld();
             if (Guards != null)
                 Guards.ForgetWorld();
+            DoomerfallExtraction.PlainLoad(); // a plain save has no special flags
             bridge.LogLine("plain load: loading a Daggerfall save with no Doom data");
         }
 

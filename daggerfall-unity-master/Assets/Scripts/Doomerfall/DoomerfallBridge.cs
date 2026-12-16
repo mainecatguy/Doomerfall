@@ -163,7 +163,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             hp = new DoomerfallHp(this, sync, Environment.GetCommandLineArgs());
             gameObject.AddComponent<DoomerfallEndurance>().Init(this, sync);  // max HP from Endurance and level
             DoomerfallDevTravel.Attach(this); // dev only: -dfdevtravel reveals half the dungeons on the travel map
-            DoomerfallExtraction.Attach(this); // -dfextraction: Extraction Playtest
+            DoomerfallExtraction.Attach(this); // Extraction Playtest, a flag kept with each game
             DoomerfallHpFormulaTest.Attach(this, sync); // test only: -dfhpformulatest
             DoomerfallAttributesTest.Attach(this, sync); // test only: -dfattrtest
             DoomerfallMagickaSaveTest.Attach(this, sync); // test only: -dfmagickasavetest

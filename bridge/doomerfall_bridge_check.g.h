@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <type_traits>
 
-#define DFB_SCHEMA_HASH 0x77cbcb871deea15eULL
+#define DFB_SCHEMA_HASH 0xd49692f85d9b3f35ULL
 #define DFB_STALE "bridge bindings are stale: run python bridge/generate_bindings.py"
 
 static_assert((DFB_MAGIC) == (0x42464444u), DFB_STALE);
@@ -155,6 +155,8 @@ static_assert((DFB_DOOR_PICK) == (2u), DFB_STALE);
 static_assert((DFB_KIND_PLAIN_LOAD) == (220), DFB_STALE);
 static_assert((DFB_KIND_QUEST_MOVE) == (222), DFB_STALE);
 static_assert((DFB_KIND_EXTRACTION_HOMEBASE) == (290), DFB_STALE);
+static_assert((DFB_KIND_GAME_FLAGS) == (291), DFB_STALE);
+static_assert((DFB_GAME_FLAG_EXTRACTION) == (1u), DFB_STALE);
 static_assert((DFB_KIND_QUEST_MOVE_END) == (223), DFB_STALE);
 static_assert((DFB_QUEST_MOVE_ARRIVED) == (0u), DFB_STALE);
 static_assert((DFB_QUEST_MOVE_FAILED) == (1u), DFB_STALE);
@@ -684,6 +686,12 @@ static_assert(offsetof(dfb_quest_move_end, outcome) == 0, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_quest_move_end::outcome), uint32_t>::value, DFB_STALE);
 static_assert(offsetof(dfb_quest_move_end, stage) == 4, DFB_STALE);
 static_assert(std::is_same<decltype(dfb_quest_move_end::stage), uint32_t>::value, DFB_STALE);
+
+static_assert(sizeof(dfb_game_flags) == 8, DFB_STALE);
+static_assert(offsetof(dfb_game_flags, flags) == 0, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_game_flags::flags), uint32_t>::value, DFB_STALE);
+static_assert(offsetof(dfb_game_flags, why) == 4, DFB_STALE);
+static_assert(std::is_same<decltype(dfb_game_flags::why), uint32_t>::value, DFB_STALE);
 
 static_assert(sizeof(dfb_transition) == 32, DFB_STALE);
 static_assert(offsetof(dfb_transition, action) == 0, DFB_STALE);

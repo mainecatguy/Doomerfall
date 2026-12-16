@@ -112,6 +112,7 @@ bool DD_QuestMoveRunning(); // no save while Doom follows a quest's teleport (Da
 void DD_QuestMoveDropForLoad();
 int DD_ExtractionDeath(uint32_t hpFlags, int hpCurrent); // dd_extraction.cpp
 void DD_ExtractionPump();
+bool DD_ExtractionEvent(const dfb_event &e);
 bool DD_DoorsNetEvent(dfb_session *session, const char *name);
 void DD_DoorsFrame(uint32_t context, bool inSpace, int32_t target);
 void DD_SetupLevelLoaded(bool fromSave);
@@ -395,7 +396,7 @@ void HandleEvent(const dfb_event &e, int64_t now)
 		Log("hello from Daggerfall (seq %u)", e.seq);
 		break;
 	default:
-		if (!DD_ItemsEvent(e) && !DD_MonstersEvent(e) && !DD_LocationsEvent(e) && !DD_NpcsEvent(e) && !DD_InfoEvent(e) && !DD_LookEvent(e) && !DD_FindNpcEvent(e) && !DD_TownsfolkEvent(e) && !DD_GuardsEvent(e) && !DD_DoorsEvent(e) && !DD_QuestMoveEvent(e, now) && !DD_CalmEvent(e)) unknownKinds++; // contract rule 7: skip, never fatal
+		if (!DD_ItemsEvent(e) && !DD_MonstersEvent(e) && !DD_LocationsEvent(e) && !DD_NpcsEvent(e) && !DD_InfoEvent(e) && !DD_LookEvent(e) && !DD_FindNpcEvent(e) && !DD_TownsfolkEvent(e) && !DD_GuardsEvent(e) && !DD_DoorsEvent(e) && !DD_QuestMoveEvent(e, now) && !DD_CalmEvent(e) && !DD_ExtractionEvent(e)) unknownKinds++; // contract rule 7: skip, never fatal
 		break;
 	}
 }
