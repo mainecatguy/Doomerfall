@@ -92,7 +92,7 @@ def check(ident, args):
     os.makedirs(folder, exist_ok=True)
     if args.source and not os.path.exists(os.path.join(folder, slug + ".wad")):
         for name in os.listdir(os.path.join(args.source, slug)):
-            if name.startswith(slug):
+            if name.startswith(slug) and os.path.isfile(os.path.join(args.source, slug, name)):
                 shutil.copy(os.path.join(args.source, slug, name), folder)
     error = ec.convert(args.converter, ident, folder, slug, True)
     if error:

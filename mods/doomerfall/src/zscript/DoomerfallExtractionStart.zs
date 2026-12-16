@@ -22,7 +22,9 @@
 // No enemy at the start (card extractionstart 01, owner 2026-12-15: "Find a spot that doesn't have an enemy, if one
 // doesn't exist, kill enemies in a 10ft radius of the player and then drop them"). In the paired game Daggerfall's list
 // brings the dungeon's monsters a few tics after the map loads (dd_monsters.cpp, setup "monsters"), so the move waits
-// for the setup gate (dd_setup.cpp) and holds it meanwhile, so the arrival autosave keeps the moved player. Then the
+// for the setup gate (dd_setup.cpp) and holds it meanwhile, so the arrival autosave keeps the moved player (the arrival
+// freeze, dd_bridge.cpp DD_BridgeArrivalFrozen, ends when only this hold is left; the screen still shows the old frame
+// until the autosave, so the player does not see the entrance). Then the
 // picks are tried in the same fixed order, and the first that fits and has no living enemy within ClearRadius is used.
 // If none of the picks is clear, the first that fits is used, and the enemies within ClearRadius of it are killed
 // before the player is put there; for KillWindow tics after, a monster that appears there (a spawner's monster) is too.
