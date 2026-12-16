@@ -18,10 +18,14 @@ to `work/refinement/`.
 
 <!-- Written by scripts/tracking/tracking.py from here down. Do not edit: change the item's own file. -->
 
+## High
+
+- [FlowCards is an application you run: FlowCards.exe](queue/flowcards/08.opus.flowcards-exe.md): FlowCards becomes a self-contained application started by running FlowCards.exe in its folder, not through a shortcut or a Python script. (**high**, lane `flowcards`, approved 2026-12-15)
+
 ## Medium
 
 - [Gameplay Mutators menu after character creation](queue/extraction/04.opus.gameplay-mutators-menu.md): the special flags move from the launcher's popup to a Gameplay Mutators menu shown after the player finishes their character, drawn like the quest log's scroll with checkboxes; for now its only option is Extraction Playtest. (**medium**, lane `extraction`, approved 2026-12-15)
-- [Mutator: percent of random dungeons already known at game start](queue/extraction/05.opus.dungeons-known-at-start.md): Approved by the owner, 2026-12-15 (\"do the cards now\"). Model: opus. Lane: `extraction` 05, after `extraction` 04. Bridge kinds for this lane: 290-299. (**medium**, lane `extraction`, approved 2026-12-15)
+- [Mutator: percent of random dungeons already known at game start](queue/extraction/05.opus.dungeons-known-at-start.md): Approved by the owner, 2026-12-15 ("do the cards now"). Model: opus. Lane: `extraction` 05, after `extraction` 04. Bridge kinds for this lane: 290-299. (**medium**, lane `extraction`, approved 2026-12-15)
 
 ## Held until a condition is met
 
