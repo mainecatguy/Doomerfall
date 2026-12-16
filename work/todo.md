@@ -18,15 +18,6 @@ to `work/refinement/`.
 
 <!-- Written by scripts/tracking/tracking.py from here down. Do not edit: change the item's own file. -->
 
-## High
-
-- [FlowCards: sending a card that others link to into Least Concern works](queue/flowcards/06.opus.least-concern-links.md): moving a backlog card into Least Concern in FlowCards is refused when another card links to it; the move should go through. (**high**, lane `flowcards`, approved 2026-12-15)
-
-## Medium
-
-- [Extraction Playtest: death takes what you carry, not what you own](queue/extractioninv/01.opus.death-takes-inventory-only.md): in Extraction Playtest, dying destroys the player's inventory (what they carry and wear) but not their possessions: bank, houses, ship and wagon stay. (**medium**, lane `extractioninv`, approved 2026-12-15)
-- [Extraction Playtest: the dungeon start spot is clear of enemies](queue/extractionstart/01.opus.start-clear-of-enemies.md): the Extraction Playtest start spot in a dungeon has no enemy near it; if no such spot exists, enemies within 10 feet of the spot are killed before the player is dropped there. (**medium**, lane `extractionstart`, approved 2026-12-15)
-
 ## Held until a condition is met
 
 - [Armor reduces physical damage](queue/armor/held/02.opus.armor-and-physical-resistance.md): Approved by the owner, 2026-12-14. Model: opus. Lane: `armor` 02, after `armor` 01. (**high**, lane `armor`, approved 2026-12-14, held: waits for armor 01 (damage types))
