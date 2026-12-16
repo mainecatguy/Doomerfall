@@ -110,9 +110,9 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 ### Dungeons
 - Icon: 🏰
 - Status: playable
-- Works: Daggerfall dungeons load with their rooms, stairs, lit and dark areas, animated textures, torches and plants. In an Extraction Playtest game, entering a dungeon puts you at a fixed spot inside it that can walk out without a locked door.
-- Missing: The first visit to a dungeon is slow, and a few graveyards have no entrance. The Extraction Playtest start spot can be right next to monsters, and a door a lever opens counts as open.
-- Open work: backlog/first-dungeon-visit-speed.md, backlog/investigate-sealed-5-block-graveyards.md, backlog/audit-and-fix-dungeons.md, oversights/20261214-privateers-hold-ramp-passage-needs-crouch.md, oversights/20261214-route-drops-bot-cannot-fall.md, oversights/20261215-extraction-start-autosave-order.md, queue/extractionstart/01.opus.start-clear-of-enemies.md, oversights/20261215-extraction-start-lever-doors.md
+- Works: Daggerfall dungeons load with their rooms, stairs, lit and dark areas, animated textures, torches and plants. In an Extraction Playtest game, entering a dungeon puts you at a fixed spot inside it that can walk out without a locked door and has no enemy within 10 feet; if no such spot exists, the enemies near it are killed before you arrive.
+- Missing: The first visit to a dungeon is slow, and a few graveyards have no entrance. In the Extraction Playtest start, a door a lever opens counts as open, and enemies killed to clear the start spot include quest foes, and may include passive guards (not tested).
+- Open work: backlog/first-dungeon-visit-speed.md, backlog/investigate-sealed-5-block-graveyards.md, backlog/audit-and-fix-dungeons.md, oversights/20261214-privateers-hold-ramp-passage-needs-crouch.md, oversights/20261214-route-drops-bot-cannot-fall.md, oversights/20261215-extraction-start-autosave-order.md, oversights/20261215-extraction-start-lever-doors.md
 - Lanes: dungeon, dungeonshape, dungeonedges, dungeonsupport, graveyards, badmesh, dais, arrivalspawn
 - Checked: 2026-12-15
 - Test save: none
