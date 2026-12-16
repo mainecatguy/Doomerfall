@@ -18,11 +18,17 @@ to `work/refinement/`.
 
 <!-- Written by scripts/tracking/tracking.py from here down. Do not edit: change the item's own file. -->
 
+## High
+
+- [FlowCards opens as its own window, not a web page](queue/flowcards/05.opus.own-window.md): FlowCards starts from a shortcut and opens in its own app window; its server runs only while that window is open, so there is no address to remember and no old copies left running. (**high**, lane `flowcards`, approved 2026-12-15)
+- [FlowCards: sending a card that others link to into Least Concern works](queue/flowcards/06.opus.least-concern-links.md): moving a backlog card into Least Concern in FlowCards is refused when another card links to it; the move should go through. (**high**, lane `flowcards`, approved 2026-12-15)
+
 ## Medium
 
 - [Special flags are saved with each game](queue/extraction/03.opus.flags-saved-per-game.md): the special flags (for now only Extraction Playtest) belong to the game they were chosen for: a new game keeps the flags it started with, and loading any of its saves turns them back on. (**medium**, lane `extraction`, approved 2026-12-15)
 - [Extraction Playtest: death takes what you carry, not what you own](queue/extractioninv/01.opus.death-takes-inventory-only.md): in Extraction Playtest, dying destroys the player's inventory (what they carry and wear) but not their possessions: bank, houses, ship and wagon stay. (**medium**, lane `extractioninv`, approved 2026-12-15)
 - [Extraction Playtest: the dungeon start spot is clear of enemies](queue/extractionstart/01.opus.start-clear-of-enemies.md): the Extraction Playtest start spot in a dungeon has no enemy near it; if no such spot exists, enemies within 10 feet of the spot are killed before the player is dropped there. (**medium**, lane `extractionstart`, approved 2026-12-15)
+- [FlowCards sorts cards by priority](queue/flowcards/07.opus.sort-by-priority.md): FlowCards lists cards by priority when cards have one. (**medium**, lane `flowcards`, approved 2026-12-15)
 
 ## Held until a condition is met
 
