@@ -112,7 +112,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Daggerfall dungeons load with their rooms, stairs, lit and dark areas, animated textures, torches and plants.
 - Missing: The first visit to a dungeon is slow, and a few graveyards have no entrance.
-- Open work: backlog/first-dungeon-visit-speed.md, backlog/investigate-sealed-5-block-graveyards.md, backlog/audit-and-fix-dungeons.md, oversights/20261214-privateers-hold-ramp-passage-needs-crouch.md, oversights/20261214-route-drops-bot-cannot-fall.md, queue/extraction/02.opus.dungeon-start.md
+- Open work: backlog/first-dungeon-visit-speed.md, backlog/investigate-sealed-5-block-graveyards.md, backlog/audit-and-fix-dungeons.md, oversights/20261214-privateers-hold-ramp-passage-needs-crouch.md, oversights/20261214-route-drops-bot-cannot-fall.md, queue/extraction/ran/02.opus.dungeon-start.md, oversights/20261215-extraction-start-autosave-order.md, queue/extractionstart/01.opus.start-clear-of-enemies.md
 - Lanes: dungeon, dungeonshape, dungeonedges, dungeonsupport, graveyards, badmesh, dais, arrivalspawn
 - Checked: 2026-12-14
 - Test save: none
@@ -187,7 +187,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Both games save and load together, with autosaves on map changes, and a plain Daggerfall save can load from Doom's title. Guards and the city watch come back after a load, where they stood. A save whose Doom half is out of date loads from its Daggerfall half, with a message.
 - Missing: Saves made before the guard fix lose their guards, and saving during a level-up is unsafe.
-- Open work: oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md, oversights/20261214-town-save-with-city-watch-untested.md, oversights/20261203-held-autosave-dropped-silently.md, refinement/savefallback-02-stale-records-safe.md
+- Open work: oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md, oversights/20261214-town-save-with-city-watch-untested.md, oversights/20261203-held-autosave-dropped-silently.md, refinement/savefallback-02-stale-records-safe.md, queue/extraction/03.opus.flags-saved-per-game.md
 - Lanes: sync, autosaves, plainsaves, loadfreeze, loadspeed, loadprofile, loadscreen, newgameesc
 - Checked: 2026-12-14
 - Test save: none
@@ -580,7 +580,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Death shows Daggerfall's screen with Load Last Save, Load Game and Main Menu.
 - Missing: A death can leave the two games out of step.
-- Open work: oversights/20261212-death-desync.md, backlog/extraction-remove-test-saves.md, queue/extraction/01.opus.playtest-mode.md
+- Open work: oversights/20261212-death-desync.md, backlog/extraction-remove-test-saves.md, queue/extraction/ran/01.opus.playtest-mode.md, oversights/20261215-quest-items-kept-on-death-untested.md, queue/extractioninv/01.opus.death-takes-inventory-only.md
 - Lanes: deaths
 - Checked: 2026-12-13
 - Test save: none

@@ -18,21 +18,21 @@ to `work/refinement/`.
 
 <!-- Written by scripts/tracking/tracking.py from here down. Do not edit: change the item's own file. -->
 
-## Critical
-
-- [Review when gun drawing is precalculated, where it's stored, and how it stays correct](queue/gunflash/05.opus.review-the-precalculations.md): a report for the owner on when the precalculations are made, where they are kept, and how they are maintained and invalidated. (**critical**, lane `gunflash`, approved 2026-12-14)
-
 ## Medium
 
-- [Taking armor off by hotkey stops its enchantment](queue/hotkeyarmor/01.opus.hotkey-armor-enchantment-stays-on.md): Approved by the owner, 2026-12-14. Model: opus. Lane: `hotkeyarmor` 01. (**medium**, lane `hotkeyarmor`, approved 2026-12-14)
-- [Check that a killed overworld pack is still dead when you walk back](queue/outdoorpacks/03.sonnet.dead-pack-still-there-after-walking-back.md): kill a pack outdoors, walk a couple of kilometres away, walk back, and see the bodies. (**medium**, lane `outdoorpacks`, approved 2026-12-14)
-- [Townspeople live and stop at real buildings, in as many places as intended](queue/townspeople/05.opus.real-homes-and-places.md): Approved by the owner, 2026-12-14. Model: opus. Lane: `townspeople` 05. (**medium**, lane `townspeople`, approved 2026-12-14)
+- [Special flags are saved with each game](queue/extraction/03.opus.flags-saved-per-game.md): the special flags (for now only Extraction Playtest) belong to the game they were chosen for: a new game keeps the flags it started with, and loading any of its saves turns them back on. (**medium**, lane `extraction`, approved 2026-12-15)
+- [Extraction Playtest: death takes what you carry, not what you own](queue/extractioninv/01.opus.death-takes-inventory-only.md): in Extraction Playtest, dying destroys the player's inventory (what they carry and wear) but not their possessions: bank, houses, ship and wagon stay. (**medium**, lane `extractioninv`, approved 2026-12-15)
+- [Extraction Playtest: the dungeon start spot is clear of enemies](queue/extractionstart/01.opus.start-clear-of-enemies.md): the Extraction Playtest start spot in a dungeon has no enemy near it; if no such spot exists, enemies within 10 feet of the spot are killed before the player is dropped there. (**medium**, lane `extractionstart`, approved 2026-12-15)
 
 ## Held until a condition is met
 
+- [Armor reduces physical damage](queue/armor/held/02.opus.armor-and-physical-resistance.md): Approved by the owner, 2026-12-14. Model: opus. Lane: `armor` 02, after `armor` 01. (**high**, lane `armor`, approved 2026-12-14, held: waits for armor 01 (damage types))
+- [Fire damage and resistance are called Thermal](queue/armor/held/03.opus.thermal-label.md): Approved by the owner, 2026-12-14. Model: opus. Lane: `armor` 03, after `armor` 01. (**medium**, lane `armor`, approved 2026-12-14, held: waits for armor 01 (damage types))
 - [Town overhangs: solid 3D floors so a levitating player can stand on them](queue/townoverhangs/held/01.opus.town-overhang-3d-floors.md): solid tops for town overhangs. Held until the owner reads the `mapgen` 01 proposal, which may solve it another way. May also be overtaken by `dungeonshape` 02. (lane `townoverhangs`)
 - [Low: Daggerfall's save keeps a second copy of every shop shelf](queue/bugfix/held/28.sonnet.drop-duplicate-shop-shelves.md): Daggerfall's save stops keeping a second copy of shop shelves that the pile ledger holds. Making sure it won't break the game is part of the task; a report with no change is acceptable. **Paused (owner, 2026-12-06)**: a run was stopped after 3 minutes; partial work on branch `held/bugfix-28-shop-shelves-partial`. (**low**, lane `bugfix`, approved 2026-12-05)
 
 ## Finished running, waiting to be merged
 
 - [heat 02: per-gun heat values, thermal pulse and BFG burst, as a play-test batch](queue/heat/ran/02.opus.per-gun-heat-test-batch.md): (**high**, owner asked 2026-12-10): per-gun heat values, thermal pulse and BFG burst from `work/refinement/heat-02-per-gun-heat-values.md`, as a play-test batch in `review/heat-02`. (**high**, lane `heat`, approved 2026-12-10)
+- [Extraction Playtest: death sends you home and takes your items](queue/extraction/ran/01.opus.playtest-mode.md): a startup flag where death doesn't end the game: the player blacks out, loses every item except quest items, and wakes in Daggerfall or their homebase. No saving or loading. (**medium**, lane `extraction`, approved 2026-12-15)
+- [Extraction Playtest: start somewhere in the dungeon with a way out](queue/extraction/ran/02.opus.dungeon-start.md): with the Extraction Playtest flag, entering a dungeon puts the player at a fixed spot in it that has been checked to have a path to the entrance. (**medium**, lane `extraction`, approved 2026-12-15)
