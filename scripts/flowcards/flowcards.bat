@@ -1,8 +1,5 @@
 @echo off
-rem Opens FlowCards on this checkout. FlowCards lives in D:\dev\FlowCards once the owner moves it there; until then it is
-rem the copy the build run left in the review folder. Set FLOWCARDS to use another copy.
-setlocal
-set "PROJECT=%~dp0..\.."
-if not defined FLOWCARDS if exist "D:\dev\FlowCards\flowcards.py" set "FLOWCARDS=D:\dev\FlowCards"
-if not defined FLOWCARDS set "FLOWCARDS=D:\dev\DoomDaggerfall-loop\review\20261214-flowcards\FlowCards"
-python "%FLOWCARDS%\flowcards.py" --project "%PROJECT%"
+rem Opens FlowCards on this checkout in its own window; closing the window stops it. The shortcut that
+rem make_shortcut.py makes does the same with no console window at all. FlowCards lives in D:\dev\FlowCards;
+rem set FLOWCARDS to use another copy.
+start "" pythonw "%~dp0open_flowcards.pyw"
