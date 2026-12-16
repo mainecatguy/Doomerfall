@@ -18,6 +18,11 @@ to `work/refinement/`.
 
 <!-- Written by scripts/tracking/tracking.py from here down. Do not edit: change the item's own file. -->
 
+## Medium
+
+- [Gameplay Mutators menu after character creation](queue/extraction/04.opus.gameplay-mutators-menu.md): the special flags move from the launcher's popup to a Gameplay Mutators menu shown after the player finishes their character, drawn like the quest log's scroll with checkboxes; for now its only option is Extraction Playtest. (**medium**, lane `extraction`, approved 2026-12-15)
+- [Mutator: percent of random dungeons already known at game start](queue/extraction/05.opus.dungeons-known-at-start.md): Approved by the owner, 2026-12-15 (\"do the cards now\"). Model: opus. Lane: `extraction` 05, after `extraction` 04. Bridge kinds for this lane: 290-299. (**medium**, lane `extraction`, approved 2026-12-15)
+
 ## Held until a condition is met
 
 - [Armor reduces physical damage](queue/armor/held/02.opus.armor-and-physical-resistance.md): Approved by the owner, 2026-12-14. Model: opus. Lane: `armor` 02, after `armor` 01. (**high**, lane `armor`, approved 2026-12-14, held: waits for armor 01 (damage types))
