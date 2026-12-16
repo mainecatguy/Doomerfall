@@ -339,6 +339,7 @@ def resume(first_run):
         s.shot("resumed")
         check("the exit save loads at the title and the run continues", ok, str(s.ask("pos").get("map")))
     finally:
+        Session.keep = False
         s.close()
         s.report()
 
@@ -358,19 +359,40 @@ def flag_file(zds):
 
 
 def new_character():
-    """Card 03, step 1: the real New Game flow with the flag picked at startup (Daggerfall's -dfextraction)."""
+    """Card 03, step 1: the real New Game flow (tools/new_game/run_new_game.py) with the flag picked at startup
+    (Daggerfall's -dfextraction). Once both games run, Daggerfall's opening message is closed and DEV: FORCE SAVE makes
+    a save through Doom's -ddqa channel."""
     run = REVIEW / "test-run"
     shutil.rmtree(run / "saves", ignore_errors=True)
-    out = subprocess.run([sys.executable, str(REPO / "tools" / "new_game" / "run_new_game.py"), "create", "--review", str(REVIEW),
-                          "--inside-quiet", "--dfu-flag", "-dfextraction", "--wait-df", "Doom committed the bundle"],
-                         capture_output=True, text=True, timeout=400)
-    print(out.stdout[-3000:])
-    df, uz = qc.read(run / "create-df.log"), qc.read(run / "create-uz.log")
+    shutil.rmtree(run / "qa", ignore_errors=True)
+    (run / "qa").mkdir(parents=True)
+    d = object.__new__(Session)  # a driver for the session run_new_game.py starts
+    d.run, d.seq = run, 0
+    d.uz_log, d.df_log, d.console, d.launcher = run / "create-uz.log", run / "create-df.log", run / "log-log-create-txt.txt", run / "create-launcher.log"
+    for p in (d.uz_log, d.df_log, d.console, d.launcher):
+        p.unlink(missing_ok=True)
+    d.proc = subprocess.Popen([sys.executable, str(REPO / "tools" / "new_game" / "run_new_game.py"), "create", "--review", str(REVIEW),
+                               "--inside-quiet", "--drla", "--dfu-flag", "-dfextraction", "--uz-flag", "-ddqa", "--uz-flag", str(run / "qa"),
+                               "--wait-df", "Doom committed the bundle", "--limit", "240"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        if d.wait(lambda: "new game: both games running" in d.uz(), 150, "new character arrived"):
+            time.sleep(3.0)
+            d.dismiss("newchar")
+            d.ask("god")  # Privateer's Hold's monsters must not interrupt the save
+            time.sleep(2.0)
+            d.con("dd_extraction_forcesave")
+            d.wait(lambda: "Doom committed the bundle" in d.df(), 60, "force save committed")
+            time.sleep(3.0)
+            d.shot("newchar")
+    finally:
+        out = d.proc.communicate(timeout=300)[0]
+    print(out[-2500:])
+    df, uz = d.df(), d.uz()
     check("new character: Daggerfall gives it the startup flag", "game flags from a new character: Extraction Playtest on" in df)
     check("new character: Doom follows", "game flags from Daggerfall (new character): Extraction Playtest on" in uz)
     saves = sorted((run / "saves").glob("*.zds"), key=lambda p: p.stat().st_mtime)
     print("new character's saves:", [p.name for p in saves])
-    check("new character's save holds the flag", saves and all(flag_file(p) for p in saves), str([(p.name, flag_file(p)) for p in saves]))
+    check("new character's saves hold the flag", saves and all(flag_file(p) for p in saves), str([(p.name, flag_file(p)) for p in saves]))
     return saves[-1] if saves else None
 
 
@@ -472,6 +494,10 @@ if __name__ == "__main__":
         noflag()
     elif mode == "pergame":
         pergame()
+    elif mode == "pergame-on":  # the new character and its load only
+        save = new_character()
+        if save:
+            load_other("pergame-on", save, False, True)
     else:
         sys.exit(__doc__)
     if results:
