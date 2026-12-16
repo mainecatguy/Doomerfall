@@ -165,7 +165,9 @@ def move(card, state):
             return f"work/{rel}"
         relinked = shift(src, ROOT / "work" / "refinement" / src.name, False)
         out = "\n".join([*relinked, f"work/{rel} -> work/refinement/{src.name}"])
-        return out if state == "refinement" else out + "\n" + move(f"work/refinement/{src.name}", state)
+        if state == "refinement":
+            return f"{out}\nwork/refinement/{src.name}"  # the last line is the card's new path, as below
+        return out + "\n" + move(f"work/refinement/{src.name}", state)
     if state == "least":
         w = tracking.Work(ROOT)
         item = w.by_rel.get(rel)
