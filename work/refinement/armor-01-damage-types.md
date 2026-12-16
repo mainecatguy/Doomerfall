@@ -16,13 +16,17 @@ Each monster hit on the player carries a damage type, and Daggerfall's matching 
 - All the factors multiply, with Willpower last.
 
 Owner's words:
+- Owner (2026-12-14): "Send it to a new research agent I can chat with directly to generate a proposal for damage types for DRLA monsters and colorful hell
+  enemies both specifically."
 - Owner (2026-11-26): "Cacodemons let's treat as half fire damage. Imp projectile is fire damage."
 - Owner (2026-11-26): "Nothing deals frost damage anymore. Fire is now Thermal damage in case we ever deal frost damage at some
   point and something resists it. Fire Resistance is now Thermal Resistance."
 - Owner (2026-11-26): "Barons and HKs are now Magic damage"
 - Owner (2026-11-27), on the damage proposal: "Very good let's run with this proposal for damage"
 
-Waiting on: the type of the Cacodemon's other half.
+Waiting on:
+- The proposal for DRLA and Colorful Hell monsters, `work/notes/20261214-monster-damage-types-proposal.md`, being made in its own session with the owner.
+- The type of the Cacodemon's other half.
 
 Done when:
 - A test shows a hit of each type cut by its own resistance by the table's amount, and untyped damage counted as Physical.

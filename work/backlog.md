@@ -14,14 +14,19 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 
 - [Monster hits use Daggerfall's resistances by damage type](refinement/armor-01-damage-types.md): Draft, not approved. Priority: high (proposed). Model: opus. Lane: `armor` 01. (**high**)
 - [Towns and dungeons you've already visited get converter fixes](refinement/town-cache-version-key.md): rebuild saved town and dungeon maps when the converter that made them has changed. (**high**)
+- [Approved cards can go to todo without a lane: work/queue/unlaned](refinement/tracking-unlaned-todo.md): a new todo folder, `work/queue/unlaned/`, holds owner-approved cards that have no lane yet; FlowCards' Todo sends cards there, and the orchestrator picks each one's lane and model. (**high**)
 - [Enemies without blood don't bleed](refinement/ammotypes-10-enemies-without-blood.md): skeletons, machines and the like take no bleeding damage. (**medium**)
 - [Doomerfall's starting settings apply once, then the player's own choice persists](refinement/launcher-first-run-settings.md): Draft, not approved. Model: opus. Lane: `launcher` 03. Depends on nothing. (**medium**)
 - [Doom pauses when the player alt-tabs, as UZDoom does](refinement/launcher-pause-in-background.md): Draft, not approved. Model: opus. Lane: `launcher` 04. Depends on nothing; can run after or beside `launcher` 03. (**medium**)
 - [Townspeople find their way on the real map](refinement/townspeople-06-paths-on-the-real-map.md): Draft, not approved. Priority: medium (proposed). Model: opus. Lane: `townspeople` 06, after 05. (**medium**)
+- [Attribute descriptions are too small](refinement/attribute-descriptions-text-size.md): the attribute description text is much smaller than it needs to be; make it bigger.
 - [Heat 02: a heat personality for every gun (proposal)](refinement/heat-02-per-gun-heat-values.md): **Status:** proposal for the owner (2026-12-10), fourth revision. Nothing is built. Every value is Claude's proposal unless it is marked "owner". Follows `work/backlog/weapon-heat-shimmer.md` and the 2026-12-09 build ...
+- [Gameplay mutators: "Enable Special Ammo" and "Enable Weapon Materials"](refinement/mutators-special-ammo-and-materials.md): two new options in the Gameplay Mutators menu, to turn special ammo and weapon materials on or off.
 - [Muzzle sparks from flash attach points (prototype)](refinement/muzzle-sparks.md): **Priority:** not approved; refine very soon (owner, 2026-12-09). **Model:** opus. Build goes back to the flash-layers session (branch `material-tint-f14`).
 - [Player collision that fits Daggerfall maps, on Daggerfall maps only](refinement/playercollision-01.daggerfall-map-player-collision.md): > **Sent back** by the manager, 2026-12-04. Branch `agent/playercollision-20261204-200853` (commit a94241bb + notes), notes `work/notes/20261204-200853.md`, demo ...
 - [Silver ammo hits some enemies much harder](refinement/silver-ammo-enemy-bonus.md): Draft, not approved. Waiting on the owner: which enemies, and how big the bonus is. The size needs a number before this goes to todo. **Model:** opus.
+- [Town collision: why didn't anything catch these? (architecture audit)](refinement/towncollision-01-architecture-audit.md): report only. Find out why a building with no collision and buildings with sky-high collision got through without any check catching them.
+- [Townspeople stand at the edge of the road, not in the middle](refinement/townspeople-standing-spots-off-the-road.md): when townspeople pick a spot to loiter, stand or gather, choose the edge of the path or off it, not the middle of a road.
 - [Character creation's sound follows Doom's volume settings](refinement/creation-sound-follows-doom-volume.md): Draft, not approved. Model: opus. Lane: `launcher` 05. Depends on nothing. (**medium-low**)
 - [Townspeople climb or open a door when there's no other way](refinement/townspeople-07-climb-and-open-doors.md): Draft, not approved. Priority: medium-low (proposed). Model: opus. Lane: `townspeople` 07, after 06. (**medium-low**)
 - [Cell bars in Privateer's Hold don't stop you](refinement/privateers-hold-bars-no-collision.md): Draft, not approved. Priority: low (owner, 2026-12-06). Model: opus. Lane: `dungeonair` 02. (**low**)
@@ -30,6 +35,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 - [The new shells work in shotguns that fire projectiles](refinement/ammotypes-11-projectile-shotguns.md): the Marathon Shotguns and others ignore the new shells and only get a plain damage bonus. (on hold: the owner will look at it later (2026-12-14))
 - [Test rooms for every monster and boss](refinement/test-saves-monster-rooms.md): Draft, on hold, not approved. Model: opus. (on hold: until more of the game is finished, because the saves could go out of date (owner, 2026-12-13))
 - [Test saves for each quest type and main quest stage](refinement/test-saves-quests.md): Draft, on hold, not approved. Model: opus. (on hold: until more of the game is finished, because the saves could go out of date (owner, 2026-12-13))
+- [Town collision: fix the Gothway Garden buildings, and a test that catches it](refinement/towncollision-02-fix-and-test.md): fix the building with no collision and the two with sky-high collision in Gothway Garden, and add a test that would catch this. (on hold: waits for the architecture audit, `towncollision` 01.)
 - [Old kill and pickup records never break the game](refinement/savefallback-02-stale-records-safe.md): after an update, records of what the player killed and took may point at monsters and items that changed or no longer exist; make sure that never breaks the game. (**very low**, on hold: as worded, this card is dangerous: its goal is too broad and underspecified, and agents given goals like that break things (owner, 2026-12-14). On hold for now.)
 
 ## Engine bridge
@@ -86,7 +92,6 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 
 ## Dungeons
 
-- [Daggerfall Unity's advanced climbing in Doom](backlog/advanced-climbing.md): Daggerfall Unity's advanced climbing in Doom (owner, 2026-11-26).
 - [Audit and fix dungeons](backlog/audit-and-fix-dungeons.md): Convert main quest and sample dungeons, fix breakage.
 - [Climbing, levitation, and steep surfaces](backlog/climbing-levitation-and-steep-surfaces.md): Match DF slope limits and climbing on steep surfaces. Levitate is built.
 - [Dungeon actions: cast spell (type 9)](backlog/dungeon-action-cast-spell.md): Type 9 only logs today.
@@ -100,7 +105,6 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 
 ## Inventory
 
-- [Ammunition system](backlog/ammunition-system.md): Add material-tiered ammo as real inventory items.
 - [Revisit armor DR depending on area level](backlog/area-level-armor-revisit.md): Monsters ideally deal the same damage at any level; later.
 - [Area level replaces player level](backlog/area-level-replaces-player-level.md): Scale by area and reroll Daedric results.
 - [Area loot identity](backlog/area-loot-identity.md): Fixed per-dungeon lean on which kinds of gear drop. Never changes tier odds or fixed loot.
@@ -151,8 +155,6 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 
 ## Before initial release
 
-- [Rethink dodging with Agility](backlog/agility-dodge-rethink.md): The 15% evasion probably should not stay in its current form (owner, 2026-11-27).
-- [Handle Arch-vile resurrection](backlog/arch-vile-resurrection.md): Research how revived mooks affect saves and quests, then propose handling.
 - [Rename the Automatics skill to "Automatic Weapons"](backlog/automatic-weapons-label.md): Player-facing label (owner, 2026-11-26).
 - [Strong boss leaders, and titans below area level 20 as rare surprises](backlog/boss-leaders.md): Weak leaders with huge escorts; titans below area level 20 as rare surprises. Card ready.
 - [Brutal Doom and a melee combat mod](backlog/brutal-melee-mods.md): Later, after mod compatibility research.
@@ -236,6 +238,7 @@ One line per file in `work/refinement/` and `work/backlog/`. Each backlog file s
 
 ## Other
 
+- [Extraction Playtest: take out the autosaves and DEV: FORCE SAVE](backlog/extraction-remove-test-saves.md): remove the temporary autosaves and the DEV: FORCE SAVE option from Extraction Playtest, leaving only Save and Exit.
 - [Gun drawing box format](backlog/gun-drawing-box-format.md): store the flash layers and textures cut to the gun's box instead of whole 640x480 canvases.
 - [Loud ammo plays louder than normal](backlog/loud-ammo-over-100-volume.md): some ammos play louder than a gun's normal volume. Holds the owner's numbers.
 - [Release the monster viewer as a public tool](backlog/monster-viewer-public-tool.md): a clean, separate download that reads monster data straight from PK3 files or folders.

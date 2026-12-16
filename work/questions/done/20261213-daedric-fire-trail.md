@@ -9,7 +9,7 @@ to 12 seconds, does small constant damage, and also hurts the shooter.
 ---
 
 Feature: Ammo and ammo tiers
-Holds up: work/refinement/ammotypes-04-effects.md
+Holds up: work/queue/ammotypes/held/04.opus.effects.md
 From: work/notes/20261213-ammo-and-flash-handover.md
 Closed: 2026-12-13, gamedesign/decisions/20261213-daedric-burn-owner.md
 

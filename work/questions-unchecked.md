@@ -156,3 +156,8 @@ here. Keep this file empty apart from new arrivals. Last emptied 2026-12-14 (log
   - Options: none given
   - Context: The role files only know about pending.md, whose header now gives the reply command. See work/notes/20261215-163514.md, "Not done / known gaps".
   - Card: 04.opus.agent-replies.md, finished without it
+- [20261215-181455-r1-extractionstart] In Extraction Playtest, when no dungeon start spot is free of enemies and the enemies within 10 feet are killed before the player is dropped, what should happen to a quest target monster within those 10 feet?
+  - Options: none given
+  - Context: The kill counts as a real death: Daggerfall records it, Doom drops its items, nobody gets credit. The code currently kills a quest target like any other enemy, and a passive guard would be killed too. Files: mods/doomerfall/src/zscript/DoomerfallExtractionStart.zs (KillNear, Place), work/notes/20261215-181455-extractionstart.md, Known gaps.
+  - Not answered by gamedesign/decisions.md line 213 (2026-12-01: quest foes are left alone in entry zones), because the start spot is outside the 500-unit entry zone
+  - Card: 01.opus.start-clear-of-enemies.md, finished without it

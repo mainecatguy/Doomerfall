@@ -117,6 +117,12 @@ From: <the card it came out of, if any>
   `work/questions/` (owner, 2026-12-03). Ask only from it, never from raw agent reports. Whoever hears an answer
   records it in `gamedesign/decisions.md` and closes the question the same day.
 
+## FlowCards feedback
+
+The owner gives feedback on cards in FlowCards; it collects in `.flowcards/pending.md`. Work through it about 2 cards at a
+time, or 5 points of feedback at most, so you don't get distracted (owner, 2026-12-15: "focus on maybe 2 cards at a time or 5
+points of feedback max or you'll get too distracted").
+
 ## Suspected oversights
 
 `work/oversights/` holds bugs that agents reported and nobody has checked. Do not bring them up unasked. When the owner asks to go
@@ -140,13 +146,26 @@ Priority: <urgent, critical, very high, high, medium-high, medium, medium-low, l
 Feature: <a ### name in work/features.md, spelled exactly; several with ; between; none for tooling; unknown>
 Closes: <backlog items and suspected oversights that are finished when this is merged, by file name. Omit if none.>
 
-<The goal: a few lines, the problem in the owner's terms.>
+<Summary for the owner: condensed, very clear and readable. Nothing the quotes below do not say or imply.>
 
-Owner's words: <each exchange verbatim and dated: what was asked or proposed to the owner, then the owner's full answer. Nothing else. Omit if none.>
-Further clarification: <later things the owner said on the same topic, each quoted verbatim as its own bullet. Omit if none.>
-Done when: <one to three observable results the verifier can check. You write these.>
+Done when: <one to three observable results the verifier can check. Each one comes from a quote below.>
+
+Owner's words: <the quotes driving the card, verbatim and dated: what was asked or proposed to the owner, then the owner's full answer. Settled design rules are quoted from their decision file.>
 Links: <an earlier branch, notes or mockup the worker would not find. Omit if none.>
 ```
+
+**Card format and review (owner, 2026-12-14).** The card is the summary, then "Done when", then the quotes. Before a card
+is shown to the owner, a Haiku verifier checks that the summary and "Done when" add no detail the quotes do not imply
+and leave none out. It runs once, when the card is ready to show, never during Q&A. A detail it flags is cut, or becomes a
+question in the next batch.
+
+**Less back-and-forth (owner, 2026-12-14).**
+- Bring finished cards in batches, one line each, so the owner answers them all in one message.
+- Ask all of a card's open points at once, in the batch, and questions that can wait go to the question list.
+- Ask only design forks: the game designer first removes what the design already settles, and engineering calls are the
+  worker's (`AGENTS.md`).
+- When a question depends on how the code works today, a cheap read-only agent finds that first, so the question
+  arrives with the facts.
 
 The lines at the top are for the lists; keep them together under the title. A backlog file needs only those lines, then what
 it is waiting on and the owner's words. `Held:` says why a draft is on hold, `Proposal:` names the proposal a planned card was written from, `Summary:` sets the text shown on the list (otherwise the first paragraph), `Section:` the backlog

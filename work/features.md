@@ -136,7 +136,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: started
 - Works: Dungeon walls, ramps, ceilings and building walls follow Daggerfall's shapes; exact-shape maps are the default for dungeons, towns, castles and building interiors; countryside keeps and building interiors match Daggerfall closely.
 - Missing: Castle Daggerfall's and Castle Wayrest's palace walls and one L-shaped town house can be walked through, Castle Daggerfall's east and south wall walks have no top, and dungeons still have invisible walls where Daggerfall has open air.
-- Open work: backlog/remaining-collision-mismatches.md, backlog/collision-45-degree-refit.md, backlog/collision-improvement-ideas.md, backlog/exact-collision-gameplay-effects.md, refinement/privateers-hold-bars-no-collision.md, backlog/dungeon-open-air-converter-causes.md, backlog/walk-through-palaces-and-town-house.md
+- Open work: backlog/remaining-collision-mismatches.md, backlog/collision-45-degree-refit.md, backlog/collision-improvement-ideas.md, backlog/exact-collision-gameplay-effects.md, refinement/privateers-hold-bars-no-collision.md, backlog/dungeon-open-air-converter-causes.md, backlog/walk-through-palaces-and-town-house.md, refinement/towncollision-01-architecture-audit.md, refinement/towncollision-02-fix-and-test.md
 - Lanes: collisionshape, collisionmetric, flatcollision, exteriorcollision, playercollision, doorsolid
 - Checked: 2026-12-14
 - Test save: none
@@ -187,7 +187,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Both games save and load together, with autosaves on map changes, and a plain Daggerfall save can load from Doom's title. Guards and the city watch come back after a load, where they stood. A save whose Doom half is out of date loads from its Daggerfall half, with a message. An Extraction Playtest game saves by hand only through Save and Exit and the DEV: FORCE SAVE test option, keeps two autosaves, and its saves keep their own game's flag whatever flags the next launch has.
 - Missing: Saves made before the guard fix lose their guards, and saving during a level-up is unsafe.
-- Open work: oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md, oversights/20261214-town-save-with-city-watch-untested.md, oversights/20261203-held-autosave-dropped-silently.md, refinement/savefallback-02-stale-records-safe.md
+- Open work: oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md, oversights/20261214-town-save-with-city-watch-untested.md, oversights/20261203-held-autosave-dropped-silently.md, refinement/savefallback-02-stale-records-safe.md, queue/extraction/04.opus.gameplay-mutators-menu.md
 - Lanes: sync, autosaves, plainsaves, loadfreeze, loadspeed, loadprofile, loadscreen, newgameesc
 - Checked: 2026-12-15
 - Test save: none
@@ -349,7 +349,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Ammo is Daggerfall inventory stacks in material tiers, with its own icons, names and prices, and sold in shops. Special shells (slugs, fine buckshot, sand) and bullets (twin rounds, small gauge, black powder) change the shot, and each ammo changes the shot's sound. Adamantium and Black Powder pass through to a second enemy, Daedric ammo sets enemies burning, Orichalcum shells make them bleed, and Dwemer bullets throw fragments. Every shell and bullet has its own name, and each has its item text except Silver's, which is missing its enemy-bonus line. A dungeon's ammo keeps its types after loading its arrival autosave.
 - Missing: Silver's enemy bonus is undecided, and energy cells are still easy to find; projectile, rail and fixed-pattern guns keep the old ammo bonus instead of the new shot effects; enemies without blood still bleed; Dwemer's small blast is not built; Doom's own guns use the ammo effects but are untested with Daggerfall running; Black Powder misbehaves on some DRLA guns (the Minigun, High-Power Minigun and Demolition Ammo Minigun, the dual Uzis, the Burst Cannon Chaingun, and the Gatling Gun's uneven rests).
-- Open work: refinement/silver-ammo-enemy-bonus.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, refinement/ammotypes-10-enemies-without-blood.md, backlog/rail-guns-no-ammo-shot-hook.md, oversights/20261214-projectile-bullets-ignore-new-tiers.md, oversights/20261214-projectile-shotguns-ignore-new-shells.md, oversights/20261214-powder-pause-locks-fire-after-altfire.md, oversights/20261214-powder-pause-never-on-autocannon-amr.md, oversights/20261214-powder-pause-dual-wield-uzi.md, oversights/20261214-powder-more-guns-fire-faster.md, oversights/20261214-powder-nanomachic-stops-after-one-shot.md, oversights/20261214-powder-pause-drops-quick-taps.md, oversights/20261214-powder-gatling-alternating-rests.md, refinement/ammotypes-11-projectile-shotguns.md, oversights/20261214-doom-guns-ammo-untested-with-daggerfall.md, oversights/20261214-mbf21-guns-ignore-special-ammo.md, oversights/20261214-powder-chaingun-flash-without-shot.md, oversights/20261214-powder-longhorn-nano-rest-leaks.md, oversights/20261214-powder-right-hand-refund.md, oversights/20261214-luck-ammo-drop-lost-on-save.md, backlog/ammo-and-materials-mod.md
+- Open work: refinement/silver-ammo-enemy-bonus.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, refinement/ammotypes-10-enemies-without-blood.md, backlog/rail-guns-no-ammo-shot-hook.md, oversights/20261214-projectile-bullets-ignore-new-tiers.md, oversights/20261214-projectile-shotguns-ignore-new-shells.md, oversights/20261214-powder-pause-locks-fire-after-altfire.md, oversights/20261214-powder-pause-never-on-autocannon-amr.md, oversights/20261214-powder-pause-dual-wield-uzi.md, oversights/20261214-powder-more-guns-fire-faster.md, oversights/20261214-powder-nanomachic-stops-after-one-shot.md, oversights/20261214-powder-pause-drops-quick-taps.md, oversights/20261214-powder-gatling-alternating-rests.md, refinement/ammotypes-11-projectile-shotguns.md, oversights/20261214-doom-guns-ammo-untested-with-daggerfall.md, oversights/20261214-mbf21-guns-ignore-special-ammo.md, oversights/20261214-powder-chaingun-flash-without-shot.md, oversights/20261214-powder-longhorn-nano-rest-leaks.md, oversights/20261214-powder-right-hand-refund.md, oversights/20261214-luck-ammo-drop-lost-on-save.md, backlog/ammo-and-materials-mod.md, refinement/mutators-special-ammo-and-materials.md
 - Lanes: ammo, ammotiers, ammoinv, ammoicon, ammoname, ammopile, ammoprices, ammosize, ammosizefix, autoreload, storeammo
 - Checked: 2026-12-14
 - Test save: Gun Test
@@ -361,7 +361,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour. A shot keeps the bonus of the gun and ammo that fired it, even after a gun switch (tested only with a stand-in for Daggerfall). The loaded ammo changes the muzzle flash of 97 DRLA bullet and shell guns in the engine (shown with a test flag); a reload in a real Daggerfall session has not been checked. From the disk cache most guns redraw in under 20 ms and the slowest in up to about 90 ms; a first equip with nothing cached takes up to about 380 ms. Everything gun drawing counts stays under 500 MB (measured peak 410 MB with every gun, metal and ammo), and guns and looks not used lately are freed.
 - Missing: Daggerfall's material hit bonus is not yet a damage bonus. Gun drawing still uses more graphics card memory than it counts (flash frames are whole-screen pictures).
-- Open work: backlog/tint-prefetch.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md, oversights/20261214-gun-drawing-threads-frame-rate.md, backlog/gun-drawing-box-format.md, oversights/20261214-gun-pictures-first-equip-freeze.md, oversights/20261214-bright-frames-taken-for-shots-other-guns.md, oversights/20261214-gun-memory-leftovers.md, oversights/20261214-gun-cache-shared-between-builds.md, oversights/20261214-gun-cache-checks-not-covered.md, backlog/ammo-and-materials-mod.md
+- Open work: backlog/tint-prefetch.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md, oversights/20261214-gun-drawing-threads-frame-rate.md, backlog/gun-drawing-box-format.md, oversights/20261214-gun-pictures-first-equip-freeze.md, oversights/20261214-bright-frames-taken-for-shots-other-guns.md, oversights/20261214-gun-memory-leftovers.md, oversights/20261214-gun-cache-shared-between-builds.md, oversights/20261214-gun-cache-checks-not-covered.md, backlog/ammo-and-materials-mod.md, refinement/mutators-special-ammo-and-materials.md
 - Lanes: weaponmaterials, materials, doommaterial, materialtint, droplabel
 - Checked: 2026-12-14
 - Test save: Gun Test
@@ -451,7 +451,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: People walk by day schedules, stand in pairs and circles, appear and vanish at real doors and stay dead when killed. Homes, work and stops are only buildings with a street door, and each person's places are all different (guards walk four stops).
 - Missing: People cannot walk through Gothway Garden's cemetery.
-- Open work: refinement/townspeople-06-paths-on-the-real-map.md, refinement/townspeople-07-climb-and-open-doors.md
+- Open work: refinement/townspeople-06-paths-on-the-real-map.md, refinement/townspeople-07-climb-and-open-doors.md, refinement/townspeople-standing-spots-off-the-road.md
 - Lanes: townspeople, npcs, npcwander, townhomes, townlookback, townscorpse, npckill
 - Checked: 2026-12-14
 - Test save: none
@@ -925,7 +925,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Daggerfall's travel map moves both games to the same place, with a danger word, logbook travel and a transport menu on T.
 - Missing: Travel can end in the overworld, has no loading pause, and Doom monsters do not block it.
-- Open work: oversights/20261212-fast-travel-ends-in-overworld.md, backlog/doom-monsters-block-fast-travel.md
+- Open work: oversights/20261212-fast-travel-ends-in-overworld.md, backlog/doom-monsters-block-fast-travel.md, queue/extraction/05.opus.dungeons-known-at-start.md
 - Lanes: fasttravel, travelhint, traveloptions, devtravel, teleport, sheettravel
 - Checked: 2026-12-13
 - Test save: none
@@ -952,7 +952,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Each attribute has a rule in Doom, such as Strength carrying and melee, Agility reloads and Luck drops, and attribute help shows both texts.
 - Missing: The Agility dodge is undecided.
-- Open work: none
+- Open work: refinement/attribute-descriptions-text-size.md
 - Lanes: attributes, sheetattributes, governingattr
 - Checked: 2026-12-13
 - Test save: none

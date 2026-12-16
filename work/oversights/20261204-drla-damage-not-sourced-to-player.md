@@ -1,6 +1,6 @@
 # Some DRLA guns damage monsters without the player as damage source
 
-Priority: medium
+Priority: low
 Feature: unknown
 Summary: Verdict: skill XP and kill credit may be lost.
 
