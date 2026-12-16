@@ -2,7 +2,9 @@
 //
 // - A slain player blacks out instead of dying. Daggerfall's own death fade runs (PlayerDeath), and Doom shows its death
 //   view without the death menu (UZDoom/src/dd_extraction.cpp). After BlackoutSeconds the player wakes: every item is
-//   destroyed except quest items (DaggerfallUnityItem.IsQuestItem), with the wagon, gold, bank gold, houses and ship.
+//   destroyed except quest items (DaggerfallUnityItem.IsQuestItem), with the gold carried. What the player owns but
+//   does not carry stays: bank gold, houses, the ship, and the horse and wagon (their items and deeds) with the wagon's
+//   load (owner, 2026-12-15: "The player loses their inventory, not their possessions").
 //   Skills, stats, spells and quests are untouched. Health, fatigue and magicka come back full.
 // - They wake outdoors in the City of Daggerfall (at a start marker), or at their homebase. Daggerfall moves its player
 //   the way a Recall does (Teleport.cs) and Doom follows (DoomerfallQuestStandIns, SpellMoving and SpellMoved).
@@ -156,7 +158,7 @@ namespace DaggerfallWorkshop.Game.Doomerfall
             for (int i = player.Items.Count - 1; i >= 0; i--)
             {
                 DaggerfallUnityItem item = player.Items.GetItem(i);
-                if (item.IsQuestItem)
+                if (item.IsQuestItem || item.ItemGroup == ItemGroups.Transportation || item.ItemGroup == ItemGroups.Deeds)
                 {
                     kept++;
                     continue;
@@ -166,23 +168,14 @@ namespace DaggerfallWorkshop.Game.Doomerfall
                 player.Items.RemoveItem(item);
                 lost++;
             }
-            int wagon = player.WagonItems.Count;
-            player.WagonItems.Clear();
-            int gold = player.GoldPieces, bank = 0;
+            int gold = player.GoldPieces;
             player.GoldPieces = 0;
-            foreach (BankRecordData_v1 account in DaggerfallBankManager.BankAccounts)
-            {
-                bank += account.accountGold;
-                account.accountGold = 0;
-            }
-            DaggerfallBankManager.SetupHouses();
-            DaggerfallBankManager.ResetShip();
             player.SetHealth(player.MaxHealth);
             player.SetFatigue(player.MaxFatigue);
             player.SetMagicka(player.MaxMagicka);
             GameManager.Instance.PlayerDeath.ClearDeathAnimation();
-            bridge.LogLine(string.Format("extraction: woke, {0} items destroyed, {1} quest items kept, wagon {2} items, gold {3}, bank gold {4}; hp {5}/{6}",
-                lost, kept, wagon, gold, bank, player.CurrentHealth, player.MaxHealth));
+            bridge.LogLine(string.Format("extraction: woke, {0} items destroyed, {1} kept (quest items, horse, wagon, deeds), gold {2}; hp {3}/{4}",
+                lost, kept, gold, player.CurrentHealth, player.MaxHealth));
             MoveHome();
             DaggerfallUI.AddHUDText(WakeText);
         }
