@@ -107,6 +107,21 @@ def pick(board, root, state, baseline, test, waiting=False):
     return None, None
 
 
+def linked_backlog_card(root, board, baseline):
+    """((card id, path), [card paths that link it as work/backlog/<name>.md]): the owner's move of 2026-12-15 if its
+    card is still in backlog, otherwise the first backlog card an open backlog or refinement card links to."""
+    backlog = board.states()["backlog"]
+    others = [p for s in ("backlog", "refinement") for p in board.states()[s].values()
+              if not any(f"`{p.removeprefix('work/')}`" in b for b in baseline)]
+    texts = {p: (root / p).read_text(encoding="utf-8") for p in others}
+    order = sorted(backlog.items(), key=lambda c: c[1] != "work/backlog/ammo-and-materials-mod.md")
+    for cid, path in order:
+        users = [p for p, t in texts.items() if p != path and f"`{path}`" in t]
+        if users:
+            return (cid, path), users
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--flowcards", default=os.environ.get("FLOWCARDS") or next(
@@ -203,6 +218,19 @@ def main():
             after("least card -> backlog", cid, "backlog", r)
             check("least: its line is gone again", (root / "work/least-priority.md").read_text(encoding="utf-8").strip()
                   == listing.strip())
+        linked = linked_backlog_card(root, board, baseline)
+        if linked:
+            (cid, path), users = linked
+            print(f"backlog card other cards link to, to Least Concern: {path} (linked from {', '.join(users)})")
+            _, r = board.send(cid, "least")
+            least = after("linked card -> least", cid, "least", r)
+            check("linked card -> least: the linking cards now name its new place",
+                  least and all(least in (root / u).read_text(encoding="utf-8") and path not in
+                                (root / u).read_text(encoding="utf-8") for u in users), (least, users))
+            _, r = board.send(cid, "backlog")
+            after("linked least card -> backlog", cid, "backlog", r)
+        else:
+            check("found a backlog card that another open card links to", False, "none")
         old = next(iter(board.states()["least"].items()), None)
         if old:
             cid, path = old

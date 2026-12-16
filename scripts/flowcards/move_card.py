@@ -17,10 +17,13 @@ code is not 0, so FlowCards shows the reason and leaves the card where it is. St
 - Reopening a closed card takes its Closed line out.
 - least (Least Concern, owner 2026-12-15): `work/least-priority/` is not a tracking.py folder. A send there moves the
   file into it and adds its line to `work/least-priority.md`; a send out moves it to refinement first (then on through
-  tracking.py) and takes the line out. Either is undone if tracking.py check then reports a new problem.
+  tracking.py) and takes the line out. Links to the card in open tracking items (text and Closes, Holds up and From
+  lines) are changed to its new place, since tracking.py does not look in work/least-priority/ for a moved card. Any
+  of this is undone if tracking.py check then reports a new problem.
 
 Standard library only. Works on the checkout FLOWCARDS_PROJECT (or the current folder) names.
 """
+import os
 import re
 import subprocess
 import sys
@@ -84,9 +87,44 @@ def subject(path):
     return title.group(1).strip() if title else path.stem
 
 
+def relinks(src, dst):
+    """{path: new text} for the open tracking items whose links (in the text or on Closes, Holds up and From lines)
+    point at src, with those links pointing at dst instead. tracking.py finds a moved item by its file name in its own
+    folders, but work/least-priority/ is not one of them, so a link to the old place would be dead (owner, 2026-12-15)."""
+    w = tracking.Work(ROOT)
+    old = w.by_rel.get(src.relative_to(ROOT / "work").as_posix())  # None when src is in work/least-priority/
+    changed = {}
+    for other in w.at(*tracking.OPEN):
+        if other.path == src:
+            continue
+        refs = tracking.links(other.text) + [r for key in tracking.REFS for r in other.many(key)]
+        swaps = {}
+        for ref in dict.fromkeys(r.strip().strip("`") for r in refs):
+            path = ref.split("#")[0].replace("%20", " ")
+            places = [base / path for base in (other.path.parent, ROOT / "work", ROOT)]
+            if not path or not path.endswith(".md"):
+                continue
+            if any(p.resolve() == src.resolve() for p in places) or (
+                    old and not any(p.exists() for p in places) and w.find(path) is old):
+                # Keep the link's style: from work/, from the work folder, or from the linking file's folder
+                if path.startswith("work/"):
+                    new = "work/" + dst.relative_to(ROOT / "work").as_posix()
+                elif not path.startswith(".") and "/" in path and (ROOT / "work" / path.split("/")[0]).is_dir():
+                    new = dst.relative_to(ROOT / "work").as_posix()
+                else:
+                    new = os.path.relpath(dst, other.path.parent).replace("\\", "/")
+                swaps[ref] = new + ref[len(path):] if "#" in ref else new
+        if swaps:
+            text = tracking.read(other.path)
+            for ref in sorted(swaps, key=len, reverse=True):  # longest first: work/backlog/x.md before backlog/x.md
+                text = re.sub(rf"(?<![\w/.-]){re.escape(ref)}(?![\w/-])", lambda m, n=swaps[ref]: n, text)
+            changed[other.path] = text
+    return changed
+
+
 def shift(src, dst, line_in):
-    """Moves a file between work/least-priority/ and another work folder, keeping work/least-priority.md in step and
-    undoing it all if tracking.py check reports a problem it did not have before."""
+    """Moves a file between work/least-priority/ and another work folder, keeping work/least-priority.md and the open
+    items that link it in step, and undoing it all if tracking.py check reports a problem it did not have before."""
     if dst.exists():
         raise tracking.Refused(f"work/{dst.relative_to(ROOT / 'work').as_posix()} already exists")
     before = problems()  # not under tracking.py's lock: check takes it
@@ -97,15 +135,22 @@ def shift(src, dst, line_in):
         text = listing.rstrip("\n") + "\n" + line + "\n"
     else:
         text = "".join(l for l in listing.splitlines(True) if f"]({LEAST}/{name})" not in l)
+    linked = relinks(src, dst)
+    kept = {path: tracking.read(path) for path in linked}
     src.rename(dst)
     LIST.write_text(text, encoding="utf-8")
+    for path, new_text in linked.items():
+        tracking.write(path, new_text)
     run_tracking("lists")  # backlog.md, features.md and the rest link the card where it was
     new = problems() - before
     if new:
         dst.rename(src)
         LIST.write_text(listing, encoding="utf-8")
+        for path, old_text in kept.items():
+            tracking.write(path, old_text)
         run_tracking("lists")
         raise tracking.Refused("tracking.py check would report: " + "; ".join(sorted(new)))
+    return [f"{p.relative_to(ROOT).as_posix()}: links it at {dst.relative_to(ROOT).as_posix()}" for p in linked]
 
 
 def move(card, state):
@@ -118,8 +163,8 @@ def move(card, state):
             raise tracking.Refused(f"{card} is not a card FlowCards shows here")
         if state == "least":
             return f"work/{rel}"
-        shift(src, ROOT / "work" / "refinement" / src.name, False)
-        out = f"work/{rel} -> work/refinement/{src.name}"
+        relinked = shift(src, ROOT / "work" / "refinement" / src.name, False)
+        out = "\n".join([*relinked, f"work/{rel} -> work/refinement/{src.name}"])
         return out if state == "refinement" else out + "\n" + move(f"work/refinement/{src.name}", state)
     if state == "least":
         w = tracking.Work(ROOT)
@@ -129,8 +174,8 @@ def move(card, state):
         if item.place == "done":
             raise tracking.Refused("reopen the card first (send it to backlog or refinement)")
         src = ROOT / "work" / rel
-        shift(src, ROOT / "work" / LEAST / src.name, True)
-        return f"work/{rel} -> work/{LEAST}/{src.name}\nwork/{LEAST}/{src.name}"
+        relinked = shift(src, ROOT / "work" / LEAST / src.name, True)
+        return "\n".join([*relinked, f"work/{rel} -> work/{LEAST}/{src.name}", f"work/{LEAST}/{src.name}"])
     w = tracking.Work(ROOT)
     item = w.by_rel.get(re.sub(r"^(\./)?work/", "", card.replace("\\", "/")))
     if not item or not state_of(item):
