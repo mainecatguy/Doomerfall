@@ -35,6 +35,9 @@ sys.path[:0] = [str(REPO / "tools" / "quiet_console"), str(REPO / "tools" / "new
 import quiet_console as qc  # noqa: E402
 
 REVIEW = Path(os.environ.get("DD_EXTRACTION_REVIEW", r"D:\dev\DoomDaggerfall-loop\review\extraction-playtest"))
+if sys.argv[1:2] == ["--review"]:  # extraction_paired.py --review <folder> <mode> ...
+    REVIEW = Path(sys.argv[2])
+    del sys.argv[1:3]
 SOURCE = Path(r"D:\dev\DoomDaggerfall-loop\review\play-20261214b")
 BUILD = Path(r"D:\dev\DoomDaggerfall-build")
 qc.REVIEW = REVIEW
