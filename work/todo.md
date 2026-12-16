@@ -21,6 +21,7 @@ to `work/refinement/`.
 ## High
 
 - [FlowCards is an application you run: FlowCards.exe](queue/flowcards/08.opus.flowcards-exe.md): FlowCards becomes a self-contained application started by running FlowCards.exe in its folder, not through a shortcut or a Python script. (**high**, lane `flowcards`, approved 2026-12-15)
+- [Approved cards can go to todo without a lane: work/queue/unlaned](queue/tracking/02.opus.unlaned-todo.md): a new todo folder, `work/queue/unlaned/`, holds owner-approved cards that have no lane yet; FlowCards' Todo sends cards there, and the orchestrator picks each one's lane and model. (**high**, lane `tracking`, approved 2026-12-15)
 
 ## Medium
 
