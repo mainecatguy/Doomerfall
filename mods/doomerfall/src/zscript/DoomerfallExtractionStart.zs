@@ -18,14 +18,28 @@
 // Only a door entry moves the player. A plain load, a New Game start or a quest move puts the player at a position of
 // its own (dd_treadmill.cpp FinishHandoff, before this handler's first WorldTick); such a player is no longer where
 // the map placed it at WorldLoaded, and is left there. Saves and reopened maps are left alone.
+//
+// No enemy at the start (card extractionstart 01, owner 2026-12-15: "Find a spot that doesn't have an enemy, if one
+// doesn't exist, kill enemies in a 10ft radius of the player and then drop them"). In the paired game Daggerfall's list
+// brings the dungeon's monsters a few tics after the map loads (dd_monsters.cpp, setup "monsters"), so the move waits
+// for the setup gate (dd_setup.cpp) and holds it meanwhile, so the arrival autosave keeps the moved player. Then the
+// picks are tried in the same fixed order, and the first that fits and has no living enemy within ClearRadius is used.
+// If none of the picks is clear, the first that fits is used, and the enemies within ClearRadius of it are killed
+// before the player is put there; for KillWindow tics after, a monster that appears there (a spawner's monster) is too.
 class DoomerfallExtractionStart : EventHandler
 {
 	const ProbeTries = 256;
 	const DoorPad = 2;			// edges this close to a locked leaf's box are closed
 	const WalkerHeight = 56;	// headroom used for the door test's height overlap
+	const ClearRadius = 10 * 0.3048 * DoomerfallRules.UnitsPerMetre;	// 10 feet: 91.4 map units
+	const MinWaitTics = 2;		// without a bridge: spawners placed with the map have made their monsters
+	const MaxWaitTics = 210;	// never wait longer than 6 seconds (the gate's own timeout is 5)
+	const KillWindow = 35;		// dd_monsters.cpp ClaimTics: how long a spawner may take
 
-	bool pending;
+	bool pending, waiting;
+	int waitFrom, killUntil, dropTic;
 	Vector2 loadedAt;
+	Vector3 killAt;
 
 	static bool Enabled()
 	{
@@ -48,7 +62,8 @@ class DoomerfallExtractionStart : EventHandler
 
 	override void WorldLoaded(WorldEvent e)
 	{
-		pending = false;
+		pending = waiting = false;
+		killUntil = 0;
 		if (e.IsSaveGame || e.IsReopen || !Enabled() || !OnDungeonMap()) return;
 		let mo = players[consoleplayer].mo;
 		if (!mo) return;
@@ -58,16 +73,38 @@ class DoomerfallExtractionStart : EventHandler
 
 	override void WorldTick()
 	{
-		if (!pending) return;
-		pending = false;
+		if (killUntil)
+		{
+			if (level.maptime > killUntil) killUntil = 0;
+			else DoomerfallExtractionGraph.KillNear(killAt, level.maptime - dropTic);
+		}
+		if (pending)
+		{
+			pending = false;
+			let mo = players[consoleplayer].mo;
+			if (!mo) return;
+			if ((mo.pos.xy - loadedAt).Length() > 1)
+			{
+				DDLog.Debug(String.Format("DDEXTRACT not a door entry: the player was placed at %.1f %.1f, the map start was %.1f %.1f; left there",
+					mo.pos.x, mo.pos.y, loadedAt.x, loadedAt.y));
+				return;
+			}
+			waiting = true;
+			waitFrom = level.maptime;
+			Actor.DD_ExtractionStartSetup(1);
+		}
+		if (!waiting) return;
+		int waited = level.maptime - waitFrom;
+		if (waited < MinWaitTics || (waited < MaxWaitTics && !Actor.DD_ExtractionStartSetup(0))) return;
+		waiting = false;
+		Place(waited);
+		Actor.DD_ExtractionStartSetup(2);
+	}
+
+	void Place(int waited)
+	{
 		let mo = players[consoleplayer].mo;
 		if (!mo) return;
-		if ((mo.pos.xy - loadedAt).Length() > 1)
-		{
-			DDLog.Debug(String.Format("DDEXTRACT not a door entry: the player was placed at %.1f %.1f, the map start was %.1f %.1f; left there",
-				mo.pos.x, mo.pos.y, loadedAt.x, loadedAt.y));
-			return;
-		}
 		int began = MSTime();
 		let graph = new("DoomerfallExtractionGraph");
 		if (!graph.Load(ReadLump("DFPOINTS"), ReadLump("DFDOORS")))
@@ -76,6 +113,7 @@ class DoomerfallExtractionStart : EventHandler
 			return;
 		}
 		int reached = graph.ReachEntrance();
+		graph.CollectEnemies();
 		int node = graph.Choose(mo, level.MapName, ProbeTries);
 		if (node < 0)
 		{
@@ -83,14 +121,29 @@ class DoomerfallExtractionStart : EventHandler
 			return;
 		}
 		double floor = graph.fitFloor;
-		mo.SetOrigin((graph.nx[node], graph.ny[node], floor), false);
+		Vector3 at = (graph.nx[node], graph.ny[node], floor);
+		int killed = 0;
+		if (!graph.isClear)
+		{
+			killed = DoomerfallExtractionGraph.KillNear(at, -1);
+			killAt = at;
+			dropTic = level.maptime;
+			killUntil = level.maptime + KillWindow;
+		}
+		mo.SetOrigin(at, false);
 		mo.floorz = floor;
 		mo.Vel = (0, 0, 0);
 		mo.player.Vel = (0, 0);
 		mo.ClearInterpolation();
 		mo.UpdateWaterLevel(false);
 		DDLog.Debug(String.Format("DDEXTRACT start node %d at %.1f %.1f floor %.1f; entrance node %d; %d of %d spots reach the entrance (%d door edges closed by %d locked doors); pick %d; %d ms",
-			node, graph.nx[node], graph.ny[node], floor, graph.start, reached, graph.nx.Size(), graph.closedEdges, graph.lockedDoors, graph.pickNumber, MSTime() - began));
+			node, at.x, at.y, floor, graph.start, reached, graph.nx.Size(), graph.closedEdges, graph.lockedDoors, graph.pickNumber, MSTime() - began));
+		if (graph.isClear)
+			DDLog.Debug(String.Format("DDEXTRACT clear: no enemy within %.1f of the spot (%d living enemies in the map, %d fitting picks had one; waited %d tics)",
+				ClearRadius, graph.enemies, graph.crowded, waited));
+		else
+			DDLog.Debug(String.Format("DDEXTRACT no clear spot among %d picks (%d fit, all with an enemy within %.1f; %d living enemies; waited %d tics): killed %d there before the drop",
+				graph.pickNumber, graph.crowded, ClearRadius, graph.enemies, waited, killed));
 	}
 }
 
@@ -105,6 +158,74 @@ class DoomerfallExtractionGraph play
 	int start;
 	int closedEdges, lockedDoors, pickNumber;
 	double fitFloor;
+	Array<double> ex, ey, ez, er, eh;	// the living enemies outside the blockmap: position, radius, height
+	int enemies;						// all living enemies
+	bool isClear;							// the chosen spot has no enemy within ClearRadius
+	int crowded;						// fitting picks that had one
+
+	// A living monster that is not on the player's side. A Monster-flagged spawner (DRLA's) counts: its monster appears
+	// where it stands.
+	static bool IsEnemy(Actor a)
+	{
+		return a && a.bIsMonster && !a.bFriendly && !a.player && a.health > 0;
+	}
+
+	// Within ClearRadius of a body standing at `at`: across, to the nearest side of the enemy; up and down, between the
+	// two bodies.
+	static bool Near(Vector3 at, double bodyHeight, double x, double y, double z, double radius, double height)
+	{
+		double r = DoomerfallExtractionStart.ClearRadius;
+		if ((at.xy - (x, y)).Length() - radius > r) return false;
+		return max(z - (at.z + bodyHeight), at.z - (z + height)) <= r;
+	}
+
+	// The living enemies are found through the blockmap around each pick; the few that are not in it are listed here.
+	void CollectEnemies()
+	{
+		let it = ThinkerIterator.Create("Actor");
+		Actor a;
+		while (a = Actor(it.Next()))
+		{
+			if (!IsEnemy(a)) continue;
+			enemies++;
+			if (a.bNoBlockmap) { ex.Push(a.pos.x); ey.Push(a.pos.y); ez.Push(a.pos.z); er.Push(a.radius); eh.Push(a.height); }
+		}
+	}
+
+	bool Clear(Vector3 at, double bodyHeight)
+	{
+		for (int i = 0; i < ex.Size(); i++) if (Near(at, bodyHeight, ex[i], ey[i], ez[i], er[i], eh[i])) return false;
+		let it = BlockThingsIterator.CreateFromPos(at.x, at.y, at.z, bodyHeight, DoomerfallExtractionStart.ClearRadius, false);
+		while (it.Next())
+		{
+			let a = it.thing;
+			if (IsEnemy(a) && Near(at, bodyHeight, a.pos.x, a.pos.y, a.pos.z, a.radius, a.height)) return false;
+		}
+		return true;
+	}
+
+	// Kills the living enemies within ClearRadius of `at` (only those spawned at most maxAge tics ago, unless maxAge is
+	// negative). Daggerfall hears of each death as of any other (the world table), and no one is credited with it.
+	static int KillNear(Vector3 at, int maxAge)
+	{
+		let mo = players[consoleplayer].mo;
+		double bodyHeight = mo ? mo.Height : 56;
+		Array<Actor> doomed;
+		let it = ThinkerIterator.Create("Actor");
+		Actor a;
+		while (a = Actor(it.Next()))
+			if (IsEnemy(a) && (maxAge < 0 || a.GetAge() <= maxAge) && Near(at, bodyHeight, a.pos.x, a.pos.y, a.pos.z, a.radius, a.height)) doomed.Push(a);
+		int killed = 0;
+		for (int i = 0; i < doomed.Size(); i++)
+		{
+			a = doomed[i];
+			if (!a || a.health <= 0) continue;
+			a.DamageMobj(null, null, Actor.TELEFRAG_DAMAGE, 'None', DMG_FORCED | DMG_THRUSTLESS);
+			if (a && a.health <= 0) killed++;
+			DDLog.Debug(String.Format("DDEXTRACT kill %s at %.1f %.1f %.1f: %s", a ? a.GetClassName() : 'None', at.x, at.y, at.z, a && a.health > 0 ? "survived" : "dead"));
+		}
+		return killed;
+	}
 
 	bool Load(String points, String doorText)
 	{
@@ -207,7 +328,8 @@ class DoomerfallExtractionGraph play
 		return queue.Size();
 	}
 
-	// The fixed pick: seeded by the map name, so the same dungeon gives the same spot on every visit.
+	// The fixed pick order: seeded by the map name, so the same dungeon gives the same spots in the same order on every
+	// visit. The first pick that fits and is clear of enemies is used; if none of them is clear, the first that fits.
 	int Choose(Actor mo, String mapName, int tries)
 	{
 		if (!reachList.Size()) return -1;
@@ -218,14 +340,21 @@ class DoomerfallExtractionGraph play
 		bool pickup = mo.bPickup, thru = mo.bThruActors;
 		mo.bPickup = false;	// the probes call CheckPosition, which would collect an item they overlap
 		mo.bThruActors = true;	// and monsters must not change the spot
-		int found = -1;
-		for (pickNumber = 1; pickNumber <= tries && found < 0; pickNumber++)
+		int found = -1, firstFit = -1;
+		double firstFloor = 0;
+		isClear = false;
+		crowded = 0;
+		for (pickNumber = 1; pickNumber <= tries && !isClear; pickNumber++)
 		{
 			seed = seed * 1664525 + 1013904223;
 			int node = reachList[(seed >>> 8) % reachList.Size()];
-			if (Fits(mo, node)) found = node;
+			if (!Fits(mo, node)) continue;
+			if (firstFit < 0) { firstFit = node; firstFloor = fitFloor; }
+			if (Clear((nx[node], ny[node], fitFloor), mo.Height)) { found = node; isClear = true; }
+			else crowded++;
 		}
 		pickNumber--;
+		if (found < 0 && firstFit >= 0) { found = firstFit; fitFloor = firstFloor; }	// no clear pick: the first that fits
 		mo.bPickup = pickup;
 		mo.bThruActors = thru;
 		if (found < 0)

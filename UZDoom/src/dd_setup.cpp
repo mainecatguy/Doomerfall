@@ -93,6 +93,18 @@ bool DD_SetupReady(int64_t now)
 	return true;
 }
 
+// The Extraction Playtest start spot (DoomerfallExtractionStart.zs, card extractionstart 01): it holds the gate while it
+// waits for the dungeon's monsters, so the arrival autosave is taken after the player is moved. op 1 holds, op 2
+// releases, op 0 asks whether every other system is ready (true without a bridge session or after the timeout).
+bool DD_SetupExtractionStart(int op)
+{
+	static const char *const self = "extraction start";
+	if (op == 1) DD_SetupWait(self);
+	else if (op == 2) DD_SetupDone(self);
+	if (!active || dfb_now_ns() - loadedNs > SetupTimeoutNs) return true;
+	return settled && (waiting.empty() || (waiting.size() == 1 && waiting.count(self)));
+}
+
 // For the save log: how long ago the map loaded, and when its setup was first seen done (-1: not seen, or no gate).
 double DD_SetupAgeMs(int64_t now) { return (now - loadedNs) / 1e6; }
 double DD_SetupReadyMs() { return readyNs ? (readyNs - loadedNs) / 1e6 : -1.0; }
