@@ -91,6 +91,20 @@ Endurance can go (past 100 for tough classes). A Barbarian gets +17, a Warrior +
 | 75 | 125 | 170 | 220 |
 | 100 | 150 | 210 | 277 |
 
+### Extraction Playtest (special flag)
+
+When the game starts, a **Special flags** window lets you tick **Extraction Playtest**. The flags you tick belong to the
+next character you create: that character keeps them for good, in every save. Loading a save always uses that game's own
+flags, whatever you ticked at startup. With Extraction Playtest on:
+
+- Dying is a **blackout**. You wake up in the City of Daggerfall, or at your homebase, and every item you carried is
+  destroyed for good: your gear, gold, wagon, bank gold, houses and ship. Quest items stay with you. Your skills,
+  attributes and spells stay too. Monsters you killed stay dead.
+- **Set Homebase** (U by default) makes the spot you stand on your homebase. It only works outdoors in a town that is
+  not hostile to you. If the town turns hostile later, it is still your homebase.
+- You **cannot save or load** during play. Save Game opens a menu with **Save and Exit**, which saves and quits; load
+  that save from the title to carry on. Autosaves are made as usual, and only the newest two are kept.
+
 ## Levelling up
 
 Your level comes from your skills, as in Daggerfall. Not every skill can be trained by use yet:

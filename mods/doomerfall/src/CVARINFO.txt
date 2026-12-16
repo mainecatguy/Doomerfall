@@ -73,3 +73,6 @@ server noarchive float dd_heat_gun_share = 0.3;  // shimmer on the gun itself, s
 // Test only (zscript/DoomerfallHeatTest.zs, review heat demo): weapons to give, and an on-screen heat readout.
 server noarchive string dd_heat_test = "";
 server noarchive bool dd_heat_test_readout = false;
+// Extraction Playtest (cards extraction 01 and 02): entering a dungeon through its door starts the player at a fixed spot
+// inside with a walk back to the entrance (zscript/DoomerfallExtractionStart.zs). The startup flag sets it.
+server noarchive bool dd_extraction_playtest = false;

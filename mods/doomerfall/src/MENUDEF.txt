@@ -34,4 +34,5 @@ OptionMenu "DoomerfallControlsMenu"
 	Control "Change Ammo", "netevent df_change_ammo"
 	Control "Find NPC", "dd_findnpc"
 	Control "Kick (with any weapon out)", "netevent dd_kick"
+	Control "Set Homebase (Extraction Playtest only)", "dd_sethomebase"
 }

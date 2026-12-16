@@ -110,6 +110,9 @@ bool DD_QuestMoveEvent(const dfb_event &e, int64_t now); // [Doomerfall] dd_ques
 void DD_QuestMovePump(int64_t now);
 bool DD_QuestMoveRunning(); // no save while Doom follows a quest's teleport (Daggerfall holds its side)
 void DD_QuestMoveDropForLoad();
+int DD_ExtractionDeath(uint32_t hpFlags, int hpCurrent); // dd_extraction.cpp
+void DD_ExtractionPump();
+bool DD_ExtractionEvent(const dfb_event &e);
 bool DD_DoorsNetEvent(dfb_session *session, const char *name);
 void DD_DoorsFrame(uint32_t context, bool inSpace, int32_t target);
 void DD_SetupLevelLoaded(bool fromSave);
@@ -393,7 +396,7 @@ void HandleEvent(const dfb_event &e, int64_t now)
 		Log("hello from Daggerfall (seq %u)", e.seq);
 		break;
 	default:
-		if (!DD_ItemsEvent(e) && !DD_MonstersEvent(e) && !DD_LocationsEvent(e) && !DD_NpcsEvent(e) && !DD_InfoEvent(e) && !DD_LookEvent(e) && !DD_FindNpcEvent(e) && !DD_TownsfolkEvent(e) && !DD_GuardsEvent(e) && !DD_DoorsEvent(e) && !DD_QuestMoveEvent(e, now) && !DD_CalmEvent(e)) unknownKinds++; // contract rule 7: skip, never fatal
+		if (!DD_ItemsEvent(e) && !DD_MonstersEvent(e) && !DD_LocationsEvent(e) && !DD_NpcsEvent(e) && !DD_InfoEvent(e) && !DD_LookEvent(e) && !DD_FindNpcEvent(e) && !DD_TownsfolkEvent(e) && !DD_GuardsEvent(e) && !DD_DoorsEvent(e) && !DD_QuestMoveEvent(e, now) && !DD_CalmEvent(e) && !DD_ExtractionEvent(e)) unknownKinds++; // contract rule 7: skip, never fatal
 		break;
 	}
 }
@@ -1796,6 +1799,16 @@ static bool SaveQueue(const char *filename, const char *description, bool isAuto
 	return true;
 }
 
+// Extraction Playtest's own saves (dd_extraction.cpp), past G_SaveGame, which refuses saves in that mode.
+bool DD_BridgeExtractionSave(const char *filename, const char *description)
+{
+	if (!session || !SaveOnDaggerfallMap()) return false;
+	saveCommitted = false;
+	return SaveQueue(filename, description, false);
+}
+bool DD_BridgeSaveQueued() { return saveState != SaveIdle || saveStartPending; }
+bool DD_BridgeSaveCommitted() { return saveCommitted; }
+
 // G_DoAutoSave: true means the bridge took this autosave.
 bool DD_BridgeAutosaveBegin(const char *filename, const char *description)
 {
@@ -2420,6 +2433,11 @@ void PumpDeath(int64_t now)
 		deathAtNs = now + DeathViewNs;
 		Log("death: showing Doom's death view");
 	}
+	if (const int blackout = deathState != DeathNone ? DD_ExtractionDeath(peerState.hp_flags, peerState.hp_current) : 0) // Extraction Playtest: no death menu
+	{
+		if (blackout == 2) { deathState = DeathNone; hpMirroredPawn = nullptr; }
+		return;
+	}
 	if (deathState == DeathView && now >= deathAtNs) deathState = DeathMenu;
 	if (deathState == DeathMenu && !menuactive && gameaction == ga_nothing)
 	{
@@ -2566,6 +2584,7 @@ static void ReturnToTitle()
 
 void M_DDOpenSkillMenu();
 void M_DDConfirmAbandon(bool plain);
+bool DD_BridgeAtTitle() { return atTitle; } // dd_extraction.cpp: the title's background level is not a game
 
 namespace
 {
@@ -3249,6 +3268,7 @@ static void BridgeFrame()
 	PumpNewGame(now);
 	PumpNewGameSave(now);
 	DD_QuestMovePump(now); // [Doomerfall] a quest's teleport (dd_questmove.cpp)
+	DD_ExtractionPump(); // Extraction Playtest (dd_extraction.cpp)
 	RunUiTest(now);
 	DD_BridgeTestFrame(now); // Test only, does nothing without a test flag (dd_bridge_test.cpp).
 	dfb_flush(session);
