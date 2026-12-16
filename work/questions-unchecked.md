@@ -4,20 +4,155 @@ The note taker appends new design questions from agent reports here (append only
 run ids, context and options; a repeat question gets its source added to the existing item). The Product Owner filters
 this inbox into [`work/questions.md`](questions.md): settled items go to `gamedesign/decisions.md` (or are dropped),
 still-open ones get a line in `work/questions.md` and a file in `work/questions/`, and each item is then removed from
-here. Keep this file empty apart from new arrivals. Last emptied 2026-12-12 (log: `gamedesign/decisions/20261212-inbox-triage.md`).
+here. Keep this file empty apart from new arrivals. Last emptied 2026-12-14 (log: `gamedesign/decisions/20261214-paired-guns-barrels.md`).
+- [20261214-002943-r1-ammobullets] How should Black Powder pause work on DRLA Chaingun, which fires two bullets per firing-animation pass? One pass was treated as one shot, so it fires two quick bullets, rests on idle, then two more.
+  - Options: none given
+  - Context: average speed is exactly half as the card asks, but in pairs. File mods/doomerfall/src/zscript/DoomerfallAmmoBullets.zs (DoomerfallPowderPause), work/notes/20261214-002943.md. No rule found in gamedesign/decisions.md.
+  - Card: 03.opus.bullets.md, finished without it
+- [20261214-002943-r1-ammobullets, 20261214-002943-r2-ammobullets, 20261214-002943-r3-ammobullets] Is it all right that Black Powder skips a gun's wind-down frames when it pauses (Chaingun/Minigun spin-down, DRLA pistol recovery), going straight to the idle frame?
+  - Options: none given
+  - Context: letting those frames play made the pistol about 2.7x slower and Chaingun about 3x slower against the card's half speed or a little less. A gun keeping state in those frames may now skip it; the ammotypes 08 check would find that. Files DoomerfallAmmoBullets.zs, work/notes/20261214-002943.md (Failed approaches).
+  - Card: 03.opus.bullets.md, finished without it
+- [20261214-205304-r1-flowcards] Where should a card go when you press send to planning or reject in FlowCards? tracking.py move can send a card only to backlog, refinement, todo or held, and no planning folder exists.
+  - Options: none given
+  - Context: the planning-stage card work/queue/planningstage/01.opus.planning-stage.md does not exist. The only way to close a refinement card today moves it to refinement/archive with a Closed line. See work/notes/20261214-205304.md question 1, scripts/tracking/tracking.py move() and close_item().
+  - Card: 01.opus.batch-review-plan.md, finished without it
+- [20261214-205304-r1-flowcards] When you send a card to todo from FlowCards, who decides its lane, its number in that lane, its model, and its approval date?
+  - Options: none given
+  - Context: tracking.py refuses a move to todo without --as <lane>/<NN>.<model>.<name>.md and --approved <date>. See work/notes/20261214-205304.md question 2.
+  - Card: 01.opus.batch-review-plan.md, finished without it
+- [20261214-205304-r1-flowcards] When should FlowCards count a card as still having open questions, so that send to todo is refused?
+  - Options: none given
+  - Context: no card in work/refinement/ has a Questions: label today. Questions live in work/questions/ with a Holds up: line, and the card format in work/product-owner.md has no Questions section. An answer typed in the box only reaches the card after Claude applies it. See work/notes/20261214-205304.md question 3.
+  - Card: 01.opus.batch-review-plan.md, finished without it
+- [20261214-205304-r1-flowcards] When you mark single lines as read in FlowCards, what should a line be: a line of the card file, or something else such as a sentence?
+  - Options: none given
+  - Context: cards are hard-wrapped at about 120 characters, so re-wrapping a paragraph makes every later line show unread. See work/notes/20261214-205304.md question 4 and Known gaps.
+  - Card: 01.opus.batch-review-plan.md, finished without it
+- [20261214-205304-r1-flowcards] When you click to see a card's delta in FlowCards, what should the changes be counted from?
+  - Options: none given
+  - Context: FlowCards can keep every version it has seen. Possible starting points are the last visit, the last mark-as-read, and the last time Claude applied feedback; they differ when a card changes more than once between visits. See work/notes/20261214-205304.md question 5.
+  - Card: 01.opus.batch-review-plan.md, finished without it
+- [20261214-205304-r1-flowcards] How long should the FlowCards undo button stay up after you send a card to another state?
+  - Options: none given
+  - Context: the proposal holds the move until the undo time runs out, so this is also how long the card file takes to actually move. No time was given. See work/notes/20261214-205304.md question 6.
+  - Card: 01.opus.batch-review-plan.md, finished without it
+- [20261214-205304-r1-flowcards] What form should FlowCards take on your computer, and should it relate to D:\dev\project-viewer, which already reads these tracking files?
+  - Options: none given
+  - Context: the proposal is a browser page served on localhost by a small Python program. The run could not open project-viewer, so the overlap is unknown. See work/notes/20261214-205304.md question 7.
+  - Card: 01.opus.batch-review-plan.md, finished without it
+- [20261214-205304-r1-flowcards] Which parts of the .flowcards/ folder, if any, should be committed to a project's git repo?
+  - Options: none given
+  - Context: the folder holds read marks, saved card versions and feedback waiting for Claude. Other agents and worktrees see only what is committed, and the run could not change .gitignore. See work/notes/20261214-205304.md question 8.
+  - Card: 01.opus.batch-review-plan.md, finished without it
+- [20261214-205304-r1-flowcards] Which states do you want FlowCards to manage in Doomerfall?
+  - Options: none given
+  - Context: you named refinement, planning, todo and rejected. The project also has backlog and held, and todo is many lane folders (work/queue/lane/), shown as one todo state. See work/notes/20261214-205304.md question 9.
+  - Card: 01.opus.batch-review-plan.md, finished without it
+- [20261214-002943-r1-ammosounds] After listening (review\ammosounds\play.bat), how much quieter may the heavy ammos get in exchange for more bass? Boosts are held to +2 dB (rest of the shot about 2 dB quieter): Black Powder +2 of +9, Ebony Sand and Daedric +2 of +6, Dwemer and Adamantium +2 of +3.
+  - Options: none given
+  - Context: could not measure real gunshots (no Ogg decoder), so 2 dB is a judgment call. One constant, MAXBOOST in DoomerfallAmmoSounds.zs. Notes work/notes/20261214-002943.md.
+  - Card: 05.opus.sounds.md, stopped by this
 
-- [20261212-233537-r1-bugfixb, 20261212-233537-r2-bugfixb] After a DRLA assembly (for example Pistol into Silenced Pistol), should the assembled gun keep its Daggerfall enchantments, condition (wear), ammo tier and name, as well as its material, or should any of these reset? Agent prefers keeping all. Magic names get the new class (Dwarven Silenced Pistol of Sparks); a hand-typed name stays as typed.
-  - Options: keep all (agent preference) or reset some lines; none other given
-  - Context: Doom-side enchantment tokens already survive assembly, so keeping them in Daggerfall makes both sides agree. Before the fix the whole assembled gun was lost on the next swap. Card b9.opus.drla-assembly-keeps-material; decisions.md has nothing on assemblies beyond material.
-- [20261212-233537-r2-bugfixb] What should an assembled gun weigh and be worth? It keeps the weight and gold value of the gun it was made from, so a Silenced Pistol made from a Pistol sells at a Pistol price. Agent prefers the assembled gun's own table values.
-  - Options: keep the source gun's values; use the assembled gun's own WeaponValues.txt values (agent preference)
-  - Context: WeaponValues.txt already has weight and value per assembled gun, scaled by material. One-line change: DoomerfallWeaponValues.Apply in DoomerfallDoomItem.Reclass. Card b9.opus.drla-assembly-keeps-material; decisions.md has nothing on assemblies.
-- [20261213-000240-r1-bugfixb] Dungeon doors now show their name label from 125 units, but Use opens them only from 64 (town building doors and items: label 125, Use 96). Should dungeon door labels follow Use reach instead?
-  - Options: keep 125 for one consistent rule (agent preference), or scale the dungeon door label to Use reach plus 30 percent (about 83)
-  - Context: card c1.opus.look-reach-30-percent asked for 125 for all doors; checked dd_look.cpp and door_objects.zs, no recorded design rule for dungeon door reach; no matching decision found in decisions.md
-- [20261213-162759-r1-pausesync] Should Daggerfall send its own damage (poison, disease ticks, its spell effects on the player) to Doom and have Doom echo it back, instead of Daggerfall lowering HP itself? Agent leaning: no; a small visual-only pain event could give the pain flash and sound.
-  - Options: echo through Doom (needs a flag to skip armor and Willpower, holds damage while paused or loading) or keep as is plus a visual-only event
-  - Context: Today Daggerfall lowers HP and Doom copies confirmed HP every tic. Echo would double-apply armor and Willpower unless flagged. Checked dd_bridge.cpp (DD_BridgeHpHit, DD_BridgeHpThink, DD_BridgeWillpowerDamage), DoomerfallHp.cs, DaggerfallEntity.DecreaseHealth. decisions.md has nothing on it.
-- [20261213-162759-r2-keybinds] Default keys take V, B, C and M from DRLA, which binds them to remove armor, remove boots, armor special and drop special item. The owner layout gives them to change ammo, spellbook, character and map, so those four DRLA actions have no default key on a fresh install. Does any need a default key?
-  - Options: none given (agent leaning: leave unbound, since armor and boots come off via Daggerfall inventory; L stays DRLA PDA)
-  - Context: Agent followed the owner key table. Checked decisions.md and the keybinds card.
+- [20261214-002943-r1-projectiletag] Is it right that the shot tag stores the damage bonus Daggerfall had published at the moment of firing, instead of Doom working it out from the gun material and ammo in the tag?
+  - Options: none given
+  - Context: The card allowed either. The built way (bonusBp in DoomerfallShotTag, mods/doomerfall/src/zscript/DoomerfallShots.zs) can record the previous gun's bonus if Daggerfall stalls longer than a gun takes to raise after a switch. The live bonus had the same lag before. The bonus now lives in two places.
+  - Card: 02.opus.damage-from-the-tag.md, finished without it
+- [20261214-002943-r1-ammotypes] Should the Ebony Sand item description say its damage drops with distance? The popup builds text from the bonus, so it says "+300% damage", true only up close (past 6 m the sand loses damage, none past 36 m).
+  - Options: none given
+  - Context: DoomerfallAmmoTiers.cs BonusText, card ammotypes 02. No decision checked as answering it.
+  - Card: 02.opus.shells.md, finished without it
+- [20261214-002943-r2-ammobullets, 20261214-002943-r3-ammobullets] Should Black Powder hold back the later bullets of a gun whose firing animation fires more than once? To make the Chaingun fire one shot then pause, a second bullet in the same pass fires nothing, its round is given back, and its sound and flash do not play. Burst guns are handled the same way. Tested only on the Chaingun.
+  - Options: none given
+  - Context: DoomerfallAmmoBullets.zs (DoomerfallPowderPause.Shot), tools/ammobullets/bullets_test.py. Related to the Chaingun pairs question above.
+  - Card: 03.opus.bullets.md, finished without it
+- [20261214-002943-r2-ammotypes] How should the new shells fire from a shotgun whose pellets go out in a fixed pattern (DRLA Jackhammer, a fan from -30 to +30 degrees)? The card's spread rules assume random spread, and "one slug per barrel" has no place in a fan. Round 2 fires these as today with Steel, Centurion, Fine Buckshot, Adamantium and Ebony shells; round 1 reported a random cone as wide as the pattern instead.
+  - Options: none given
+  - Context: DoomerfallShellPulls.Hold in DoomerfallAmmoShells.zs, work/notes/20261213-221701-ammotypes.md. No decision checked as answering it.
+  - Card: 02.opus.shells.md, finished without it
+- [20261214-002943-r3-ammobullets] For guns that fire bullets as projectiles or rails (Anti-Freak Jackal, Hellsing ARMS Casull, Marathon Assault Rifle, Gauss Rifle, Anti-Materiel Rifle), are Gemini Rounds, Small Gauge and Black Powder all right as just the tier's old damage bonus? No second Gemini bullet, no Small Gauge pellets, Black Powder damage +100% instead of 340%; Black Powder still halves firing speed.
+  - Options: none given
+  - Context: Daggerfall no longer adds these three tiers' bonus, so without the fallback these guns would get nothing. DoomerfallPowderPause.AddHit and OldBonus in DoomerfallAmmoBullets.zs; A_FireProjectile and DD_Shot in stateprovider.zs.
+  - Card: 03.opus.bullets.md, finished without it
+- [20261214-034834-r1-ammobullets, 20261214-034834, merged-20261214-094004] How should the Minigun look with Black Powder? The base Minigun spins up once then fires a bullet every 2 tics; the High-Power and Demolition Miniguns repeat the full spin-up before every shot, about 25 times slower than Regular Bullets.
+  - Options: none given
+  - Context: The card said not to fix anything; the two Miniguns behave in opposite ways. Owner words were whirr, shot, stop, whirr. The base Minigun ready frame goes straight back to firing (measured animation 1 tic). Notes: work/notes/20261214-034834.md, odd 2 and 3.
+  - Card: 08.opus.review-black-powder-guns, finished without it
+- [20261214-034834-r1-ammobullets, 20261214-034834, merged-20261214-094004] Should Black Powder be allowed to make a gun fire faster than Regular Bullets? The Burst Cannon Chaingun does (35 shots against 15 when held).
+  - Options: none given
+  - Context: The pause skips its cooldown frames and its own rest is only 2 tics. The pause was meant as a minimum between shots; the skipped wind-down was a choice made in the bullets card. Notes: work/notes/20261214-034834.md, odd 4.
+  - Possibly related to the open wind-down question from 20261214-002943-r1-ammobullets.
+  - Card: 08.opus.review-black-powder-guns, finished without it
+- [merged-20261214-094004] What should happen when the player pulls the trigger while a Black Powder gun is resting? Today the pull is lost.
+  - Options: none given
+  - Context: Research proposal for the odd Black Powder guns; remembering the pull and firing it when the rest ends is about 6-8 lines and affects every gun. Notes: work/notes/20261214-powder-fixes-proposal.md, decision 3 and case 8.
+  - Card: none (powder research merge), finished without it
+- [merged-20261214-094004] For guns that reload after every shot (Autocannon, Anti-Materiel Rifle), how should the reload count toward the Black Powder rest?
+  - Options: none given
+  - Context: Today the reload ends the pause, so these guns never slow down. The tried version rests after the reload for as long as shot plus reload, so the Anti-Materiel Rifle fires every 3.3 seconds. Notes: work/notes/20261214-powder-fixes-proposal.md, decision 4 and case 5.
+  - Card: none (powder research merge), finished without it
+- [20261214-111838-r1-assembledguns] Should enchantments add to a gun's gold value? Loading a save resets every gun to the plain price for its gun and material, so a Daedric Pistol of Sparks is worth the same as a plain Daedric Pistol.
+  - Options: none given
+  - Context: Owner said the assembled gun is worth the new base item times its enchantments, but the code has no enchantment price at all. Adding one would change what every enchanted gun sells for.
+  - Card: 01.sonnet.value-of-the-new-gun.md, finished without it
+- [20261214-gun-memory, 20261214-115605] Should the Widowmaker SMG's little animated screen be coloured by the gun's metal as a screen, instead of being treated as muzzle flash? This would change how the screen looks (some ammo would stop recolouring it).
+  - Options: none given
+  - Context: the screen is 98 of the gun's 106 firing pictures and most of its roughly 560 MB; treating it as a screen would save about 460 MB and draw 8 frames instead of 106. Files work/notes/20261214-gun-memory.md (option A), work/oversights/20261214-widowmaker-screen-recoloured-by-ammo.md, work/oversights/20261214-gun-pictures-memory.md.
+  - Card: report only, finished without it
+- [20261214-112016-r1-sinkingfloors] Should the sinking floor tiles sink and stay down, or go back up when stepped on again?
+  - Options: none given (built as sink straight down and stay down)
+  - Context: Daggerfall Unity gives these tiles (axis 11) zero movement, so they never move there; the only other axis-11 object it handles is an Orsinium portcullis that drops once. Sink distance 1,782 Daggerfall units takes the tile from its ledge to the room floor. One tile in each of 69 dungeons; in The Web of Trogdred the player can ride it down but not walk back up to the ledge. Files: tools/dungeon_converter/ActionExport.cs (IsSinkingTile), work/notes/20261214-112016.md.
+  - Possibly answered by gamedesign/decisions/20261124-trapdoors-before-climbing.md (only says trapdoors may exist before climbing)
+  - Card: 01.opus.sinking-floor-traps.md, finished without it
+- [20261214-114641-r1-launcher] Should a new Doomerfall install start from the player's existing plain UZDoom settings (mouse speed, video, sound), or from UZDoom's defaults plus Doomerfall's own starting values?
+  - Options: none given
+  - Context: The player launcher keeps its own config (run\uzdoom.ini) so Doomerfall's key layout never leaks into the player's UZDoom. On a first start nothing comes over from UZDoom; copying settings in would make UZDoom key bindings collide with Doomerfall's. work/notes/20261214-114641.md S4. No decision found in decisions.md.
+  - Card: 02.opus.behaves-like-uzdoom.md, finished without it
+- [20261214-114641-r1-launcher] Which of Daggerfall Unity's own options and mods should a Doomerfall player be able to change, and how?
+  - Options: none given
+  - Context: Daggerfall runs hidden and goes straight into the game, so its start screen (mod list) and Advanced Settings cannot be reached. Every Daggerfall gameplay option and mod stays at the install defaults. work/notes/20261214-114641.md S1 and D3; DoomerfallNewGame.Boot. No decision found in decisions.md.
+  - Card: 02.opus.behaves-like-uzdoom.md, finished without it
+- [20261214-114641-r1-launcher] When Doomerfall updates its own UZDoom folder, should files the player added there (for example autoexec.cfg or extra sound fonts) survive?
+  - Options: none given
+  - Context: UZDoom reads those from beside its exe. scripts/play/install.py deletes and replaces that folder so no old build file is left, which deletes them. UZDoom also ships its own soundfonts and fm_banks folders, so the installer cannot easily tell the player's files from its own. work/notes/20261214-114641.md S2; oversight 20261212-play-install-old-build.md.
+  - Card: 02.opus.behaves-like-uzdoom.md, finished without it
+- [20261214-115605-r2-guncache] Should the Widowmaker's little screen be tinted with the gun's metal? With the memory fix it is drawn as a normal part of the gun: unchanged in the gun's own look, but in a Daggerfall metal (for example Ebony) it gets the metal tint, so its glowing text takes the metal's colouring.
+  - Options: none given
+  - Context: UZDoom/src/dd_tint.cpp PlanFiring, tools/flash_layers/sprites.py NOT_SHOTS; notes work/notes/20261214-115605.md. No decision found for screen or Widowmaker in decisions.md. Related to the earlier Widowmaker screen question above.
+  - Card: 00.opus.gun-memory.md, finished without it
+- [20261214-205304-r1-planningstage] When the planner finds a planning item too big for one worker session, should it recommend a split in the proposal (as built) or write several cards?
+  - Options: none given
+  - Context: Built so a planning item becomes exactly one card, and work/planner.md tells the planner to recommend a split in the proposal. The agent says this is its reading of the owner's words "a card", not an owner decision.
+  - Card: planning-stage, finished without it
+- [20261214-214800-r1-flowcards] Which license should the public FlowCards repo have? Without a license file others can read the code but not legally reuse it.
+  - Options: none given
+  - Context: The goal says FlowCards is a public tool. No LICENSE file was added because licensing is the owner's call. Repo copy at D:\dev\DoomDaggerfall-loop\review\20261214-flowcards\FlowCards; notes work/notes/20261214-214800.md.
+  - Card: 02.opus.flowcards-tool.md, finished without it
+- [20261214-215642-r1-flowcards] When you send a card to todo or planning in FlowCards and the card names no lane, it goes to a lane called unassigned. Who places cards from that lane, and how should they find out a card is waiting?
+  - Options: none given
+  - Context: tracking.py needs a lane, a number and a model for every todo or planning card, so the move script uses the lane the card names, the next free number, and the model the card names or else opus. work/orchestrator.md does not cover an unassigned lane, and the per-lane message hook is not built. Files: scripts/flowcards/move_card.py, work/notes/20261214-215642.md. Related to the earlier question on who decides lane, number, model and approval date.
+  - Card: 03.opus.flowcards-doomerfall-setup.md, finished without it
+- [20261214-215642-r2-flowcards] When you send a card to todo or planning in FlowCards, should that send count as your approval and record today as the card approval date?
+  - Options: none given
+  - Context: tracking.py will not move a card to todo or planning without an approval date and FlowCards has no place to type one, so the move script records the day of the send. A card naming no lane or model is now refused with that reason. Files: scripts/flowcards/move_card.py, work/notes/20261214-215642.md, work/product-owner.md.
+  - Card: 03.opus.flowcards-doomerfall-setup.md, finished without it
+- [20261215-164314-r1-extraction] When an Extraction Playtest game is loaded from the title, should the exit save be deleted or used up, and should loading any other save from the title be blocked?
+  - Options: none given
+  - Context: As built, any save in the mode's own folder (exit save, two autosaves, DEV force save) loads from the title. The exit save is kept after loading, so a player could quit and reload it after dying. Files: UZDoom/src/dd_extraction.cpp, work/notes/20261215-164314.md.
+  - Card: 01.opus.playtest-mode.md, finished without it
+- [20261215-164314-r1-extraction] What makes a town hostile for Set Homebase?
+  - Options: none given
+  - Context: No existing definition found in gamedesign/ or architecture.md. The build calls a town hostile while the player has a crime on record or enemies are nearby (same test as Daggerfall's rest window). File: daggerfall-unity-master/Assets/Scripts/Doomerfall/DoomerfallExtraction.cs.
+  - Card: 01.opus.playtest-mode.md, finished without it
+- [20261215-164314-r1-extraction] In Extraction Playtest, should the player wake from a blackout with full health, fatigue and magicka, or as they were?
+  - Options: none given
+  - Context: The worker chose a full refill, without the owner's say. Files: daggerfall-unity-master/Assets/Scripts/Doomerfall/DoomerfallExtraction.cs. Filed by the orchestrator from work/notes/20261215-164314.md, "Judgment calls".
+  - Card: 01.opus.playtest-mode.md, finished without it
+- [20261215-164314-r1-extraction] In Extraction Playtest, should a bank loan stay after death, when gold, bank gold, houses, the ship and the wagon are all destroyed?
+  - Options: none given
+  - Context: The worker kept loans ("a debt is not an item"), without the owner's say. Files: DoomerfallExtraction.cs. Filed by the orchestrator from work/notes/20261215-164314.md, "Judgment calls".
+  - Card: 01.opus.playtest-mode.md, finished without it
+- [20261215-163514-r1-flowcards] Should Doomerfall's role files (such as work/product-owner.md) tell roles to reply on a FlowCards card with the new reply command?
+  - Options: none given
+  - Context: The role files only know about pending.md, whose header now gives the reply command. See work/notes/20261215-163514.md, "Not done / known gaps".
+  - Card: 04.opus.agent-replies.md, finished without it

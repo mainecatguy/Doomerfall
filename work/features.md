@@ -110,11 +110,11 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 ### Dungeons
 - Icon: 🏰
 - Status: playable
-- Works: Daggerfall dungeons load with their rooms, stairs, lit and dark areas, animated textures, torches and plants.
-- Missing: The first visit to a dungeon is slow, and a few graveyards have no entrance.
-- Open work: backlog/first-dungeon-visit-speed.md, backlog/investigate-sealed-5-block-graveyards.md, backlog/audit-and-fix-dungeons.md, oversights/20261214-privateers-hold-ramp-passage-needs-crouch.md, oversights/20261214-route-drops-bot-cannot-fall.md, queue/extraction/ran/02.opus.dungeon-start.md, oversights/20261215-extraction-start-autosave-order.md, queue/extractionstart/01.opus.start-clear-of-enemies.md
+- Works: Daggerfall dungeons load with their rooms, stairs, lit and dark areas, animated textures, torches and plants. In an Extraction Playtest game, entering a dungeon puts you at a fixed spot inside it that can walk out without a locked door.
+- Missing: The first visit to a dungeon is slow, and a few graveyards have no entrance. The Extraction Playtest start spot can be right next to monsters, and a door a lever opens counts as open.
+- Open work: backlog/first-dungeon-visit-speed.md, backlog/investigate-sealed-5-block-graveyards.md, backlog/audit-and-fix-dungeons.md, oversights/20261214-privateers-hold-ramp-passage-needs-crouch.md, oversights/20261214-route-drops-bot-cannot-fall.md, oversights/20261215-extraction-start-autosave-order.md, queue/extractionstart/01.opus.start-clear-of-enemies.md, oversights/20261215-extraction-start-lever-doors.md
 - Lanes: dungeon, dungeonshape, dungeonedges, dungeonsupport, graveyards, badmesh, dais, arrivalspawn
-- Checked: 2026-12-14
+- Checked: 2026-12-15
 - Test save: none
 - Playtested: not done
 - Feedback: not done
@@ -185,11 +185,11 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 ### Saving and loading
 - Icon: 📀
 - Status: playable
-- Works: Both games save and load together, with autosaves on map changes, and a plain Daggerfall save can load from Doom's title. Guards and the city watch come back after a load, where they stood. A save whose Doom half is out of date loads from its Daggerfall half, with a message.
+- Works: Both games save and load together, with autosaves on map changes, and a plain Daggerfall save can load from Doom's title. Guards and the city watch come back after a load, where they stood. A save whose Doom half is out of date loads from its Daggerfall half, with a message. An Extraction Playtest game saves by hand only through Save and Exit and the DEV: FORCE SAVE test option, keeps two autosaves, and its saves keep their own game's flag whatever flags the next launch has.
 - Missing: Saves made before the guard fix lose their guards, and saving during a level-up is unsafe.
-- Open work: oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md, oversights/20261214-town-save-with-city-watch-untested.md, oversights/20261203-held-autosave-dropped-silently.md, refinement/savefallback-02-stale-records-safe.md, queue/extraction/03.opus.flags-saved-per-game.md
+- Open work: oversights/20261212-save-during-levelup.md, backlog/save-size-and-load-time.md, backlog/graceful-save-and-load-screen.md, oversights/20261214-town-save-with-city-watch-untested.md, oversights/20261203-held-autosave-dropped-silently.md, refinement/savefallback-02-stale-records-safe.md
 - Lanes: sync, autosaves, plainsaves, loadfreeze, loadspeed, loadprofile, loadscreen, newgameesc
-- Checked: 2026-12-14
+- Checked: 2026-12-15
 - Test save: none
 - Playtested: not done
 - Feedback: not done
@@ -349,7 +349,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Ammo is Daggerfall inventory stacks in material tiers, with its own icons, names and prices, and sold in shops. Special shells (slugs, fine buckshot, sand) and bullets (twin rounds, small gauge, black powder) change the shot, and each ammo changes the shot's sound. Adamantium and Black Powder pass through to a second enemy, Daedric ammo sets enemies burning, Orichalcum shells make them bleed, and Dwemer bullets throw fragments. Every shell and bullet has its own name, and each has its item text except Silver's, which is missing its enemy-bonus line. A dungeon's ammo keeps its types after loading its arrival autosave.
 - Missing: Silver's enemy bonus is undecided, and energy cells are still easy to find; projectile, rail and fixed-pattern guns keep the old ammo bonus instead of the new shot effects; enemies without blood still bleed; Dwemer's small blast is not built; Doom's own guns use the ammo effects but are untested with Daggerfall running; Black Powder misbehaves on some DRLA guns (the Minigun, High-Power Minigun and Demolition Ammo Minigun, the dual Uzis, the Burst Cannon Chaingun, and the Gatling Gun's uneven rests).
-- Open work: refinement/silver-ammo-enemy-bonus.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, backlog/ammo-and-materials-mod.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, refinement/ammotypes-10-enemies-without-blood.md, backlog/rail-guns-no-ammo-shot-hook.md, oversights/20261214-projectile-bullets-ignore-new-tiers.md, oversights/20261214-projectile-shotguns-ignore-new-shells.md, oversights/20261214-powder-pause-locks-fire-after-altfire.md, oversights/20261214-powder-pause-never-on-autocannon-amr.md, oversights/20261214-powder-pause-dual-wield-uzi.md, oversights/20261214-powder-more-guns-fire-faster.md, oversights/20261214-powder-nanomachic-stops-after-one-shot.md, oversights/20261214-powder-pause-drops-quick-taps.md, oversights/20261214-powder-gatling-alternating-rests.md, refinement/ammotypes-11-projectile-shotguns.md, oversights/20261214-doom-guns-ammo-untested-with-daggerfall.md, oversights/20261214-mbf21-guns-ignore-special-ammo.md, oversights/20261214-powder-chaingun-flash-without-shot.md, oversights/20261214-powder-longhorn-nano-rest-leaks.md, oversights/20261214-powder-right-hand-refund.md, oversights/20261214-luck-ammo-drop-lost-on-save.md
+- Open work: refinement/silver-ammo-enemy-bonus.md, backlog/elven-ammo-quiet.md, backlog/energy-cell-scarcity.md, oversights/20261212-starter-guns-above-iron.md, refinement/ammotypes-06-hit-effects.md, questions/20261213-black-powder-smoke.md, questions/20261213-daedric-silver-bonus.md, refinement/ammotypes-09-dwemer-recoil.md, backlog/loud-ammo-over-100-volume.md, refinement/ammotypes-10-enemies-without-blood.md, backlog/rail-guns-no-ammo-shot-hook.md, oversights/20261214-projectile-bullets-ignore-new-tiers.md, oversights/20261214-projectile-shotguns-ignore-new-shells.md, oversights/20261214-powder-pause-locks-fire-after-altfire.md, oversights/20261214-powder-pause-never-on-autocannon-amr.md, oversights/20261214-powder-pause-dual-wield-uzi.md, oversights/20261214-powder-more-guns-fire-faster.md, oversights/20261214-powder-nanomachic-stops-after-one-shot.md, oversights/20261214-powder-pause-drops-quick-taps.md, oversights/20261214-powder-gatling-alternating-rests.md, refinement/ammotypes-11-projectile-shotguns.md, oversights/20261214-doom-guns-ammo-untested-with-daggerfall.md, oversights/20261214-mbf21-guns-ignore-special-ammo.md, oversights/20261214-powder-chaingun-flash-without-shot.md, oversights/20261214-powder-longhorn-nano-rest-leaks.md, oversights/20261214-powder-right-hand-refund.md, oversights/20261214-luck-ammo-drop-lost-on-save.md, backlog/ammo-and-materials-mod.md
 - Lanes: ammo, ammotiers, ammoinv, ammoicon, ammoname, ammopile, ammoprices, ammosize, ammosizefix, autoreload, storeammo
 - Checked: 2026-12-14
 - Test save: Gun Test
@@ -361,7 +361,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Guns from Iron to Daedric carry a Daggerfall material that scales damage, shows in the name and is drawn in the material's colour. A shot keeps the bonus of the gun and ammo that fired it, even after a gun switch (tested only with a stand-in for Daggerfall). The loaded ammo changes the muzzle flash of 97 DRLA bullet and shell guns in the engine (shown with a test flag); a reload in a real Daggerfall session has not been checked. From the disk cache most guns redraw in under 20 ms and the slowest in up to about 90 ms; a first equip with nothing cached takes up to about 380 ms. Everything gun drawing counts stays under 500 MB (measured peak 410 MB with every gun, metal and ammo), and guns and looks not used lately are freed.
 - Missing: Daggerfall's material hit bonus is not yet a damage bonus. Gun drawing still uses more graphics card memory than it counts (flash frames are whole-screen pictures).
-- Open work: backlog/tint-prefetch.md, backlog/ammo-and-materials-mod.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md, oversights/20261214-gun-drawing-threads-frame-rate.md, backlog/gun-drawing-box-format.md, oversights/20261214-gun-pictures-first-equip-freeze.md, oversights/20261214-bright-frames-taken-for-shots-other-guns.md, oversights/20261214-gun-memory-leftovers.md, oversights/20261214-gun-cache-shared-between-builds.md, oversights/20261214-gun-cache-checks-not-covered.md
+- Open work: backlog/tint-prefetch.md, backlog/projectiletag-file-loaded-twice.md, oversights/20261214-gunflash-reload-rebuilds-whole-set.md, oversights/20261214-gun-drawing-threads-frame-rate.md, backlog/gun-drawing-box-format.md, oversights/20261214-gun-pictures-first-equip-freeze.md, oversights/20261214-bright-frames-taken-for-shots-other-guns.md, oversights/20261214-gun-memory-leftovers.md, oversights/20261214-gun-cache-shared-between-builds.md, oversights/20261214-gun-cache-checks-not-covered.md, backlog/ammo-and-materials-mod.md
 - Lanes: weaponmaterials, materials, doommaterial, materialtint, droplabel
 - Checked: 2026-12-14
 - Test save: Gun Test
@@ -568,7 +568,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Max HP comes from Endurance and level, Willpower reduces damage taken and health pickups follow your max.
 - Missing: The Megasphere's HP value and Agility dodging are open.
-- Open work: backlog/megasphere-max-plus-100.md, backlog/agility-dodge-rethink.md, backlog/willpower-effects-review.md
+- Open work: backlog/megasphere-max-plus-100.md, backlog/willpower-effects-review.md
 - Lanes: hpformula, maxhp, attributes
 - Checked: 2026-12-13
 - Test save: none
@@ -578,11 +578,11 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 ### Death
 - Icon: 💀
 - Status: playable
-- Works: Death shows Daggerfall's screen with Load Last Save, Load Game and Main Menu.
-- Missing: A death can leave the two games out of step.
-- Open work: oversights/20261212-death-desync.md, backlog/extraction-remove-test-saves.md, queue/extraction/ran/01.opus.playtest-mode.md, oversights/20261215-quest-items-kept-on-death-untested.md, queue/extractioninv/01.opus.death-takes-inventory-only.md
+- Works: Death shows Daggerfall's screen with Load Last Save, Load Game and Main Menu. In an Extraction Playtest game, death is a 3-second blackout and you wake in the City of Daggerfall or your homebase with only quest items, no gold, and the same skills.
+- Missing: A death can leave the two games out of step. Keeping quest items on death was never tested in the game. As built, that death also destroys bank gold, houses, ship and wagon, which the owner has since rejected. With no gold after a death, fast travel is refused.
+- Open work: oversights/20261212-death-desync.md, backlog/extraction-remove-test-saves.md, oversights/20261215-quest-items-kept-on-death-untested.md, queue/extractioninv/01.opus.death-takes-inventory-only.md, oversights/20261215-extraction-no-fast-travel-after-death.md
 - Lanes: deaths
-- Checked: 2026-12-13
+- Checked: 2026-12-15
 - Test save: none
 - Playtested: not done
 - Feedback: not done
@@ -952,7 +952,7 @@ more. Each feature is listed once, under the area that fits best. Areas can be a
 - Status: playable
 - Works: Each attribute has a rule in Doom, such as Strength carrying and melee, Agility reloads and Luck drops, and attribute help shows both texts.
 - Missing: The Agility dodge is undecided.
-- Open work: backlog/agility-dodge-rethink.md
+- Open work: none
 - Lanes: attributes, sheetattributes, governingattr
 - Checked: 2026-12-13
 - Test save: none

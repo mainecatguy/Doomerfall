@@ -5,11 +5,15 @@ What is done on the project, newest first. Agents do not need to read this unles
 ## Current state
 
 - **Current game:** run `D:\dev\DoomDaggerfall-loop\play\play.bat`, then choose New Game. It is built from `integration` at `8c493d1c` (2026-12-14); the version before it is in `D:\dev\DoomDaggerfall-loop\play-backup-20261214`. Rebuild it with `python scripts/play/install.py` (copying a newer build there needs the owner's OK).
-- **Integration:** `2c477f7c` (2026-12-15). The sections below say what each merge added.
+- **Integration:** `718b3857` (2026-12-15). The sections below say what each merge added.
 
 ## 2026-12-15
 
-- Process tool only: FlowCards cards now carry a conversation thread the agent can reply to, and a new "Unread responses" tab lists cards with new replies or lines changed by someone else after you read them (19 tool tests pass). The tool code is still uncommitted in its review clone, so that run is blocked until it is committed. FlowCards also got its own port and a Least Concern state. Nothing in the game changed. ([notes](work/notes/20261215-163514.md))
+- New Extraction Playtest mode, ticked in a Special flags window when the launcher starts: death is a 3-second blackout with no death menu, and you wake in the City of Daggerfall (or a homebase set with U in a peaceful town) with full health, the same skills, and nothing but quest items (no gold). As built, the death also destroys the wagon, bank gold, houses and ship, which the owner has since rejected (queue/extractioninv/01, not yet built). In a game, manual saving and loading are refused except Save and Exit and DEV: FORCE SAVE (a test option), and only two autosaves are kept; enemies you killed stay dead. After a death with no gold, Daggerfall refuses fast travel. Checked by paired tests (38 of 38), not played by hand; keeping a quest item was not tested. The bridge changed. ([notes](work/notes/20261215-164314.md), [tested run](work/notes/20261215-172803.md))
+- In Extraction Playtest mode, entering a dungeon by its door puts you at a fixed spot deep inside, always one that can walk back to the entrance without a locked door (in five dungeons, 30% to 60% of spots could not); a door that a lever opens counts as open, which is not handled. Monsters can be right beside that spot; in the test the player died within seconds in Privateer's Hold. Checked in Doom alone (all five dungeons); the paired game was checked once, for one dungeon's log line. ([notes](work/notes/20261215-171109.md), [paired run](work/notes/20261215-172803.md))
+- The Extraction Playtest flag now belongs to each game: a character made with it keeps the mode when loaded from a launch without the flag, and a game made without it stays normal when loaded with the flag on; a plain Daggerfall save loads without it (not tested in the game). Saves from the earlier mode's separate folder no longer show in the Load menu. Checked by paired tests (11 of 11, 12 of 12, 39 of 39), not played by hand. The bridge changed. ([notes](work/notes/20261215-175618.md))
+
+- Process tool only: FlowCards cards now carry a conversation thread the agent can reply to, and a new "Unread responses" tab lists cards with new replies or lines changed by someone else after you read them (19 tool tests pass). The tool code is still uncommitted in its review clone, so that run is blocked until it is committed. Cards for FlowCards' own window, moves into Least Concern and sort by priority are queued, not built. Nothing in the game changed. ([notes](work/notes/20261215-163514.md))
 
 ## 2026-12-14
 
