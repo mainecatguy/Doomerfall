@@ -16,5 +16,7 @@
   "undo_seconds": 15,
   "send_buttons_below": 5,
   "poll_seconds": 4,
-  "port": 8780
+  "port": 8780,
+  "priorities": ["urgent", "critical", "very high", "high", "medium-high", "medium", "unknown", "medium-low", "low",
+                 "very low", "extremely low"]
 }
